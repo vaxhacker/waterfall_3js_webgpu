@@ -87,7 +87,11 @@ program-bar {
   line-height: 1.12;
   letter-spacing: -.03em;
 }
+.caption span { color: var(--soft); font-size: 12px; }
 .legend button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 36px;
   flex: none;
   border: 0;
@@ -143,6 +147,7 @@ button.plant {
   transition: none;
 }
 .play { gap: 6px; }
+.views button { background: transparent; color: var(--ink); }
 .play button { min-height: 36px; background: var(--field); color: var(--ink); }
 .play .shuffle { background: var(--aqua); color: #231000; }
 .tools [aria-pressed=true] { color: var(--flock); background: var(--mint); }

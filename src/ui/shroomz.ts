@@ -30,7 +30,7 @@ export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
-    dark: { state: true },
+    dark: { state: true }, inspect: { state: true },
     page: { state: true }, previous: { state: true }, blend: { state: true }, saved: { state: true }, temporary: { state: true },
   }
   declare live?: Settings
@@ -40,6 +40,7 @@ export class ShroomzStudio extends InstrumentPanel {
   /** That scene as it was loaded. */
   declare origin?: Settings | undefined
   declare private dark: boolean
+  declare private inspect: boolean
   declare private page: ShroomPage
   declare private previous: ShroomLook | undefined
   declare private blend: { from: ShroomLook, to: ShroomLook, at: number, result: ShroomLook } | undefined
@@ -49,7 +50,7 @@ export class ShroomzStudio extends InstrumentPanel {
 
   constructor() {
     super()
-    this.dark = false
+    this.dark = this.inspect = false
     this.page = 'Grove'
     this.saved = savedShrooms()
   }
@@ -66,10 +67,16 @@ export class ShroomzStudio extends InstrumentPanel {
     return shroomzKeys.some((key) => previous[key] !== live[key])
   }
 
+  // The central mushroom of the mixed preview is instance 14, a morel.
+  private get specimen() {
+    const { mushroom } = this.settings
+    return this.inspect && mushroom === 'Mixed grove' ? 'Morel' : mushroom
+  }
+
   private group(name: ShroomGroup) {
     return html`<section aria-label=${name}><h3>${name}</h3>${Object.entries(shroomGroups[name]).map(([key, label]) =>
       this.liveLevel(key as Parameter, {
-        name: key === 'gillCount' && this.settings.mushroom === 'Morel' ? 'Ridges' : label,
+        name: key === 'gillCount' && this.specimen === 'Morel' ? 'Ridges' : label,
         live: this.live, idle: shroomzIdle(key as Parameter, this.settings), inPlace: true,
       }))}</section>`
   }
@@ -124,6 +131,9 @@ export class ShroomzStudio extends InstrumentPanel {
 
   private views() {
     return html`<div role="group" aria-label="Mushroom preview" class="views">
+      <button type="button" ?disabled=${!this.watchVideo} aria-pressed=${this.inspect}
+        title="Isolate one mushroom, then drag to look around it"
+        @click=${() => { this.inspect = !this.inspect }}>${icon('search', 15)} Inspect</button>
       <button type="button" ?disabled=${!this.watchVideo} class="lamp" aria-pressed=${this.dark}
         title="Darken this preview to see the glow without changing the scene"
         @click=${() => { this.dark = !this.dark }}>${icon('star', 15)} Black light</button>
@@ -143,7 +153,7 @@ export class ShroomzStudio extends InstrumentPanel {
     const matching = mine ? personal(mine.name) : looks.find(({ id }) => matchesRecipe(s, shroomLooks[id] ?? {}))?.id
     const options = this.saved.length ? [...looks, ...this.saved.map(({ name }) => ({ id: personal(name), label: name, group: 'My looks' }))] : looks
     return html`<div class="picture">
-        <shroom-glass ?dark=${this.dark} .watchVideo=${this.watchVideo} label=${`Live model of ${s.mushroom}`}></shroom-glass>
+        <shroom-glass ?inspect=${this.inspect} ?dark=${this.dark} .watchVideo=${this.watchVideo} label=${`Live model of ${this.specimen}`}></shroom-glass>
         <header>
           <h2 aria-label="SHROOMZ">${shroomzMark}</h2>
           <program-bar label="Look" placeholder="Choose a look" .options=${options} .value=${matching ?? this.last.name}
@@ -151,7 +161,8 @@ export class ShroomzStudio extends InstrumentPanel {
         </header>
         <div class="legend">
           <div class="caption">
-            <strong>${s.mushroom}</strong>
+            <strong>${this.specimen}</strong>
+            ${this.inspect ? html`<span>Drag to rotate</span>` : nothing}
           </div>
           ${shroomsPlanted(s) ? nothing : html`<button type="button" class="plant" aria-label="Plant mushrooms" @click=${this.plant}>Plant<span> mushrooms</span></button>`}
           ${this.views()}

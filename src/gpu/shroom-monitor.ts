@@ -1,8 +1,16 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import { InstrumentDisplay } from './instrument-display'
+import { type ShroomGrid, shroomIndices } from './shroom-grid'
 import { hash } from './tree-roots'
 import { frameRoom } from './vertex-layouts'
 import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+
+export interface ShroomOrbit {
+  /** Radians around and above the middle of the specimen. */
+  readonly yaw: number
+  readonly pitch: number
+  readonly zoom: number
+}
 
 /** What a window asks for with every picture of its example mushrooms. */
 export interface ShroomShot {
@@ -13,6 +21,7 @@ export interface ShroomShot {
   /** The black light is on: no sun, moon or lamps, and next to nothing from
    * the sky, so the glow of the mushrooms is what shows. */
   dark(): boolean
+  inspect?(): ShroomOrbit | undefined
   failed(): void
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
@@ -37,8 +46,6 @@ export const shroomNumbers = {
 } as const
 /** The scene keeps 32 places for plants. Mushrooms stand on the last 16. */
 const firstRoot = 16
-/** The example gets finer rings than the full scene. See floraVS. */
-const corners = 6 * 40 * 30
 const widest = 4096
 const backdrop = [.0045, .003, .009, 1]
 interface Spot { readonly id: number, readonly across: number, readonly back: number }
@@ -65,6 +72,13 @@ const tendrilTop = 1.05
 const sizes = spots.map(({ id }) => .52 + .84 * hash(13.71 * id + .7))
 /** The widest cap in meters from the middle to the rim, for a size and a Cap width of 1. */
 const capReach = .48
+// Approximate shoulder, radius and crown of each kind before scaling.
+// In Mixed grove the central instance (14) grows into a morel.
+const proportions = {
+  Prism: [.60, .36, .23], Cubensis: [.68, .32, .22], 'Liberty cap': [.71, .17, .34],
+  'Fly agaric': [.59, .44, .29], Chanterelle: [.41, .45, .25], Inkcap: [.44, .20, .43],
+  Amethyst: [.48, .24, .14], Morel: [.34, .22, .56],
+} as const
 /** The sun is far below the horizon. */
 const lamp: WindowLight = { ...daylight, sun: [-.48, -.62, .62], day: 0 }
 
@@ -75,6 +89,8 @@ export class ShroomMonitor {
   private readonly display: InstrumentDisplay
   private readonly camera = new PerspectiveCamera()
   private readonly stage = new WindowStage('mushrooms')
+  private readonly faces = new Map<ShroomGrid, GPUBuffer>()
+  private gpu: GPUDevice | undefined
   private last = -Infinity
   /** Frames of the scene since the last picture. */
   private waited = 3
@@ -96,13 +112,20 @@ export class ShroomMonitor {
     try {
       const scale = Math.min(2 / density, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const { s } = frame, tendrils = tendrilSpots.slice(0, Math.ceil(s.tendrils / 12))
-      const own = { ...frame, globals: this.plant(frame, across / down, tendrils) }, dark = this.shot.dark()
+      const { s } = frame, orbit = this.shot.inspect?.()
+      const tendrils = orbit ? [] : tendrilSpots.slice(0, Math.ceil(s.tendrils / 12))
+      const own = { ...frame, globals: this.plant(frame, across / down, tendrils, orbit) }, dark = this.shot.dark()
       if (dark) this.darken()
       if (!this.stage.light(own, this.camera, width, height, dark ? lamp : daylight) && !force) return
       const color = this.stage.draw(device, own, width, height, backdrop, (pass) => {
         pass.setPipeline(frame.caps)
-        for (const { id } of [...spots, ...tendrils]) pass.draw(corners, 1, 0, id)
+        const faces = this.indices(device, orbit ? 'inspect' : 'grove')
+        pass.setIndexBuffer(faces, 'uint32')
+        if (orbit) {
+          pass.drawIndexed(faces.size / 4, 1, 0, 0, spots[0].id)
+          return
+        }
+        for (const { id } of [...spots, ...tendrils]) pass.drawIndexed(faces.size / 4, 1, 0, 0, id)
         const spores = Math.round(2.4 * s.spores)
         if (!spores) return
         pass.setPipeline(frame.spores)
@@ -118,9 +141,30 @@ export class ShroomMonitor {
     }
   }
 
+  private indices(device: GPUDevice, grid: ShroomGrid) {
+    if (this.gpu !== device) {
+      this.releaseFaces()
+      this.gpu = device
+    }
+    let faces = this.faces.get(grid)
+    if (!faces) {
+      const data = shroomIndices(grid)
+      faces = device.createBuffer({ label: 'Mushroom faces', size: data.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(faces, 0, data)
+      this.faces.set(grid, faces)
+    }
+    return faces
+  }
+
+  private releaseFaces() {
+    for (const faces of this.faces.values()) faces.destroy()
+    this.faces.clear()
+    this.gpu = undefined
+  }
+
   private readonly numbers = new Float32Array(frameRoom)
   /** Puts roots under the example and steps back until all of it is in the picture. */
-  private plant({ globals, s }: WindowFrame, aspect: number, tendrils: readonly Spot[]) {
+  private plant({ globals, s }: WindowFrame, aspect: number, tendrils: readonly Spot[], orbit?: ShroomOrbit) {
     const { camera, numbers } = this, { alien, roots, plantGrade, season, fanSource } = shroomNumbers
     // Allow for the whole swing of a moving cap. Framing its current pose
     // would make the camera breathe along with it.
@@ -139,11 +183,19 @@ export class ShroomMonitor {
     numbers.set(globals)
     // Every number below this is a mushroom, whatever the scene has planted.
     numbers[alien] = tendrilsFrom
-    numbers[shroomNumbers.mycelium + 3] = 1
+    numbers[shroomNumbers.mycelium + 3] = orbit ? 2 : 1
     // Fully grown, out of the wind machine, and in the colors of the settings.
     numbers[season] = 1
     numbers[fanSource + 3] = 0
     numbers[plantGrade + 3] = 0
+    if (orbit) {
+      // The first mushroom in the grove has its own root and no cluster offset.
+      // Keep the camera fixed over the whole movement cycle, even when paused.
+      numbers.set([0, aloft, 0, 1], roots + 4 * (firstRoot + spots[0].id))
+      this.orbit(s, aspect, orbit, width, high, sweep)
+      return numbers
+    }
+    camera.zoom = 1
     // The outer caps stay inside a narrow picture.
     const inside = (id: number) => Math.max(0, half - reach * (.52 + .84 * hash(13.71 * id + .7)) * s.fungusSize)
     const stand = ({ id, across, back }: Spot) =>
@@ -164,6 +216,31 @@ export class ShroomMonitor {
     return numbers
   }
 
+  /** Inspect a real instance in isolation. Optical zoom keeps the near plane
+   * outside the mushroom even if the camera looks straight under the cap. */
+  private orbit(s: WindowFrame['s'], aspect: number, { yaw, pitch, zoom }: ShroomOrbit, width: number, high: number, sweep: number) {
+    const { camera } = this
+    const kind = s.mushroom === 'Mixed grove' ? 'Morel' : s.mushroom
+    const [stem, radius, crown] = proportions[kind]
+    const size = (.52 + .84 * hash(13.71 * spots[0].id + .7)) * s.fungusSize
+    const reach = width * radius
+    const tilt = Math.abs(Math.sin(s.capTilt * Math.PI / 180))
+    const shoulder = stem * s.stemHeight
+    const rise = crown * high + .46 * reach * s.capCurl / 100
+    const span = Math.max(shoulder + Math.max(rise, reach * tilt), 2 * (reach + sweep) / Math.min(1.15, aspect), .35)
+    const focus = aloft + size * (shoulder * (1 - .18 / zoom) + .36 * rise)
+    const distance = size * span * .59 / Math.tan(Math.PI / 15)
+    const back = Math.cos(pitch) * distance
+    camera.fov = 24
+    camera.near = distance / 10
+    camera.far = 5 * distance
+    camera.aspect = aspect
+    camera.zoom = zoom
+    camera.position.set(back * Math.sin(yaw), focus + distance * Math.sin(pitch), back * Math.cos(yaw))
+    camera.lookAt(0, focus, 0)
+    camera.updateProjectionMatrix()
+  }
+
   /** Night, without the moons, the fill light, lightning or a colored veil of the scene. */
   private darken() {
     const { numbers } = this, { ambient, bounce, flash, orrery, veilSky } = shroomNumbers
@@ -176,6 +253,7 @@ export class ShroomMonitor {
   close(keep = false) {
     this.display.close(keep)
     this.stage.release()
+    this.releaseFaces()
     this.last = -Infinity
     this.deferred = false
   }

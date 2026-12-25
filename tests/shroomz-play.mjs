@@ -35,7 +35,7 @@ export async function checkShroomPlay() {
     const original = current()
     await click('Shuffle')
     check(view.base.fungi && view.writes.length === 1 && current() !== original, 'shuffle plants one look')
-    check(root.querySelector('shroom-glass') && Object.keys(last()).length === 37, 'edit opens the live model')
+    check(root.querySelector('shroom-glass') && Object.keys(last()).length === 37, 'edit keeps the live model')
     const shuffled = current(), species = view.base.mushroom
     await click('Vary')
     const varied = current()

@@ -17,7 +17,7 @@ export async function checkShroomz(page) {
     view.app = 'shroomz'
     view.standalone = true
     view.settings = view.base = view.origin = { ...defaults }
-    view.watchVideo = (_canvas, shot) => { view.shot = shot; return () => { view.shot = undefined } }
+    view.watchVideo = (canvas, shot) => { view.canvas = canvas; view.shot = shot; return () => { view.shot = undefined } }
     view.writes = []
     view.signals = []
     view.addEventListener('tune', ({ detail }) => {
@@ -40,7 +40,7 @@ export async function checkShroomz(page) {
   try {
     await button('Plant mushrooms').waitFor()
     assert.deepEqual(await asked(), [], 'opening changes nothing')
-    assert.ok(await host.evaluate(el => el.shot?.shrooms === 'example' && !el.shot.dark()), 'opens directly on the scene model')
+    assert.ok(await host.evaluate(el => el.shot?.shrooms === 'example' && el.shot.dark() === false), 'opens directly on the scene model')
     assert.equal(await panel.locator('img, picture, a[href]').count(), 0, 'no image gallery or outbound links')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 3, 'only mushrooms, tendrils and spores move on a bare bank')
     await button('Plant mushrooms').click()
@@ -66,6 +66,24 @@ export async function checkShroomz(page) {
     assert.deepEqual(await asked(), [])
     await button('Black light').click()
     assert.equal(await host.evaluate(el => el.shot.dark()), false)
+
+    // Inspect is a camera on the same 3D geometry. It never changes a scene.
+    await button('Inspect').click()
+    assert.equal(await panel.locator('shroom-glass').getAttribute('label'), 'Live model of Morel', 'name the specimen in the mixed grove')
+    assert.equal(await slider('Ridges').count(), 1)
+    const turn = panel.getByRole('group', { name: 'Rotate mushroom' })
+    await turn.press('ArrowRight')
+    await turn.press('ArrowDown')
+    await button('Zoom in').click()
+    const orbit = await host.evaluate(el => el.shot.inspect())
+    assert.ok(orbit.yaw > 0 && orbit.pitch < 0 && orbit.zoom > 1)
+    assert.ok(await host.evaluate(el => el.canvas.isConnected), 'the original canvas remains connected')
+    await button('Reset view').click()
+    assert.equal(await host.evaluate(el => el.shot.inspect().zoom), 1)
+    await button('Inspect').click()
+    assert.equal(await host.evaluate(el => el.shot.inspect()), undefined)
+    assert.equal(await panel.locator('shroom-glass').getAttribute('label'), 'Live model of Mixed grove')
+    assert.deepEqual(await asked(), [])
 
     // A look says when it was changed, and is forgotten in another scene.
     await picker.click()

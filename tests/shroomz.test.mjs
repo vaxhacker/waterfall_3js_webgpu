@@ -11,8 +11,8 @@ const { outputFiles } = await build({
       export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
       export { blendShrooms, shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
       export { shroomDrawings } from './src/ui/shroom-shapes'
+      export { shroomGrids, shroomIndices } from './src/gpu/shroom-grid'
       export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
-      export { frameRoom } from './src/gpu/vertex-layouts'
       export { rootedPatches } from './src/gpu/planting'
       export { cliffGround } from './src/gpu/lake-cliff'
       export { Terrain } from './src/sim/terrain'
@@ -22,13 +22,13 @@ const { outputFiles } = await build({
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
-  outdir: 'out', loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'file' },
+  loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
-  ShroomMonitor, frameRoom, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
+  ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
   blendShrooms, shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
-} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles.find(file => file.path.endsWith('.js')).contents).toString('base64')}`)
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('SHROOMZ holds every setting of the mushrooms once', () => {
   const world = settingLocations['World › Mushrooms'].split(' ').sort()
@@ -211,27 +211,86 @@ test('the example changes the numbers of the shader that it means to', async () 
   for (const [name, place] of Object.entries(shroomNumbers)) assert.equal(place, places[name], name)
 })
 
-test('a close-up draws finer caps without changing the scene buffer or its lighting', () => {
-  const globals = new Float32Array(frameRoom)
-  globals[shroomNumbers.ambient + 3] = 1
-  const before = globals.slice(), draws = []
-  const monitor = new ShroomMonitor({}, {
-    size: () => ({ across: 480, down: 200, density: 1 }), dark: () => true,
+test('all three meshes share their seams, feet and crowns on the same surface', () => {
+  for (const [name, [sides, rows]] of Object.entries(shroomGrids)) {
+    const faces = shroomIndices(name), vertices = new Set(faces)
+    assert.equal(faces.length, 6 * sides * rows)
+    assert.equal(vertices.size, (sides + 1) * (rows + 1))
+    for (let y = 0; y <= rows; y++) {
+      const start = (241 * 120 / rows) * y
+      for (let x = 0; x <= sides; x++) assert.ok(vertices.has(start + 240 * x / sides))
+    }
+    for (let i = 0; i < faces.length; i += 3) {
+      const [a, b, c] = faces.subarray(i, i + 3)
+      const area = (b % 241 - a % 241) * (Math.floor(c / 241) - Math.floor(a / 241)) -
+        (c % 241 - a % 241) * (Math.floor(b / 241) - Math.floor(a / 241))
+      assert.equal(area, -(240 / sides) * (120 / rows))
+    }
+  }
+})
+
+test('scene, grove and Inspect share one shader, switch grids and leave scene lighting alone', async () => {
+  const { setup } = await import('./gpu-commands.mjs')
+  const { s, device, renderer, output, rig, sim, maps } = setup({ ...shroomLooks.Honeycomb, spores: 5, tendrils: 10 })
+  const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } })
+  const screen = { configure() {}, unconfigure() {}, getCurrentTexture: () => output }
+  let orbit
+  const monitor = new ShroomMonitor({ getContext: () => screen }, {
+    size: () => ({ across: 560, down: 300, density: 1 }), dark: () => true, inspect: () => orbit,
     failed: () => assert.fail('the preview stopped'),
   })
-  const s = { ...defaults, ...shroomLooks['Tidal lanterns'] }
-  monitor.stage.light = () => true
-  monitor.stage.draw = (_device, own, _w, _h, _backdrop, draw) => {
-    assert.equal(own.globals[shroomNumbers.mycelium + 3], 1)
-    assert.equal(own.globals[shroomNumbers.ambient + 3], 0)
-    draw({ setPipeline() {}, draw: (vertices, count) => draws.push([vertices, count]) })
+  const flora = () => device.log.draws.filter(([vertex]) => vertex === 'floraVS')
+  const grids = new Set(), writes = []
+  const write = device.queue.writeBuffer
+  device.queue.writeBuffer = (buffer, ...args) => {
+    if (buffer.label === 'Mushroom faces') grids.add(buffer)
+    if (buffer.label === 'Camera on the mushrooms') {
+      // WindowStage uploads the whole camera block including the spare room.
+      assert.equal(args[1].byteLength, buffer.size)
+      assert.ok(args[1].every(Number.isFinite))
+      writes.push(args[1].slice())
+    } else write(buffer, ...args)
   }
-  monitor.display.draw = () => {}
-  monitor.paint({}, { s, globals }, true)
-  assert.equal(draws.length, 8)
-  assert.ok(draws.every(([vertices, count]) => vertices === 6 * 30 * 40 && count === 1))
-  assert.deepEqual(globals, before)
-  monitor.close()
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    assert.ok(flora().some(([, fragment, count, instances]) =>
+      fragment === 'floraFS' && count === 16 * 20 * 6 && instances === s.fungi + s.tendrils))
+    const source = renderer.windowFrame.globals, before = source.slice()
+    const preview = async (detail) => {
+      device.log.draws.length = writes.length = 0
+      renderer.paintShrooms(monitor, true)
+      await renderer.looks.pending
+      if (!flora().length) renderer.paintShrooms(monitor, true)
+      const [own] = writes
+      assert.equal(own.length, before.length)
+      assert.equal(own[shroomNumbers.mycelium + 3], detail)
+      assert.equal(own[shroomNumbers.ambient + 3], 0)
+      assert.deepEqual(source, before)
+      return own.slice(0, 16)
+    }
+    const grove = await preview(1)
+    assert.equal(flora().length, 9, 'eight mushrooms and one tendril')
+    assert.ok(flora().every(([, , count]) => count === 6 * 48 * 40))
+    assert.ok(device.log.draws.some(([vertex]) => vertex === 'sporeVS'))
+    orbit = { yaw: 0, pitch: .12, zoom: 1 }
+    const front = await preview(2)
+    assert.deepEqual(flora(), [['floraVS', 'floraFS', 6 * 240 * 120, 1, 0, 0, 14]])
+    assert.ok(!device.log.draws.some(([vertex]) => vertex === 'sporeVS'))
+    orbit = { yaw: 1, pitch: -1.32, zoom: 2.75 }
+    assert.notDeepEqual(await preview(2), front)
+    orbit = undefined
+    assert.deepEqual(await preview(1), grove, 'leaving Inspect restores the camera')
+    assert.equal(grids.size, 2, 'one reusable index buffer for each preview mode')
+  } finally {
+    monitor.close()
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+    if (browser) Object.defineProperty(globalThis, 'navigator', browser)
+    else delete globalThis.navigator
+  }
+  assert.equal(device.log.live, 0)
 })
 
 test('the lake cliff supports the whole patch where the river cuts into the rock', () => {
