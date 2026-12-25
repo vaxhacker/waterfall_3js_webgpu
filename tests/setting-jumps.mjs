@@ -61,7 +61,10 @@ const visit = async (keys) => {
     // Let the hint and any redraw of the control arrive.
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
     const control = stays ? landing() : ring()?.control
-    const inside = control ? [control, ...control.querySelectorAll('*'), ...(control.shadowRoot?.querySelectorAll('*') ?? [])] : []
+    // Icicle rings a painted thermometer beside the slider. Measure the
+    // ring there and check the setting and keyboard on the slider itself.
+    const field = control?.matches('i[data-ring]') ? control.parentElement.querySelector(':scope > flow-slider') : control
+    const inside = field ? [field, ...field.querySelectorAll('*'), ...(field.shadowRoot?.querySelectorAll('*') ?? [])] : []
     const focused = focusPath()
     const edges = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom] }
     // What a click on the middle of the control reaches.
@@ -149,6 +152,7 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
 const sample = [
   'flow', 'dropTaper', 'filter', 'skipShape', 'bankStart', 'whirlSpeed', 'orreryPhaseLock',
   'floodPeriod', 'roofWorkers', 'celSteps', 'orreryYear', 'dropHertz', 'worksCrest', 'divisionA',
+  'stormClouds', 'airTemp',
   'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'audioWf2080Sound', 'revealLevel', 'pourX', 'crestGlint',
 ]
 
