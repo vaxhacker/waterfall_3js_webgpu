@@ -584,6 +584,9 @@ export class TourEditor extends LitElement {
   }
   private transfer() {
     return html`<div class="import">
+      ${!this.pendingImport && this.draft.cues.some(cue => cue.video)
+        ? html`<span>Opening this tour requires a version of WaterfallSim with Video transition.</span>`
+        : nothing}
       <textarea aria-label="Tour JSON" rows="9" spellcheck="false" .value=${this.json}
         @input=${(e: Event) => {
           this.pendingImport = true
