@@ -1618,7 +1618,7 @@ export class Renderer {
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
     const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
-    const { shifts, places, pool } = clock.followLayers(s, photographic(s), {
+    const { shifts, places, pool, weight } = clock.followLayers(s, photographic(s), {
       flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
       splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
     }, sim.transit.coilLead(s))
@@ -2387,7 +2387,7 @@ export class Renderer {
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps)
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps, ...weight)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
