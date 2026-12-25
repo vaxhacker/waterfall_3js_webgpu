@@ -61,7 +61,10 @@ const visit = async (keys) => {
     // Let the hint and any redraw of the control arrive.
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
     const control = stays ? landing() : ring()?.control
-    const inside = control ? [control, ...control.querySelectorAll('*'), ...(control.shadowRoot?.querySelectorAll('*') ?? [])] : []
+    // Icicle rings a painted thermometer beside the slider. Measure the
+    // ring there and check the setting and keyboard on the slider itself.
+    const field = control?.matches('i[data-ring]') ? control.parentElement.querySelector(':scope > flow-slider') : control
+    const inside = field ? [field, ...field.querySelectorAll('*'), ...(field.shadowRoot?.querySelectorAll('*') ?? [])] : []
     const focused = focusPath()
     const edges = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom] }
     // What a click on the middle of the control reaches.
@@ -147,8 +150,9 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
 // One setting for each way a jump can go: every kind of window and control,
 // and settings another choice has taken out of play.
 const sample = [
-  'flow', 'dropTaper', 'filter', 'skipShape', 'bankStart', 'whirlSpeed', 'orreryPhaseLock',
+  'flow', 'dropTaper', 'filter', 'skipShape', 'bankStart', 'whirlSpeed', 'orreryPhaseLock', 'tension', 'contactAngle', 'capillaryWaves',
   'floodPeriod', 'roofWorkers', 'celSteps', 'orreryYear', 'dropHertz', 'worksCrest', 'divisionA',
+  'stormClouds', 'airTemp',
   'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'audioWf2080Sound', 'revealLevel', 'pourX', 'crestGlint',
 ]
 
@@ -178,6 +182,9 @@ export const cases = [
   { key: 'foam', scene: { riverEnabled: true, riverLinked: false }, found: 'foam' },
   { key: 'warp', scene: { space: 'Vortex' }, found: 'warp' },
   { key: 'sugar', scene: { liquid: 'Kool-Aid' }, found: 'sugar' },
+  { key: 'tension', scene: { liquidMix: 100 }, found: 'liquidMix', name: 'Liquid Love', hint: /Reduce the B share/ },
+  { key: 'tension', scene: { liquidMix: 35 }, found: 'tension', name: 'TENSION' },
+  { key: 'capillaryWaves', size: [390, 844], found: 'capillaryWaves', name: 'TENSION' },
   // The switch that brings these back is in an app, not in Explorer.
   { key: 'floodBase', scene: { worksEnabled: true, fallDirection: 1, hardFloor: false }, found: 'worksEnabled', name: 'HEADWORKS', hint: /Turn off HEADWORKS/ },
   { key: 'roofWorkers', scene: { region: 'Power station', resortEnabled: true, hallBypass: false, hallBays: 3 }, found: 'resortEnabled', name: 'Riveria', hint: /removes the station roof/ },

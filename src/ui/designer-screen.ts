@@ -24,6 +24,7 @@ const grips: Record<DesignerBank, readonly Grip[]> = {
     ['fallWaist', 'Waist', 'fallFocus'],
     ['fallFlare', 'Landing'],
   ],
+  Rapids: [],
   Ribbons: [
     ['fallBands', 'Ribbons'],
     ['fallGap', 'Gap'],
@@ -180,6 +181,7 @@ export class DesignerScreen extends LitElement {
         this.frame = 0
         const direct = this.direct
         this.direct = false
+        if (this.inert) return
         if (!direct && this.raster.defer(this.tick)) return
         const canvas = this.renderRoot.querySelector('canvas')
         // The filament layer writes pixels directly. Keep this 2D canvas

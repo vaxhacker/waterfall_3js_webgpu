@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { BoulderShape } from '../sim/boulder-shapes'
 import { rockMaterialNames, type Boulder, type RockMaterial } from '../sim/placed-rocks'
+import type { StoneWater } from '../sim/rock-view'
 import { BoulderBench, type Point } from './boulder-bench'
 import { BoulderPainter, outline, type CliffLook } from './boulder-painter'
 import { placeNames } from './boulder-poses'
@@ -20,6 +21,8 @@ export interface BoulderStatus {
   material: RockMaterial
   /** A boulder from the falls is over the ledge and leaves them if let go. */
   returning: boolean
+  cancelling?: boolean
+  replacing?: BoulderShape | undefined
 }
 
 const arrows: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
@@ -33,13 +36,15 @@ const arrows: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: 
 export class BoulderFalls extends LitElement {
   static override styles = styles
   static override properties = {
-    layout: { attribute: false }, rocks: {}, cliffs: { attribute: false },
+    layout: { attribute: false }, rocks: {}, cliffs: { attribute: false }, water: { attribute: false }, flowing: { type: Boolean },
     closed: { type: Boolean }, running: { type: Boolean }, preview: { type: Boolean }, failed: { state: true },
   }
   declare layout: BoulderLayout
   /** The pile as it is saved. */
   declare rocks: string
   declare cliffs: CliffLook
+  declare water?: readonly StoneWater[] | undefined
+  declare flowing: boolean
   /** This scene takes no boulders. */
   declare closed: boolean
   declare running: boolean
@@ -70,6 +75,7 @@ export class BoulderFalls extends LitElement {
   constructor() {
     super()
     this.rocks = ''
+    this.flowing = true
     this.closed = this.running = this.preview = this.failed = false
     new VisibleMeter(this, 0, () => !this.failed && (this.awake > 0 || this.running && !this.preview && !this.reduced.matches),
       () => this.tick(), () => { this.last = 0 }, eachFrame)
@@ -98,9 +104,9 @@ export class BoulderFalls extends LitElement {
   get status(): BoulderStatus {
     const { bench } = this
     if (!bench) return { count: 0, material: 'Slate', returning: false }
-    const { chosen, count, material, returning } = bench, place = chosen ? bench.place(chosen) : -1
+    const { chosen, count, material, returning, cancelling, replacing } = bench, place = chosen ? bench.place(chosen) : -1
     const at = chosen && place >= 0 ? { shape: chosen.shape, material: chosen.material, turn: chosen.turn, before: bench.standing.filter(q => q.place < place).length } : undefined
-    return { count, material, returning, ...at ? { chosen: at } : {} }
+    return { count, material, returning, cancelling, replacing, ...at ? { chosen: at } : {} }
   }
   /** Picks up a new boulder from the shelf, or puts it in the next free place if the pointer never moves. */
   fetch(event: PointerEvent, shape: BoulderShape) {
@@ -146,7 +152,7 @@ export class BoulderFalls extends LitElement {
       this.sent.clear()
       bench.load(this.rocks)
     }
-    if (['layout', 'rocks', 'cliffs', 'closed'].some(key => changed.has(key as keyof BoulderFalls))) this.awake = Math.max(this.awake, .6)
+    if (['layout', 'rocks', 'cliffs', 'closed', 'water', 'flowing'].some(key => changed.has(key as keyof BoulderFalls))) this.awake = Math.max(this.awake, .6)
   }
   private say() {
     this.wake()
@@ -200,7 +206,8 @@ export class BoulderFalls extends LitElement {
         this.worded = worded
       } else this.awake = Math.max(this.awake, .6)
     }
-    painter.draw(bench.now, { ...bench.picture(this.closed), cliffs: this.cliffs })
+    const water = this.water && bench.text !== this.rocks ? [] : this.water
+    painter.draw(bench.now, { ...bench.picture(this.closed), cliffs: this.cliffs, water, flowing: this.flowing })
     if (this.worded) this.finish()
     canvas.style.transform = bench.shake ? `translateY(${bench.shake.toFixed(2)}px)` : ''
   }

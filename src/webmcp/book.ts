@@ -1,3 +1,6 @@
+import { leapOf } from '../encyclopedia/worked'
+import { page } from './input'
+import type { Args } from './host'
 import { high, isFall, regions, sayFlow, sayLength, subjects, type Entry, type Section } from '../encyclopedia/entry'
 import { entries, entryOf, titleOf } from '../encyclopedia/index'
 import { find } from '../encyclopedia/search'
@@ -9,18 +12,18 @@ const line = (entry: Entry) => ({
   ...(isFall(entry) ? { place: entry.place } : {}),
 })
 export const orders = { highest: 'height', longest_drop: 'drop', widest: 'width', most_water: 'flow' } as const
-export function search(query: string, limit: number, order?: keyof typeof orders) {
+export function search(query: string, args: Args, order?: keyof typeof orders) {
   let found = query.trim() || !order ? find(entries, query) : [...entries]
   if (order) {
     const key = orders[order]
-    // A fall with one drop has only a height.
+    // A multi-step fall's total height is not its longest drop.
     const size = (entry: Entry) => {
-      const figure = isFall(entry) ? entry[key] ?? (key === 'drop' ? entry.height : undefined) : undefined
+      const figure = isFall(entry) ? entry[key] ?? (key === 'drop' ? leapOf(entry) : undefined) : undefined
       return figure === undefined ? -1 : high(figure)
     }
     found = found.filter((entry) => size(entry) >= 0).sort((a, b) => size(b) - size(a))
   }
-  return { found: found.length, results: found.slice(0, limit).map((entry) => ({ ...line(entry), ...(order && isFall(entry) ? { kind: entry.kind, ...sizes(entry) } : {}) })) }
+  return page(found, args, (entry) => ({ ...line(entry), ...(order && isFall(entry) ? { kind: entry.kind, ...sizes(entry) } : {}) }))
 }
 
 const section = ({ title, text, formula }: Section) => ({ title, text: text.map(plainText).join('\n\n'), ...(formula ? { formula } : {}) })

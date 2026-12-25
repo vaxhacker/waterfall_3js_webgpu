@@ -1,29 +1,79 @@
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, nothing, svg, type PropertyValues } from 'lit'
+import type { CameraRig } from '../sim/camera'
+import { draftFrame } from '../sim/frames'
 import { controls, type Parameter, type Settings } from '../sim/settings'
+import { suspension } from '../sim/suspended'
 import { sliderLabel } from './catalog'
 import { type Field, SettingsPanel } from './fields'
 import { KeepFocus } from './keep-focus'
 import './maker-mark'
 import './orb-stop'
 import type { OrbStop } from './orb-stop'
-import './preset-picker'
+import { matchesRecipe } from './preset-picker'
 import './record-sleeve'
 import type { RecordSleeve } from './record-sleeve'
 import { revealSetting } from './reveal'
-import { counted, pageOf, placeKeys, reach, type Sleeve, sleeve, type SphereFeed, sphereKeys, type SphereKey, spherePages, spheresChanged, type Spot, unreach, valueText } from './spheres-layout'
+import { counted, pageOf, type Sleeve, sleeve, type SphereFeed, sphereKeys, type SphereKey, spherePages, spheresChanged, type Spot, valueText } from './spheres-layout'
+import { fitSpheres, flows, type Location, locations, motions, type Placement, placeSpheres, positions, upstream } from './sphere-choices'
 import { StopSeats } from './stop-seats'
 import { sphereBank } from './suspended'
 import styles from './styles/spheres-studio.css'
 
-const anchors = sphereBank.groups!.find(({ fields }) => fields.includes('orbAnchor'))!.recipes as readonly { name: string; patch: Partial<Settings>; description: string }[]
+const modes = ['Place', 'Motion', 'Drips', 'Dials'] as const
+type Mode = typeof modes[number]
+type Motion = keyof typeof motions
+const motionNames = Object.keys(motions) as Motion[]
+// Auto can choose a different landmark when the next path needs more space.
+type FittedMotion = { name: Motion; patch: Partial<Settings> }
+type Selection = Placement & { target: Placement['name']; fitted: FittedMotion | undefined }
+const symbols = [
+  'M2 19h20M12 1v5m0 8v4M3 10h5m8 0h5M5 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0',
+  'M1 12c4-16 7 16 12 0s7-2 10 0M2 20h19m-4-3 4 3-4 3',
+  'M12 2C10 6 5 11 5 15a7 7 0 1 0 14 0C19 11 14 6 12 2ZM9 15q0 3 3 3',
+  'M4 2v7m0 5v8M12 2v12m0 5v3M20 2v4m0 5v11M1 9h6v5H1zM9 14h6v5H9zM17 6h6v5h-6z',
+]
+const paths = [
+  'M1 10H23', 'M1 12Q6 3 12 10T23 9', 'M1 10Q3 3 5 10T9 10Q13 -5 17 10T23 10',
+  'M2 10H22M6 6L2 10L6 14M18 6L22 10L18 14', 'M12 1V19M8 5L12 1L16 5M8 15L12 19L16 15',
+  'M3 5C12 -4 23 20 18 16C9 10 4 19 3 12S17 1 22 9',
+  'M5 5A10 7 0 1 1 2 10M1 5H6V1', 'M19 5A10 7 0 1 0 22 10M23 5H18V1',
+  'M2 6Q9 -1 11 10T22 12M2 15Q8 11 13 5T22 6',
+]
+const dots = [[4, 10], [12, 10], [20, 10], [12, 14], [12, 7], [12, 3], [7, 4], [14, 6], [19, 3]]
+const hints = [
+  'Over the left edge of the pool', 'Over open water in front of the falls', 'Over the right edge of the pool',
+  'Low over the near water', 'Close to the splash zone', 'Above the spray',
+  'Just above the shaped brink', 'At the first bend upstream', 'Near the head of the river',
+]
+const descriptions = {
+  Place: 'Find a clear spot relative to the water and the current shot.',
+  Motion: 'Change the path while keeping the liquid finish and drips.',
+  Drips: 'Choose how drops form and leave the wet surface.',
+  Dials: 'Inspect all 79 settings and adjust the shape and tether on the sleeve.',
+  Still: 'Stop the programmed movement. Impacts can still move the surface.',
+  Float: 'Drift slowly in three dimensions.',
+  Breathe: 'Gently swell and shrink in place.',
+  Sway: 'Sweep from side to side on a low, wide path.',
+  Bob: 'Rise and fall on a narrow path.',
+  Tumble: 'Tilt the orbit into depth and turn the ribbons.',
+  Orbit: 'Follow an oval around the chosen spot.',
+  Reverse: 'Follow the oval in the opposite direction.',
+  Swarm: 'Scatter the group and add an uneven drift.',
+  Off: 'Stop new drips. Falling drops finish their journey.',
+  Dew: 'Gather a small bead every few seconds.',
+  Drops: 'Release distinct drops from a pair of wet spots.',
+  Threads: 'Draw out a long, tapering thread before release.',
+  Rain: 'Scatter small drops across the wet surfaces.',
+  Pour: 'Feed a steady stream from the low point of each form.',
+} satisfies Record<Mode | keyof typeof motions | keyof typeof flows, string>
 const [, slowest, fastest] = controls.orbTether
 /** Tether frequency runs along a short rule beside its orb. */
 const rule = 58
 const along = (hertz: number) => rule * Math.sqrt((hertz - slowest) / (fastest - slowest))
 const hertz = (pixels: number) => slowest + (fastest - slowest) * (Math.min(rule, Math.max(0, pixels)) / rule) ** 2
 /** Room for each name and value beside its stop. */
-const cards = { stretch: { width: 157, height: 27 }, centre: { width: 173, height: 46 }, tether: { width: 180, height: 27 } }
-const small = { stretch: { width: 142, height: 22 }, centre: { width: 156, height: 39 }, tether: { width: 163, height: 22 } }
+const cards = { stretch: { width: 157, height: 27 }, tether: { width: 180, height: 27 } }
+const small = { stretch: { width: 142, height: 22 }, tether: { width: 163, height: 22 } }
 const owned = (key: unknown): key is SphereKey => sphereKeys.includes(key as SphereKey)
 
 /** Spheres: the scene's suspended cluster as liquid chrome on a record sleeve.
@@ -36,6 +86,10 @@ export class SpheresStudio extends SettingsPanel {
     running: { type: Boolean },
     preview: { type: Boolean, reflect: true },
     readSpheres: { attribute: false },
+    rig: { attribute: false },
+    mode: { state: true },
+    location: { state: true },
+    blocked: { state: true },
     page: { state: true },
     chosen: { state: true },
     size: { state: true },
@@ -44,6 +98,10 @@ export class SpheresStudio extends SettingsPanel {
   declare running?: boolean
   declare preview?: boolean
   declare readSpheres?: SphereFeed
+  declare rig?: CameraRig
+  private declare mode: Mode
+  private declare location: Selection | undefined
+  private declare blocked: 'spot' | 'fit' | Motion | undefined
   /** The open line of the index. */
   declare page: number
   /** The setting on the strip: the last one touched or focused. */
@@ -58,10 +116,11 @@ export class SpheresStudio extends SettingsPanel {
 
   constructor() {
     super()
+    this.mode = 'Place'
     this.page = 0
     this.chosen = 'orbCount'
     this.size = '640 756'
-    new KeepFocus(this, () => this.renderRoot.querySelector<HTMLElement>('.sw button:enabled')?.focus({ preventScroll: true }))
+    new KeepFocus(this, () => this.renderRoot.querySelector<HTMLElement>('.spine [aria-pressed=true]')?.focus({ preventScroll: true }))
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -90,6 +149,7 @@ export class SpheresStudio extends SettingsPanel {
   private empty(live = this.live) { return this.settings.orbCount < .5 && (live?.orbCount ?? 0) < .5 }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('settings')) this.blocked = undefined
     const [width = 640, height = 756] = this.size.split(' ').map(Number)
     if (width !== this.layout.width || height !== this.layout.height) this.layout = sleeve(width, height)
   }
@@ -105,6 +165,7 @@ export class SpheresStudio extends SettingsPanel {
   async reveal(field: Field) {
     const page = pageOf(field)
     if (page < 0 || !owned(field)) return false
+    this.mode = 'Dials'
     this.page = page
     this.chosen = field
     await this.updateComplete
@@ -115,15 +176,23 @@ export class SpheresStudio extends SettingsPanel {
     const key = keys.length ? keys.length === 1 ? keys[0] : undefined
       : event.composedPath().find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.key)?.dataset.key
     if (owned(key)) this.chosen = key
+    if (key === 'orbCount' && keys.length && (this.empty() || this.current())) {
+      const count = (event as CustomEvent<Settings>).detail.orbCount
+      if (count > 0) {
+        event.stopPropagation()
+        this.moveTo(this.current()?.target ?? 'Auto', { orbCount: count })
+        this.chosen = 'orbCount'
+      }
+    }
   }
 
   /** Keep the stops around the middle orb, off the liquid and on the sleeve. */
   private readonly place = (spots: readonly Spot[]) => {
     const [orb] = spots, { spine, side, phone, width } = this.layout
-    if (!orb) return
-    const room = { left: spine, right: width, bottom: side, inset: phone ? 16 : 18, gap: phone ? 14 : 15 }, taken: Parameters<StopSeats['seat']>[3] = []
+    if (!orb || this.mode !== 'Dials') return
+    const room = { left: spine, right: width, bottom: side, inset: phone ? 22 : 18, gap: phone ? 14 : 15 }, taken: Parameters<StopSeats['seat']>[3] = []
     if (!phone) taken.push({ x: spine, y: side - 34, width: 130, height: 34 })
-    for (const name of ['stretch', 'centre', 'tether'] as const) {
+    for (const name of ['stretch', 'tether'] as const) {
       const stop = this.renderRoot.querySelector<OrbStop>(`orb-stop.${name}`)
       if (!stop) return
       const card = !phone ? cards[name] : stop.matches('[data-chosen], :focus-within') ? small[name] : undefined
@@ -141,14 +210,10 @@ export class SpheresStudio extends SettingsPanel {
   private readonly busy = () => [...this.renderRoot.querySelectorAll<OrbStop>('orb-stop')].some(stop => stop.held)
   private readonly seats = new StopSeats()
   private way = 1
-  private readonly pull: Record<'stretch' | 'centre' | 'tether', NonNullable<OrbStop['haul']>> = {
+  private readonly pull: Record<'stretch' | 'tether', NonNullable<OrbStop['haul']>> = {
     stretch: ([from = 1], _dx, dy) => {
       const height = this.height()
       return [from * Math.max(.05, (height - dy) / height)]
-    },
-    centre: ([x = 0, y = 0], dx, dy) => {
-      const [across, up] = placeKeys(this.settings), unit = this.layout.side / 480
-      return [unreach(across, reach(across, x) + dx / unit), unreach(up, reach(up, y) + dy / unit)]
     },
     tether: ([from = 1], dx) => [hertz(along(from) + this.way * dx)],
   }
@@ -162,29 +227,142 @@ export class SpheresStudio extends SettingsPanel {
 
   private step(key: SphereKey, by: number) {
     const [, min, max] = controls[key], value = Math.min(max, Math.max(min, Math.round(this.settings[key]) + by))
-    if (value !== this.settings[key]) this.tune({ [key]: value })
+    if (value === this.settings[key]) return
+    this.chosen = key
+    if (key === 'orbCount' && value > 0 && (this.empty() || this.current())) {
+      this.moveTo(this.current()?.target ?? 'Auto', { orbCount: value })
+      this.chosen = key
+    } else this.tune({ [key]: value })
   }
   private row(key: SphereKey) {
     const label = sliderLabel(key), value = this.settings[key], [, min, max] = controls[key], switches = counted.has(key)
+    if (positions.has(key)) return html`<button type="button" class="coordinate" data-key=${key} data-setting=${key}
+      aria-label=${`${label} · ${valueText(key, value)}`} aria-pressed=${this.chosen === key}
+      aria-description="Choose a location in Place. Select this value to map or pin it." data-tip="Choose a location in Place. Select this value to map or pin it."
+      @click=${() => { this.chosen = key }}>${label}<b>${valueText(key, value)}</b></button>`
     return html`<flow-slider class=${switches ? 'count' : nothing} data-key=${key} ?data-mapped=${!!this.settings.routes[key]}
       .param=${key} .label=${label} .compact=${true} .direct=${true} .mask=${0} .value=${value}>${switches ? html`<span class="sw">
-        <button type="button" tabindex="-1" aria-label=${`Fewer · ${label}`} ?disabled=${value <= min} @click=${() => this.step(key, -1)}></button>
-        <button type="button" aria-label=${`More · ${label}`} ?disabled=${value >= max} @click=${() => this.step(key, 1)}></button></span>` : nothing}
+        <button type="button" aria-label=${`Fewer · ${label}`} aria-description=${suspension.advice[key]} ?disabled=${value <= min} @click=${() => this.step(key, -1)}></button>
+        <button type="button" aria-label=${`More · ${label}`} aria-description=${suspension.advice[key]} ?disabled=${value >= max} @click=${() => this.step(key, 1)}></button></span>` : nothing}
     </flow-slider>`
   }
-  private stop(name: 'stretch' | 'centre' | 'tether', way: OrbStop['way'], keys: readonly Parameter[], hint: string) {
+  private stop(name: 'stretch' | 'tether', way: OrbStop['way'], keys: readonly Parameter[], hint: string) {
     return html`<orb-stop class=${name} way=${way} data-key=${keys[0]!} ?data-chosen=${keys.includes(this.chosen)} .keys=${keys} .settings=${this.settings}
       .hint=${hint} .haul=${this.pull[name]} @pointerdown=${this.measure}></orb-stop>`
   }
 
   private spine() {
-    const s = this.settings, at = Math.min(2, Math.max(0, s.orbAnchor))
-    return html`<div class="spine" role="group" aria-label="Anchor">
-      <flow-slider class="anchor" data-key="orbAnchor" ?data-mapped=${!!s.routes.orbAnchor} .param=${'orbAnchor'} .label=${sliderLabel('orbAnchor')}
-        .compact=${true} .direct=${true} .mask=${0} .value=${s.orbAnchor}></flow-slider>
-      <div class="rail"><i style=${`top:${at * 50}%`}></i>
-        ${anchors.map(({ name, patch, description }, i) => html`<button type="button" style=${`top:${i * 50}%`} aria-pressed=${s.orbAnchor === i}
-          aria-description=${description} data-tip=${description} @click=${() => this.tune(patch)}>${name}</button>`)}</div>
+    const count = Math.round(this.settings.orbCount)
+    return html`<div class="spine">
+      <div role="group" aria-label="Spheres controls" class="modes">
+        ${modes.map((name, i) => html`<button type="button" aria-pressed=${this.mode === name} aria-description=${descriptions[name]}
+          @click=${() => { this.mode = name }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${symbols[i]} /></svg>${name}</button>`)}
+      </div>
+      <div class="quantity" role="group" aria-label="Sphere count">
+        <button type="button" aria-label="Add sphere" aria-description="Add one form to this group." ?disabled=${count >= controls.orbCount[2]} @click=${() => this.step('orbCount', 1)}>+</button>
+        <output aria-label="Sphere count">${String(count).padStart(2, '0')}</output><small>Orbs</small>
+        <button type="button" aria-label="Remove sphere" aria-description="Remove one form. Zero clears the group." ?disabled=${!count} @click=${() => this.step('orbCount', -1)}>−</button>
+      </div>
+    </div>`
+  }
+  private current() {
+    const here = this.location
+    if (this.empty() || (here?.patch.orbAnchor === 2 && !this.settings.riverEnabled)) return
+    return here && matchesRecipe(this.settings, here.patch) ? here : undefined
+  }
+  private activeMotion() {
+    const here = this.current()
+    if (here?.fitted && matchesRecipe(this.settings, here.fitted.patch)) return here.fitted.name
+    return motionNames.find(name => matchesRecipe(this.settings, motions[name]))
+  }
+  private fitPath(motion?: Motion) {
+    const patch: Partial<Settings> = motion ? { ...motions[motion] } : {}
+    if (motion && this.settings.orbCount < .5) patch.orbCount = 1
+    this.moveTo('Fit', patch, motion)
+  }
+  private moveTo(place: Location | 'Auto' | 'Fit', extra: Partial<Settings> = {}, motion?: Motion) {
+    const s = this.settings, sim = this.readSpheres?.()
+    const scene = Object.assign(draftFrame(s), extra)
+    if (place !== 'Fit' && s.orbCount < .5 && extra.orbCount === 1) scene.orbCount = 0
+    const result = place === 'Fit' ? fitSpheres(scene, sim?.terrain, this.rig) : placeSpheres(scene, place, sim?.terrain, this.rig)
+    if (!result) {
+      // A requested path may have no valid position at full size. Leave
+      // the scene intact and let one explicit press fit that same path.
+      this.blocked = place === 'Fit' ? 'fit' : motion ?? 'spot'
+      if (this.blocked === 'spot') this.mode = 'Place'
+      return
+    }
+    this.blocked = undefined
+    const coordinates = { ...result.patch }
+    delete coordinates.orbCount
+    // Moving a fitted orbit changes its coordinates, not its scaled path.
+    // Compare only the dials the motion owns so a real path edit reads Custom.
+    let fitted = motion ? undefined : this.current()?.fitted
+    const name = place === 'Fit' ? motion ?? this.activeMotion() : undefined
+    if (name) {
+      const patch: Partial<Settings> = { ...motions[name] }
+      for (const key of ['orbWidth', 'orbHeight', 'orbDepth', 'orbDrift'] as const) {
+        if (key in patch) patch[key] = coordinates[key] ?? scene[key]
+      }
+      fitted = { name, patch }
+    }
+    this.location = { ...result, patch: coordinates, target: place === 'Fit' ? 'Auto' : place, fitted }
+    this.chosen = s.orbCount < .5 ? 'orbCount' : result.patch.orbAnchor ? 'orbClear' : 'orbY'
+    this.tune({ ...extra, ...result.patch })
+  }
+  private apply(patch: Partial<Settings>, motion?: Motion) {
+    const here = this.current()
+    if (this.empty() && patch.orbDrip !== 0) this.moveTo('Auto', patch, motion)
+    else if (here && motion) this.moveTo(here.target, patch, motion)
+    else this.tune(patch)
+    this.chosen = this.mode === 'Drips' ? 'orbDrip' : patch.orbOrbit ? 'orbOrbit' : patch.orbPulse ? 'orbPulse' : 'orbDrift'
+  }
+  private diagram(i: number) {
+    if (this.mode === 'Motion') return html`<svg viewBox="0 0 24 20" aria-hidden="true"><path d=${paths[i]} /></svg>`
+    if (this.mode === 'Drips') return html`<svg viewBox="0 0 24 20" aria-hidden="true">
+      <path d="M3 3h18" />${i ? Array.from({ length: i === 4 ? 3 : i === 5 ? 2 : 1 }, (_, j) => {
+        const x = i === 4 ? 5 + j * 7 : i === 5 ? 9 + j * 6 : 12
+        return html`<svg x=${x - 4} y="3" width="8" height="17" viewBox="0 0 8 17">
+          <path d=${i === 1 ? 'M4 0V3' : i === 3 || i === 5 ? 'M4 0V13' : 'M4 0V5M4 10v3'} />
+          <circle cx="4" cy=${i === 1 ? 5 : 13 - j * 2} r=${i === 4 ? 1.6 : 2.5} /></svg>`
+      }) : svg`<path d="M6 7l12 10M6 17L18 7" />`}</svg>`
+    const [x, y] = dots[i]!
+    return html`<svg viewBox="0 0 24 20" aria-hidden="true"><path d=${i < 6 ? 'M1 14q3 5 11 5t11-5' : 'M2 18V9H9Q16 11 22 6'}/>
+      <circle cx=${x} cy=${y} r="3.3"/></svg>`
+  }
+  private choices() {
+    const { mode, settings: s } = this, here = this.current()
+    const places = mode === 'Place', dripping = mode === 'Drips'
+    const programs: Record<string, Partial<Settings>> = dripping ? flows : motions
+    const names = places ? locations : Object.keys(programs)
+    const active = places ? here?.target : dripping ? names.find(name => matchesRecipe(s, programs[name]!)) : this.activeMotion()
+    const retry = mode === 'Motion' && this.blocked !== 'spot' && this.blocked !== 'fit' ? this.blocked : undefined
+    const offerFit = !dripping && this.blocked !== 'fit' && (!!retry ||
+      (s.orbCount >= .5 && (this.blocked === 'spot' || !!here?.cropped || (!places && !here))))
+    const message = retry ? 'Path needs room.'
+      : this.blocked === 'spot' || this.blocked === 'fit' ? offerFit ? 'No clear spot.' : 'No clear spot. Try a wider view.'
+      : here?.outside ? 'Out of view.' : here?.cropped ? 'Tight view.'
+      : here?.patch.orbWidth !== undefined ? 'Group sized to fit this view.'
+      : !places ? 'Keeps the finish and drips.'
+      : here?.patch.orbRadius ? 'First sphere sized to fit this view.'
+      : here?.target === 'Auto' && here.name !== 'Auto' ? `Auto chose ${here.name}.`
+      : !s.riverEnabled ? 'Bend and Source turn on the river.' : 'Follows the shape of the falls.'
+    return html`<div class="quick" role="group" aria-label=${mode} ?data-drips=${dripping} ?data-tight=${offerFit}>
+      <header><h2>${places ? 'Placement' : dripping ? 'Dripping' : 'Movement'}</h2>
+        ${places ? html`<button type="button" class="auto" aria-description="Find room in this shot. A new first sphere can be sized to fit." aria-pressed=${here?.target === 'Auto'} @click=${() => this.moveTo('Auto')}>Auto place</button>`
+          : html`<span>${active ?? 'Custom'}</span>`}</header>
+      <div class="choices">${names.map((name, i) => {
+        const enable = places && upstream(name as Location) && !s.riverEnabled
+        const tip = places ? hints[i] + (enable ? ' · Turns on the river' : '') : descriptions[name as keyof typeof descriptions]
+        return html`<button type="button" aria-label=${name} aria-description=${tip}
+          aria-pressed=${name === active} @click=${() => places ? this.moveTo(name as Location) : this.apply(programs[name]!, dripping ? undefined : name as Motion)}>
+          ${this.diagram(i)}<span>${name}${enable ? ' +' : ''}</span></button>`
+      })}</div>
+      ${dripping ? html`<section aria-label="Drop controls">${this.row('orbDrip')}${this.row('orbDripRadius')}</section>`
+        : html`<div class="status"><p role="status">${message}</p>
+          ${offerFit ? html`<button type="button" class="fit" @click=${() => this.fitPath(retry)}
+            aria-description="Find a clear spot in this view and shrink the group and its path if needed.">Fit ${retry ?? 'group'}</button>` : nothing}</div>`}
     </div>`
   }
   private strip() {
@@ -194,32 +372,32 @@ export class SpheresStudio extends SettingsPanel {
   }
 
   protected override render() {
-    const { settings: s, layout, preview, page } = this, { title, fields } = spherePages[page]!, [across, up] = placeKeys(s)
-    const empty = this.empty(), moored = s.orbAnchor >= 1
-    return html`<article aria-label="Spheres" ?inert=${preview} ?data-phone=${layout.phone} ?data-empty=${empty}
+    const { settings: s, layout, preview, page } = this, { title, fields } = spherePages[page]!
+    const empty = this.empty(), dials = this.mode === 'Dials'
+    return html`<article aria-label="Spheres" ?inert=${preview} ?data-phone=${layout.phone} ?data-empty=${empty} ?data-dials=${dials}
       style=${`--spine:${layout.spine}px;--side:${layout.side}px;--cell:${layout.cell}px`}
       @focusin=${this.take} @pointerup=${this.take} @tune=${this.take}>
       <record-sleeve .layout=${layout} .settings=${s} .readSpheres=${this.readSpheres} .preview=${!!preview}></record-sleeve>
       <h1>Spheres</h1>
       ${this.spine()}
       ${empty ? html`<div class="empty"><p>No spheres in this scene</p>
-        <button type="button" aria-description="Sets Suspended spheres to 1." @click=${() => this.tune({ orbCount: 1 })}>Add the first sphere</button></div>` : html`
+        <button type="button" aria-description="Finds a clear position for one sphere." @click=${() => this.moveTo('Auto')}>Add the first sphere</button></div>` : !dials ? nothing : html`
       ${this.stop('stretch', 'y', ['orbStretch'], 'Pull up to stretch every orb, down to flatten it.')}
       ${this.stop('tether', 'x', ['orbTether'], 'Pull away from the orb for a quicker return after a hit.')}
-      ${this.stop('centre', 'xy', [across, up], moored
-        ? 'Drag the group across the channel, or higher over its water.' : 'Drag the group from bank to bank, or higher over the pool.')}`}
+      `}
       <maker-mark></maker-mark>
+      ${!dials ? this.choices() : html`
       ${layout.phone ? html`<label class="pick"><span>${title}</span><em>${fields.length} of ${sphereKeys.length}</em>
         <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.5l5 5 5-5"/></svg>
-        <select aria-label="Index" @change=${(e: Event) => { this.page = (e.target as HTMLSelectElement).selectedIndex }}>
+        <select aria-label="Index" aria-description="Choose which group of settings to show below." @change=${(e: Event) => { this.page = (e.target as HTMLSelectElement).selectedIndex }}>
           ${spherePages.map((entry, i) => html`<option .selected=${i === page}>${entry.title} · ${entry.fields.length}</option>`)}</select></label>`
         : html`<nav aria-label="Index">${spherePages.map((entry, i) => html`<button type="button" aria-current=${i === page ? 'true' : nothing}
+          aria-label=${entry.title} aria-description=${`${entry.fields.length} settings including ${sliderLabel(entry.fields[0]!)} and ${sliderLabel(entry.fields[1]!)}.`}
           @click=${() => { this.page = i }}>${entry.title}<i></i><b>${entry.fields.length}</b></button>`)}</nav>`}
       <section aria-label=${title} ?data-dense=${fields.filter(key => !counted.has(key)).length > 6}>
         ${fields.map(key => this.row(key))}
-        ${layout.phone ? this.presets() : nothing}
-      </section>
-      ${layout.phone ? nothing : this.presets()}
+      </section>`}
+      ${this.presets()}
       ${this.strip()}
     </article>`
   }

@@ -1,6 +1,6 @@
 # WaterfallLISP
 
-Open **Apps → WaterfallLISP** and type. Every setting is a function with the setting’s name.
+Open **Apps → WaterfallLISP** and type. Call a setting by name to read or change it. Use `(find "fog")` to see which settings the listener offers.
 
 ```lisp
 (flow)                 ; read it
@@ -10,7 +10,7 @@ Open **Apps → WaterfallLISP** and type. Every setting is a function with the s
 (fire t)               ; switches take t or nil
 ```
 
-For a single command you can leave out the parentheses: `flow 18` does the same as `(flow 18)`. The parentheses still missing at the end show faintly, and Enter closes them for you. Next to a parenthesis, the one that belongs to it lights up. One `)` too many changes nothing, and the answer says where it is.
+For a single command you can leave out the parentheses: `flow 18` does the same as `(flow 18)`. The parentheses still missing at the end show faintly, and Enter closes them for you. Next to a parenthesis, the one that belongs to it lights up. One `)` too many changes nothing, and the answer says where it is. A trailing `'` or `#'` still needs a value or function. Enter reports the missing part and leaves the whole line unapplied.
 
 | To | Type |
 | --- | --- |
@@ -24,7 +24,7 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 | See the basics | `(help)` |
 | Close the window | `(bye)` |
 
-**Tab** finishes a name, a choice or a scene. Press it again to list what fits, and again to step through the list. **Shift+Tab** steps back, **Enter** keeps the one you are on and **Esc** closes the list. On a phone a few matches show above the prompt while you type. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. **Shift+Enter** starts a new line, and pasted lines stay as they are. Click a line of an answer to put it at the prompt.
+**Tab** finishes a name, a choice or a scene. Press it again to list what fits, and again to step through the list. **Shift+Tab** steps back, **Enter** keeps the one you are on and **Esc** closes the list. Moving the caret to another word ends completion on the old one. On a phone a few matches show above the prompt while you type. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. With no selection, **Ctrl+C** clears the prompt and its draft and stops settings that are still moving. **Shift+Enter** starts a new line, and pasted lines stay as they are. Click a line of an answer to put it at the prompt.
 
 If a change does nothing in this scene, the answer often says why. After `(rate-a 2)` on a synced LFO, for example, it tells you to switch off Sync.
 
@@ -32,7 +32,7 @@ Drag the window’s bottom right corner to resize it, or double-click the corner
 
 ## Answers with controls
 
-Some answers are more than text. They show the same controls as the app’s own windows:
+The listener can show the same controls as the app’s own windows.
 
 | Type | You get |
 | --- | --- |
@@ -45,14 +45,31 @@ Some answers are more than text. They show the same controls as the app’s own 
 
 They show the scene that is open now, also when you change it somewhere else. Click a name to put the call at the prompt as it stands, such as `(flow 18)`. After you turn a slider you can type on, and the letters go to the prompt.
 
-A list of names shows all of them, so a function can be a small panel of your own:
+### Return a live control
+
+The last expression in a function supplies its answer. Try these one line at a time.
 
 ```lisp
-(defun desk () '(flow mist sky (lfo a) (channel drone)))
-(desk)
+(defun strip (id) (channel id))
+(strip 'wf-2080)
+(apply #'strip '(drone))
+(length (strip 'wf-2080))
 ```
 
-Reading shows a control and changing answers in a line of text. The value is the same as before: `(* 2 (flow))` is a number. Selected answers copy as text.
+The middle two lines give you working mixer strips. The last line counts the items in a channel’s list of settings. A call used in a calculation, stored in a variable or passed as an argument supplies its ordinary Lisp value. For example, `(* 2 (flow))` is a number and `(list (flow) (mist))` is a list of two readings. A function can also return a slider through a conditional or a call to another function.
+
+### Build a panel from data
+
+Return a list of names to choose which controls appear together. You can quote the whole list or compute it.
+
+```lisp
+(defun desk () '(flow mist sky (lfo a) (channel wf-2080)))
+(desk)
+(defun strips (ids) (mapcar (lambda (id) (list 'channel id)) ids))
+(strips '(drone wf-2080))
+```
+
+Every entry must name a setting, scene, LFO or channel. The listener shows up to 12 entries and counts any others. If even one entry is ordinary data, the whole list prints as data. For example, `'((flow nil))` stays a list. Selected answers copy as text.
 
 ## More, less, and LFOs
 
@@ -105,16 +122,47 @@ Each word is the knob of that name in the mixer. `:dry` is the direct sound, and
 (defun rush (n &optional (top 24)) (flow (min top (* n (flow)))))
 ```
 
-Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one. If a later version takes a name you use, yours stays until you forget it.
+Then `(storm)` and `(rush 2)` work like the built-in ones. Your definitions stay in this browser across scenes and reloads. `(forget 'storm)` removes one. If a later version takes a name you use, yours stays until you forget it.
 
 `(describe 'storm)` shows a function you wrote. Click it to edit it. Words from other Lisps, such as `defparameter`, answer with what to type here.
+
+### Pass a function or keep a binding
+
+```lisp
+(defun twice (f x) (f (f x)))
+(twice #'1+ 40)
+(twice (lambda (n) (+ n 2)) 38)
+(let* ((x 1) (read-x (lambda () x)) (x 5)) (list (read-x) x))
+```
+
+Both calls to `twice` return 42. Use `#'` for a function and `'` for a name. You can also call a quoted name explicitly with `funcall`.
+
+A `let` evaluates its initial values in the surrounding scope. A `let*` binds each name in turn. Optional defaults also see the earlier arguments. A function keeps the bindings it could see when it was made. The last example returns `(1 5)` because the second `x` has a separate binding. Updating the original binding with `setq` or `incf` changes what every function that shares it sees.
+
+### Edit functions that share a variable
+
+```lisp
+(let* ((id 'wf-2080)
+       (reader (lambda () (channel id))))
+  (defun choose! (next) (setq id next))
+  (defun selected () (reader)))
+(describe selected)
+(choose! 'drone)
+(selected)
+```
+
+Click the definition returned by `(describe selected)`. The prompt brings back both functions because they share the selected channel through `reader`. Press Enter to keep them together. The last two lines select Drone and show its live mixer strip.
+
+If two independent variables share a name, the editor can give one a suffix such as `n-2` to keep them separate. A quoted name stays unchanged. If one of the functions was created for this scene with `setq`, editing it keeps it connected until you leave the scene. Only the saved functions come back after a reload.
+
+### Keep names across scenes
 
 | Level | Made with | Lasts |
 | --- | --- | --- |
 | Global | `(defvar mist-top 80)`, `(defun …)` | Through scenes, tours and a reload |
 | Local | `(setq calm 4)` | Until you open another scene or tour |
 
-`setq` is for names of your own. To change a setting, type `(flow 18)`.
+Use `setq` to update an existing binding or create a scene-local name. To change a setting, type `(flow 18)`. A keyword such as `:over` stands for itself, so choose a variable name without the colon.
 
 ```lisp
 (defvar calm 4)                  ; everywhere
@@ -130,11 +178,15 @@ With two tabs open, what you forget or replace in one stays that way, unless you
 
 In a tour, names last through every stop and loop. When you stop it, the scene on screen keeps them. An A/B mix keeps them too.
 
-A line happens all at once. If any part of it fails, no setting, scene, window or function changes. It also fails if what it makes is too big to save. `(undo)`, `(redo)` and a step of the history need a line without other changes to the scene.
+A line happens all at once. If any part fails, the listener restores the previous settings, scene, windows and definitions. This includes a browser refusing a required save. Press **↑** to recall the input and try again.
+
+A line like `(sky "Nebula") (flow 18 :over 2)` makes one history step. After the glide finishes, one `(undo)` restores both settings. Use `(undo)`, `(redo)` or a history step on a line without other changes to the scene.
 
 A setting that moves with `:over` keeps moving when you hide or close the window. It stops when you change it yourself, load a scene or start a tour.
 
 ## Lists
+
+The empty list and `nil` mean the same thing. Either turns off a switch and counts as zero in arithmetic. Displayed numbers may be rounded. Saved numbers and editable definitions keep the full value.
 
 ```lisp
 (car '(a b c))                         ; a
@@ -157,7 +209,7 @@ A setting that moves with `:over` keeps moving when you hide or close the window
 | Numbers | `+ - * / 1+ 1- min max abs mod floor round random` |
 | Comparing | `< > <= >= = eq equal not null atom listp consp numberp stringp` |
 
-A function can end by calling itself as often as it likes (tail calls). A line stops by itself after 300,000 steps. For a surprise:
+A function that ends by calling itself uses a tail call. Each line has a limit of 300,000 steps. This example opens a random scene from a search.
 
 ```lisp
 (let ((found (scenes "rain"))) (scene (nth (random (length found)) found)))

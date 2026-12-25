@@ -30,7 +30,8 @@ const options = {
   bundle: true,
   minify: !develop,
   target: 'es2022',
-  loader: { '.wgsl': 'text', '.webp': 'file', '.bin': 'binary' },
+  // A small faceplate image shown on hover must be ready on the first paint.
+  loader: { '.wgsl': 'text', '.webp': 'file', '.inline.webp': 'dataurl', '.bin': 'binary' },
   assetNames: 'assets/[name]-[hash]',
   outfile: destination + '/app.js',
   sourcemap: develop,

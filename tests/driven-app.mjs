@@ -48,7 +48,14 @@ const page = `
   const $stored = new Map
   const localStorage = { getItem: key => $stored.get(key) ?? null, setItem: (key, text) => void $stored.set(key, String(text)), removeItem: key => void $stored.delete(key) }
   const $chance = seed => { $seed = seed }
-  const $fresh = seed => { $stored.clear(); $frames.clear(); $chance(seed) }
+  // Other app bundles in this process must not see our simulated worker.
+  let Worker = globalThis.Worker
+  const $fresh = (seed, queued) => {
+    $stored.clear()
+    $frames.clear()
+    $chance(seed)
+    Worker = globalThis.Worker ?? (queued ? class {} : undefined)
+  }
   const $draw = () => { const due = [...$frames.values()]; $frames.clear(); for (const f of due) f($clock.now) }
   const matchMedia = () => ({ matches: false })
   const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
@@ -89,7 +96,6 @@ function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 
   for (const key of ['has', 'prefetch', 'request']) delete landscapes[key]
   Object.assign(landscapes, { compact, limit, bytes: 0, current: undefined, next: undefined })
   landscapes.cache.clear()
-  globalThis.Worker ??= class {}
   const built = () => ({
     vertices: { buffer: { byteLength: mesh } }, field: { values: new Float32Array(0) },
     architecture: { bounds: new Float32Array(0) }, terrain: { heights: new Float32Array(0) },
@@ -154,7 +160,7 @@ function compiler(seconds, broken = () => false) {
 }
 
 export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, effects, broken } = {}) {
-  m.fresh(chance)
+  m.fresh(chance, !!worker)
   // Landscapes take this many seconds to build. None by default.
   const built = new Map()
   let stopwatch = 0
@@ -182,7 +188,8 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
       show: stand,
       bring: () => true,
       partner(s) { real?.read(s); return card(s, terrain) },
-      clear() {}, prefetch: (s, _compile, blends) => blends && shaders.effects(s, blends), compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
+      clear() {}, prefetch: (s, _compile, blends) => blends && shaders.effects(s, blends), compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {},
+      takeTargets() {}, takeVideoEffects() {}, destroy() {}, releaseTargets() {},
     }
   }
   const shell = new m.CascadeLab()

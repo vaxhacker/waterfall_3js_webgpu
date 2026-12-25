@@ -547,17 +547,8 @@ fn sampleObjective(film:vec2f)->vec3f{
   if(g.lens.y>0. && g.style.x>=2.){
     let z=sampleZ(uv);
     let depth=0.07/(1.-z*0.9995625);
-    // Thin lens circle of confusion in sensor heights. The blur trim
-    // magnifies small circles for miniature and macro shots.
     let close=g.closeFocus.x;
-    let f=g.iris.w;
-    let minFocus=mix(.5,max(.071,(f+1.)*.001),close);
-    let focus=max(minFocus,g.lens.x+(uv.y-.5)*g.iris.z);
-    let coc=max(0.,abs(depth-focus)-g.closeFocus.y*close)/max(.07,depth);
-    let diameter=f*f*coc/(g.lensKit.x*max(1.,1000.*focus-f)*g.frost.w);
-    // Close focus uses the real radius in sensor heights at full blur.
-    // The optional wider band approximates stacking several focus planes.
-    let radius=min(.064,g.lens.y*diameter*mix(15.,.5,close));
+    let radius=focusRadius(depth,uv.y);
     if(radius*g.screen.y>.24){
       var blur=vec3f(0.);
       var weights=0.;

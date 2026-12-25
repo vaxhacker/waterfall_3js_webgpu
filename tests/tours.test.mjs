@@ -9,6 +9,8 @@ const { outputFiles } = await build({
       export * from './src/sim/tours'
       export * from './src/sim/tour-timing'
       export * from './src/sim/tour-scrub'
+      export { videoTransitions } from './src/sim/switcher'
+      export { tourURL, readTour } from './src/sim/share'
       export { reels } from './src/sim/reels'
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
@@ -34,7 +36,7 @@ const { outputFiles } = await build({
 })
 const {
   shots, ShotPath, waterMark, CameraRig, inOneBreath,
-  positionShot, TourCursor, reels,
+  positionShot, TourCursor, reels, videoTransitions, tourURL, readTour,
   sessionPresets,
   dubNotes,
   cue,
@@ -832,4 +834,101 @@ test('Morpheus traces follow every shape control, preserve the cue and meet at t
       }
     }
   }
+})
+
+test('video exits round-trip as a choice of the outgoing cue, even when a scene repeats', async () => {
+  const stop = { ...example.cues[0], mode: 'Video transition', wait: true, keepVolume: true, accentWindow: .25 }
+  const custom = { ...preset(sceneIndex(stop.scene)), vtChroma: 75 }
+  const made = { ...example, cues: [{ ...stop, video: { name: 'Heart', x: 15, soft: 7 } },
+    { ...stop, video: { name: 'Page peel' }, settings: custom }, example.cues[2]] }
+  const round = parseTour(JSON.stringify(made))
+  assert.equal(sameTour(made, round), true)
+  const shelf = saveTour(null, round)
+  assert.equal(JSON.parse(shelf)[0].format, 2)
+  assert.equal(sameTour(made, tourShelf(shelf).tours[0]), true)
+  const url = await tourURL(round, 'https://example.org/')
+  assert.ok(sameTour(made, await readTour(new URL(url).hash)))
+  round.cues[0].video.x++
+  assert.equal(sameTour(made, round), false)
+  const one = (video, mode = 'Video transition') => JSON.stringify({ ...made, cues: [{ ...stop, mode, video }] })
+  for (const video of [null, undefined, {}, { name: 'Inset' }, { name: 'Chroma key' }, { name: 'Luma key' },
+    { name: 'Clock', beats: 1 }, { name: 'Toast', x: 30 }, { name: 'Circle', y: 101 }, { name: 'Future' }])
+    assert.throws(() => parseTour(one(video)))
+  assert.throws(() => parseTour(one({ name: 'Across' }, 'Wipe')))
+  assert.throws(() => parseTour(JSON.stringify({ ...example, after: { morph: made.cues[0] } })))
+})
+
+test('all finite video styles keep settings separate, follow the Out/In split and promote B once', () => {
+  const a = { ...preset(0), vtFeedback: 88 }, b = { ...preset(1), vtFeedback: 20 }
+  for (const name of videoTransitions) for (const [out, timeIn] of [[1, 2], [1, 0], [0, 1], [0, 0]]) {
+    const options = { mode: 'Video transition', video: { name }, hold: 0, out, in: timeIn }
+    const track = new SlideTrack()
+    const length = out + timeIn
+    const half = out && timeIn ? out : length / 2
+    if (length) {
+      const frame = track.advance(half, 0, a, options, 1, b)
+      assert.equal(frame.progress, .5)
+      assert.equal(frame.visibility, 1)
+      assert.equal(frame.swap, false)
+      assert.equal(frame.settings, a)
+      assert.equal(frame.target, b)
+      assert.equal(frame.switcher.name, name)
+    }
+    const end = track.advance(length - half, 0, a, options, 1, b)
+    assert.equal(end.settings, b)
+    assert.equal(end.swap, true)
+    assert.equal(end.complete, true)
+    assert.equal(end.index, 1)
+    assert.equal(end.progress, 1)
+    assert.equal(track.active, false)
+  }
+})
+
+test('picture fades share the hold clock with scrubbing, preserve length and leave legacy files alone', async () => {
+  const shown = { ...example, fadeIn: 1, fadeOut: 2 }
+  const player = new TourPlayer(shown), cursor = new TourCursor(preset(0))
+  assert.equal(tourTiming(shown).total, tourTiming(example).total)
+  assert.ok(!sameTour(shown, example))
+  assert.ok(sameTour(shown, tourShelf(saveTour(null, shown)).tours[0]))
+  assert.ok(sameTour(shown, await readTour(new URL(await tourURL(shown, 'https://example.org')).hash)))
+  assert.deepEqual(parseTour(JSON.stringify({ ...example, fadeIn: 0, fadeOut: 0 })), example)
+  for (const seconds of [11, -.1, null, '1']) assert.throws(() => parseTour(JSON.stringify({ ...example, fadeIn: seconds })))
+  for (const [index, offset, amount] of [[0, 0, 1], [0, .5, .5], [0, 1, 0], [0, 2.2, 0], [2, 1, 0], [2, 2, .5], [2, 3, 1]]) {
+    player.playAt(index, offset)
+    assert.equal(player.blackout, amount)
+    assert.equal(cursor.sample({ tour: shown, index, offset }).blackout, amount)
+  }
+  player.tick(.1)
+  assert.ok(player.ended && player.held)
+  assert.equal(player.tick(5), undefined)
+  assert.equal(player.blackout, 1)
+  player.seek(1)
+  assert.ok(!player.ended)
+  assert.equal(player.blackout, 0)
+})
+
+test('short shows reach full brightness once, waits can see the picture and loop wraps never fade', () => {
+  const show = { ...example, cues: [cue('Victoria Falls', 1, 'Soft morph', 1, 1)], fadeIn: 2, fadeOut: 2 }
+  const single = new TourPlayer(show)
+  for (const amount of [.5, 0, .5, 1]) {
+    single.tick(.25)
+    assert.equal(single.blackout, amount)
+  }
+  const loop = new TourPlayer({ ...show, loop: true }, true)
+  assert.equal(loop.blackout, 0)
+  loop.toggleHold()
+  assert.equal(loop.blackout, 1)
+  loop.tick(1)
+  assert.equal(loop.blackout, 0)
+  loop.tick(2)
+  loop.advance()
+  assert.equal(loop.blackout, 0)
+  assert.ok(!loop.ended)
+  const followed = new TourPlayer(show)
+  followed.follow = { tour: show, exit: show.cues[0] }
+  followed.tick(1)
+  assert.equal(followed.blackout, 0)
+  followed.tick(2)
+  followed.advance()
+  assert.equal(followed.blackout, 0)
 })

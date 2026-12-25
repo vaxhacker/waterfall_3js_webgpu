@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -190,4 +190,49 @@ test('the landing sound goes with the water that lands', () => {
 test('the settings are at the end of Pressure & flight', async () => {
   assert.ok(settingLocations['Fluid › Pressure & flight'].endsWith(keys.join(' ')))
   assert.match(await readFile('src/ui/pressure.ts', 'utf8'), /sliders\('boilAway', 'boilLevel', 'boilBank'\)/)
+})
+
+test('boiling reduces the impulse and dye velocity without shortening the throw', () => {
+  const s = { ...m.defaults, flow: 24, riverEnabled: false, fallDirection: 1, fallDelay: 1,
+    freeze: 0, whirlSpeed: 0, current: 0, foamCurl: 0, foamDrift: 1, fallSmoothing: 0, pulse: 0 }
+  const sim = new m.Simulation()
+  seconds(sim, s, 2)
+  const full = m.dyeCurrent(s, sim.transit, sim.time)
+  const { x, z } = full.land(0)
+  const speed = (dye) => {
+    const { vx, vz } = dye.velocity(x, z)
+    return Math.hypot(vx, vz)
+  }
+  assert.ok(speed(full) > 0)
+  for (const boilAway of [0, 0.25, 0.75, 0.99, 1]) {
+    const settings = { ...s, boilAway }
+    const dye = m.dyeCurrent(settings, sim.transit, sim.time)
+    assert.deepEqual(dye.landing(), full.landing())
+    assert.ok(Math.abs(speed(dye) / speed(full) - Math.sqrt(1 - boilAway)) < 1e-6, String(boilAway))
+  }
+  assert.ok(speed(m.dyeCurrent({ ...s, boilAway: 1, current: 0.5 }, sim.transit, sim.time)) > 0,
+    'an independent pool current still carries dye')
+})
+
+test('the wave solver projects the full delayed sheet but only drives waves with liquid', () => {
+  const s = { ...m.defaults, riverEnabled: false, flow: 24, fallDirection: 1, fallSmoothing: 0,
+    freeze: 0, fallDelay: 1, pulse: 0, current: 0, whirlSpeed: 0 }
+  const sim = new m.Simulation()
+  seconds(sim, s, 2)
+  const device = deviceForAudit()
+  const bed = device.createBuffer({ size: 128 * 128 * 4 })
+  const grid = new m.WaveGrid(device, 128, bed)
+  try {
+    for (const boilAway of [0, 0.25, 0.75, 0.99, 1]) {
+      grid.advance(device.createCommandEncoder(), sim, { ...s, boilAway }, 1)
+      const data = device.log.uniforms.at(-1)
+      const discharge = sim.transit.discharge(0) / 10.5
+      assert.ok(discharge > 2)
+      assert.ok(Math.abs(data[5] - discharge * (1 - boilAway)) < 1e-6)
+      assert.ok(Math.abs(data[10] - Math.sqrt(discharge)) < 1e-6, String(boilAway))
+    }
+  } finally {
+    grid.destroy()
+    bed.destroy()
+  }
 })

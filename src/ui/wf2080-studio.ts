@@ -1,5 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import type { WfReading } from '../sim/wf2080'
+import { wf2080Card } from '../sim/wf2080-card'
+import './sample-card'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
 import { logarithmicDial } from '../sim/dials'
 import { busAudible } from '../sim/mixer'
@@ -83,11 +85,14 @@ export class Wf2080Studio extends InstrumentPanel {
     this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
   }
+  private releaseCard?: () => void
   override connectedCallback() {
     super.connectedCallback()
+    this.releaseCard = wf2080Card.watch(() => this.requestUpdate())
     if (this.hasUpdated) this.watchSize()
   }
   override disconnectedCallback() {
+    this.releaseCard?.()
     this.fit.disconnect()
     clearTimeout(this.wakeTimer)
     this.waking = false
@@ -122,10 +127,11 @@ export class Wf2080Studio extends InstrumentPanel {
     if (!canvas) return
     const s = this.settings, keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot', 'audioTempo'] as const
     const bar = Number(this.heard.split(' ')[2] ?? 0), { page, layer, status, phone } = this
-    const picture = [page, layer, status, phone, page === 'Chord' && bar, ...keys.map(key => s[key])].join()
+    const local = [2, 3].map(i => wf2080Card.playing(i - 2)?.name)
+    const picture = [page, layer, status, phone, ...local, page === 'Chord' && bar, ...keys.map(key => s[key])].join()
     if (picture === this.painted) return
     this.painted = picture
-    paintWf2080(canvas, { page, layer, status, bar, settings: s, sound: soundOf(s) }, phone)
+    paintWf2080(canvas, { page, layer, status, bar, settings: s, sound: soundOf(s), local }, phone)
   }
   private painted = ''
 
@@ -141,11 +147,13 @@ export class Wf2080Studio extends InstrumentPanel {
   }
   /** Play this sound now, whatever kept it from being heard, over the sounds
    * already there. Press the lit one again to switch it off. */
-  private press(index: number) {
+  private press(index: number, clicks: number) {
+    // The browser can recognize a double click even if a long paint delayed its delivery.
+    if (clicks > 1) return
     const s = this.settings, on = !this.blocked && s.audioWf2080 > 0
     this.mapped = 'audioWf2080Sound'
     if (on && Math.round(s.audioWf2080Sound) === index) {
-      // The second half of a double click must not stop what the first began.
+      // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt > 600) {
         this.tune({ ...this.switchOff('audioWf2080', 'audioMixWf2080Mute'), audioMixWf2080Solo: 0 })
       }
@@ -199,8 +207,9 @@ export class Wf2080Studio extends InstrumentPanel {
     const { settings: s, chosen, mapped, page, layer, phone } = this, screen = wfScreen(phone), rows = layerRows(screen.height, screen.width)
     const playing = s.audioWf2080 && !this.blocked ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), strip = sliderLabel(mapped), touched = short[chosen]!
     const part = (dots: number, of: number) => `${(100 * dots / of).toFixed(2)}%`
+    const wave = (i: number) => wf2080Card.playing(i - 2)?.name ?? soundOf(s).layers[i]!.wave
     const sounds = html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf2080Sound">${wfSounds.map(({ name, hint }, i) => html`<button type="button" class="sound"
-          aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${() => this.press(i)}>${name}</button>`)}</div>`
+          aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}</div>`
     return html`<article aria-label="WF-2080" ?data-phone=${phone} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
       ${ear('left', html`<maker-mark class="sticker stripes"></maker-mark>`)}
       <section class="unit main">
@@ -228,8 +237,8 @@ export class Wf2080Studio extends InstrumentPanel {
         </div>
         <fieldset class="layers">
           <legend>Layer</legend>
-          ${wfLayerKeys.map((key, i) => html`<button type="button" class="pad" aria-label=${`Layer ${i + 1}, ${soundOf(s).layers[i]!.wave}`}
-            aria-pressed=${i === layer} data-tip=${`Pick layer ${i + 1}, ${soundOf(s).layers[i]!.wave}. Value then sets how loud it is.`} @click=${() => this.choose(key)}>${i + 1}</button>`)}
+          ${wfLayerKeys.map((key, i) => html`<button type="button" class="pad" aria-label=${`Layer ${i + 1}, ${wave(i)}`}
+            aria-pressed=${i === layer} data-tip=${`Pick layer ${i + 1}, ${wave(i)}. Value then sets how loud it is.`} @click=${() => this.choose(key)}>${i + 1}</button>`)}
         </fieldset>
       </section>
       ${ear('right', html`<company-seal class="sticker"></company-seal>`)}
@@ -241,7 +250,8 @@ export class Wf2080Studio extends InstrumentPanel {
         <div class="strip" role="group" aria-label=${`Mapping and pin for ${strip}`}><strong>${strip.replace(/^WF-2080 /, '')}</strong>${this.routing(mapped, strip)}</div>
       </section>
       ${ear('right', html`<maker-mark class="sticker blue"></maker-mark>`)}
-    </article>`
+    </article>
+    <sample-card .card=${wf2080Card} purpose="Loop WAVs in layers 3 and 4"></sample-card>`
   }
 }
 customElements.define('wf2080-studio', Wf2080Studio)

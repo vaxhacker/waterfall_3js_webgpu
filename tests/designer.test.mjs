@@ -18,6 +18,9 @@ const { outputFiles } = await build({
       export {LIP,fallTime,jetSection} from './src/sim/nappe'
       export {nozzle} from './src/sim/nozzle'
       export {lipSettings, lipSites} from './src/sim/lip-rapids'
+      export * from './src/sim/lip-plan'
+      export {smartLipPlan} from './src/sim/lip-placement'
+      export {lipCut} from './src/sim/lip-cut'
       export {riverPoint} from './src/sim/channel'
       export {rockSlide} from './src/sim/rock-slide'
       export {slideCourse,slidePath} from './src/sim/slide-flow'
@@ -36,7 +39,7 @@ const { defaults, designSurface, LIP, waterfallPrograms, nozzlePrograms, home } 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' vs '))
 
 test('each designer field appears once, with complete, reproducible presets of exactly its own scope', () => {
-  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.lipSettings.defaults }).concat(
+  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.lipSettings.defaults, ...m.lipDesignSettings.defaults }).concat(
     'flow',
     'lip',
     'reach',
@@ -57,6 +60,7 @@ test('each designer field appears once, with complete, reproducible presets of e
       assert.deepEqual(Object.keys(patch).sort(), scope.sort(), name)
       for (const [key, value] of Object.entries(patch)) {
         if (key === 'waterfallShape') assert.ok(m.waterfallShapes.includes(value))
+        else if (key === 'lipPlan') assert.equal(value, '')
         else {
           const [, min, max, step] = m.controls[key]
           assert.ok(value >= min && value <= max, `${name} / ${key}`)
@@ -75,7 +79,8 @@ test('Lip rocks rise from the bed, follow the curved inlet and leave a clear chu
   assert.deepEqual(m.lipSites({ ...s, ...waterfallPrograms.Natural }), [])
   const stones = m.lipSites(s)
   assert.equal(stones.length, 6)
-  assert.equal(designSurface(s, 0).stones.length, stones.length)
+  assert.ok(stones.some(({ top }) => top < 0), 'a submerged cut breaks up the approach')
+  assert.equal(designSurface(s, 0).stones.length, stones.filter(({ top }) => top > 0).length)
   assert.ok(stones.some(({ deep, d }) => deep > d), 'the nose projects over the drop')
   assert.ok(stones.every(({ u, lane, d }) => Math.abs(u) + lane < .5 && (d > .6 || Math.abs(u) > lane)))
   assert.ok(m.lipSites({ ...s, lipRocks: 1 }).every(({ top }) => top < 0), 'submerged at first')
@@ -94,7 +99,78 @@ test('Lip rocks rise from the bed, follow the curved inlet and leave a clear chu
         const p = m.riverPoint(river, site.d, site.u)
         close(p.x, site.x)
         close(p.z, site.z)
-        assert.ok(site.lane > 0 && site.lane < .1 && site.wide > 0 && site.deep > 0)
+        assert.ok(site.lane > 0 && site.lane <= .16 && Math.abs(site.u) + site.lane < .5 && site.wide > 0 && site.deep > 0)
+      }
+    }
+  }
+})
+
+test('lip plans stay inside the banks, leave a chute and turn the same cuts as the wireframe', () => {
+  const plan = m.readLipPlan('')
+  const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: false }
+  assert.equal(defaults.lipFoam, 100)
+  assert.ok(m.designerIdle('lipFoam', { ...state, lipRocks: 0 }, 1, 0))
+  const idle = patch => m.designerIdle('lipFoam', { ...state, ...patch }, 1, 0)
+  assert.equal(idle({ lipFoam: 0 }), '')
+  assert.equal(idle({ foam: 0 }), 'Foam 0%')
+  assert.equal(idle({ riverEnabled: true, riverLinked: false, riverVelocity: -2, riverFoam: 0 }), 'River foam 0%')
+  assert.equal(idle({ riverEnabled: true, riverLinked: true, riverFoam: 0 }), '')
+  assert.equal(idle({ liquid: 'Oil' }), 'No water')
+  assert.equal(idle({ freeze: 94 }), 'Frozen')
+  assert.equal(idle({ fallDirection: 0 }), 'No flow')
+  assert.equal(idle({ lipPlan: m.writeLipPlan(plan.map(r => ({ ...r, height: 0 }))) }), 'No raised rocks')
+  for (const [name, rocks] of Object.entries(m.lipLayouts)) {
+    const lipPlan = m.writeLipPlan(rocks)
+    assert.deepEqual(m.readLipPlan(lipPlan), rocks)
+    assert.equal(m.lipName(lipPlan), name)
+    assert.ok(m.lipGap(rocks) >= 110)
+    const sites = m.lipSites({ ...state, lipPlan })
+    assert.deepEqual(m.lipSites({ ...state, lipPlan, lipFoam: 0 }), sites)
+    for (const rock of sites) {
+      const cut = m.lipCut(rock)
+      assert.ok([...cut.rim, cut.peak].flat().every(n => Math.abs(n) <= 1))
+    }
+  }
+  const stones = m.lipSites(state)
+  assert.ok(stones[0].wide > 1.6 * stones[0].deep)
+  assert.equal(stones.filter(s => s.top > .2).length, 2)
+  const move = (i, patch) => m.adjustLip(plan, i, patch)
+  const edge = m.readLipPlan(move(2, { across: -1000, back: 500, width: 160 }))[2]
+  assert.equal(edge.across, -335)
+  assert.equal(edge.back, m.maxBack)
+  assert.equal(m.readLipPlan(move(2, { back: -4 }))[2].back, 0)
+  assert.equal(m.lipSites({ ...state, lipPlan: move(2, { height: 0 }) }).length, 5)
+  assert.notDeepEqual(designSurface(state, 0).stones, designSurface({ ...state, lipPlan: move(0, { yaw: 90 }) }, 0).stones)
+  const wall = plan.map((r, i) => ({ ...r, back: 15, width: 88, across: 160 * i - 400 }))
+  assert.equal(m.adjustLip(wall, 0, {}), undefined)
+  for (const bad of [null, 1, 'bad', '1'.repeat(61), m.writeLipPlan(wall), '!' + move(2, { yaw: 1 }).slice(1),
+    m.writeLipPlan([{ ...plan[0], height: 121 }, ...plan.slice(1)])]) assert.throws(() => m.readLipPlan(bad))
+})
+
+test('Smart placement fits the inlet once and leaves an editable passage at the brink', () => {
+  const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: true, riverLinked: true, riverLength: 6 }
+  const chosen = m.smartLipPlan(state)
+  assert.equal(m.smartLipPlan({ ...state, lipPlan: chosen, lipRocks: 0, lipFoam: 0 }), chosen)
+  for (const patch of [{ lip: .6 }, { riverWidth: 1 }, { flow: 4 }, { fallDirection: -1 }, { meander: -1 }]) {
+    assert.notEqual(m.smartLipPlan({ ...state, ...patch }), chosen, JSON.stringify(patch))
+  }
+  const unlinked = { ...state, riverLinked: false, riverVelocity: 2 }
+  assert.equal(m.smartLipPlan({ ...unlinked, flow: 0 }), m.smartLipPlan(unlinked))
+  assert.notEqual(m.smartLipPlan({ ...unlinked, riverVelocity: 6 }), m.smartLipPlan(unlinked))
+  const direct = { ...state, riverEnabled: false }
+  assert.notEqual(m.smartLipPlan({ ...direct, flow: 2 }), m.smartLipPlan(direct))
+  assert.equal(m.smartLipPlan({ ...direct, riverWidth: 1, meander: -1 }), m.smartLipPlan(direct))
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
+    for (const lip of [.2, .5, 1, 1.7]) for (const riverWidth of [1, 8]) for (const meander of [-3, 0, 3]) {
+      for (const flow of [0, 12, 24]) for (const fallDirection of [-1, 1]) {
+        const s = { ...state, waterfallShape, lip, riverWidth, meander, flow, fallDirection }
+        const text = m.smartLipPlan(s)
+        const plan = m.readLipPlan(text)
+        assert.equal(plan.length, 6)
+        assert.ok(m.lipGap(plan) >= 200)
+        assert.equal(m.writeLipPlan(plan), text)
+        assert.ok(m.lipSites({ ...s, lipPlan: text }).every(r => r.wide > 0 && Math.abs(r.u) + r.lane < .5))
+        assert.notEqual(m.adjustLip(plan, 0, { back: 46 }), text)
       }
     }
   }
@@ -142,6 +218,20 @@ test('wireframe tracks designed widths, focus, clear length, gaps and the steppe
   const tier = designSurface({ ...base, waterfallShape: 'Multnomah' }, 0)
   assert.ok(at(tier, 0, 0.36).y > LIP * 0.7)
   close(at(tier, 0, 1).z, 3.02)
+})
+
+test('a single Victoria ribbon closes the four slots without narrowing the crest', () => {
+  const base = { ...defaults, waterfallShape: 'Victoria', fallStrength: 100, pulse: 0 }
+  const automatic = designSurface({ ...base, fallBands: 0 }, 0)
+  const sheet = designSurface({ ...base, fallBands: 1 }, 0)
+  const point = (surface, x, t) => surface.filament(x)(surface.station(t))
+  for (const x of [-0.5, 0.5]) close(point(sheet, x, 0).x, point(automatic, x, 0).x)
+  for (const x of [-0.29, -0.087, 0.125, 0.337]) {
+    for (const t of [0.3, 0.65, 1]) {
+      assert.equal(point(automatic, x, t).cover, 0)
+      assert.equal(point(sheet, x, t).cover, 1)
+    }
+  }
 })
 
 test('side streams never bend in mid-air: they fall straight down, or spread with the sheet they joined', () => {

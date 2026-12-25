@@ -66,7 +66,9 @@ test('documentation images, internal anchors and short links point to the curren
   }
   const checked = new Set()
   for (const doc of files) {
-    for (const link of links(await read(doc))) {
+    const text = await read(doc)
+    assert.doesNotMatch(text, /^(?:<{7}|>{7})(?: |$)/m, doc)
+    for (const link of links(text)) {
       if (/^https?:/.test(link)) {
         if (link.startsWith(brand.homepage) && /^#(?:p|t)=/.test(link.slice(brand.homepage.length)) && !direct.has(link))
           missing.push(`${doc} → ${link}`)
@@ -93,6 +95,12 @@ test('documentation images, internal anchors and short links point to the curren
 test('gallery links load complete scenes and workstation comparisons keep the waterfall fixed', async () => {
   const { m } = await import('./gpu-commands.mjs')
   const gallery = 'WORKSTATIONS-30.md'
+  // Preview 30 and 31 pictured Hidden Sanctuary before its water was retuned.
+  // Older links must still open with the exact spray and lighting in those shots.
+  const sanctuary = {
+    ...m.preset(0),
+    spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
+  }
   const themes = new Set()
   const flows = new Set()
   const camera = new m.CameraRig()
@@ -107,7 +115,7 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
       if (file === 'MORPHEUS-31.md') {
         assert.equal(index, 0)
         assert.deepEqual(settings, {
-          ...m.preset(0),
+          ...sanctuary,
           flow: settings.flow,
           worksEnabled: false,
           hardFloor: false,
@@ -123,7 +131,7 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
       }
       if (file !== gallery) continue
       assert.equal(index, 0)
-      assert.deepEqual(settings, { ...m.preset(0), ...m.palette(settings.theme) })
+      assert.deepEqual(settings, { ...sanctuary, ...m.palette(settings.theme) })
       themes.add(settings.theme)
     }
   }

@@ -1,3 +1,4 @@
+import { switcherFor, type VideoTransition } from './switcher'
 import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
 import { hasLakeCliff } from './lake-cliff'
@@ -8,7 +9,7 @@ import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
-import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
+import { isBlend, readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { channels, lettering, lfoDials } from './setting-options'
 import { copySettings } from './frames'
 import { turnIce } from './ice-cone'
@@ -26,20 +27,21 @@ export const transitions = {
   'Soft morph': 'Blend two live worlds as their controls move together.',
   'Cascade morph': 'Change the water first, then the light, then the camera.',
 } as const
-export type Transition = keyof typeof transitions
+// Only the tour editor can supply a video recipe. Quick Morph, Follow and
+// WebMCP still offer the self-contained entries in transitions.
+export type Transition = keyof typeof transitions | 'Video transition'
 const { feather, warp, swirl } = transitionDefaults
 export const morphDefaults = { feather, warp, swirl }
 export type MorphShape = typeof morphDefaults
 export type { TransitionShape } from './transition'
-export function isBlend(mode: Transition) {
-  return mode === 'Match' || mode.endsWith('morph')
-}
+export { isBlend } from './transition'
 export function minHold(options: Pick<SlideOptions, 'mode' | 'in' | 'out'>) {
   return isBlend(options.mode) && options.in + options.out > 0 ? 0 : 1
 }
 export interface SlideOptions extends Partial<TransitionShape> {
   /** Listen for the first new attack during the last part of the hold. */
   accentWindow?: number
+  video?: VideoTransition
   mode: Transition
   hold: number
   out: number
@@ -262,6 +264,7 @@ function interpolate(
       key === 'glassTint' ||
       key === 'accentHue' ||
       key === 'signalHue' ||
+      key === 'vtHue' ||
       key === 'skipHue' ||
       key === 'alienHue' ||
       key === 'seaHue' ||
@@ -297,6 +300,8 @@ function interpolate(
 
 export interface SlideFrame {
   coverage?: import('./zone-effects').Coverage
+  /** How the TOASTER puts the two pictures together. */
+  switcher?: import('./switcher').Switcher
   shape: TransitionShape
   progress: number
   target: Settings
@@ -320,6 +325,7 @@ interface Passage {
   swapped: boolean
   /** Both scenes are on screen and their controls move together. */
   blend: boolean
+  switcher?: import('./switcher').Switcher
   authored?: Settings
   wearing?: Wearing
   /** Dials of an LFO that someone changed. A blend leaves these alone. */
@@ -445,6 +451,7 @@ export class SlideTrack {
       next,
       swapped: false,
       blend: isBlend(mode),
+      ...(mode === 'Video transition' && options.video && { switcher: switcherFor(options.video) }),
       stays: new Set(),
     }
     const pass = this.passage
@@ -458,10 +465,12 @@ export class SlideTrack {
     const still = held && !pass.swapped ? this.stay(pass, Object.fromEntries(held.map(key => [key, settings[key]]))) : undefined
     if (still) this.put(pass, still, {})
     if (swap) pass.swapped = true
-    if (blending && mode !== 'Match' && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
+    if (mode.endsWith('morph') && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
       : blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
-    const state = mode === 'Match' ? (complete ? pass.to : pass.from) : blending
+    // A video switch, like Match, needs two intact pictures right up to
+    // promotion. Only a morph interpolates the dials of the outgoing world.
+    const state = mode === 'Match' || mode === 'Video transition' ? (complete ? pass.to : pass.from) : blending
       ? morph(pass.from, pass.to, t, mode === 'Cascade morph', pass.shape.stagger / 100)
       : incoming
         ? pass.to
@@ -471,6 +480,7 @@ export class SlideTrack {
     if (complete) this.finish()
     return {
       shape: pass.shape,
+      ...(pass.switcher && { switcher: pass.switcher }),
       progress: t,
       target: pass.to,
       settings: state,

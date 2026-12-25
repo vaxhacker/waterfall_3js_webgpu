@@ -142,7 +142,14 @@ async function desktop(browser) {
   await page.waitForTimeout(550)
   assert.equal(await studio.locator('.why').textContent(), '')
   const turn = studio.locator('drag-target.turn'), handle = await middle(turn), ring = await middle(chosen)
-  await drag(handle, [ring[0] + 90, ring[1]])
+  // Jump straight out of the map so the captured pointer has no in-map steps.
+  for (const from of [ring, handle]) {
+    await t.down(from)
+    await page.mouse.move(corner.x + width + 20, ring[1])
+    await t.up()
+    assert.deepEqual(await herd(), moved, 'the picture outside the map cannot move or turn the deer')
+  }
+  await drag(handle, [Math.min(ring[0] + 90, corner.x + width - 4), ring[1]])
   near((await herd())[1].heading, 90, 12, 'it faces right')
 
   // The keyboard does the same.
@@ -152,7 +159,9 @@ async function desktop(browser) {
   for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
     await chosen.press(key)
     const [, now] = await herd()
-    steps += +(Math.hypot(now.x - walked.x, now.z - walked.z) > .05)
+    const distance = Math.hypot(now.x - walked.x, now.z - walked.z)
+    assert.ok(distance <= .21, `${key} moved the deer ${distance} m without Shift`)
+    steps += +(distance > .05)
     walked = now
   }
   assert.ok(steps >= 3, `arrows took it ${steps} of 4 steps`)

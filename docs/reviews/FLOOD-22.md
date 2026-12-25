@@ -1,6 +1,6 @@
 # What the river leaves behind
 
-[Open The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) · [Take The Sunken Meridian tour](https://thewaterfall.co/#t=4gwsgb) · [Visit A Wizard’s Palace](https://thewaterfall.co/#t=1g421vt) · [Build checks](../release/STUDIO-CHECKLIST.md)
+[Open The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) · [Take The Sunken Meridian tour](https://thewaterfall.co/#t=4gwsgb) · [Build checks](../release/STUDIO-CHECKLIST.md)
 
 ![The camera stays still while the pond covers the steps and the two bronze gauges](../studio/meridian-tide-22.webp)
 
@@ -35,17 +35,9 @@ In [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) the water climbs th
 
 **Explorer → World → Flooded city** has five arrangements and ten controls. Set the gate, galleries, birds, stairs, gauges and dial separately. Change the two glass colors’ light levels, bronze patina and gilding independently of the architecture. **Bronze dial** at zero removes the compass and its base. No scene of the library uses it.
 
-## A Wizard’s Palace
+## Observatory
 
-[![A crooked hat drifts between the lit towers and the viewer](../studio/wizard-palace-22.webp)](https://thewaterfall.co/#p=1g421vt)
-
-Open **Explorer → World → A Wizard’s Palace**. Start with **Star gate** and change the curve of the roofs. **Arcade bays** adds arches along the banks. **Gate span** leaves room for a wider spillway. The stone, copper and window light have separate controls.
-
-| [The Missing Astronomer](https://thewaterfall.co/#p=jch3mc) | [Winter Orrery](https://thewaterfall.co/#p=xtq3c9) |
-| --- | --- |
-| ![Close view of the embroidered hat, brass and moonstone](../studio/astronomer-22.webp) | ![Copper spires between a winter moon and the sun](../studio/winter-orrery-22.webp) |
-
-**Wizard hat** sets the brim diameter. Place it over open water with **Hat X** and **Hat Z**. Turn the brooch toward the camera, change the felt hue and adjust the moonstone. **Hat drift** gives the width of the eddy. Zero keeps the brim in one place while it bobs. The hat follows the surface and draws a small wake. It has no rigid-body contacts or simulated displacement.
+Open **Explorer → World → Observatory**. Start with **Star gate** and change the curve of the roofs. **Arcade bays** adds arches along the banks. **Gate span** leaves room for a wider spillway. The stone, copper and window light have separate controls.
 
 ## How the waterline works
 
@@ -71,9 +63,9 @@ The High renders above use the application shaders and texture atlas on Dawn wit
 
 Counts include pixels where the sum of absolute differences in the three 8-bit RGB channels exceeds three. Every zero row also matched byte for byte in RGB. The test holds the wave field, camera and lighting fixed, gives both materials three seconds underwater, then varies the drying time. Run [the comparison](../../tests/flood-samples.mjs) through `tests/gallery-native.mjs` with `--indices=460 --quality=High --width=896 --flood-samples`.
 
-[Wet cells and buoyancy](../../tests/flood.test.mjs) cover 589,824 GPU cells over nine levels, a duck grounding and floating free, height bounds, broken saves and restore. [Bank culling](../../tests/render-13.test.mjs) changes the flood and tide at a stationary camera. [The city](../../tests/meridian.test.mjs) and [the palace](../../tests/palace.test.mjs) check geometry, controls and program isolation.
+[Wet cells and buoyancy](../../tests/flood.test.mjs) cover 589,824 GPU cells over nine levels, a duck grounding and floating free, height bounds, broken saves and restore. [Bank culling](../../tests/render-13.test.mjs) changes the flood and tide at a stationary camera. [The city](../../tests/meridian.test.mjs) and [the observatory](../../tests/palace.test.mjs) check geometry, controls and program isolation.
 
-I recorded 36 seconds per scene from the browser mixer at 48 kHz in stereo. Across the six scenes, average levels ranged from −28.57 to −24.57 dBFS RMS. Peak levels ranged from −14.45 to −12.04 dBFS. These measurements check headroom. They don't tell us how a speaker or a particular pair of headphones will sound.
+I recorded 36 seconds per scene from the browser mixer at 48 kHz in stereo. Across the six original recordings, average levels ranged from −28.57 to −24.57 dBFS RMS. Peak levels ranged from −14.45 to −12.04 dBFS. These measurements check headroom. They don't tell us how a speaker or a particular pair of headphones will sound.
 
 ### A check against Preview 21
 

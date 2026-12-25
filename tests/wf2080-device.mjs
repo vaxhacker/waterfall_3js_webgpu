@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkSampleCard } from './sample-card-device.mjs'
 
 /** Run the voice as the deck does and measure what it plays. */
 async function renderWf2080(page) {
@@ -64,17 +65,20 @@ export async function checkWf2080(page) {
     await rack.locator('canvas').waitFor()
     assert.deepEqual(await tuned(), [], 'opening changes nothing')
     assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
+    await checkSampleCard(page, rack, 'Wf2080')
     await button('Strings').click()
     const [strings] = await tuned()
     assert.equal(strings.audioWf2080Sound, 1)
     assert.ok(strings.audioWf2080 > 0)
-    // Playwright's own double click is quick enough on a busy computer too.
     await button('Drone').dblclick()
     const [drone, ...more] = await tuned()
     assert.deepEqual([drone.audioWf2080Sound, more], [0, []], 'a double click does not stop what it started')
     assert.ok(drone.audioWf2080 > 0, 'nobody has set the volume yet, so each sound comes in at its own')
     assert.equal(await button('Drone').getAttribute('aria-pressed'), 'true')
     await page.waitForTimeout(650)
+    // The browser can deliver the second click after a long paint.
+    await button('Drone').dispatchEvent('click', { detail: 2 })
+    assert.deepEqual(await tuned(), [], 'a delayed second click still belongs to the first press')
     await button('Drone').click()
     assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }])
     const put = volume => page.locator('#wf-test').evaluate(async (el, audioWf2080) => {

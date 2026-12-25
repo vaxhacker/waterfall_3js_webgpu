@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -339,9 +340,10 @@ export async function checkGrainRender(page) {
     const b = { ...a, audioGrainFreeze: 0, audioGrainHistory: 790, audioPitch: 7, audioReverse: 100 }
     const mix = {
       position: 0,
+      get audioProgress() { return this.position },
       get side() { return this.reverse ? 'B' : 'A' },
       get reverse() { return this.position > 0.5 },
-      slot: (side) => ({ settings: side === 'A' ? a : b }),
+      shown: (side) => ({ settings: side === 'A' ? a : b }),
     }
     const states = []
     const times = [0, 0.5, 0.9, 1.25, 1.65, 2.05, 2.36, 2.65]
@@ -490,6 +492,7 @@ export async function checkGrainPanel(page, mixer, read) {
   const map = studio.getByRole('button', { name: 'Map LFO · Grain Q', exact: true })
   if (await map.count()) await map.click()
   const pink = studio.getByRole('button', { name: 'Sidechain · Grain Q', exact: true })
+  await toggleSidechain(pink)
   await pink.press('ArrowDown')
   const source = studio.getByRole('combobox', { name: 'Sidechain source · Grain Q' })
   for (const [label, id] of [['Grain pitch', 23], ['Grain burst', 22]]) {

@@ -210,13 +210,14 @@ function elevations(ctx: Painter, surface: Surface, width: number, y: number, he
 function compass(ctx: Painter, view: Projection, camera: Camera) {
   const { project, scale, width, height } = view
   const x = width < 420 ? 35 : 49,
-    y = height - 36
+    y = height - 63
   const anchor = project({ x: 0, y: 0, z: 0 })
   ctx.lineWidth = 1.25
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = `bold 10px ${mono}`
   const axis = (key: string, color: string, point: Point) => {
+    if (height < 172) return
     const p = project(point),
       unit = (width < 420 ? 13 : 18) / scale
     const u = (p.x - anchor.x) * unit,
@@ -360,6 +361,6 @@ export function measurements(
     reading(true, 3, 'AIR', rock ? '—' : `${(section.voidFraction * 100).toFixed(1)}%`, true)
   }
   const y = line * 4 + 30
-  if (!compact && height > y + 110) elevations(ctx, surface, width, y, Math.min(63, height - y - 72), probe)
+  if (!compact && height > y + 137) elevations(ctx, surface, width, y, Math.min(63, height - y - 99), probe)
   if (probe) cut(ctx, view, surface, probe)
 }

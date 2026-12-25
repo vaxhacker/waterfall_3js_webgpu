@@ -59,6 +59,11 @@ export function sceneMask(s: Surface) {
 }
 
 export const sceneDials = defineDials({
+  pictureX: [50, 'Sample X', 0, 100, .1, '%', 'Center the sampled area from left to right.'],
+  pictureY: [50, 'Sample Y', 0, 100, .1, '%', 'Center the sampled area from top to bottom.'],
+  pictureSize: [100, 'Sample size', 2, 100, .1, '%', 'Width and height of the sampled area as a percentage of the picture.'],
+  pictureHue: [30, 'Target hue', 0, 359, 1, '°', 'Follow this hue. Red wraps through zero. Gray carries no hue.'],
+  pictureBand: [30, 'Hue tolerance', 1, 180, 1, '°', 'Give less weight to colors further from the target hue.'],
   sceneDepth: [100, 'Scene depth', 0, 100, 0.1, '%',
     'Scale the scene followers and triggers together. A negative route amount makes an individual destination dip.'],
   sceneGain: [0, 'Scene trim', -24, 24, 0.1, 'dB',

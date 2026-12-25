@@ -100,7 +100,15 @@ test('legacy patches keep the dock, wheel and live routes and discard retired se
   }
   const invalid = () => Error('Unknown key')
   assert.deepEqual(validateSettings({ ...preset(0), ...legacy }), clean)
-  assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), clean)
+  // An old patch only contains the values the visitor changed. It still
+  // uses the water that Hidden Sanctuary had when the patch was written.
+  const archived = {
+    ...clean,
+    spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
+  }
+  assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), archived)
+  const explicit = { ...legacy, spray: 82, realAir: .74 }
+  assert.deepEqual(validateSettings(restorePatch(0, explicit, invalid)), { ...archived, spray: 82, realAir: .74 })
   assert.throws(() => restorePatch(0, { ...legacy, unknown: 2 }, invalid), /Unknown key/)
   assert.throws(() => validateSettings({ ...clean, routes: { unknown: 2 } }), /Invalid LFO route/)
 })
@@ -286,7 +294,9 @@ function tower(s, preview = false) {
 
 test('every lighthouse stands on the ground with its foot in sight and its lamp in the sky', () => {
   const scenes = presets.map((_, i) => preset(i)).filter((s) => s.signalTower > 0)
-  assert.equal(scenes.length, 6)
+  assert.equal(scenes.length, 7)
+  const beacon = presets.findIndex(({ name }) => name === 'The Beacon Holds Its Breath')
+  assert.ok(beacon >= 0 && preset(beacon).signalTower > 0)
   for (const s of [...scenes, { ...defaults, signalTower: 1 }, { ...defaults, signalTower: 0.4, region: 'Open highlands' }]) for (const preview of [false, true]) {
     const { parts, terrain } = tower(s, preview), size = s.signalTower
     const heights = (from, to) => parts.filter(({ kind, finish }) => kind === 5.125 && finish >= from && finish < to).flatMap(({ points }) => points.map(([, y]) => y))

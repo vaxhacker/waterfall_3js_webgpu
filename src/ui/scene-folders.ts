@@ -33,7 +33,6 @@ import { printBank } from './printmaking'
 import { relicBank } from './relics'
 import { stabilityBank } from './stability'
 import { stationControlsFor } from './station'
-import { sphereBank } from './suspended'
 import { terraceBank } from './terraces'
 import { veilBank } from './veil'
 import { webBank } from './vr-world'
@@ -125,7 +124,9 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Hydrodynamics', body: (p) => p.sliders('turbulence', 'plunge', 'chop', 'eddies', 'gravity', 'damping') },
       { title: 'Effluent', body: (p) => p.bank(effluentBank) },
       { title: 'Sand grains', body: (p) => html`${p.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => p.tune(withLiquid('Sand'))}>Switch to sand</button>` : nothing}${p.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}` },
-      { title: 'Suspended spheres', body: (p) => p.bank(sphereBank) },
+      { title: 'Suspended spheres', body: (p) => html`
+        <button class="replay" @click=${() => emit(p, 'open-instrument', 'spheres')}
+          aria-description="Choose a place for the group, set it in motion and adjust the drops.">Open Spheres ↗</button>` },
       { title: 'Oil & glue', body: (p) => p.sliders('necking', 'resinBubbles') },
       { title: 'Pool & shoreline', body: (p) => html`
         ${p.control('hardFloor')}
@@ -176,7 +177,7 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Flooded city', body: (p) => p.bank(relicBank) },
       { title: 'Neon Runoff', body: (p) => p.bank(foundryBank) },
       { title: 'Machine garden', body: (p) => p.bank(machineBank) },
-      { title: 'A Wizard’s Palace', body: (p) => p.bank(palaceBank) },
+      { title: 'Observatory', body: (p) => p.bank(palaceBank) },
       { title: 'Spillway mask', body: (p) => p.bank(maskBank) },
       { title: 'VRML worlds', body: (p) => p.bank(webBank) },
       { title: 'Waterfront', body: (p) => p.bank(waterfrontBank) },

@@ -15,6 +15,7 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(await bundle({
   export * from './src/sim/lisp'
   export { SceneLisp } from './src/ui/scene-lisp'
   export { controls, defaults } from './src/sim/settings'
+  export { allFields } from './src/ui/lisp-names'
   export { eventLog } from './src/sim/event-log'
   export { emit } from './src/ui/events'
   export { closers, pairAt } from './src/sim/lisp-parens'
@@ -26,11 +27,15 @@ const open = new Function('require', 'module', 'localStorage', 'customElements',
 }))
 const outside = { ...m, KeepInView: class { show() {} follow() {} }, AnswerFeed: class {} }
 /** A tab that shares its disk with others. It saves by itself, and answers a line. */
-function tab(disk) {
+function tab(disk, access = {}) {
   let prompt
   open((path) => path === 'lit' ? lit : outside, {}, {
-    getItem: () => JSON.stringify(Object.fromEntries(disk)),
+    getItem() {
+      if (access.noRead) throw Error('Unavailable')
+      return JSON.stringify(Object.fromEntries(disk))
+    },
     setItem(_, text) {
+      if (access.full) throw Error('Quota exceeded')
       disk.clear()
       for (const [name, source] of Object.entries(JSON.parse(text))) disk.set(name, source)
     },
@@ -170,12 +175,41 @@ test('saves of older versions still load, and each function gets a text of its o
   assert.equal(tab(strange)('(inc)'), '1')
   assert.deepEqual([...strange], was)
 })
+test('a broken saved entry rolls back its own definitions and writes before the next one loads', () => {
+  const lisp = new m.SceneLisp()
+  lisp.restore([
+    '(defvar old 1)', '(let ((n 4)) (defun bump () (incf n)) (defun view () n))',
+    '(defvar old 8) (missing)', '(let ((n 1)) (defun partial () n) (bump) (missing))',
+    '(defun later () (list old (view)))',
+  ])
+  assert.equal(say(lisp, '(later)'), '(1 4)')
+  assert.equal(lisp.sources.has('defun partial'), false)
+  assert.equal(say(lisp, '(bump)'), '5')
+})
 test('an old save that is open in two tabs doesn’t bring back what one of them changed', () => {
   const disk = olden(), [one, two] = [tab(disk), tab(disk)]
   one('(defun inc () "new")')
   one("(forget 'get)")
   assert.equal(two('(+ 1 2)'), '3')
   assert.deepEqual([tab(disk)('(inc)'), disk.has('defun get')], ['"new"', false])
+})
+test('a failed migration retries with the next change and respects edits in another tab', () => {
+  const disk = olden(), access = { full: true }, enter = tab(disk, access)
+  assert.equal(enter('(get)'), '2')
+  assert.match(enter("(forget 'get)"), /couldn’t save/)
+  access.full = false
+  assert.equal(enter("(forget 'get)"), 'Forgot get.')
+  assert.match(tab(disk)('(get)'), /There is no get/)
+  assert.equal(tab(disk)('(inc)'), '3')
+
+  const shared = olden(), blocked = { full: true }, first = tab(shared, blocked)
+  const other = tab(shared)
+  other('(defun inc () 90)')
+  other("(forget 'get)")
+  blocked.full = false
+  first('(defvar extra 5)')
+  assert.equal(tab(shared)('(inc)'), '90')
+  assert.equal(shared.has('defun get'), false)
 })
 test('two tabs save side by side', () => {
   const start = '(let ((n 0)) (defun inc () (setq n (1+ n))) (defun get () n) (defun more () (defvar extra (lambda () (setq n (+ n 10))))))'
@@ -237,7 +271,10 @@ test('what can’t be saved fails the line, and nothing changes', () => {
     ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(progn (setq log (list log log)) 1)', /too long to write out/, '(length log)', '6144'],
     // The language can write these, but not make them again from that.
     ['(defvar deep (list 1 (lambda () 1)))', '(dotimes (i 1500) (setq deep (list deep)))', /^deep got too big to save/, '(length deep)', '2'],
-    ['(defvar big 1e200)', '(setq big (* big big))', /^big got too big to save/, 'big', /^1e\+200$/],
+    // Overflow is rejected as soon as the number is computed, also inside quoted saved data.
+    ['(defvar big 1e200)', '(setq big (* big big))', /^That number is too big\.$/, 'big', /^1e\+200$/],
+    ['(defvar nums (list 1))', '(setq nums (list (* 1e200 1e200)))', /^That number is too big\.$/, 'nums', /^\(1\)$/],
+    ["(defvar pair '(1 . 2))", '(setq pair (cons 1 (* 1e200 1e200)))', /^That number is too big\.$/, 'pair', /^\(1 \. 2\)$/],
     // Every function has a long list of its own.
     ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(defvar fs nil) (dotimes (i 5000) (let ((l log)) (setq fs (cons (lambda () l) fs))))', /too long to write out/, '(length log)', '6144'],
   ]) {
@@ -399,4 +436,109 @@ test('in two tabs, the last one to make or forget something is right', () => {
       }
     }
   }
+})
+
+test('a sequential binding owns one cell, even through a reload', () => {
+  const lisp = new m.SceneLisp()
+  for (const [form, want] of [
+    ['(let* ((x 1) (y (incf x))) (list x y))', '(2 2)'],
+    ['(let ((x 1)) (let* ((f (lambda () x)) (x 5)) (f)))', '1'],
+    ['(let* ((x 1) (f (lambda () (incf x))) (x 10)) (list (f) x (f)))', '(2 10 3)'],
+    ["(let ((twice (lambda (n) (* n 2)))) (mapcar #'twice '(1 2 3)))", '(2 4 6)'],
+    ["(let ((f (lambda (x) (+ x 1)))) (let ((g #'f)) (let ((f (lambda (x) 0))) (g 6))))", '7'],
+  ]) assert.equal(say(lisp, form), want, form)
+  reloading(['(let* ((x 1) (f (lambda () (incf x))) (x 10)) (defun both () (list (f) x)))'], ['(both)', '(2 10)'], ['(both)', '(3 10)'])
+  reloading(['(let ((x 1)) (defun peek (&optional (f (lambda () x)) (x 9)) (list (f) x)))'], ['(peek)', '(1 9)'])
+  reloading(['(defun save-reader (x &optional (f (lambda () x)) (y (incf x))) (defvar reader f))'], ['(save-reader 5)'], ['(reader)', '6'])
+})
+
+test('printing an answer rounds it, saving a value or code keeps all its digits', () => {
+  const lisp = new m.SceneLisp()
+  assert.equal(say(lisp, '(+ .1 .2)'), '0.3')
+  reloading(['(defvar third (/ 1 3))'], ['(= (* third 3) 1)', 't'],
+    ['(defun large (&optional (n 1234567890123)) (- n 1234567890123))'], ['(large)', '0'],
+    ['(let ((n (/ 1 3))) (defun triple () (= (* n 3) 1)))'], ['(triple)', 't'])
+  assert.match(say(lisp, '(defun too-big () 1e309)'), /too big/)
+  assert.equal(lisp.sources.size, 0)
+})
+
+test('empty lists behave like nil for arithmetic, switches and mixer parts before and after reload', () => {
+  for (const expr of ["'()", '(list)', "(cdr '(1))", "(mapcar #'1+ nil)", "(remove-if #'numberp '(1))", 'nil']) {
+    const lisp = new m.SceneLisp(), again = new m.SceneLisp()
+    say(lisp, `(defvar flag ${expr})`)
+    again.restore(lisp.sources.values())
+    for (const which of [lisp, again]) {
+      assert.equal(say(which, '(list (null flag) (eq nil flag) (+ 3 flag))'), '(t t 3)', expr)
+      assert.equal(which.run('(fire flag)', m.defaults).patch.fire, false, expr)
+      assert.equal(which.run("(channel 'drone :mute flag)", m.defaults).patch.audioMixDroneMute, 0, expr)
+    }
+  }
+})
+
+test('checking an assignment respects defaults and the exact scope of each binding', () => {
+  for (const body of [
+    '(&optional (x (setq flow 2))) x', '(&optional (x (setf flow 2)) flow) x',
+    '() (let ((flow 1)) flow) (setq flow 2)', '() (dolist (flow nil)) (setq flow 2)',
+    '() (lambda (flow) flow) (setq flow 2)', '() (let ((flow 1) (x (setq flow 2))) x)',
+    '() (let* ((x (setq flow 2)) (flow 3)) x)',
+  ]) {
+    const lisp = new m.SceneLisp()
+    assert.match(say(lisp, `(defun wet ${body})`), /flow is a setting/, body)
+    assert.equal(lisp.sources.size, 0)
+  }
+  for (const body of ['(&optional (flow 1) (x (setq flow 2))) x', '() (let* ((flow 1) (x (setq flow 2))) x)', "() '(setq flow 2) 2"])
+    reloading([`(defun wet ${body})`, 'WET'], ['(wet)', '2'])
+  const disk = reloading(["(let ((n 99)) (defun quoted-n () 'n) (defun inner-n () (let ((n 7)) n)))"], ['(inner-n)', '7'], ['(quoted-n)', 'N'])
+  assert.ok([...disk.values()].every(text => !text.includes('99')))
+})
+
+test('a refused write rolls back globals, closures and locals, and a retry works', () => {
+  const disk = new Map(), access = {}, enter = tab(disk, access)
+  enter('(let ((x 3)) (defun step-up () (incf x)) (defun total () x)) (defvar count 2) (setq scratch 8)')
+  const before = [...disk]
+  access.full = true
+  assert.match(enter('(step-up) (setq scratch 5 count 9) (defun fresh () 12) (flow 17)'), /couldn’t save.*Nothing changed/)
+  assert.equal(enter('(list scratch count (total))'), '(8 2 3)')
+  assert.match(enter('(fresh)'), /There is no fresh/)
+  assert.match(enter("(forget 'step-up)"), /couldn’t save/)
+  assert.deepEqual([...disk], before)
+  access.full = false
+  access.noRead = true
+  assert.match(enter('(defvar other 1)'), /couldn’t read.*Nothing changed/)
+  assert.deepEqual([...disk], before)
+  access.noRead = false
+  assert.equal(enter('(step-up)'), '4')
+  assert.equal(tab(disk)('(total)'), '4')
+})
+
+test('explicitly setting the same primitive in another tab counts as a write', () => {
+  for (const write of ['(defvar n 3)', '(setq n 3)', '(setf n 3)']) {
+    const disk = reloading(['(defvar n 3)']), [a, b] = [tab(disk), tab(disk)]
+    a("(forget 'n)")
+    b('(defvar other 1)')
+    assert.equal(disk.has('setq n'), false)
+    b(write)
+    assert.equal(tab(disk)('n'), '3', write)
+  }
+})
+
+test("a function argument works in call position whether it came from a lambda, defun or #'", () => {
+  reloading(
+    ['(defun twice (f x) (f (f x)))'],
+    ["(twice #'1+ 40)", '42'],
+    ['(twice (lambda (n) (+ n 2)) 38)', '42'],
+    ['(defun add-one (x) (1+ x))'], ["(twice #'add-one 40)", '42'],
+    ["(defvar add #'+)"], ['(add 1 2 3)', '6'],
+    ["(defvar fs (list #'1+ #'1- (lambda (x) (* x 2))))"],
+    ["(mapcar (lambda (f) (f 5)) fs)", '(6 4 10)'],
+    ["(let ((f (car fs))) (defun up (n) (f n)))"], ['(up 41)', '42'],
+    ["(let ((f 'flow)) (list f (funcall f)))", `(flow ${m.defaults.flow})`],
+    ["(list (eq #'+ #'+) (eq #'+ '+))", '(t nil)'],
+  )
+  const lisp = new m.SceneLisp()
+  say(lisp, "(defvar f #'1+)")
+  const { fill } = lisp.run('(describe f)', m.defaults).lines[0]
+  assert.equal(fill, "(defvar f #'1+)")
+  say(lisp, fill)
+  assert.equal(say(lisp, '(f 41)'), '42')
 })

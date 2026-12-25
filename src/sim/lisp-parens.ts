@@ -16,8 +16,12 @@ function match(text: string): Parens {
   const partners = new Map<number, number>()
   const open: number[] = []
   const extra: number[] = []
-  let ending = ''
-  for (const { 0: all, 1: string, 2: mark, index } of text.matchAll(token)) {
+  let ending = '', waiting = false, missing = false
+  for (const { 0: all, 1: string, 2: mark, 3: word, index } of text.matchAll(token)) {
+    // A closer cannot supply the operand of a quote. Whitespace and
+    // comments leave it waiting for the next value.
+    if (waiting && mark === ')') missing = true
+    if (mark || word !== undefined || string !== undefined) waiting = mark === "'" || mark === "#'"
     ending = all.startsWith(';') ? '\n' : string !== undefined && all.length < string.length + 2 ? '"' : ''
     if (mark === '(') open.push(index)
     else if (mark === ')') {
@@ -26,7 +30,7 @@ function match(text: string): Parens {
       else partners.set(start, index).set(index, start)
     }
   }
-  if (extra.length || (!open.length && ending !== '"')) return { closers: '', partners, extra }
+  if (extra.length || waiting || missing || (!open.length && ending !== '"')) return { closers: '', partners, extra }
   let at = text.length + ending.length
   for (const start of open.toReversed()) {
     partners.set(start, at).set(at, start)

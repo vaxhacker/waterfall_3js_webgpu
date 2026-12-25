@@ -32,6 +32,7 @@ import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 import type { SphereFeed } from './spheres-layout'
+import type { Crossfader } from '../sim/crossfader'
 
 const elements = {
   orbit: literal`orbit-controls`,
@@ -148,6 +149,7 @@ export class InstrumentView extends AudioPanel {
     readTransit: { attribute: false },
     readTurn: { attribute: false },
     readTerrain: { attribute: false },
+    readWasteTurn: { attribute: false },
     readLand: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
@@ -158,6 +160,8 @@ export class InstrumentView extends AudioPanel {
     watchSky: { attribute: false },
     watchPool: { attribute: false },
     watchVideo: { attribute: false },
+    mix: { attribute: false },
+    touring: { type: Boolean }, black: { type: Boolean },
     renderer: { attribute: false },
     broadcast: { attribute: false },
     missing: { state: true },
@@ -193,6 +197,8 @@ export class InstrumentView extends AudioPanel {
   /** Rounds that the repeating pushes over the lip have made. */
   declare readTurn?: () => number
   declare readTerrain?: () => Terrain
+  /** How far toxic waste is in its pulse, from 0 to 1. */
+  declare readWasteTurn?: () => number
   /** The same without the boulders someone placed. */
   declare readLand?: () => Terrain | undefined
   declare readSpheres?: SphereFeed
@@ -204,6 +210,10 @@ export class InstrumentView extends AudioPanel {
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
+  /** The open A/B mix. Only the TOASTER works on it. */
+  declare mix?: Crossfader | undefined
+  declare touring?: boolean
+  declare black?: boolean
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
   declare broadcast?: Broadcast | undefined
@@ -266,7 +276,8 @@ export class InstrumentView extends AudioPanel {
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      mix: this.mix, touring: this.touring, black: this.black,
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
@@ -274,8 +285,9 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const definition = definitionOf(this.app)
-    if (definition) return this.defined(definition)
-    const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
+    // A sound app gets the transport and the meters, as the older ones do below.
+    if (definition && definition.group !== 'Sound') return this.defined(definition)
+    const tag = definition ? unsafeStatic(definition.element) : elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -358,7 +370,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'spheres') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+      .running=${this.playing} .rig=${this.rig} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

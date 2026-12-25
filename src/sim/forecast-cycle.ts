@@ -8,10 +8,11 @@ export const schedule = defineDials({
   stormClear: [90, 'Clear', 1, 1800, 1, 's', 'Ease precipitation down to zero over this many simulation seconds. Mist and wet ground linger.'],
   stormBreak: [330, 'Dry interval', 0, 7200, 1, 's', 'Time between the end of one front and the start of the next. Zero joins the storms.'],
   stormPhase: [6, 'Cycle offset', 0, 100, .1, '%', 'Shift the entire forecast along scene time. Drag on the forecast to hear and see another point in the cycle.'],
+  stormClouds: [80, 'Storm clouds', 0, 100, 1, '%', 'Let cloud banks soften the sunlight as precipitation builds. Lower this for a sunshower or set it to zero to keep the original sky and light.'],
   snowCover: [55, 'Settled snow', 0, 100, 1, '%', 'Set how much snow can settle on exposed slopes and branches. Zero keeps the flakes in the air.'],
 })
 export const forecastDials = ['stormRise', 'stormHold', 'stormClear', 'stormBreak', 'stormPhase'] as const
-export const cycleKeys = ['weatherCycle', ...forecastDials, 'snowCover'] as const
+export const cycleKeys = ['weatherCycle', ...forecastDials, 'stormClouds', 'snowCover'] as const
 export const cycleDefaults = { weatherCycle: false, ...schedule.defaults }
 export const cycleHelp = {
   ...schedule.advice,
@@ -129,6 +130,10 @@ function pattern(weather: Settings['weather'], rain: number, wind: number, slant
 }
 export const forecastPatterns = {
   'Passing shower': pattern('Rain', 68, 1.2, 1.8, 82, 1.2, 7, 9, 10, 19, 9),
+  'Sunshower': pattern('Rain', 51, -.5, .7, 42, .68, 10, 12, 14, 24, 18,
+    { flakes: .9, stormClouds: 12, gust: .31, mistDrift: .56 }),
+  'Squall line': pattern('Sideways rain', 96, -3.4, -11.8, 105, 1.55, 14, 24, 31, 51, 14,
+    { flakes: 1.25, stormClouds: 100, fallSpeed: 1.3, gust: 1.18, gustPeriod: 5.5, mistDrift: 1.8 }),
   'Lake effect': pattern('Snow', 84, -.9, -.6, 72, 1.24, 22, 42, 32, 54, 9,
     { flakes: 1.35, fluff: 84, snowCover: 74, fallSpeed: .8 }),
   'Gulf squall': pattern('Sideways rain', 88, 3.1, -1.4, 116, 1.42, 17, 22, 57, 144, 4,

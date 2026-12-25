@@ -194,7 +194,7 @@ const desktop = bench(async (fixture, page) => {
 
 const previews = bench(async (fixture, page) => {
   const { auditPreviews } = await import('./preview-layout.mjs')
-  const ids = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed', 'history', 'panford', 'whitewater', 'spheres']
+  const ids = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed', 'history', 'panford', 'whitewater', 'spheres', 'ripplez']
   await auditPreviews(fixture, page, process.env.WATERFALL_APP_LAYOUTS === '1'
     ? undefined
     : { samples: [[1280, 720, ids], [820, 560, ids]] })

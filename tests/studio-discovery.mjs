@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { confirmSidechain } from './sidechain-controls.mjs'
 import { explorerRows } from './explorer-rows.mjs'
 
 const focused = (target) => target.evaluate((el) => el.matches(':focus'))
@@ -139,13 +140,16 @@ async function checkCompactRouting(page) {
     assert.ok(await focused(edit))
     await macro.getByRole('button', { name: /Map LFO/ }).click()
     const dot = macro.getByRole('button', { name: /Sidechain/ })
-    assert.match(await dot.getAttribute('aria-description'), /connect.*source, amount and range/)
+    assert.match(await dot.getAttribute('aria-description'), /source, amount and range/)
     await dot.press('ArrowDown')
     const source = macro.getByRole('combobox')
     const toggle = macro.getByRole('checkbox')
     await toggle.check()
     assert.ok(await toggle.isChecked())
-    assert.match(await dot.getAttribute('aria-description'), /disconnect/)
+    assert.equal(await dot.getAttribute('aria-pressed'), 'false')
+    await confirmSidechain(macro)
+    assert.equal(await dot.getAttribute('aria-pressed'), 'true')
+    await dot.press('ArrowDown')
     const picker = await source.boundingBox()
     assert.ok(picker.y + picker.height <= (await toggle.boundingBox()).y)
     const scale = macro.getByLabel('Scale ×', { exact: true })

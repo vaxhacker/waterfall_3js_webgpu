@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function checkMaterialPreparation(page) {
@@ -711,9 +712,9 @@ export async function checkColorWindow(page) {
   await button('LFO A · Hue shift').click()
   assert.equal((await values('routes'))[0].eq6Shift & 1, 1)
   await button('LFO A · Hue shift').click()
-  await button('Sidechain · Hue shift').click()
+  await toggleSidechain(button('Sidechain · Hue shift'))
   assert.equal((await values('routes'))[0].eq6Shift & 16, 16)
-  await button('Sidechain · Hue shift').click()
+  await toggleSidechain(button('Sidechain · Hue shift'))
   assert.equal((await values('routes'))[0].eq6Shift, undefined)
   console.log('Color search and signal routing passed')
   await search.fill('')

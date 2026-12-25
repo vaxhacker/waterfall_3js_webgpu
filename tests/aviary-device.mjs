@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -132,7 +133,7 @@ export async function checkAviary(page) {
     const amount = slider('LFO A amount · Bird phrase')
     await amount.press('ArrowLeft')
     await amount.press('Escape')
-    await button('Sidechain · Distance').click()
+    await toggleSidechain(button('Sidechain · Distance'))
     const pitch = slider('Pitch')
     await pitch.scrollIntoViewIfNeeded()
     const dial = await pitch.boundingBox()

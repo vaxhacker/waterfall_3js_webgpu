@@ -34,7 +34,7 @@ import { gargoyle } from './mask'
 import { waterfront } from './waterfront'
 import { hasLakeCliff } from '../sim/lake-cliff'
 import { lakeCliffMesh, lakeCliffTrees } from './lake-cliff'
-import { wizardPalace } from './palace'
+import { stoneObservatory } from './palace'
 import { PIT } from '../sim/hearth'
 import { regions } from '../sim/setting-options'
 import type { Settings } from '../sim/settings'
@@ -775,7 +775,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
   waterfront(s, tri, preview, lightGround, data.subarray(0, cursor), bankStart)
-  wizardPalace(s, tri, preview)
+  stoneObservatory(s, tri, preview)
   const terraceStart = cursor
   terraceArchitecture(s, tri, preview)
   const bareVertices = floodedCity(s, tri, preview)

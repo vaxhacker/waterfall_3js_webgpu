@@ -1,4 +1,24 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+
+// Saved limits need one origin across navigations. Serve the offline file
+// directly on loopback so the entire build needn't cross the debugging pipe.
+export async function serveOffline(page, url) {
+  const html = await readFile(new URL(url))
+  const version = await readFile('dist/version.json')
+  const server = createServer((req, res) => {
+    const path = req.url.split('?')[0]
+    if (path === '/version.json') return res.writeHead(200, { 'Content-Type': 'application/json' }).end(version)
+    if (path !== '/' && path !== '/index.html') return res.writeHead(204).end()
+    res.writeHead(200, { 'Content-Type': 'text/html' }).end(html)
+  })
+  page.once('close', () => server.close())
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return 'http://127.0.0.1:' + server.address().port + '/'
+}
 
 export async function checkDeviceLimits(page) {
   const app = page.locator('cascade-lab')

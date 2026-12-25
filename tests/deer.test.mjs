@@ -406,7 +406,7 @@ test('no deer stands in a column, a wall of ice or the fire', () => {
   assert.ok(![[2.8, 4], [4, 5.4]].some(([x, z]) => solid[terrain.cell(x, z)]), 'beside it is room')
   assert.equal(r.solidCells(terrain, new Float32Array(box(4, 4, .9).map((v, i) => i % 8 === 1 ? v + 6 : v)), 36), undefined, 'what floats overhead is in nobody\u2019s way')
   let near = 0
-  for (const [name, patch] of [['The Drowned Arcade'], ['The Sunken Forum'], ['Ice Cathedral'], ['Hidden Sanctuary', { fire: true }], ['A Wizard\u2019s Palace']]) for (const x of [-6, -4.8, -3.6, -2.4, 2.4, 3.6, 4.8]) for (const z of [-1, .6, 2.2, 3.8, 5.4]) {
+  for (const [name, patch] of [['The Drowned Arcade'], ['The Sunken Forum'], ['Ice Cathedral'], ['Hidden Sanctuary', { fire: true }], ['Hidden Sanctuary', m.palaceRecipes['Star gate']]]) for (const x of [-6, -4.8, -3.6, -2.4, 2.4, 3.6, 4.8]) for (const z of [-1, .6, 2.2, 3.8, 5.4]) {
     const { s, terrain, solid, herd: [deer], backs: [back] } = herdIn(name, [{ ...doe, x, z }], patch)
     if (!deer) continue
     for (const [px, pz] of back.points) {

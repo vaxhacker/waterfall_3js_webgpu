@@ -1,3 +1,4 @@
+import { EffluentClock } from './effluent-clock'
 import { freeMetal, type MetalTrail } from './calm-metal'
 import { LayerClocks, waterLayers, type FallClocks } from './layer-clocks'
 import { advanceInks, stillInks } from './paint-cycle'
@@ -111,8 +112,10 @@ export class OpticalClock {
   private metal = freeMetal
   /** How far the layers of the water have come whose pace a setting changes. */
   private layers = new LayerClocks()
+  /** The pulse of toxic waste and the way of its scum. */
+  effluent = new EffluentClock()
   fork() {
-    return Object.assign(new OpticalClock(), this, { layers: this.layers.fork() })
+    return Object.assign(new OpticalClock(), this, { layers: this.layers.fork(), effluent: this.effluent.fork() })
   }
   reset() {
     this.previous = -1
@@ -122,6 +125,7 @@ export class OpticalClock {
     delete this.seconds
     this.metal = freeMetal
     this.layers = new LayerClocks()
+    this.effluent = new EffluentClock()
   }
   /** What is left of the streaks in the falling water, see calm-streaks.ts.
    * It follows its aim over about a second, so that they never pump with the

@@ -3,13 +3,13 @@ import { everythingUnder, underCues } from './abyss-tour'
 import { cues as christmasCues, scenes as christmasScenes } from './christmas-tour'
 import { cues as railingCues, scenes as railingScenes } from './railing-tour'
 import { cues as countCues, scenes as countScenes } from './count-tour'
+import { scenes as synesthesiaScenes } from './synesthesia-tour'
 import { cues as impressionCues, scenes as impressionScenes } from './impressions-tour'
 import { cues as lostCues, scenes as lostScenes } from './lost-property-tour'
 import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
 import { cues as longWayCues, scenes as longWayScenes } from './michigan-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
-import { palaceScenes } from './palace-scenes'
 import { regrowthCues, regrowthScenes } from './regrowth-tour'
 import { ringCues, ringScenes, softCues, softScenes } from './softly-tour'
 import { neonTour } from './neon-tour'
@@ -128,7 +128,6 @@ export const reels: Reel[] = [
   { name: 'Future Sound of Manchester', scenes: manchester },
   { name: '∞', scenes: infinityTour },
   { name: 'The Sunken Meridian', scenes: meridian },
-  { name: 'A Wizard’s Palace', scenes: palaceScenes },
   { name: 'One Heat', scenes: oneHeat, cues: oneHeatCues },
   { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
   { name: 'Under New Management', scenes: regrowthScenes, cues: regrowthCues },
@@ -149,4 +148,5 @@ export const reels: Reel[] = [
   { name: 'Two Thousand Rings', scenes: ringScenes, cues: ringCues },
   { name: 'Walk Softly', scenes: softScenes, cues: softCues },
   { name: 'Count Until It Lands', scenes: countScenes, cues: countCues },
+  { name: 'Synesthesia', scenes: synesthesiaScenes },
 ]

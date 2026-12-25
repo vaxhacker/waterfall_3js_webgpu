@@ -120,10 +120,9 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
       detail: 'Machine Garden',
       target: 'Stone',
     }
-  if (id === 111) return { label: 'A Wizard’s Palace', detail: `${s.palaceSpan} m gate · ${s.palaceBays} bays`, target: 'Stone' }
+  if (id === 111) return { label: 'Observatory', detail: `${s.palaceSpan} m gate · ${s.palaceBays} bays`, target: 'Stone' }
   if (id === 122) return { label: 'Ice front', detail: `${s.frontHeight} m high · ${s.frontDistance} m away`, target: 'Stone' }
   if (id === 123) return { label: 'Sea', detail: 'In front of the ice', target: 'Water' }
-  if (id === 112) return { label: 'Wizard hat', detail: `${s.wizardHat} m brim · ${s.wizardHatHue}° felt` }
   if (id === 94) {
     const teeth = Math.round(s.maskFangs) + (s.maskJaw && s.maskTusks ? 6 : 0)
     const ribs = Math.round(s.maskRibs) * 2

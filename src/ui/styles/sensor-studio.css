@@ -88,6 +88,14 @@ article h3.trigger-heading { color:#ffba68; border-top:1px solid #92bcc957; padd
 .brand b { color:#ffc274; }
 .brand svg { width:47px; margin-right:9px; stroke:var(--aqua); stroke-width:3px; fill:none; }
 .connection { flex:1; justify-content:end; }
+.spectrum {
+  width:65px;
+  height:12px;
+  transform:skewX(-15deg);
+  background:linear-gradient(90deg,#ff7c75,#ffb650,#e4e67d,#78efba,#7fdbfb,#a99bff,#e39cfb);
+  mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);
+}
+studio-tabs { --tab-basis:auto; }
 .connection strong {
   font-size:12px;
   display:block;
@@ -116,6 +124,7 @@ article h3.trigger-heading { color:#ffba68; border-top:1px solid #92bcc957; padd
   display:grid;
   grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
   gap:12px;
+  margin-top:8px;
 }
 .surface > * {
   border:1px solid #132423c4;
@@ -125,7 +134,38 @@ article h3.trigger-heading { color:#ffba68; border-top:1px solid #92bcc957; padd
   min-width:0;
   background:linear-gradient(140deg,#233845,#182832);
 }
-.deck { display:grid; gap:9px; min-width:0; }
+.deck { display:grid; gap:9px; min-width:0; align-content:start; container-type:inline-size; }
+.sampling { display:grid; grid-template-columns:minmax(0,1fr) minmax(238px,1.1fr); gap:8px 12px; }
+.sample-dials { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 5px; --knob:43px; }
+.swatch { align-self:center; display:grid; gap:7px; justify-items:center; }
+.swatch i {
+  display:grid;
+  place-items:center;
+  width:54px;
+  height:54px;
+  border-radius:50%;
+  background:
+    conic-gradient(from calc(var(--hue) + var(--band)),#061620b5 calc(360deg - 2 * var(--band)), transparent 0),
+    conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+  box-shadow:0 0 0 2px #09181e;
+}
+.swatch i::before {
+  content:"";
+  width:34px;
+  height:34px;
+  border-radius:50%;
+  background:hsl(var(--hue) 88% 55%);
+  box-shadow:0 0 0 3px #09181e;
+}
+.swatch small { color:#c4d7dc; font-size:11px; text-align:center; }
+.deck summary { cursor:pointer; padding:7px 0; font:600 13px/1.3 system-ui,sans-serif; color:var(--aqua); }
+.deck details small { color:#c4d7dc; margin-bottom:10px; }
+@container (width < 443px) {
+  .sampling { grid-template-columns:minmax(0,1fr); }
+}
+@container (width < 228px) {
+  .sample-dials { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .follow, .pulse { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
 .pulse { grid-template-columns:repeat(3,minmax(0,1fr)); --ring:#ffc181;  }
 .deck flow-slider::part(label) { min-height:22px; font-size:12px; line-height:1.2; }

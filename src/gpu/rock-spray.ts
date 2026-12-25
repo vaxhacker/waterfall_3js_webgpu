@@ -1,5 +1,6 @@
 import type { CascadeTransit } from '../sim/cascade'
 import { RockContact } from '../sim/rock-contact'
+import { showRockWater } from '../sim/rock-view'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -27,6 +28,7 @@ export class RockSpray {
   update(s: Settings, terrain: Terrain, transit: CascadeTransit, level: number) {
     const { contact } = this
     contact.update(s, terrain, transit, level)
+    if (terrain.rocks) showRockWater(terrain, contact, level, s.rocks)
     if (!contact.active) return false
     // The drape changes only with the terrain. Flow changes the contact
     // table before it and the placed rock after it, and an LFO on strength changes just the header's first float.

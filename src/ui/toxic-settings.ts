@@ -63,5 +63,5 @@ export function pipes(s: Settings) {
 /** Everything that the picture shows of a scene. */
 export const outfallOf = (s: Settings): OutfallLiquid => ({
   ...pipes(s), scum: s.scum, clump: s.flocSize, sludge: s.sludge, travel: s.flocTravel,
-  glow: s.wasteGlow, flecks: s.wasteFlecks, pulse: s.wastePulse, rate: s.wasteRate,
+  glow: s.wasteGlow, flecks: s.wasteFlecks, pulse: s.wastePulse,
 })

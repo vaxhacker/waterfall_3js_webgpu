@@ -67,7 +67,7 @@ Shore life grows on natural rock, not on this scene’s stonework. Open [Havasu 
 
 **High water** holds a steady level. **Drawdown** lowers it without wiping the wet line. **Still pool** switches the feature off. A hard floor collects its own volume of runoff. Switch it off in **Pool & shoreline** to raise the entire pond.
 
-**Explorer → World** holds the [city and palace controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
+Open **Explorer → World** for the [city and observatory controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **Observatory** to build towers and arches over the falls.
 
 ## World falls
 
@@ -102,6 +102,12 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 ![Nine waterfall shapes compared under the same camera and light](../renders/Designer.webp)
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
+
+In a natural gorge, open **Waterfall Designer → Rapids**. Choose **Left shelf**, **Split chute** or **Scattered stones** to place six rocks at the brink. **Smart placement** fits them to the channel width, bend and flow. The positions stay where you put them as the water changes. Choose Smart placement again to fit a changed channel.
+
+Opening the tab leaves the scene alone. Picking a layout raises the rocks to 92% if the brink is clear. Otherwise it keeps the current height. **Lip rocks** raises the group, and **Lip foam** adjusts the whitewater around it. To start with a complete waterfall preset, choose **Waterfall → Rocky rapids** on Shape.
+
+The plan looks down on the last 1.7 m of water. The dashed line marks the drop. Drag a numbered rock or select it and use the arrow keys. Hold Shift for bigger steps. Escape cancels a drag. If two rocks overlap, pick one by number in the menu. Try turning the wide rock in **Left shelf** and watch its wake change sides. Set **Height** to zero to hide one rock. **Done** keeps your edits and returns to Shape. **Reset** clears the brink and restores the default layout and lip foam.
 
 Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
 
@@ -176,7 +182,7 @@ A scene JSON file saves the actual moving duck. A compact link keeps the selecte
 
 ### Liquid lenses over the river
 
-Play [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) or type `#spheres` in the library. In **Fluid → Suspended spheres**, start with **Feed a lens**. Under **Lip & river**, choose **Pool**, **Lip** or **River**. River enables the channel. Set **Distance upstream**, slide across the banks or use **Ride the current** to send the group back and forth.
+Play [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) or type `#spheres` in the library. Open [Spheres](SPHERES.md) from **Apps** and choose **Feed a lens**. In **Place**, try **Pool**, **Lip** or **Bend**. Bend opens the river. Try **Motion → Sway** or use **Dials → Lip & river → Ride the current** to send the group upstream and back.
 
 - Hold **Pour** over a sphere. It grows, sheds droplets and returns to its starting size. **Catch the pour** and **Drain half-life** control how much it keeps and how long it lasts.
 - Tap **Skip** on the edge of a sphere. Adjust **Breakthrough speed** to change a rebound into a puncture. Drop a heavy ball or a burning stick onto it. **Splash** sends a wave around the glassy surface.
@@ -284,6 +290,10 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 ### Build a tour
 
 For a moving blend, select the outgoing cue and set its transition to **Soft morph** or **Cascade morph**. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
+
+For a wipe or move, choose **Video transition…** on the outgoing cue. Pick a look under **Wipes** or **Moves** and scrub the illustration. **Apply to cue** changes just that exit. Escape cancels. **Out** and **In** set the two halves of the move in seconds. The sound crossfades as the two scenes play. To change the look later, select **Edit** beside its name. **Fade** still has its own tint and curves. To open a tour saved with a video exit, use a version of WaterfallSim with **Video transition** in the editor.
+
+To open or close on black, set **Fade from black** on the first cue or **Fade to black** on the last. These picture fades run inside the holds, leaving the soundtrack and total time unchanged. Zero turns a fade off. Use a positive hold. If the fades would overlap, both shorten to fit. The opening plays once on a loop. Choose **Stop** under **Follow action** for the closing fade. The last frame stays black until you choose **Replay** or stop the tour.
 
 Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. Click the time ruler to play from that moment, even partway through a transition. Drag along the ruler to preview the shot in the main window and inside the editor. Try the [lighthouse cut](reviews/DIRECTED-33.md#try-the-match-cut). The camera and transition follow your finger in either direction. Dragging uses a lower-resolution preview. Playback returns to your normal display settings when you release the ruler. Let go to continue from there, or press Escape to cancel. Dragging while paused leaves the shot paused. Audio goes quiet during the drag. Release to hear the new mix if playback and sound were on. The preview uses the scene clocks and starts with fresh waves and objects. Use the arrow keys on the ruler and press Enter to play. **Pause tour** and **Resume tour** keep your place in the editor. The toolbar stop control ends playback. Try [After dark](https://thewaterfall.co/#t=13q8gm3).
 
@@ -438,7 +448,7 @@ When the meter moves but the picture appears still, check for pink connections. 
 
 #### Pick a response
 
-The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. You can also connect the pink dot on any supported slider.
+The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. On any supported slider, open **SC**, choose a source, then select **Connect**. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
 
 | Scene | Detector | Try |
 | --- | --- | --- |
@@ -455,7 +465,7 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 
 1. Choose **Connect mic** and allow microphone access for the site. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect input** releases it.
 2. For a quiet demo, open **Apps → [Sens0R](audio/SENSOR.md)**. Choose **Impact → Trigger**, then map it to Spray. For a combined Water source use **Connect Water**. **Contacts** sets pickup sensitivity and location. **Water pickup** blends in the continuous fall and pool.
-3. Tap the pink dot on a slider such as Flow rate or Spray. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
+3. Open **SC** on a slider such as Flow rate or Spray. Choose a source, check its amount and range, then select **Connect**. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
 ### Hear a long sound
@@ -465,6 +475,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | Starting point | Gesture | Mixer strip |
 | --- | --- | --- |
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
+| [WATERFALL-33](audio/WATERFALL-33.md) | Press **Vapor**, **Chimes** or **Engine**, then drag the stick. Choose a path to let it move by itself. | WATERFALL-33 |
 | [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
 | [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
@@ -590,11 +601,11 @@ The [ray angles](../src/sim/water-light.ts) use the refractive index and one or 
 
 [![The four compositions in Weightless Records](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
 
-Open **Fluid → Suspended spheres**. Each recipe sets ordinary sliders. Save a link before switching if you want to keep an arrangement.
+Open **Apps → Spheres** and use **Preset** to choose a whole arrangement. **Place**, **Motion** and **Drips** let you change one aspect at a time. Save a link before switching if you want to keep an arrangement.
 
 | Recipe | Experiment |
 | --- | --- |
-| Clear | Place one lens over the lip. Move it sideways to see the image turn over inside. |
+| Clear | Try **Lip**, then **Motion → Sway** to see the image turn over inside the lens. |
 | Archipelago | Change the seed and spacing to break up the cluster. Add satellite beads. |
 | Necklace | Tilt the group and adjust the ring. A small orbit keeps the gaps moving. |
 | Chrome | Raise the roughness to soften the reflected sky. |
@@ -767,9 +778,11 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
+| Apps → [TENSION](#surface-tension) | Pull the hanging drop down to raise surface tension. Tap it to release it, then switch to **Ripples** to compare wave spacing. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
+| Apps → [TOASTER](VIDEO.md#toaster) | Choose a wipe under **A/B mix → Settings → Blend → Video transition…** or press a live key in TOASTER. The **T-bar** follows the A/B fader. **Fade to Black** takes the picture down while the audio continues. Press again to return. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
 | Apps → Hydrodynamics | Press **Start a whirlpool** or choose **Eddy**, **Drain** or **Maelstrom**. On the chart, drag the middle of the whirlpool to move it, or tap the water to put it there. Pull the ring for its size, the arrow around it for its speed and direction, and the arrow beside it for how hard it draws water in. The arrow on the left is the current. Pull the lowest point in the cut for the depth of the funnel. |
 | Apps → OPEN WIDE | Press **Carve a face**, or choose a ready-made look. Drag the red handles on the face, and drag beside them to turn it. Turning belongs to the picture in the window and leaves the scene alone. On the chart, drag to the side for more teeth and down for longer ones. Drag the film for ribs, the lamps for the eyes and the fan for the color. |
@@ -841,6 +854,28 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows what is inside before anything changes, with the title and maker if the sender gave them. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. The button stays until you use or close it. If you change a scene or make an A/B blend and then open something else, it leads back to that. Scenes and tours you only looked at don’t count. With sound on, a scene or tour from someone else keeps your volume: its mappings can lower it but never raise it above your slider. This also goes for a file you pick in the Scene JSON window or the Tour Editor, until you edit the scene’s text or save the tour. Your own scenes and tours and the built-in ones have no such limit.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
+
+## Surface tension
+
+Open **Apps → Water → TENSION**. Pick **Water 72**, then **Low 32**. The buttons change only the tension of inlet A, in mN/m. The drop gets smaller and the waterline flattens. Hold Shift for a fine drag or press Escape to undo a pull. The ruler follows the magnification. [Compare the four settings, drop sequence and phone layouts in pictures.](TENSION.md)
+
+| Water at 72 mN/m | Ripples 140 ms after impact |
+| --- | --- |
+| ![A hanging drop above water climbing the glass](media/tension-water.webp) | ![Concentric waves and the spacing and speed readouts in TENSION](media/tension-ripples.webp) |
+
+**Liquid Love** shares the same dial. In a blend, the large number is the tension of the mixed liquid. The slider still edits A. Lower the B share in Liquid Love if A is closed.
+
+- **Release drop** plays the sample in slow motion. **Ripples** looks down on a wider tray. Tap anywhere to move the impact. The view holds at 140 ms so you can compare liquids. **Capillary ripples** controls the strength of the fine waves.
+- **Contact angle** controls wetting. Below 90° water climbs the bank. At 90° it meets the bank flat. Above 90° it dips. The sample follows the [static meniscus at a vertical wall](https://www.cmu.edu/biolphys/deserno/pdf/meniscus.pdf) near each edge.
+- **Test splash** hits the scene’s pool. Look close to open water with ripple strength and ring height turned up. You can also see fine waves where a flowing sheet lands. The bank curve and short waves bend reflections and refraction. They fade with distance and ice and leave the simulated pool volume unchanged.
+
+Compare the same splash 140 ms after impact. Look at the bright reflection near the middle of the pool. Fine waves split it into narrow bands.
+
+| Capillary ripples off | Capillary ripples at 1× |
+| --- | --- |
+| ![The reflection stays smooth across the splash](media/tension-macro-off.webp) | ![Several narrow glints appear along the ripple crests](media/tension-macro-on.webp) |
+
+**Live Equations → Waves** shows the capillary length, wall rise, wavelength and speed. The sample shows the [ideal drop weight](https://www.sciencedirect.com/science/article/pii/S0927775708006018) at a tube of radius 0.75 mm. Some liquid stays on a real tube. The ripple model follows one [gravity–capillary wavelength](https://farside.ph.utexas.edu/teaching/315/Waves/node87.html) where surface tension and gravity contribute equally.
 
 ## Catch the splash
 
@@ -980,6 +1015,8 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 ## Verification
 
 [Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
+
+Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
 
 ```sh
 npm run check

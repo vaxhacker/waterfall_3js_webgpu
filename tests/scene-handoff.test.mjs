@@ -92,3 +92,44 @@ test('live render budget constrains both GPU stages through A/B reversals and up
   }
   assert.equal(device.log.live, 0)
 })
+
+test('a video exit promotes B with its own camera, physics and feedback, even when A has a held picture', () => {
+  for (const feedback of [0, 30]) {
+    const { s, rig, sim, renderer, device, maps, output } = setup({ vtFeedback: 50, vtStrobe: .5 })
+    const stage = new m.Stage()
+    stage.sim = sim
+    stage.camera = rig
+    stage.attach(renderer)
+    const b = { ...s, frameYaw: s.frameYaw + 23, vtFeedback: feedback, vtStrobe: feedback ? .25 : 0 }
+    const track = new m.SlideTrack()
+    const exit = { mode: 'Video transition', video: { name: 'Page peel' }, hold: 0, in: 1, out: 1 }
+    try {
+      stage.transition(track.advance(1, 0, s, exit, 0, b))
+      stage.draw(output, s, 0, 1 / 60, 0)
+      const { renderer: second, camera, sim: water } = stage.arriving
+      const effects = second.videoEffects
+      const copies = effects?.images.copies
+      const held = effects?.images.still
+      const first = renderer.videoEffects.images.still
+      assert.notEqual(camera, rig)
+      assert.ok(first && !first.disposed)
+      assert.equal(!!copies, !!feedback)
+      assert.equal(!!held, !!feedback)
+      assert.notEqual(effects, renderer.videoEffects)
+      stage.transition(track.advance(1, 0, s, exit, 0, b))
+      assert.equal(stage.camera, camera)
+      assert.equal(stage.sim, water)
+      assert.equal(stage.renderer, second)
+      assert.equal(second.videoEffects, effects)
+      assert.ok(first.disposed)
+      stage.draw(output, b, 0, 1 / 60, 0)
+      assert.equal(second.videoEffects?.images.still, held)
+      assert.equal(second.videoEffects?.images.copies?.[0], copies?.[0])
+    } finally {
+      stage.destroy()
+      output.destroy()
+      maps.destroy()
+    }
+    assert.equal(device.log.live, 0)
+  }
+})

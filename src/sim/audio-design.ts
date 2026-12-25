@@ -22,6 +22,7 @@ import { scripture } from './scripture-design'
 import { brin } from './brin-design'
 import { tekher } from './tekher-design'
 import { wf2080 } from './wf2080-design'
+import { wf33 } from './wf33-design'
 import { spirit } from './spirit-design'
 import { panFord } from './pan-ford-design'
 import { didgeridoo } from './didgeridoo-design'
@@ -65,6 +66,7 @@ export const audioDefaults = {
   ...scripture.defaults,
   ...panFord.defaults,
   ...wf2080.defaults,
+  ...wf33.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -144,6 +146,7 @@ export const audioControls = {
   ...scripture.controls,
   ...panFord.controls,
   ...wf2080.controls,
+  ...wf33.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -222,6 +225,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...scripture.advice,
   ...panFord.advice,
   ...wf2080.advice,
+  ...wf33.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,

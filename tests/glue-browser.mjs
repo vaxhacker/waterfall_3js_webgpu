@@ -1,3 +1,4 @@
+import { confirmSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -22,9 +23,13 @@ export async function checkGlue() {
         import { defaults } from './src/sim/settings'
         import { SoundMixer } from './src/sim/sound-morph'
         import { Sidechain } from './src/sim/sidechain'
+        import { detectorLanes } from './src/sim/scene-signals'
+        import { mosaicHeight, mosaicWidth } from './src/sim/picture-signals'
         import { editMapping, modulate } from './src/sim/modulation'
         import { Simulation } from './src/sim/dynamics'
         const state = window.glue = { busGlue, glueInsert, mixTiming, createMixer, audioNodes, tapeRack, glue, gluePresets, defaults, SoundMixer, Sidechain, modulate, Simulation }
+        state.hueKey = detectorLanes.indexOf(42)
+        state.picture = new Uint8Array(4 * mosaicHeight * mosaicWidth)
         const panel = document.createElement('master-compressor')
         const c = state.chain = new Sidechain(() => undefined, () => panel.settings)
         const audio = state.audio = {}
@@ -34,6 +39,7 @@ export async function checkGlue() {
         panel.compactSliders = true
         panel.addEventListener('get-chain', e => e.detail(c))
         panel.addEventListener('get-audio', e => e.detail(audio))
+        panel.addEventListener('open-input', e => state.open = e.detail)
         panel.addEventListener('tune', e => panel.settings = { ...panel.settings, ...e.detail })
         panel.addEventListener('route-amount', e => {
           panel.settings = { ...panel.settings, ...editMapping(panel.settings, e.detail) }
@@ -91,20 +97,24 @@ export async function checkGlue() {
     assert.equal(await read('audioGlueSource'),4)
     await key.selectOption({label:'Impact trigger'})
     assert.equal(await read('audioGlueSource'),13)
+    await key.selectOption({label:'Hue level'})
+    assert.equal(await read('audioGlueSource'), await page.evaluate(() => window.glue.hueKey))
+    await choose('Open Sens0R ↗')
+    assert.deepEqual(await page.evaluate(() => window.glue.open), { picture: 42 })
     await key.selectOption({label:'Self'})
     assert.equal(await key.inputValue(),'-1')
     await panel.getByRole('button', { name:'Sidechain · Threshold',exact:true }).press('ArrowDown')
     const lane = panel.getByRole('combobox', { name: 'Sidechain source · Threshold' })
     await lane.selectOption({ label: 'Crest' })
+    await confirmSidechain(panel)
     assert.equal((await read('chainLanes')).audioGlueThreshold, 1)
     assert.equal((await read('routes')).audioGlueThreshold, 16)
     assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     await mkdir('.cache', { recursive: true })
     await panel.screenshot({ path: '.cache/bus-glue.png' })
-    await choose('Close amount')
     await (await import('./audio-timing.mjs')).checkAudioTiming(page)
     const result = await page.evaluate(async () => {
-      const { busGlue, defaults, SoundMixer, Sidechain } = window.glue
+      const { busGlue, defaults, SoundMixer, Sidechain, Simulation, hueKey, picture } = window.glue
       const rate = 48000
       const amp = (buffer, from, to) => {
         const l = buffer.getChannelData(0), r = buffer.getChannelData(1)
@@ -154,6 +164,36 @@ export async function checkGlue() {
       const external = await render(1000, 0.25, { audioGlueSource: 1 }, 1)
       const missing = await render(1000, 0.25, { audioGlueSource: 1, audioGlueMakeup: 8 })
       const silent = await render(1000, 0, { audioGlueSource: 1, audioGlueMakeup: 12 }, 1)
+      // Hold a constant test signal. A patch of green alone must compress
+      // the bus, then release it when blue returns, with no shared input.
+      async function colorKey() {
+        const ctx = new OfflineAudioContext(2, rate, rate)
+        const input = ctx.createGain()
+        input.connect(ctx.destination)
+        tone(ctx, input, 1000, 0.25)
+        const sim = new Simulation()
+        const s = { ...patch, audioGlueSource: hueKey, audioGlueRelease: 30, audioGlueAuto: 0,
+          sceneAttack: 1, sceneRelease: 5, pictureHue: 120, sceneDepth: 0 }
+        const chain = new Sidechain(() => { throw Error('Unexpected sound request') }, () => s)
+        chain.syncWater(sim, s)
+        const insert = busGlue(input, ctx.destination, id => chain.keyLevel(id))
+        const feed = green => {
+          for (let i = 0; i < picture.length; i += 4) picture.set(green ? [0,255,0,255] : [0,0,255,255], i)
+          chain.scene.picture.receive(picture, s)
+          for (let i = 0; i < 12; i++) sim.tick(s)
+          insert.update(s)
+        }
+        feed(false)
+        await insert.ready
+        const changes = Array.from({ length: 9 }, (_, i) => ctx.suspend((i + 1) / 10).then(() => {
+          feed(i >= 2 && i < 5)
+          return ctx.resume()
+        }))
+        const [pcm] = await Promise.all([ctx.startRendering(), ...changes])
+        insert.close()
+        return [amp(pcm, .1, .25), amp(pcm, .42, .55), amp(pcm, .85, .95)]
+      }
+      const color = await colorKey()
       async function cycle() {
         const ctx = new OfflineAudioContext(2, rate * 2, rate)
         const input = ctx.createGain()
@@ -220,7 +260,7 @@ export async function checkGlue() {
       const meter = { ...engine.glue }
       chain.disconnect()
       engine.close()
-      return { dry, compressed, cut, external, missing, silent, listened, keyed, meter, lifecycle }
+      return { dry, compressed, cut, external, missing, silent, color, listened, keyed, meter, lifecycle }
     })
     const info = JSON.stringify(result)
     assert.equal(result.dry.early, 0.5)
@@ -230,6 +270,7 @@ export async function checkGlue() {
     assert.equal(result.missing.early, 0.25)
     assert.equal(result.missing.state, 'waiting')
     assert.equal(result.silent.early, 0)
+    assert.ok(result.color[0] > .24 && result.color[1] < .025 && result.color[2] > .24, info)
     assert.ok(result.keyed > 0.15 && Math.abs(result.listened - 0.0628) < 0.003, info)
     assert.ok(result.meter.reduction >= 11.8, info)
     const { wet, dry, ...nodes } = result.lifecycle

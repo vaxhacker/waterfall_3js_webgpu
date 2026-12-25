@@ -284,7 +284,7 @@ async function everyControl(page, rack) {
       await node.openAmount(16)
       await node.updateComplete
       const box = node.shadowRoot.querySelector('.amount')
-      const look = [box, box.querySelector('label'), box.querySelector('.input-link')].map((part) => {
+      const look = [box, box.querySelector('.row strong'), box.querySelector('.link-toggle'), box.querySelector('.input-link')].map((part) => {
         const { color, backgroundColor, borderColor, borderRadius, fontFamily } = getComputedStyle(part)
         return [color, backgroundColor, borderColor, borderRadius, fontFamily].join(' ')
       }).join('\n')

@@ -216,7 +216,8 @@ for (const id of instrumentIds) {
   if (spec.bus) sources.set(spec.bus, id)
 }
 export const instrumentFor = (key: Field, s?: Settings) =>
-  key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter' : owners.get(key)
+  key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter'
+    : key === 'tension' && s && liquidGate(key, s) ? 'liquid' : owners.get(key)
 export const instrumentOn = (bus: Bus) => sources.get(bus)
 
 const delayDials: readonly Field[] = [
@@ -280,7 +281,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     const hint = scriptureDelayIdle(s)
     if (hint) return { focus: 'audioScriptureWet', hint }
   }
-  if (instrumentFor(key) === 'liquid') {
+  if (instrumentFor(key, s) === 'liquid') {
     const gate = liquidGate(key, s)
     if (gate) return gate
   }

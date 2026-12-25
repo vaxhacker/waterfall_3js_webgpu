@@ -12,6 +12,7 @@ import { panFordPresets } from '../src/sim/pan-ford-design'
 import { brinPresets } from '../src/sim/brin-design'
 import { cityPresets } from '../src/sim/city-design'
 import { wfSounds } from '../src/sim/wf2080-design'
+import { wf33Sounds } from '../src/sim/wf33-design'
 import { scripturePresets } from '../src/sim/scripture-design'
 import { apolloGenesis, apolloPresets } from '../src/sim/apollo-design'
 import { loops } from '../src/sim/infinity-design'
@@ -40,6 +41,7 @@ export const readySounds = {
   audioBrin: brinPresets,
   audioCity: cityPresets,
   audioWf2080: choices('audioWf2080Sound', wfSounds.map(({ name }) => name)),
+  audioWf33: choices('audioWf33Sound', wf33Sounds.map(({ name }) => name)),
   audioScripture: scripturePresets,
   audioApollo: [...apolloPresets, apolloGenesis],
   audioInfinity: choices('audioInfinityLoop', loops),

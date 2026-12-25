@@ -11,7 +11,7 @@ import { hears } from './automation'
 import { automationTools } from './automation-tools'
 import { bookTools } from './book-tools'
 import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from './host'
-import { describe, editable, limit, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from './input'
+import { describe, editable, pagination, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from './input'
 import { logTools } from './log-tools'
 import { macroTools } from './macro-tools'
 import { mixTools } from './mix-tools'
@@ -47,8 +47,8 @@ export const agentTools: readonly AgentTool[] = [
     description: 'What WaterfallSim is showing now: scene, tour, A/B mix, pause, sound, camera and open apps. loading is true until a new scene is on screen. morphingInto is the scene a morph leads to. moving lists settings on their way to a value. screen tells which controls and panels show.',
     inputSchema: object(),
     annotations: readsShared,
-    run: ({ scene, loading, tour, mix, paused, orbiting, sound, view, apps, gliding, settings, input, screen, morphingInto }) => ({
-      scene, loading, tour: tour ?? null, mix: mix ?? null, paused, frozenOrbit: orbiting, sound,
+    run: ({ scene, loading, waitingForMix, tour, mix, paused, orbiting, sound, view, apps, gliding, settings, input, screen, morphingInto }) => ({
+      scene, loading: loading || !!waitingForMix, tour: tour ?? null, mix: mix ?? null, paused, frozenOrbit: orbiting, sound,
       // The speed of a camera path can follow a microphone too.
       camera: hears({ settings, input }) && (orbiting || settings.path !== 'Manual') ? null : view, openApps: [...apps],
       ...(morphingInto ? { morphingInto } : {}), screen,
@@ -59,7 +59,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_settings',
     title: 'Search settings',
     description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its place in the app, what it does, its value and its range or options, for change_settings. If the first ones don’t fit, raise limit.',
-    inputSchema: object({ query: query('A name, place or option, for example “flow rate”, “moon” or “reverb”.'), limit }, ['query']),
+    inputSchema: object({ query: query('A name, place or option, for example “flow rate”, “moon” or “reverb”.'), ...pagination }, ['query']),
     annotations: readsShared,
     run: findSettings,
   },
@@ -119,7 +119,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_scenes',
     title: 'Search scenes',
     description: 'Search the library of ready-made scenes, for load_scene.',
-    inputSchema: object({ query: query('A name, words from the description or a #tag. Leave it out to list from the start.'), limit }),
+    inputSchema: object({ query: query('A name, words from the description or a #tag. Leave it out to list from the start.'), ...pagination }),
     annotations: reads,
     run: (_host, args) => page(searchScenes(text(args, 'query')), args, ({ name, description, group }) => ({ name, description, group })),
   },
@@ -160,7 +160,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_tours',
     title: 'Search tours',
     description: 'Search the built-in tours, which play several scenes in a row, for play_tour.',
-    inputSchema: object({ query: query('A name, or words about a scene in the tour. Leave it out to list from the start.'), limit }),
+    inputSchema: object({ query: query('A name, or words about a scene in the tour. Leave it out to list from the start.'), ...pagination }),
     annotations: reads,
     run: (_host, args) => page(searchTours(tours, text(args, 'query')), args, (tour) =>
       ({ name: tour.name, scenes: tour.cues.length, length: tourDuration(tour) })),
@@ -200,7 +200,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_apps',
     title: 'Search apps',
     description: 'Search the app windows of WaterfallSim, for set_app. Each has its own controls and drawings for one subject.',
-    inputSchema: object({ query: query('A name, a subject such as “fire” or “synth”, or a #tag. Leave it out to list from the start.'), limit }),
+    inputSchema: object({ query: query('A name, a subject such as “fire” or “synth”, or a #tag. Leave it out to list from the start.'), ...pagination }),
     annotations: reads,
     run: (host, args) => page(findApps(text(args, 'query')).ids, args, (id) =>
       ({ id, title: appDirectory[id].title, use: appNotes[id].use, open: host.apps.has(id) })),
@@ -260,13 +260,17 @@ export const agentTools: readonly AgentTool[] = [
       if (target !== undefined && !(Array.isArray(target) && target.length === 3 &&
           target.every((n, i) => typeof n === 'number' && (i === 1 ? n >= 0 && n <= 12 : Math.abs(n) <= 10))))
         throw Error('target must be three numbers: x from -10 to 10, height from 0 to 12 and z from -10 to 10.')
-      const now = host.view
-      host.view = {
-        azimuth: number(args, 'azimuth', -360, 360) ?? now.azimuth,
-        elevation: number(args, 'elevation', -31, 88) ?? now.elevation,
-        distance: number(args, 'distance', 0.45, 37) ?? now.distance,
-        target: (target as View['target'] | undefined) ?? now.target,
-      }
+      const azimuth = number(args, 'azimuth', -360, 360)
+      const elevation = number(args, 'elevation', -31, 88)
+      const distance = number(args, 'distance', 0.45, 37)
+      if (azimuth === undefined && elevation === undefined && distance === undefined && target === undefined)
+        throw Error('Give an azimuth, elevation, distance or target.')
+      host.moveCamera({
+        ...(azimuth !== undefined ? { azimuth } : {}),
+        ...(elevation !== undefined ? { elevation } : {}),
+        ...(distance !== undefined ? { distance } : {}),
+        ...(target !== undefined ? { target: target as View['target'] } : {}),
+      })
       return host.view
     },
   },
@@ -284,14 +288,23 @@ export const agentTools: readonly AgentTool[] = [
 
 /** An answer for the agent. Chrome drops the message of an error that a tool
  * throws, so a refusal is an answer too and says what to do instead. */
-export async function runTool(tool: AgentTool, host: AgentHost, input: unknown): Promise<unknown> {
+export async function runTool(tool: AgentTool, host: AgentHost, input: unknown, signal?: AbortSignal): Promise<unknown> {
   try {
     if (!tool.annotations.readOnlyHint && host.blocked) throw Error(host.blocked)
-    const args = input && typeof input === 'object' ? input as Args : {}
+    if (signal?.aborted) throw Error('The request was cancelled.')
+    if (input !== undefined && (!input || typeof input !== 'object' || Array.isArray(input)))
+      throw Error('Provide the tool arguments as an object.')
+    const args = (input ?? {}) as Args
     const known = Object.keys(tool.inputSchema.properties)
     const unknown = Object.keys(args).filter((key) => !known.includes(key))
     if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
-    return await tool.run(host, args)
+    // A queued fader move still has A active, even when the dial points at B.
+    // Keep navigation and cancellation available without editing the wrong side.
+    if (host.waitingForMix && !tool.annotations.readOnlyHint && tool.name !== 'mix_scenes' &&
+        !(tool.name === 'finish_mix' && args.action !== 'apply') &&
+        !(tool.name === 'do_action' && ['pause', 'resume', 'sound_off'].includes(String(args.action))))
+      throw Error('The other side of the mix is loading. Wait for get_status to show loading false, or cancel the mix.')
+    return await tool.run(host, args, signal)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }

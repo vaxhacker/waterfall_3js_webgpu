@@ -33,6 +33,7 @@ const keys = Object.keys(off)
 const planted = new Set([
   'Flowers for the Blue One', 'Nobody Planted the Poppies',
   'Nobody Told the Poppies', 'The Ceiling Needs Watering', 'Someone Is Keeping Count',
+  'The Red Comes Back',
 ])
 
 test('every scene starts without poppies, except those planted on purpose', () => {

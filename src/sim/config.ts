@@ -18,7 +18,7 @@ import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
-import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
+import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readWorksSnapshot } from './headworks'
@@ -111,9 +111,11 @@ export const renamedScenes = new Map([
   ['100% Electronica', '300% Electronica'],
 ])
 // Scenes that were taken out, beside the one that opens in their place. It is
-// from the same tour, and the closest to them in its water or its light.
+// usually from the same tour or close to them in its water, architecture or light.
 const successors = {
-  'The Fourteenth Mark': ['The Bronze Meridian'], // The Sunken Meridian
+  'The Ibis Gate': ['A Wizard’s Palace'],
+  'The Fourteenth Mark': ['The Bronze Meridian', 'The Missing Astronomer'],
+  'Ice Cathedral': ['Winter Orrery'],
   'Catchment': ['The Orchard Is Weightless', 'Rain Made of Mirrors'], // Weightless Records
   'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side'],
   'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],
@@ -208,6 +210,13 @@ const alwaysWritten = eachScene((index) => {
   const original = presetView(index), left = leftOut(index)
   return (Object.keys(left) as (keyof Settings)[]).filter((key) => key === 'hardFloor' || !same(original[key], left[key]))
 })
+// A compact stop already inherits its preset. Of all the controls added
+// since that stop was saved, only the ones where the preset now differs
+// need a value here. Otherwise each new mixer strip grows every old stop.
+const tourDefaults = eachScene((index) => {
+  const left = leftOut(index)
+  return Object.fromEntries(alwaysWritten(index).map(key => [key, left[key]]))
+})
 /** Works something out once for each scene. A long tour asks for every stop. */
 function eachScene<T>(make: (index: number) => T) {
   const known = new Map<number, T>()
@@ -289,7 +298,8 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const clean = { ...formerScene(title) ?? leftOut(title === undefined ? undefined : presetIndex(title)), ...activeFields(migrateRoom(values)) }
+  const inherited = title === undefined ? leftOut() : formerScene(title) ?? tourDefaults(presetIndex(title))
+  const clean = { ...inherited, ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
@@ -343,6 +353,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       for (const [name, lane] of Object.entries(lanes)) {
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter) ||
           typeof lane !== 'number' || !Number.isInteger(lane) || lane < 1 ||
+          (isPictureLane(lane) && !pictureTarget(name)) ||
           (lane >= firstSceneLane && sensorIndex(lane) < 0 && !scoreSource(lane)))
           throw Error('Invalid sidechain lane')
       }
@@ -556,8 +567,12 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const c = record(data.camera),
     physics = record(data.physics),
     h = record(physics.hearth)
+  // An automatic Macros panel was omitted from the file. A retired scene
+  // may have worn a different panel from the scene its bookmark opens now.
+  const panel = typeof data.preset === 'string' ? formerScene(data.preset)?.macroLook : undefined
   const settings = validateSettings({
     timeScale: number(physics.speed, 0.05, 2),
+    ...(panel && { macroLook: panel }),
     ...record(data.settings),
   })
   if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')

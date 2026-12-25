@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** The active waveform, source buttons and knob travel must stay legible
@@ -135,7 +136,7 @@ export async function checkInfinityLook(page) {
     await host.locator('summary').press('Enter')
     for (const label of ['Loop', 'Speed', 'Start', 'Soften', 'Level']) {
       await button(`LFO A · ${label}`).click()
-      await button(`Sidechain · ${label}`).click()
+      await toggleSidechain(button(`Sidechain · ${label}`))
       await button(`Pin ${label}`).click()
       assert.ok(await button(`Unpin ${label}`).isVisible())
     }

@@ -8,6 +8,7 @@ import { freeMetal } from '../sim/calm-metal'
 import { inBlocks } from '../sim/long-clock'
 import { shareOf } from '../sim/liquid-mix'
 import { ImpactSchedule } from './impact-schedule'
+import { RainContacts } from './rain-contacts'
 import { MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { riverFlow } from '../sim/environment'
@@ -65,6 +66,7 @@ function wavePipeline(device: GPUDevice) {
 }
 
 export class WaveGrid {
+  readonly rain = new RainContacts()
   private readonly buffers: GPUBuffer[]
   private readonly hits: GPUBuffer
   private readonly schedule = new ImpactSchedule(MAX_STEPS)
@@ -112,6 +114,7 @@ export class WaveGrid {
    * entire other side before swapping. Live wave data stays on the GPU. */
   rewind(cmd: GPUCommandEncoder, from: WaveGrid) {
     if (from.n !== this.n || from === this) throw Error('Invalid exposure grid')
+    this.rain.rewind(from.rain)
     this.active = 0
     cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
@@ -123,6 +126,7 @@ export class WaveGrid {
     if (count > MAX_STEPS) throw new RangeError('Too many physics steps per frame')
     const courant = (waveSpeed(s) * dt * this.n) / s.basin
     const damping = 0.64 + Math.log10(1 + s.viscosity) * 1.8
+    if (sim.impacts.length) this.rain.record(sim.impacts)
     const written = this.schedule.pack(sim, s, steps)
     if (written) this.device.queue.writeBuffer(this.hits, 0, this.schedule.data, 0, written)
     const shape = designerUniforms(s)
@@ -227,7 +231,7 @@ export class WaveGrid {
         this.values[offset + 8] = this.schedule.span(tick)
         // Several integration substeps can share one arrival. Only the
         // current controls are available for an unadvanced/restored scene.
-        flow = landed * (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
+        flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
       this.values[offset + 7] = sim.works?.active && !s.hardFloor
@@ -236,7 +240,7 @@ export class WaveGrid {
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.
       const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
-      this.values[offset + 5] = arrival * motion
+      this.values[offset + 5] = arrival * landed * motion
       this.values[offset + 10] = Math.sqrt(arrival)
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])
       pass.dispatchWorkgroups(this.n / 8, this.n / 8)
@@ -246,9 +250,11 @@ export class WaveGrid {
     pass.end()
   }
   clear(cmd: GPUCommandEncoder) {
+    this.rain.rewind()
     for (const buffer of this.buffers) cmd.clearBuffer(buffer)
   }
   destroy() {
+    this.rain.destroy()
     for (const b of [...this.buffers, this.params, this.hits]) b.destroy()
   }
 }

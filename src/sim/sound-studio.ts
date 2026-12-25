@@ -173,6 +173,7 @@ export function createStudio(
   edge?: EdgeReader,
   readKey?: KeyReader,
   ceiling?: () => number | undefined,
+  sharedLevel?: () => number | undefined,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -547,8 +548,10 @@ export function createStudio(
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
-    const most = ceiling?.() ?? Infinity
-    const loudness = 0.014 * Math.min(s.audioLevel, most) * response
+    const mix = sharedLevel?.()
+    const most = mix ?? ceiling?.() ?? Infinity
+    const level = mix ?? Math.min(s.audioLevel, most)
+    const loudness = 0.014 * level * response
     const drop = (param: AudioParam) => param.value > 0.014 * most * response ? 0.004 : undefined
     set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
@@ -556,7 +559,7 @@ export function createStudio(
     else set(bass.gain, loudness, drop(bass.gain))
     bassFirst = false
     parts.run('PanFord', () => {
-      headroom.update(s.audioPanFord > 0, Math.min(s.audioLevel, most))
+      headroom.update(s.audioPanFord > 0, level)
       tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)

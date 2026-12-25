@@ -57,6 +57,7 @@ export const effluentRecipes = {
   'Reactor leak': { wasteGlow: 1.91, wasteFlecks: 1.68, wastePulse: 0.57, wasteRate: 0.17 },
   'Dead channel': { wasteGlow: 0.18, wasteFlecks: 0.13, scum: 1.22 },
 } satisfies Record<string, Partial<typeof effluent.defaults>>
-export function effluentUniforms(s: Settings) {
+/** The clock of the picture hands them over, see effluent-clock.ts. */
+export function effluentUniforms(s: Pick<Settings, keyof typeof effluent.defaults>) {
   return [s.scum, s.flocSize, s.flocTravel, s.sludge, s.wasteGlow, s.wasteFlecks, s.wastePulse, s.wasteRate]
 }

@@ -9,7 +9,9 @@ const { outputFiles } = await build({
     contents: `
       export { agentTools, runTool } from './src/webmcp/tools'
       export { offerTools } from './src/webmcp/register'
-      export { defaults } from './src/sim/settings'
+      export { controls, defaults } from './src/sim/settings'
+      export { availableTarget, targetValue } from './src/sim/macros'
+      export { validateSettings } from './src/sim/config'
       export { tours } from './src/sim/tours'
       export { EditHistory } from './src/sim/edit-history'
       export { SettingGlides } from './src/ui/setting-glides'
@@ -35,7 +37,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { agentTools, runTool, offerTools, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
+const { agentTools, runTool, offerTools, controls, availableTarget, targetValue, validateSettings, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function shell(more = {}) {
@@ -45,6 +47,7 @@ function shell(more = {}) {
     blocked: undefined, scene: 'Golden Hour', loading: false, paused: false, sound: 'off', tour: undefined,
     settings: { ...defaults }, live: { ...defaults }, apps: new Set(['fire']),
     view: { azimuth: 10, elevation: 5, distance: 12, target: [0, 2, 0] },
+    moveCamera(change) { Object.assign(this.view, change) },
     orbiting: false, gliding: new Map(), input: undefined, playing: undefined, mix: undefined, weaker: undefined, history: undefined, unrecorded: false, events: [],
     glide: note('glide'), moveMix: note('moveMix'), sweepMix: note('sweepMix'),
     startMix(index) { calls.push(['startMix', index]); this.mix = { a: this.scene, b: presets[index].name, position: 0, moving: false } },
@@ -219,6 +222,25 @@ test('a shared LFO keeps its strength and names what else it moves', async () =>
   host.settings = { ...host.settings, routes: { rain: 1, wind: 2, mist: 4, foam: 8 } }
   assert.match((await use('automate_setting', { key: 'flow', from: 5, to: 15 })).error, /All four LFOs are in use: A moves rain/)
   assert.ok(!(await use('automate_setting', { key: 'foam', from: 5, to: 15 })).error, 'its own LFO is free for it')
+})
+
+test('color automation round-trips as levels and pulses and refuses notes without changing the scene', async () => {
+  const { host, use } = shell()
+  const ranges = { from: 10, to: 60 }
+  for (const [source, level, trigger] of [
+    ['light', 33, 38], ['chroma', 34, 39], ['warmth', 35, 40], ['change', 41, 37], ['hue', 42, 43],
+  ]) {
+    for (const hits of [false, true]) {
+      const result = await use('automate_setting', { key: 'bloom', ...ranges, source, hits })
+      assert.deepEqual(result.automation, [{ source, ...(hits ? { hits } : {}), low: 10, high: 60 }])
+      assert.equal(host.settings.chainLanes.bloom, hits ? trigger : level)
+      assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, result.automation)
+      const snapshot = structuredClone(host.settings)
+      const refused = await use('automate_setting', { key: 'audioSynth', ...ranges, source, hits })
+      assert.match(refused.error, /visual control, water sound or effect/)
+      assert.deepEqual(host.settings, snapshot)
+    }
+  }
 })
 
 test('settings follow the water and the music', async () => {
@@ -681,4 +703,156 @@ test('an agent can look closely, but not listen through the numbers', async () =
   assert.deepEqual(await use('pick_tool', { tool: 'Pour' }), { tool: 'Pour' })
   host.settings = { ...host.settings, riverEnabled: false }
   assert.match((await use('set_screen', { action: 'river_view' })).error, /upstream river/)
+})
+
+test('selected Water lanes and music bands keep different names', async () => {
+  const { host, use } = shell({ input: 'Water' })
+  const set = source => use('automate_setting', { key: 'flow', from: 1, to: 10, source })
+  const read = async () => (await use('get_settings', { keys: ['flow'] }))[0].automation[0]
+  for (const [index, source] of ['water_input', 'water_crest', 'water_impact', 'water_spray'].entries()) {
+    host.input = 'Water'
+    assert.equal((await set(source)).automation?.[0].source, source)
+    assert.equal(host.settings.chainLanes.flow ?? 0, index)
+    assert.equal((await read()).source, source)
+    assert.equal((await read()).hears, undefined)
+    const music = ['music', 'bass', 'midrange', 'treble'][index]
+    const before = host.settings
+    assert.match((await set(music)).error, /Water/)
+    host.input = 'Mix'
+    assert.equal((await read()).source, music)
+    assert.match((await set(source)).error, /Water/)
+    assert.equal(host.settings, before)
+  }
+  host.input = 'Water'
+  assert.equal((await set('impact')).automation[0].source, 'impact')
+  assert.equal(host.settings.chainLanes.flow, 5)
+})
+test('an empty camera request leaves the active path alone', async () => {
+  const { host, use } = shell()
+  const before = host.view
+  assert.match((await use('move_camera', {})).error, /target/)
+  assert.equal(host.view, before)
+})
+test('randomizing reports the scene from before a synchronous change', async () => {
+  const { use } = shell({ scene: 'Before', shuffle() { this.scene = 'After' } })
+  assert.equal((await use('randomize_scene', {})).startedFrom, 'Before')
+})
+test('read_boulders reports placed stones and clearing', async () => {
+  const { use } = shell()
+  const pile = [{ place: 1, shape: 'Tooth', material: 'Slate', turn: 90 }]
+  await use('place_boulders', { boulders: pile })
+  assert.deepEqual((await use('read_boulders')).boulders, pile)
+  await use('place_boulders', { boulders: [] })
+  assert.deepEqual((await use('read_boulders')).boulders, [])
+})
+
+test('search covers every matching result with a stable offset and validates whole page sizes', async () => {
+  const { use } = shell()
+  for (const [name, query] of [
+    ['find_apps', {}], ['find_scenes', {}], ['find_tours', {}], ['find_articles', {}],
+    ['find_articles', {order:'highest'}], ['find_music_responses', {}], ['find_settings',{query:'gain'}],
+  ]) {
+    const read = async limit => {
+      let offset = 0, result = [], count
+      do {
+        const page = await use(name, { ...query, offset, limit })
+        assert.equal(page.error, undefined, name)
+        if (count === undefined) count = page.found
+        assert.equal(page.found, count)
+        assert.ok(page.results.length <= limit)
+        result.push(...page.results)
+        offset = page.nextOffset
+        assert.equal(offset, result.length < count ? result.length : undefined)
+      } while (offset !== undefined)
+      assert.equal(result.length, count)
+      assert.ok(count > 10, name)
+      return result
+    }
+    const result = await read(50)
+    assert.deepEqual(await read(17),result)
+    assert.equal(new Set(result.map(r => JSON.stringify(r))).size, result.length)
+    assert.deepEqual((await use(name,{ ...query,offset:result.length })).results, [])
+    for (const where of [{ offset: -1 }, { offset: .5 }, { limit: 2.5 }])
+      assert.ok((await use(name,{...query,...where})).error, name)
+  }
+})
+
+test('withdrawn tools and cancelled calls leave the scene alone, including a pending picture read', async t => {
+  t.after(() => { delete globalThis.document })
+  const offered = new Map()
+  globalThis.document = { modelContext: { registerTool(tool) { offered.set(tool.name,tool) } } }
+  let waiting
+  const { host, calls } = shell({ look(x,y,signal) {
+    waiting = signal
+    if (!signal) return undefined
+    return new Promise(resolve => signal.addEventListener('abort', () => resolve(undefined),{once:true}))
+  } })
+  const page = new AbortController(), request = new AbortController()
+  await offerTools(host,page.signal)
+  const tool = offered.get('randomize_scene')
+  const pending = offered.get('read_picture_at').execute({x:5,y:4},{signal:request.signal})
+  request.abort()
+  assert.match((await pending).error,/cancelled/)
+  assert.equal(waiting.aborted, true)
+  assert.match((await tool.execute({}, {signal:request.signal})).error,/cancelled/)
+  for (const input of [null, [], 4, 'wrong']) assert.match((await tool.execute(input)).error,/object/)
+  const reading = offered.get('read_picture_at').execute({ x: 3, y: 6 })
+  page.abort()
+  assert.match((await reading).error, /cancelled/)
+  assert.match((await tool.execute({})).error,/no longer/)
+  offered.clear()
+  await offerTools(host,page.signal)
+  assert.equal(offered.size,0)
+  assert.deepEqual(calls,[])
+})
+
+test('Glue macro endpoints must be valid detector IDs even when the macro starts in the middle', async () => {
+  const keys = Object.keys(controls).filter(key => key.endsWith('GlueSource') && availableTarget(key))
+  assert.ok(keys.includes('audioGlueSource'))
+  for (const key of keys) {
+    const { use, host, calls } = shell()
+    const edit = (from, to, position) => use('edit_macro', { number: 1, targets: [{ key, from, to }], position })
+    for (const [from, to, at] of [[0.5, 5, 0], [0.5, 5, 50], [1, 4.5, 50]]) {
+      assert.match((await edit(from, to, at)).error ?? '', /whole number/, key)
+    }
+    assert.equal(calls.length, 0, key)
+    assert.equal((await edit(0, 5, 50)).key, 'macro1', key)
+    const reopened = validateSettings(JSON.parse(JSON.stringify(host.settings)))
+    const [target] = reopened.macroMap[0].targets
+    assert.deepEqual([0, 50, 100].map(at => targetValue(target, at)), [0, 3, 5], key)
+  }
+})
+
+test('a partial camera edit passes only supplied fields to the camera and validates before moving', async () => {
+  const moved = []
+  const { use } = shell({ moveCamera(change) { moved.push(change) } })
+  assert.ok((await use('move_camera', { azimuth: 17, distance: 39 })).error)
+  await use('move_camera', { azimuth: 17 })
+  await use('move_camera', { elevation: 0 })
+  await use('move_camera', { target: [0, 0, 0] })
+  assert.deepEqual(moved, [{ azimuth: 17 }, { elevation: 0 }, { target: [0, 0, 0] }])
+})
+
+test('longest drop ranks a measured plunge ahead of a taller unmeasured staircase', async () => {
+  const { use } = shell()
+  const find = order => use('find_articles', { query: 'South America', order, limit: 50 })
+  const drops = await find('longest_drop')
+  assert.equal(drops.results[0].title, 'Angel Falls')
+  assert.ok(!drops.results.some(row => row.title.includes('Yumbilla')))
+  assert.ok((await find('highest')).results.some(row => row.title.includes('Yumbilla')))
+})
+
+test('a mix waiting for B reports loading and cannot silently edit or apply A', async () => {
+  const { use, calls, host } = shell({
+    waitingForMix: true,
+    mix: { a: 'A', b: 'B', position: 90, moving: true },
+  })
+  assert.equal((await use('get_status')).loading, true)
+  assert.match((await use('change_settings', { settings: { rain: 88 } })).error, /loading/)
+  assert.match((await use('finish_mix', { action: 'apply' })).error, /loading/)
+  assert.equal(calls.length, 0)
+  assert.equal((await use('finish_mix', { action: 'cancel' })).mix, null)
+  host.waitingForMix = false
+  assert.equal((await use('get_status')).loading, false)
+  assert.equal((await use('change_settings', { settings: { rain: 88 } })).values.rain, 88)
 })

@@ -5,6 +5,7 @@ import { slidePath } from './slide-flow'
 import { sheetWind, airLoad, dragTravel } from './decompression'
 import { besideScale, designerUniforms, dividerUniforms } from './designer'
 import { riverFlow } from './discharge'
+import { lipCut } from './lip-cut'
 import { lipSites } from './lip-rapids'
 import { fallTime, jetReach, jetSection, LIP, tallTime } from './nappe'
 import { clearCore, sprayDirection } from './nozzle'
@@ -172,7 +173,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
         const strand = inner && Math.abs(at - center - half * (0.39 * a - 0.18 * b)) < 0.07 * trickle
         cover *= Math.max(smooth(half - 0.025, half + 0.025, edge), strand ? trickle * (0.65 + 0.35 * moving) : 0)
       }
-      if (victoria) cover *= mix(1, smooth(0.34, 1, slit), strength * smooth(0, 0.24, t))
+      if (victoria && bands > 1) cover *= mix(1, smooth(0.34, 1, slit), strength * smooth(0, 0.24, t))
       return { x: lateral, y: LIP * mix(origin, 1, row.drop), z, cover }
     }
   }
@@ -195,12 +196,14 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
   }
   // Draw the emerged part of each rock in the same local metres as the
   // sheet. The waterline and the two ribs stay legible from above or below.
-  const stones = lipSites(s).filter(site => site.top > 0).map(({ x, y, z, wide, deep, top }) => {
+  const stones = lipSites(s).filter(site => site.top > 0).map(site => {
+    const { x, y, z, wide, deep, top } = site
+    const cut = lipCut(site)
     const point = (a: number, b: number, h = 0) =>
       ({ x: x + .72 + a * wide, y: 6.48 - y - h * top, z: z + 3.26 + b * deep })
-    const rim = [point(-1, -.15), point(-.48, -.92), point(.65, -.8), point(1, .21), point(.38, .96), point(-.79, .61)]
-    const peak = point(-.18, -.15, 1)
-    return [[...rim, rim[0]!], [rim[0]!, peak, point(.54, .12, .72), rim[3]!], [rim[1]!, peak, rim[4]!]]
+    const rim = cut.rim.map(([a, b]) => point(a, b))
+    const peak = point(...cut.peak, 1)
+    return [[...rim, rim[0]!], [rim[0]!, peak, rim[4]!], [rim[2]!, peak, rim[6]!]]
   })
   return { station, filament, feed, flight, seconds, cycles, lip, landing, side, stones, cone, spraying: s.jetSpray > 0 }
 }

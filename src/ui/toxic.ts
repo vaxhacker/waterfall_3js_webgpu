@@ -1,6 +1,6 @@
 import { html, type PropertyValues } from 'lit'
 import type { OutfallLiquid } from '../gpu/outfall-monitor'
-import { type OutfallView, outfallView, PulseCount } from '../gpu/outfall-view'
+import { type OutfallView, outfallView } from '../gpu/outfall-view'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
@@ -30,7 +30,7 @@ const percent = (share: number) => `${(100 * share).toFixed(2)}%`
 export class ToxicStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false }, readTime: { attribute: false },
+    live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false }, readWasteTurn: { attribute: false },
     sees: { state: true }, light: { state: true },
   }
   declare live?: Settings
@@ -39,13 +39,12 @@ export class ToxicStudio extends InstrumentPanel {
   declare scene?: object | undefined
   /** That scene as it was loaded. */
   declare origin?: Settings | undefined
-  /** Seconds the scene has run. Its waste pulses with this clock. */
-  declare readTime?: (() => number) | undefined
+  /** How far the waste of the scene is in its pulse, from 0 to 1. */
+  declare readWasteTurn?: (() => number) | undefined
   declare private sees: OutfallView
   /** How bright the waste is in its pulse, from 0 to 1. */
   declare private light: number
   private readonly last = new LastLook()
-  private readonly pulses = new PulseCount()
   /** What the picture shows. A pulse redraws the window often, and this stays the same meanwhile. */
   private liquid: OutfallLiquid = outfallOf(defaults)
 
@@ -56,10 +55,10 @@ export class ToxicStudio extends InstrumentPanel {
     new VisibleMeter(this, 40, () => this.pulsing, () => { this.light = this.lit() })
   }
   private get now() { return this.live ?? this.settings }
-  private get pulsing() { return !!this.running && !!this.readTime && this.now.wastePulse > 0 && !toxicIdle('wastePulse', this.settings) }
+  private get pulsing() { return !!this.running && !!this.readWasteTurn && this.now.wastePulse > 0 && !toxicIdle('wastePulse', this.settings) }
   /** With the depth that is set: an LFO on it may be too fast for the faces of the meters. */
   private lit() {
-    const turn = this.pulses.at(this.readTime?.() ?? 0, this.now.wasteRate)
+    const turn = this.readWasteTurn?.() ?? 0
     return Math.round(200 * (1 - this.settings.wastePulse * (0.5 - 0.5 * Math.cos(2 * Math.PI * turn)))) / 200
   }
 
@@ -113,7 +112,7 @@ export class ToxicStudio extends InstrumentPanel {
           .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar></header>
       <div class="basin">
         <div class="feeds">${this.feed('Sewage', -1)}${this.feed('Toxic waste', 1)}</div>
-        <outfall-glass .watchVideo=${this.watchVideo} .liquid=${liquid} .pulses=${this.pulses} .clump=${s.flocSize} .travel=${s.flocTravel} .idle=${idle('flocSize')}
+        <outfall-glass .watchVideo=${this.watchVideo} .liquid=${liquid} .clump=${s.flocSize} .travel=${s.flocTravel} .idle=${idle('flocSize')}
           @outfall-view=${(event: CustomEvent<OutfallView>) => { this.sees = event.detail }}></outfall-glass>
         <div class="side" aria-hidden="true">${this.numbers(travelMarks(sees), 'top')}</div>
         <div class="foot" aria-hidden="true">${this.numbers(clumpMarks, 'left')}</div>

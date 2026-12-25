@@ -82,6 +82,13 @@ async function checkCompletion(page, lisp, input, events) {
   await press('Tab', '(storm-latitude ')
   await press('Enter', '(storm-latitude ')
   assert.deepEqual([await matches.count(), await events()], [0, []])
+  // Moving the caret leaves the old menu. Tab acts at the new word.
+  await input.fill('(mist 30) (storm')
+  await input.press('Tab')
+  await input.press('Home')
+  for (let i = 0; i < 4; i++) await input.press('ArrowRight')
+  await input.press('Tab')
+  assert.ok(await input.evaluate(el => el.selectionEnd < 10 && el.value.endsWith('(storm')))
   // In the middle of a line, by mouse, and marked as only close.
   await input.fill('(scene "lamp") (flow 2)')
   await input.evaluate((el) => el.setSelectionRange(12, 12))
@@ -108,6 +115,9 @@ async function checkCompletion(page, lisp, input, events) {
     assert.equal(await matches.count(), 0)
     await input.pressSequentially('sto')
     assert.equal(await matches.count(), 8, 'a few by themselves')
+    await press('Escape', '(sto')
+    assert.equal(await matches.count(), 0, 'Escape keeps touch matches closed')
+    await input.press('r')
     await matches.first().click()
     assert.equal(await input.inputValue(), '(storm ')
     assert.equal(await matches.count(), 0)
@@ -139,7 +149,7 @@ export async function checkLisp(page) {
       host.replaceChildren(element)
     }
     for (const name of ['tune', 'glide-settings', 'stop-glides', 'visit-scene', 'open-app', 'close-app', 'history-move', 'dismiss']) host.addEventListener(name, ({ detail }) => {
-      events.push([name, detail instanceof Map ? [...detail] : detail])
+      events.push([name, name === 'glide-settings' ? { ...detail, glides: [...detail.glides] } : detail])
       if (name === 'tune') host.firstElementChild.settings = scene = { ...scene, ...detail }
       if (name === 'visit-scene') window.lispOpened = {}
     })
@@ -171,12 +181,18 @@ export async function checkLisp(page) {
     await say('storm')
     assert.deepEqual((await events()).at(-1), ['tune', { rain: 90, wind: 3 }])
     await say('(scene "lamp street") (flow 2) (flow 9 :over 3)')
-    assert.deepEqual((await events()).map(([name]) => name), ['visit-scene', 'stop-glides', 'tune', 'glide-settings'], 'load, set, then move')
+    const [visit, ...edit] = await events()
+    assert.equal(visit[0], 'visit-scene')
+    assert.deepEqual(edit, [['glide-settings', { now: { flow: 2 }, glides: [['flow', { to: 9, seconds: 3 }]] }]], 'load, then one edit')
 
+    await input.fill('(sky "Sunset")')
     await input.press('ArrowUp')
     assert.equal(await input.inputValue(), '(scene "lamp street") (flow 2) (flow 9 :over 3)')
     await input.press('Control+c')
     assert.deepEqual(await events(), [['stop-glides', null]])
+    await input.pressSequentially('(mist 18)')
+    await input.press('ArrowDown')
+    assert.equal(await input.inputValue(), '(mist 18)', 'Ctrl+C also discarded the draft')
     await checkCompletion(page, lisp, input, events)
 
     // Several lines stay several lines, so a comment ends where it should.
@@ -282,6 +298,20 @@ export async function checkLispScene(page) {
     await el.updateComplete
   }, [change, detail])
   const start = await app.evaluate((el) => el.lab.index)
+  // The immediate sky change and gradual move belong to one Undo.
+  const state = () => app.evaluate(el => ({ sky: el.editable.sky, flow: el.editable.flow, at: el.edits.history.line.at }))
+  const before = await state()
+  const sky = before.sky === 'Nebula' ? 'Sunset' : 'Nebula', flow = before.flow === 18 ? 10 : 18
+  await say(`(sky "${sky}") (flow ${flow} :over 0.2)`)
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').glides.lasting)
+  // New IDs keep increasing across undone branches. The new step must
+  // descend directly from the step where the command was entered.
+  const { at } = await state()
+  assert.notEqual(at, before.at)
+  assert.equal(await app.evaluate((el, at) => el.edits.history.step(at).parent, at), before.at)
+  assert.deepEqual(await state(), { sky, flow, at })
+  await say('(undo)')
+  assert.deepEqual(await state(), before)
   const scenes = await app.evaluate((el, start) => [2, 3, start].map((index) => { el.load(index); return el.agentHost.scene }), start)
   const stays = async (...step) => {
     await act(...step)

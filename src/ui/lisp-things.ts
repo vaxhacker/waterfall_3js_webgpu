@@ -1,6 +1,6 @@
 import { analogKeys, analogModels } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
-import { isList, isName, Name, show, UnknownName, type Place, type Spend, type Value } from '../sim/lisp'
+import { isEmpty, isList, isName, Name, show, sourceText, UnknownName, type Place, type Spend, type Value } from '../sim/lisp'
 import { mixerBuses, mixKey } from '../sim/mixer'
 import { assignable, channels, editMapping, fittingScale, type Channel, type Wiring } from '../sim/modulation'
 import { once } from '../sim/once'
@@ -82,7 +82,6 @@ interface Source extends One {
 }
 
 const isKeyword = (value: Value | undefined): value is Name => isName(value) && value.text.startsWith(':')
-const isNothing = (value: Value) => value === null || (isList(value) && !value.length)
 const and = new Intl.ListFormat('en')
 const refused = (why: string) => Error(`${why} Nothing changed.`)
 /** The first few, and how many there are besides. */
@@ -107,7 +106,7 @@ const numbered = (values: readonly (string | true | null)[]) => (key: Parameter,
     write: (bench, value) => {
       // A switch also takes 1 and 0, as everywhere.
       const plain = texts.length ? value : value === 1 ? true : value === 0 ? null : value
-      const said = isNothing(plain) ? null : isName(plain) ? plain.text : plain
+      const said = isEmpty(plain) ? null : isName(plain) ? plain.text : plain
       const index = values.findIndex((each) => each === said || (typeof said === 'string' && typeof each === 'string' && each.toLowerCase() === said.toLowerCase()))
       if (index < 0) throw refused(`${name} takes ${takes}.`)
       bench.write(key, index, 0, { name, words: (now) => show(meant(now)) })
@@ -167,7 +166,7 @@ function target({ title }: Source, value: Value): Parameter {
 }
 /** A single one can stand for a list of one. */
 function several(bench: Bench, value: Value): readonly Value[] {
-  const all = isNothing(value) ? [] : isList(value) ? value : [value]
+  const all = isEmpty(value) ? [] : isList(value) ? value : [value]
   bench.spend(all.length)
   return all
 }
@@ -398,7 +397,7 @@ export function useThing(kind: string, args: readonly Value[], bench: Bench): Va
 const everything = ({ parts }: One, from: Reads) => [...parts].flatMap(([word, part]): Value[] => [new Name(word), part.read(from)])
 /** The call that sets these parts. */
 const callWith = (kind: string, { name }: One, values: readonly Value[]) =>
-  `(${kind} '${name} ${values.map((value) => isList(value) && value.length ? `'${show(value)}` : show(value)).join(' ')})`
+  `(${kind} '${name} ${values.map((value) => isList(value) && value.length ? `'${sourceText(value)}` : sourceText(value)).join(' ')})`
 
 /** What an answer shows, in the words of the prompt. */
 export interface Wording {

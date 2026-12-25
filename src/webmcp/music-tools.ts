@@ -5,7 +5,7 @@ import { markWords, scriptureLine, wordMarks, wordStates } from '../sim/scriptur
 import { routeKeys } from '../ui/input-routing'
 import { groups, resolve, ResponseState, responses, scopes } from '../ui/music-choices'
 import type { AgentHost, AgentTool, Args } from './host'
-import { limit, named, object, oneOf, page, query, reads, text } from './input'
+import { pagination, named, object, oneOf, page, query, reads, text } from './input'
 
 const tracks: readonly TrackId[] = ['Master', ...channelIds]
 const trackNames = tracks.map(trackName)
@@ -37,7 +37,7 @@ export const musicTools: readonly AgentTool[] = [
     name: 'find_music_responses',
     title: 'Search music responses',
     description: 'Search the ready-made ways for a scene to follow music, a voice or its own water, for respond_to_music.',
-    inputSchema: object({ query: query(`Words such as “bass” or “voice”, or a group: ${groups.join(', ')}.`), limit }),
+    inputSchema: object({ query: query(`Words such as “bass” or “voice”, or a group: ${groups.join(', ')}.`), ...pagination }),
     annotations: reads,
     run: (_host, args) => page(searchResponses(text(args, 'query').trim()), args, ({ name, group, description, scope, suggestions }) =>
       ({ name, group, description, parts: scope, moves: Object.keys(suggestions) })),

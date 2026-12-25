@@ -24,7 +24,7 @@ import { baubleDials, firstHeight, footDials, garlandDials, lightDials, nextHeig
 import './tree-glass'
 import './tree-map'
 import { TrainGround } from './train-ground'
-import { treePlaces, treesKey } from './tree-places'
+import { treePlaces, treesKey, treeSpace } from './tree-places'
 import { VisibleMeter } from './visible-meter'
 
 const [least, most] = treeHeights
@@ -99,8 +99,9 @@ export class TinselStudio extends InstrumentPanel {
     const { coming, offer, settings: s } = this
     // Undo or another scene leaves nothing to bring.
     if (coming && (s.xmasTrees || !awaited(coming, s, this.here, this.pins))) this.coming = undefined
-    else if (coming && offer?.done) {
+    else if (coming && offer) {
       const trees = groupFor(offer, coming.ids)
+      if (!trees && !offer.done) return
       this.coming = undefined
       if (trees) this.write(trees.text)
       else this.refuse('There is no good place for a tree here.')
@@ -115,15 +116,26 @@ export class TinselStudio extends InstrumentPanel {
   private add(site?: Site) {
     const { planting, offer } = this
     if (!planting || !offer) return
-    const added = planting.add({ x: 0, z: 0, height: planting.count ? nextHeight : this.height, turn: 0 }, offer, site)
+    const put = (height: number) => planting.add({ x: 0, z: 0, height, turn: 0 }, offer, site)
+    // A shorter default may be hidden behind the bank. Try the surveyed
+    // height at each free mark unless someone set a height themselves.
+    const automatic = planting.count > 0 || this.height === firstHeight
+    const added = put(planting.count ? nextHeight : this.height) ?? (automatic ? put(most) : undefined)
     if (!added) return this.refuse(planting.count ? 'There is no other good place here.' : 'There is no good place for a tree here.')
     this.ring.slot = added.slot
     this.write(added.text)
   }
   private grow(slot: number, height: number) {
-    const text = this.planting?.change(slot, { height })
+    const text = this.land && this.planting?.change(slot, { height }, this.offer ?? { sites: [], flaw: treeSpace(this.settings, this.land) })
     if (text === undefined) this.refuse('There is no room for it to grow.')
     else this.write(text)
+  }
+  /** Keep an exact height edit. Let the user know if it costs the tree its place in the picture. */
+  private get warning() {
+    const { planting, offer } = this
+    if (!planting || !offer || offer.aside) return undefined
+    const tree = planting.at(planting.chosen(this.ring.slot))
+    return tree && offer.flaw(tree)
   }
   /** All of them go to the places of an arrangement. */
   private arrange({ detail }: CustomEvent<string>) {
@@ -148,7 +160,7 @@ export class TinselStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, { planting } = this, slot = planting?.chosen(this.ring.slot) ?? -1, tree = planting?.slots[slot], count = planting?.count ?? 0
-    const height = tree?.height ?? this.height, refused = planting && this.refused?.planting === planting ? this.refused.why : undefined, { offer } = this
+    const height = tree?.height ?? this.height, refused = planting && this.refused?.planting === planting ? this.refused.why : this.warning, { offer } = this
     return html`<article aria-label="TINSEL" ?inert=${this.preview} style="--ball:${pageColor(themeColors[s.xmasTheme][0], 1.15)}">
       <div class="picture">${word}
         <tree-glass .watchVideo=${this.watchVideo} .slotted=${Math.max(0, slot)} .height=${height} .crown=${52} .floor=${74} .side=${14} ?still=${this.reduced.matches} label="A Christmas tree as these settings make it"></tree-glass>

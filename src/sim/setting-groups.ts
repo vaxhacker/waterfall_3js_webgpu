@@ -8,6 +8,7 @@ import { iceSettings } from './ice-cone'
 import { frontSettings } from './ice-front'
 import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
+import { lipDesignSettings } from './lip-plan'
 import { lipSettings } from './lip-rapids'
 import { mossSettings } from './moss'
 import { palmSettings } from './palms'
@@ -22,7 +23,9 @@ import { rockSpraySettings } from './rock-spray'
 import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
 import { repeatSettings } from './surge-pattern'
+import { tensionSettings } from './tension'
 import { treeRootSettings } from './tree-roots'
+import { videoEffectSettings } from './video-effects'
 import { stainSettings } from './water-stain'
 
 /** Groups of settings that came after scenes were being shared. Add a new one
@@ -48,6 +51,9 @@ export const settingGroups = [
   frontSettings,
   boilSettings,
   lipSettings,
+  lipDesignSettings,
+  videoEffectSettings,
+  tensionSettings,
 ] as const
 
 type Groups = typeof settingGroups
