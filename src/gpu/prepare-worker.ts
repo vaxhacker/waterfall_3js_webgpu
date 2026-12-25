@@ -27,9 +27,9 @@ self.onmessage = ({
   const packed = data.compact ? vertices : vertices.slice()
   self.postMessage(
     { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
-      heights: terrain.heights, face: terrain.face, solid: terrain.solid, plants: terrain.plants, branches: terrain.branches, vines: terrain.vines, field },
+      heights: terrain.heights, face: terrain.face, solid: terrain.solid, built: terrain.built, plants: terrain.plants, branches: terrain.branches, vines: terrain.vines, field },
     { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer,
       ...(terrain.vines ? [terrain.vines.data] : []),
-      ...[terrain.face, terrain.solid].flatMap((cells) => cells ? [cells.buffer] : [])] },
+      ...[terrain.face, terrain.solid, terrain.built].flatMap((cells) => cells ? [cells.buffer] : [])] },
   )
 }
