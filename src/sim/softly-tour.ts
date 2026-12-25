@@ -330,6 +330,7 @@ export const softScenes: ReelScene[] = [
       frameRadius: 22.28,
       fov: 46,
       audioBirdsong: 0,
+      audioSwell: 30,
       audioField: 40,
       audioRoar: 38,
       audioSpray: 22,
