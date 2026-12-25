@@ -146,6 +146,7 @@ const { outputFiles } = await build({
       'gpu/color-scope',
       'ui/stability',
       'sim/liquid-forms',
+      'sim/drips',
       'gpu/local-reflection',
       'gpu/relief',
       'sim/suspended',

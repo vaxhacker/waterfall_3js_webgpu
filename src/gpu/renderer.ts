@@ -873,7 +873,7 @@ export class Renderer {
       if (shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
     }
     if (s.xmasTrees) p.warmXmas(!edit && s.shadows, shaped)
-    if (s.orbCount >= 0.5) p.warm('sphere', shaped)
+    if (s.orbCount >= 0.5) for (const key of ['sphere', 'drips'] as const) p.warm(key, shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
       p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
@@ -3101,7 +3101,7 @@ export class Renderer {
       })
       pass.setBindGroup(0, globals[i]!)
       if (i && formsOnly) {
-        spheres!.draw(pass, p.sphere)
+        spheres!.draw(pass, p, ordinary)
         pass.end()
         continue
       }
@@ -3249,7 +3249,7 @@ export class Renderer {
         pass.setPipeline(variant(p.bodies))
         drawSolids(pass, instances)
       }
-      if (i && spheres) spheres.draw(pass, p.sphere)
+      if (i && spheres) spheres.draw(pass, p, ordinary)
       if (i && flames) drawHeat(pass, ordinary)
       if (i && clouds.length) drawMotes(pass, variant, true)
       if (s.barrelCount > 0) {
@@ -3373,7 +3373,7 @@ export class Renderer {
       // Drifting air reads the depth that it is tested against.
       const still = { view: this.view(rt.depth), depthReadOnly: true } as const
       let pass = overlay(spheres || flames ? over : still)
-      if (spheres) spheres.draw(pass, primary(p.sphere))
+      if (spheres) spheres.draw(pass, p, primary)
       if (flames) drawHeat(pass, primary)
       if (burning && this.fireMap) {
         // Fire near the camera stops at solid things, so it reads the depth

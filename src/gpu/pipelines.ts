@@ -1,5 +1,6 @@
 import { altarShader } from './altar-shader'
 import localRay from './local-ray.wgsl'
+import dripsShader from './drips.wgsl'
 import suspendedShader from './suspended.wgsl'
 import digital from './digital.wgsl'
 import aquarium from './aquarium.wgsl'
@@ -608,9 +609,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     return job
   }
   let globeModule: ShaderSource | undefined
-  function sphereDescriptor() {
-    globeModule ??= shader('Suspended lenses', waterLightShader, localRay, suspendedShader)
-    return descriptor(globeModule, 'sphereVS', 'sphereFS', { depth: 'write', extra: sphereInputs })
+  function sphereDescriptor(vertex: string, fragment: string) {
+    globeModule ??= shader('Suspended lenses', waterLightShader, localRay, suspendedShader, dripsShader)
+    return descriptor(globeModule, vertex, fragment, { depth: 'write', extra: sphereInputs })
   }
   const propKey = (item: SceneProp) => 'prop:' + item.module + ':' + item.vertex + ':' + item.fragment
   const propDescriptor = (item: SceneProp) =>
@@ -717,7 +718,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     deerGround: () => descriptor(deerModule(), 'deerGroundVS', 'deerGroundFS', { depth: 'read', transparent: true, extra: deerFrame }),
     deerShadow: () => deerSun('deerSun', deerLayout),
     deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
-    sphere: sphereDescriptor,
+    sphere: () => sphereDescriptor('sphereVS', 'sphereFS'),
+    drips: () => sphereDescriptor('dripVS', 'dripFS'),
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
@@ -915,6 +917,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get probePool(){return effect('probePool')},
     get sphere() {
       return effect('sphere')
+    },
+    get drips() {
+      return effect('drips')
     },
     get rayGrid() {
       rayGrid ??= device.createComputePipeline(rayGridSpec)
