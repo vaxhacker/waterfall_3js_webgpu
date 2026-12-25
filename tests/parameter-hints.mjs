@@ -62,6 +62,41 @@ export async function checkParameterHints(page) {
     await panel.evaluate((el) => (el.style.marginTop = ''))
     await page.setViewportSize(previous)
   }
+  await checkTap(page, tooltip)
   await folder('~scene')
   await checkStudioDiscovery(page)
+}
+
+/** A button with a hint, clear of everything else on the page. */
+async function hinted(page) {
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', `<div id="hint-test" style="position:fixed;right:20px;bottom:20px;z-index:9999">
+      <button data-tip="Shows the test">Test</button> <button data-tip="Shows the other">Other</button></div>`)
+  })
+  return page.locator('#hint-test button').first()
+}
+
+// The focus that follows a tap is no request for a hint. The bubble would
+// cover what the tap has just opened, until the next touch.
+async function checkTap(page, tooltip) {
+  const button = await hinted(page)
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+    const { x, y, width, height } = await button.boundingBox()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForFunction(() => document.activeElement?.matches('#hint-test button'))
+    await page.waitForTimeout(700)
+    assert.equal(await tooltip.count(), 0, 'no hint after a tap')
+    // The keyboard brings one as before.
+    await page.keyboard.press('Tab')
+    await tooltip.waitFor()
+    assert.equal(await tooltip.innerText(), 'Shows the other')
+  } finally {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    await cdp.detach()
+    await page.evaluate(() => document.getElementById('hint-test').remove())
+  }
+  await page.mouse.move(900, 20)
 }
