@@ -236,6 +236,8 @@ class ControlTip extends LitElement {
     this.hide()
     if (!node || (e.type === 'focusin' && (this.touched || receivingFocus(node))) || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
       return
+    // A tip would cover the menu that its button has just opened.
+    if (node.ariaHasPopup && node.ariaExpanded === 'true') return
     if (muted(node)) return
     const hint = controlHint(node)
     if (!hint?.message) return

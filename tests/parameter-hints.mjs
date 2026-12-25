@@ -63,6 +63,7 @@ export async function checkParameterHints(page) {
     await page.setViewportSize(previous)
   }
   await checkTap(page, tooltip)
+  await checkOpenMenu(page, tooltip)
   await folder('~scene')
   await checkStudioDiscovery(page)
 }
@@ -99,4 +100,22 @@ async function checkTap(page, tooltip) {
     await page.evaluate(() => document.getElementById('hint-test').remove())
   }
   await page.mouse.move(900, 20)
+}
+
+// The sound button opens its volume slider right where the hint would be.
+async function checkOpenMenu(page, tooltip) {
+  const button = await hinted(page)
+  try {
+    await button.evaluate(el => { el.ariaHasPopup = 'dialog'; el.ariaExpanded = 'true' })
+    await button.hover()
+    await page.waitForTimeout(900)
+    assert.equal(await tooltip.count(), 0, 'no hint over an open menu')
+    await page.mouse.move(900, 20)
+    await button.evaluate(el => { el.ariaExpanded = 'false' })
+    await button.hover()
+    await tooltip.waitFor()
+  } finally {
+    await page.evaluate(() => document.getElementById('hint-test').remove())
+    await page.mouse.move(900, 20)
+  }
 }
