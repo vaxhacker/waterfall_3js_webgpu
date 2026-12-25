@@ -1,6 +1,6 @@
 import { isMacro } from './macro-dials'
 import { macroLabel } from './macros'
-import { presetIndex } from './config'
+import { formerScene, presetIndex } from './config'
 import { earlierScenes } from './earlier-scenes'
 import { realFalls } from './real-falls'
 import { defaults, preset, presets, presetView, type Settings } from './settings'
@@ -89,6 +89,7 @@ const saveVisit = ({ index, shared, loaded }: Visit): SavedVisit =>
 const present = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))) as Values
 /** What a scene has now and did not have in 1.6: surges, or another view of its plants. */
 const before = (scene: string): Values => ({
+  ...formerScene(scene),
   // The one scene that had surges already.
   ...(scene === 'Skógafoss' ? {} : { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }),
   ...earlierScenes[scene],
