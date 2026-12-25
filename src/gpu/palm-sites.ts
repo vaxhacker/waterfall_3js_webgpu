@@ -238,15 +238,16 @@ const crowding = (terrain: Terrain, i: number, { x, y, z }: Ground, toward: Spot
 
 /** More than any number of fronds. */
 const walled = 100
-/** How many fronds a plain palm has in the rock of an arch, and `walled` if its trunk is in it. It has
+/** How many fronds a plain palm has in the rock of an arch, or `walled` for each part of its trunk there. It has
  * the shape palms.wgsl gives it by default. Hardly a place under an arch is clear of every frond, so
  * there a palm moves for its trunk only, to where the fewest of them are in the way. */
 function inRock(terrain: Terrain, i: number, { x, y, z }: Ground, lean: number, room: number) {
   const up = tallness(i), phase = phaseOf(i), free = ([x, y, z]: readonly [number, number, number], radius: number) => freeOfBuildings(terrain, x, y, z, radius)
   const axis = (t: number) => [x + lean * up * .2 * (t - .65 * t * (1 - t)), y - root + up * t, z + .31 * Math.sin(4 * t + phase) * t] as const
   const bark = (t: number) => .146 * (1 - defaults.palmTaper * t) + .084 * Math.exp(-12 * t)
-  for (let t = 1 / 12; t < 1.01; t += 1 / 12) if (!free(axis(t), bark(t) + room)) return walled
   let hit = 0
+  for (let t = 1 / 12; t < 1.01; t += 1 / 12) if (!free(axis(t), bark(t) + room)) hit += walled
+  if (hit) return hit
   for (let k = 1; k <= defaults.palmFronds; k++) {
     const age = k / defaults.palmFronds, angle = phase + 2.39996 * k, own = hash(angle), a = Math.cos(angle), b = Math.sin(angle)
     const reach = 1.18 + .43 * own + .83 * age, aside = .3 * reach * (7 * own % 1 - .5), fall = .96 + 1.48 * age, foot = axis(1 - .05 * age)
@@ -285,12 +286,14 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
     if (kept[i]) continue
     const ruined = s.region === 'Ancient ruins', apart = (place: Ground) => taken.every(({ x, z }) => Math.hypot(place.x - x, place.z - z) > 2)
     const far = (place: Ground) => Math.hypot(place.x - at.x, place.z - at.z)
-    // A meter away counts like two fronds, or a palm would be lost behind the bank.
+    // A meter away counts like two fronds.
     const crowd = (place: Ground) => arched ? inRock(terrain, i, place, at.toward[0], .03) + 2 * far(place) :
       crowding(terrain, i, place, at.toward, .2, close ? .1 : .3)
     const site = ruined && i === 3 && settle(s, terrain, behindArch(s), taken, apart, crowd, 1) ||
-      settle(s, terrain, ruined ? besideRuins(at) : { ...at, steady: close }, taken, (place) => at.toward[0] * (place.x - at.x) <= (close ? .8 : 0) && apart(place), crowd,
-        arched ? walled : crowding(terrain, i, at, at.toward, .2, 0))
+      settle(s, terrain, ruined ? besideRuins(at) : { ...at, steady: close }, taken, (place) => at.toward[0] * (place.x - at.x) <= (close ? .8 : 0) && apart(place) &&
+        // Behind the arch nobody would see it.
+        (!arched || place.z > at.z - .5), crowd,
+        arched ? inRock(terrain, i, at, at.toward[0], 0) : crowding(terrain, i, at, at.toward, .2, 0))
     taken.push(site ?? at)
     if (site) roots.set([site.x, site.y - root, site.z], 4 * i)
   }
