@@ -92,9 +92,11 @@ export class InstrumentDisplay {
     device.queue.submit([cmd.finish()])
   }
 
-  close() {
+  /** A window that is only covered or folded keeps its last picture, or it
+   * would come back empty until the next one is drawn. */
+  close(keep = false) {
     this.connection?.crop?.destroy()
-    this.connection?.context.unconfigure()
+    if (!keep) this.connection?.context.unconfigure()
     delete this.connection
     delete this.group
     delete this.source

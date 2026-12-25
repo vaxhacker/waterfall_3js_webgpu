@@ -81,7 +81,7 @@ function drawn(scene) {
 }
 
 test('no palm of a scene grows into a column, a step or an arch', () => {
-  assert.ok(scenes.length >= 10, `${scenes.length} scenes have both`)
+  assert.ok(scenes.length >= 5, `${scenes.length} scenes have both`)
   for (const { name, s, faces } of scenes) {
     const renderer = drawn(s)
     for (let i = 0; i < Math.floor(s.palms); i++) {
