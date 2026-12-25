@@ -9,7 +9,10 @@ const { outputFiles } = await build({
       export { defaults, presets, preset } from './src/sim/settings'
       export { poolDisplacement } from './src/sim/ripples'
       export { equations, swellAt, topics } from './src/sim/equations'
-      export { mathFigures } from './src/ui/math-figures'
+      export { CascadeTransit } from './src/sim/cascade'
+      export { fallTime } from './src/sim/nappe'
+      export { PaceClocks } from './src/sim/pace-clocks'
+      export { mathFigures, splashPace } from './src/ui/math-figures'
       export { PlotPen, roundTicks } from './src/ui/plot-pen'
       export { ReadingHistory } from './src/ui/reading-trace'
     `,
@@ -132,6 +135,24 @@ test('A reading keeps its recent past until the clock jumps back', () => {
   past.add(1, [['a', 9]])
   assert.deepEqual(past.of('a'), [9])
   assert.deepEqual(past.of('b'), [])
+})
+test('The drops in the figures of the falls go on from where they are while gravity moves', () => {
+  for (const [id, count, wraps] of [['fall', 36, 60], ['speeds', 1, 6]]) {
+    const figure = m.mathFigures.Waterfall.find((f) => f.id === id), splash = new m.PaceClocks(m.splashPace, 1), transit = new m.CascadeTransit()
+    let last, jumps = 0
+    for (let k = 0; k < 60; k++) {
+      const s = { ...m.defaults, gravity: 9.81 + Math.sin(k / 10) }, t = 600 + k / 60
+      transit.advance(s, 1 / 60, 1, m.fallTime(s), t)
+      splash.follow(s, t)
+      const pen = new m.PlotPen(sheet([]), 320, figure.height ?? 132, '#62eed8'), dots = []
+      pen.disc = (point) => dots.push(point)
+      figure.draw(pen, { s, base: s, t, signal: t, flights: transit.flights(s, t), ...splash.apart(s, t) })
+      assert.ok(dots.length >= count)
+      jumps += dots.filter((p, i) => last && Math.hypot(p.x - last[i].x, p.y - last[i].y) > 16).length
+      last = dots
+    }
+    assert.ok(jumps <= wraps, `${id}: ${jumps} jumps, and only a drop that starts again may jump`)
+  }
 })
 test('Falls that suggest a greater height take their real time in the figures', () => {
   const s = { ...m.defaults, realHeight: 64, realPace: 1 }

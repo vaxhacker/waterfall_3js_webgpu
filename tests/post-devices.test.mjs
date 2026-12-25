@@ -148,6 +148,18 @@ test('isolated studies respond to every program and retain the original frame at
   assert.notEqual(m.ridge(base, 1.1, .4, 1), m.ridge(base, 1.1, .4, 12))
 })
 
+test('an effect in SCENE.EXE goes on from where it is when its speed moves in an old scene', () => {
+  const width = 96, height = 54, input = Uint8ClampedArray.from({ length: 4 * width * height }, (_, i) => i % 4 === 3 ? 255 : 90)
+  const render = new m.ScreenStudy(width, height, input), at = (demoRate, t) => {
+    const out = new Uint8ClampedArray(input.length)
+    render.demo(out, { ...base, demo: 'Copper bars', demoMix: 1, demoRate }, t)
+    return out
+  }
+  const before = at(.4, 600)
+  assert.deepEqual(at(.41, 600), before)
+  assert.notDeepEqual(at(.41, 602), before)
+})
+
 test('the orbit worker draws the pixels of the page, one picture at a time', () => {
   const workers = [], shown = []
   // The worker's text runs with nothing of the page in reach.

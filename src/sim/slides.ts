@@ -56,8 +56,27 @@ export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, i
 // the orrery.
 const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble', 'skyDrift', 'orbitSpeed', 'moonSpeed', 'rotation',
   'cloudSpeed', 'orreryRate', 'orrerySpin'])
+// Whatever else moves at a rate of its own keeps the rate of its scene as well,
+// unless pace-clocks.ts or another clock adds up its way. A rate that someone
+// sets during a blend still goes along, like any other slider.
+const rates = new Set<Parameter>([
+  // Signs, the city in the sky, light and what lies over the whole picture
+  'neonDrift', 'neonTravel', 'cityCloudSpeed', 'cityMotion', 'codeSpeed', 'veilSpeed', 'bowTravel', 'shimmerRate',
+  'detailDrift', 'pulseRate', 'bandClock', 'diagramSpeed', 'pullRate',
+  // Screen savers, old monitors and VRML worlds
+  'saverRate', 'saverSpin', 'toastSpeed', 'toastFlap', 'hyperXW', 'hyperYZ', 'hyperWY', 'interfereTravel', 'soapDrift',
+  'crtRoll', 'vrSpin', 'vrSpeed', 'floorScroll',
+  // Plants and animals
+  'palmTempo', 'twirl', 'swimSpeed', 'shoalTurn', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops',
+  // Machines, and what floats, hangs or drips
+  'machinePulse', 'machineCycle', 'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll',
+  'orbShimmerHz', 'shardSpeed', 'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
+  // Plants that grow up, or grow and shrink in turn
+  'growSeconds', 'growStart', 'growCycle',
+])
 const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
-const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
+const moved = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
+const keys = moved.filter(key => !rates.has(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
 const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials).map(dial => dial + id)))
@@ -65,7 +84,7 @@ const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials)
  * slider, and the look of the windows. Rock, framing and patterns belong to
  * their scene. So do the dials of an LFO, because its shape and what it moves
  * stay there too. */
-const lasting = new Set<string>([...keys.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
+const lasting = new Set<string>([...moved.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
 /** Whether a value that moves by itself can only mean that another scene came.

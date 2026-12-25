@@ -181,6 +181,7 @@ struct Globals {
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
   moteShifts:array<vec4f,4>, // see mote-clocks.ts
+  paceShifts:array<vec4f,2>, // see pace-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
@@ -350,6 +351,12 @@ const CARTOON = 13.;
 const ANIME = 14.;
 const OILS = 15.;
 const VRML = 16.;
+// How far a pattern has come, at so much a second of the scene. A pace that moves
+// would send all of the past to another place, so pace-clocks.ts hands over what
+// has to go on top, which is nothing while the setting rests.
+const PACE_SWAY=0u; const PACE_GUSTS=1u; const PACE_ARMS=2u;
+const PACE_GLOW=3u; const PACE_DEMO=4u; const PACE_MARBLING=5u; const PACE_BENDS=6u; const PACE_DRIPS=7u;
+fn paceCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+g.paceShifts[clock/4u][clock%4u];}
 // Radius-based Bond and Weber numbers compare gravity and relative
 // motion to surface pressure. Viscous resistance opposes the deformation.
 // Saturating the fourth root keeps the display stable across six orders
@@ -1099,7 +1106,7 @@ fn castShadow(p:vec3f) -> f32 {
 fn warp(source:vec3f)->vec3f {
   var pos=source;
   let mode=g.pattern.x;
-  let t=g.eye.w*g.cycle.z*2.*PI*g.cycle.x;
+  let t=2.*PI*paceCome(g.cycle.z*g.cycle.x,PACE_BENDS);
   let radius=length(source.xz);
   let strength=g.cycle.w*(1.-smoothstep(5.,12.,radius));
   if(mode>0.&&strength>0.){
@@ -1283,7 +1290,7 @@ fn stirred(st:vec2f)->Phases {
    if(extra){return Phases(mergePhases(g.dose),0.);}
    return Phases(vec4f(1.-w,w,0.,0.),0.);
  }
- let t=g.eye.w*g.marbling.y;
+ let t=paceCome(g.marbling.y,PACE_MARBLING);
  let u=(st-vec2f(0.,t*.43))/vec2f(g.blend.z,g.blend.z*g.marbling.x);
  let twist=vec2f(fbm(u*.78+t*.058),fbm(u*.71-t*.041+71.))-.5;
  let p=u+twist*g.blend.w*2.06;

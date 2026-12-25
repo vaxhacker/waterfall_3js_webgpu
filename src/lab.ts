@@ -1103,7 +1103,9 @@ export class Lab {
   }
   private editTool(patch: Partial<Pick<Settings, 'path' | 'pourX' | 'pourZ'>>) {
     const base = this.crossfader?.active.settings ?? this.settings
-    const next = carryFeedback(base, { ...base, ...patch })
+    // In a tour this can be a blend. A copy knows the scene it came from, so the
+    // boulders and the land stay where that one has them.
+    const next = carryFeedback(base, Object.assign(copySettings(base), patch))
     if (this.crossfader) {
       this.crossfader.edit(next)
       const frame = this.crossfader.frame()
