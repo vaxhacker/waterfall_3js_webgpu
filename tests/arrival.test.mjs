@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const bundle = (contents, metafile = false) => build({
+  stdin: { resolveDir: process.cwd(), contents }, format: 'esm', platform: 'node', bundle: true, write: false, metafile,
+})
+const { outputFiles } = await bundle(`
+  export * from './src/sim/arrival'
+  export { mixerBuses, mixKey } from './src/sim/mixer'
+  export { applyPatch } from './src/sim/recipe'
+  export { defaults, preset, presets } from './src/sim/settings'
+  export { bank, readySounds } from './build/ready-sounds.mjs'
+`)
+const { applyPatch, arrival, arrive, bank, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
+  readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
+const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
+const stripOf = (key) => mixerBuses.find(({ sources }) => sources.includes(key)).id
+
+test('every source and every ready-made sound has been measured', () => {
+  assert.deepEqual(Object.keys(measured).sort(), [...new Set(bank.map(({ key }) => key))].sort())
+  for (const { key, name } of bank)
+    assert.ok(measured[key][name] > -60 && measured[key][name] < 0, `${key} ${name || 'as it starts'}: ${measured[key][name]}`)
+  // These two sound only with macaws or a water forge in the scene.
+  for (const { id, sources } of mixerBuses) for (const key of sources)
+    assert.ok(measured[key] || ['audioMacaw', 'audioHammer'].includes(key), `${id} has ${key}`)
+})
+
+test('over the usual water every sound comes in equally loud', () => {
+  const water = playing(defaults), found = []
+  for (const [key, sounds] of Object.entries(readySounds)) {
+    if (key === 'audioField') continue
+    for (const { name } of sounds) {
+      const level = arrival(defaults, key, name)
+      if (level < 100) found.push([loudness(key, name, level) - water, `${key} ${name} ${level}`])
+      else assert.ok(loudness(key, name, 100) <= water, `${key} ${name} could be louder`)
+    }
+  }
+  found.sort(([a], [b]) => a - b)
+  assert.ok(found.at(-1)[0] - found[0][0] < 1.5, `${found[0]} … ${found.at(-1)}`)
+})
+
+test('the level follows what already plays, and the strip that is muted does not count', () => {
+  const quiet = applyPatch(defaults, { audioRoar: 20, audioSpray: 10, audioDrops: 5, audioField: 0 })
+  assert.ok(arrival(quiet, 'audioSynth') < arrival(defaults, 'audioSynth'))
+  const muted = applyPatch(defaults, { audioMixFallsMute: 1, audioMixFieldMute: 1 })
+  assert.equal(playing(muted), -Infinity)
+  const alone = arrival(muted, 'audioSynth')
+  assert.ok(alone > 0 && alone <= arrival(quiet, 'audioSynth'), 'alone it is still heard')
+  assert.equal(arrival({ ...defaults, audioSynth: 90 }, 'audioSynth'), arrival(defaults, 'audioSynth'), 'its own old level does not count')
+})
+
+test('each one that joins stays near the others and the sum does not run away', () => {
+  let s = defaults
+  const before = playing(s), keys = Object.keys(readySounds).filter((key) => key !== 'audioField')
+  for (const key of keys) {
+    const rest = playing(s, key), level = arrival(s, key), own = loudness(key, '', level)
+    if (level < 100) assert.ok(own < rest && own > rest - 14, `${key} is ${(own - rest).toFixed(1)} against the others`)
+    s = applyPatch(s, { [key]: level })
+  }
+  assert.ok(playing(s) - before < 8, `${keys.length} instruments add ${(playing(s) - before).toFixed(1)} dB`)
+})
+
+test('only a silent instrument, or one that nobody has set, takes a level', () => {
+  forgetArrivals()
+  const sound = { audioCityTone: 40 }, [first, second] = readySounds.audioCity.map(({ name }) => name)
+  assert.deepEqual(arrive({ ...defaults, audioCity: 31 }, 'audioCity', first, sound), sound, 'a level of the scene stays')
+  assert.deepEqual(arrive({ ...defaults, routes: { audioCity: 1 } }, 'audioCity', first, sound), sound, 'an LFO has it')
+  let s = applyPatch(defaults, arrive(defaults, 'audioCity', first, sound))
+  assert.equal(s.audioCity, arrival(defaults, 'audioCity', first))
+  assert.equal(s.audioCityTone, 40)
+  const next = arrive(s, 'audioCity', second, sound)
+  levelsTaken(next)
+  assert.equal(next.audioCity, arrival(defaults, 'audioCity', second), 'the next sound finds its own')
+  s = applyPatch(s, next)
+  // Somebody moves it, even back to where it was: from now on it stays.
+  levelsTaken({ audioCity: s.audioCity + 9 })
+  assert.deepEqual(arrive(s, 'audioCity', first, sound), sound)
+  const again = applyPatch(defaults, arrive(defaults, 'audioCity', first, sound))
+  forgetArrivals()
+  assert.deepEqual(arrive(again, 'audioCity', second, sound), sound, 'a scene that brings the same number keeps it')
+})
+
+test('scenes and the sound engine know nothing of it', async () => {
+  const { metafile } = await bundle(`export { SoundMixer } from './src/sim/sound-morph'; export { presets } from './src/sim/settings'; export * from './src/sim/random'`, true)
+  assert.deepEqual(Object.keys(metafile.inputs).filter((path) => path.includes('arrival')), [])
+  assert.ok(presets.length > 500 && preset(0))
+})

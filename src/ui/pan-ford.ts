@@ -7,7 +7,7 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
 import { emit } from './events'
-import { InstrumentPanel, keepVolume, lastVolume } from './instrument-panel'
+import { InstrumentPanel, keepVolume, switchOn } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
 import { monitorStatus } from './monitor-status'
 import { applies, groups, nameOf, type Cell } from './pan-ford-console'
@@ -23,14 +23,13 @@ import './stereo-meter'
 import focus from './styles/focus.css'
 import styles from './styles/pan-ford.css'
 
-// A preset describes a sound, not how loud it sits in this scene. Only a
-// silent instrument is raised, so the first choice can be heard. A new scene
-// already holds the first preset's values: do not call that chosen while silent.
-const audible = 80
+// A preset describes a sound, not how loud it sits in this scene. A level
+// that somebody set stays. A new scene already holds the first preset's
+// values: do not call that chosen while silent.
 const recipes = panFordPresets.map(({ patch, ...preset }) => ({
   ...preset, patch,
   matches: (s: Settings) => s.audioPanFord > 0 && matchesRecipe(s, patch),
-  resolve: (s: Settings) => s.audioPanFord > 0 ? patch : { ...patch, audioPanFord: lastVolume('audioPanFord', audible) },
+  resolve: (s: Settings) => switchOn(s, 'audioPanFord', preset.name, patch),
 }))
 const presetKeys = recipes.map(({ name, description }) => ({ id: name, label: name, hint: description }))
 const paint = latheKnob()
@@ -97,7 +96,7 @@ export class PanFordStudio extends InstrumentPanel {
       return
     }
     this.tune({
-      audioPanFord: s.audioPanFord || lastVolume('audioPanFord', audible),
+      ...(s.audioPanFord ? {} : switchOn(s, 'audioPanFord', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? '')),
       audioMixPanFordMute: 0,
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixPanFordMute: 0 }, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),

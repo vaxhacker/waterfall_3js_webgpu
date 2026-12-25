@@ -132,7 +132,7 @@ export async function checkMetal(page) {
     el.style.cssText = 'position:fixed;top:0;left:0;width:min(900px,100vw);max-height:100dvh;overflow:auto;z-index:500'
     el.theme = theme => updateWindowStyle(el.style, { ...defaults, ...palette(theme), theme })
     el.theme('Lagoon')
-    el.settings = el.base = { ...defaults, audioMixMetalPan: 16, routes: { audioMetalRate: 16 } }
+    el.settings = el.base = { ...defaults, audioNoise: 20, audioMixMetalPan: 16, routes: { audioMetalRate: 16 } }
     el.pins = []
     el.writes = []
     el.signals = []
@@ -212,7 +212,7 @@ export async function checkMetal(page) {
       assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1)).sort()),
         ['audioMetalDepth', 'audioMetalFocus', 'audioMetalRate', 'audioMetalRatio'])
     }
-    assert.equal(await read('audioNoise'), 0)
+    assert.equal(await read('audioNoise'), 20)
     assert.equal(await read('audioMixMetalPan'), 16)
     assert.deepEqual(await read('routes'), { audioMetalRate: 16 })
     await picker.selectOption('Cold steel')

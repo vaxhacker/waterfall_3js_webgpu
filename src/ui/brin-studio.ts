@@ -206,7 +206,7 @@ export class BrinStudio extends InstrumentPanel {
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker instant compact subject="Brïn Éo" .recipes=${brinPresets} .settings=${s}></preset-picker>
+          <preset-picker instant compact subject="Brïn Éo" level="audioBrin" .recipes=${brinPresets} .settings=${s}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>

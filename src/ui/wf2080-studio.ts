@@ -6,15 +6,13 @@ import { busAudible } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { emit } from './events'
-import { InstrumentPanel, keepVolume, lastVolume } from './instrument-panel'
+import { InstrumentPanel, keepVolume, switchOn } from './instrument-panel'
 import './maker-mark'
 import { monitorStatus } from './monitor-status'
 import { VisibleMeter } from './visible-meter'
 import { layerRows, pageOf, paintWf2080, wfPages, wfScreen, type WfPage } from './wf2080-pages'
 import styles from './styles/wf2080.css'
 
-/** Loud enough to hear over the falls, with room above it. */
-const usual = 72
 const faders = [
   { title: 'Tone', keys: [['audioWf2080Bright', 'Dark–Bright']] },
   { title: 'Swell', keys: [['audioWf2080Attack', 'Attack'], ['audioWf2080Release', 'Release'], ['audioWf2080Bloom', 'Bloom']] },
@@ -148,8 +146,7 @@ export class Wf2080Studio extends InstrumentPanel {
     }
     this.startedAt = performance.now()
     this.tune({
-      audioWf2080Sound: index,
-      ...(s.audioWf2080 ? {} : { audioWf2080: lastVolume('audioWf2080', usual) }),
+      ...switchOn({ ...(this.base ?? s), audioWf2080: s.audioWf2080 }, 'audioWf2080', wfSounds[index]!.name, { audioWf2080Sound: index }),
       ...(s.audioMixWf2080Mute ? { audioMixWf2080Mute: 0 } : {}),
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixWf2080Mute: 0 }, 'Wf2080') ? {} : { audioMixWf2080Solo: 1 }),

@@ -236,7 +236,7 @@ class SpiritStudio extends InstrumentPanel {
           <div><strong>SP1R1TB0X</strong>Simulated shortwave</div>
         </div>
         <div class="grille"></div>
-        <preset-picker instant compact subject="Radio" .settings=${this.settings} .recipes=${spiritPresets}></preset-picker>
+        <preset-picker instant compact subject="Radio" level="audioSpirit" .settings=${this.settings} .recipes=${spiritPresets}></preset-picker>
       </header>
       <div class="stage">
         <div class="tuner">${tuningPlate}${this.dial('audioSpiritTune', 'Tune')}${seal}</div>

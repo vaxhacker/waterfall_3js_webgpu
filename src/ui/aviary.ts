@@ -85,8 +85,8 @@ export class AviaryStudio extends InstrumentPanel {
       <header>
         <h2>${plumage}<strong>Aviary</strong></h2>
         <span class="status" role="status" ?data-ready=${!block}>${block || `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`}</span>
-        <preset-picker instant compact subject="Birds" .settings=${s} .recipes=${aviaryPresets}
-          hint="Keep all three levels, Distance, Seed and scene birds."></preset-picker>
+        <preset-picker instant compact subject="Birds" level="audioBirdsong" .settings=${s} .recipes=${aviaryPresets}
+          hint="Keep levels you set, Distance, Seed and scene birds."></preset-picker>
       </header>
       <aviary-pair .pan=${s.audioSongPan} .spread=${s.audioSongWidth}></aviary-pair>
       <section class="song" aria-label="Songbirds">

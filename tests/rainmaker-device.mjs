@@ -124,9 +124,10 @@ export async function checkRainmaker(page) {
       const count = await writes()
       await picker.selectOption({ label })
       assert.equal(await writes(), count + 1)
-      assert.equal(await get('audioRainmaker'), 0)
+      assert.ok(await get('audioRainmaker') > 0, 'a chosen sound can be heard')
       assert.equal(await picker.inputValue(), label)
     }
+    await host.evaluate(el => { el.settings = { ...el.settings, audioRainmaker: 0 } })
     await tilt.press('End')
     assert.equal(await get('audioRainmakerTilt'), 12)
     await host.locator('.activity').filter({ hasText: /rolling/ }).waitFor()

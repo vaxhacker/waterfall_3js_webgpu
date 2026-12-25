@@ -115,7 +115,7 @@ export class CityStudio extends InstrumentPanel {
             </svg>
           </h3>
           <div class="subtitle">Midnight traffic</div>
-          <preset-picker compact instant subject="2815" .settings=${s} .recipes=${cityPresets}></preset-picker>
+          <preset-picker compact instant subject="2815" level="audioCity" .settings=${s} .recipes=${cityPresets}></preset-picker>
           <div class="status" ?data-live=${!status}>${status || (sirensOnly ? 'Distant sirens only' : 'Playing on 2815')}</div>
         </div>
         <div class="street" role="img" aria-label="Traffic on wet asphalt" aria-description=${gesture} data-tip=${gesture}
