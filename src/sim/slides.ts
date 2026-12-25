@@ -158,6 +158,17 @@ export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase:
   return smooth(incoming ? phase : 1 - phase) ** curve
 }
 
+const pairs = new WeakMap<Settings, { to: Settings; dials: Parameter[] }>()
+/** The dials that a blend moves. It asks with every picture, for the same two scenes. */
+function moving(from: Settings, to: Settings) {
+  let pair = pairs.get(from)
+  if (pair?.to !== to) {
+    pair = { to, dials: pictureKeys.filter((key) => from[key] !== to[key] && assignable(key)) }
+    pairs.set(from, pair)
+  }
+  return pair.dials
+}
+
 function morphSurface(surface: Settings) {
   const s = copySettings(surface)
   // A change in the visible subjects can select another automatic bank.
@@ -174,7 +185,7 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = morphSurface(surface)
-  interpolate(from, to, t, stagger, lag, s, pictureKeys)
+  interpolate(from, to, t, stagger, lag, s, moving(from, to))
   const way = waterTravel(t, stagger, lag)
   turnIce(s, surface, surface === to ? from : to, surface === to ? 1 - way : way, water)
   // Every open window is drawn again for each new colour, which holds up the
@@ -219,7 +230,6 @@ function interpolate(
   other?: Settings,
 ) {
   for (const key of dials) {
-    if (!other && (from[key] === to[key] || !assignable(key))) continue
     const f = stagger ? morphTravel(t, lag, water.has(key) ? 0 : lens.has(key) ? 1 : 0.5) : smooth(t)
     const a = key === 'lensMm' ? baseFocalLength(from) : from[key],
       b = key === 'lensMm' ? baseFocalLength(to) : to[key]
