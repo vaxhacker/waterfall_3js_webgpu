@@ -22,7 +22,7 @@ import { skipUnused } from '../sim/config'
 import { emit } from './events'
 import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
-import { presets, type Settings } from '../sim/settings'
+import { initialClock, presets, type Settings } from '../sim/settings'
 import {
   cue,
   sceneIndex,
@@ -502,7 +502,8 @@ export class TourEditor extends LitElement {
   private add(capture = false) {
     const item = this.currentScene()
     item.keepVolume = !capture
-    if (capture && this.settings) item.settings = structuredClone(this.settings)
+    // Each stop starts its oscillators anew. After weeks the clock would be too far on to save.
+    if (capture && this.settings) item.settings = structuredClone({ ...this.settings, lfoClock: initialClock })
     this.updateDraft({ cues: [...this.draft.cues, item] }, { index: this.draft.cues.length, offset: 0 })
   }
   private readonly previewAt = (marker?: SelectCue) => {

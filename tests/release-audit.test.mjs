@@ -344,6 +344,27 @@ test('tour JSON follows cue edits and keeps an in-progress import through loop c
   assert.equal(editor.json, pending)
 })
 
+test('a scene that has run for weeks can still be kept as a tour stop', (t) => {
+  let stored = null
+  globalThis.localStorage = { getItem: () => stored, setItem: (_, text) => { stored = text } }
+  t.after(() => delete globalThis.localStorage)
+  const editor = new TourEditor()
+  editor.willUpdate(new Map())
+  editor.index = m.sceneIndex('Golden Hour')
+  const start = m.preset(editor.index)
+  for (const day of [7, 12, 400]) {
+    editor.settings = m.retune(start, { ...start, flow: 6 + day / 1000 }, day * 86400)
+    assert.equal(editor.settings.lfoClock.time, day * 86400)
+    editor.add(true)
+  }
+  editor.run('save')
+  assert.match(editor.message, /^Saved /)
+  const { cues } = m.tourShelf(stored).tours[0]
+  assert.deepEqual(cues.slice(-3).map(({ settings }) => settings.flow), [6.007, 6.012, 6.4])
+  // Every stop starts its clock anew when it plays, so the tour keeps none.
+  for (const { settings } of cues.slice(-3)) assert.deepEqual(settings.lfoClock, m.defaults.lfoClock)
+})
+
 test('a second new tour does not replace the first when it is saved', (t) => {
   let stored = null
   globalThis.localStorage = { getItem: () => stored, setItem: (_, text) => { stored = text } }
