@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
       export { formerScene, previousTitles, renamedScenes, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
-      export { readShare, readTour, shareURL, tourURL } from './src/sim/share'
+      export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
       export { assignable } from './src/sim/destinations'
@@ -37,7 +37,7 @@ const { outputFiles } = await build({
 })
 const {
   pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
-  restoreScene, shareURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
+  restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -320,6 +320,31 @@ test('Ribbon Candy links and tours made before the landing eddies keep their smo
   const url = await shareURL(sceneJSON(now, new CameraRig(), new Simulation(), 0), 'https://example.com/')
   const opened = restoreScene(await readShare(new URL(url).hash), new CameraRig(), new Simulation()).settings
   for (const key of eddies) assert.equal(opened[key], now[key], key)
+})
+
+test('a lighthouse that somebody moved stands where they put it, in links from before and after the scenes moved theirs', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8')), site = 'https://example.com/'
+  const place = ({ signalTower, towerX, towerZ, keyX, keyY, keyZ }) => ({ signalTower, towerX, towerZ, keyX, keyY, keyZ })
+  const open = async (hash) => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const cliff = { towerX: -5.21, towerZ: -4.33 }
+  for (const [name, old] of Object.entries({
+    'Escape Key Observatory': { signalTower: 0.88, ...cliff }, 'The Last Ferryman': { signalTower: 0.78, ...cliff },
+    'A Place for the Mist': { signalTower: 0.96, ...cliff }, 'Tide at Daybreak': { signalTower: 0.98, ...cliff },
+    'The Pier Keeps Time': { signalTower: 1, towerX: -6.2, towerZ: -1, keyX: -6.2, keyY: 11.6, keyZ: -1 },
+  })) {
+    const index = presets.findIndex(p => p.name === name), now = preset(index)
+    assert.notEqual(now.towerZ, old.towerZ, name)
+    // A link holds only what differs from the scene. Moved along X alone, the rest is as it was then.
+    for (const moved of [{}, { towerX: 3.2 }, { towerZ: 2.5 }, { signalTower: 1.3 }, { towerX: 3.2, towerZ: 2.5, signalTower: 1.3 }])
+      assert.deepEqual(place(await open(wire('scene', [name, { $mix: 1, bloom: 41, ...moved }, camera, 7, 6, 12, true]))), place({ ...now, ...old, ...moved }), name)
+    // One sent today, also with the tower put back into the cliff. Files hold every value.
+    for (const moved of [{}, { towerX: 3.2 }, old]) {
+      const s = { ...now, ...moved }, json = sceneJSON(s, new CameraRig(), new Simulation(), index)
+      assert.deepEqual(place(await open(new URL(await shareURL(json, site)).hash)), place(s), name)
+      assert.deepEqual(place(restoreScene(json, new CameraRig(), new Simulation()).settings), place(s), name)
+    }
+    assert.deepEqual(place(await open(new URL(presetURL(index, site)).hash)), place(now), name)
+  }
 })
 
 test('links, tours and A/B slots of Hemp Garden from before its close-up open as they were sent', async () => {
