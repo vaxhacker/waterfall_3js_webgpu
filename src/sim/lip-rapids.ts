@@ -61,7 +61,7 @@ export function lipSite(s: Settings, rock: LipRock, i: number) {
   const wide = Math.min(.94, rock.width / 1000 * width) * spread
   const deep = depth * scale * spread
   const top = height * scale * amount - .13 * (1 - amount)
-  return { x, y, z, wide, deep, top, shape, yaw: rock.yaw, u, d, lane: wide / width }
+  return { slot: i, x, y, z, wide, deep, top, shape, yaw: rock.yaw, u, d, lane: wide / width }
 }
 export type LipSite = ReturnType<typeof lipSite>
 

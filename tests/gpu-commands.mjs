@@ -137,6 +137,7 @@ const { outputFiles } = await build({
       'sim/print-curve',
       'sim/designer',
       'sim/lip-plan',
+      'gpu/lip-rapids',
       'sim/paint-studies',
       'sim/liminal',
       'ui/lighting',

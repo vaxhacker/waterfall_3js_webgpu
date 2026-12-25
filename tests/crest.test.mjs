@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 test('both projecting cap stones are rooted in the moving sill at preview and full resolution', () => {
@@ -27,6 +27,33 @@ test('both projecting cap stones are rooted in the moving sill at preview and fu
       assert.ok(stone.front > -3.26 && stone.top < 6.75, 'the head can wash over the nose')
     }
   }
+})
+
+test('hiding the first lip stone preserves every other cut, scan phase and wake', () => {
+  const device = deviceForAudit()
+  const stones = new m.LipStones(device)
+  const s = { ...m.preset(0), riverEnabled: false, lipRocks: 92, lipPlan: '' }
+  const uploads = []
+  const write = device.queue.writeBuffer
+  device.queue.writeBuffer = (buffer, offset, data) => {
+    write(buffer, offset, data)
+    uploads.push(data.slice())
+  }
+  try {
+    stones.update(s)
+    const wake = stones.footprints.slice(8)
+    stones.update({ ...s, lipPlan: m.adjustLip(m.readLipPlan(''), 0, { height: 0 }) })
+    assert.equal(stones.any, 5)
+    assert.deepEqual(uploads[1], uploads[0].slice(16))
+    assert.deepEqual(stones.footprints.slice(0, 40), wake)
+    assert.ok(stones.footprints.slice(40).every(value => value === 0))
+    stones.update({ ...s, lipRocks: 0 })
+    assert.equal(stones.any, 0)
+    assert.ok(stones.footprints.every(value => value === 0))
+  } finally {
+    stones.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })
 
 // Run against an existing native WebGPU module without adding a runtime

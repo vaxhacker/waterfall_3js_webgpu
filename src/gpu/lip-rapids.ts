@@ -36,9 +36,13 @@ export class LipStones extends PlacedStones {
       const t = site.d / 2.9
       return lipPose(site, s.riverEnabled ? draft + (s.riverDepth - draft) * t * t * (3 - 2 * t) : .28)
     })
-    // A negative bed marks just the lip stones for sill wetting in scanFS.
     const [shapes, instances] = standRocks(poses)
-    for (let i = 0; i < poses.length; i++) instances[16 * i + 13] = -2
+    sites.forEach(({ slot }, i) => {
+      // Mark lip stones for sill wetting. Keep the scan phase tied to
+      // the slot so hiding a rock cannot repaint its neighbours.
+      instances[16 * i + 13] = -2
+      instances[16 * i + 15] = 1.7 + slot
+    })
     this.place(shapes, instances)
   }
 }
