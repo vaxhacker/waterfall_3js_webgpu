@@ -169,6 +169,12 @@ async function edited(options) {
   return { own, app, lab, drawn }
 }
 
+test('a simulated landscape worker stays inside the app that asked for it', async () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+  launch(await load(), { worker: { seconds: 1.5 } })
+  assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, 'Worker'), before)
+})
+
 test('a cut in the middle of an edit shows nothing more of the scene before', async () => {
   const own = await load(), scenes = own.presets.map((_, i) => i).filter((i) => own.preset(i).foliage && !own.preset(i).branchCover).slice(0, 3)
   const place = ({ terrainSeed, region, basin, rockHeight, bed, waterfallShape }) => [terrainSeed, region, basin, rockHeight, bed, waterfallShape].join()
