@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { HallView } from './src/ui/hall-view'
       export { defaults } from './src/sim/settings'
       export { fonts, warmFonts } from './src/ui/warm-fonts'
-      export { GlBuild } from './src/ui/gl-build'
+      export { askProgram, GlBuild } from './src/ui/gl-build'
       export { BoulderPainter } from './src/ui/boulder-painter'
       export { cobaltWater, waterComes } from './src/ui/cobalt-water'
       export { foamPrint } from './src/ui/foam-slice'
@@ -32,21 +32,32 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 function driver({ builds = 3, parallel = true, fails = false } = {}) {
   const COMPLETION_STATUS_KHR = 0x91b1
   const seen = { asked: 0, waited: 0, links: 0, draws: 0 }
+  // Chrome watches a build only if the extension was asked for before it started.
+  let watched = false, blind = false
   const done = () => seen.asked > builds
   const wait = () => {
     if (!done()) seen.waited++
   }
   const calls = {
-    getExtension: (name) => name === 'KHR_parallel_shader_compile' ? (parallel ? { COMPLETION_STATUS_KHR } : null) : name === 'EXT_color_buffer_float' ? {} : null,
+    getExtension(name) {
+      if (name === 'EXT_color_buffer_float') return {}
+      if (name !== 'KHR_parallel_shader_compile' || !parallel) return null
+      watched = true
+      return { COMPLETION_STATUS_KHR }
+    },
     getProgramParameter(_, name) {
       if (name !== COMPLETION_STATUS_KHR) {
         wait()
         return !fails
       }
+      if (blind) wait()
       seen.asked++
       return done()
     },
-    linkProgram: () => void seen.links++,
+    linkProgram() {
+      seen.links++
+      if (!watched) blind = true
+    },
     getShaderParameter: wait,
     getActiveUniform: wait,
     getUniformLocation: wait,
@@ -94,7 +105,10 @@ async function withCanvases(options, run) {
     addEventListener() {}
     getContext(kind) {
       if (kind !== 'webgl2') return new Proxy({}, { get: (_, name) => (_x, _y, w, h) => name === 'getImageData' ? { data: new Uint8ClampedArray(4 * w * h) } : {} })
-      if (!this.driver) drivers.push(this.driver = driver(options))
+      if (!this.driver) {
+        this.driver = driver(options)
+        drivers.push(this.driver)
+      }
       return this.driver.gl
     }
   }
@@ -111,7 +125,7 @@ async function withCanvases(options, run) {
 }
 
 test('A build is ready when the driver says so, asks nothing else before, and gives its words on a failure', () => {
-  const { gl, seen } = driver(), build = new m.GlBuild(gl, [1, 2])
+  const { gl, seen } = driver(), build = new m.GlBuild(gl, [m.askProgram(gl, '', ''), m.askProgram(gl, '', '')])
   let looks = 0
   while (!build.ready && looks < 99) looks++
   assert.ok(looks > 1 && looks < 99)

@@ -28,7 +28,8 @@ const arrows: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: 
  * place to place here, and every one is also a button for the keyboard.
  * @fires rocks-change with the pile as text, also while the hand still holds a boulder
  * @fires boulder-status when there is something else to say
- * @fires stones-drawn with a picture of each stone, by its name */
+ * @fires stones-drawn with a picture of each stone, by its name
+ * @fires falls-drawn once the first picture is complete, or cannot be drawn */
 export class BoulderFalls extends LitElement {
   static override styles = styles
   static override properties = {
@@ -52,6 +53,7 @@ export class BoulderFalls extends LitElement {
   private wording = ''
   /** Nothing is drawn yet. */
   private fresh = true
+  private complete = false
   /** The pointer that is followed. */
   private pointer: number | undefined
   /** Texts this element has sent that have not come back yet. */
@@ -197,7 +199,13 @@ export class BoulderFalls extends LitElement {
       } else this.awake = Math.max(this.awake, .6)
     }
     painter.draw(bench.now, { ...bench.picture(this.closed), cliffs: this.cliffs })
+    if (this.worded) this.finish()
     canvas.style.transform = bench.shake ? `translateY(${bench.shake.toFixed(2)}px)` : ''
+  }
+  private finish() {
+    if (this.complete) return
+    this.complete = true
+    emit(this, 'falls-drawn', undefined)
   }
   private tick() {
     const { bench } = this, now = performance.now(), dt = this.last ? Math.min(.034, (now - this.last) / 1000) : 1 / 60
@@ -212,6 +220,7 @@ export class BoulderFalls extends LitElement {
       if (this.renderRoot.querySelector('canvas')?.getContext('webgl2')?.isContextLost()) return
       console.error(error)
       this.failed = true
+      this.finish()
     }
     if (bench.holding) this.awake = 1.2
     else if (this.awake > 0 && bench.resting) {

@@ -26,6 +26,9 @@ export class GlBuild {
 
 /** Asks the driver for a program. `GlBuild` says when it can be used. */
 export function askProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
+  // Chrome only notes when a build ends if this is switched on before it starts.
+  // Without the note, even asking whether it is done waits.
+  gl.getExtension('KHR_parallel_shader_compile')
   const program = gl.createProgram()
   for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const shader = gl.createShader(kind)

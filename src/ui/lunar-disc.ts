@@ -133,7 +133,8 @@ let surveying: Steps<LunarMap> | undefined
  * it moves the same one on. */
 function* surveyDisc(): Steps<LunarMap> {
   while (!cached) {
-    const step = (surveying ??= survey(detail)).next()
+    surveying ??= survey(detail)
+    const step = surveying.next()
     if (step.done) {
       cached = step.value
       surveying = undefined
