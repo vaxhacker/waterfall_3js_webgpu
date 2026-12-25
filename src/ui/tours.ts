@@ -272,9 +272,7 @@ export class TourEditor extends LitElement {
       }
       if (!this.preview) this.restoreDraft()
     }
-    const previous = changes.get('draft') as Tour | undefined
-    if (!this.timing || (changes.has('draft') && (previous?.cues !== this.draft.cues || previous.loop !== this.draft.loop)))
-      this.timing = tourTiming(this.draft)
+    if (!this.timing || changes.has('draft')) this.timing = tourTiming(this.draft)
     const current = this.interval
     this.offset = limit(this.offset, 0, current.end - current.start)
     if (changes.has('player') || changes.has('touring')) {
@@ -686,6 +684,8 @@ export class TourEditor extends LitElement {
     const entering = showExit && (item.mode === 'Cut' || this.offset - item.hold >= item.out)
     const frame = entering && after ? after : item
     const black = tourBlackout(this.draft, i, this.offset)
+    const title = black ? (this.offset < (this.interval.fades?.start ?? 0) ? 'Fade from black' : 'Fade to black')
+      : frame.settings ? 'Custom · Base scene' : showExit ? (entering ? 'Arriving' : 'Leaving') : 'Scene'
     const tint = black ? 'black' : fade ? `rgb(${fadeChannels(fade).map(v => Math.round(v * 255)).join(' ')})` : ''
     const phase = entering ? (this.offset - item.hold - item.out) / item.in : (this.offset - item.hold) / item.out
     const opacity = black ? 1 - black : fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
@@ -704,7 +704,7 @@ export class TourEditor extends LitElement {
           <div class="still" data-tip="Timing preview from the base scene. Play the tour for custom settings, motion and effects." style=${`background-color:${tint}`}>
             ${this.preview ? nothing : html`<scene-thumb priority .index=${sceneIndex(frame.scene)}
               style=${`opacity:${opacity}`}></scene-thumb>`}
-            <span>${frame.settings ? 'Custom · Base scene' : showExit ? (entering ? 'Arriving' : 'Leaving') : 'Scene'} · ${frame.scene}</span>
+            <span>${title} · ${frame.scene}</span>
             <strong>${timecode(showExit ? exit : start)} — ${timecode(showExit ? exit + duration : exit)}</strong>
           </div>
         </shot-controls>

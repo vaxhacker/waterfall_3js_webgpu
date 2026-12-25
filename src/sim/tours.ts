@@ -869,16 +869,24 @@ function readFades(data: object) {
   return fades
 }
 
-/** The amount of black over a held picture. A short, single-stop show still
- * reaches the full picture between its fades. Continued shows never close. */
-export function tourBlackout(tour: Tour, index: number, seconds: number, opening = true, continued = false) {
+/** A short, single-stop show still reaches the full picture between its fades.
+ * Continued shows never close. The timeline draws these same intervals. */
+export function fadeTimes(tour: Tour, index: number, opening = true, continued = false) {
   const hold = tour.cues[index]?.hold
-  if (!hold) return 0
+  if (!hold) return
   const start = opening && index === 0 ? tour.fadeIn ?? 0 : 0
   const end = !continued && !tour.loop && !tour.after && index === tour.cues.length - 1 ? tour.fadeOut ?? 0 : 0
-  if (!start && !end) return 0
+  if (!start && !end) return
   const fit = Math.min(1, hold / (start + end))
-  const fraction = Math.max(start ? 1 - seconds / (fit * start) : 0, end ? 1 - (hold - seconds) / (fit * end) : 0)
+  return { start: fit * start, end: fit * end, hold }
+}
+
+/** The opacity of black over the finished picture, independent of the audio mix. */
+export function tourBlackout(tour: Tour, index: number, seconds: number, opening = true, continued = false) {
+  const fades = fadeTimes(tour, index, opening, continued)
+  if (!fades) return 0
+  const { start, end, hold } = fades
+  const fraction = Math.max(start ? 1 - seconds / start : 0, end ? 1 - (hold - seconds) / end : 0)
   const t = Math.min(1, Math.max(0, fraction))
   return t * t * (3 - 2 * t)
 }
@@ -1286,7 +1294,7 @@ export class TourPlayer {
     if (early) this.elapsed = Math.max(this.current.hold, this.elapsed)
     if (this.elapsed + 1e-10 < this.current.hold) return
     const rest = Math.max(0, this.elapsed - this.current.hold)
-    if (!this.next && tourBlackout(this.tour, this.position, this.current.hold, false, !!this.follow) === 1) {
+    if (!this.next && fadeTimes(this.tour, this.position, false, !!this.follow)?.end) {
       this.ended = true
       this.elapsed = this.dwell
     } else this.leave(rest)

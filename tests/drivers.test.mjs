@@ -58,7 +58,7 @@ function start(tour) {
   lab.stage.transition = (frame) => {
     assert.ok(!lab.stage.planned || lab.stage.planned === frame.target, 'the world that was made ready is the one that arrives')
     if (frame.swap) lab.stage.cancel()
-    else lab.stage.blend = frame.mode.endsWith('morph') ? frame : null
+    else lab.stage.blend = frame.mode.endsWith('morph') || frame.switcher ? frame : null
   }
   shell.edits.look()
   if (tour) shell.openTour(tour)
@@ -725,4 +725,51 @@ test('an edit still ends a morph between two scenes, and a new clock still ends 
   tour.run(1)
   tour.shell.restartRecipe()
   assert.equal(tour.shell.tour, null)
+})
+
+test('tour picture fades hold the final black frame until Replay or Stop, without changing volume', () => {
+  const tour = { ...stops('Fade'), loop: false, fadeIn: 1, fadeOut: 1 }
+  tour.cues.length = 1
+  const { shell, lab, run } = start(tour)
+  const volume = lab.settings.audioLevel
+  run(.5)
+  assert.ok(Math.abs(lab.stage.blackout - .5) < 1e-8)
+  shell.jumpToCue(0, 3.5)
+  shell.advanceTour(0)
+  assert.ok(Math.abs(lab.stage.blackout - .5) < 1e-8)
+  run(1)
+  assert.equal(lab.stage.blackout, 1)
+  assert.equal(shell.tour.ended, true)
+  assert.equal(lab.settings.audioLevel, volume)
+  shell.holdTour()
+  run(.5)
+  assert.ok(Math.abs(lab.stage.blackout - .5) < 1e-8)
+  shell.stopTour()
+  assert.equal(lab.stage.blackout, 0)
+  assert.equal(shell.tour, null)
+  assert.equal(lab.settings.audioLevel, volume)
+})
+
+test('stopping a video exit keeps the same dominant scene as the mixer', () => {
+  for (const seconds of [5, 7]) {
+    const tour = stops('Video transition')
+    tour.cues[0].video = { name: 'Page peel' }
+    const { shell, lab, run } = start(tour)
+    run(seconds)
+    const arrived = seconds > 6
+    const frame = lab.stage.blend
+    assert.equal(frame.switcher.name, 'Page peel')
+    assert.equal(lab.settings.flow, 2)
+    assert.equal(frame.target.flow, 6)
+    let kept = false
+    lab.stage.keepForeground = () => {
+      kept = true
+      return frame.target
+    }
+    shell.stopTour()
+    assert.equal(lab.settings.flow, arrived ? 6 : 2)
+    assert.equal(lab.index, arrived ? 1 : 0)
+    assert.equal(kept, arrived)
+    assert.equal(shell.tour, null)
+  }
 })

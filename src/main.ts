@@ -1598,6 +1598,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private stopTour = () => {
+    // The decks are still independent during a video transition. Stop on the
+    // dominant deck, like the audio mixer, keeping B's running camera and water.
+    const next = this.tour?.next
+    if (next && this.tour?.exit.mode === 'Video transition' && (this.lab.stage.progress ?? 0) > .5) {
+      const foreground = this.lab.stage.keepForeground()
+      if (foreground) {
+        this.lab.settings = foreground
+        this.lab.index = sceneIndex(next.scene)
+        this.newScene()
+      }
+    }
     this.resetTrack()
     this.menu(null)
     this.updateLayout()
