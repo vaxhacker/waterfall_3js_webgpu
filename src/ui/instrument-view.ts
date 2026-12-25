@@ -148,6 +148,7 @@ export class InstrumentView extends AudioPanel {
     readTransit: { attribute: false },
     readTurn: { attribute: false },
     readTerrain: { attribute: false },
+    readWasteTurn: { attribute: false },
     readLand: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
@@ -192,6 +193,8 @@ export class InstrumentView extends AudioPanel {
   declare readTransit?: () => DesignTransit
   /** Rounds that the repeating pushes over the lip have made. */
   declare readTurn?: () => number
+  /** How far toxic waste is in its pulse, from 0 to 1. */
+  declare readWasteTurn?: () => number
   declare readTerrain?: () => Terrain
   /** The same without the boulders someone placed. */
   declare readLand?: () => Terrain | undefined
@@ -266,7 +269,7 @@ export class InstrumentView extends AudioPanel {
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
