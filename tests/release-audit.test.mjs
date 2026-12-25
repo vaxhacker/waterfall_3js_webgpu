@@ -109,7 +109,15 @@ const { outputFiles } = await build({
       export { fieldKey } from './src/gpu/field'
       export { seatKey, seatRocks } from './src/sim/rock-seat'
       export { InstrumentMenu } from './src/ui/instrument-menu'
+      export { HistoryStore } from './src/ui/history-store'
       export { soundPrograms } from './src/ui/mix-programs'
+      export { renderSettings } from './src/sim/modulation'
+      export { AudioFader } from './src/ui/audio-fader'
+      export { StripTone } from './src/ui/strip-tone'
+      export { PanFordStudio } from './src/ui/pan-ford'
+      export { PhraseGlass } from './src/ui/phrase-glass'
+      export { ScriptureStudio } from './src/ui/scripture-studio'
+      export { Wf2080Studio } from './src/ui/wf2080-studio'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -133,12 +141,14 @@ const { outputFiles } = await build({
         }
         unobserve(target) { delete target.intersect }
       }
+      class ResizeObserver { observe() {} disconnect() {} }
+      const addEventListener = window.addEventListener.bind(window)
       const customElements = {define() {}}
       const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1575,19 +1585,22 @@ test('the die opens another scene each time, and Undo brings back the one before
   assert.ok(night.every((index, i) => !night.slice(Math.max(0, i - 20), i).includes(index)))
 })
 
-test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
-  const { shell, run } = watching()
+/** A shell that looks at the achievements after every step, with the most that counted as work by hand.
+ * All shells share their progress, so only the last one made is counted. */
+function counting() {
+  const it = watching(), { shell } = it
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
   const most = { changes: 0, strips: 0 }
   shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
   const settle = () => { shell.edits.look(); shell.achievements.measure() }
-  const press = () => shell.edits.gesture.serial++
+  const change = (detail) => { shell.edits.gesture.serial++; shell.change({ detail }); settle() }
   settle()
-  shell.change({ detail: { flow: 5.5 } })
-  settle()
-  press()
-  shell.change({ detail: patch })
-  settle()
+  return { ...it, most, settle, change, preset: () => change(patch) }
+}
+test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
+  const { shell, run, most, settle, change, preset } = counting()
+  change({ flow: 5.5 })
+  preset()
   shell.edits.undo(); settle()
   shell.edits.redo(); settle()
   shell.randomScene()
@@ -1596,6 +1609,118 @@ test('Undo, Redo and a morph through the history do not count what a sound prese
   shell.edits.undo(); settle()
   shell.edits.undo(); settle()
   assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
+})
+test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
+  // One that was there before the mix stays given. Another scene on side A changes nothing.
+  for (const [before, replaced] of [[false, false], [true, false], [false, true]]) {
+    const { shell, lab, most, settle, change, preset } = counting()
+    lab.stage.scrub = () => {}
+    change({ flow: 5.5 })
+    if (before) preset()
+    shell.openMix(); settle()
+    if (before) change({ mist: 44 })
+    else preset()
+    if (replaced) {
+      shell.mixPicker = 'A'
+      shell.choosePreset(12); settle()
+    }
+    const made = most.changes
+    shell.finishMix('cancel'); settle()
+    assert.deepEqual([made, most], [before ? 2 : 1, { changes: made, strips: 0 }])
+    change({ warmth: 3000 })
+    assert.equal(most.changes, 2, 'work by hand still counts')
+  }
+})
+
+test('what a sound preset set stays apart from work by hand after a reload and after an update', async () => {
+  const { shell, lab, most, settle, change, preset } = counting()
+  // Someone else's scene, far from its own preset.
+  const theirs = { ...m.preset(20) }
+  const keys = Object.keys(theirs).filter((key) => /^(eq\d|zone)\w*(Shift|Brightness|Saturation|Vibrance)$/.test(key))
+  for (const key of keys.slice(0, 60)) theirs[key]++
+  shell.applyShared(JSON.stringify({ ...JSON.parse(lab.json()), settings: theirs }))
+  settle()
+  change({ flow: 5.5 })
+  preset()
+  change({ mist: 44 })
+  assert.deepEqual(most, { changes: 2, strips: 0 })
+
+  const text = shell.session()
+  /** Stands for the browser's database. */
+  const disk = (session, steps = []) => {
+    const rows = new Map(steps.map((step) => [step.id, step]))
+    return {
+      save: async (saved, put) => { session = structuredClone(saved); for (const step of structuredClone(put)) rows.set(step.id, step) },
+      get kept() { return { session, steps: [...rows.values()] } },
+    }
+  }
+  const first = disk()
+  shell.edits.store = first
+  shell.edits.save()
+  const { open } = HistoryStore
+  const again = async ({ session, steps }, text) => {
+    const { shell, most, settle, change } = counting(), store = disk(session, steps)
+    if (text) shell.restoreSession(text)
+    HistoryStore.open = async () => ({ store, kept: store.kept })
+    await shell.edits.recover((found) => {
+      if (text) return
+      shell.arrive(found)
+      shell.edits.recovered()
+    })
+    const now = () => { most.changes = most.strips = 0; settle(); return most.changes + most.strips }
+    const step = (way) => { shell.edits[way](); return now() }
+    const counts = [now(), ...['undo', 'undo', 'undo', 'redo', 'redo', 'redo'].map(step), (change({ warmth: 3000 }), now())]
+    shell.edits.save()
+    return { counts: counts.join(' '), kept: store.kept }
+  }
+  try {
+    const { kept } = first
+    // An earlier version did not say what was done by hand, so nothing was.
+    const older = { ...kept, steps: kept.steps.map(({ given, ...step }) => step) }
+    const { byHand, ...before } = JSON.parse(text)
+    for (const [name, stored, written, counts, later] of [
+      ['reload', kept, undefined, '2 1 1 0 1 1 2 3', '3 2 1 1 1 2 3 3'],
+      ['update', kept, text, '2 1 1 0 1 1 2 3', '3 2 1 1 1 2 3 3'],
+      ['reload from an earlier version', older, undefined, '0 0 0 0 0 0 0 1', '1 0 0 0 0 0 1 1'],
+      ['update from an earlier version', older, JSON.stringify(before), '0 0 0 0 0 0 0 1', '1 0 0 0 0 0 1 1'],
+    ]) {
+      const next = await again(stored, written)
+      assert.equal(next.counts, counts, name)
+      assert.equal((await again(next.kept)).counts, later, `${name}, and another reload`)
+    }
+  } finally {
+    HistoryStore.open = open
+  }
+})
+test('an open A/B mix keeps apart what presets set through an update and the way back', () => {
+  const two = { changes: 2, strips: 0 }
+  const made = counting(), { shell } = made
+  made.lab.stage.scrub = () => {}
+  made.change({ flow: 5.5 })
+  made.preset()
+  shell.openMix(); made.settle()
+  made.change({ mist: 44 })
+  made.change(soundPrograms.find(({ group }) => group === 'Channel balances only').patch)
+  made.lab.crossfader.seek(1); made.settle()
+  made.preset()
+  assert.deepEqual(made.most, two)
+  const text = shell.session(), back = shell.sharingHost.session()
+
+  shell.sharingHost.openScene(made.lab.json())
+  assert.ok(back())
+  shell.finishMix('cancel'); made.settle()
+  assert.deepEqual(made.most, two, 'the way back, and Cancel')
+
+  const updated = counting()
+  updated.lab.stage.scrub = () => {}
+  updated.shell.restoreSession(text); updated.settle()
+  updated.change({ mist: 50 })
+  updated.shell.edits.undo(); updated.settle()
+  assert.deepEqual(updated.most, { changes: 1, strips: 0 }, 'side B')
+  updated.lab.crossfader.seek(0); updated.settle()
+  assert.deepEqual(updated.most, two, 'side A')
+  updated.shell.finishMix('cancel'); updated.settle()
+  assert.deepEqual(updated.most, two, 'Cancel after an update')
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
@@ -2692,16 +2817,19 @@ test('a scene that keeps the last picture for a while says so until it is over',
   }
 })
 
-test('a pause and the volume reach the last scene while its picture waits for the next one', async () => {
+for (const [scene, patch] of [['the last scene', {}], ['a last scene with an LFO', { routes: { wind: 1 } }]])
+test(`a pause and the volume reach ${scene} while its picture waits for the next one`, async () => {
   const { lab, shell } = controller()
   const heard = []
   lab.audio.enabled = true
-  lab.audio.update = (_flow, _distance, paused, settings) => heard.push([paused, settings.flow, settings.audioLevel])
+  // The cut of a tour is for the next scene, so the sound has to know which one this is.
+  lab.audio.update = (_flow, _distance, paused, settings, _time, _area, _mix, _impact, _listener, waiting) =>
+    heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo, !!waiting])
   lab.audio.holdFrame = () => heard.push('held')
-  shell.change({ detail: { flow: 3.21, audioLevel: 40 } })
+  shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })
   lab.animate(20)
   const [, flow, level] = heard.at(-1)
-  assert.deepEqual([flow, level], [3.21, 40])
+  assert.deepEqual(heard.at(-1), [false, 3.21, 40, 97, false])
   let ready
   lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
   shell.load(4)
@@ -2712,20 +2840,51 @@ test('a pause and the volume reach the last scene while its picture waits for th
   assert.deepEqual(heard, [])
   shell.change({ detail: { audioLevel: 12 } })
   frames(80, 100)
-  assert.deepEqual(heard, [[false, flow, 12]])
+  assert.deepEqual(heard, [[false, flow, 12, 97, true]])
   lab.sim.paused = true
   frames(120)
   assert.equal(heard.at(-1), 'held')
   heard.length = 0
   lab.sim.paused = false
   frames(140, 160)
-  assert.deepEqual(heard, [[false, flow, 12]])
+  assert.deepEqual(heard, [[false, flow, 12, 97, true]])
   ready()
   await new Promise(setImmediate)
   heard.length = 0
   frames(180)
-  assert.deepEqual(heard, [[false, lab.settings.flow, 12]])
+  assert.deepEqual(heard, [[false, lab.settings.flow, 12, lab.settings.audioTempo, false]])
   assert.notEqual(lab.settings.flow, flow)
+})
+
+test('the puddle of RiPPLEZ reads the water on screen after a blend and across an A/B mix', () => {
+  const { lab } = controller()
+  const { stage } = lab, screen = {}
+  const world = (depth) => ({ terrain: { at: () => depth }, takeTargets() {}, destroy() {}, matches: () => true, partner: () => world(-depth) })
+  Object.assign(stage.renderer, { paintPool() {}, takeTargets() {}, destroy() {} })
+  lab.watchPool(screen)
+  const reads = (sim) => {
+    sim.time = 7
+    sim.touchPool(0.3, 1.1, lab.settings)
+    assert.equal(lab.sim, sim)
+    assert.equal(screen.scene.rings, sim.rings)
+    assert.deepEqual([screen.scene.time, screen.scene.wet(0, 1)], [7, sim.terrain.at() < 0])
+  }
+  const frame = { settings: m.preset(12), target: m.preset(12), index: 12, visibility: 1, mode: 'Soft morph' }
+  for (const depth of [-1, 1]) {
+    const next = new stage.constructor(lab.budget)
+    next.attach(world(depth))
+    stage.incoming = next
+    stage.transition({ ...frame, progress: 1, complete: true, swap: true, incoming: true })
+    reads(next.sim)
+  }
+  const cross = (incoming) => stage.scrub({ ...frame, progress: 0.5, complete: false, swap: false, incoming })
+  const first = lab.sim
+  cross(false)
+  const second = stage.incoming.sim
+  for (const sim of [first, second, first]) {
+    cross(sim === second)
+    reads(sim)
+  }
 })
 
 test('Auto fit keeps the full picture on a slow screen while the GPU is idle', async () => {
@@ -3053,4 +3212,226 @@ test('Live math drags the side of an A/B mix that takes the edit', () => {
   const base = find(shell.render())
   assert.equal(base, lab.crossfader.active.settings)
   assert.notEqual(base.warmth, lab.settings.warmth)
+})
+
+test('SCRIPTURE lets go of the chosen word when another reading is on show', () => {
+  const studio = new ScriptureStudio()
+  const long = { ...m.preset(3), audioScripture: 60, audioScriptureTiming: 1, audioScriptureCut: 40, audioScriptureCollection: 0, audioScriptureMode: 0 }
+  const show = (patch) => {
+    const before = studio.settings
+    studio.settings = { ...before, ...patch }
+    studio.willUpdate(new Map([['settings', before]]))
+    return studio.word
+  }
+  for (const running of [false, true]) {
+    Object.assign(studio, { settings: long, running, frame: running ? { cut: 40, status: 'speaking' } : undefined })
+    studio.pick({ detail: 20 })
+    assert.equal(show({ audioScripturePan: 3 }), 20, 'another setting keeps it')
+    assert.equal(show({ audioScriptureCut: 15 }), -1)
+  }
+  // On cue picks the next reading while this one is still on show.
+  Object.assign(studio, { settings: { ...long, audioScriptureMode: 2 }, frame: { cut: 40, status: 'speaking' } })
+  studio.pick({ detail: 20 })
+  assert.equal(show({ audioScriptureCut: 15 }), 20)
+  studio.frame = { cut: 40, status: 'waiting' }
+  assert.equal(show({}), -1)
+})
+
+test('a preset of PAN•FORD picked in a gap plays one first note, and a new pitch still plays one', async (t) => {
+  const { setTimeout: never } = labWindow
+  labWindow.setTimeout = setTimeout
+  t.after(() => { labWindow.setTimeout = never })
+  const studio = new PanFordStudio(), sent = []
+  Object.defineProperty(studio, 'isConnected', { value: true })
+  studio.settings = studio.base = { ...m.preset(0), audioLevel: 60, audioPanFord: 60 }
+  Object.assign(studio, { running: true, readVoice: () => ({ time: 1, sounding: false }) })
+  for (const name of ['begin-voice', 'instrument-note']) studio.addEventListener(name, () => sent.push(name))
+  const later = () => new Promise((resolve) => { setTimeout(resolve, 80) })
+  studio.load({ detail: 'Far bank' })
+  await later()
+  assert.deepEqual(sent, ['begin-voice'])
+  studio.choose('audioPanFordRoot', 7)
+  await later()
+  assert.deepEqual(sent, ['begin-voice', 'instrument-note'])
+})
+
+test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volume', () => {
+  for (const [Studio, id, press] of [
+    [PanFordStudio, 'PanFord', (studio) => studio.power()],
+    [Wf2080Studio, 'Wf2080', (studio) => { studio.startedAt = -Infinity; studio.press(studio.settings.audioWf2080Sound) }],
+  ]) for (const routes of [{ [`audio${id}`]: 1 }, { macro1: 1 }, {}]) {
+    const studio = new Studio(), volume = `audio${id}`, mute = `audioMix${id}Mute`
+    const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: `Control ${i + 1}`, targets: i ? [] : [m.makeTarget(m.preset(0), 'macro1', volume)] }))
+    let base = { ...m.preset(0), audioLevel: 60, [volume]: 40, routes, macroMap }
+    const loudest = () => Math.max(...Array.from({ length: 200 }, (_, i) => {
+      const s = m.modulate(base, i / 10)
+      return s[mute] >= 0.5 ? 0 : s[volume]
+    }))
+    const show = () => {
+      Object.assign(studio, { running: true, base, settings: m.modulate(base, 3) })
+      studio.willUpdate(new Map())
+    }
+    studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
+    show()
+    const moves = Object.keys(routes).length > 0, name = `${id} ${JSON.stringify(routes)}`
+    press(studio)
+    assert.deepEqual([base[volume], base[mute], loudest()], [0, +moves, 0], `${name} off`)
+    press(studio)
+    assert.deepEqual([base[volume], base[mute]], [40, 0], `${name} on`)
+    press(studio)
+    studio.tune({ [volume]: 25 })
+    assert.deepEqual([base[volume], base[mute]], [25, 0], `${name} raised by hand`)
+    // Undo and Redo, or a saved scene, bring back an instrument that is off.
+    const on = base
+    press(studio)
+    const off = base
+    for (const scene of [on, off]) { base = scene; show() }
+    studio.tune({ [volume]: 30 })
+    assert.deepEqual([base[volume], base[mute]], [30, 0], `${name} raised by hand after Redo`)
+    // Off, then the LFO taken away.
+    press(studio)
+    base = { ...base, routes: {} }
+    show()
+    studio.tune({ [volume]: 35 })
+    assert.deepEqual([base[volume], base[mute]], [35, 0], `${name} raised by hand without the LFO`)
+    // A mute set by hand is nobody else's to take away.
+    base = { ...base, [volume]: 0, [mute]: 1 }
+    show()
+    studio.tune({ [volume]: 45 })
+    assert.deepEqual([base[volume], base[mute]], [45, 1], `${name} muted by hand`)
+  }
+  // The LFO has it at zero when another sound is chosen. The scene keeps its own volume.
+  const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, routes: { audioWf2080: 1 } }, sent = []
+  Object.assign(studio, { running: true, base, settings: { ...base, audioWf2080: 0 } })
+  studio.addEventListener('tune', ({ detail }) => sent.push(detail))
+  studio.press(1)
+  assert.deepEqual([sent.length, sent[0].audioWf2080Sound, sent[0].audioWf2080], [1, 1, undefined])
+})
+
+test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', () => {
+  const presses = {
+    Wf2080: { flip: (studio) => { studio.startedAt = -Infinity; studio.press(studio.settings.audioWf2080Sound) }, pick: (studio) => studio.press(1) },
+    PanFord: { flip: (studio) => studio.power(), pick: (studio) => studio.load({ detail: 'Long wait' }) },
+  }
+  for (const [Studio, id] of [[Wf2080Studio, 'Wf2080'], [PanFordStudio, 'PanFord']]) for (const routes of [{ [`audio${id}`]: 1 }, { macro1: 1 }]) {
+    const volume = `audio${id}`, mute = `audioMix${id}Mute`, { flip, pick } = presses[id], name = `${id} ${JSON.stringify(routes)}`
+    const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: `Control ${i + 1}`, targets: i ? [] : [m.makeTarget(m.preset(0), 'macro1', volume)] }))
+    const scene = { ...m.preset(0), audioLevel: 60, audioWf2080Sound: 0, [volume]: 0, routes, macroMap }
+    const times = Array.from({ length: 400 }, (_, i) => i / 20)
+    const high = times.find((t) => m.modulate(scene, t)[volume] > 5), low = times.find((t) => !m.modulate(scene, t)[volume])
+    assert.ok(high !== undefined && low !== undefined, `${name} swells from zero`)
+    const open = (running = true) => {
+      const studio = new Studio()
+      let base = scene, at = high
+      const show = () => {
+        Object.assign(studio, { running, base, settings: m.modulate(base, at) })
+        studio.willUpdate(new Map())
+      }
+      studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
+      show()
+      return { studio, state: () => [base[volume], base[mute]], go: (time) => { at = time; show() } }
+    }
+    const playing = open()
+    pick(playing.studio)
+    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound`)
+    for (const back of [high, low]) {
+      flip(playing.studio)
+      assert.deepEqual(playing.state(), [0, 1], `${name} off`)
+      playing.go(back)
+      flip(playing.studio)
+      assert.deepEqual(playing.state(), [0, 0], `${name} on again at ${back} s`)
+      playing.go(high)
+    }
+    flip(playing.studio)
+    pick(playing.studio)
+    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound while it is off`)
+    const silent = open(false)
+    flip(silent.studio)
+    assert.deepEqual(silent.state(), [0, 0], `${name}: begun with the sound off`)
+  }
+})
+
+/** What a template binds to a name, such as '.value' or '@input'. */
+const bound = ({ strings, values }, name) => values[strings.findIndex((text) => text.endsWith(`${name}=`))]
+test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
+  const strip = { id: 'Falls' }
+  for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
+    const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
+    fader.addEventListener('tune', ({ detail }) => tuned.push(detail[fader.key]))
+    const input = (key) => bound(fader.render(), key), held = () => Number(input('.value'))
+    input('@pointerdown')?.({ button: 0, pointerId: 7 })
+    fader.value = -11
+    assert.equal(held(), -20, `${name} runs away`)
+    input('@input')({ currentTarget: { valueAsNumber: -18 } })
+    fader.value = -9
+    assert.deepEqual([held(), tuned], [-18, [-18]], name)
+    labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
+    assert.equal(held(), -9, `${name} follows again`)
+    input('@keydown')({ key: 'ArrowUp' })
+    fader.value = -3
+    assert.equal(held(), -9, `${name} with a key down`)
+    fader.willUpdate(new Map([['mode', 'Pan']]))
+    assert.equal(held(), -3, `${name} on another strip`)
+  }
+})
+
+test('a tone knob of the Mixer stays under the hand while an LFO moves it', () => {
+  const tone = Object.assign(new StripTone(), { track: 'Falls', low: 0, mid: 0, hz: 1000, high: 0 }), tuned = []
+  tone.addEventListener('tune', ({ detail }) => tuned.push(detail))
+  const knobs = { Low: 'low', Mid: 'mid', Hz: 'hz', High: 'high' }
+  const input = (name, key) => bound(tone.dial(name, tone[knobs[name]]), key)
+  const shown = (name) => [input(name, 'style'), Number(input(name, '.value')), input(name, 'aria-valuetext')]
+  for (const [name, field] of Object.entries(knobs)) {
+    const [start, away, set, slider] = name === 'Hz' ? [1000, 3000, 2000, 1000 * Math.log(2000 / 120) / Math.log(8000 / 120)] : [0, 6, -4, -4]
+    tone[field] = start
+    const still = shown(name), others = Object.keys(knobs).filter((other) => other !== name).map(shown)
+    input(name, '@pointerdown')({ button: 0, pointerId: 7 })
+    tone[field] = away
+    assert.deepEqual(shown(name), still, `${name} runs away`)
+    assert.deepEqual(Object.keys(knobs).filter((other) => other !== name).map(shown), others, `${name} moves another knob`)
+    input(name, '@input')({ currentTarget: { valueAsNumber: slider } })
+    const mine = shown(name)
+    assert.equal(Object.values(tuned.at(-1))[0], set, `${name} is set`)
+    labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
+    assert.notDeepEqual(shown(name), mine, `${name} follows again`)
+    tone[field] = set
+    assert.deepEqual(shown(name), mine, `${name} showed what was set`)
+    input(name, '@keydown')({ key: 'ArrowUp' })
+    tone[field] = away
+    assert.deepEqual(shown(name), mine, `${name} with a key down`)
+    tone.willUpdate(new Map([['track', 'Birds']]))
+    assert.notDeepEqual(shown(name), mine, `${name} of another strip`)
+  }
+})
+
+test('the glass of PAN•FORD marks long Spring repeats where they are heard', () => {
+  const s = { ...m.preset(0), audioTempo: 96, audioPanFordTail: 1, audioPanFordSync: 1, audioPanFordBeats: 16, audioPanFordTailDecay: 30, audioPanFordSpace: 50 }
+  const marks = [], pen = { save() {}, restore() {}, fillRect(x, _y, width) { if (width === 1.5) marks.push(Math.round(x + 0.75)) } }
+  PhraseGlass.prototype.tailLine.call({ settings: s }, pen, 0, 60, (share) => 60 * share, 100)
+  // A repeat never takes longer than eight seconds.
+  assert.deepEqual(marks, [8, 16, 24])
+})
+
+test('the sound of a side of a parked A/B mix moves at the speed of its own LFO', () => {
+  const { shell, lab } = listening({ scene: false }), { sim } = lab
+  const side = (index, rateA) => ({ ...m.preset(index), routes: { wind: 1 }, routeAmounts: {}, routeRanges: {}, macroMap: [], syncA: false, rateA })
+  shell.openMix(12)
+  const { crossfader: mix } = lab, a = side(0, 0.05)
+  mix.slot('A').settings = a
+  mix.slot('B').settings = side(12, 0.25)
+  mix.seek(0.4)
+  const { settings: picture } = mix.frame()
+  const rounds = () => {
+    renderSettings(picture, sim)
+    return lab.audio.sample(a, false, true).settings.lfoClock.cycles[0]
+  }
+  sim.signalTime = 100
+  const start = rounds()
+  for (let i = 0; i < 40; i++) {
+    // The picture is on its way between two readings of the sound.
+    renderSettings(picture, sim)
+    sim.signalTime += 0.1
+    rounds()
+  }
+  assert.ok(Math.abs(rounds() - start - 0.05 * 4) < 1e-6, `${rounds() - start} rounds in 4 s`)
 })

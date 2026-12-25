@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { globalsLength, globalSpan } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 // Optional native WebGPU check. Measure the production shader at one
 // millimetre intervals along a radius, including both signed landing sites.
@@ -12,23 +12,15 @@ if (process.env.CASCADE_DAWN)
     const device = await (await gpu.requestAdapter()).requestDevice()
     try {
       device.pushErrorScope('validation')
-      const base = readFileSync('src/gpu/common.wgsl', 'utf8')
-      const waterline = readFileSync('src/gpu/waterline.wgsl', 'utf8')
       const module = device.createShaderModule({
-        code: [
-          base.match(/struct Globals \{[\s\S]*?\n\}/)[0],
-          base.match(/fn hash\([\s\S]*?\n\}/)[0],
-          // The grain texture only roughens other wakes; flat, it leaves the landing alone.
-          'fn noise(p:vec2f)->f32 {return .5;}',
-          '@group(0) @binding(0) var<uniform> g:Globals;',
-          waterline.slice(waterline.indexOf('fn frogLanding'), waterline.indexOf('fn pondHue')),
-          waterline.slice(waterline.indexOf('fn frogLength')),
-          `@group(0) @binding(1) var<storage,read_write> samples:array<vec4f>;
+        // Only the fine wrinkles of the pool read the grain texture, and a landing has none.
+        code: await withParts(`fn noise(p:vec2f)->f32 {return .5;}
+      @group(0) @binding(0) var<uniform> g:Globals;
+      @group(0) @binding(1) var<storage,read_write> samples:array<vec4f>;
       @compute @workgroup_size(64) fn measure(@builtin(global_invocation_id) id:vec3u){
         let p=vec2f(.001*f32(id.x),g.eye.x);
         samples[id.x]=vec4f(impactWakes(p,0.),0.);
-      }`,
-        ].join('\n'),
+      }`, 'common', 'waterline'),
       })
       assert.deepEqual(
         (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error').map((m) => m.message),

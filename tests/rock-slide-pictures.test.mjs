@@ -143,8 +143,10 @@ test('a rock rises under a hand at once, and the worker brings its land later', 
     const free = await w.draw()
     landscapes.read = (...given) => { built++; return read.apply(landscapes, given) }
     landscapes.request = () => () => busy
-    // The part of the lab that chooses what to draw, over a real renderer.
-    const parts = { ready: true, renderer, rock: new m.SlideDrag(), settings: scene({}), onStats() {}, waitingForScene: undefined, capture: undefined, following: undefined, dirty: false }
+    // The part of the lab that chooses what to draw, over a real stage and renderer.
+    const stage = new m.Stage()
+    stage.attach(renderer)
+    const parts = { ready: true, stage, rock: new m.SlideDrag(), settings: scene({}), onStats() {}, waitingForScene: undefined, capture: undefined, following: undefined, dirty: false }
     const lab = Object.create(m.Lab.prototype, Object.fromEntries(Object.entries(parts).map(([key, value]) => [key, { value, writable: true }])))
     const turn = (patch) => { const before = lab.settings; lab.settings = scene(patch); lab.follow(before); return lab.settingsToDraw() }
     assert.equal(turn(steps), lab.settings, 'the new rock, not the scene before it')
