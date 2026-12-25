@@ -380,12 +380,32 @@ test('an address with a revision still names the gist', () => {
   ]) assert.deepEqual(m.parseGist('https://gist.github.com/' + path), { id: found }, path)
 })
 
+test('names and titles are spelled as they were written', async () => {
+  const england = '\u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}'
+  for (const text of [
+    'می\u200cخواهم', 'نمی\u200cشود ۲۰\u200cام', 'র\u200c্যাব', 'ကြောင့်', 'မျှော်', 'བསྒྲུབས', 'اللَّٰه', 'שָׁלוֹם', 'नमस्ते', 'ที่นี่', 'Tiếng Việt'.normalize('NFD'), `Up ${england}!`, '👩‍👩‍👧 1️⃣ 🏳️‍🌈',
+  ]) {
+    assert.equal(m.plainText(text, 80), text)
+    const tour = m.parseTour(JSON.stringify({ ...custom(text), intro: { text } }))
+    for (const shared of [await m.tourURL(tour, site), m.tourText(tour), m.tourText(tour, 'file')]) {
+      const [{ name, intro }] = (await m.openText(shared)).tours
+      assert.deepEqual([name, intro.text], [text, text])
+    }
+  }
+  assert.equal(m.plainText('water\u00adfall', 80), 'waterfall', 'a soft hyphen is no space')
+})
+
 test('hostile text is refused or shown as harmless words', async () => {
   const good = JSON.parse(scene())
   assert.equal(m.plainText('  a\u202Eb\u0000c\n\nd\u2066 ', 80), 'a b c d')
   assert.equal(m.plainText('x'.repeat(5000), 80).length, 80)
   assert.ok(m.plainText('a' + '\u0301'.repeat(500), 80).length <= 3)
   assert.equal(m.plainText({ toString: () => 'x' }, 80), '')
+  assert.ok(m.plainText('ก' + '\u0e47'.repeat(500), 80).length <= 7)
+  // Letters of a flag say nothing without their flag, and none hide a message.
+  assert.equal(m.plainText('a\u{e0067}\u{e0062}b\u{e007f}', 80), 'a b')
+  assert.equal(m.plainText(' \u200c! \u200c', 80), '!')
+  assert.equal(m.plainText('\u{1f3f4}' + '\u{e0061}'.repeat(40) + '\u{e007f}', 80), '\u{1f3f4}')
   const markup = '<img src=x onerror=alert(1)>'
   assert.equal(m.readDocument(JSON.stringify({ ...good, title: markup, by: ['x'] })).title, markup)
   assert.equal(m.readDocument(JSON.stringify({ ...custom(), name: 'a\n'.repeat(400) })).tours[0].name.length, 119)
