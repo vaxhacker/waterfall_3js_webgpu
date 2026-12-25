@@ -88,7 +88,8 @@ fn sillCurrent(x:f32,u:f32,d:f32,lane:f32,t:f32)->vec3f{
   let side=-.021*bed.y*g.jetEdge.x*pressure;
   // A rising bank turns the edge inward. Sink the very last strip into
   // the stone, even on flat (non-volumetric) sheets.
-  let edge=bank*(1.+.36*cut)*(roll+weight*g.sugar.w*(1.-g.ice.x));
+  // Between stones that stand beside it the water stays level.
+  let edge=bank*(1.+.36*cut)*(roll+weight*g.sugar.w*(1.-g.ice.x))*select(1.,.3,g.channel.x<0.);
   let moving=vec3f(side+.047*wave,(.054+.047*pressure)*rib+.078*wave,.091*rib+.042*wave);
   return moving*roll-edge*vec3f(0.,.155+.142*tuck,.107);
 }

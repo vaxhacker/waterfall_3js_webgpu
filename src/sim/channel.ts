@@ -2,8 +2,11 @@ import { Vector3, type Ray } from 'three'
 import { riverFlow, riverVelocity } from './discharge'
 import { backwater } from './headworks'
 import { riverSupply } from './inflow'
+import { hasLakeCliff } from './lake-cliff'
+import { machineExcavated } from './machines'
 import { jetSection } from './nappe'
 import { acrossAt, center, crestReach, riverSection as section, shaped, shift, upstreamDistance } from './river-line'
+import { slides } from './rock-slide'
 import type { Settings } from './settings'
 
 // Keep the mean surface registered to channel.wgsl and falls.wgsl. Geometry
@@ -85,6 +88,14 @@ export function lipDraft(s: Settings) {
   const q = riverSupply(s)
   const core = jetSection(s, 0, q).depth
   return lerp(0.1, Math.min(1.85, Math.max(0.025, core)), smooth(q / 0.35))
+}
+
+/** Metres of water in front of falls that have no river: a short run between
+ * the stones of the rim. A dam, a lake cliff, a rock slide and land that a city
+ * or a machine has cut away have edges of their own. */
+export function lipRun(s: Settings) {
+  return s.riverEnabled || s.region === 'Power station' || hasLakeCliff(s) || slides(s) ||
+    s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s) ? 0 : 3.3
 }
 
 function bedDraft(s: Settings, d: number, shoal: number, reach?: Reach) {

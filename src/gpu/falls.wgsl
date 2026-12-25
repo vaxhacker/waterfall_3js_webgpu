@@ -281,7 +281,10 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   let fall=max(0.,t);
   let frozen=g.ice.x;
   let speedLane=fbm(vec2f(9.2*(s.x+x*s.y),layer*3.21+5.));
-  let approach=max(0.,-t)*(2.49/.34);
+  // Rows of the run lie closer together towards the bend.
+  let run=g.channel.x<0.;
+  let along=sat(-t/.34);
+  let approach=select(along*2.49,runBack(t),run);
   var laneTime=t;
   if(t<0.){laneTime=mix(t,inletTravel(approach),openWater());}
   laneTime*=1.+.23*g.striae.y*(speedLane-.5);
@@ -365,10 +368,14 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   if(!upstream){
     // Short feed seated inside the shelf. Previously the horizontal
     // sheet overshot the back of the cliff by up to several metres.
-    let d=sat(-t/.34);
-    let across=x*select(s.y,3.9,slot==0u)*g.cascade.y;
-    let head=s.z-.255*smoothstep(.31,.98,d)+.031*(ribs-.5)*g.brinkLight.x;
-    let z=select(s.w+projection*t,s.w-2.49*d,t<0.);
+    var across=x*select(s.y,3.9,slot==0u)*g.cascade.y;
+    var head=s.z+.031*(ribs-.5)*g.brinkLight.x;
+    if(run){
+      head+=runRise(approach);
+      let water=runSection(approach);
+      across=select(across*crackWidth(approach),water.x-BRINK.x+2.*x*water.y,slot==0u);
+    }else{head-=.255*smoothstep(.31,.98,along);}
+    let z=select(s.w+projection*t,s.w-approach,t<0.);
     let seated=vec3f(s.x+across,head-fall*fall*s.z,z);
     let free=smoothstep(.0,.32,fall);
     p=mix(seated,p,free);
@@ -401,7 +408,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   }
   let source=vec2f(f32(instance%5u),select(p.x,s.x+stripe,resolved));
   if(g.fallShape.x>0. && fall>0.){p=sculptFall(p,s,x,fall,width);}
-  if(g.fallShape.x>0.){p=siteFlight(p,x,t,flow);}
+  if(g.fallShape.x>0.){p=siteFlight(p,x,select(t,-approach/7.,run&&t<0.),flow);}
   var tongue=vec2f(.5,0.);
   if(resolved){
     let water=ingredientShare(0.)*(1.-frozen);
@@ -545,12 +552,18 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   }
   let distance=f32(row)-f32(lipRow);
   let uFree=select(.34*distance/max(1.,f32(lipRow)),1.07*distance/f32(m-lipRow),row>=lipRow);
-  let t=mix(uFree,mix(uFree,sqrt(max(0.,uFree)),.52),ingredientShare(0.)*smoothstep(.002,.28,uFree));
+  var t=mix(uFree,mix(uFree,sqrt(max(0.,uFree)),.52),ingredientShare(0.)*smoothstep(.002,.28,uFree));
+  // Only the first layer of each stream lies on the run.
+  let run=g.channel.x<0.;
+  let bed=run&&instance<5u;
+  if(run&&!bed){t=max(0.,t);}
   let sheet=sheetPoint(instance,x,t,0.,0.);
   let p=warp(sheet.p);
   let fall=max(0.,t);
   // The primary draw alone owns the surface through the turn.
-  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.fallPace.z,fall),layer,select(-1.,-fall,instance==0u),sheet.source,sheet.lag,sheet.tongue);
+  var feed=select(-1.,-fall,instance==0u||bed);
+  if(bed&&t<=0.){feed=runBack(t);}
+  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.fallPace.z,fall),layer,feed,sheet.source,sheet.lag,sheet.tongue);
 }
 fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
 // Advect along the channel, so ripples turn with the banks. Use integrated
@@ -575,8 +588,12 @@ fn riverWake(p:vec2f)->vec3f {
 }
 fn riverColor(r:Ribbon,s:f32)->vec3f {
   let d=max(0.,r.feed);
-  let lateral=r.coords.x*2.*channelSection(d).y;
-  let travel=riverTravel(d,max(0.,-r.feed));
+  // The run in front of falls without a river goes with the falling water.
+  let run=g.channel.x<0.;
+  var lateral=r.source.y-BRINK.x;
+  var travel=0.;
+  if(run){travel=-clockWithin(clockPaced(fallFlight(releaseLane(r.coords.y)),2.2),51200.);}
+  else{lateral=r.coords.x*2.*channelSection(d).y;travel=riverTravel(d,max(0.,-r.feed));}
   let bank=smoothstep(.13,.49,abs(r.coords.x));
   let drag=bank*g.streamBed.z;
   // A bounded side current keeps a long-running or modulated stream from
@@ -586,7 +603,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let wake=riffle(d+.26,r.coords.x*2.);
   let turbulence=g.upstream.x*g.channel.y;
   let chop=g.upstream.y*g.channel.y;
-  let current=sat(abs(g.inlet.z));
+  let current=select(sat(abs(g.inlet.z)),.8,run);
   let broad=fbm(track*vec2f(1.36,.61))-.5;
   let q=track*vec2f(3.41,1.18)+broad*(1.48*turbulence);
   let detail=fbm(q)-.5;
@@ -594,12 +611,15 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let slope=vec2f(broad+.46*(froth-.5),detail)*(.11+chop*.49)*(.22+.78*current);
   let disturbance=riverWake(r.world.xz);
   let normalRise=g.streamBed.x+(wake-sill)*g.channel.y*.59*current;
-  let n=normalize(vec3f(slope.x+.39*disturbance.x,1.,slope.y+normalRise+.39*disturbance.y));
+  var n=vec3f(slope.x+.39*disturbance.x,1.,slope.y+normalRise+.39*disturbance.y);
+  // Tip with the surface, down the run and round the bend.
+  if(run){n+=vec3f(0.,0.,.09+.15*d+6.*max(0.,-r.feed));}
+  n=normalize(n);
   let v=normalize(scenePoint(g.eye.xyz)-r.world);
   let fres=schlick(.025,sat(dot(v,n)));
   let gravel=material(r.world.xz*.21+slope*.065,0,2.).rgb;
   // Let light through the same core that reaches the launch row.
-  let depth=max(0.,channelDraft(d)*(1.-.68*sill)+g.channel.w*smoothstep(0.,1.55,d))*(1.-.61*bank);
+  let depth=max(0.,select(channelDraft(d),.42,run)*(1.-.68*sill)+g.channel.w*smoothstep(0.,1.55,d))*(1.-.61*bank);
   let transmit=exp(-(g.tint.w*2.3+g.streamBed.w*1.82)*depth/max(.34,abs(dot(n,v))))*
     mix(.57,1.,smoothstep(.0,1.31,d));
   let phases=stirred(vec2f(lateral,-d));
@@ -798,10 +818,17 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
   // A graphics driver pastes a function in at every call. One copy of the
   // river, its glints and the dye for both parts saves a third of the time
   // it takes to compile the falls.
-  let feeder=g.channel.x>0. && r.feed>=0.;
+  let feeder=g.channel.x!=0. && r.feed>=0.;
   var body:FallsBody;
   if(feeder){
-    body=FallsBody(vec3f(0.),1.,1.,true,0.,shadow(r.world),abs(g.inlet.z),1.);
+    var cover=1.;
+    if(g.channel.x<0.){
+      // The run dries with the falls and fades with its side stream.
+      cover=smoothstep(.01,.3,runoffFlow(0.))*(1.-smoothstep(.83,1.,g.ice.x));
+      if(r.source.x>.5){cover*=g.entrain.w*(1.-smoothstep(.32,.87,g.fallShape.x*g.fallPath.w));}
+      if(cover<=0.){discard;}
+    }
+    body=FallsBody(vec3f(0.),cover,1.,true,0.,shadow(r.world),select(abs(g.inlet.z),1.,g.channel.x<0.),1.);
   }else{
     body=fallingSheet(r,track,lane,faceNormal,uv,syrupLane,materialFlow,
       waterPixel,footprint,cordPixel,silverPixel,airPixel,neonPixel);
@@ -947,8 +974,12 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     let mass=mix(.55*strands+.45*clump,clump,g.sand.y)+.65*(streamers-.52);
     alpha=mix(alpha,open*edge*min(1.,pulse*3.)*smoothstep(.29,.58,mass-.042*r.layer),gritWeight);
   }
-  let neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x>0.);
-  if(g.channel.x>0.){
+  var neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x!=0.);
+  if(g.channel.x<0.){
+    // The smooth tongue reaches further down where the water is deep.
+    neck=1.-smoothstep(.0,.2,-r.feed-.07-.17*smoothstep(.3,.7,noise(vec2f(1.7*r.source.y,3.))+.3*(front-.5)));
+  }
+  if(g.channel.x!=0.){
     let part=smoothstep(.05,.34,t+.08*(front-.5));
     // The banks cover the top corners of the mesh. Once free of the
     // rock, do not expose a solid tab where the channel was cut away.

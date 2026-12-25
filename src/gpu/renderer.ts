@@ -157,7 +157,7 @@ import { webWorldUniforms } from '../sim/vr-world'
 import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
 import { liquidTint, stainActive, stainUniforms } from '../sim/water-stain'
-import { lipDraft } from '../sim/channel'
+import { lipDraft, lipRun } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
@@ -2109,7 +2109,7 @@ export class Renderer {
         s.riverDepth,
         riverVelocity(s),
         s.meander,
-        s.riverEnabled ? s.riverLength : 0,
+        s.riverEnabled ? s.riverLength : -lipRun(s),
         s.rapids,
         lipDraft(s),
         backwater(s),
@@ -2461,6 +2461,8 @@ export class Renderer {
         s.riverEnabled ? lipDraft(s) : 0,
         s.meander,
         s.lip,
+        // Cracks in the rim for the side streams, see rimStone in channel.wgsl.
+        lipRun(s) && Math.min(25, Math.round(s.sideJets * 100)),
         s.waterfallShape,
         s.fallStrength,
         single,
