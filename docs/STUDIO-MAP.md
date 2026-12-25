@@ -135,7 +135,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Source | What to adjust first |
 | --- | --- |
 | Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
-| Recording | Field recorder offers five stereo recordings, loop markers and edge fades. |
+| Recording | Field recorder offers five stereo recordings, loop markers and edge fades. See also [four-channel sources and listening cues](audio/QUAD-SOURCES.md). |
 | APOLLO | Tune the receiver and choose a mission. |
 | SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
 | Brïn Éo | Adjust the level and duration of the three phrases. |
