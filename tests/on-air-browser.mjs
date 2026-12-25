@@ -42,7 +42,7 @@ const fixture = await build({
         },
       }
       const broadcast = new Broadcast(() => audio)
-      window.fake = { broadcast, audio, running: true, color: '#00c000', calls: [], refuse: 0, peers: [] }
+      window.fake = { broadcast, audio, running: true, color: '#00c000', calls: [], refuse: 0 }
       fake.falls = async key => {
         const mix = audio = fake.audio = new FallsAudio()
         await mix.resume()
@@ -125,8 +125,12 @@ const fixture = await build({
         fake.calls.push(init.headers.Authorization)
         fake.called = address
         if (fake.refuse) return new Response('invalid stream key', { status: fake.refuse })
+        // Each new WHIP call supersedes the previous test receiver. Leave
+        // sender cleanup to the app so that leaked senders still fail the test.
+        fake.receiver?.close()
+        if (fake.video) fake.video.srcObject = null
         const peer = new RTCPeerConnection()
-        fake.peers.push(peer)
+        fake.receiver = peer
         const video = Object.assign(document.createElement('video'), { muted: true, autoplay: true })
         const stream = new MediaStream()
         video.srcObject = stream
@@ -155,7 +159,7 @@ const fixture = await build({
       }
       fake.received = async () => {
         const all = {}
-        for (const item of (await fake.peers.at(-1).getStats()).values()) if (item.type === 'inbound-rtp') all[item.kind] = item
+        for (const item of (await fake.receiver.getStats()).values()) if (item.type === 'inbound-rtp') all[item.kind] = item
         return { frames: all.video?.framesDecoded ?? 0, keys: all.video?.keyFramesDecoded ?? 0, packets: all.audio?.packetsReceived ?? 0 }
       }
       fake.receiverMeter = () => {
@@ -264,16 +268,16 @@ async function allNight() {
   await page.waitForFunction(() => fake.broadcast.onAir)
   const since = await page.evaluate(() => fake.broadcast.since)
   const settled = () => page.evaluate(() => ({ listeners: left.listeners, timers: left.timers }))
-  const calling = () => page.evaluate(() => [...left.peers].filter(peer => !fake.peers.includes(peer)).length)
+  const calling = () => page.evaluate(() => [...left.peers].filter(peer => peer !== fake.receiver).length)
   const tries = async (count, refuse) => {
     await page.evaluate(refuse => { fake.refuse = refuse; fake.calls.length = left.waits.length = 0 }, refuse)
-    await page.evaluate(() => { if (fake.broadcast.state === 'live') fake.peers.at(-1).close() })
+    await page.evaluate(() => { if (fake.broadcast.state === 'live') fake.receiver.close() })
     // Each offer still gathers real ICE candidates. On a busy machine
     // that can take a second per call even with the retry waits skipped.
     // Check for progress and leftover peers throughout both long outages.
     for (let i = 0; i < count; i += 10) {
       const target = Math.min(count, i + 10)
-      await page.waitForFunction(n => fake.calls.length >= n, target, { timeout: 45000 })
+      await page.waitForFunction(n => fake.calls.length >= n, target, { polling: 50, timeout: 45000 })
       assert.ok(await calling() <= 1, 'multiple senders after ' + target + ' calls')
     }
   }
@@ -318,6 +322,8 @@ async function allNight() {
   await page.waitForTimeout(1200)
   assert.deepEqual(await page.evaluate(() => [fake.broadcast.state, fake.broadcast.failed, left.timers]), ['idle', false, 0])
   assert.ok(await page.evaluate(() => fake.calls.length) <= calls + 1)
+  // Close the simulated receiving end separately. No sender may remain.
+  assert.equal(await page.evaluate(() => { fake.receiver.close(); return left.peers.size }), 0)
   console.log('ON AIR · two hundred failed calls leave nothing behind, and the stream comes back')
   await page.close()
 }
@@ -706,7 +712,7 @@ try {
   console.log('ON AIR · both views on one call passed')
 
   // Twitch goes away. The app calls again by itself with the same key.
-  await page.evaluate(() => fake.peers.at(-1).close())
+  await page.evaluate(() => fake.receiver.close())
   await state('retrying')
   assert.equal(await page.locator('on-air-light i').getAttribute('data-state'), 'wait')
   await state('live')
@@ -729,7 +735,7 @@ try {
   await badge.getByRole('button', { name: 'Stop stream' }).click()
   await state('idle')
   await page.evaluate(() => fake.broadcast.sceneRecovering(false))
-  await page.waitForFunction(() => fake.peers.at(-1).connectionState !== 'connected')
+  await page.waitForFunction(() => fake.receiver.connectionState !== 'connected')
   await page.waitForTimeout(2500)
   assert.equal(await page.evaluate(() => fake.calls.length), 3)
   assert.equal(await badge.getByRole('button').count(), 0)
