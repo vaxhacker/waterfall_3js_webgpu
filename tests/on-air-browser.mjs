@@ -422,6 +422,27 @@ try {
   await page.waitForTimeout(1500)
   const [left, right] = await page.evaluate(() => fake.levels())
   assert.ok(left > .1 && right < left / 8, `stereo ${left} ${right}`)
+  // The GPU is restarting in a hidden page. The last frame and stereo mix
+  // must keep arriving on this peer, with no replacement call.
+  const held = await page.evaluate(async () => {
+    fake.hide(true)
+    fake.broadcast.sceneRecovering(true)
+    fake.color = '#c00000'
+    return { ...await fake.received(), since: fake.broadcast.since }
+  })
+  assert.match(await app.getByRole('status').textContent(), /Restoring graphics/)
+  assert.equal(await page.locator('on-air-light i').getAttribute('data-state'), 'wait')
+  await page.screenshot({ path: '.cache/on-air-restoring.png' })
+  await page.waitForFunction(n => fake.received().then(now => now.frames > n + 2), held.frames, { polling: 100 })
+  assert.ok(await page.evaluate(() => fake.pixel()[1] > 120))
+  assert.ok((await page.evaluate(() => fake.levels()))[0] > .1)
+  await page.evaluate(() => fake.broadcast.sceneRecovering(false))
+  await page.waitForFunction(() => fake.pixel()[0] > 120 && fake.pixel()[1] < 90, null, { polling: 100 })
+  assert.deepEqual(await page.evaluate(() => [fake.calls.length, fake.broadcast.since]), [1, held.since])
+  await page.evaluate(() => { fake.color = '#00c000'; fake.hide(false) })
+  await color(green, 'the scene did not return after the graphics restart')
+  await page.screenshot({ path: '.cache/on-air-restored.png' })
+  console.log('ON AIR · a graphics restart holds the last picture and keeps stereo on the same call')
   await app.getByRole('checkbox').uncheck()
   await page.waitForTimeout(800)
   assert.ok(Math.max(...await page.evaluate(() => fake.levels())) < .01)
@@ -532,15 +553,24 @@ try {
   assert.deepEqual(await page.evaluate(() => fake.calls), ['Bearer live_good', 'Bearer live_good'])
   console.log('ON AIR · reconnect passed')
 
-  // Closing the window leaves the stream up. The badge still stops it.
+  // An ended track cannot be reused. The next call gets a fresh one.
+  await page.waitForFunction(() => fake.broadcast.onAir)
+  await page.evaluate(() => fake.broadcast.uplink.video.track.stop())
+  await page.waitForFunction(() => fake.calls.length === 3 && fake.broadcast.onAir)
+  await color(green, 'the replacement video track sent no pictures')
+
+  // Closing the window leaves the stream up. The badge can still stop it
+  // in the middle of another graphics restart.
   await page.evaluate(() => document.querySelector('on-air').remove())
   await page.waitForTimeout(300)
   assert.equal(await page.evaluate(() => fake.broadcast.state), 'live')
+  await page.evaluate(() => fake.broadcast.sceneRecovering(true))
   await badge.getByRole('button', { name: 'Stop stream' }).click()
   await state('idle')
+  await page.evaluate(() => fake.broadcast.sceneRecovering(false))
   await page.waitForFunction(() => fake.peers.at(-1).connectionState !== 'connected')
   await page.waitForTimeout(2500)
-  assert.equal(await page.evaluate(() => fake.calls.length), 2)
+  assert.equal(await page.evaluate(() => fake.calls.length), 3)
   assert.equal(await badge.getByRole('button').count(), 0)
   console.log('ON AIR · stop is final')
   await alone

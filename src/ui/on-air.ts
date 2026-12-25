@@ -132,7 +132,7 @@ export class OnAir extends LitElement {
         <p class="status" role="status" ?data-failed=${!busy && !!broadcast?.message}>${broadcast?.status}${broadcast?.onAir
           ? broadcast.picture.background ? ' You can close this window or use another tab.' : ' Keep this tab visible.' : ''}</p>
         ${busy ? html`<button type="button" class="stop" @click=${() => broadcast?.stop()}>Stop stream</button>`
-          : html`<button class="go">Stream</button>`}
+          : html`<button class="go" ?disabled=${broadcast?.recovering}>Stream</button>`}
         <p class="private"><b>Nothing goes to The Waterfall Co.</b> There is no server of ours in between. Your browser sends the
           stream and your key straight to ${broadcast?.address === undefined ? 'Twitch' : 'the address you enter'}, and forgets the key when you close or reload the page.</p>
       </div>

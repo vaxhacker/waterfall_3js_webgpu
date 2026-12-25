@@ -155,7 +155,11 @@ export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, '
 /** Begin the shared passes, then whatever the opening scene is known to add. */
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects) {
   const plan = pipelinePlan(device, format)
-  return { library: plan.library, shared: plan.prepare(false, effects) }
+  const shared = plan.prepare(false, effects)
+  // Device loss can retire this plan while the terrain still loads. A
+  // renderer that takes it will receive the original error when it awaits it.
+  void shared.catch(() => {})
+  return { library: plan.library, shared }
 }
 
 /** Names of the passes for each look where no rock stands in the falls. */
