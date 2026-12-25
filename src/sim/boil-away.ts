@@ -52,3 +52,11 @@ export function liquidShare(s: Boiling & Pick<Settings, 'boilLevel'>, flight: nu
 }
 /** The share of it that lands. */
 export const landedShare = (s: Boiling) => 1 - boilAmount(s)
+
+/** What is left of the foam along the banks. The pool laps there with the water
+ * that lands and with its own current, as in pool.wgsl. */
+export function lapShare(s: Boiling, flow: number, speed: number) {
+  const lap = (landing: number) => Math.min(1, landing / 10 + .38 * Math.abs(speed))
+  const whole = lap(flow)
+  return whole > 0 ? lap(flow * landedShare(s)) / whole : 1
+}

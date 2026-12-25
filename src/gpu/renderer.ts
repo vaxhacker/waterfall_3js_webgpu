@@ -128,7 +128,7 @@ import { sandUniforms } from '../sim/sand'
 import { metalPace, metalUniforms } from '../sim/calm-metal'
 import { inBlocks } from '../sim/long-clock'
 import { noBoil, pulsePlaces } from '../sim/cascade'
-import { boils } from '../sim/boil-away'
+import { boils, lapShare } from '../sim/boil-away'
 import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
@@ -2011,7 +2011,7 @@ export class Renderer {
         (s.basin - 24) / 2,
         s.depth,
         s.foreground,
-        s.shoreFoam,
+        s.shoreFoam * (boil ? lapShare(s, discharge, riverVelocity(s)) : 1),
         s.clearWater,
         s.swell,
         s.glass,

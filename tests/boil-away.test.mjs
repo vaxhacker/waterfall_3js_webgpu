@@ -7,7 +7,7 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { boilAmount, boilAway, boils, boilSpan, landedShare, liquidShare } from './src/sim/boil-away'
+      export { boilAmount, boilAway, boils, boilSpan, landedShare, lapShare, liquidShare } from './src/sim/boil-away'
       export { settingLocations } from './src/ui/setting-locations'
       export { whitewater } from './src/sim/audio-water'
       export { ShaderSource } from './src/gpu/shader-source'
@@ -17,7 +17,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { boilAmount, boilAway, boils, boilSpan, landedShare, liquidShare, settingLocations, whitewater } = await import(
+const { boilAmount, boilAway, boils, boilSpan, landedShare, lapShare, liquidShare, settingLocations, whitewater } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(boilAway.defaults)
 const gone = { boilAway: 1, boilLevel: .5 }
@@ -152,6 +152,20 @@ test('nothing lands: no dye, no push on the pool', () => {
   const fed = sim.transit.boilUniforms(s, 12)
   assert.equal(fed.length, 24)
   assert.ok(fed.slice(4, 8).every((q) => Math.abs(q - 12) < .1), 'the fog has a river to come from')
+})
+
+test('the pool laps at its banks only with the water it still gets', () => {
+  const s = { ...m.defaults, ...gone }
+  assert.equal(lapShare({ ...s, boilAway: 0 }, 12, .3), 1)
+  assert.equal(lapShare(s, 12, 0), 0, 'a still pool with nothing landing')
+  assert.equal(lapShare(s, 0, 0), 1, 'a dry river had no foam to lose')
+  assert.ok(Math.abs(lapShare(s, 5, 1) - .38 / .88) < 1e-9, 'its own current still laps')
+  let last = 1
+  for (let boilAway = 0; boilAway <= 1; boilAway += .02) {
+    const left = lapShare({ ...s, boilAway }, 12, .1)
+    assert.ok(left <= last && last - left < .04)
+    last = left
+  }
 })
 
 test('the landing sound goes with the water that lands', () => {
