@@ -46,6 +46,22 @@ export class RouteRangeEditor extends LitElement {
       integer,
     )
   }
+  private endpoint(key: 'min' | 'max', label: string) {
+    const range = this.range!
+    const [, low, high, step, unit] = controls[this.param]
+    const log = logarithmicDial(this.param)
+    const fraction = log ? Math.log(range[key] / low) / Math.log(high / low) : (range[key] - low) / (high - low)
+    return html`<label class="endpoint">${label}<input type="range" min="0" max="1000"
+      aria-label=${label + ' endpoint'} aria-valuetext=${range[key] + ' ' + unit}
+      .value=${String(Math.round(1000 * fraction))}
+      @input=${(event: Event) => {
+        const position = (event.currentTarget as HTMLInputElement).valueAsNumber / 1000
+        const raw = log ? low * (high / low) ** position : low + (high - low) * position
+        const value = position === 0 ? low : position === 1 ? high : Number((Math.round(raw / step) * step).toPrecision(10))
+        const next = key === 'min' ? Math.max(low, Math.min(range.max, value)) : Math.min(high, Math.max(range.min, value))
+        this.commit({ ...range, [key]: next })
+      }}><output>${Number(range[key].toPrecision(6))}</output></label>`
+  }
   protected override render() {
     const [, min, max, , unit] = controls[this.param]
     const range = this.range
@@ -66,12 +82,13 @@ export class RouteRangeEditor extends LitElement {
       </div>
       ${
         range
-          ? html`<div class="fields">
+          ? html`${this.endpoint('min', 'Min')}${this.endpoint('max', 'Max')}
+              <details><summary>Exact values, scale and curve</summary><div class="fields">
                 ${this.field('min', 'Min', min, range.max, 'Lower destination value, in the slider’s own units.')}
                 ${this.field('max', 'Max', range.min, max, 'Upper destination value. Negative amount reverses the direction.')}
                 ${this.field('scale', 'Scale ×', 0, 100, 'Multiply source depth before clipping to the range. Fit depth calculates the scale and shows a rounded value.')}
                 ${this.field('curve', 'Curve', 0.1, 5, 'Use 1 for a straight response, below 1 to open early, or above 1 to wait for peaks.')}
-              </div>
+              </div></details>
               <small
                 >${this.mic ? 'Silence to peak' : 'Trough to crest'} ·
                 ${logarithmicDial(this.param) ? 'logarithmic' : 'negative amount reverses'}</small

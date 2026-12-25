@@ -172,7 +172,7 @@ export class LfoRack extends SettingsPanel {
     const time = this.now
     return html`<div class="chassis">
       <div class="bank-row">${channels.map(id => this.voice(id, time))}</div>
-      <lfo-patch .settings=${this.settings} .live=${this.live ?? this.settings}>
+      <lfo-patch .settings=${this.settings}>
         <section class="clock" aria-label="LFO clock">${this.knob('tempo')}</section>
         ${this.envelope(time)}
       </lfo-patch>

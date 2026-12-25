@@ -693,8 +693,8 @@ export async function smokeTest(url) {
       }
       const { launcher } = await import('./app-launcher.mjs')
       await launcher(page.locator('cascade-lab')).choose('lfo')
-      assert.equal(await page.locator('lfo-rack .maplist .route').count(), 4)
-      await button('Clear all mappings').click()
+      assert.equal(await page.locator('lfo-rack .route').count(), 4)
+      assert.equal(await button('Clear all mappings').count(), 0)
       await button('Close LFO Studio').click()
       await button('Close Explorer').click()
       assert.equal(await button('Stop tour').count(), 0)

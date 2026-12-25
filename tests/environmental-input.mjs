@@ -42,6 +42,10 @@ export async function checkTabInput() {
         sensor.addEventListener('get-chain', ({detail})=>detail(c))
         sensor.addEventListener('tune', ({detail})=>window.externalEdit(detail))
         sensor.settings = settings
+        panel.addEventListener('open-input', ({detail})=>{
+          document.body.append(sensor)
+          sensor.openTarget(detail.target)
+        })
         panel.addEventListener('open-apps', ({detail})=>{
           document.body.append(sensor)
           sensor.reveal(detail)

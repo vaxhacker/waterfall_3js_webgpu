@@ -4,6 +4,16 @@
 
 [![Rain hits mapped to Spray with level and trigger displayed side by side](../studio/sensor-linked-19.webp)](../studio/sensor-phone-2x-19.webp)
 
+## Route a signal to several controls
+
+Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Pick **Wind level**, choose **Add target**, select **Spray** and add the connection. Repeat for **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
+
+[![Sens0R matrix with seven destinations, including two driven by Wind](../studio/sensor-matrix.webp)](../studio/sensor-matrix-phone.webp)
+
+The source picker above the rows sets up the next connection. Select an existing row to change its source or map a range. The two values show the saved setting and its live value with all modulation. A linked control is unavailable in the picker until you remove its connection. Use **×** to remove just that sidechain. Undo restores it.
+
+**SC** beside a control takes you straight to its connection or a preview in this matrix. Browsing destinations leaves your scene unchanged. To connect a microphone or file, use **Input ↗**.
+
 ## Make rain throw spray
 
 1. Choose a rainy preset in [Local Forecast](../REGIONAL-WEATHER.md). Resume the simulation. Open **Apps → Sens0R** and select **Rain**.
