@@ -200,14 +200,18 @@ async function desktop(browser) {
   const many = (await herd()).length
   assert.ok(many >= 3 && (many === 9 || await full.isVisible()), `${many} deer have a place`)
 
-  // A picture puts a whole arrangement in their place.
-  await asked()
-  assert.ok(await arrangement.count() >= 2, 'there is a choice of arrangements')
-  await arrangement.last().click()
-  assert.equal(await arrangement.last().getAttribute('aria-checked'), 'true')
+  // A picture puts a whole arrangement in their place. This takes the last one with more than one deer.
+  let last = await arrangement.count()
+  assert.ok(last >= 2, 'there is a choice of arrangements')
+  do {
+    assert.ok(last, 'an arrangement has more than one deer')
+    await asked()
+    await arrangement.nth(--last).click()
+  } while ((await herd()).length < 2)
+  assert.equal(await arrangement.nth(last).getAttribute('aria-checked'), 'true')
   for (const one of await deer.all()) {
     await one.press('Enter')
-    const middle = async (part) => { const { x, y, width, height } = await part.boundingBox(); return [x + width / 2, y + height / 2] }, [x, y] = await middle(studio.locator('.off'))
+    const [x, y] = await middle(studio.locator('.off'))
     for (const other of await studio.locator('.deer[aria-pressed=false]').all()) {
       const [left, top] = await middle(other)
       assert.ok(Math.hypot(x - left, y - top) > 28, 'the button that takes a deer away covers no other one')
@@ -215,7 +219,9 @@ async function desktop(browser) {
   }
   const [{ deer: arranged }, ...others] = await asked()
   assert.deepEqual([others.length, await herd()], [0, await page.evaluate((text) => window.read(text), arranged)], 'one step to take back')
+  const together = (await herd()).length
   await chosen.press('Delete')
+  assert.equal((await herd()).length, together - 1, 'one deer leaves, the others stay')
   assert.equal(await studio.locator('.herds [aria-checked=true]').count(), 0, 'and it is nobody\'s arrangement any more')
 
   // Where no ground carries a deer it says so, until there is one.
