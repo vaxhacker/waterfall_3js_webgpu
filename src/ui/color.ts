@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import { colorTargets, colorHex, colorDefaults, colorPatch, type ColorTarget, type ColorSettings } from '../sim/color'
+import { colorTargets, colorHex, colorDefaults, colorPatch, tintEdit, type ColorTarget, type ColorSettings } from '../sim/color'
 import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
 import type { ColorPoint } from './color-plane'
@@ -19,13 +19,8 @@ export class ColorStudio extends SettingsPanel {
     this.target = 'Water'
     this.compactSliders = true
   }
-  private get strength() {
-    return ['Shadows', 'Midtones', 'Highlights'].includes(this.target) ? 20 : 55
-  }
   private edit(patch: Partial<ColorSettings>) {
-    const amount = `tint${this.target}Amount` as const
-    if (!this.settings[amount] && !this.settings.routes[amount]) patch[amount] = this.strength
-    this.tune(patch)
+    this.tune(tintEdit(this.settings, this.target, patch))
   }
   setColor(hex: string) {
     this.edit(colorPatch(this.target, hex))

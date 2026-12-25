@@ -24,7 +24,7 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(await bundle({
 const open = new Function('require', 'module', 'localStorage', 'customElements', await bundle({ contents: await readFile('src/ui/lisp-listener.ts', 'utf8'), loader: 'ts' }, {
   format: 'cjs', plugins: [{ name: 'outside', setup: ({ onResolve }) => onResolve({ filter: /^\./ }, ({ path }) => ({ path, external: true })) }],
 }))
-const outside = { ...m, KeepInView: class { show() {} } }
+const outside = { ...m, KeepInView: class { show() {} follow() {} }, AnswerFeed: class {} }
 /** A tab that shares its disk with others. It saves by itself, and answers a line. */
 function tab(disk) {
   let prompt

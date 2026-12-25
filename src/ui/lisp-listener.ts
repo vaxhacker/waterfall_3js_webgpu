@@ -1,21 +1,24 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
 import { outline } from '../sim/lisp'
 import { closers, pairAt } from '../sim/lisp-parens'
+import type { MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import './ascii-picture'
 import './command-log'
-import type { Entry } from './command-log'
+import type { Entry, Line } from './command-log'
 import './command-prompt'
 import type { CommandPrompt } from './command-prompt'
 import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
+import type { Field } from './fields'
 import { waterfall } from './falls-text'
 import { SceneLisp, type Answer, type AppView } from './scene-lisp'
 import { KeepInView } from './keep-in-view'
+import { AnswerFeed, type LispAnswer } from './lisp-answer'
 import type { Glides } from './setting-glides'
 import './size-grip'
 import styles from './styles/lisp-listener.css'
@@ -70,6 +73,13 @@ function language() {
   return lisp
 }
 
+/** Only answers show these. They look for themselves what is new, so the prompt
+ * is not drawn again with every picture of the scene. */
+const followed = {
+  live: { attribute: false }, pins: { attribute: false }, sceneName: { attribute: false }, running: { type: Boolean },
+  readTime: { attribute: false }, meters: { attribute: false }, sampleRate: { attribute: false },
+}
+
 /** WaterfallLISP: joins the prompt, the answers and the Lisp to the running scene.
  *
  * @fires glide-settings settings to move over time, and where to
@@ -80,10 +90,19 @@ function language() {
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    ...followed, settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true }, answers: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
+  /** The scene as it is right now, with everything that moves it. */
+  declare live: Settings | undefined
+  declare pins: readonly Field[]
+  declare sceneName: string | undefined
+  declare running: boolean
+  declare readTime: (() => number) | undefined
+  /** Set while there is sound. */
+  declare meters: MeterReader | undefined
+  declare sampleRate: number | undefined
   /** Stands for the scene or tour that was opened last. */
   declare readOpened: (() => object) | undefined
   declare history: EditHistory | undefined
@@ -93,12 +112,16 @@ class LispListener extends LitElement {
   declare noHdr: string | undefined
   declare preview: boolean
   private declare text: string
+  private declare answers: readonly Entry[]
   private readonly sight = new KeepInView(this, '.screen', 'command-prompt')
+  private readonly feed = new AnswerFeed()
 
   constructor() {
     super()
-    this.preview = false
+    this.preview = this.running = false
+    this.pins = []
     this.text = ''
+    this.answers = entries
   }
   private get app(): AppView {
     const { noHdr, history, moving } = this
@@ -120,6 +143,25 @@ class LispListener extends LitElement {
     })
   }
 
+  override connectedCallback() {
+    super.connectedCallback()
+    document.addEventListener('copy', this.tell, true)
+  }
+  override disconnectedCallback() {
+    document.removeEventListener('copy', this.tell, true)
+    super.disconnectedCallback()
+  }
+  /** What someone copies is what they see, not what an answer once was. */
+  private readonly tell = () => {
+    const log = this.renderRoot.querySelector('command-log')?.shadowRoot
+    for (const answer of log?.querySelectorAll<LispAnswer>('lisp-answer') ?? []) answer.say(this.settings)
+  }
+
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    const { settings: base, live: settings = base, pins, sceneName, running, readTime, meters, sampleRate } = this
+    this.feed.publish({ base, settings, pins, sceneName, running, readTime, meters, sampleRate })
+    return [...changed.keys()].some((key) => !(key in followed))
+  }
   protected override willUpdate() {
     this.catchUp()
   }
@@ -139,13 +181,13 @@ class LispListener extends LitElement {
     const { sources, owned } = running
     const answer = running.run(input, this.settings, this.app)
     entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
+    this.answers = entries
     const now = running.owned
     store(sources, running.sources, (name) => owned.get(name) !== now.get(name))
-    this.requestUpdate()
     this.carryOut(answer)
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
-    this.sight.show()
+    this.sight.follow()
   }
   private carryOut({ visit, patch, glides, windows, travel, bye }: Answer) {
     if (visit !== undefined) {
@@ -166,16 +208,30 @@ class LispListener extends LitElement {
   private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
-    const pressed = event.composedPath().some((node) => node instanceof HTMLButtonElement)
+    const pressed = event.composedPath().some((node) => node instanceof HTMLElement && node.matches('button, input, select, label'))
     // A selection inside a shadow root counts as collapsed, but has its text.
     if (!pressed && !document.getSelection()?.toString()) this.prompt?.focus({ preventScroll: true })
   }
 
+  /** After turning a control one can simply type on. Its arrows and a space that
+   * presses it stay its own, and so does a field for text. */
+  private readonly typeOn = (event: KeyboardEvent) => {
+    const { key, ctrlKey, metaKey, altKey } = event, [on] = event.composedPath()
+    const own = on instanceof HTMLInputElement ? on.type !== 'range' : !(on instanceof HTMLButtonElement)
+    if (own || key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey || event.isComposing) return
+    // Nor is it a shortcut of the page.
+    event.stopPropagation()
+    this.prompt?.focus({ preventScroll: true })
+    this.sight.show()
+  }
+  private readonly draw = (lines: readonly Line[], last: boolean) =>
+    html`<lisp-answer .lines=${lines} .feed=${this.feed} .fresh=${last}></lisp-answer>`
+
   protected override render() {
-    return html`<div class="screen" @click=${this.aim}>
+    return html`<div class="screen" @click=${this.aim} @keydown=${this.typeOn}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${Object.keys(controls).length.toLocaleString('en')} settings.<br>Type (help) for help, (bye) to quit.</p>
-      <command-log .entries=${this.preview ? [] : entries} .prompt=${prompt} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
+      <command-log .entries=${this.preview ? [] : this.answers} .prompt=${prompt} .draw=${this.draw} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
       <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .closers=${closers} .pair=${pairAt} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}

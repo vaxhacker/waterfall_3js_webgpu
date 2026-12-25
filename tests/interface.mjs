@@ -462,13 +462,14 @@ const sky = bench(async (page, browser) => {
   await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
 })
 
-const moon = bench(async (page) => {
+const moon = bench(async (page, browser) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   const lisp = await import('./lisp-device.mjs')
   await lisp.checkLisp(page)
   await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)
   await lisp.checkLispWindow(page)
+  await (await import('./lisp-answers-device.mjs')).checkLispAnswers(browser)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
   await events.checkEventWindow(page)

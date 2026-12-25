@@ -12,21 +12,24 @@ import type { Line } from './command-log'
 import { completion, nothingNext, type Candidate, type Completion } from './completion'
 import type { Field } from './fields'
 import { depthFor } from './input-routing'
-import { accepts, allFields, fieldNamed, isNumber, lispName, valueWords } from './lisp-names'
+import { accepts, allFields, asValue, fieldNamed, isNumber, lispName, valueWords } from './lisp-names'
+import type { Shown } from './lisp-shown'
 
 /** What a thing calls one of its settings in an answer, such as "drone :mute t". */
 export interface Alias {
   readonly name: string
   words(value: unknown): string
 }
-/** The running line, as a thing sees it. It collects what to do. Nothing has
- * happened yet, and nothing will if the line fails. */
-export interface Bench {
-  readonly spend: Spend
+interface Reads {
   /** The scene as the line has made it so far. */
   scene(): Settings
   /** What a setting is, or is on its way to. */
   read(key: Field): Value
+}
+/** The running line, as a thing sees it. It collects what to do. Nothing has
+ * happened yet, and nothing will if the line fails. */
+export interface Bench extends Reads {
+  readonly spend: Spend
   /** Without another name, the answer uses the setting's own. */
   write(key: Field, value: Value, seconds: number, alias?: Alias): void
   /** Changes what has no setting of its own, such as connections. */
@@ -39,7 +42,7 @@ export interface Bench {
 }
 /** What one keyword of a thing reads and changes. */
 interface Part {
-  read(bench: Bench): Value
+  read(from: Reads): Value
   write(bench: Bench, value: Value, seconds: number): void
   /** Whether :over can move it. */
   readonly glides: boolean
@@ -57,6 +60,8 @@ interface One {
   /** What else it is called in the app. */
   readonly also: string
   readonly parts: ReadonlyMap<string, Part>
+  /** The app has a control for all of it. */
+  readonly shown?: Shown
   about(scene: Settings): string
 }
 interface Thing {
@@ -292,12 +297,13 @@ function disconnect([who = null, what, ...more]: readonly Value[], bench: Bench)
   return null
 }
 
-const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'attack', 'decay', 'sustain', 'hold', 'release', 'loop'] as const
+export const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'attack', 'decay', 'sustain', 'hold', 'release', 'loop'] as const
 function lfo(id: Channel): One {
   const from = lfoSource(id)
   return {
     name: from.name,
     also: '',
+    shown: { kind: 'lfo', id },
     parts: new Map([...lfoParts.map((part) => [`:${part}`, setting(`${part}${id}`)] as const), [':moves', connections(from)]]),
     about: (scene) => [
       scene[`shape${id}`], scene[`sync${id}`] ? `a cycle in ${scene[`division${id}`]} beats` : valueWords(`rate${id}`, scene[`rate${id}`]),
@@ -324,6 +330,7 @@ function channel(id: TrackId, name: string, title: string, sources: readonly Par
   return {
     name,
     also: title,
+    shown: { kind: 'channel', id },
     parts,
     about: (scene) => [title, fader?.now(scene), ...lit(scene, ':mute') ? ['muted'] : [], ...lit(scene, ':solo') ? ['solo'] : [],
       ...!sources.length || sources.some((key) => scene[key] > 0) ? [] : ['source off']].join(', '),
@@ -383,11 +390,44 @@ export function useThing(kind: string, args: readonly Value[], bench: Bench): Va
   const given = first !== undefined && isList(first) ? [...first, ...more] : rest
   if (given.length > 1) return change(thing, one, given, bench)
   if (rest.length) return partOf(thing, one, given[0]).read(bench)
-  const all = [...one.parts].flatMap(([word, part]): Value[] => [new Name(word), part.read(bench)])
-  const typed = all.map((value) => isList(value) && value.length ? `'${show(value)}` : show(value))
-  bench.list([{ text: show(all), fill: `(${kind} '${one.name} ${typed.join(' ')})` }])
+  const all = everything(one, bench)
+  bench.list([{ text: show(all), fill: callWith(kind, one, all), ...one.shown && { shown: one.shown } }])
   return all
 }
+/** All parts with their values, as one list. */
+const everything = ({ parts }: One, from: Reads) => [...parts].flatMap(([word, part]): Value[] => [new Name(word), part.read(from)])
+/** The call that sets these parts. */
+const callWith = (kind: string, { name }: One, values: readonly Value[]) =>
+  `(${kind} '${name} ${values.map((value) => isList(value) && value.length ? `'${show(value)}` : show(value)).join(' ')})`
+
+/** What an answer shows, in the words of the prompt. */
+export interface Wording {
+  /** Such as "lfo a". */
+  readonly name: string
+  /** The call that makes it as it is now, with all its parts or with one. */
+  call(scene: Settings, word?: string): string
+}
+/** What a part reads. It says itself which of its numbers are on and off. */
+export const valueInPart = (key: Field, value: unknown) => typeof value === 'number' ? value : asValue(key, value)
+const tag = (shown: Shown) => 'id' in shown ? `${shown.kind} ${shown.id}` : ''
+const wordings = once(() => new Map(Object.entries(things).flatMap(([kind, thing]) => thing.all().flatMap((one) => {
+  if (!one.shown) return []
+  const call = (scene: Settings, word?: string) => {
+    const from: Reads = { scene: () => scene, read: (key) => valueInPart(key, scene[key]) }
+    const part = word && one.parts.get(word)
+    return callWith(kind, one, part ? [new Name(word), part.read(from)] : everything(one, from))
+  }
+  return [[tag(one.shown), { name: `${kind} ${one.name}`, call }] as const]
+}))))
+export const wordingOf = (shown: Shown): Wording | undefined => wordings().get(tag(shown))
+/** The one of a kind, such as lfo and a. Both come from a list someone wrote. */
+export function shownThing(kind: string, name: string): Shown | undefined {
+  const thing = thingNamed(kind)
+  return thing && named(thing, name)?.shown
+}
+/** The settings an LFO moves, in a few words. */
+export const movedByLfo = (id: Channel, scene: Settings) => moves(1 << channels.indexOf(id), scene, 4)
+
 function change(thing: Thing, one: One, given: readonly Value[], bench: Bench): Value {
   const wanted: { word: string; part: Part; value: Value }[] = []
   let seconds = 0

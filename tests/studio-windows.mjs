@@ -11,6 +11,7 @@ import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkSteadyBar } from './steady-bar.mjs'
 import { checkHistory } from './history-window.mjs'
 import { checkLispScene } from './lisp-device.mjs'
+import { checkLispAnswersScene } from './lisp-answers-device.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -51,6 +52,7 @@ export async function checkStudioWindows(page) {
   await checkAchievementsWindow(page)
   await checkHistory(page)
   await checkLispScene(page)
+  await checkLispAnswersScene(page)
   // A tour in the History check set the water going. Color compares still frames.
   await app.evaluate(({ lab }) => { lab.sim.paused = true; lab.invalidate() })
   await checkColorWindow(page)
