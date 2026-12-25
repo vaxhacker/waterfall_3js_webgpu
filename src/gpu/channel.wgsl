@@ -120,7 +120,8 @@ fn runBack(t:f32)->f32 {let u=sat(-t/.34);return -g.channel.x*u*mix(.3,1.,u);}
 // Lay the bed of the run into the stones of the rim and stand their crowns
 // beside the water.
 fn rimStone(p:vec3f)->vec3f {
-  let cap=smoothstep(5.72,6.3,p.y);
+  // Without water there is no notch.
+  let cap=smoothstep(5.72,6.3,p.y)*smoothstep(0.,.1,g.fluid.x);
   if(cap<=0.||g.channel.x>=0.){return p;}
   let d=max(0.,BRINK.z-p.z);
   let out=max(0.,p.z-BRINK.z);
