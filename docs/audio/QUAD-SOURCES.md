@@ -2,7 +2,35 @@
 
 Try the onset of a storm, then turn toward the same rain as it shifts in front of you. For a stranger take on water, compare real drops to bubbles patched on a modular synth.
 
-These are links to originals the recordists mark [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Sign in to Freesound for the original files. The web previews lose the rear pair. Keep the source page with each take so you can check the microphone order later.
+The linked recordings carry [CC0](https://creativecommons.org/publicdomain/zero/1.0/). BigSoundBank offers a speaker check without an account. Sign in to Freesound for the other originals. The web previews lose the rear pair. Keep the source page with each take so you can check the microphone order later.
+
+## Check the four speakers first
+
+Download the WAV of [Test 4.0 by Joseph Sardin](https://bigsoundbank.com/test-4-0-quadriphony-s3120.html). Save it as `3120.wav`. Listen quietly. The French voice names front left, front right, rear left and rear right, then all four. In the 879,973-frame original tested here those calls occupy **file channels 1, 3, 2, 4**. The WAV has no speaker mask.
+
+For that file, swap the middle channels and label the result. This only changes the order. A newer version may already be in speaker order.
+
+```sh
+ffmpeg -n -guess_layout_max 0 -i 3120.wav -af 'pan=quad|FL=c0|FR=c2|BL=c1|BR=c3' -c:a pcm_s24le speaker-check.wav
+```
+
+The four calls should now come from front left at 0 s, front right at 4 s, rear left at 8 s and rear right at 12 s. At 16 s they play together. The tested original has SHA-256 `e1f2bb84d1ae2deaad943f34d8a84dee486c02ca7e03cd050f754a814f2555f0`.
+
+## Make three sounds offline
+
+The [optional generator](../../build/quad-sounds.mjs) synthesizes the following effects from scratch. It uses Node alone. From the checkout, choose a fresh output folder outside the repository.
+
+```sh
+node build/quad-sounds.mjs ../waterfall-quad
+```
+
+| File | Listen for |
+| --- | --- |
+| `glass-rain.wav` | The larger drops circle the room twice. A fine spray follows on the other side. |
+| `deep-vent.wav` | Air bursts swell into a low metallic rumble. Use speakers or headphones with good bass. |
+| `relay-frost.wav` | A loose contact bounces faster as it comes to rest. A coil answers across the room. |
+
+Each file is a 24-second loop at 48 kHz, 24-bit PCM, with the four speaker positions written into the WAV header. The sounds and echoes wrap across the loop boundary. The command leaves existing files alone. These generated sounds are separate from the CC0 recordings below.
 
 ## Four speakers in one WAV
 
