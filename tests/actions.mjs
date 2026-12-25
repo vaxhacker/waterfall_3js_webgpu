@@ -77,9 +77,13 @@ export async function checkActions(page) {
   await button('Skip').click({ delay: 530 })
   const editor = app.locator('studio-window#skip')
   await editor.waitFor()
-  await page.mouse.move(605, 566)
+  // Start on the water to the right of the open Skip editor.
+  const edge = await editor.boundingBox()
+  const x = edge.x + edge.width + 120
+  assert.ok(await app.evaluate((el, x) => el.shadowRoot.elementFromPoint(x, 566) === el.lab.canvas, x))
+  await page.mouse.move(x, 566)
   await page.mouse.down()
-  await page.mouse.move(680, 500, { steps: 3 })
+  await page.mouse.move(x + 75, 500, { steps: 3 })
   await page.mouse.up()
   const stones = await app.evaluate(({ lab }) => lab.sim.bodies.filter((b) => b.stone).length)
   assert.equal(stones, beforeSkip.count + 1)
@@ -100,6 +104,7 @@ export async function checkActions(page) {
   assert.ok(await index() > start + 1)
   await press('ArrowRight')
   assert.equal(await index(), start)
+  if (!(await explorerRows(app).el.isVisible())) await button('Explorer').click()
   const query = page.getByLabel('Search settings')
   await query.fill('water')
   await query.press('ArrowLeft')
@@ -118,7 +123,7 @@ export async function checkActions(page) {
   assert.equal((await player()).index, 1)
   await press('ArrowLeft')
   assert.equal((await player()).index, 0)
-  const slider = explorer.el.getByRole('slider', { name: 'Impact impulse', exact: true })
+  const slider = explorer.el.getByRole('region', { name: 'Hydrodynamics', exact: true }).getByRole('slider', { name: 'Impact impulse', exact: true })
   // Native inputs retain the keys. A real edit also dismisses playback.
   const previous = await slider.inputValue()
   await slider.press('ArrowRight')
@@ -127,7 +132,9 @@ export async function checkActions(page) {
   await button('Orbit').click()
   await press('f')
   await page.getByRole('option', { name: 'After dark', exact: true }).click()
-  await button('Close tours').click()
+  // Selecting a different tour previews it without starting playback.
+  assert.notEqual((await player()).name, 'After dark')
+  await button('Play tour').click()
   await page.locator('canvas[aria-label^="Interactive waterfall"]').focus()
   await pause()
   assert.equal((await player()).name, 'After dark')

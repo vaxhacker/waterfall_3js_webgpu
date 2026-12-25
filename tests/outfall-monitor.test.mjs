@@ -1,7 +1,8 @@
 // The example outfall of TOXIC: when it draws, what it hands to the shader, and that the shader is the scene's own.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { after, before, test } from 'node:test'
+import { test } from 'node:test'
+import { monitorGlobals } from './monitor-globals.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -11,19 +12,9 @@ const { outputFiles } = await build({
 })
 const { OutfallMonitor, outfallShader, shaderFunction } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
-const kept = Object.fromEntries(['navigator', 'GPUBufferUsage', 'GPUTextureUsage'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
-const put = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
-before(() => {
-  put('navigator', { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } })
-  put('GPUBufferUsage', { UNIFORM: 64, COPY_DST: 8 })
-  put('GPUTextureUsage', { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 })
-})
-after(() => {
-  for (const [name, was] of Object.entries(kept)) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name]
-})
-
 const waste = { sewage: 1, toxic: .5, scum: .67, clump: 1, sludge: .81, glow: 1.08, flecks: .68, pulse: .25, travel: 2 }
 function stage(t) {
+  monitorGlobals(t)
   const clock = { now: 1000 }, calls = { draws: 0, textures: 0, failed: 0, params: [] }, liquid = { ...waste }, drift = { x: 0, z: 0 }, box = { across: 300, down: 200 }
   t.mock.method(performance, 'now', () => clock.now)
   t.mock.method(console, 'warn', () => {})

@@ -74,19 +74,9 @@ export async function smokeTest(url) {
       assert.deepEqual(errors, [])
       return
     }
-    if (process.argv.includes('--limits') && url.startsWith('file:')) {
-      // Storage for file URLs can disappear on a fresh navigation. Exercise
-      // saved caps on a stable HTTPS origin, serving the identical build.
-      const { fileURLToPath } = await import('node:url')
-      const path = fileURLToPath(url)
-      const origin = 'https://waterfall.test/'
-      await page.route(origin + '**', (route) => {
-        const {pathname}=new URL(route.request().url())
-        if(pathname==='/version.json')return route.fulfill({path:'dist/version.json'})
-        if(pathname!=='/' && pathname!=='/index.html')return route.fulfill({status:204})
-        return route.fulfill({path, contentType: 'text/html'})
-      })
-      url = origin
+    const limits = process.argv.includes('--limits')
+    if (limits && url.startsWith('file:')) {
+      url = await (await import('./device-limits.mjs')).serveOffline(page, url)
     }
     if (process.argv.includes('--history')) {
       const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } })
@@ -111,7 +101,6 @@ export async function smokeTest(url) {
     const crossfader = process.argv.includes('--crossfader')
     const skins = process.argv.includes('--skins')
     const links = process.argv.includes('--links')
-    const limits = process.argv.includes('--limits')
     const windows = process.argv.includes('--windows')
     const probe = process.argv.includes('--probe')
     const photo = process.argv.includes('--photo')
@@ -246,6 +235,7 @@ export async function smokeTest(url) {
       return
     }
     if (skins) {
+      await showExplorer()
       await (await import('./desktops.mjs')).verifyDesktops(page)
       assert.deepEqual(errors, [])
       return
@@ -256,11 +246,14 @@ export async function smokeTest(url) {
       return
     }
     if (crossfader) {
-      await (await import('./crossfader.mjs')).crossfaderTest(page)
+      await (await import('./crossfader.mjs')).crossfaderTest(page, showExplorer)
       assert.deepEqual(errors, [])
       return
     }
     if (desktop) {
+      const current = page.locator('.scene')
+      const original = await current.innerText()
+      assert.ok(original.trim())
       const library = page.locator('preset-browser')
       await page.locator('.scene').click()
       const search = library.getByLabel('Search presets')
@@ -282,12 +275,12 @@ export async function smokeTest(url) {
       await button('Close scene library').click()
       await button('Choose a tour').click()
       await button('Close tours').click()
-      await page.locator('.scene span').filter({ hasText: 'Grand Canyon' }).waitFor()
+      assert.equal(await current.innerText(), original, 'Browsing tours must keep the current scene')
       await page.keyboard.press('f')
       await button('Close tours').waitFor()
       await page.keyboard.press('Escape')
       await button('Close tours').waitFor({ state: 'detached' })
-      await page.locator('.scene span').filter({ hasText: 'Grand Canyon' }).waitFor()
+      assert.equal(await current.innerText(), original, 'Browsing tours must keep the current scene')
       console.log('Keyboard tour browsing preserves the current scene')
       await button('Choose a tour').click()
       await page.getByRole('option', { name: 'Midnight desktop', exact: true }).click()
@@ -520,16 +513,21 @@ export async function smokeTest(url) {
       await page.locator('.scene').press('Enter')
       await page.getByLabel('Search presets').press('Enter')
       await page.locator('preset-browser').waitFor({ state: 'detached' })
-      await (await showExplorer()).open('Render › Light & time')
-      await button('Afterglow').click()
+      const applyOptics = async (name) => {
+        await (await showExplorer()).open('Render › Light & time')
+        const effect = page.locator('optical-controls')
+        await effect.getByLabel('light and time effects preset', { exact: true }).selectOption(name)
+        await effect.getByRole('button', { name: 'Apply light and time effects preset', exact: true }).click()
+        await button('Close Explorer').click()
+      }
+      await applyOptics('Afterglow')
       await button('Probe').click()
       await sample()
       await button('Advance one step (.)').click()
       await sample()
       await page.screenshot({ path: '.cache/time-lens.png' })
-      await button('Off').click()
       await button('Probe').click()
-      await button('Light & time').click()
+      await applyOptics('Off')
       await apps.choose('textures')
       await page.getByRole('combobox', { name: 'Texture mode' }).click()
       await page.getByRole('option', { name: 'Comic ink', exact: true }).click()
@@ -670,6 +668,7 @@ export async function smokeTest(url) {
         await button('Apply').click()
         await page.evaluate((url) => (location.hash = new URL(url).hash), link)
         await page.getByText('Shared scene loaded').waitFor()
+        await button('Keep the opened scene').click()
         await button('View / copy scene JSON (J)').click()
         assert.equal(JSON.parse(await studio.locator('textarea').inputValue()).settings.ball, 'Door')
         await button('Apply').click()

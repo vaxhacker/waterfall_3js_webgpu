@@ -1,7 +1,8 @@
 // The example basin of Mr. MUDD: when it draws, and what it asks of the card.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { after, before, test } from 'node:test'
+import { test } from 'node:test'
+import { monitorGlobals } from './monitor-globals.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -17,19 +18,8 @@ const { outputFiles } = await build({
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const shader = await readFile('src/gpu/mud.wgsl', 'utf8')
 
-const usages = ['GPUBufferUsage', 'GPUTextureUsage']
-const kept = Object.fromEntries(['navigator', ...usages].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
-const put = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
-before(() => {
-  put('navigator', { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } })
-  put('GPUBufferUsage', { UNIFORM: 64, COPY_DST: 8 })
-  put('GPUTextureUsage', { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 })
-})
-after(() => {
-  for (const [name, was] of Object.entries(kept)) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name]
-})
-
 function stage(t, patch) {
+  monitorGlobals(t)
   let now = 1000
   t.mock.method(performance, 'now', () => now)
   t.mock.method(console, 'warn', () => {})

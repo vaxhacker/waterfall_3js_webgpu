@@ -787,7 +787,8 @@ small {
    and the views stay in reach. */
 :host(#explorer) {
   --window-width: 368px;
-  top: 93px;
+  --explorer-top: 93px;
+  top: var(--explorer-top);
   left: var(--edge, 26px);
 }
 :host(#explorer) section:has(#content:not([hidden])) {
@@ -812,11 +813,11 @@ small {
   :host(#explorer) { --window-width: 940px; }
 }
 @media (width <= 810px), (height <= 550px) {
-  :host(#explorer) { top: 58px; left: 8px; }
+  :host(#explorer) { --explorer-top: 58px; left: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }
 }
 @media (height < 380px) {
-  :host(#explorer) { top: 8px; }
+  :host(#explorer) { --explorer-top: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 16px); }
 }
 

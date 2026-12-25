@@ -23,19 +23,18 @@ async function checkLoopPicker(page, pattern) {
   assert.deepEqual(errors, [], `loop menu at ${page.viewportSize().width}px`)
 }
 
-export async function crossfaderTest(page) {
+export async function crossfaderTest(page, showExplorer) {
   const app = page.locator('cascade-lab')
   const button = (name) => page.getByRole('button', { name, exact: true })
   const fader = page.locator('scene-crossfader')
   const slider = fader.getByRole('slider', { name: 'Scene crossfader' })
   const library = page.locator('preset-browser')
   const search = library.getByRole('searchbox', { name: 'Search presets' })
-  const explorer=page.locator('settings-explorer')
-  const editFlow=async key=>{
-    const settings=explorer.getByLabel('Search settings',{exact:true})
-    await settings.fill('Flow rate')
-    await explorer.getByRole('slider',{name:'Flow rate',exact:true}).press(key)
-    await settings.fill('')
+  const editFlow = async (key) => {
+    const { el, search } = await showExplorer()
+    await search.fill('Flow rate')
+    await el.locator('.settings setting-list').getByRole('slider', { name: 'Flow rate', exact: true }).press(key)
+    await search.fill('')
   }
   const state = () =>
     app.evaluate(({ lab }) => ({
@@ -89,6 +88,11 @@ export async function crossfaderTest(page) {
   await slider.press('Shift+ArrowRight')
   assert.equal(await slider.inputValue(), '11')
   await slider.press('Home')
+  const dock = page.locator('studio-window#explorer')
+  const editor = await dock.boundingBox()
+  const strip = await fader.boundingBox()
+  assert.ok(editor && strip && editor.y + editor.height <= strip.y, 'Explorer must leave the fader available')
+  await page.screenshot({ path: '.cache/crossfader-explorer.png' })
   const rail = await slider.boundingBox()
   await page.mouse.move(rail.x + 10, rail.y + rail.height / 2)
   await page.mouse.down()
@@ -117,6 +121,10 @@ export async function crossfaderTest(page) {
   assert.equal(await slider.inputValue(), '72')
   assert.equal((await state()).flow, before.flow)
   assert.equal((await state()).a, edited)
+  await button('Settings').click()
+  await page.keyboard.press('Escape')
+  assert.equal(await fader.locator('aside').count(), 0)
+  assert.ok(await dock.isVisible(), 'Escape at the Settings button must keep Explorer open')
   await button('Settings').click()
   const glide = fader.getByRole('slider', { name: 'Fader glide' })
   assert.equal(await glide.inputValue(), '110')
@@ -194,7 +202,8 @@ export async function crossfaderTest(page) {
   await fader.getByLabel('Warp', { exact: true }).press('End')
   const pattern=fader.getByRole('combobox',{name:'Loop pattern'})
   await page.keyboard.press('Escape')
-  assert.equal(await fader.locator('aside').count(),0)
+  assert.equal(await fader.locator('aside').count(), 0)
+  assert.ok(await dock.isVisible(), 'Closing mix settings must leave Explorer open')
   const pass = fader.getByRole('slider', {name: 'Time per pass'})
   assert.equal(await pass.count(), 1)
   assert.ok(await pass.isEnabled())
@@ -312,6 +321,7 @@ export async function crossfaderTest(page) {
   await slider.waitFor()
   await page.evaluate((value) => (location.hash = new URL(value).hash), url)
   await page.getByText('Shared scene loaded').waitFor()
+  await button('Keep the opened scene').click()
   await frame()
   assert.equal(await slider.inputValue(), '36')
   assert.equal((await state()).blending, true)

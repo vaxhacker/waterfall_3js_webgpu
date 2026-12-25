@@ -140,8 +140,20 @@ export async function checkBashBrowser(page) {
 
   // A second open device shares the rendered frame. It must not replace
   // the console's observer or leave it frozen when the new window closes.
+  // A fully covered monitor rests. Expose both previews before checking
+  // that they receive the same frame, using their window handles.
+  const move = async (panel, x) => {
+    const handle = await panel.getByRole('group', { name: /^Move / }).first().boundingBox()
+    await page.mouse.move(handle.x + 90, handle.y + 11)
+    await page.mouse.down()
+    await page.mouse.move(x, handle.y + 11, { steps: 5 })
+    await page.mouse.up()
+  }
+  await move(shell, 10)
   await menu.choose('saver')
   const saver = app.locator('studio-window#saver')
+  await move(saver, page.viewportSize().width - 10)
+  assert.ok((await screen.boundingBox()).x < (await saver.boundingBox()).x)
   const toggle = saver.getByRole('switch', { name: 'Screensaver power' })
   await page.waitForFunction(() => {
     const monitors = document.querySelector('cascade-lab').lab.videoMonitors

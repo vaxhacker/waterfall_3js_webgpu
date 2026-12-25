@@ -129,11 +129,12 @@ export async function checkStudioWindows(page) {
   const master = consoleRow.locator('mix-strip[track=Master]')
   // The mixer opens on the sources this scene uses. These steps need them all.
   const everySource = () => desk.getByRole('combobox', { name: 'Mixer sources' }).selectOption('All')
-  assert.ok(await sources.count() < 28)
+  assert.ok(await sources.count() < 30)
   await everySource()
-  assert.equal(await sources.count(), 28)
+  assert.equal(await sources.count(), 30)
+  for (const track of ['Duplowelt', 'Wf33']) assert.equal(await bank.locator(`mix-strip[track=${track}]`).count(), 1)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 28)
+  assert.equal(await sources.getByRole('slider').count(), 30)
   assert.equal(await returns.getByRole('slider').count(), 2)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
@@ -296,7 +297,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 28 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    'Floating mixer, 30 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
   await page.locator('studio-window#orbita').getByRole('button', { name: /^Close / }).first().click()
   await button('Close Explorer').click()

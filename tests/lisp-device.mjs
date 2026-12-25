@@ -304,7 +304,12 @@ export async function checkLispScene(page) {
   const sky = before.sky === 'Nebula' ? 'Sunset' : 'Nebula', flow = before.flow === 18 ? 10 : 18
   await say(`(sky "${sky}") (flow ${flow} :over 0.2)`)
   await page.waitForFunction(() => !document.querySelector('cascade-lab').glides.lasting)
-  assert.deepEqual(await state(), { sky, flow, at: before.at + 1 })
+  // New IDs keep increasing across undone branches. The new step must
+  // descend directly from the step where the command was entered.
+  const { at } = await state()
+  assert.notEqual(at, before.at)
+  assert.equal(await app.evaluate((el, at) => el.edits.history.step(at).parent, at), before.at)
+  assert.deepEqual(await state(), { sky, flow, at })
   await say('(undo)')
   assert.deepEqual(await state(), before)
   const scenes = await app.evaluate((el, start) => [2, 3, start].map((index) => { el.load(index); return el.agentHost.scene }), start)

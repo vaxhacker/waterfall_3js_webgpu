@@ -9,6 +9,7 @@
 - Open Hydrodynamics for a whirlpool or TENSION for tiny waves and wet banks. Water that boils away no longer fills the basin. FATHOMZ, OPEN WIDE, Mr. MUDD and TOXIC add new ways to change a scene.
 - Try new framing and lighting in thirteen scenes, including Maple After Rain and Havasu Falls. In Spheres, choose Auto place or a landmark, then change the motion or drips without changing the finish.
 - Deer in HUSH turn, graze and plant their feet more naturally. The HUSH and TINSEL maps keep a drag inside the scene and help find room between neighbors.
+- The docked Explorer leaves room for the A/B crossfader, even on a phone. Open Mix settings above Explorer and press Escape to return to the mix.
 - Mix two views in TOASTER or choose a transition for each stop in Tour Editor. ON AIR has separate speaker and stream levels and can recover from a graphics interruption.
 - Play Duplowelt and WATERFALL-33 in their own windows. Load your own WAVs there or in WF-2080. Take the five-scene Synesthesia tour to hear how Sens0R uses the picture to move a control.
 - WaterfallLISP functions can return a mixer strip or a set of controls. Editing a function keeps its channel selection. Undo now treats a command that combines an immediate change with a gradual one as a single edit.

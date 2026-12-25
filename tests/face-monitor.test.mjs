@@ -1,7 +1,8 @@
 // The face in the OPEN WIDE window: when it draws, what it makes anew, and that its numbers land where the shader reads them.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { after, before, test } from 'node:test'
+import { test } from 'node:test'
+import { monitorGlobals } from './monitor-globals.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -10,19 +11,6 @@ const { outputFiles } = await build({
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-
-const names = ['navigator', 'GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage']
-const kept = Object.fromEntries(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
-const put = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
-before(() => {
-  put('navigator', { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } })
-  put('GPUBufferUsage', { UNIFORM: 64, COPY_DST: 8, VERTEX: 32 })
-  put('GPUTextureUsage', { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 })
-  put('GPUShaderStage', { VERTEX: 1, FRAGMENT: 2 })
-})
-after(() => {
-  for (const [name, was] of Object.entries(kept)) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name]
-})
 
 test('the shader reads the numbers where the monitor puts them', async () => {
   const code = await readFile('src/gpu/face.wgsl', 'utf8'), start = code.indexOf('struct Face {')
@@ -37,6 +25,7 @@ test('the shader reads the numbers where the monitor puts them', async () => {
 })
 
 function stage(t, face = 'lamp') {
+  monitorGlobals(t)
   let now = 1000, settings = { ...m.defaults, maskScale: 1.5 }, look = { turn: .3, top: 5 }, size = { across: 300, down: 320 }
   t.mock.method(performance, 'now', () => now)
   t.mock.method(console, 'warn', () => {})
