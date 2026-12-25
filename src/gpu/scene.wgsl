@@ -1638,6 +1638,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   let uv=p.xz+p.y*vec2f(.41,.77);
   var wet=gradeRain(p.y);
   var albedo=pow(tex.rgb,vec3f(2.2))*v.data.z;
+  var relief=1.;
   let fine=fbm(uv*13.);
   let broad=fbm(uv*1.7+vec2f(v.data.w));
   var rough=mix(.76,.23,wet);
@@ -1682,7 +1683,12 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     albedo=mix(albedo*vec3f(.61,.73,.78),moss,carpet*.84);
     n=normalize(n+(.25*carpet*(g.carpet.w-.65))*bump);
     if(g.style.w>=7.&&g.style.w<=9.){albedo=vec3f(dot(albedo,vec3f(.6,.7,.35))+.05);}
-    if(g.scene.x>0.){albedo=mix(albedo,bedColor(),.78);}
+    // Another bed colors the scan and keeps its cracks and pale faces.
+    if(g.scene.x>0.){
+      relief=clamp(1.1*pow(13.*dot(pow(tex.rgb,vec3f(2.2)),vec3f(.3,.59,.11)),.6),.4,1.7)*
+        max(.3,.94+1.1*(broad-.5)+.7*(fine-.5));
+      albedo=mix(albedo,bedColor()*relief,.78);
+    }
     if(g.scene.x==3.||g.scene.x==4.){rough=.145;}
     albedo*=1.-wet*.36;
     if(g.style.x==4.||g.style.x==FANTASY){
@@ -1732,9 +1738,9 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
   }else if(!plant&&g.scene.x>=6.){
     let finish=stoneFinish(p,albedo,view,n,footprint);
-    albedo=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
+    albedo=finish.rgb*relief;rough=clamp(finish.a+g.finish.w,.06,1.);
   }
-  if(!plant&&g.style.w==13.){albedo=canyonStrata(p,albedo);}
+  if(!plant&&g.style.w==13.){albedo=canyonStrata(p,albedo)*mix(1.,relief,.6);}
   var film=0.;
   var flooded=vec3f(0.);
   if(!plant){
