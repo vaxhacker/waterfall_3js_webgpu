@@ -42,6 +42,8 @@ export class PulseStrip extends LitElement {
     this.depth = 0
     this.rate = this.light = 1
   }
+  /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */
+  drop() { this.pull.drop() }
   private set(x: number, y: number) {
     const wastePulse = snap(y, 0, 1, controls.wastePulse[3]), wasteRate = snap(slowest + Math.min(1, Math.max(0, x)) * (fastest - slowest), slowest, fastest, rateStep)
     const patch = { ...(wastePulse !== this.depth && { wastePulse }), ...(wasteRate !== this.rate && { wasteRate }) }

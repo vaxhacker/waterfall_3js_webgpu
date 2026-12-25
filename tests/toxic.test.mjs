@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { pipes, pour, pours, pulseAt, toxicIdle, toxicKeys, toxicLooks } from './src/ui/toxic-settings'
+      export { pipes, pour, pours, toxicIdle, toxicKeys, toxicLooks } from './src/ui/toxic-settings'
       export { toxicApp } from './src/ui/toxic-app'
       export { shownAt, waterAt, outfallView } from './src/gpu/outfall-view'
       export { effluentRecipes } from './src/sim/effluent'
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const {
-  pipes, pour, pours, pulseAt, toxicIdle, toxicKeys, toxicLooks, toxicApp, shownAt, waterAt, outfallView, effluentRecipes, applyPatch, controls, defaults,
+  pipes, pour, pours, toxicIdle, toxicKeys, toxicLooks, toxicApp, shownAt, waterAt, outfallView, effluentRecipes, applyPatch, controls, defaults,
   otherLocations, settingLocations,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 
@@ -98,12 +98,6 @@ test('the pipes follow the shares of the scene, and pour an example without any'
   const mix = pipes(scene({ liquid: 'Sewage', liquidB: 'Toxic waste', liquidMix: 25 }))
   assert.equal(mix.sewage, 1)
   assert.ok(mix.toxic > 0 && mix.toxic < 1, String(mix.toxic))
-})
-
-test('the pulse runs with the clock of the scene', () => {
-  assert.equal(pulseAt({ wastePulse: 0, wasteRate: 1 }, 3.3), 1)
-  assert.equal(pulseAt({ wastePulse: .8, wasteRate: .5 }, 0), 1)
-  assert.ok(Math.abs(pulseAt({ wastePulse: .8, wasteRate: .5 }, 1) - .2) < 1e-9)
 })
 
 test('a place on the water and its place in the picture are one', () => {

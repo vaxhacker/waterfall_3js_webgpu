@@ -98,7 +98,8 @@ program-bar {
 }
 .feed[data-on] button { cursor: default; }
 .feed[data-on][data-waste=Sewage] button { color: #fff; background: #7d5310; }
-.feed:not([data-on]) button:is(:hover, :focus-visible) { background: #fff; box-shadow: 0 0 0 2.5px var(--ink); }
+.feed:not([data-on]) button:is(:hover, :focus-visible) { background: #fff; }
+.feed:not([data-on]) button:hover { box-shadow: 0 0 0 2.5px var(--ink); }
 outfall-glass { grid-area: glass; border-radius: 7px; box-shadow: 0 0 0 1.5px var(--ink); background: #10140f; }
 .side, .foot { position: relative; color: var(--soft); font: 600 11px/1 var(--desk-font); font-variant-numeric: tabular-nums; }
 .side { grid-area: side; }

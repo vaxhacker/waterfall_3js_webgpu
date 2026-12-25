@@ -1,6 +1,6 @@
 import { logger } from '../sim/event-log'
 import common from './common.wgsl'
-import { type OutfallView, outfallView, pipe } from './outfall-view'
+import { type OutfallView, outfallView, pipe, type PulseCount } from './outfall-view'
 import code from './outfall.wgsl'
 
 /** What the liquid of the example is like. The numbers are those of the settings. */
@@ -35,13 +35,19 @@ export interface OutfallShot {
   /** The canvas in device pixels. Nothing is drawn without a size. */
   size(): { across: number, down: number }
   liquid(): OutfallLiquid
+  /** The count that the meters of the window read too. */
+  pulses(): PulseCount
   drift: OutfallDrift
   failed(): void
+  /** Makes the picture. The window brings this code along, so the start of the page never loads it. */
+  open(canvas: HTMLCanvasElement): OutfallMonitor
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
 }
 
 const fastest = 30
+/** Seconds in which the light follows its settings. LFOs run at up to 12 Hz, and nothing may flash. */
+const ease = .4
 const longest = 1280
 const grains = 256
 /** Meters after which the drift starts over, before its fractions get coarse. */
@@ -58,7 +64,7 @@ export function shaderFunction(source: string, name: string) {
   return source.slice(start, end + 3)
 }
 /** The names that `contaminated` reads, and those of the picture. */
-export const outfallShader = `
+export const outfallShader = () => `
 const PI = 3.14159265;
 struct Frame {
   eye: vec4f, sludge: vec4f, fluorescence: vec4f,
@@ -105,6 +111,7 @@ function noise() {
  * every scene, with the scum and the glow of the settings. Nothing here looks
  * at the running scene, which only lends its clock. */
 export class OutfallMonitor {
+  readonly outfall = 'example'
   private readonly numbers = new Float32Array(40)
   private kit: Kit | undefined
   /** The wall as it was painted for this size. */
@@ -112,6 +119,8 @@ export class OutfallMonitor {
   private stopped = false
   private last = -Infinity
   private clump: number | undefined
+  /** Glow, flecks and pulse depth as they are shown. */
+  private light: readonly number[] = []
   /** A resting scene owes this window its final picture. */
   deferred = false
 
@@ -132,10 +141,12 @@ export class OutfallMonitor {
       const { sewage, toxic, scum, clump, sludge, glow, flecks, pulse, rate, travel } = this.shot.liquid()
       // A window that was away goes on where it stopped.
       this.carry(paused ? 0 : Math.min(.1, Math.max(0, (now - this.last) / 1000)) * travel, clump)
-      const { drift } = this.shot
+      const { drift } = this.shot, near = paused ? 1 : 1 - Math.exp(-(now - this.last) / 1000 / ease)
+      this.light = [glow, flecks, pulse].map((value, i) => value + ((this.light[i] ?? value) - value) * (1 - near))
+      const turn = this.shot.pulses().at(time, rate, now)
       const view = this.still && this.canvas.width === width && this.canvas.height === height ? this.still.view : outfallView(width / height)
       this.numbers.set([
-        0, 0, 0, time, scum, clump, travel, sludge, glow, flecks, pulse, rate,
+        0, 0, 0, time, scum, clump, travel, sludge, ...this.light, time > 0 ? turn / time : 0,
         ...view.eye, 0, ...view.right, view.wide, ...view.up, view.high, ...view.ahead, 0,
         pipe.aside, pipe.height, pipe.radius, pipe.reach, sewage, toxic, 0, 0, drift.x, drift.z, 0, 0,
       ])
@@ -172,7 +183,7 @@ export class OutfallMonitor {
     this.close()
     const context = this.canvas.getContext('webgpu')
     if (!context) throw Error('The outfall needs a WebGPU canvas')
-    const format = navigator.gpu.getPreferredCanvasFormat(), module = device.createShaderModule({ label: 'Outfall', code: outfallShader })
+    const format = navigator.gpu.getPreferredCanvasFormat(), module = device.createShaderModule({ label: 'Outfall', code: outfallShader() })
     const make = (entryPoint: string, target: GPUTextureFormat) => device.createRenderPipeline({
       label: `Outfall ${entryPoint}`, layout: 'auto', vertex: { module, entryPoint: 'vertex' }, fragment: { module, entryPoint, targets: [{ format: target }] },
     })
@@ -205,13 +216,15 @@ export class OutfallMonitor {
     return this.still
   }
 
-  close() {
+  /** A window that is only covered or folded keeps its last picture. */
+  close(keep = false) {
     this.still?.texture.destroy()
     this.kit?.frame.destroy()
     this.kit?.grain.destroy()
-    this.kit?.context.unconfigure()
+    if (!keep) this.kit?.context.unconfigure()
     this.kit = this.still = undefined
     this.last = -Infinity
+    this.light = []
     this.deferred = false
   }
 }
