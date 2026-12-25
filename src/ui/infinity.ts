@@ -28,7 +28,8 @@ class InfinityLooper extends InstrumentPanel {
   declare readTick?: () => number | undefined
   private readonly drag = new RotaryDrag()
   private cursor: HTMLElement | undefined
-  private grip = 0
+  /** How far beside the flag's own place a drag took it. */
+  private grip: number | undefined
 
   private readonly meter = new VisibleMeter(this, 33, () => !!this.running && !!this.settings?.audioInfinity,
     () => this.move(), () => this.move(false))
@@ -68,7 +69,7 @@ class InfinityLooper extends InstrumentPanel {
       this.grip = flag && event.clientY <= flag.bottom && event.clientX >= flag.left && event.clientX <= flag.right
         ? x - input.valueAsNumber * bounds.width / 32 : 0
     }
-    const next = x <= 0 ? 0 : x >= bounds.width ? 31 : loopStart((x - this.grip) * 32 / bounds.width)
+    const next = x <= 0 ? 0 : x >= bounds.width ? 31 : loopStart((x - (this.grip ?? 0)) * 32 / bounds.width)
     if (next !== input.valueAsNumber) {
       input.valueAsNumber = next
       input.dispatchEvent(new Event('input'))
@@ -127,8 +128,13 @@ class InfinityLooper extends InstrumentPanel {
           <span class="flag" aria-hidden="true">Start ${ordinal(start)}</span>
           <input type="range" min="0" max="31" step="1" aria-label="Infinity start" data-setting="audioInfinityStart"
             .value=${String(start)} aria-valuetext=${`Slice ${ordinal(start)} of 32`} aria-description=${startHelp} data-tip=${startHelp}
-            @input=${(e: Event) => this.tune({ audioInfinityStart: (e.target as HTMLInputElement).valueAsNumber })}
-            @pointerdown=${this.scrub} @pointermove=${this.scrub}
+            @input=${(e: Event) => {
+              const input = e.target as HTMLInputElement
+              // Chrome also moves a native range to wherever a finger lands.
+              if (e.isTrusted && this.grip !== undefined) input.valueAsNumber = start
+              else this.tune({ audioInfinityStart: input.valueAsNumber })
+            }}
+            @pointerdown=${this.scrub} @pointermove=${this.scrub} @lostpointercapture=${() => { this.grip = undefined }}
             @dblclick=${() => this.tune({ audioInfinityStart: 0 })}>
         </div>
       </div>

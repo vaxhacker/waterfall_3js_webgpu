@@ -180,7 +180,12 @@ export class RainmakerStudio extends InstrumentPanel {
           @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.move}
           @lostpointercapture=${() => { this.grip = undefined }}
           @dblclick=${() => this.tilt(0)} @keydown=${this.keys}
-          @input=${(e: Event) => this.tilt((e.target as HTMLInputElement).valueAsNumber)} />
+          @input=${(e: Event) => {
+            const input = e.target as HTMLInputElement
+            // Chrome also moves a native range to wherever a finger lands.
+            if (this.grip) input.valueAsNumber = angle
+            else this.tilt(input.valueAsNumber)
+          }} />
       </div>
       <div class="rail">
         <div class="tilt">
