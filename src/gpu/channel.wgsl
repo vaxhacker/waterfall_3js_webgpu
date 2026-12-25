@@ -145,14 +145,17 @@ fn rimStone(p:vec3f)->vec3f {
   let hump=BRINK.y+runRise(min(d,2.5));
   let lump=.5+.5*sin(2.37*p.x+.9*p.z)*cos(1.71*p.z-1.13*p.x);
   let crown=hump+(.2+.42*lump)*smoothstep(0.,.85,off)*(1.-.45*smoothstep(.8,2.4,off));
-  let bank=mix(p.y,max(p.y,crown),1.-smoothstep(1.3,3.1,off));
+  // None of them may stand up through a frozen fall.
+  let bank=mix(p.y,max(p.y,crown),(1.-smoothstep(1.3,3.1,off))*(1.-g.ice.x));
   // Behind the hump the bed closes over the end of the water.
   let bed=min(p.y,mix(water.z-.24-.07*lump-1.5*out*out,hump-.1,smoothstep(2.6,3.1,d)));
-  let y=mix(mix(bed,bank,smoothstep(-.12,.22,off)),p.y,smoothstep(3.1,3.7,d));
+  let beside=smoothstep(-.12,.22,off);
+  let y=mix(mix(bed,bank,beside),p.y,smoothstep(3.1,3.7,d));
   // Stones at the edge lean out, and the water comes from between them.
+  // The rock below it draws back, so no shelf shows through a thin stream.
   // Where it hangs frozen they stay behind the ice.
   let lean=.34*smoothstep(.02,.3,off)*(1.-smoothstep(.3,1.,main))*(1.-smoothstep(0.,.8,d))*(1.-g.ice.x);
-  return vec3f(p.x,mix(p.y,y,cap),p.z+cap*lean);
+  return vec3f(p.x,mix(p.y,y,cap),p.z+cap*(lean-(1.-beside)*out));
 }
 // Plants on the rim stand on its stones. Those in the way of the water sink.
 fn rimRoot(root:vec3f)->vec3f {

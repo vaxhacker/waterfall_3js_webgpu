@@ -622,13 +622,14 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let normalRise=g.streamBed.x+(wake-sill)*g.channel.y*.59*current;
   var n=vec3f(slope.x+.39*disturbance.x,1.,slope.y+normalRise+.39*disturbance.y);
   // Tip with the surface, down the run and round the bend.
-  if(run){n+=vec3f(0.,0.,.1+.19*d-1.8*max(0.,d-2.3)+6.*max(0.,-r.feed));}
+  if(run){n+=vec3f(0.,0.,.1+.19*d-1.8*max(0.,d-2.3)+.45*(1.-smoothstep(0.,.5,d))+6.*max(0.,-r.feed));}
   n=normalize(n);
   let v=normalize(scenePoint(g.eye.xyz)-r.world);
   let fres=schlick(.025,sat(dot(v,n)));
-  let gravel=material(r.world.xz*.21+slope*.065,0,2.).rgb;
+  // The run lies on the wet rock of the rim, darker than the gravel of a river.
+  let gravel=material(r.world.xz*.21+slope*.065,0,2.).rgb*select(1.,.6,run);
   // Let light through the same core that reaches the launch row.
-  let depth=max(0.,select(channelDraft(d),.42,run)*(1.-.68*sill)+g.channel.w*smoothstep(0.,1.55,d))*(1.-.61*bank);
+  let depth=max(0.,select(channelDraft(d),.6,run)*(1.-.68*sill)+g.channel.w*smoothstep(0.,1.55,d))*(1.-.61*bank);
   let transmit=exp(-(g.tint.w*2.3+g.streamBed.w*1.82)*depth/max(.34,abs(dot(n,v))))*
     mix(.57,1.,smoothstep(.0,1.31,d));
   let phases=stirred(vec2f(lateral,-d));
@@ -657,11 +658,13 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   // Its water has the light of the air above it, like the falls.
   if(run){
     reflection*=mix(.4,1.,smoothstep(.05,.65,reflect(-v,n).y));
-    let air=skyTint();
-    body*=mix(vec3f(1.),air/max(.01,dot(air,vec3f(.3,.6,.1))),.7);
+    let grey=vec3f(.3,.6,.1);
+    let air=skyTint()/max(.01,dot(skyTint(),grey));
+    body*=mix(vec3f(1.),air,.7);
+    reflection=mix(reflection,dot(reflection,grey)*air*mix(vec3f(1.),tint/max(.01,max(tint.r,max(tint.g,tint.b))),.6),.65);
   }
   let water=mix(body,reflection,min(select(.4,.26,run),.062+fres*.64))+
-    min(vec3f(.91),ggx(n,v,.27,.021)*s*lightColor());
+    min(vec3f(select(.91,.4,run)),ggx(n,v,.27,.021)*s*lightColor());
   let shore=smoothstep(.22,.48,abs(r.coords.x));
   let boil=smoothstep(.49,.88,froth+detail*.52+broad*.34);
   let crest=(1.-smoothstep(-.04,1.6,d+.47*detail+.37*broad))*select(1.,.35,run);
@@ -671,7 +674,9 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   if(run){
     // Bubbles draw out into streaks as the water speeds up toward the bend.
     let drawn=noise(vec2f(8.3*lateral+1.9*broad,.62*track.y));
-    foam=sat(foam+.55*g.fx.y*smoothstep(.56,.86,drawn+.17*(froth-.5))*(1.-smoothstep(.2,2.6,d)));
+    // Falls that are not drawn like a photograph are pale from the edge down.
+    let pale=select(1.,0.,photoSheet());
+    foam=sat(foam+g.fx.y*(.18*pale+mix(.6,.9,pale)*smoothstep(.56,.86,drawn+.17*(froth-.5))*(1.-smoothstep(mix(.2,1.2,pale),2.8,d))));
   }
   var milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
   if(stained()){
@@ -849,7 +854,10 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
     if(run){
       // The run dries with the falls and fades with its side stream.
       cover=smoothstep(.01,.3,runoffFlow(0.));
-      if(r.source.x>.5){cover*=g.entrain.w*(1.-smoothstep(.32,.87,g.fallShape.x*g.fallPath.w));}
+      if(r.source.x>.5){
+        let share=g.entrain.w*(1.-smoothstep(.32,.87,g.fallShape.x*g.fallPath.w));
+        cover*=mix(share,smoothstep(0.,.35,share),smoothstep(0.,.5,r.feed));
+      }
       if(cover<=0.){discard;}
     }
     body=FallsBody(vec3f(0.),cover,1.,true,0.,shadow(r.world),select(abs(g.inlet.z),1.,run),1.);
