@@ -103,13 +103,13 @@ export abstract class RouteEditor extends SettingsPanel {
   private restore(redo: boolean) {
     const { base } = this
     const patch = this.editor.history.restore(base, redo)
+    this.requestUpdate()
     if (!patch) return false
     const changes = (Object.keys(patch) as (keyof Settings)[]).some((key) => patch[key] !== base[key])
     if (changes) {
       this.write(patch)
       this.restored = this.base
     }
-    this.requestUpdate()
     return true
   }
   private keys = (e: KeyboardEvent) => {

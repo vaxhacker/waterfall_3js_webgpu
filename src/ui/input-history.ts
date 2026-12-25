@@ -34,7 +34,7 @@ function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean
       const expected = read(from), desired = read(to)
       if (expected === desired) continue
       if (!sameConnection(from, base, key)) {
-        kept.add(key)
+        if (!sameConnection(to, base, key)) kept.add(key)
         continue
       }
       changed = true
@@ -99,18 +99,29 @@ export class InputHistory {
 
   restore(base: Settings, redo: boolean) {
     this.end()
-    const entry = this.entries[redo ? this.cursor : this.cursor - 1]
+    const index = redo ? this.cursor : this.cursor - 1
+    const entry = this.entries[index]
     if (!entry) return
-    this.cursor += redo ? 1 : -1
     const from = redo ? entry.before : entry.after
     const to = redo ? entry.after : entry.before
     const patch: Patch = {}
-    let kept = restoreRoutes(entry, base, patch, redo)
+    const conflicts = restoreRoutes(entry, base, patch, redo)
+    let kept = conflicts
     for (const field of Object.keys(to) as (keyof Settings)[]) {
       if (isRouting(field)) continue
       if (from[field] !== base[field]) kept++
-      else Object.assign(patch, { [field]: to[field] })
+      else if (to[field] !== base[field]) Object.assign(patch, { [field]: to[field] })
     }
+    // The toolbar can already have undone this edit. If the app takes the
+    // shortcut, an obsolete entry must not take the opposite shortcut back.
+    // A newer connection still needs protection in both directions.
+    if (!conflicts && !Object.keys(patch).length) {
+      this.entries.splice(index, 1)
+      this.cursor = index
+      this.notice = ''
+      return
+    }
+    this.cursor += redo ? 1 : -1
     this.notice = (redo ? 'Redid ' : 'Undid ') + entry.name + (kept ? ' · Kept ' + kept + (kept === 1 ? ' later edit' : ' later edits') : '')
     return patch
   }

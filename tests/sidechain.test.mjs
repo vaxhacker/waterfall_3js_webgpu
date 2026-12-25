@@ -978,6 +978,24 @@ test('sidechain previews match live motion on all logarithmic destinations', () 
   }
 })
 
+test('an obsolete redo leaves the neighboring Input edits in order', () => {
+  const history = new InputHistory()
+  const start = { ...defaults, flow: 12, mist: 44 }
+  const after = { ...start, flow: 9 }
+  const both = { ...after, mist: 77 }
+  history.remember('Flow', start, { flow: 9 })
+  history.remember('Mist', after, { mist: 77 })
+  assert.deepEqual(history.restore(both, false), { mist: 44 })
+  assert.deepEqual(history.restore(after, false), { flow: 12 })
+  // The toolbar has already redone Flow.
+  assert.equal(history.restore(after, true), undefined)
+  assert.equal(history.undo, undefined)
+  assert.equal(history.redo, 'Mist')
+  assert.deepEqual(history.restore(after, true), { mist: 77 })
+  assert.deepEqual(history.restore(both, false), { mist: 44 })
+  assert.equal(history.undo, undefined)
+})
+
 test('an older SC undo keeps a newer lane, depth or span as one connection', () => {
   const start = { ...defaults, routes: { flow: 1 }, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
   const add = editMapping(start, { key: 'flow', bit: 16, lane: 5, amount: .65 })
