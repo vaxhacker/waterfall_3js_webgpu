@@ -267,3 +267,32 @@ gpuTest('the tiles of a large photo join into the same edges as one picture', as
   pass.destroy()
   effects.destroy()
 })
+
+test('only finite switcher looks travel between A/B and a cue, with no shared state or clock', () => {
+  assert.deepEqual(m.videoTransitions, switches.slice(0, 22))
+  assert.equal(m.videoWipes.length, 14)
+  assert.equal(m.videoMoves.length, 8)
+  assert.equal(new Set(m.videoTransitions).size, 22)
+  for (const name of m.videoTransitions) {
+    const live = { ...switcherDefaults, name, beats: 8, invert: true, keyHue: 0 }
+    for (const key of m.dialsOf(name)) live[key] = m.switcherDials[key][3]
+    const look = m.copyVideoTransition(live)
+    assert.deepEqual(Object.keys(look), ['name', ...m.dialsOf(name)])
+    const saved = m.saveVideoTransition(look)
+    const back = m.readVideoTransition(JSON.parse(JSON.stringify(saved)))
+    assert.deepEqual(back, look)
+    assert.notEqual(look, saved)
+    assert.notEqual(saved, back)
+    const full = m.switcherFor(back)
+    assert.equal(full.beats, 0)
+    assert.equal(full.invert, false)
+    assert.equal(full.keyHue, switcherDefaults.keyHue)
+    live.name = 'Inset'
+    assert.equal(back.name, name)
+  }
+  assert.deepEqual(m.readVideoTransition({ name: 'Across', soft: 4 }), m.defaultVideoTransition)
+  for (const name of m.videoLayers) assert.equal(m.copyVideoTransition({ ...switcherDefaults, name }), undefined)
+  for (const value of [null, [], {}, ...m.videoLayers.map(name => ({name})), {name:'missing'}, {name:'Across', beats:0},
+    {name:'Across', invert:false}, {name:'Push', soft:1}, {name:'Box', x:-1}, {name:'Box', y:NaN}, {name:'Across', soft:'4'}])
+    assert.throws(() => m.readVideoTransition(value))
+})

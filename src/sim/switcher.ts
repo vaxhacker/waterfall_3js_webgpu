@@ -4,16 +4,20 @@
  */
 
 /** The order is the number the shader knows each one by. Add new ones at the end. */
-export const switches = [
+export const videoWipes = [
   'Dissolve', 'Across', 'Down', 'Corner', 'Barn doors', 'Blinds', 'Checkers', 'Zigzag',
   'Box', 'Circle', 'Diamond', 'Star', 'Heart', 'Clock',
-  'Push', 'Slide', 'Squeeze', 'Spin', 'Page peel', 'Tiles', 'Drips', 'Toast',
-  'Luma key', 'Chroma key', 'Inset',
 ] as const
+export const videoMoves = [
+  'Push', 'Slide', 'Squeeze', 'Spin', 'Page peel', 'Tiles', 'Drips', 'Toast',
+] as const
+export const videoLayers = ['Luma key', 'Chroma key', 'Inset'] as const
+export const videoTransitions = [...videoWipes, ...videoMoves] as const
+export const switches = [...videoTransitions, ...videoLayers] as const
 export type Switch = (typeof switches)[number]
 
 /** Layers stay when the T-bar has arrived. The first scene keeps the camera. */
-const layers: ReadonlySet<Switch> = new Set(['Luma key', 'Chroma key', 'Inset'])
+const layers: ReadonlySet<Switch> = new Set(videoLayers)
 export const isLayer = (name: Switch) => layers.has(name)
 
 type Range = readonly [start: number, label: string, min: number, max: number, unit: string, help: string]
@@ -75,6 +79,37 @@ export function readSwitcher(value: unknown): Switcher {
   )
     throw switcherError()
   return read
+}
+
+/** A cue or a picker can own a look without owning a live mix, layers or a clock.
+ * Never retain a reference to a deck or carry its unrelated settings. */
+export type VideoName = (typeof videoTransitions)[number]
+export type VideoTransition = { name: VideoName } & Partial<Record<SwitcherDial, number>>
+export const defaultVideoTransition: Readonly<VideoTransition> = Object.freeze({ name: 'Across' })
+
+export function copyVideoTransition(switcher: Switcher): VideoTransition | undefined {
+  const name = videoTransitions.find((n) => n === switcher.name)
+  if (!name) return undefined
+  const recipe: VideoTransition = { name }
+  for (const key of dialsOf(name)) {
+    if (switcher[key] !== switcherDefaults[key]) recipe[key] = switcher[key]
+  }
+  return recipe
+}
+
+/** Validate both compact and expanded input. Explicit defaults have the same
+ * canonical form as omitted dials, including when comparing saved tours. */
+export function readVideoTransition(value: unknown): VideoTransition {
+  const full = readSwitcher(value)
+  const recipe = copyVideoTransition(full)
+  if (!recipe || !Object.hasOwn(value as object, 'name')) throw switcherError()
+  const allowed = new Set<string>(['name', ...dialsOf(recipe.name)])
+  if (Object.keys(value as object).some((key) => !allowed.has(key))) throw switcherError()
+  return recipe
+}
+export const saveVideoTransition = (value: VideoTransition) => readVideoTransition(value)
+export function switcherFor(recipe: VideoTransition): Switcher {
+  return { ...switcherDefaults, ...recipe }
 }
 
 /** Only what differs from the start, so links stay short. */
