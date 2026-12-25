@@ -39,9 +39,9 @@ self.onmessage = ({
   const built = data.settings.palms >= 1 ? { cells: terrain.buildings?.space } : undefined
   self.postMessage(
     { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
-      heights: terrain.heights, face: terrain.face, solid: terrain.solid, buildings, built, plants: terrain.plants, branches: terrain.branches, vines: terrain.vines, field },
+      heights: terrain.heights, face: terrain.face, footing: terrain.footing, solid: terrain.solid, buildings, built, plants: terrain.plants, branches: terrain.branches, vines: terrain.vines, field },
     { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer,
       ...(terrain.vines ? [terrain.vines.data] : []),
-      ...[terrain.face, terrain.solid, built?.cells].flatMap((cells) => cells ? [cells.buffer] : [])] },
+      ...[terrain.face, terrain.footing, terrain.solid, built?.cells].flatMap((cells) => cells ? [cells.buffer] : [])] },
   )
 }

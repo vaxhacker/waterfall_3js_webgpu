@@ -1640,9 +1640,9 @@ export class Renderer {
     const run = slides(s)
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.rocks} ${run} ${this.own}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
-    const showLipStones = s.lipRocks && !lipBlocked(s)
-    if (showLipStones) this.lipStones ??= new LipStones(device)
-    const lipStones = showLipStones ? this.lipStones : undefined
+    const showLip = s.lipRocks && !lipBlocked(s)
+    if (showLip) this.lipStones ??= new LipStones(device)
+    const lipStones = showLip ? this.lipStones : undefined
     lipStones?.update(s)
     const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
     // Its rock keeps the pass of a flood until the dry one is there.
