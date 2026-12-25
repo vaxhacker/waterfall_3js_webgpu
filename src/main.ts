@@ -862,6 +862,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false
   private readonly shotPath = new ShotPath()
+  private readonly liveSwitch = () => this.lab.crossfader?.switcher
   private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined
   private presenting = false
   private cueTour = (e: CustomEvent<Tour>) => {
@@ -3689,7 +3690,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${cover}
           @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
-          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
+          <tour-editor .liveSwitch=${lab.crossfader ? this.liveSwitch : undefined} .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
             @show-intro=${this.showIntro}

@@ -15,9 +15,20 @@ const halves = { out: 'Out', in: 'In' } as const
 export class TransitionFields extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
+    video: { type: Boolean },
     options: { attribute: false }, label: {}, heading: {}, cue: { type: Number, reflect: true },
   }
   declare options: SlideOptions
+  /** Only a cue leading to another scene offers the video picker. */
+  declare video?: boolean
+
+  private select(e: Event) {
+    const input = e.currentTarget as HTMLSelectElement
+    if (input.value !== 'Video transition') return this.change({ mode: input.value as Transition })
+    // The selection is a request to browse. Keep the current exit until Apply.
+    input.value = this.options.mode
+    emit(this, 'choose-video', input)
+  }
   /** The name of the list for a screen reader. */
   declare label: string
   /** A line above the list. */
@@ -51,8 +62,10 @@ export class TransitionFields extends LitElement {
     const kind = html`<label class="kind">
       ${this.heading ? html`<span>${this.heading}</span>` : nothing}
       <select aria-label=${this.label} data-tip=${mode === 'Video transition' ? 'Combine two finished scenes with a wipe or move.' : transitions[mode]}
-        @change=${(e: Event) => this.change({ mode: (e.currentTarget as HTMLSelectElement).value as Transition })}>
+        @change=${this.select}>
         ${Object.keys(transitions).map((name) => html`<option .selected=${name === mode}>${name}</option>`)}
+        ${this.video || mode === 'Video transition' ? html`<option value="Video transition"
+          ?disabled=${!this.video} .selected=${mode === 'Video transition'}>Video transition…</option>` : nothing}
       </select>
     </label>`
     return this.cue === undefined ? html`${kind}${keys.map((key) => this.range(key))}`

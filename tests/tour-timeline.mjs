@@ -182,6 +182,7 @@ export async function checkTimeline(page, browser, bundle) {
     console.log('Tour timeline trim, reorder, scrub, balance, history, storage, live visibility and zero holds passed')
     await panel.evaluate(w => w.remove())
     await transport(page)
+    await checkVideoExits(page)
   } finally {
     if (await panel.count()) await panel.evaluate(w => w.remove())
     await page.setViewportSize(size)
@@ -431,5 +432,63 @@ async function phone(browser, bundle) {
     console.log('2× touch trim, undo, copy and 260–390 px layouts passed')
   } finally {
     await page.close()
+  }
+}
+
+// Giving the same scene two different exits must never change the running mix.
+export async function checkVideoExits(page) {
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 1320, height: 840 })
+  const first = { ...draft.cues[1], fadeLight: 34, accentWindow: .25, keepVolume: true }
+  const original = { ...draft, name: 'Video test', cues: [first, draft.cues[0], first] }
+  const editor = await mount(page, original)
+  const panel = page.locator('#timeline')
+  const button = name => editor.getByRole('button', { name, exact: true })
+  const style = editor.getByLabel('Transition 1', { exact: true })
+  const read = () => editor.evaluate(e => e.draft)
+  const sheet = editor.getByRole('dialog', { name: 'Video transition · Cue 1 → Cue 2' })
+  try {
+    await editor.evaluate(e => {
+      e.live = { name: 'Zigzag', border: 12, soft: 5, borderHue: 48, borderTint: 0, beats: 8 }
+      e.liveSwitch = () => e.live
+    })
+    await style.selectOption('Video transition')
+    await sheet.waitFor()
+    await button('Moves').click()
+    await button('Page peel').click()
+    await editor.getByLabel('Scrub illustration').press('ArrowRight')
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({state:'hidden'})
+    assert.ok(await style.evaluate(s => s.matches(':focus')))
+    assert.equal(await style.inputValue(), 'Fade')
+    assert.deepEqual(await read(), original)
+    await style.selectOption('Video transition')
+    await button('Moves').click()
+    await button('Page peel').click()
+    await button('Apply to cue 1').click()
+    const applied = await read()
+    assert.deepEqual(applied.cues[0], { ...first, mode: 'Video transition', video: { name: 'Page peel' } })
+    assert.deepEqual(applied.cues[2], first)
+    await button('Undo tour edit').click()
+    assert.deepEqual(await read(), original)
+    await button('Redo tour edit').click()
+    assert.deepEqual(await read(), applied)
+    await editor.locator('video-transition .edit').click()
+    await button('Copy from live').click()
+    await button('Apply to cue 1').click()
+    await editor.evaluate(e => { e.live.soft = 30 })
+    assert.deepEqual((await read()).cues[0].video, { name: 'Zigzag', border: 12, soft: 5 })
+    await button('Move cue 1 later').click()
+    assert.equal((await read()).cues[1].video.name, 'Zigzag')
+    await button('Move cue 2 earlier').click()
+    await style.selectOption('Fade')
+    assert.deepEqual(await read(), original)
+    await button('Next scene').click()
+    await button('Next scene').click()
+    assert.equal(await editor.locator('video-transition').count(), 0)
+    assert.deepEqual(await editor.evaluate(e => [e.leaks,e.auditions]), [[],[]])
+  } finally {
+    await panel.evaluate(w => w.remove())
+    await page.setViewportSize(size)
   }
 }
