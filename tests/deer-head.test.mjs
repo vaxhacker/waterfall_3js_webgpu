@@ -226,3 +226,18 @@ test('no antler jumps while a slider moves', () => {
 test('the sliders at rest give the natural antlers of a kind', () => {
   assert.deepEqual(m.rackOf({ ...m.defaults, deerAntlers: 1, deerVelvet: 0 }), m.wholeRack)
 })
+
+test('no extra points at zero and both sides match when unevenness is off', () => {
+  for (const kind of m.deerKinds) {
+    const stag = { kind, role: 'male' }
+    for (const side of [1, -1]) {
+      const rack = { ...m.wholeRack, points: 0, uneven: 4 }
+      assert.equal(m.limbsOf(m.antlersOf[kind], rack, .3, side, 1, 2).length, 1, kind)
+    }
+    const { count, at } = grow(stag, 1, .3, 2, { uneven: 0 })
+    for (let i = 0; i < count / 2; i++) {
+      const [x, y, z] = at(i)
+      assert.deepEqual(at(i + count / 2), [-x, y, z], kind)
+    }
+  }
+})

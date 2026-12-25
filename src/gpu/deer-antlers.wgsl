@@ -98,7 +98,8 @@ fn deerAntler(s:DeerSpot)->DeerPaint{
   let bark=array<vec3f,3>(vec3f(.066,.039,.025),vec3f(.050,.032,.023),vec3f(.072,.046,.032))[kind];
   let clean=array<vec3f,3>(vec3f(.338,.206,.122),vec3f(.270,.170,.108),vec3f(.314,.216,.144))[kind];
   // The knobs of the burr are rubbed as pale as the beam above.
-  let crest=exp(-pow((along-.62)/.55,2.))*smoothstep(.45,.95,s.skin.x);
+  let burr=(along-.62)/.55;
+  let crest=exp(-burr*burr)*smoothstep(.45,.95,s.skin.x);
   let foot=max(smoothstep(-4.,array<f32,3>(26.,60.,30.)[kind],along+14.*(cloud-.5)),.6*crest);
   let deep=sat(1.15*(1.-s.skin.x)+.62*furrow*bone-.5*pearl);
   var color=mix(mix(bark,clean,foot)*(.78+.44*cloud)*(1.12+.5*pearl),bark*.7,deep);

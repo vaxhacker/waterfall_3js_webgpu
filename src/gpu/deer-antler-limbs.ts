@@ -1,4 +1,4 @@
-import { type Antler, type Profile } from './deer-antler-kinds'
+import type { Antler, Profile } from './deer-antler-kinds'
 import type { Settings } from '../sim/settings'
 import type { Point3 } from './deer-rig'
 
@@ -17,6 +17,10 @@ export interface Rack {
   uneven: number
 }
 export const wholeRack: Rack = { age: 1, velvet: 0, points: 1, spread: 1, thick: 1, long: 1, curve: 1, uneven: 1 }
+const rackKeys = Object.keys(wholeRack) as (keyof Rack)[]
+export const sameRack = (a: Rack, b: Rack) => rackKeys.every((key) => a[key] === b[key])
+export const rackKey = (rack: Rack) => rackKeys.map((key) => rack[key]).join()
+
 /** In hundredths, the steps of the sliders, so that automation does not ask for more shapes than anybody sees. */
 export function rackOf(s: Settings): Rack {
   const step = (x: number) => Math.round(100 * x) / 100
@@ -172,7 +176,7 @@ function grown({ tines, more, odd }: Antler, { age, points, uneven }: Rack, seed
     // The last ones to come are the first to go, with fewer points, and one or the other is missing on a wild head.
     ...tines.map(({ from }, i) => smooth(from - .04, from + .3, age) * inTurn(i, tines.length, points) * own(i) * (i > 1 && chance(seed, side, i + 41) < .3 ? 1 - wild : 1)),
     ...more.map(({ from }, i) => smooth(from, .8, age) * inTurn(i, more.length, points - 1) * own(i + 20)),
-    ...odd.map(({ from }, i) => chance(seed, 0, 60 + i) < .5 === side > 0 ? smooth(from, .8, age) * wild : 0),
+    ...odd.map(({ from }, i) => chance(seed, 0, 60 + i) < .5 === side > 0 ? smooth(from, .8, age) * wild * smooth(0, .5, points) : 0),
   ]
 }
 
@@ -209,7 +213,7 @@ export function limbsOf(antler: Antler, rack: Rack, seed: number, side: number, 
   const { radius, crown, palm, tines, more, odd, web } = antler, { velvet, long, curve, uneven } = rack
   const middle = standing(antler, rack, scale), { ways, line } = beamOf(antler, rack, seed, side, middle, scale, stoutness(rack) * read(antler.radius, .1)), run = directions(line), length = lengthOf(line)
   // Under velvet everything is stouter, and the tips are round.
-  const stout = stoutness(rack), full = smooth(.4, .95, rack.age), end = stout * (read(radius, 1) + .3 * velvet), lump = 40 * chance(seed, side, 30)
+  const stout = stoutness(rack), full = smooth(.4, .95, rack.age), end = stout * (read(radius, 1) + .3 * velvet), lump = 40 * mix(chance(seed, 0, 30), chance(seed, side, 30), smooth(0, 1, uneven))
   const limbs = [limb('beam', rowsOf(line, step, end, true), [0, 1, .2], (t, s) => {
     // The burr is a collar that stands out all around the foot. Skin still covers it while the antler grows.
     const collar = (burr - 1) * (1 - .6 * velvet) * exp(-(((s - .62) / .5) ** 2)) + .05 * exp(-s / 2), foot = s < .2 ? mix(.8, 1, s / .2) : 1

@@ -1,18 +1,20 @@
 import { logger } from '../sim/event-log'
+import { deerLimit } from '../sim/placed-deer'
+import { rackKey } from './deer-antler-limbs'
 import { deerLevels, makeSkin, type Skin, type SkinJob } from './deer-mesh'
 import { startWorker } from './landscape-worker'
 
 export interface Drawn {
   vertices: GPUBuffer; indices: GPUBuffer; count: number; hairs: GPUBuffer | undefined; strands: number
-  /** When somebody last wore it. */
-  worn: number
 }
 
 const placeOf = ({ part, animal, level, seed = 0 }: SkinJob) => [part, animal.kind, animal.role, level, seed].join()
-const keyOf = (job: SkinJob) => [placeOf(job), ...job.rack ? Object.values(job.rack) : []].join()
-/** A slider or an LFO brings a new shape of antlers with every picture. This
- * many stay, and no more than two for the same place wait to be built. */
-const shapesKept = 24, shapesAsked = 2
+const keyOf = (job: SkinJob) => job.rack ? placeOf(job) + ',' + rackKey(job.rack) : placeOf(job)
+const nearby = Array.from({ length: deerLevels }, (_, level) =>
+  Array.from({ length: deerLevels }, (_, i) => i).sort((a, b) => Math.abs(a - level) - Math.abs(b - level) || b - a))
+/** A slider or an LFO brings a new shape of antlers with every picture. Two
+ * full herds can crossfade with separate shadows, reflections and main views. */
+const shapesKept = 2 * deerLimit * 3, shapesAsked = 2
 const shared = new WeakMap<GPUDevice, DeerSkins>()
 
 /** The skins of all herds on a device. A fine one takes up to a second to
@@ -33,31 +35,36 @@ export class DeerSkins {
   private readonly made = new Map<string, Drawn>()
   /** The last shape that was built for each place. */
   private readonly newest = new Map<string, Drawn>()
+  /** From least to most recently used, including shapes built synchronously for photos. */
+  private readonly antlers = new Map<Drawn, { key: string, place: string }>()
   private readonly asked = new Map<string, { job: SkinJob; done: () => void; promise: Promise<void> }>()
   private constructor(private readonly device: GPUDevice) {}
 
   /** This piece. Until it is ready, the nearest level of it. While a slider or
    * an LFO moves, every shape is late, and the last one that was built will do. */
   get(job: SkinJob, wait: boolean) {
-    const key = keyOf(job), now = performance.now(), wear = (drawn: Drawn) => {
-      drawn.worn = now
+    const key = keyOf(job), wear = (drawn: Drawn) => {
+      const shape = this.antlers.get(drawn)
+      if (shape) {
+        this.antlers.delete(drawn)
+        this.antlers.set(drawn, shape)
+      }
       return drawn
     }
     const made = this.made.get(key) ?? (wait ? this.keep(key, placeOf(job), makeSkin(job)) : undefined)
     if (made) return wear(made)
+    const levels = nearby[job.level]!
+    const last = levels.map(level => this.newest.get(placeOf({ ...job, level }))).find(Boolean)
+    // An idle worker must see the coarse request first too.
+    if (!last && job.rack && job.level < 2 && typeof Worker !== 'undefined') void this.ask({ ...job, level: 2 })
     void this.ask(job)
-    const last = (level: number) => this.newest.get(placeOf({ ...job, level })), old = last(job.level)
-    if (old && now - old.worn < 500) return wear(old)
-    const levels = Array.from({ length: deerLevels }, (_, step) => [job.level + step, job.level - step]).flat()
+    // A new shape already visible in a shadow or reflection is a better
+    // match than the previous slider position at full resolution.
     for (const level of levels) {
       const near = this.made.get(keyOf({ ...job, level }))
       if (near) return wear(near)
     }
-    const near = levels.map(last).find(Boolean)
-    if (near) return wear(near)
-    // A coarse pair is built first and in a moment, so that no stag waits without his antlers.
-    if (job.rack && job.level < 2) void this.ask({ ...job, level: 2 })
-    return
+    return last && wear(last)
   }
   /** Settles when all of these are there. Nothing if they are already. */
   ready(jobs: readonly SkinJob[]) {
@@ -117,7 +124,6 @@ export class DeerSkins {
   }
   private finish(key: string, place: string, skin: Skin) {
     if (!this.made.has(key)) this.keep(key, place, skin)
-    this.tidy()
     this.asked.get(key)?.done()
     this.asked.delete(key)
     this.sent = undefined
@@ -132,16 +138,18 @@ export class DeerSkins {
     this.worker = undefined
     for (const [key, { job }] of this.asked) this.finish(key, placeOf(job), makeSkin(job))
   }
-  /** Throws away the antlers that nobody has worn for the longest time. */
-  private tidy() {
-    const antlers = [...this.made].filter(([key]) => key.startsWith('antlers')).sort(([, a], [, b]) => a.worn - b.worn), now = performance.now()
-    for (const [key, drawn] of antlers.slice(0, -shapesKept)) {
-      if (now - drawn.worn < 5000) return
-      this.made.delete(key)
-      for (const [place, last] of this.newest) if (last === drawn) this.newest.delete(place)
-      drawn.vertices.destroy()
-      drawn.indices.destroy()
-    }
+  private rememberAntlers(drawn: Drawn, key: string, place: string) {
+    this.antlers.set(drawn, { key, place })
+    if (this.antlers.size <= shapesKept) return
+    const [old, shape] = this.antlers.entries().next().value!
+    this.antlers.delete(old)
+    this.made.delete(shape.key)
+    if (this.newest.get(shape.place) === old) this.newest.delete(shape.place)
+    // Let the renderer submit any pass already using this pair.
+    queueMicrotask(() => {
+      old.vertices.destroy()
+      old.indices.destroy()
+    })
   }
   private keep(label: string, place: string, { vertices, indices, hairs }: Skin): Drawn {
     const buffer = (data: ArrayBuffer | Uint32Array<ArrayBuffer>, usage: number) => {
@@ -151,10 +159,11 @@ export class DeerSkins {
     }
     const drawn: Drawn = {
       vertices: buffer(vertices, GPUBufferUsage.VERTEX), indices: buffer(indices as Uint32Array<ArrayBuffer>, GPUBufferUsage.INDEX), count: indices.length,
-      hairs: hairs?.byteLength ? buffer(hairs, GPUBufferUsage.VERTEX) : undefined, strands: (hairs?.byteLength ?? 0) / 32, worn: performance.now(),
+      hairs: hairs?.byteLength ? buffer(hairs, GPUBufferUsage.VERTEX) : undefined, strands: (hairs?.byteLength ?? 0) / 32,
     }
     this.made.set(label, drawn)
     this.newest.set(place, drawn)
+    if (label.startsWith('antlers')) this.rememberAntlers(drawn, label, place)
     return drawn
   }
   private idle: ReturnType<typeof setTimeout> | undefined
@@ -167,6 +176,7 @@ export class DeerSkins {
     shared.delete(this.device)
     for (const { vertices, indices, hairs } of this.made.values()) for (const buffer of [vertices, indices, hairs]) buffer?.destroy()
     this.made.clear()
+    this.antlers.clear()
     this.newest.clear()
     for (const { done } of this.asked.values()) done()
     this.asked.clear()

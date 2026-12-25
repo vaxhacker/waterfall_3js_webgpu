@@ -269,7 +269,13 @@ test('the map shows water, land and white water where the scene has them', () =>
 test('a slider that does nothing says why', () => {
   const still = { ...base, deerMovement: 0, deerAntlers: 0, routes: {} }
   assert.match(h.hushIdle('deerAlert', still), /Raise Movement/)
-  assert.match(h.hushIdle('deerVelvet', still), /Raise Antler age/)
+  for (const key of h.antlers.slice(1)) {
+    assert.match(h.hushIdle(key, still), /Raise Antler age/)
+    assert.equal(h.hushIdle(key, { ...still, routes: { deerAntlers: 1 } }), undefined)
+  }
+  const growing = { ...still, deerAntlers: .7, deerVelvet: 1 }
+  assert.match(h.hushIdle('deerStain', growing), /Lower Velvet/)
+  assert.equal(h.hushIdle('deerStain', { ...growing, routes: { deerVelvet: 1 } }), undefined)
   assert.equal(h.hushIdle('deerAlert', { ...still, routes: { deerMovement: 1 } }), undefined)
   for (const key of [...h.living, ...h.antlers, ...h.coat]) assert.equal(h.hushIdle(key, { ...still, deerMovement: .4, deerAntlers: .5 }), undefined)
 })

@@ -4,7 +4,7 @@ import { deerLimit, deerRoles } from '../sim/placed-deer'
 import { redwoodGround } from '../sim/redwoods'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { rackOf, wholeRack, type Rack } from './deer-antler-limbs'
+import { rackOf, sameRack, wholeRack, type Rack } from './deer-antler-limbs'
 import { headUniforms } from './deer-head'
 import { headForm } from './deer-head-forms'
 import { deerLevels, type SkinJob } from './deer-mesh'
@@ -107,9 +107,8 @@ export class DeerHerd {
     // Whoever is about to leave does not put on the coat of the next.
     const s = this.coming && this.last || now, grown = this.size ? s.deerSize / this.size : 1
     this.last = s
-    this.rack = rackOf(s)
-    // Another number for another shape, so that a still picture is drawn again.
-    const shape = Object.values(this.rack).reduce((sum, x, i) => sum + x * (i + 1.7) ** 3, 0)
+    const rack = rackOf(s), changed = !sameRack(this.rack, rack)
+    this.rack = rack
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
       const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer), { animal, seed, size } = deer, rig = rigOf(animal)
@@ -122,7 +121,7 @@ export class DeerHerd {
         pose.breath, pose.x, pose.y, pose.z,
         ...atlas, skull / .3,
         ...axis, middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2],
-        rig.at.bladeL[1], skull, Math.sin(pose.heading), Math.cos(pose.heading), s.deerStain, shape,
+        rig.at.bladeL[1], skull, Math.sin(pose.heading), Math.cos(pose.heading), s.deerStain,
       ], looksAt + lookFloats * i)
       // The head is modelled about its atlas, so its frame is the joint and the way there.
       const m = this.data.subarray(i * poseFloats + 12 * jointIndex.head)
@@ -142,7 +141,8 @@ export class DeerHerd {
     if (posed || horns.length !== this.horns.length || horns.some((pair, i) => pair !== this.horns[i])) this.revision++
     this.time = time
     this.horns = horns
-    if (this.data.every((value, i) => value === this.sent[i])) return false
+    // Geometry alone can change without touching the shader uniforms.
+    if (this.data.every((value, i) => value === this.sent[i])) return changed
     this.sent.set(this.data)
     this.device.queue.writeBuffer(this.buffer, 0, this.data)
     return true

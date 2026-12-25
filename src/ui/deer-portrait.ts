@@ -1,5 +1,5 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { wholeRack, type Rack } from '../gpu/deer-antler-limbs'
+import { sameRack, wholeRack, type Rack } from '../gpu/deer-antler-limbs'
 import { antlerTip } from '../gpu/deer-antlers'
 import type { DeerFinder } from '../gpu/deer-monitor'
 import type { Animal, Point3 } from '../gpu/deer-rig'
@@ -21,7 +21,7 @@ import styles from './styles/deer-portrait.css'
 export class DeerPortrait extends LitElement {
   static override styles = styles
   static override properties = {
-    watchVideo: { attribute: false }, kind: {}, role: {}, number: { type: Number }, age: { type: Number }, rack: { attribute: false, hasChanged: (now: Rack, old?: Rack) => !old || Object.entries(now).some(([key, x]) => old[key as keyof Rack] !== x) },
+    watchVideo: { attribute: false }, kind: {}, role: {}, number: { type: Number }, age: { type: Number }, rack: { attribute: false, hasChanged: (now: Rack, old?: Rack) => !old || !sameRack(now, old) },
   }
   declare watchVideo?: VideoFeed | undefined
   declare kind: DeerKind

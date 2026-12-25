@@ -127,7 +127,7 @@ for (const [scene, live] of [['', undefined], [' beside mixed liquids', (s) => O
     assert.equal(await w.pictures(3), 0, 'the clock of the scene goes on')
   }
   assert.equal(written, 0)
-  for (const patch of [{ deerAntlers: .5 }, { deerWinter: .9 }, { deerColor: .8 }]) {
+  for (const patch of [{ deerAntlers: .5 }, { deerSpread: .55 }, { deerUneven: 0 }, { deerStain: .7 }, { deerWinter: .9 }, { deerColor: .8 }]) {
     w.tune(patch)
     assert.equal(await w.pictures(3), 1, `${Object.keys(patch)} shows`)
     await settle()
