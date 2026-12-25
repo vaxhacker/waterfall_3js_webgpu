@@ -86,6 +86,19 @@ struct Colonies {
   rough:f32,
   glow:vec3f,
 }
+// A shared limit for the film, cushions, crust and hanging strands. Keep the
+// sample stone in PELT independent of where it would sit in the real scene.
+fn peltSite(p:vec3f,n:vec3f)->f32{
+  let site=g.support.w;
+  if(site==0.){return 1.;}
+  let height=p.y-poolStage();
+  let dry=smoothstep(.015,.12,height);
+  if(site==1.){return dry*(1.-smoothstep(.4,1.25,height));}
+  if(site==2.){return dry*(1.-smoothstep(.7,2.65,fallsAway(p,.55)));}
+  if(site==3.){return dry*smoothstep(.42,.85,n.y);}
+  return dry*(1.-smoothstep(.22,.67,abs(n.y)));
+}
+
 // `crust` is the lichen on this surface. Built things keep it where stone wears a new kind.
 fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,crust:f32,c:vec3f,rough:f32)->Colonies{
   var layer=Colonies(c,n,rough,vec3f(0.));
@@ -98,12 +111,13 @@ fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,crust:f32,c:
   let underFall=smoothstep(1.55,3.15,abs(p.x))+smoothstep(5.92,6.64,p.y)+smoothstep(.85,3.1,abs(p.z+3.4));
   let sheltered=mix(.065,1.,sat(underFall));
   let coat=cover*sheltered*smoothstep(-.14,.32,p.y)*plantProgress(p,2.38);
+  let planted=coat*peltSite(p,n);
   let clump=fbm(uv/g.carpet.y);
   let grit=textureSampleLevel(grain,linear,uv*.123,0.).rgb;
   let small=1.-smoothstep(.004,.054,footprint);
   let rim=pow(1.-sat(dot(n,v)),3.);
   if(extra>0.){
-    let cushion=coat*sat(extra*3.)*smoothstep(.72,.94,clump+.44*moisture+.19*n.y+.16*(grit.z-.5)+.36*(extra-.45));
+    let cushion=planted*sat(extra*3.)*smoothstep(.72,.94,clump+.44*moisture+.19*n.y+.16*(grit.z-.5)+.36*(extra-.45));
     let pile=small*g.carpet.w;
     let velvet=vec3f(.024,.028,.008)+leafPigment(g.carpet.z)*(.115+.087*clump);
     layer.base=mix(layer.base,velvet*(.68+.36*clump+pile*(.76*(grit.y-.5)+rim*.73)),cushion);
@@ -115,7 +129,7 @@ fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,crust:f32,c:
     let stripe=fbm(cell+vec2f(clump,-clump)*2.);
     let cut=stripe+.19*clump+.083*(grit.x-.5)*small+.41*crust-.92;
     let aa=.016+min(.19,footprint*.38/g.lichens.y);
-    let cap=coat*smoothstep(-aa,aa,cut)*sat(crust*4.);
+    let cap=planted*smoothstep(-aa,aa,cut)*sat(crust*4.);
     let chalk=1.-smoothstep(.0,aa+.024,abs(cut));
     let pigment=leafPigment(g.lichens.z)*.35+.027;
     layer.base=mix(layer.base,pigment*(.51+.41*stripe+.36*small*(grit.g-.5))+.11*chalk,cap);

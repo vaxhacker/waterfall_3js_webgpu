@@ -1004,7 +1004,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let spots=textureSampleLevel(grain,linear,uv*0.093,0.).rgb-0.5;
     var mossPatch=blotch;
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.6/g.carpet.y+fine*.42);}
-    let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*select(0.,smoothstep(0.51,0.7,mossPatch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
+    let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*select(0.,smoothstep(0.51,0.7,mossPatch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
     let stone=fbm(uv*48.+layers*2.);
     let seams=smoothstep(0.01,0.064,abs(layers+fine*0.1-0.50));
     color*=max(0.1,0.12+1.28*layers+vein*0.51+spots.b*0.42+(stone-0.5)*1.6)*(0.54+0.46*seams);
@@ -1138,7 +1138,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color*=1.-relief*(joint*.3848+.37*erosion*pits+.36*groove);
     if(face.y>.7&&g.scene.x==0.){
       // Moss settles on the ledges of the ruins.
-      let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
+      let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
       color=mix(color,(leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021))*(.5+fine),.8*moss);
     }else{
       // Rain draws dark streaks down their walls.
@@ -1704,7 +1704,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     albedo*=1.+.22*(g.wild.w-1.)*(fbm(vec2f(uv.x, p.y*11.*g.wild.w)+fine)-.5);
     var mossPatch=broad;
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.7/g.carpet.y+vec2f(v.data.w));}
-    var carpet=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
+    var carpet=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
     // The saturated flank stays dark and polished below a broken moss cap.
     if(sillRock){
       let tuft=smoothstep(.35,.65,.38*mossPatch+.62*fine);

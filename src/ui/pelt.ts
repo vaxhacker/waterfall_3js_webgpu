@@ -1,6 +1,6 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import type { LichenKind, MossKind } from '../sim/moss'
+import { mossPlacements, type LichenKind, type MossKind } from '../sim/moss'
 import type { Parameter, Settings } from '../sim/settings'
 import { advice } from './advice'
 import type { Arc, ArcMark } from './arc-slider'
@@ -104,7 +104,7 @@ export class PeltStudio extends InstrumentPanel {
         </div>
         <div class="amount" data-group="Lichen">${this.level('lichen')}</div>
         ${this.group('Lichen')}
-        ${this.group('Place', html`<h3>Place</h3>`)}
+        ${this.group('Place', this.select('Place', 'mossPlacement', mossPlacements))}
         <maker-mark></maker-mark>
       </div>
     </article>`

@@ -27,6 +27,8 @@ test('the stone rests while only the camera of the scene moves', async () => {
   const w = window()
   assert.ok(await w.frames(9) > 0)
   assert.equal(await w.frames(9), 0)
+  w.tune({ mossPlacement: 'Tideline' })
+  assert.equal(await w.frames(9), 0, 'scene placement leaves the sample stone alone')
   w.rig.camera.position.x += .5
   w.rig.camera.updateMatrixWorld()
   assert.equal(await w.frames(9), 0)

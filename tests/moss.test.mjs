@@ -8,7 +8,7 @@ import { nativeGpu } from './native-gpu.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { mossDials, mossDefaults, mossGrows, lichenGrows } from './src/sim/moss'
+      export { mossDials, mossDefaults, mossGrows, lichenGrows, mossPlacements } from './src/sim/moss'
       export { growthUniforms } from './src/sim/growth'
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
       export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
@@ -31,7 +31,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, common, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, common, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown, positionShot } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -249,6 +249,25 @@ test('automation that lifts Spread to its peak takes nothing away from the growt
   near(thinning(back, 30), .5)
   near(thinning({ ...back, mossSpread: 0 }, 5), 0)
   near(thinning(back, 1), .44)
+})
+
+test('placement is opt-in and leaves the other colonies and the old field order alone', () => {
+  const settings = m.preset(0), plain = growthUniforms(settings, 0)
+  assert.equal(settings.mossPlacement, 'Natural')
+  assert.equal(plain.at(-1), 0)
+  assert.ok(Object.keys(m.defaults).indexOf('mossPlacement') > Object.keys(m.defaults).indexOf('deerKind'))
+  const rig = new m.CameraRig()
+  rig.frame(settings)
+  const saved = JSON.parse(m.sceneJSON(settings, rig, new m.Simulation(), 0)).settings
+  assert.ok(!('mossPlacement' in saved))
+  assert.equal(m.validateSettings(saved).mossPlacement, 'Natural')
+  for (const [i, mossPlacement] of ['Natural', 'Tideline', 'Spray zone', 'Ledges', 'Walls'].entries()) {
+    const edited = { ...settings, mossPlacement }
+    assert.deepEqual(growthUniforms(edited, 0), [...plain.slice(0, -1), i])
+    const json = m.sceneJSON(edited, rig, new m.Simulation(), 0)
+    assert.deepEqual(m.validateSettings(JSON.parse(json).settings), edited)
+  }
+  assert.throws(() => m.validateSettings({ ...settings, mossPlacement: 'Unknown' }))
 })
 
 test('a new kind takes the place of the flat growth, and leaves the other alone', () => {
@@ -567,6 +586,9 @@ test('what stands off the coat grows only where the coat does, and goes where th
   const river = await globalsOf({ riverEnabled: true }), folded = await globalsOf({ pattern: 'Origami' })
   assert.ok(globalSpan(river, 'channel')[0] > 0 && globalSpan(folded, 'pattern')[0] > 0)
   const eroded = await globalsOf({ ruinWear: .8 })
+  const gardens = {}
+  for (const mossPlacement of mossPlacements) gardens[mossPlacement] = await globalsOf({ mossPlacement })
+  const tideline = gardens.Tideline
   const half = await globalsOf({ mangroves: 1 }, (data) => { globalSpan(data, 'season').set([.5, 0, 0]) })
   const { gpu, globals } = nativeGpu([])
   const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
@@ -602,6 +624,38 @@ test('what stands off the coat grows only where the coat does, and goes where th
       { binding: 2, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear' }) },
       { binding: 13, resource: { buffer: floor } },
     ] })
+    // Probe the actual shared shader at the pool, under water, at the falls,
+    // on a high shelf and on a high vertical wall, all in the same scene.
+    const siteModule = device.createShaderModule({ code: `${entries.mossBankVS}
+      @group(1) @binding(3) var<storage,read_write> garden:array<f32>;
+      @compute @workgroup_size(1) fn probeGarden(){
+        let up=vec3f(0.,1.,0.);
+        let side=vec3f(0.,0.,1.);
+        garden[0]=peltSite(vec3f(8.,.2,4.),side);
+        garden[1]=peltSite(vec3f(8.,-.2,4.),side);
+        garden[2]=peltSite(vec3f(-.53,.2,-1.),side);
+        garden[3]=peltSite(vec3f(8.,3.,4.),up);
+        garden[4]=peltSite(vec3f(8.,3.,4.),side);
+      }` })
+    const sites = device.createComputePipeline({ layout: 'auto', compute: { module: siteModule, entryPoint: 'probeGarden' } })
+    const sample = async (frame) => {
+      const result = make({ size: 20, usage: B.STORAGE | B.COPY_SRC })
+      const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+      pass.setPipeline(sites)
+      for (const [index, binding, buffer] of [[0, 0, filled(frame, B.UNIFORM)], [1, 3, result]])
+        pass.setBindGroup(index, device.createBindGroup({ layout: sites.getBindGroupLayout(index), entries: [{ binding, resource: { buffer } }] }))
+      pass.dispatchWorkgroups(1)
+      pass.end()
+      device.queue.submit([cmd.finish()])
+      return [...new Float32Array(await read(result))]
+    }
+    for (const [name, expected] of Object.entries({
+      Natural: [1, 1, 1, 1, 1], Tideline: [1, 0, 1, 0, 0], 'Spray zone': [0, 0, 1, 0, 0],
+      Ledges: [0, 0, 0, 1, 0], Walls: [1, 0, 1, 0, 1],
+    })) assert.deepEqual(await sample(gardens[name]), expected, name)
+    const flooded = tideline.slice()
+    globalSpan(flooded, 'flood')[0] = 2.8
+    assert.deepEqual(await sample(flooded), [0, 0, 0, 1, 1], 'the tideline follows the rising pool')
     /** An overhang of 3 by 3 metres, as triangles of the banks or of tree roots. */
     const patch = (kind, code, at, foot = [0, -1, 0]) => {
       const steps = 24, corner = (i, j) => [at[0] + 3 * i / steps, at[1] + .4 * j / steps, at[2] + 3 * j / steps, ...foot, kind, code]
@@ -651,6 +705,9 @@ test('what stands off the coat grows only where the coat does, and goes where th
     const onStone = ({ count, off }, name, near = .02) => assert.ok(count > 20 && off < near, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
     const beside = [3, 2, 1], wood = 63 << 12, tree = 32, foot = [4.5, 0, 2]
     onStone(await hangs(plain, patch(0, 1, beside)), 'a bank')
+    assert.equal(globalSpan(tideline, 'support')[3], 1)
+    assert.equal((await hangs(tideline, patch(0, 1, beside))).count, 0, 'the bank above the tideline stays bare')
+    onStone(await hangs(tideline, patch(0, 1, [3, .23, 1])), 'the damp edge of the pool')
     for (const [name, kind] of [['a carving', 6.05], ['a boat', 5.9375], ['its oars', 5.90625]]) assert.equal((await hangs(plain, patch(kind, 1, beside), { propGrowth: 1 })).count, 0, name)
     onStone(await hangs(plain, patch(tree, wood, beside, foot), { rooted: true }), 'a root')
     assert.equal((await hangs(plain, patch(3 * 64 + 1, wood, beside, foot), { rooted: true })).count, 0, 'the packed trunk of a palm')
