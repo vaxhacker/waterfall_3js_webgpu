@@ -501,9 +501,7 @@ async function waterfallSound() {
   }
 }
 
-try {
-  const alone = Promise.all([withoutVideo(), allNight()])
-  alone.catch(() => {})
+async function liveStream() {
   const page = await open()
   const app = page.locator('on-air'), badge = page.locator('on-air-badge')
   const stream = app.getByRole('button', { name: 'Stream', exact: true })
@@ -741,9 +739,24 @@ try {
   assert.equal(await badge.getByRole('button').count(), 0)
   console.log('ON AIR · stop is final')
   await page.close()
-  await alone
-  await waterfallSound()
-  assert.deepEqual(errors, [])
+}
+
+// Measure the real-time picture and sound without the 200-call retry
+// storm competing for Chrome's encoder. Each case has its own page.
+try {
+  const cases = new Map([
+    ['audio', waterfallSound],
+    ['stream', liveStream],
+    ['no-video', withoutVideo],
+    ['reconnect', allNight],
+  ])
+  const selected = process.argv.find(arg => arg.startsWith('--case='))?.slice(7)
+  if (selected !== undefined) assert.ok(cases.has(selected), 'Choose --case=audio, stream, no-video or reconnect')
+  for (const [name, check] of cases) {
+    if (selected !== undefined && selected !== name) continue
+    await check()
+    assert.deepEqual(errors, [])
+  }
 } finally {
   await browser.close()
 }

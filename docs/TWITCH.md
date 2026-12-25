@@ -80,6 +80,8 @@ WebRTC sends in real time. It repeats lost packets and lowers the bitrate on a w
 
 `npm run play -- --test --on-air` streams to a second peer in the same page and checks the decoded picture, stereo sound, pauses, a graphics restart in a hidden tab, titles, both views, a night of failed reconnects, a connection without video and stopping.
 
+To check just the outgoing mix, run `node tests/on-air-browser.mjs --case=audio` with Chrome installed. It disconnects the capture feed while the speakers keep playing, checks that audio returns on the same call and then exercises both faders. It uses a local receiver and the bundled waterfall recording. No stream key is needed. Use `--case=stream`, `--case=no-video` or `--case=reconnect` to run the other browser checks individually.
+
 ## Limits
 
 - Running in a hidden tab needs Chrome or Edge. In other browsers a hidden tab shows viewers the last picture.
