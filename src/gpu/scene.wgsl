@@ -1648,7 +1648,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.7/g.carpet.y+vec2f(v.data.w));}
     var carpet=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
     // The saturated flank stays dark and polished below a broken moss cap.
-    if(sillRock){carpet*=smoothstep(-.12,.71,v.n.y+.27*(fine-.5))*(1.-.94*lipWet);}
+    if(sillRock){carpet*=smoothstep(-.12,.71,v.n.y+.27*(fine-.5))*(1.-.81*lipWet);}
     var moss=(vec3f(.012,.013,.018)+leafPigment(g.carpet.z)*vec3f(.164,.104,.104))*(.45+fine+g.fractal.x*lichen);
     if((g.style.x==3.||g.style.x==4.) && g.scene.x==0. && g.carpet.x>0.){
       // Keep the scan's crevices and flecks visible through a moss patch.
@@ -1738,7 +1738,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       rough=floodRough(rough,memory);
       flooded=memory;
     }
-    albedo*=1.-.31*film;
+    // The waterline already darkened the exposed cut with the wet scan.
+    albedo*=1.-.31*film*(1.-lipWet);
     n=normalize(mix(n,face,.32*film));
     rough=mix(rough,max(.14+.13*smoothstep(.004,.054,footprint),rough*.56),film);
   }
@@ -1797,6 +1798,15 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       let dir=reflect(-view,n);
       let fresnel=schlick(.04,sat(dot(n,view)));
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
+      // Below the horizon the wet flanks reflect the moving whitewater.
+      // Use the same source as the sheet, and leave dry faces alone.
+      if(lipWet>0.){
+        let current=smoothstep(0.,.68,abs(g.lipFlow.z));
+        let froth=current*sat(g.lipFlow.w*select(g.upstream.z,g.fx.y,g.channel.x<0.));
+        let below=1.-smoothstep(-.43,.19,dir.y);
+        let water=(skyLight+lightColor()*(.07+.12*shade))*(.38+.46*froth);
+        c+=water*min(.32,fresnel)*below*lipWet*(1.-snow)*(.62+.72*fine);
+      }
       if(flooding&&g.flood.w>0.){c+=floodShine(n,view,rough,shade,flooded)+glisten*(.3+.7*shade)*(1.-snow);}
       if(g.scene.x==4.){c=mix(c,environment(dir,rough)*.82,.71);}
       if(g.scene.x==7.){c+=albedo*environment(dir,rough)*.64;}

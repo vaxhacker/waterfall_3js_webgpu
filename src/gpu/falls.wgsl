@@ -960,7 +960,7 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
     let air=smoothstep(.23,.84,line+.68*(grain-.5)+.44*curl);
     let froth=select(g.upstream.z,g.fx.y,g.channel.x<0.);
     let broken=smoothstep(.05,.43,rapid.z+.45*curl+.29*(grain-.5));
-    let white=sat(g.lipFlow.w*froth*broken*rapid.z*(.12+1.42*air)*(.76+.35*select(g.channel.y,1.,g.channel.x<0.)));
+    let white=sat(g.lipFlow.w*froth*broken*rapid.z*(.19+1.42*air)*(.76+.35*select(g.channel.y,1.,g.channel.x<0.)));
     var milk=skyTint()*(.49+.32*body.visibility+.56*grain)+.073*lightColor()*body.visibility;
     if(stained()){milk=stainMilk(milk,grain);}
     color=mix(color,milk,white);
