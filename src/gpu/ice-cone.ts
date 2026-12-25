@@ -1,5 +1,5 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
-import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
+import { columnIcicles, columnShell, dripPace, drips, dripThaw, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
 import { cliffEdges, slideEdges } from '../sim/ice-ledges'
 import { lakeCliffTerrain } from '../sim/lake-cliff'
 import { slideFront, slideShape } from '../sim/rock-slide'
@@ -47,7 +47,7 @@ const floats = 16
 export function packIcicles(icicles: readonly Icicle[]) {
   const data = new Float32Array(icicles.length * floats)
   for (const [k, i] of icicles.entries()) data.set([
-    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth, i.drop ?? 0, i.start ?? 0,
+    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth, i.drop ?? 0, i.start ?? 0, i.apart ?? 0,
   ], k * floats)
   return data
 }
@@ -72,6 +72,9 @@ export class IceConeDraw {
   private instances: GPUBuffer | undefined
   private room = 0
   private count = 0
+  /** The drops on the tips, last among the icicles, and how each of them went on. */
+  private drops: Icicle[] = []
+  private dripped = { time: 0, by: new Map<number, { pace: number; apart: number }>() }
   private spread = false
   private ground: FrozenGround | undefined
   private column = false
@@ -92,8 +95,25 @@ export class IceConeDraw {
     this.frame = device.createBuffer({ label: 'Ice', size: 4 * frameFloats, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.frame } }] })
   }
+  /** Told by its seed, a drop goes on from where it is when its pace moves, like the
+   * patterns in pace-clocks.ts. Returns whether one is somewhere else than it was packed. */
+  private drip(s: Settings, time: number) {
+    const last = this.dripped, near = Math.abs(time - last.time) <= 1, by = new Map<number, { pace: number; apart: number }>()
+    let moved = false
+    for (const drop of this.drops) {
+      const pace = dripPace(drop, s, this.left), before = last.by.get(drop.seed)
+      // The shader starts each at its seed, so that no two fall together.
+      const apart = before && (near || before.pace === pace) ? before.apart - (pace - before.pace) * (last.time + drop.seed) : 0
+      const share = apart - Math.floor(apart)
+      moved ||= drop.apart !== share
+      drop.apart = share
+      by.set(drop.seed, { pace, apart })
+    }
+    this.dripped = { time, by }
+    return moved
+  }
   /** `level` is how far the pool stands above its normal height. */
-  update(s: Settings, terrain: Terrain, level: number, quality: number) {
+  update(s: Settings, terrain: Terrain, level: number, quality: number, time: number) {
     // In a morph this is the scene the ice grew in, not the blend.
     const { ice, full, left } = iceNow(s)
     this.left = left
@@ -126,7 +146,7 @@ export class IceConeDraw {
       ground.along[0], ground.along[1], ground.half, ground.crater,
       ground.cover, ground.lead, level, age,
       ground.hole.x, ground.hole.z, ground.hole.radius, s.frost / 100,
-      Math.min(1, Math.max(0, s.airTemp / 6)), carried(s), 0, s.iceDrip,
+      dripThaw(s), carried(s), 0, s.iceDrip,
       size.sides, size.rings, size.cells, 0,
       around, pillars.length, size.around, size.down,
       left, brow, 0, 0,
@@ -150,7 +170,10 @@ export class IceConeDraw {
     this.melt = melt
     const grown = [place, quality, Math.round(full * 2000), ice.iceColumn, ice.iceCone, ice.iceConeWidth, ice.iceSeeps, ice.iceRidge, ice.icicles,
       ice.iceGlaze, ice.frost, !s.iceDrip].join()
-    if (grown === this.grown) return
+    if (grown === this.grown) {
+      if (this.drip(s, time)) this.device.queue.writeBuffer(this.instances!, 4 * floats * (this.count - this.drops.length), packIcicles(this.drops))
+      return
+    }
     this.grown = grown
     this.revision++
     const icicles = columnIcicles(ice, path, full, size.detail)
@@ -160,7 +183,9 @@ export class IceConeDraw {
     if (slide && ice.iceSeeps > 0) this.ledges ??= slideEdges(slideFront(ice))
     if (this.ledges) icicles.push(...seepIcicles(ice, this.ledges, path, level, full, size.detail))
     icicles.push(...holeIcicles(ice, frozenGround(ice, path, full), full))
-    if (s.iceDrip) icicles.push(...drips(icicles, level))
+    this.drops = s.iceDrip ? drips(icicles, level) : []
+    this.drip(s, time)
+    icicles.push(...this.drops)
     this.count = icicles.length
     if (!this.count) return
     if (this.count > this.room) {

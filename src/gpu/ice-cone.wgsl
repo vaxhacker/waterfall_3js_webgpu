@@ -19,7 +19,7 @@ struct IcicleShape {
   @location(3) root:vec4f, // xyz, length
   @location(4) hang:vec4f, // drift xz, bend, radius
   @location(5) form:vec4f, // width over depth, turn, seed, thinness
-  @location(6) more:vec4f, // growth, 1 for a falling drop, 2 hangs from the frozen ground
+  @location(6) more:vec4f, // growth, 1 for a falling drop, 2 hangs from the frozen ground, how far the drop is from its pace times the time of the scene
 }
 struct Icicle {
   @builtin(position) pos:vec4f,
@@ -66,7 +66,7 @@ fn dropPlace(id:u32,s:IcicleShape)->IciclePlace{
   let rate=ice.skin.w*mix(.35,1.6,ice.skin.x);
   let hang=(1.+2.5*fract(s.form.z*7.31))/max(.05,rate);
   let fall=sqrt(2.*s.root.w/9.81);
-  let t=fract(clockRounds(sceneSeconds(s.form.z),hang+fall))*(hang+fall);
+  let t=fract(clockRounds(sceneSeconds(s.form.z),hang+fall)+s.more.w)*(hang+fall);
   let since=max(0.,t-hang);
   let r=s.hang.w*select(0.,smoothstep(0.,.8*hang,t),rate>0.);
   let n=vec3f(cos(a)*sin(PI*u),cos(PI*u),sin(a)*sin(PI*u));
