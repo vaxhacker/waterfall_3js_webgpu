@@ -3,7 +3,7 @@ import { defineDials } from './dials'
 import { riverFlow } from './discharge'
 import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'
-import { slideSlow } from './slide-flow'
+import { slidePath, slideSlow } from './slide-flow'
 import { syrupDrag } from './syrup'
 
 export const LIP = 6.4
@@ -123,6 +123,17 @@ export function jetSection(s: Settings, u: number, feed=riverFlow(s)) {
     width, unitFlow, distance, speed, depth, voidFraction,
     reynolds: s.density * unitFlow / (.001*s.viscosity),
     weber: s.density * speed * unitFlow / (.001*Math.max(.001,s.tension)),
+  }
+}
+
+/** The water of a rock slope, as slidePath has it, with its distance out from the
+ * lip. That one is solved for plain water on Earth. Its speed follows gravity
+ * and thickness as that of a free fall does. */
+export function slopeSection(s: Settings) {
+  const path = slidePath(s), pace = Math.sqrt(2 * LIP / 9.81) / fallTime(s)
+  return (across: number, t: number) => {
+    const section = path(across, t)
+    return { ...section, out: section.z + 3.26, speed: pace * section.speed }
   }
 }
 

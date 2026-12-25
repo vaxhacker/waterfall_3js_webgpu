@@ -9,6 +9,7 @@ const { outputFiles } = await build({
       export { defaults, presets, preset } from './src/sim/settings'
       export { poolDisplacement } from './src/sim/ripples'
       export { equations, swellAt, topics } from './src/sim/equations'
+      export { airTime, slopeSection } from './src/sim/nappe'
       export { mathFigures } from './src/ui/math-figures'
       export { PlotPen, roundTicks } from './src/ui/plot-pen'
       export { ReadingHistory } from './src/ui/reading-trace'
@@ -175,4 +176,26 @@ test('Drops of one size need no chart of their sizes', () => {
   const figure = m.mathFigures.Waterfall.find(({ id }) => id === 'drops')
   assert.equal(figure.when({ s: { ...m.defaults, dropMin: 10, dropMax: 10 } }), false)
   assert.equal(figure.when({ s: m.defaults }), true)
+})
+test('Falls on a rock slope show the rock, and no number of a free fall', () => {
+  const scene = (name) => m.preset(m.presets.findIndex((p) => p.name === name)), find = (list, id) => list.find((f) => f.id === id)
+  const thrown = ['Throw', 'Impact speed', 'Impact core', 'Estimated air', 'Flight time', 'Vertical speed at impact', 'Spray apex above pool', 'Return flight']
+  for (const name of ['Chapel Falls', 'Sable Falls', 'Mosquito Falls']) {
+    const s = { ...scene(name), pulse: 0 }, frame = { s, base: s, t: 0, signal: 0 }, rows = m.equations(s, 0).Waterfall
+    const labels = rows.map(({ label }) => label), value = (label) => rows.find((row) => row.label === label)?.value
+    for (const label of thrown) assert.ok(!labels.includes(label), `${name}: ${label}`)
+    const foot = m.slopeSection(s)(0, 1)
+    close(value('Speed at the pool'), foot.speed)
+    close(value('Time down the rock'), m.airTime(s))
+    const { Waterfall } = m.mathFigures, fall = find(Waterfall, 'fall'), shown = Waterfall.filter((f) => f.when?.(frame) ?? true).map(({ id }) => id)
+    assert.ok(!shown.includes('speeds') && !shown.includes('depth') && shown.length >= 2, shown.join())
+    assert.ok(fall.note(frame).endsWith(`ending ${foot.out.toFixed(2)} m out`), fall.note(frame))
+    const log = []
+    fall.draw(new m.PlotPen(sheet(log), 320, fall.height, '#62eed8'), frame)
+    for (const u of [.35, .65, .95]) assert.ok(log.includes(`${m.slopeSection(s)(0, u).speed.toFixed(1)} m/s`), log.join(' | '))
+    assert.ok(!log.some((word) => /spray/.test(word)), log.join(' | '))
+  }
+  const labels = m.equations(m.defaults, 0).Waterfall.map(({ label }) => label)
+  assert.ok(thrown.every((label) => labels.includes(label)))
+  assert.ok(!labels.includes('Speed at the pool') && !labels.includes('Time down the rock'))
 })

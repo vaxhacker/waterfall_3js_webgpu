@@ -408,7 +408,8 @@ export function slideCourse(s: Settings): Course {
   return course
 }
 /** The path of the water at a place across the falls, -1/2 to 1/2, and a share
- * of its time to the pool. For drawings of the falls. */
+ * of its time to the pool, with the stone behind it and its speed there. For
+ * drawings of the falls. */
 export function slidePath(s: Settings) {
   const { data, profile, rows } = slideCourse(s).flow!
   return (across: number, t: number) => {
@@ -422,7 +423,8 @@ export function slidePath(s: Settings) {
     }
     const f = Math.min(1, Math.max(0, (t - at(a, 3)) / Math.max(1e-6, at(b, 3) - at(a, 3))))
     const x = mix(at(a, 0), at(b, 0), f), y = mix(at(a, 1), at(b, 1), f)
-    return { x, y, z: rockOut(profile, x, y) + mix(at(a, 2), at(b, 2), f) }
+    const stone = rockOut(profile, x, y)
+    return { x, y, z: stone + mix(at(a, 2), at(b, 2), f), stone, speed: mix(at(a, 4), at(b, 4), f) }
   }
 }
 /** How hard the falls strike the pool next to a free fall from the same lip. */

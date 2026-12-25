@@ -18,6 +18,7 @@ const highlights = new Set([
   'Travel speed',
   'Gravity',
   'Flight time',
+  'Time down the rock',
   'Discharge',
   'Normal reflectance',
   'Stone skips',
