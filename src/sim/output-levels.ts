@@ -31,7 +31,7 @@ export class OutputLevels {
     this.split ||= first
     this.separate = level
     this.muted = muted
-    this.apply(first || starting)
+    this.apply(starting, first)
   }
   // Relink at the speaker level immediately, but don't restore unity gain
   // over a still-playing full-scale mix. Only return to scene gain at rest.
@@ -40,15 +40,22 @@ export class OutputLevels {
     this.split = false
     this.apply()
   }
-  private apply(starting = false) {
+  private apply(starting = false, first = false) {
     const speakers = this.muted ? 0 : this.split ? this.local / 100 : 1
     const stream = this.separate === undefined ? speakers : this.separate / 100
     const now = this.speakers.context.currentTime
-    // On a silent start there is no sound to fade. Close the branch before
-    // the first frame at the new studio level, even at two zero faders.
     const set = (param: AudioParam, last: number, next: number) => {
-      if (starting && next === 0) param.cancelScheduledValues(now).setValueAtTime(0, now)
-      else if (last !== next) param.setTargetAtTime(next, now, .01)
+      // On a silent start there is no sound to fade. Set both destinations
+      // before the first sample, including a quiet but nonzero stream.
+      if (starting || first && next === 0) {
+        param.cancelScheduledValues(now).setValueAtTime(next, now)
+      } else if (last !== next) {
+        // On the first split the studio rises to full gain with a 35 ms
+        // time constant. Attenuate at least as fast as that rise multiplied
+        // by the requested level, so even a 1% fader cannot briefly surge.
+        const transition = first ? Math.min(.01, .035 * next) : .01
+        param.setTargetAtTime(next, now, transition)
+      }
     }
     set(this.speakers.gain, this.listening, speakers)
     set(this.stream.gain, this.sending, stream)

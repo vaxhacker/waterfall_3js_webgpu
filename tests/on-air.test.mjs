@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { audioNodes } from './src/sim/audio-nodes'
       export { OutputLevels } from './src/sim/output-levels'
       export { tuneAnswer } from './src/ui/whip'
       export { fitPicture } from './src/ui/stream-picture'
@@ -27,7 +28,7 @@ function volumeDesk() {
       value: 1, immediate: 1,
       cancelScheduledValues() { return this },
       setValueAtTime(value) { this.immediate = this.value = value },
-      setTargetAtTime(value) { this.value = value },
+      setTargetAtTime(value, _at, tau) { this.value = value; this.tau = tau },
     },
   }) }
   return new OutputLevels(context, context.createGain())
@@ -41,6 +42,36 @@ test('separating two zero faders closes both gates before the studio can turn up
   assert.equal(levels.master, 100)
   levels.route(50, true)
   assert.deepEqual([levels.speakers.gain.value, levels.stream.gain.value], [0, .5])
+})
+
+test('unlinking a quiet mix never causes a burst as the studio rises to full gain', () => {
+  // Both changes can begin in the very same audio block. Evaluate the Web
+  // Audio target curves instead of only checking where the faders settle.
+  const glide = (param, t) => param.tau
+    ? param.value + (param.immediate - param.value) * Math.exp(-t / param.tau)
+    : param.immediate
+  for (let level = 1; level <= 100; level++) {
+    const levels = volumeDesk(), speaker = level / 100
+    levels.listen(level)
+    levels.route(level, false)
+    const ctx = levels.stream.context
+    const studio = ctx.createGain().gain
+    studio.immediate = speaker
+    m.audioNodes(ctx).set(studio, levels.master / 100)
+    let peak = speaker
+    for (let frame = 0; frame < 4800; frame++) {
+      const t = frame / 48000, mix = glide(studio, t)
+      peak = Math.max(peak, mix * glide(levels.speakers.gain, t), mix * glide(levels.stream.gain, t))
+    }
+    assert.ok(peak <= speaker + 1e-6, level + '% became ' + (peak * 100).toFixed(2) + '%')
+  }
+})
+
+test('starting quietly sets both outputs before the first sample', () => {
+  const levels = volumeDesk()
+  levels.listen(3)
+  levels.route(7, false, true)
+  assert.deepEqual([levels.speakers.gain.immediate, levels.stream.gain.immediate], [.03, .07])
 })
 
 test('speaker and stream levels are independent across the complete fader range', () => {
