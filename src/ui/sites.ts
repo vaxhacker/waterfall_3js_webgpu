@@ -43,6 +43,11 @@ export interface Offer<Thing> {
 export const grade = (value: number, none: number, full: number) => Math.min(1, Math.max(0, (value - none) / (full - none)))
 export const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z)
 
+/** HUSH allows for the spread of the boughs, TINSEL for the size of the
+ * animal. Keep both clearances whichever one arrived first. */
+export const deerTreeGap = (radius: number, size: number, tall: number) =>
+  Math.max(.8 * radius + .5 * tall, .7 * radius + .8 * size)
+
 /** The room between a deer and a tree applies all along a walk, including
  * the turns. Sample the same path whether the tree or the deer came first. */
 export function* alongWalk(deer: Place & Partial<Pick<Deer, 'route'>>): Generator<Place> {

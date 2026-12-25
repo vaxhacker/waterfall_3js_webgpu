@@ -7,7 +7,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
 import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, fitsFrame, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, shapeStep, tallOf, type Cover, type Frame, type Shot, type Standing } from './herd-view'
-import { alongWalk, apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
+import { alongWalk, apart, bankTop, deerTreeGap, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
  * heights of a grown doe: toward the middle of the pool, and toward the viewer. */
@@ -73,14 +73,15 @@ type Counted = Held & { count: number }
 /** Ground occupied by trees and boulders. A pose can be changed before
  * the survey has found the first mark, so this check needs no camera. */
 export function deerSpace(s: Settings, terrain: Terrain) {
-  const taken = [
-    ...(s.xmasTrees ? treesOf(s, terrain).map(({ x, z, radius }) => ({ x, z, room: .8 * radius })) : []),
-    ...seatRocks(s).map(({ x, z, size }) => ({ x, z, room: .6 * size })),
-  ]
+  const trees = s.xmasTrees ? treesOf(s, terrain).map(({ x, z, radius }) => ({ x, z, radius })) : []
+  const rocks = seatRocks(s)
   return (deer: Standing & Partial<Pick<Deer, 'route'>>) => {
-    if (!taken.length) return
-    const room = .5 * tallOf(deer)
-    for (const at of alongWalk(deer)) if (taken.some(other => apart(other, at) < other.room + room)) return 'Too close together'
+    if (!trees.length && !rocks.length) return
+    const tall = tallOf(deer)
+    for (const at of alongWalk(deer)) {
+      if (rocks.some(rock => apart(rock, at) < .6 * rock.size + .5 * tall)) return 'Too close together'
+      if (trees.some(tree => apart(tree, at) < deerTreeGap(tree.radius, deer.size, tall))) return 'Too close together'
+    }
     return
   }
 }

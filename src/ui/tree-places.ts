@@ -8,8 +8,8 @@ import { openFalls, seatRocks } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
-import { backdropOf, bare, coverOf, fallsIn, inPicture, lightOf, openingShot, screened, screens, shapeStep, type Cover, type Frame, type Shot } from './herd-view'
-import { alongWalk, apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
+import { backdropOf, bare, coverOf, fallsIn, inPicture, lightOf, openingShot, screened, screens, shapeStep, tallOf, type Cover, type Frame, type Shot } from './herd-view'
+import { alongWalk, apart, bankTop, deerTreeGap, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 import { hides, isWhole, outline, type Body } from './trees-in-view'
 
 /** One tree of an arrangement. Its height and where it stands are in heights of
@@ -47,11 +47,16 @@ type Tree = Body & Spot & { placed: PlacedTree }
 /** Ground occupied by deer, their walks and boulders. Height edits need
  * this even before the survey has found the first mark. */
 export function treeSpace(s: Settings, terrain: Terrain) {
-  const taken = [
-    ...(s.deer ? herdOf(s, terrain).flatMap((deer) => [...alongWalk(deer)].map(({ x, z }) => ({ x, z, room: .8 * deer.size }))) : []),
-    ...seatRocks(s).map(({ x, z, size }) => ({ x, z, room: .6 * size })),
-  ]
-  return (tree: Body) => taken.some(other => apart(other, tree) < other.room + .7 * tree.radius) ? 'Too close together' : undefined
+  const herd = s.deer ? herdOf(s, terrain).map(deer => ({ size: deer.size, tall: tallOf(deer), path: [...alongWalk(deer)] })) : []
+  const rocks = seatRocks(s)
+  return (tree: Body) => {
+    if (rocks.some(rock => apart(rock, tree) < .6 * rock.size + .7 * tree.radius)) return 'Too close together'
+    for (const { size, tall, path } of herd) {
+      const gap = deerTreeGap(tree.radius, size, tall)
+      if (path.some(at => apart(at, tree) < gap)) return 'Too close together'
+    }
+    return
+  }
 }
 
 /** What the opening picture of one scene makes of a Christmas tree. */
