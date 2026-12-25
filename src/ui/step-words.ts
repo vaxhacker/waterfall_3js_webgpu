@@ -1,7 +1,8 @@
 import { opens, type Origin, type Step, type StepKind, type Visit } from '../sim/edit-history'
 import { isMacro } from '../sim/macro-dials'
+import { channels } from '../sim/modulation'
 import { structureChanges } from '../sim/scene-changes'
-import { defaults, presets, type Settings } from '../sim/settings'
+import { defaults, presets, type Parameter, type Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import type { Field } from './fields'
 import { describeChanges } from './setting-changes'
@@ -28,11 +29,31 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 /** These move other settings along. Name the choice, not its followers. */
 const leading: readonly Field[] = ['theme', 'liquid', 'path', 'region', 'look']
 
+/** What moves a setting, such as "LFO A 40%". A step holds only what it
+ * changed, so say nothing about the amounts if they are not in it. */
+function connections(side: Step['after'], key: Parameter) {
+  if (!side.routes) return ''
+  const mask = side.routes[key] ?? 0
+  const names = [...channels.map((id) => `LFO ${id}`), 'Sidechain'].flatMap((name, i) => {
+    const bit = 1 << i, amount = side.routeAmounts && (side.routeAmounts[key]?.[bit] ?? 1)
+    return mask & bit ? [amount === undefined ? name : `${name} ${Number((amount * 100).toPrecision(3))}%`] : []
+  })
+  return names.join(', ') || 'Not connected'
+}
+
+/** A new connection leaves the value alone. Tell what moves the setting then,
+ * or nothing if that is the same on both sides. */
+function reconnected({ before, after }: Step, key: Field, change: SettingChange): SettingChange {
+  if (!change.rewired || change.was !== change.now) return change
+  const was = connections(before, key as Parameter), now = connections(after, key as Parameter)
+  return was === now ? { was: '', now: '', rewired: true } : { was, now, rewired: false }
+}
+
 function edited(step: Step): StepWords {
   // Only what a step changed is known. The rest is equal on both sides.
   const from: Settings = Object.assign(Object.create(defaults), step.before)
   const to: Settings = Object.assign(Object.create(defaults), step.after)
-  const changes = describeChanges(from, to, Object.keys(step.after))
+  const changes = new Map([...describeChanges(from, to, Object.keys(step.after))].map(([key, change]) => [key, reconnected(step, key, change)]))
   const structure = structureChanges(from, to)
   const count = changes.size + structure.length
   const moved = ({ was, now }: SettingChange) => (was === now ? 'automation changed' : `${was} → ${now}`)

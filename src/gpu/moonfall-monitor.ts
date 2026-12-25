@@ -120,8 +120,8 @@ export class MoonfallMonitor {
     this.stills?.destroy()
     this.stills = this.device = undefined
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = this.retry = -Infinity
     this.deferred = false
