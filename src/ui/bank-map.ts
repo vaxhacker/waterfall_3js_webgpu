@@ -187,6 +187,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     back()
   }
   private readonly grab = (event: PointerEvent) => {
+    // Another finger must not take over what the first one holds.
+    if (!event.isPrimary || event.button !== 0) return
     cancelAnimationFrame(this.spring)
     const held = this.take(slotOf(event))
     if (!held) return

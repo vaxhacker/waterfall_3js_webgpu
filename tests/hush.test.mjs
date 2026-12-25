@@ -182,7 +182,8 @@ function mapWith(deer) {
   Object.assign(map, { land: terrain, offer, size: { w: 440, h: 300 }, requestUpdate() {}, toggleAttribute() {} })
   map.addEventListener('tune', ({ detail }) => { sent.push(detail.deer); show(detail.deer) })
   show(deer)
-  return { map, sent, show, offer, first: () => map.placing.at(0), take: (x, y) => map.grab(pointer(x, y)), pull: (x, y) => map.drag.move(pointer(x, y)) }
+  return { map, sent, show, offer, first: () => map.placing.at(0), take: (x, y) => map.grab(pointer(x, y)),
+    second: () => map.grab({ ...pointer(100), currentTarget: { dataset: { slot: '1' }, setPointerCapture() {} }, isPrimary: false, pointerId: 2 }), pull: (x, y) => map.drag.move(pointer(x, y)) }
 }
 
 test('a deer that stands beside the map walks on from its own place', () => {
@@ -226,6 +227,17 @@ test('a hand that still holds a deer of the last scene changes nothing in the ne
   for (const x of [215, 235, 260]) pull(x)
   assert.ok(sent.length, 'the next press takes a deer')
   assert.equal(map.placing.heading(0), theirs, 'the one of this scene')
+})
+
+test('a second finger on another deer takes nothing from the first', () => {
+  const herd = golden().offer.sites.slice(0, 2).map(({ x, z, heading }) => ({ ...buck, x, z, heading }))
+  const { map, take, pull, second } = mapWith(h.writeDeer(herd)), others = () => { const { x, z } = map.placing.herd.find(({ slot }) => slot === 1); return [x, z] }
+  const before = others()
+  take(200)
+  pull(230)
+  second()
+  pull(260)
+  assert.deepEqual(others(), before)
 })
 
 test('new redwoods move the deer on the map as they do in the scene', () => {
