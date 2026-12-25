@@ -285,9 +285,11 @@ test('Rock spray sits beside Return spray in Explorer', () => {
 })
 
 if (process.env.CASCADE_DAWN)
-  test('the last dry lane keeps its position and lighting beside a wet one on the GPU', async () => {
+  test('the last dry lane moves only where the rock reaches over it, and keeps its lighting, on the GPU', async () => {
     // A flat ledge at y=0. The penultimate lane hits it, the outer one
-    // misses it. Leave a nonzero runoff in both to exercise the GPU guard.
+    // misses it. Without lift even a nonzero runoff leaves it alone. With the
+    // lift that rock-contact.ts gives the lane beside a wet one, it rises out of
+    // the ledge where it would be inside, never slides, and stays put above it.
     const code = await withParts(`
       fn sat(x:f32)->f32 {return clamp(x,0.,1.);}
       struct Ribbon { source:vec3f, coords:vec3f, world:vec3f }
@@ -298,16 +300,23 @@ if (process.env.CASCADE_DAWN)
         floorField[32]=vec4f(.3,1.,0.,0.);
         floorField[33]=vec4f(.3,0.,0.,0.);
         floorField[65]=vec4f(1.,1.,0.,0.);
-        floorField[66]=floorField[65];
+        floorField[66]=vec4f(1.,0.,0.,0.);
         let p=vec3f(-4.,-.5,-4.5);
         let own=vec3f(1.,0.,0.);
-        let dry=rockDrape(p,.5,1.,0.);
-        let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
+        let alone=rockDrape(p,.5,1.,0.);
         let wet=rockDrape(p,.46875,1.,0.);
-        floorField[0]=vec4f(length(dry-p),length(lit-own),wet.y-p.y,wet.z-p.z);
+        floorField[66]=vec4f(0.,1.,0.,0.);
+        let beside=rockDrape(p,.5,1.,0.);
+        let above=vec3f(-4.,.5,-3.5);
+        let clear=rockDrape(above,.5,1.,0.);
+        let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
+        floorField[0]=vec4f(length(alone-p),length(lit-own),wet.y-p.y,wet.z-p.z);
+        floorField[1]=vec4f(length(clear-above),beside.x-p.x,beside.y-p.y,beside.z-p.z);
       }`, 'rock-spray')
     const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
-    const [offset, turn, lift, reach] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
-    assert.deepEqual([offset, turn], [0, 0])
+    const [offset, turn, lift, reach, over, aside, up, out] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
+    assert.deepEqual([offset, turn, over, aside], [0, 0, 0, 0])
     assert.ok(lift > .3 && reach > 1, 'the neighboring lane rises and slides over the rock')
+    // Straight up the face: height and depth change alike.
+    assert.ok(up > .3 && Math.abs(up - out) < 1e-5, `the dry lane beside it rises without sliding: ${up} up, ${out} out`)
   })
