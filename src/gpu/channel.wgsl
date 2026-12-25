@@ -134,7 +134,9 @@ fn rimStone(p:vec3f)->vec3f {
   if(g.plunging.z==0.&&g.entrain.w>0.){
     // A crack closes as its stream fades.
     let gather=g.fallShape.x*g.fallPath.w;
-    let closed=.6*(1.-smoothstep(0.,.25,g.entrain.w)*(1.-smoothstep(.32,.87,gather)));
+    let closed=.6*(1.-smoothstep(0.,.25,g.entrain.w)*(1.-smoothstep(.32,.87,gather)))
+      // The last of a side stream closes its crack for good, or the crowns would hop as it goes.
+      +.8*(1.-smoothstep(0.,.07,g.entrain.w));
     for(var i=1u;i<4u;i++){
       let jet=freeOutlet(i);
       let arm=runArm(mix(jet.x,BRINK.x,gather),d);
