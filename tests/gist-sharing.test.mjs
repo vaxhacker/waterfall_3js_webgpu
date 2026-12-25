@@ -16,6 +16,7 @@ const { outputFiles } = await build({
       export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
+      export { earlierScenes } from './src/sim/earlier-scenes'
       export { tagPNG } from './src/sim/png'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -112,8 +113,11 @@ test('scenes, tours and packs come back unchanged from their text', async () => 
   const plain = m.readDocument(json)
   assert.deepEqual([plain.scene.index, plain.scene.changed, plain.tours.length], [4, true, 0])
   assert.equal(m.readDocument(scene()).scene.changed, false)
-  // Links always say whether these have a hard floor, how the garden and the train are seen, and where a lighthouse stands.
-  const told = m.presets.flatMap(({ name }, i) => m.preset(i).hardFloor || ['Hemp Garden', 'The Train Is on Time'].includes(name) || m.preset(i).signalTower ? [i] : [])
+  // Opening a new share of a revised preset should still show an unedited scene.
+  const told = m.presets.flatMap(({ name }, i) => {
+    const s = m.preset(i)
+    return s.hardFloor || s.signalTower || Object.hasOwn(m.earlierScenes, name) ? [i] : []
+  })
   assert.ok(told.length > 3)
   for (const i of told) {
     const untouched = m.readDocument(await m.readShare(new URL(await m.shareURL(scene(i), site)).hash))
