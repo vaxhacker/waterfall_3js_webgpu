@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Keep the wind and mixer fixed. Each take edits the running Web Audio graph
@@ -226,7 +227,8 @@ export async function checkMetal(page) {
     assert.match(await host.locator('.audioMetalRate').innerText(), /Live/)
     assert.equal(await picker.inputValue(), 'Cold steel')
     await patch({ routes: {} })
-    for (const name of ['Pin Sweep depth', 'LFO B · Filter focus', 'Sidechain · Sweep depth']) await button(name).click()
+    for (const name of ['Pin Sweep depth', 'LFO B · Filter focus']) await button(name).click()
+    await toggleSidechain(button('Sidechain · Sweep depth'))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioMetalDepth'], ['map-lfo', { key: 'audioMetalFocus', bit: 2 }],
       ['map-lfo', { key: 'audioMetalDepth', bit: 16 }],

@@ -62,6 +62,7 @@ export class ParameterRoutes extends LitElement {
       this.chain = undefined
     }
   }
+  private stopPositioning?: () => void
   private hold = 0
   private held = false
 
@@ -104,6 +105,7 @@ export class ParameterRoutes extends LitElement {
       this.editing = 0
     }
     if (this.editing !== 16 || (this.mask & 16)) this.previewLink = undefined
+    if (!this.editing || this.docked) this.stopPositioning?.()
     this.listenOutside(!!this.editing)
     this.linkSource(!!this.mapping || this.editing === 16)
   }
@@ -111,6 +113,7 @@ export class ParameterRoutes extends LitElement {
     this.cancelHold()
     this.linkSource(false)
     this.listenOutside(false)
+    this.stopPositioning?.()
     this.editing = 0
     this.previewLink = undefined
     super.disconnectedCallback()
@@ -128,13 +131,26 @@ export class ParameterRoutes extends LitElement {
     // Keep the top layer and close on the next outside interaction instead.
     if (box.showPopover && !this.docked) {
       if(!box.matches(':popover-open'))box.showPopover()
-      const { left, bottom, top } = target.getBoundingClientRect()
-      const x = Math.min(window.innerWidth - box.offsetWidth - 8, left - 20)
-      const ceiling = window.innerHeight - box.offsetHeight - 8
-      const y = bottom + 6 <= ceiling ? bottom + 6 : Math.min(ceiling, top - box.offsetHeight - 6)
-      box.style.left = Math.max(8, x) + 'px'
-      box.style.top = Math.max(8, y) + 'px'
-      box.style.maxHeight = window.innerHeight - Math.max(8, y) - 8 + 'px'
+      // The source hint and range editor can grow after the first paint.
+      // Position the whole panel again so Connect stays within the window.
+      this.stopPositioning?.()
+      const place = () => {
+        const { left, bottom, top } = target.getBoundingClientRect()
+        const x = Math.min(window.innerWidth - box.offsetWidth - 8, left - 20)
+        const ceiling = window.innerHeight - box.offsetHeight - 8
+        const y = bottom + 6 <= ceiling ? bottom + 6 : Math.min(ceiling, top - box.offsetHeight - 6)
+        box.style.left = Math.max(8, x) + 'px'
+        box.style.top = Math.max(8, y) + 'px'
+      }
+      const size = new ResizeObserver(place)
+      size.observe(box)
+      window.addEventListener('resize', place)
+      this.stopPositioning = () => {
+        size.disconnect()
+        window.removeEventListener('resize', place)
+        delete this.stopPositioning
+      }
+      place()
     }
     if (sc) await sc.focusAmount()
     else box.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
@@ -162,7 +178,7 @@ export class ParameterRoutes extends LitElement {
       aria-pressed=${active}
       aria-disabled=${idle ? 'true' : nothing}
       ?data-idle=${!!rests}
-      aria-description=${rests ? `${rests}${active ? ' Click to disconnect.' : ''}` : !channel
+      aria-description=${rests ? `${rests}${active ? channel ? ' Click to disconnect.' : ' Open SC to disconnect.' : ''}` : !channel
         ? `${active ? 'Connected' : 'Off'}. Click to view the source, amount and range. Opening settings keeps the connection as it is.`
         : `Amount ${amount}%. Click to ${active ? 'disconnect' : 'connect'}. Hold or press ↓ to edit ${edit}.`}
       @pointerdown=${(e: PointerEvent) => {
@@ -193,7 +209,7 @@ export class ParameterRoutes extends LitElement {
       @click=${(e: MouseEvent) => {
         this.cancelHold()
         if (idle || (this.held && e.detail)) return
-        if (bit === 16 && !rests) {
+        if (bit === 16) {
           if (this.editing === bit) this.closeAmount()
           else void this.openAmount(bit)
           return
@@ -241,7 +257,7 @@ export class ParameterRoutes extends LitElement {
       }}
       @keydown=${(e: KeyboardEvent) => {
         e.stopPropagation()
-        if (e.key === 'Escape' || (e.key === 'Enter' && e.composedPath()[0] instanceof HTMLInputElement)) {
+        if (e.key === 'Escape' || (bit !== 16 && e.key === 'Enter' && e.composedPath()[0] instanceof HTMLInputElement)) {
           e.preventDefault()
           this.closeAmount()
         }
@@ -250,7 +266,7 @@ export class ParameterRoutes extends LitElement {
       <div class="row">
         ${bit === 16 ? html`<strong>${label} · ${this.mask & bit ? 'Connected' : 'Preview'}</strong>`
           : html`<label for="amt">${name} amount <output>${value}%</output></label>`}
-        <button class="map" aria-label="Close amount" aria-description="Return to the source button and keep your edits."
+        <button class="map" aria-label="Close amount" aria-description=${bit === 16 && !(this.mask & bit) ? 'Discard this preview and return to SC.' : 'Return to the source button and keep your edits.'}
           @click=${this.closeAmount}>${icon('close', 14)}</button>
       </div>
       ${bit === 16 ? this.sidechainEditor(label) : html`<input

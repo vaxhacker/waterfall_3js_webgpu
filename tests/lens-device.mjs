@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { repainted } from './repainted.mjs'
 
@@ -162,7 +163,7 @@ export async function checkLens(page) {
     await slider('Focus distance').press('Home')
     assert.deepEqual(await last(), { focus: 0.5, followFocus: false })
     await button('LFO A · Focus distance').click()
-    await button('Sidechain · Aperture · f-number').click()
+    await toggleSidechain(button('Sidechain · Aperture · f-number'))
     assert.deepEqual(await view.evaluate(el => el.actions), [
       ['pick-lens', 'focus'], ['pick-lens', 'macro'],
       ['map-lfo', { key: 'focus', bit: 1 }], ['map-lfo', { key: 'fStop', bit: 16 }],

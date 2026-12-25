@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -121,7 +122,7 @@ export async function checkMushikago(page) {
     assert.equal(await preset.inputValue(), '')
     await button('Pin Level').click()
     await button('LFO D · Spread').click()
-    await button('Sidechain · Chirp rate').click()
+    await toggleSidechain(button('Sidechain · Chirp rate'))
     await button('LFO A · Voices').press('ArrowDown')
     const amount = dial('LFO A amount · Voices')
     await amount.press('ArrowLeft')

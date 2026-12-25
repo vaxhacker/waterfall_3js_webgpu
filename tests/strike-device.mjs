@@ -1,3 +1,4 @@
+import { confirmSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // A mapping should sound exactly like a single hand attack at the same
@@ -90,6 +91,8 @@ export async function checkStrikeInputs(page) {
       const socket = host.locator(`[data-setting="${key}"] button[data-bit="16"]`)
       assert.ok(await socket.evaluate(el => el.matches(':focus')))
       await socket.press('Enter')
+      assert.equal(await socket.getAttribute('aria-pressed'), 'false')
+      await confirmSidechain(host)
       assert.equal(await socket.getAttribute('aria-pressed'), 'true')
       await socket.press('ArrowDown')
       const source = host.locator('chain-lane select')

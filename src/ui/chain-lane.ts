@@ -93,7 +93,7 @@ class LaneSelector extends LitElement {
       ${this.compact ? nothing : this.detector ? 'Key' : 'Source'}
       <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label=${this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
         aria-description=${hint} data-tip=${hint}
-        @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
+        @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation() }}
         @change=${(e: Event) => {
           this.dispatchEvent(new CustomEvent('lane-change', {
             detail: Number((e.currentTarget as HTMLSelectElement).value),

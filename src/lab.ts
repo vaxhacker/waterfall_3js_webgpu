@@ -473,21 +473,22 @@ export class Lab {
   }
   private pictureReader?: PictureReader
   private lastPicture = -Infinity
+  private stopPicture() {
+    if (!this.pictureReader) return
+    this.pictureReader.destroy()
+    delete this.pictureReader
+    this.lastPicture = -Infinity
+    this.chain.scene?.picture?.reset()
+    this.chain.previewPicture?.reset()
+  }
   private readPicture(device: GPUDevice, output: GPUTexture, s: Settings, now: number) {
-    const { chain, sim } = this
-    const live = chain.scene?.picture, preview = chain.previewPicture
-    if ((!live && !preview) || sim.paused || this.capture) {
-      this.pictureReader?.destroy()
-      delete this.pictureReader
-      this.lastPicture = -Infinity
-      return
-    }
+    if (this.sim.paused || this.capture || (!this.chain.scene?.picture && !this.chain.previewPicture))
+      return this.stopPicture()
     if (now - this.lastPicture < 80) return
     try {
       this.capturePicture(device, output, s, now)
     } catch (error) {
-      this.pictureReader?.destroy()
-      delete this.pictureReader
+      this.stopPicture()
       this.lastPicture = now + 5000
       pictures.error('Color sampling paused. The simulation continues.', error)
     }
@@ -496,13 +497,14 @@ export class Lab {
     const { chain, sim } = this
     const live = chain.scene?.picture, preview = chain.previewPicture
     if (this.pictureReader?.device !== device) {
-      this.pictureReader?.destroy()
+      this.stopPicture()
       this.pictureReader = new PictureReader(device)
       this.lastPicture = -Infinity
     }
     const reader = this.pictureReader, sampled = sim.time
     if (reader.read(output, pixels => {
-      if (reader !== this.pictureReader || this.disposed || this.sim !== sim || sim.time < sampled || sim.time - sampled > .5 || sim.paused || this.capture) return
+      if (reader !== this.pictureReader || this.device !== device || this.disposed || this.sim !== sim ||
+          sim.time < sampled || sim.time - sampled > .5 || sim.paused || this.capture) return
       if (live && live === chain.scene?.picture) live.receive(pixels, s)
       if (preview && preview === chain.previewPicture) preview.receive(pixels, s)
     })) this.lastPicture = now
@@ -951,6 +953,7 @@ export class Lab {
     // Keep the first useful error and prevent a late ready event hiding it.
     if (this.failed || this.disposed) return
     this.failed = true
+    this.stopPicture()
     this.reportWait(false)
     this.opening?.mark()
     this.exposure?.abort(new Error(reason))
@@ -975,7 +978,7 @@ export class Lab {
     this.scrubTour()
     this.previewStage?.destroy()
     this.stills?.dispose()
-    this.pictureReader?.destroy()
+    this.stopPicture()
     this.spatial?.destroy()
     delete this.glass
     for (const monitor of this.videoMonitors) monitor.close()
@@ -1210,6 +1213,7 @@ export class Lab {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
     const request = new FrameCapture(clipboard)
+    this.stopPicture()
     this.capture = request
     this.invalidate()
     if (clipboard) this.onNotice('Preparing PNG…')
@@ -1554,6 +1558,8 @@ export class Lab {
       }
       const previous = this.sim
       const previousIndex = this.index
+      // A pause can stop painting entirely. Cancel any outstanding read now.
+      if (this.sim.paused) this.stopPicture()
       if (this.chain.mode && this.chain.mode !== 'Water') {
         if (this.sim.paused) this.chain.pause()
         else this.chain.tick(this.glance, Math.min(0.5, (now - this.before) / 1000))
@@ -1658,7 +1664,7 @@ export class Lab {
         }
         const growing = this.paint(output, live, steps, dt)
         this.drawn = this.stage.single ? { scene, sim: this.sim, renderer } : undefined
-        this.readPicture(device, output, scene, now)
+        this.readPicture(device, output, live, now)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)

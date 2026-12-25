@@ -5,7 +5,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { assignable, editMapping } from '../sim/modulation'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { scoreSource, isPictureLane, pictureTarget, sensorIndex, isTrigger } from '../sim/scene-signals'
-import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
+import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit, SettingsPanel } from './fields'
 import { sensorRoute, quietReason } from './sensor-layout'
@@ -20,7 +20,8 @@ import styles from './styles/input-tools.css'
 import routes from './styles/input-targets.css'
 
 const quick: Parameter[] = ['spray', 'flow', 'mist', 'ripple', 'bloom', 'tintWaterHue', 'audioPad', 'audioSynth', 'macro1']
-type Selection = { key: Parameter; lane: ChainLane | 0; amount: number; range: RouteRange | undefined }
+const pictureQuick: Parameter[] = [...quick.filter(pictureTarget), 'audioRoar', 'audioSpray', 'audioEcho']
+type Selection = SidechainValue & { key: Parameter }
 
 export class InputTargets extends SettingsPanel {
   static override properties = {
@@ -44,8 +45,10 @@ export class InputTargets extends SettingsPanel {
   private returning: Parameter | undefined
 
   protected override willUpdate(changes: Map<PropertyKey,unknown>) {
-    if (changes.has('origin') && this.picking && this.selection && !this.connected(this.selection.key))
-      this.selection = { ...this.selection, lane: this.origin ?? 0 }
+    if (changes.has('origin') && this.picking && this.selection) {
+      if (isPictureLane(this.origin ?? 0) && !pictureTarget(this.selection.key)) this.choose()
+      else if (!this.connected(this.selection.key)) this.selection = { ...this.selection, lane: this.origin ?? 0 }
+    }
   }
   private connection(key: Parameter): Selection {
     const s = this.base
@@ -209,6 +212,8 @@ export class InputTargets extends SettingsPanel {
       : nothing}`
   }
   private picker() {
+    const targets = !isPictureLane(this.origin ?? 0) ? this.results
+      : this.results === quick ? pictureQuick : this.results.filter(pictureTarget)
     return html`<div class="field-pair">
       <label>Find a control
         <input type="search" placeholder="Search settings" .value=${this.search}
@@ -221,8 +226,8 @@ export class InputTargets extends SettingsPanel {
       </label>
       <label>Target
         <select id="target" aria-label="Target" @change=${(e: Event) => this.choose((e.currentTarget as HTMLSelectElement).value as Parameter)}>
-          <option value="" .selected=${!this.selection} disabled>${this.results.length ? 'Choose target…' : 'No matching controls'}</option>
-          ${this.results.map(key => html`<option value=${key} .selected=${this.selection?.key === key}>${targetLabel(this.base, key)}${this.connected(key) ? ' · Linked' : ''}</option>`)}
+          <option value="" .selected=${!this.selection} disabled>${targets.length ? 'Choose target…' : 'No matching controls'}</option>
+          ${targets.map(key => html`<option value=${key} .selected=${this.selection?.key === key}>${targetLabel(this.base, key)}${this.connected(key) ? ' · Linked' : ''}</option>`)}
         </select>
       </label>
     </div>`

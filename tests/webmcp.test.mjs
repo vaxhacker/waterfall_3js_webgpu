@@ -221,6 +221,25 @@ test('a shared LFO keeps its strength and names what else it moves', async () =>
   assert.ok(!(await use('automate_setting', { key: 'foam', from: 5, to: 15 })).error, 'its own LFO is free for it')
 })
 
+test('color automation round-trips as levels and pulses and refuses notes without changing the scene', async () => {
+  const { host, use } = shell()
+  const ranges = { from: 10, to: 60 }
+  for (const [source, level, trigger] of [
+    ['light', 33, 38], ['chroma', 34, 39], ['warmth', 35, 40], ['change', 41, 37], ['hue', 42, 43],
+  ]) {
+    for (const hits of [false, true]) {
+      const result = await use('automate_setting', { key: 'bloom', ...ranges, source, hits })
+      assert.deepEqual(result.automation, [{ source, ...(hits ? { hits } : {}), low: 10, high: 60 }])
+      assert.equal(host.settings.chainLanes.bloom, hits ? trigger : level)
+      assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, result.automation)
+      const snapshot = structuredClone(host.settings)
+      const refused = await use('automate_setting', { key: 'audioSynth', ...ranges, source, hits })
+      assert.match(refused.error, /visual control, water sound or effect/)
+      assert.deepEqual(host.settings, snapshot)
+    }
+  }
+})
+
 test('settings follow the water and the music', async () => {
   const { host, use } = shell()
   assert.deepEqual((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'impact' })).automation, [{ source: 'impact', low: 10, high: 60 }])

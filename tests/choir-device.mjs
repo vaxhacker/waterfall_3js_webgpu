@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Isolate Choir at the mixer and render through the existing master chain.
@@ -161,7 +162,7 @@ export async function checkChoir(page) {
     assert.equal(await picker.inputValue(), '')
     await click('Pin Vowel color')
     await click('LFO A · Vowel color')
-    await click('Sidechain · Breath choir')
+    await toggleSidechain(host.getByRole('button', { name: 'Sidechain · Breath choir', exact: true }))
     assert.deepEqual(await host.evaluate(el => el.events), [
       ['pin-setting', 'audioVowel'], ['map-lfo', { key: 'audioVowel', bit: 1 }],
       ['map-lfo', { key: 'audioChoir', bit: 16 }],

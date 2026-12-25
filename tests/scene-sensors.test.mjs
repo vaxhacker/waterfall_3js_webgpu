@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: [
       'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config',
       'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design',
-      'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks',
+      'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', '../gpu/picture-reader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -475,4 +476,86 @@ test('the original Glue key ordinals and all stored scene routes survive adding 
     examined++
   }
   assert.ok(examined>10)
+})
+
+test('resuming a held picture starts a new baseline even if simulation time stood still', () => {
+  const { chain, tick, s } = setup({ mist: 40, spray: 37 })
+  const picture = chain.scene.picture
+  picture.receive(frame(0, 0, 0), s)
+  tick(2)
+  picture.reset()
+  picture.receive(frame(255, 0, 0), s)
+  tick(2)
+  assert.equal(chain.scene.trigger(37).count, 0)
+  assert.equal(chain.scene.trigger(40).count, 0)
+  picture.receive(frame(0, 0, 0), s)
+  tick(16)
+  picture.receive(frame(255, 0, 0), s)
+  tick()
+  assert.equal(chain.scene.trigger(40).count, 1)
+})
+
+if (process.env.CASCADE_DAWN) test('WebGPU picture sampling keeps orientation, sends a single event and cancels pending reads', async () => {
+  const { gpu, globals } = nativeGpu()
+  const keys = ['GPUTextureUsage', 'GPUBufferUsage', 'GPUMapMode']
+  const saved = keys.map(key => globalThis[key])
+  const errors = []
+  const { s, chain, tick } = setup({ spray: 40, mist: 37 }, { pictureX: 0, pictureY: 0, pictureSize: 20 })
+  try {
+    for (const key of keys) globalThis[key] = globals[key]
+    // The canvas may use RGBA or BGRA. Replace the device between the two.
+    for (const format of ['rgba8unorm', 'bgra8unorm']) {
+      const device = await (await gpu.requestAdapter()).requestDevice()
+      device.addEventListener('uncapturederror', event => errors.push(event.error.message))
+      device.pushErrorScope('validation')
+      const picture = device.createTexture({
+        size: [256, 144], format, usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+      })
+      const reader = new m.PictureReader(device)
+      const mosaic = chain.scene.picture
+      mosaic.reset()
+      const read = async (red) => {
+        const full = new Uint8Array(256 * 144 * 4)
+        for (let y = 0; y < 144; y++) for (let x = 0; x < 256; x++) {
+          const left = red && x < 128 && y < 72
+          const i = (y * 256 + x) * 4
+          full[i + (left === (format === 'rgba8unorm') ? 0 : 2)] = 255
+          full[i + 3] = 255
+        }
+        device.queue.writeTexture({ texture: picture }, full, { bytesPerRow: 1024 }, [256, 144])
+        const { promise, resolve } = Promise.withResolvers()
+        assert.ok(reader.read(picture, pixels => resolve(pixels.slice())))
+        assert.equal(reader.read(picture, () => errors.push('second read')), false)
+        const pixels = await promise
+        assert.equal(pixels.length, 64 * 36 * 4)
+        assert.deepEqual([...pixels.slice(0, 4)], red ? [255, 0, 0, 255] : [0, 0, 255, 255])
+        assert.deepEqual([...pixels.slice(-4)], [0, 0, 255, 255])
+        mosaic.receive(pixels, s)
+        tick(3)
+      }
+      try {
+        const count = chain.scene.trigger(40).count
+        await read(false)
+        assert.equal(chain.scene.trigger(40).count, count)
+        await read(true)
+        await read(true)
+        assert.equal(chain.scene.trigger(40).count, count + 1)
+        assert.equal(chain.scene.trigger(37).count, count + 1)
+        assert.ok(reader.read(picture, () => errors.push('late read')))
+        reader.destroy()
+        assert.equal(reader.read(picture, () => errors.push('read after shutdown')), false)
+        await device.queue.onSubmittedWorkDone()
+        assert.equal(await device.popErrorScope(), null)
+        assert.deepEqual(errors, [])
+      } finally {
+        picture.destroy()
+        device.destroy()
+      }
+    }
+  } finally {
+    for (const [index, key] of keys.entries()) {
+      if (saved[index] === undefined) delete globalThis[key]
+      else globalThis[key] = saved[index]
+    }
+  }
 })

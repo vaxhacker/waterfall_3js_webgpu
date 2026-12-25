@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function renderCity(page) {
@@ -156,7 +157,7 @@ export async function checkCity(page) {
     assert.equal(await value('audioCityTraffic'), 0)
     assert.equal(await value('audioCityChords'), 83)
     await button('LFO B · Traffic').click()
-    await button('Sidechain · Spray').click()
+    await toggleSidechain(button('Sidechain · Spray'))
     assert.deepEqual(await host.evaluate(el => el.events), [
       ['map-lfo', { key: 'audioCityTraffic', bit: 2 }],
       ['map-lfo', { key: 'audioCitySpray', bit: 16 }],

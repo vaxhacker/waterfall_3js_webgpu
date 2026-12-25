@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Exercise the actual material editor with authored and live settings split,
@@ -77,7 +78,7 @@ export async function checkCaldera(page) {
     for (let i = 0; i < 4; i++) await maps.nth(i).click()
     assert.deepEqual(await app.boundingBox(), home)
     assert.deepEqual(await fader.boundingBox(), bounds)
-    await control('button', 'Sidechain · Lava heat').click()
+    await toggleSidechain(control('button', 'Sidechain · Lava heat'))
     assert.deepEqual(await app.evaluate(el => el.maps.at(-1)), { key: 'magmaHeat', bit: 16 })
     for (let i = 0; i < 4; i++) await maps.nth(i).click()
     assert.equal(await changes(), 0)
@@ -158,7 +159,7 @@ export async function checkCaldera(page) {
     assert.equal(await preset.inputValue(), 'Fire opal')
     await control('button', 'Pin Viscosity').click()
     await control('button', 'Map LFO · Viscosity').click()
-    await control('button', 'Sidechain · Viscosity').click()
+    await toggleSidechain(control('button', 'Sidechain · Viscosity'))
     await control('button', 'Map LFO · Viscosity').click()
     assert.equal(await app.evaluate(el => el.pins.at(-1)), 'magmaViscosity')
     assert.deepEqual(await app.evaluate(el => el.maps.at(-1)), {key:'magmaViscosity',bit:16})

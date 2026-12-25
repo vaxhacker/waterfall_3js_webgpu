@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
 import { strict as assert } from 'node:assert'
@@ -268,7 +269,7 @@ const panel = bench(async (page, browser) => {
   await explorer.evaluate((panel) =>
     panel.addEventListener('map-lfo', ({ detail }) => (window.route = detail)),
   )
-  await button('Sidechain · Flow rate').click()
+  await toggleSidechain(button('Sidechain · Flow rate'))
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
   await explorer.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
@@ -968,7 +969,7 @@ const settings = bench(async (page) => {
       }
       if (app === 'sensor') {
         const sensor = view.shadowRoot.querySelector('sensor-studio')
-        for (const field of ['senseFalls', 'senseDrops']) {
+        for (const field of ['senseFalls', 'senseDrops', 'pictureHue']) {
           if (!await sensor.reveal(field)) issues.push('Sens0R jump to ' + field)
           await collect(sensor.shadowRoot)
         }

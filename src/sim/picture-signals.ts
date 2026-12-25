@@ -20,6 +20,12 @@ export class PictureSignals {
   private window = ''
   private prime = true
 
+  /** A paused or replaced output has no previous frame to compare against. */
+  reset() {
+    this.age = Infinity
+    this.prime = true
+  }
+
   receive(pixels: Uint8Array, s: Settings) {
     if (pixels.length !== length) return
     const w = Math.max(1, Math.round(mosaicWidth * s.pictureSize / 100))

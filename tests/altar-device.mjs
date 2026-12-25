@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Isolated studio fixture. Never switch on the user's scene or touch audio.
@@ -119,7 +120,7 @@ export async function checkAltar(page) {
     await button('Unpin Sigil').click()
     await button('Map LFO · Altar glow').click()
     await button('LFO A · Altar glow').click()
-    await button('Sidechain · Altar glow').click()
+    await toggleSidechain(button('Sidechain · Altar glow'))
     await button('Map LFO · Altar glow').click()
     assert.deepEqual(await host.evaluate(el => el.signals),[
       ['pin-setting','altarMark'],['pin-setting','altarMark'],

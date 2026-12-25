@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -189,7 +190,7 @@ export async function checkDrone(page) {
     assert.deepEqual(await host.evaluate(el => el.reads), [])
     await button('Pin Drone level').click()
     await button('LFO A · Detune').click()
-    await button('Sidechain · Drift period').click()
+    await toggleSidechain(button('Sidechain · Drift period'))
     for (const [key, value] of Object.entries({ audioRoot: 110, audioLevel: 43, audioChoir: 49, audioPad: 0,
       audioMixDroneTapeB: -10, audioMixChoirTapeB: -12, routes: { audioDrift: 4 } }))
       assert.deepEqual(await get(key), value)

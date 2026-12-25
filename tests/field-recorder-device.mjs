@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -195,8 +196,9 @@ export async function checkFieldRecorder(page) {
     assert.ok(await host.evaluate(el => el.writes.length >= 5 && el.writes.every(w => Object.keys(w).join() === 'audioField')))
     await knob.dblclick()
     assert.equal(await value(), await page.evaluate(() => window.model.defaults.audioField))
-    for (const name of ['Pin Field level', 'LFO A · Field level', 'Sidechain · Field level'])
+    for (const name of ['Pin Field level', 'LFO A · Field level'])
       await host.getByRole('button', { name, exact: true }).click()
+    await toggleSidechain(host.getByRole('button', { name: 'Sidechain · Field level', exact: true }))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioField'], ['map-lfo', { key: 'audioField', bit: 1 }], ['map-lfo', { key: 'audioField', bit: 16 }],
     ])

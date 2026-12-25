@@ -68,7 +68,7 @@ export const wetStudies = [
 ] as const
 export type WetStudy = (typeof wetStudies)[number]
 
-/** A repeat audition can replace its own links, never an existing pink dot.
+/** A repeat audition can replace its own links, never an existing sidechain route.
  * Any manual routing edit or scene switch ends that ownership. Undo only
  * the scalar values still at their auditioned positions. */
 export class WetAudition {

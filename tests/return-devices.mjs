@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // The interface fixture has no audio context. Feed meter values directly
@@ -182,7 +183,7 @@ export async function checkReturnDevices(page) {
     await panel.getByLabel('Exact value · Root pitch').press('Enter')
     assert.deepEqual(await last(), { audioRoot: 220 })
     await readout('Root pitch 220 Hz · A3')
-    await role('button', 'Sidechain · Swing').click()
+    await toggleSidechain(role('button', 'Sidechain · Swing'))
     await role('button', 'Pin Audio tempo').click()
     assert.deepEqual(await panel.evaluate(el => el.commands.slice(-2)), [
       ['map-lfo', { key: 'audioSwing', bit: 16 }], ['pin-setting', 'audioTempo'],

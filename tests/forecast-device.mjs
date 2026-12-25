@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function mount(page, width = 900) {
@@ -66,7 +67,7 @@ export async function checkForecast(page, browser, bundle) {
     assert.equal(await writes(), 0)
     await button('Map LFO · Intensity').click()
     await button('LFO A · Intensity').click()
-    await button('Sidechain · Intensity').click()
+    await toggleSidechain(button('Sidechain · Intensity'))
     await button('Map LFO · Intensity').click()
     await button('Pin Weather').click()
     assert.deepEqual(await view.evaluate(el => el.events), [

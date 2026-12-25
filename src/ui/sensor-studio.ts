@@ -3,7 +3,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
-import { isPictureLane, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
+import { isPictureLane, isTrigger, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit } from './events'
 import type { Field } from './fields'
@@ -67,18 +67,26 @@ export class SensorStudio extends RouteEditor {
     super.willUpdate(changes)
     if (changes.has('owner') || !this.hasUpdated) {
       const links = consumers(this.base, true).targets
-      const routed = links[0]
+      // Open a saved color connection on its own page. Preserve the lead
+      // detector of existing scenes when none of the connections use color.
+      const sound = links.filter(key => key.startsWith('audio'))
+      const routed = links.find(key => isPictureLane(this.base.chainLanes[key] ?? 0))
+        ?? sound.find(key => isTrigger(this.base.chainLanes[key] ?? 0)) ?? sound[0] ?? links[0]
       this.lane = (routed && this.base.chainLanes[routed] || 4) as SceneLane
       if (isPictureLane(this.lane)) this.view = 'Synesthesia'
       else if (this.view === 'Synesthesia') this.view = 'Signals'
     }
   }
 
+  private selectView(view: View) {
+    this.view = view
+    if (view === 'Synesthesia' && !isPictureLane(this.lane)) this.lane = 37
+    if (view !== 'Synesthesia' && isPictureLane(this.lane)) this.lane = 4
+  }
   async reveal(field: Field) {
     if (!(sensorKeys as readonly string[]).includes(field)) return false
-    this.view = field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
-      : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup'
-    if (this.view === 'Synesthesia' && !isPictureLane(this.lane)) this.lane = 37
+    this.selectView(field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
+      : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup')
     return revealSetting(this, field)
   }
   async openTarget(target: Parameter) {
@@ -87,7 +95,7 @@ export class SensorStudio extends RouteEditor {
     if (sensorIndex(lane) >= 0) {
       this.lane = lane as SceneLane
       this.view = isPictureLane(lane) ? 'Synesthesia' : 'Signals'
-    } else this.view = 'Water pickup'
+    } else this.selectView('Water pickup')
     await this.updateComplete
     await this.targets?.open(target)
   }
@@ -217,11 +225,7 @@ export class SensorStudio extends RouteEditor {
         @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`)}
       <div class="surface">
         <studio-tabs label="Sens0R controls" .tabs=${tabs} .selected=${this.view}
-          @change-view=${(e: CustomEvent<View>) => {
-            this.view = e.detail
-            if (this.view === 'Synesthesia' && !isPictureLane(this.lane)) this.lane = 37
-            if (this.view !== 'Synesthesia' && isPictureLane(this.lane)) this.lane = 4
-          }}>
+          @change-view=${(e: CustomEvent<View>) => this.selectView(e.detail)}>
           <div class="deck">${keyed(this.editor, this.view === 'Signals' ? this.signals()
             : this.view === 'Synesthesia' ? this.synesthesia()
             : this.view === 'Water pickup' ? this.pickup() : this.contacts())}</div>

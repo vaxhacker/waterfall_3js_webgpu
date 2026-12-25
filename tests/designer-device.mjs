@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** The dedicated Designer has one map strip for the selected destination.
@@ -303,7 +304,7 @@ export async function checkDesigner(page) {
     const box = await popover.boundingBox()
     assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'SC editor fits the viewport')
     await page.keyboard.press('Escape')
-    await sidechain.click()
+    await toggleSidechain(sidechain)
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
     // Rock under the falls is cut to their width, so modulation rests there.
     const maps = () => host.evaluate((el) => el.maps.length)

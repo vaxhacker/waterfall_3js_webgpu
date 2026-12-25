@@ -156,6 +156,7 @@ class SensorScreen extends LitElement {
   private events() {
     let source = '', age = Infinity, live = 0
     for (const [i, row] of this.traces.entries()) {
+      if (isPictureLane(sceneSensors[i]!.level) !== isPictureLane(this.lane)) continue
       const v = row.at(-1)
       if (!v) continue
       if (v.level > .001 || v.trigger > .001) live++
