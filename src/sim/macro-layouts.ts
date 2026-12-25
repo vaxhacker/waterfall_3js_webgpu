@@ -2373,7 +2373,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['cushions', 'wring', 'flow', 'moss', 'mist', 'longlight', 'shade', 'glow'],
     'syncopation', { cushions: 'bells', wring: 'bubbles', flow: 'surge', mist: 'hall' },
   ),
-  'He Was Here Before the Snow': cast(
+  'Still Deciding About You': cast(
     ['ears', 'snow', 'winterfur', 'flow', 'frost', 'haze', 'lowsun', 'cobalt'],
     'breath', { snow: 'scatter', flow: 'surge', frost: 'bells', haze: 'hall' },
   ),

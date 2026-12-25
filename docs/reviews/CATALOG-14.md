@@ -653,7 +653,7 @@
 - [x] 559 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 - [x] 560 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 - [x] 561 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Deep moss · A fallow buck in soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 562 · [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 562 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 
 <a id="group-10"></a>
 

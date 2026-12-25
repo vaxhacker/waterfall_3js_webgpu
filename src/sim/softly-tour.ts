@@ -470,9 +470,9 @@ export const softScenes: ReelScene[] = [
     ['moss', 'fallow deer', 'rain', 'soft light'],
   ),
   softly(
-    'He Was Here Before the Snow',
+    'Still Deciding About You',
     'Red stag · Snow on the brink',
-    'He has the hill, the falls and the weather. He has not made up his mind about you.',
+    'He has the hill, the falls and the weather. Nobody moves until he is done.',
     'Ice memory',
     {
       ...water,
@@ -527,7 +527,7 @@ const shots: Readonly<Record<string, ShotMove>> = {
   'Not One of Them Slouches': move({ push: 8, yaw: -4, tilt: -2 }),
   'The Palms Bow First': move({ push: 7, yaw: 3 }),
   'Somebody Upholstered the Rocks': move({ push: 8, yaw: 4 }),
-  'He Was Here Before the Snow': move({ push: 10, yaw: -2 }),
+  'Still Deciding About You': move({ push: 10, yaw: -2 }),
 }
 // The tour looks up first here, and comes down with the snow and with the drops.
 const above: Readonly<Record<string, Partial<Settings>>> = {

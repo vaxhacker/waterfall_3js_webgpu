@@ -623,7 +623,7 @@ export const scores: Readonly<Record<string, Score>> = {
   'Not One of Them Slouches': ['Chin up', 1, 4, 3, 2, 5, 6, -7, 8],
   'The Palms Bow First': ['Batten down', 1, 2, 5, 4, 3, 6, -7, -8],
   'Somebody Upholstered the Rocks': ['Take a seat', 1, 4, -2, 3, 6, 5, -7, 8],
-  'He Was Here Before the Snow': ['He saw you first', 1, 2, 3, -4, 5, 6, -7, 8],
+  'Still Deciding About You': ['He saw you first', 1, 2, 3, -4, 5, 6, -7, 8],
 
   // A Week in December
   'The Lights Stay On Tonight': ['Lights out at midnight', -1, 2, 5, 3, 4, 6, -7, 8],

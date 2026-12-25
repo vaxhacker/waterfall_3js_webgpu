@@ -42,7 +42,7 @@ const flat = (stance = 'Standing', route = []) => ({ animal: { kind: 'White-tail
 
 test('scenes start without deer, but for a few, and links carry deer only when they are there', () => {
   assert.deepEqual(r.presets.filter((_, i) => r.preset(i).deer).map(({ name }) => name),
-    ['The Ceiling Needs Watering', 'Small Under Tall Trees', 'First Down to the Water', 'Somebody Upholstered the Rocks', 'He Was Here Before the Snow'])
+    ['The Ceiling Needs Watering', 'Small Under Tall Trees', 'First Down to the Water', 'Somebody Upholstered the Rocks', 'Still Deciding About You'])
   assert.ok(!Object.keys(r.presetPatch(at, r.preset(at))).some((key) => key.startsWith('deer')))
   const settings = { ...r.preset(at), deer: r.writeDeer([doe, null, { ...doe, stance: 'Walking' }]) }
   const patch = JSON.parse(JSON.stringify(r.presetPatch(at, settings)))

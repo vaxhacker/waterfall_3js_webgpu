@@ -213,7 +213,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Not One of Them Slouches': 'Tropical',
   'The Palms Bow First': 'Graphite',
   'Somebody Upholstered the Rocks': 'Graphite',
-  'He Was Here Before the Snow': 'Ice',
+  'Still Deciding About You': 'Ice',
 
   // A Week in December
   'The Lights Stay On Tonight': 'Champagne',
