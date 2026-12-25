@@ -115,7 +115,8 @@ gaze-lamps { flex: 1 1 56px; margin-bottom: 4px; }
   background: linear-gradient(#fbfdfc, #c3cfca 5px, #e6ecea 12px, #d3dcd9 60%, #bcc8c4);
   box-shadow: 0 -8px 18px -8px #0b2f2580;
 }
-shade-guide { align-self: center; height: 116px; }
+/* A hand holds the fan from below, out of the picture. */
+shade-guide { align-self: end; margin: -14px 0 -8px; }
 /* On the steel, beside the last heading. */
 maker-mark {
   position: absolute;
@@ -133,24 +134,24 @@ flow-slider::part(track) {
   --track: linear-gradient(90deg, var(--coral) var(--fill), #b9cfc5 var(--fill));
   --desk-track: 5px;
   --desk-field: inset 0 1px 1.500px #0b2f2566;
-  margin-top: -6px;
+  margin-top: -5px;
 }
 [data-param$=Hue] flow-slider::part(track), [data-param=maskIris] flow-slider::part(track) {
   --track: linear-gradient(90deg, #d8584b, #c9a02f 16.7%, #6fa843 33.3%, #35a394 50%, #4a7fc4 66.7%, #a35bb0 83.3%, #d8584b);
 }
 flow-slider::part(track)::-webkit-slider-thumb {
-  width: 14px;
-  height: 19px;
-  margin-top: -7px;
-  border-radius: 5px 5px 7px 7px / 4px 4px 12px 12px;
+  width: 12px;
+  height: 14px;
+  margin-top: -4px;
+  border-radius: 4px 4px 6px 6px / 3px 3px 9px 9px;
   background: linear-gradient(#fff 40%, #dbe6df);
   box-shadow: 0 0 0 1px #4d6f62, 0 2px 3px #0b2f2566;
 }
 flow-slider::part(track)::-moz-range-thumb {
-  width: 14px;
-  height: 19px;
+  width: 12px;
+  height: 14px;
   border: 0;
-  border-radius: 5px 5px 7px 7px / 4px 4px 12px 12px;
+  border-radius: 4px 4px 6px 6px / 3px 3px 9px 9px;
   background: linear-gradient(#fff 40%, #dbe6df);
   box-shadow: 0 0 0 1px #4d6f62, 0 2px 3px #0b2f2566;
 }
@@ -168,9 +169,9 @@ flow-slider::part(track):focus-visible::-moz-range-thumb { background: var(--ink
     h3 { margin-bottom: 2px; }
     bone-film { height: clamp(96px, 100dvh - 600px, 164px); margin-bottom: 7px; }
     tooth-chart, gaze-lamps { flex-basis: 46px; }
-    flow-slider::part(track) { margin-top: -8px; }
+    flow-slider::part(track) { margin-top: -7px; }
     .tray { padding: 7px 20px 5px 16px; }
-    shade-guide { height: 100px; }
+    shade-guide { margin-bottom: -5px; }
   }
 }
 @container openwide (width < 940px) {
@@ -186,19 +187,21 @@ flow-slider::part(track):focus-visible::-moz-range-thumb { background: var(--ink
   maker-mark { top: auto; bottom: 14px; }
 }
 @container openwide (width < 600px) {
-  article { grid-template: "open wide" auto "patient patient" 440px "mouth mouth" auto "sight sight" auto "tray tray" auto / minmax(0, 1fr) minmax(0, 1fr); font-size: 14px; }
+  article { grid-template: "open wide" auto "patient patient" 440px "looks looks" auto "mouth mouth" auto "sight sight" auto "tray tray" auto / minmax(0, 1fr) minmax(0, 1fr); font-size: 14px; }
   .open, .wide { height: auto; }
-  program-bar { --bar: 44px; --panel-corner: 22px; border-radius: 22px; }
-  .carve { bottom: 72px; }
+  program-bar { --bar: 44px; --panel-corner: 22px; grid-area: looks; width: calc(100% - 24px); margin: -10px 0 0; border-radius: 22px; }
+  .carve { bottom: 34px; }
   .cabinet { margin: 0 12px; padding: 5px 0; }
   .mouth { margin-top: 12px; }
   .cabinet > section { padding: 12px 14px; }
   tooth-chart, gaze-lamps { height: 128px; margin-bottom: 10px; }
   bone-film { height: 210px; margin-bottom: 14px; }
   .tray { grid-template-columns: minmax(0, 1fr); row-gap: 16px; margin-top: 8px; padding: 18px 24px 48px; }
-  shade-guide { height: 150px; }
+  shade-guide { justify-self: center; width: min(300px, 100%); margin: 0; }
   flow-slider { font-size: 14px; }
   flow-slider::part(track) { margin-top: 2px; }
+  flow-slider::part(track)::-webkit-slider-thumb { width: 18px; height: 22px; margin-top: -8px; }
+  flow-slider::part(track)::-moz-range-thumb { width: 18px; height: 22px; }
   .level + .level { margin-top: 6px; }
 }
 @media (forced-colors: active) {

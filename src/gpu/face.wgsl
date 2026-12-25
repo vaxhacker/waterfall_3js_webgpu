@@ -172,7 +172,7 @@ const down=44u;
 fn sheet(u:f32,age:f32)->vec3f{
   let t=g.light.w-.85*age;
   let sway=noise(vec2f(u*2.3+40.,t*3.1))-.5;
-  let x=u*(1.02-.2*age+.06*age*age)*g.maskOrigin.w+.16*age*sway;
+  let x=u*(1.1-.12*age+.1*age*age)*g.maskOrigin.w+.2*age*sway;
   let y=mix(.24,g.right.w,age*age);
   let z=.05+1.62*age+(.24-.1*age)*sqrt(max(0.,1.-u*u))+.22*age*(noise(vec2f(u*3.7+9.,t*4.3))-.5);
   return vec3f(x,y,z);
@@ -191,24 +191,24 @@ fn sheet(u:f32,age:f32)->vec3f{
   let u=s.at.x;
   let age=s.at.y;
   let t=g.light.w-.85*age;
-  let pull=u*(8.5+3.*age);
-  let thread=noise(vec2f(pull+3.,t*2.6));
-  let fine=noise(vec2f(pull*3.1+17.,t*7.));
-  let lace=noise(vec2f(pull*7.3+31.,t*17.));
-  let body=.5*thread+.32*fine+.18*lace;
-  let e=.02;
-  let bend=noise(vec2f(pull+3.+e*22.,t*2.6))-thread+.5*(noise(vec2f(pull*3.1+17.+e*22.,t*7.))-fine);
+  // A few broad folds hold together. Finer strands tear them into drops.
+  let pull=u*(4.2+1.3*age);
+  let fold=vec2f(pull+3.,t*3.1);
+  let strand=vec2f(pull*2.7+17.,t*8.);
+  let body=.5*noise(fold)+.31*noise(strand)+.19*noise(vec2f(pull*6.1+31.,t*27.));
+  let fine=noise(strand);
+  let bend=noise(fold+vec2f(.3,0.))-noise(fold)+.6*(noise(strand+vec2f(.4,0.))-fine);
   var n=normalize(cross(dpdy(s.place),dpdx(s.place)));
   if(dot(n,v)<0.){n=-n;}
-  n=normalize(n+g.right.xyz*bend*-2.4);
+  n=normalize(n+g.right.xyz*bend*-1.9);
   // Air gets in on the way down, and the edges fray.
-  let white=smoothstep(.36,.78,body+.33*age-.05);
-  let edge=1.-smoothstep(.7,1.,abs(u)+.34*(fine-.35)*(.35+age));
-  let gaps=smoothstep(.16,.42,body+.24*(1.-age));
-  let light=.45+.55*lit(s.place,n);
-  let water=mix(vec3f(.17,.46,.41),vec3f(.9,1.,.97)*1.25,white)*light;
+  let white=smoothstep(.4,.84,body+.36*age*age+.05);
+  let edge=1.-smoothstep(.74,1.,abs(u)+.3*(fine-.4)*(.3+age));
+  let gaps=smoothstep(.16,.4,body+.3*(1.-age));
+  let light=.5+.5*lit(s.place,n);
+  let water=mix(vec3f(.24,.6,.53),vec3f(.94,1.,.98)*1.2,white)*light;
   let glint=surgery(reflect(-v,n),.12)*(.05+.95*pow(1.-sat(dot(n,v)),4.))+vec3f(2.6)*shine(n,v,.2,.05)*light;
-  let a=edge*gaps*mix(.5,.94,white);
+  let a=edge*gaps*mix(.42,.93,white);
   return vec4f(printed(water+glint)*a,a);
 }
 

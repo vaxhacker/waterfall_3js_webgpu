@@ -5,7 +5,7 @@ import { oneWay, PressDrag, snap } from './press-drag'
 import styles from './styles/tooth-chart.css'
 import { lowerFangs, rowHalf, toothShapes } from './tooth-shapes'
 
-const wide = 2 * rowHalf, top = -.8, high = 2.5
+const wide = 2 * rowHalf, top = -1, high = 2.7
 /** Pixels of a drag for one more tooth. */
 const perTooth = 13
 

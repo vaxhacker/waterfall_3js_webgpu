@@ -11,16 +11,26 @@ import styles from './styles/patient-view.css'
 
 /** The face looks a little past the visitor. */
 const usual = .3
+
+const back = 'M62 640V376Q64 300 140 290 270 272 400 290 476 300 478 376V640'
+/** The back is upholstered in channels, each with a light of its own. */
+const channels = Array.from({ length: 8 }, (_, i) => {
+  const y = 276 + 46 * i
+  return svg`<path class="channel" clip-path="url(#back)" d=${`M50 ${y + 14}Q270 ${y - 8} 490 ${y + 14}V${y + 60}Q270 ${y + 38} 50 ${y + 60}Z`}/>`
+})
 const room = svg`<svg class="chair" viewBox="0 0 540 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <defs>
-    <linearGradient id="vinyl"><stop stop-color="#0f5a4b"/><stop offset=".2" stop-color="#2b8a75"/><stop offset=".5" stop-color="#3b9c86"/><stop offset=".82" stop-color="#1f7663"/><stop offset="1" stop-color="#0c4a3d"/></linearGradient>
-    <linearGradient id="chrome" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".38" stop-color="#b9c7c2"/><stop offset=".52" stop-color="#66766f"/><stop offset=".75" stop-color="#d3dedA"/><stop offset="1" stop-color="#fbfffd"/></linearGradient>
+    <clipPath id="back"><path d=${`${back}Z`}/></clipPath>
+    <linearGradient id="vinyl" y2="1" x2="0"><stop stop-color="#1c7461"/><stop offset=".22" stop-color="#4bb39b"/><stop offset=".6" stop-color="#258672"/><stop offset="1" stop-color="#0b4236"/></linearGradient>
+    <linearGradient id="round"><stop stop-color="#04261e" stop-opacity=".62"/><stop offset=".2" stop-color="#04261e" stop-opacity="0"/><stop offset=".8" stop-color="#04261e" stop-opacity="0"/><stop offset="1" stop-color="#04261e" stop-opacity=".62"/></linearGradient>
+    <linearGradient id="chrome" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".38" stop-color="#b9c7c2"/><stop offset=".52" stop-color="#66766f"/><stop offset=".75" stop-color="#d3deda"/><stop offset="1" stop-color="#fbfffd"/></linearGradient>
   </defs>
-  <path class="post" d="M250 620V240H290V620Z"/>
-  <path class="back" d="M104 640Q92 400 122 236 136 176 200 170H340Q404 176 418 236 448 400 436 640Z"/>
-  <path class="seam" d="M124 640Q112 410 138 246 150 192 204 188H336Q390 192 402 246 428 410 416 640M270 188V640"/>
-  <path class="rest" d="M168 168Q160 92 204 84 270 72 336 84 380 92 372 168 366 192 270 194 174 192 168 168Z"/>
-  <path class="seam" d="M182 162Q178 104 210 98 270 87 330 98 362 104 358 162"/>
+  <path class="post" d="M196 300V150h12V300ZM332 300V150h12V300Z"/>
+  <path class="rest" d="M158 176Q156 128 208 122 270 114 332 122 384 128 382 176V214Q380 246 270 248 160 246 158 214Z"/>
+  ${channels}
+  <path class="round" d=${back}/><path class="piping" d=${back}/>
+  ${[1, -1].map((side) => svg`<g transform=${`translate(270 0) scale(${side} 1)`}><path class="post" d="M213 520h15V640h-15Z"/>
+    <path class="arm" d="M182 508Q182 488 204 487H262Q284 488 284 508T262 529H204Q182 528 182 508Z"/><path class="light" d="M196 496Q230 490 270 496"/></g>`)}
 </svg>`
 const lamp = svg`<svg class="lamp" viewBox="0 0 300 84" aria-hidden="true">
   <defs><linearGradient id="dish" y2="1"><stop stop-color="#f8fdfb"/><stop offset=".45" stop-color="#a9dcc7"/><stop offset="1" stop-color="#5fa88e"/></linearGradient>

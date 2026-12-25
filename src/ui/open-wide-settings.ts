@@ -13,10 +13,10 @@ export const faceGroups = {
   },
   Ribs: { maskRibs: 'Rib pairs', maskRibSpan: 'Rib span' },
   Eyes: { maskEyes: 'Eye size', maskPop: 'Stare', maskLook: 'Divergence' },
-  Shade: { maskHue: 'Face hue', maskTint: 'Face saturation', maskRegalia: 'Bronze headdress' },
-  Age: { maskWrinkle: 'Etched wrinkles', maskSutures: 'Bone seams', maskPatina: 'Sculpture age' },
+  Shade: { maskHue: 'Hue', maskTint: 'Saturation', maskRegalia: 'Headdress' },
+  Age: { maskWrinkle: 'Wrinkles', maskSutures: 'Bone seams', maskPatina: 'Sculpture age' },
   // The color of the irises is also that of both glows.
-  Glow: { maskIris: 'Iris pigment', maskGlow: 'Socket radiance', maskPhosphor: 'Luminous seams' },
+  Glow: { maskIris: 'Iris pigment', maskGlow: 'Sockets', maskPhosphor: 'Seams' },
   Place: { maskX: 'Side to side', maskY: 'Mouth height', maskZ: 'Forward' },
 } as const satisfies Record<string, Partial<Record<Parameter, string>>>
 export type FaceGroup = keyof typeof faceGroups
@@ -39,10 +39,10 @@ export function openWideIdle(key: Field, s: Settings) {
   if (key === 'maskTusks' && !raised(s, 'maskJaw')) return 'Raise Jaw length first.'
   if (key === 'maskRibSpan' && !ribs) return 'Raise Rib pairs first.'
   if (key === 'maskLook' && !eyes) return 'Raise Stare first.'
-  if (key === 'maskIris' && !crowned && !raised(s, 'maskGlow') && !raised(s, 'maskPhosphor') && !eyes) return 'Raise Stare, Socket radiance or Luminous seams first.'
+  if (key === 'maskIris' && !crowned && !raised(s, 'maskGlow') && !raised(s, 'maskPhosphor') && !eyes) return 'Raise Stare, Sockets or Seams first.'
   // Armor covers the crown of the skull. Ribs keep their bare bone.
-  if (key === 'maskSutures' && crowned) return 'Lower Bronze headdress to zero first.'
-  if (key === 'maskPhosphor' && crowned && !ribs) return 'Lower Bronze headdress to zero or raise Rib pairs first.'
+  if (key === 'maskSutures' && crowned) return 'Lower Headdress to zero first.'
+  if (key === 'maskPhosphor' && crowned && !ribs) return 'Lower Headdress to zero or raise Rib pairs first.'
 }
 
 /** What the button of a scene without a face sets. */

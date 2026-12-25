@@ -24,11 +24,11 @@ export interface FaceLook {
   readonly top: number
 }
 
-/** The top of the skull or of its headdress, with a little air. */
+/** The top of the skull or of its headdress, with room for the lamp over it. */
 export function faceTop(s: Settings) {
   const crown = s.maskRegalia > 0 ? 4.72 + 0.76 * s.maskRegalia : 4.77
   const stretched = crown + (crown - 2.67) * (s.maskCrane - 1) * 0.68
-  return Math.max(4.6, (0.74 + 0.26 * s.maskCrane) * stretched + 0.42)
+  return Math.max(5.3, (0.74 + 0.26 * s.maskCrane) * stretched + 1.2)
 }
 
 const camera = new PerspectiveCamera(angle)
