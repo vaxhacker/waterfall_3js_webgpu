@@ -126,6 +126,7 @@ export class InstrumentMenu extends LitElement {
   declare preview?: AppPreviewRenderer
   declare private shown: AppId | undefined
   private previewDelay = 0
+  private previewFrame = 0
   /** The app that is about to take over the preview. */
   private next: AppId | undefined
   private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
@@ -140,18 +141,27 @@ export class InstrumentMenu extends LitElement {
   /** Its stars were just changed, so it stays in the preview even without any. */
   private justRated: AppId | undefined
 
-  private peek(id?: AppId) {
+  private stopWaiting() {
     clearTimeout(this.previewDelay)
+    cancelAnimationFrame(this.previewFrame)
     this.next = undefined
+  }
+
+  private peek(id?: AppId) {
+    this.stopWaiting()
     if (!id || !this.preview || !this.expanded || !this.canPreview.matches) {
       this.shown = undefined
       return
     }
     if (this.shown === id) return
     this.next = id
+    // The mouse is heard once in a frame. When frames are slow it can be
+    // somewhere else by now, and the next frame says so first.
     this.previewDelay = window.setTimeout(() => {
-      this.next = undefined
-      if (this.expanded && this.offers(id)) this.shown = id
+      this.previewFrame = requestAnimationFrame(() => {
+        this.next = undefined
+        if (this.expanded && this.offers(id)) this.shown = id
+      })
     }, 135)
   }
 
@@ -168,9 +178,7 @@ export class InstrumentMenu extends LitElement {
   /** The pointer went on before the next app took over, so the one in the
    * preview stays there. */
   private keepShown() {
-    if (!this.shown || !this.offers(this.shown)) return
-    clearTimeout(this.previewDelay)
-    this.next = undefined
+    if (this.shown && this.offers(this.shown)) this.stopWaiting()
   }
 
   /** Favorites stay beside the list, also while a search hides them there. */
