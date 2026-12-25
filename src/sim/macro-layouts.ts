@@ -2353,9 +2353,9 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
 
   // Count Until It Lands
-  'Trumpet Vine, Late Afternoon': cast(
-    ['trumpets', 'threads', 'vines', 'drift', 'lowsun', 'trails', 'moss', 'glow'],
-    'duet', { trumpets: 'birds', threads: 'surge', drift: 'bubbles', lowsun: 'hall' },
+  'Nobody Planted the Poppies': cast(
+    ['sow', 'threads', 'poppyBreeze', 'drift', 'lowsun', 'trails', 'poppySilk', 'glow'],
+    'duet', { sow: 'birds', threads: 'surge', drift: 'bubbles', lowsun: 'hall' },
   ),
   'It Brings Its Own Light': cast(
     ['lantern', 'threads', 'trails', 'riverrise', 'moss', 'mist', 'longlight', 'glow'],

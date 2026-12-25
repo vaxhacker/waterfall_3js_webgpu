@@ -516,7 +516,7 @@ export const gestures = {
 
   // Count Until It Lands
   taller: ['Raise the cliff', ['realHeight', 180, 0.94], ['realCoarsen', 0.6, 1.06], ['realPlume', 0.4, 1.14]],
-  trumpets: ['Open the trumpets', ['vineFruit', 0.6, 0.94], ['bloomHue', 22, 1.08], ['vineGlow', 0.7, 1.18]],
+  sow: ['Let them spread', ['poppies', 32, 0.94], ['poppySize', 0.28, 1.08], ['grass', 24, 1.18]],
   swifts: ['Call the swifts home', ['bats', 24, 0.94], ['batSpeed', 0.6, 1.08], ['batSize', -0.2, 1.18]],
 
   // Lost Property

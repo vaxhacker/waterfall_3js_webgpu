@@ -208,7 +208,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Nobody Lives Out Here': 'Ice',
 
   // Count Until It Lands
-  'Trumpet Vine, Late Afternoon': 'Tropical',
+  'Nobody Planted the Poppies': 'Tropical',
   'It Brings Its Own Light': 'Ice',
   'Three Streams Before Dark': 'Lava',
   'Straight Down the Green Wall': 'Tropical',
