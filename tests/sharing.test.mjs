@@ -348,6 +348,29 @@ test('Ribbon Candy links and tours made before the landing eddies keep their smo
   for (const key of eddies) assert.equal(opened[key], now[key], key)
 })
 
+test('side streams keep their old paths in saved edits and tours and use the new ones in preset bookmarks', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const site = 'https://example.com/'
+  for (const name of ['Lunar Tide', 'Event Horizon', 'The Spores Have Clocks']) {
+    const index = presets.findIndex(p => p.name === name)
+    const now = preset(index)
+    assert.ok(now.reach > 1 && now.sideJets > 0, name)
+    assert.deepEqual(await open(new URL(presetURL(index, site)).hash), now, name)
+    for (const edits of [{}, { reach: 0.93 }, { fallGather: 35 }]) {
+      const patch = { $mix: 1, bloom: 41, ...edits }
+      const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+      const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+      const tour = await readTour(wire('tour', { name: 'Older', loop: false, cues: [stop] }))
+      for (const saved of [old, tour.cues[0].settings])
+        assert.deepEqual([saved.reach, saved.fallGather, saved.bloom], [edits.reach ?? 1, edits.fallGather ?? 0, 41], name)
+      const current = { ...now, ...edits }
+      const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
+      assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current, name)
+    }
+  }
+})
+
 test('three scenes open without the depth and glow of 1.8 in what was made before it', async () => {
   const flat = { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 }, site = 'https://example.com/'
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))

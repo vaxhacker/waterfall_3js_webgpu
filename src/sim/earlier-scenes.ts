@@ -13,6 +13,10 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
+  // Preserve the original paths of the side streams in saved edits.
+  'Lunar Tide': { reach: 1, fallGather: 0 },
+  'Event Horizon': { reach: 1 },
+  'The Spores Have Clocks': { reach: 1, fallGather: 0 },
   // Until 1.11.0 it was by day, on a bank with other ground under the tree.
   'The Train Is on Time': {
     region: 'Mud flats', terrainSeed: 150, sky: 'Sunlight', elevation: 20, exposure: -0.9,
