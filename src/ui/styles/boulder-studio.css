@@ -1,4 +1,4 @@
-:host { display: block; position: relative; min-width: 0; }
+:host { display: block; position: relative; min-width: 0; background: #0b1013; }
 .boulder {
   --aqua: #a9d4e6;
   --ui-muted: #9aa8af;
@@ -18,7 +18,15 @@
 say-line { padding: 0 var(--pad); }
 .why { position: absolute; left: 0; right: 0; top: calc(var(--lower) + 16px); max-width: 480px; margin: 0 auto; padding: 0 24px; text-align: center; font-size: 18px; font-weight: 600; line-height: 1.4; text-wrap: balance; text-shadow: 0 1px 4px #000; }
 rock-formation-controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); column-gap: 28px; padding: 16px 20px; }
-maker-mark { display: flex; justify-content: flex-end; padding: 0 20px 14px; --maker-ink: var(--ui-muted); }
+details { color: #e6edf0; border-top: 1px solid #b3dcea26; font: 600 14px/1.25 system-ui, sans-serif; }
+summary { list-style: none; display: flex; align-items: center; gap: 10px; height: 43px; padding: 0 20px; cursor: pointer; background: linear-gradient(#182328, #121a1e); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ""; width: 7px; height: 7px; border: solid #9bb6bc; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+details[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+summary:hover, summary:focus-visible { background: #223337; }
+summary small { color: #a8b8bc; font-size: 12px; font-weight: 450; }
+maker-mark { margin-left: auto; --maker-ink: #93a5aa; }
+@media (width < 480px) { summary small { display: none; } summary { padding: 0 14px; } }
 
 .phone { --pad: 14px; --stones-pad: 14px; --stones-align: flex-start; --shelf-size: 13px; --say-size: clamp(15px, 4.2vw, 17px); --say-pad: 11px; --say-gap: 6px; }
 
@@ -31,15 +39,18 @@ maker-mark { display: flex; justify-content: flex-end; padding: 0 20px 14px; --m
 .side say-line { margin-top: auto; }
 .side .why { left: auto; right: 0; top: 22px; width: var(--right); box-sizing: border-box; z-index: 2; }
 
-/* A computer's screen is rarely high enough for the sliders below the falls. They stand beside them, on the same wall. */
+/* When open on desktop, Cliffs occupies the right of the drawing. */
 .banked::after { content: ""; position: absolute; top: 0; bottom: 84px; right: 0; width: calc(var(--right) + 40px); background: linear-gradient(90deg, #080b0d00, #080b0dd9 48px); mask: linear-gradient(#000 calc(100% - 56px), #0000); pointer-events: none; }
 .banked .lower { z-index: 1; }
 .banked .why { right: var(--right); }
-.banked ~ rock-formation-controls { position: absolute; top: 0; right: 0; bottom: 142px; width: 236px; box-sizing: border-box; grid-template-columns: minmax(0, 1fr); align-content: space-between; row-gap: 0; padding: 14px 18px 4px 6px; }
-.banked ~ maker-mark { position: absolute; right: 0; bottom: 116px; padding: 0 18px 0 0; }
+.banked ~ details[open] rock-formation-controls {
+  position: absolute; top: 0; right: 0; bottom: 156px; width: 236px; box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr); align-content: space-between; gap: 6px;
+  padding: 14px 18px 6px 6px; overflow-y: auto; scrollbar-width: thin;
+}
 /* The inks of a light window are dark. Beside the falls the sliders wear those of the wall instead. */
 @container style(--desk-style: light) {
-  .banked ~ :is(rock-formation-controls, maker-mark) {
+  details rock-formation-controls {
     --silver-ink: #e6edf0;
     --aqua: #a9d4e6;
     --ui-muted: #9aa8af;

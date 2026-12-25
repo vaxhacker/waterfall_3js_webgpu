@@ -416,6 +416,37 @@ both('boulders have weight, and stop dead', (kit) => {
   assert.ok(over <= 0 && under <= 0, 'neither swings past')
 })
 
+both('an off-target release cancels a drag, even after a replacement was previewed', (kit) => {
+  const full = kit.writeRocks(Array.from({ length: 8 }, (_, i) => ({ shape: 'Block', material: i === 1 ? 'Jade' : i === 3 ? 'Copper' : 'Slate', turn: 0 })))
+  for (const screen of ['phone', 'side', 'desktop']) {
+    const t = open(kit, full, { screen, touch: screen !== 'desktop', calm: true })
+    const { bench, layout } = t
+    if (screen === 'desktop') bench.fit(kit.boulderLayout(...screens.desktop, true))
+    const prior = bench.standing[3].boulder
+    bench.choose(prior)
+    const bottoms = { x: bench.view.across, y: layout.h - 5 }
+    for (const outside of [{ x: 2 * bench.view.across + 30, y: 100 }, { x: -12, y: 120 }, { x: 60, y: -10 }, bottoms]) {
+      for (const fresh of [true, false]) {
+        const from = fresh ? t.shelf('Tooth') : bench.aim(1)
+        t.down(from, fresh ? 'Tooth' : undefined)
+        const pickup = { x: from.x, y: from.y - 25 }
+        t.glide(from, pickup, .08)
+        t.glide(pickup, t.over(0), .3)
+        t.run(.2)
+        if (fresh) assert.equal(bench.replacing, 'Block', screen)
+        assert.notEqual(bench.text, full)
+        bench.move(outside)
+        bench.frame(1 / 60)
+        assert.equal(bench.cancelling, true)
+        bench.up()
+        t.run(.3)
+        assert.deepEqual([bench.text, t.sent.at(-1), bench.holding], [full, full, false])
+        assert.equal(bench.chosen, prior)
+      }
+    }
+  }
+})
+
 both('a slip over the ledge is a tap too, and the scene keeps the boulder', (kit) => {
   const { bench, sent, layout: { falls } } = open(kit, '2BA', { screen: 'side', touch: true })
   let { x, y } = bench.aim(0)

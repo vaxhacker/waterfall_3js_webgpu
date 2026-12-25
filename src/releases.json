@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.10.2",
+    "title": "Water follows the shape of each boulder",
+    "changes": [
+      "Turn a Wedge to send water left or right. A Tooth splits the stream, a Dome spreads it and a Block makes a curtain. Boulder shows which rocks are dry or under water.",
+      "The Cliffs controls fold away to give you more room. The material picker tells you which stones will change.",
+      "When all eight places are full, Boulder tells you which stone a drop would replace. Release outside the picture and shelf to cancel the move."
+    ]
+  },
+  {
     "version": "1.10.1",
     "title": "App previews keep their buttons in place",
     "changes": [

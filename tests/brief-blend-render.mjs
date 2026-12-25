@@ -112,7 +112,7 @@ export async function checkHiddenBlend(page, source) {
       engine.update(12, 6, a, 0)
       await engine.ready
       const decks = new Set(), scenes = []
-      const mix = { side: 'A', reverse: false, position: 0, slot: side => ({ settings: side === 'A' ? a : b }) }
+      const mix = { side: 'A', reverse: false, position: 0, shown: side => ({ settings: side === 'A' ? a : b }) }
       // A blend of one second that starts at 0.4 s, in frames of 20 ms.
       const gone = 0.4 + at
       let progress = 0

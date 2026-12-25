@@ -415,21 +415,20 @@ small {
     left: 8px;
   }
 }
-/* The falls stay in view beside the drawing, or above it on a phone. Only
-   there do the sliders under the boulders scroll. */
+/* Boulder keeps its controls inside the window. On a phone the cliffs
+   unfold below the shelf and scroll with the picture. */
 :host(#boulder) {
-  --window-width: clamp(640px, 40vw, 760px);
+  --window-width: 640px;
   --boulder-top: clamp(6px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--boulder-top) - 6px);
   left: clamp(8px, 1vw, 14px);
   top: var(--boulder-top);
 }
 :host(#boulder) #content { padding: 0; }
-@media (width >= 720px) and (height >= 1184px) { :host(#boulder) { --window-width: 640px; } }
 @media (width < 720px) {
   :host(#boulder) {
     --window-width: min(100vw - 12px, 440px);
-    --window-height: min(100dvh - 12px, var(--window-width) * .984 + 218px);
+    --window-height: min(100dvh - 12px, var(--window-width) * .984 + 238px);
     left: max(6px, 50vw - 220px);
   }
   :host(#boulder:not([floating])) { top: auto; bottom: 8px; height: fit-content; }
