@@ -8,7 +8,7 @@ import { advice } from './advice'
 import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
-import { deerKey, deerPlaces } from './deer-places'
+import { deerKey, deerPlaces, deerSpace } from './deer-places'
 import { deerGroups, deerHead, deerPose } from './deer-samples'
 import { screenOf, type Standing } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
@@ -93,8 +93,9 @@ export class HushStudio extends InstrumentPanel {
     const { coming, offer, settings: s } = this
     // Undo or another scene leaves nothing to bring.
     if (coming && (s.deer || !awaited(coming, s, this.here, this.pins))) this.coming = undefined
-    else if (coming && offer?.done) {
+    else if (coming && offer) {
       const herd = groupFor(offer, coming.ids, screenOf(innerWidth, innerHeight))
+      if (!herd && !offer.done) return
       this.coming = undefined
       if (herd) this.write(herd.text)
       else this.refuse('There is no good place for a deer here.')
@@ -110,6 +111,7 @@ export class HushStudio extends InstrumentPanel {
     const { herding, offer } = this, wish = herding?.count ? next : this.wish
     if (!herding || !offer) return
     const added = herding.add({ ...wish, x: 0, z: 0, heading: 0 }, offer, site)
+    if (!added && wish.stance === 'Walking' && offer.sites.length) return this.refuse(cannot.Walking)
     if (!added) return this.refuse(herding.count ? 'There is no other good place here.' : 'There is no good place for a deer here.')
     this.ring.slot = added.slot
     this.wish = first
@@ -122,7 +124,7 @@ export class HushStudio extends InstrumentPanel {
       this.wish = { ...this.wish, ...patch }
       return
     }
-    const deer = herding.change(slot, patch)
+    const deer = herding.change(slot, patch, this.offer ?? { sites: [], flaw: deerSpace(this.settings, land) })
     if (deer === undefined || patch.stance === 'Walking' && !herdingOf({ ...this.settings, deer }, land).at(slot)?.route.length) return this.refuse(cannot[patch.stance ?? 'Standing'])
     this.write(deer)
   }

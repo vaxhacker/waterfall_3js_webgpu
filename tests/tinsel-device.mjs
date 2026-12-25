@@ -146,17 +146,31 @@ async function desktop(browser) {
   assert.deepEqual(await trees(), moved, 'Escape puts it back')
   await page.waitForTimeout(550)
   assert.equal(await studio.locator('.why').textContent(), '')
-  const turn = studio.locator('drag-target.turn'), ring = await middle(chosen)
-  await drag(await middle(turn), [ring[0] + 90, ring[1]])
+  const turn = studio.locator('drag-target.turn'), handle = await middle(turn), ring = await middle(chosen)
+  // Jump straight out of the map so the captured pointer has no in-map steps.
+  for (const from of [ring, handle]) {
+    await t.down(from)
+    await page.mouse.move(corner.x + width + 20, ring[1])
+    await t.up()
+    assert.deepEqual(await trees(), moved, 'the picture outside the map cannot move or turn the tree')
+  }
+  await drag(handle, [Math.min(ring[0] + 90, corner.x + width - 4), ring[1]])
   near((await trees())[1].turn, 270, 12, 'a quarter turn')
 
   // The keyboard does the same.
   await asked()
   await chosen.focus()
-  const [, start] = await trees()
-  for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) await chosen.press(key)
-  const [, walked] = await trees()
-  assert.notDeepEqual([walked.x, walked.z], [start.x, start.z], 'arrows take it a step')
+  // Four clear steps can finish exactly where they started.
+  let [, walked] = await trees(), steps = 0
+  for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
+    await chosen.press(key)
+    const [, now] = await trees()
+    const distance = Math.hypot(now.x - walked.x, now.z - walked.z)
+    assert.ok(distance <= .21, `${key} moved the tree ${distance} m without Shift`)
+    steps += +(distance > .05)
+    walked = now
+  }
+  assert.ok(steps >= 3, `arrows took it ${steps} of 4 steps`)
   for (const key of ['Shift+ArrowLeft', 'Shift+ArrowRight']) await chosen.press(key)
   const [, hopped] = await trees()
   assert.ok(Math.hypot(hopped.x - walked.x, hopped.z - walked.z) > .8, 'with Shift to another place')
