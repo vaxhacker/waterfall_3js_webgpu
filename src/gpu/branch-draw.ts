@@ -27,7 +27,7 @@ type Level = 0 | 1 | 2 | 3
 interface Run { form: { first: number; count: number }; from: number; to: number }
 interface Seen { runs: Run[]; lee: [from: number, to: number][] }
 
-/** The vines of one landscape. All of them share a few bent shapes. */
+/** The vines of one landscape. All of them bend the same few shapes. */
 export class BranchDraw {
   readonly frame = new Float32Array(bareBranches.length)
   private readonly shadow = new Float32Array(bareBranches.length)

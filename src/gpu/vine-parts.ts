@@ -84,17 +84,25 @@ export class VineParts {
     low.fill(Infinity)
     high.fill(-Infinity)
   }
-  finish(strands: Strand[]): Vines {
-    const total = vineLists.reduce((sum, key) => sum + this.lists[key].count, 0), data = new Float32Array(total * pieceWords)
-    let first = 0
-    const spans = {} as Record<VineList, Uint32Array>
+  /** The strands were the last plants. Those that stand together and thin out
+   * together come to lie together, so that few draws hold them. */
+  finish(strands: readonly Strand[]): Vines {
+    const at = (i: number) => this.bounds.slice(4 * i, 4 * i + 4), clocked = this.bounds.length / 4 - strands.length
+    const sorted = strands.map((strand, i) => ({
+      strand, i: clocked + i, group: `${at(clocked + i).slice(0, 3).map((v) => Math.floor(v / 4))} ${strand.prop} ${strand.hang}`,
+    })).sort((a, b) => a.group.localeCompare(b.group) || a.strand.priority - b.strand.priority)
+    const order = [...Array(clocked).keys(), ...sorted.map(({ i }) => i)]
+    const total = vineLists.reduce((sum, key) => sum + this.lists[key].count, 0)
+    // Copied as whole words, because packed angles are no real floats.
+    const data = new Uint32Array(total * pieceWords), spans = {} as Record<VineList, Uint32Array>
+    let next = 0
     for (const key of vineLists) {
-      const { words, count, ends } = this.lists[key]
-      // A copy as whole words, because packed angles are no real floats.
-      new Uint32Array(data.buffer).set(new Uint32Array(words.buffer, 0, count * pieceWords), first * pieceWords)
-      spans[key] = Uint32Array.from(ends, (end) => first + end)
-      first += count
+      const { words, ends } = this.lists[key], from = new Uint32Array(words.buffer)
+      spans[key] = Uint32Array.of(next, ...order.map((i) => {
+        data.set(from.subarray(ends[i]! * pieceWords, ends[i + 1]! * pieceWords), next * pieceWords)
+        return next += ends[i + 1]! - ends[i]!
+      }))
     }
-    return { data: data.buffer, spans, bounds: Float32Array.from(this.bounds), strands }
+    return { data: data.buffer, spans, bounds: Float32Array.from(order.flatMap(at)), strands: sorted.map(({ strand }) => strand) }
   }
 }

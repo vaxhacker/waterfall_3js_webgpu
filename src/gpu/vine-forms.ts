@@ -13,7 +13,7 @@ const plain: readonly Pair[] = [[0, 0], [0.07, -0.085], [0.17, -0.15], [0.28, -0
   [0.375, 0.26], [0.34, 0.37], [0.28, 0.5], [0.205, 0.645], [0.125, 0.79], [0.055, 0.915], [0, 1]]
 const arrow: readonly Pair[] = [[0, 0], [0.09, -0.11], [0.22, -0.2], [0.36, -0.19], [0.5, -0.1], [0.445, 0.02], [0.375, 0.12],
   [0.41, 0.24], [0.325, 0.35], [0.31, 0.47], [0.2, 0.63], [0.125, 0.79], [0.05, 0.92], [0, 1]]
-const speck = { rim: [0, 2, 6, 13], inner: [] }, coarse = { rim: [0, 2, 4, 7, 10, 13], inner: [] }, middling = { rim: [0, 1, 3, 4, 5, 7, 8, 10, 12, 13], inner: [0.6] }
+const coarse = { rim: [0, 2, 4, 7, 10, 13], inner: [] }, middling = { rim: [0, 1, 3, 4, 5, 7, 8, 10, 12, 13], inner: [0.6] }
 const fine = { rim: plain.map((_, i) => i), inner: [0.35, 0.7] }
 
 /** Triangles of one level of detail, and where each shape lies among them. */
@@ -68,8 +68,20 @@ export function buildForms() {
     if (bracts) for (const i of [0, 1]) grid('bract', 2, bracts, i)
     if (stalk) grid('stalk', 1, stalk)
   }
+  // Too small to show more than a fold, five rays and a line.
+  const kite = () => {
+    const [foot, tip] = [0, 1].map((y) => point('blade', 0, y, 0, y))
+    for (const side of [-1, 1]) faces.push(foot!, point('blade', side * plain[5]![0], plain[5]![1], side * arrow[4]![0], arrow[4]![1], 1), tip!)
+  }
+  const rays = () => {
+    for (let i = 0; i < 5; i++) faces.push(...[[0, 0], [1, 1], [-1, 1]].map(([u, s]) => point('petal', u!, s!, i)))
+  }
+  const ribbon = () => {
+    const [a, b] = [0, 1].map((t) => [-1, 1].map((side) => point('wood', 0.5, t, side, side / 6)))
+    strip(a!, b!)
+  }
   const levels = [
-    { leaf: made(() => blade(speck)), flower: made(() => flower(1, 1, 0, 0, 0, 0)), wood: made(() => tube('wood', 3, 1)) },
+    { leaf: made(kite), flower: made(rays), wood: made(ribbon) },
     { leaf: made(() => blade(coarse)), flower: made(() => flower(1, 1, 0, 0, 0, 0)), wood: made(() => tube('wood', 3, 1)) },
     { leaf: made(() => { blade(middling); grid('stalk', 1, 3) }), flower: made(() => flower(2, 3, 5, 1, 2, 3)), wood: made(() => tube('wood', 5, 2)) },
     { leaf: made(() => { blade(fine); grid('stalk', 1, 5) }), flower: made(() => flower(4, 6, 10, 4, 4, 6)), wood: made(() => tube('wood', 9, 5)) },
