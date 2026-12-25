@@ -703,6 +703,41 @@ test('an interrupted stream restores its last working scene once, never the broa
   assert.equal(kept.size, 0)
 })
 
+test('a stream checkpoint restores both decks and the video look without going live or holding black', t => {
+  const kept = keepSession(t)
+  for (const name of ['Zigzag', 'Page peel', 'Chroma key', 'Inset']) {
+    for (const position of [0.18, 0.81]) {
+      const { shell, lab } = controller()
+      lab.settings = { ...m.preset(0), flow: 6.789 }
+      lab.sim.paused = true
+      shell.originalScene = lab.json()
+      const mix = new m.Crossfader({ index: 0, settings: lab.settings }, 4)
+      lab.crossfader = mix
+      mix.switchTo({ name, border: 22, keyHue: 103 })
+      mix.seek(position)
+      const frame = mix.frame()
+      lab.settings = frame.settings
+      lab.index = frame.index
+      lab.stage.liveBlackout = 1
+      shell.broadcast.state = 'live'
+      shell.broadcast.health.flowing = true
+      shell.keepScene()
+      assert.equal(kept.size, 1)
+      const again = controller()
+      again.lab.ready = false
+      assert.ok(again.shell.resumeScene())
+      assert.equal(again.lab.stage.liveBlackout, 0)
+      assert.deepEqual([again.shell.broadcast.active, again.shell.broadcast.failed], [false, true])
+      const restored = again.lab.crossfader
+      assert.equal(restored.position, position)
+      assert.deepEqual(restored.switcher, mix.switcher)
+      for (const side of ['A', 'B']) assert.equal(restored.slot(side).index, mix.slot(side).index)
+      assert.equal(restored.slot('A').settings.flow, 6.789)
+      assert.equal(kept.size, 0)
+    }
+  }
+})
+
 test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
   keepSession(t)
   const open = (preview = false) => {
