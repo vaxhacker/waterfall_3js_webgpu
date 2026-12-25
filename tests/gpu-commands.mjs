@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       'sim/slide-levels',
       'lab',
       'sim/placed-rocks',
+      'sim/rock-shapes',
       'sim/rock-slide',
       'sim/slide-drag',
       'sim/photo',
@@ -225,7 +226,7 @@ function resource(spec) {
   }
   return object
 }
-export function deviceForAudit() {
+export function deviceForAudit(onDraw) {
   const log = { draws: [], uniforms: [], samples: [], dispatches: [], waveCopies: [], copies: [], live: 0, peak: 0 }
   const pipeline = (spec) => ({
     ...spec,
@@ -233,8 +234,10 @@ export function deviceForAudit() {
   })
   const pass = () => {
     let current
-    const draw = (...args) =>
+    const draw = (...args) => {
+      onDraw?.(current, ...args)
       log.draws.push([current.vertex.entryPoint, current.fragment?.entryPoint, ...args])
+    }
     return {
       setPipeline(p) {
         current = p
