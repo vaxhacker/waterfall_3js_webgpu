@@ -97,6 +97,7 @@ import planetariumShader from './planetarium.wgsl'
 import veilShader from './veil.wgsl'
 import landingShader from './landing.wgsl'
 import foamDetail from './foam-detail.wgsl'
+import foamLace from './foam-lace.wgsl'
 import foamState from './foam-state.wgsl'
 import plungeShader from './plunge.wgsl'
 import channel from './channel.wgsl'
@@ -434,7 +435,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     christmas ??= shader('Christmas trees', airjetShader, scene, ...xmasShaders)
     return christmas
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, foamLace, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
