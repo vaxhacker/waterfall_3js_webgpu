@@ -9,6 +9,8 @@ const { outputFiles } = await build({
       export { retroTour } from './src/sim/retro-tour'
       export { waterfront } from './src/gpu/waterfront'
       export { landscape } from './src/gpu/landscape'
+      export { towerLight } from './src/gpu/lighthouse'
+      export { Terrain } from './src/sim/terrain'
       export { fieldKey } from './src/gpu/field'
       export { waterfrontBank } from './src/ui/waterfront'
       export { defaults, presets, preset } from './src/sim/settings'
@@ -43,6 +45,8 @@ const {
   fieldKey,
   waterfront,
   landscape,
+  towerLight,
+  Terrain,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('waterfront objects are optional and live controls preserve the terrain cache', () => {
@@ -269,4 +273,42 @@ test('the skiff lantern hangs clear of the bow seat and the painter runs from th
       assert.ok(hung.low > 0.6 && hung.high < 1.2)
     }
   }
+})
+
+/** The tower's own triangles, given the land without it. */
+function tower(s, preview = false) {
+  const { vertices, solidCount } = landscape({ ...s, signalTower: 0, foliage: false }, preview)
+  const land = vertices.slice(0, solidCount * 8), parts = []
+  // These banks have moved apart already.
+  waterfront({ ...s, skiff: 0, jetty: 0, opening: 1 }, (a, b, c, kind, finish) => parts.push({ points: [a, b, c], kind, finish: [finish].flat()[0] }), preview, preview, land)
+  return { parts, terrain: new Terrain(vertices, solidCount, s.basin, s.depth) }
+}
+
+test('every lighthouse stands on the ground with its foot in sight and its lamp in the sky', () => {
+  const scenes = presets.map((_, i) => preset(i)).filter((s) => s.signalTower > 0)
+  assert.equal(scenes.length, 6)
+  for (const s of [...scenes, { ...defaults, signalTower: 1 }, { ...defaults, signalTower: 0.4, region: 'Open highlands' }]) for (const preview of [false, true]) {
+    const { parts, terrain } = tower(s, preview), size = s.signalTower
+    const heights = (from, to) => parts.filter(({ kind, finish }) => kind === 5.125 && finish >= from && finish < to).flatMap(({ points }) => points.map(([, y]) => y))
+    const wall = Math.min(...heights(10.19, 10.46)), pier = Math.min(...heights(10.06, 10.18))
+    const lens = heights(16.1, 16.3), lamp = (Math.min(...lens) + Math.max(...lens)) / 2
+    // Most of the ground under the wall lies below it, and the pier goes on down.
+    let below = 0
+    for (let i = 0; i < 16; i++) below += terrain.at(s.towerX + size * Math.sin(i * Math.PI / 8), s.towerZ + size * Math.cos(i * Math.PI / 8)) < wall
+    assert.ok(below >= 10 && pier < wall - 0.6 * size, `${s.region} ${s.towerX}: ${below} of 16`)
+    assert.ok(lamp > 11.6 * size - 0.01 && lamp - wall > 2.8 * size)
+    if (s.towerX !== defaults.towerX) assert.ok(Math.abs(lamp - 11.65 * size) < 0.02)
+  }
+})
+
+test('the lamp over the door joins the lights of the scene after the Christmas trees', () => {
+  const s = { ...defaults, signalTower: 1, towerX: 0, towerZ: 5 }, dark = Array(56).fill(0)
+  const land = { at: () => 0.6 }
+  assert.equal(towerLight(defaults, dark, land), dark)
+  const [x, y, z, height, red, green, blue, wide] = towerLight(s, dark, land)
+  assert.ok(z > 6 && Math.abs(x) < 0.5 && y > 1 && height > 0 && wide > 0 && red > green && green > blue)
+  const trees = [...dark]
+  for (let i = 0; i < 48; i += 8) trees[i + 3] = 1
+  assert.equal(towerLight(s, trees, land), trees, 'one place is too few')
+  assert.equal(towerLight({ ...s, signalPower: 0 }, dark, land)[4], 0)
 })

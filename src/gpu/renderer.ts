@@ -118,6 +118,7 @@ import { canopyDusk, canopyRays, canopyUniforms, RedwoodAir } from './redwoods/a
 import { patience, RedwoodGrove } from './redwoods/grove'
 import { wooded } from './redwoods/sites'
 import { ChristmasTrees } from './christmas/trees'
+import { towerLight } from './lighthouse'
 import type { TreeMonitor } from './christmas/monitor'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
@@ -2382,7 +2383,7 @@ export class Renderer {
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps)
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...towerLight(s, christmas?.lamps(s) ?? noTreeLamps, this.land))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
