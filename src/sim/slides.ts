@@ -67,10 +67,12 @@ const rates = new Set<Parameter>([
   'saverRate', 'saverSpin', 'toastSpeed', 'toastFlap', 'hyperXW', 'hyperYZ', 'hyperWY', 'interfereTravel', 'soapDrift',
   'crtRoll', 'vrSpin', 'vrSpeed', 'floorScroll',
   // Plants and animals
-  'palmTempo', 'twirl', 'swimSpeed', 'shoalTurn', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops',
+  'palmTempo', 'twirl', 'swimSpeed', 'shoalTurn', 'finBeat', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops',
   // Machines, and what floats, hangs or drips
   'machinePulse', 'machineCycle', 'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll',
   'orbShimmerHz', 'shardSpeed', 'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
+  // The way that marbled liquids have come is measured in ribbons of this size
+  'mixScale', 'mixStretch',
   // Plants that grow up, or grow and shrink in turn
   'growSeconds', 'growStart', 'growCycle',
 ])

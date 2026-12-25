@@ -520,3 +520,53 @@ test('the picture, the wind sensor and a scene that opens paused have the same g
     renderer.destroy(); maps.destroy(); output.destroy()
   }
 })
+
+test('the bubbles over hot springs and lava vents rise at their pace, in a blend and under an oscillator', () => {
+  const away = (from, to) => (time) => m.morph(scene(from), scene(to), Math.min(.999, (time - 600) / 1.5), false)
+  const warm = scene('Warm Earth at Station Four')
+  for (const [name, at] of [['Yellowstone', away('Yellowstone · Sky Vent', 'Antarctica · The Black Lead')],
+    ['Steam in the Cedars', away('Steam in the Cedars', 'Rainforest A.M.')], ['Warm Earth', (time) => modulate(warm, time)]]) {
+    const sim = new m.Simulation(), pace = [], seen = []
+    sim.time = 600
+    for (let k = 0, before; k < 180; k++) {
+      const s = at(sim.time)
+      sim.tick(s)
+      // The first bubble, from 0 when it forms to 1 when it bursts.
+      const now = sim.ventData[3]
+      if (k) seen.push((now - before + 1) % 1)
+      pace.push(m.boiling(s).frequency)
+      before = now
+    }
+    assert.ok(Math.max(...pace) > 1.05 * Math.min(...pace), `${name} has nothing that moves the pace`)
+    assert.ok(Math.max(...seen) < 1.13 * Math.max(...pace) / 120 + 1e-5,
+      `${name}: a bubble comes ${(120 * Math.max(...seen)).toFixed(2)} times a second, not ${(1.12 * Math.max(...pace)).toFixed(2)}`)
+  }
+})
+
+test('the picture, a photo and a scene that opens paused have the bubbles where they were', () => {
+  const { renderer, output, maps, rig, sim, s } = setup({ quality: 'Low', temperature: 127, ventCount: 12 })
+  try {
+    sim.time = 3600
+    const bubble = () => sim.ventData[3]
+    for (let k = 0; k < 20; k++) {
+      sim.tick(s)
+      if (k >= 10) s.boilRate += .01
+    }
+    const before = bubble()
+    s.boilRate += .01
+    renderer.render(output, rig, sim, s, 0)
+    assert.ok(Math.abs(bubble() - before) < 1e-6, `a slider moves the bubble from ${before} to ${bubble()}`)
+    assert.deepEqual(sim.forkForPhoto().boils.apart(s, sim.time), sim.boils.apart(s, sim.time))
+    const old = new m.Simulation()
+    old.time = 600.3
+    old.paused = true
+    const opened = new m.Simulation(), { settings } = m.restoreScene(m.sceneJSON(s, rig, old, 0), new m.CameraRig(), opened)
+    const at = (boilRate) => { const now = { ...settings, boilRate }; return m.boiling(now).frequency * opened.time + opened.boils.apart(now, opened.time).vents }
+    assert.equal(opened.boils.apart(settings, opened.time).vents, 0, 'it opens as it was saved')
+    assert.ok(Math.abs(at(settings.boilRate + .01) - at(settings.boilRate)) < 1e-9, 'a slider moved in the pause leaves the bubbles where they are')
+    sim.clear()
+    assert.equal(sim.boils.apart(s, 0).vents, 0)
+  } finally {
+    renderer.destroy(); maps.destroy(); output.destroy()
+  }
+})

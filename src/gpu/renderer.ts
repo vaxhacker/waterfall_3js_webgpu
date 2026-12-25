@@ -1724,7 +1724,7 @@ export class Renderer {
       lightning = flash(s, sim.time),
       heat = boiling(s)
     const capillarity = filmCoefficients(s)
-    if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain)
+    if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain, 0, undefined, sim.boils.apart(s, sim.time).vents)
     const stream = streamedMaps(this.maps)
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
@@ -1777,7 +1777,7 @@ export class Renderer {
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
-    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q)
+    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q, weight[1]!)
     const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
     if (hasIceFront(s)) this.iceFront ??= new IceFrontDraw(device, p.poppyFrame)
     this.iceFront?.update(s, [sun.x, sun.y, sun.z], camera.pictureTime, this.miniature ? 0 : q)

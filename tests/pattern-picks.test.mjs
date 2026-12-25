@@ -57,9 +57,9 @@ test('a new count in the picture is either a pattern or known to be safe', () =>
 const rates = ['neonDrift', 'neonTravel', 'cityCloudSpeed', 'cityMotion', 'codeSpeed', 'veilSpeed', 'bowTravel', 'shimmerRate',
   'detailDrift', 'pulseRate', 'bandClock', 'diagramSpeed', 'pullRate', 'saverRate', 'saverSpin', 'toastSpeed', 'toastFlap',
   'hyperXW', 'hyperYZ', 'hyperWY', 'interfereTravel', 'soapDrift', 'crtRoll', 'vrSpin', 'vrSpeed', 'floorScroll', 'palmTempo',
-  'twirl', 'swimSpeed', 'shoalTurn', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops', 'machinePulse', 'machineCycle',
+  'twirl', 'swimSpeed', 'shoalTurn', 'finBeat', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops', 'machinePulse', 'machineCycle',
   'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll', 'orbShimmerHz', 'shardSpeed',
-  'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
+  'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate', 'mixScale', 'mixStretch',
   'growSeconds', 'growStart', 'growCycle']
 
 test('a rate that deals a pattern anew or turns the sky, and a scale the water travels in, stay with their scene', () => {

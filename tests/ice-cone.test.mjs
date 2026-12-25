@@ -29,6 +29,8 @@ const { outputFiles } = await build({
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const cold = { ...m.defaults, freeze: 40, airTemp: -10, frost: 80, iceGlaze: .9, sideJets: 0, iceColumn: 1, iceCone: .8, iceSeeps: .7 }
 const path = m.waterPath(cold, 0)
+/** All of the icicles but how far each drop has come. That goes on from where it was. */
+const hung = (icicles) => icicles.filter((_, i) => i % 16 < 15)
 /** The ice as the graphics card gets it. */
 globalThis.GPUBufferUsage ??= { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }
 function drawn(land = {}) {
@@ -36,15 +38,18 @@ function drawn(land = {}) {
   const device = {
     createBuffer: ({ label }) => ({ label, destroy() {} }),
     createBindGroup: () => ({}),
-    queue: { writeBuffer({ label }, _, data) {
+    queue: { writeBuffer({ label }, at, data) {
       if (label === 'Ice') now.frame = [...data]
-      if (label === 'Icicles') { now.icicles = [...data]; now.built++ }
+      if (label !== 'Icicles') return
+      // The drops come last, and are told again while their pace moves.
+      if (at) now.icicles.splice(at / 4, data.length, ...data)
+      else { now.icicles = [...data]; now.built++ }
     } },
   }
   const ice = new m.IceConeDraw(device, {})
   const pass = { setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, drawIndexed: (_, many) => { now.shown = many ?? now.shown } }
   now.show = (s, time = 0) => {
-    ice.update(m.liveSettings(s, { time, signalTime: time }), land, 0, 1, 1)
+    ice.update(m.liveSettings(s, { time, signalTime: time }), land, 0, 1, time)
     now.shown = 0
     ice.draw(pass, () => 1, () => 2, () => 3)
     return now
@@ -164,7 +169,7 @@ test('the ice stands where its water falls, whichever way the winter came', () =
     const far = { ...cold, ...wide }, fresh = drawn().show({ ...far, freeze: 90 }), slid = drawn()
     for (let freeze = 0; freeze <= 90; freeze += 5) slid.show({ ...far, freeze })
     assert.deepEqual(slid.frame, fresh.frame)
-    assert.deepEqual(slid.icicles, fresh.icicles)
+    assert.deepEqual(hung(slid.icicles), hung(fresh.icicles))
     const water = m.applyAir(m.draftFrame({ ...far, freeze: 90 }), 0), path = m.waterPath(water, 0, water.freeze)
     const [left, , right, , middle] = fresh.foot()
     for (const [is, was] of [[left, path(-.5, 1).x], [right, path(.5, 1).x], [middle, path(0, 1).z]]) assert.ok(Math.abs(is - was) < .02, `${is} ${was}`)
@@ -195,7 +200,8 @@ test('an edit moves the ice with the water and the rock, as if the scene had jus
     edited.show(to)
     assert.deepEqual(edited.frame, fresh.frame, name)
     assert.equal(edited.shown, fresh.shown, name)
-    assert.ok(!fresh.icicles.length || fresh.icicles.every((n, i) => n === edited.icicles[i]), name)
+    const now = hung(edited.icicles)
+    assert.ok(!fresh.icicles.length || hung(fresh.icicles).every((n, i) => n === now[i]), name)
   }
 })
 
@@ -271,6 +277,35 @@ test('in a morph ice is built once, and melts before its water leaves it', () =>
   // A blend that is kept grows its own.
   const kept = m.keepBlend(m.morph(winter, spring, .5, false))
   assert.equal(drawn().show(kept).left(), 1)
+})
+
+test('a drop from an icicle goes on from where it is when its pace moves, whatever the age of the scene', async () => {
+  // The sum that the shader does with the numbers it gets, the share of the seed rounded as there.
+  const text = await readFile('src/gpu/ice-cone.wgsl', 'utf8')
+  const sum = text.slice(text.indexOf('let rate=ice.skin.w'), text.indexOf('let since=')).replace(/\blet\b/g, 'const').replace('fract(s.form.z*7.31)', 'share(s.form.z)')
+  const place = new Function('share', 'ice', 's', 'mix', 'max', 'fract', 'sqrt', 'sceneSeconds', 'clockRounds', `${sum} return [t/(hang+fall),1./(hang+fall)]`)
+  const drops = ({ icicles, frame }, time) => new Map(Array.from({ length: icicles.length / 16 }, (_, k) => icicles.slice(16 * k, 16 * k + 16)).filter((d) => d[13] === 1).map((d) => [d[10],
+    place((seed) => Math.fround(seed * Math.fround(7.31)) % 1, { skin: { x: frame[16], w: frame[19] } }, { form: { z: d[10] }, root: { w: d[3] * frame[28] }, more: { w: d[15] } },
+      (a, b, f) => a + (b - a) * f, Math.max, (n) => n - Math.floor(n), Math.sqrt, (by) => time + by, (at, length) => at / length)]))
+  const winter = { ...cold, freeze: 90 }, spring = { ...m.defaults, lip: .4, flow: 4, reach: 2 }, dt = 1 / 60
+  for (const [name, at] of [
+    ['one notch', (k) => ({ ...winter, iceDrip: k < 60 ? .48 : .49 })],
+    ['an oscillator', (k) => ({ ...winter, iceDrip: .5 + .4 * Math.sin(k / 20) })],
+    ['milder air', (k) => ({ ...winter, airTemp: -10 + k / 6 })],
+    ['a blend', (k) => m.morph(winter, { ...spring, iceDrip: 1.6, airTemp: 5 }, Math.max(1e-4, k / 120), false)],
+  ]) for (const age of [5, 3600]) {
+    const now = drawn()
+    let before
+    for (let k = 0; k < 120; k++) {
+      const time = age + k * dt, seen = drops(now.show(at(k), time), time)
+      if (!k) assert.ok(seen.size > 20 && now.icicles.every((n, i) => i % 16 < 15 || !n), 'nothing is added while no setting moves')
+      if (now.left()) for (const [seed, [round, pace]] of seen) if (before?.has(seed)) {
+        const gone = round - before.get(seed)[0], step = gone - Math.round(gone)
+        assert.ok(Math.abs(step - pace * dt) < 3e-4, `${name} after ${age} s, picture ${k}: a drop moves by ${step.toFixed(4)} rounds, not ${(pace * dt).toFixed(4)}`)
+      }
+      before = seen
+    }
+  }
 })
 
 test('lava and liquid metal keep all ice away', () => {

@@ -1,4 +1,5 @@
 import type { Settings } from './settings'
+import { boiling } from './thermal'
 import { whirlField } from './whirlpool'
 
 type Shifts<Name extends string> = Readonly<Record<Name, number>>
@@ -47,3 +48,5 @@ export const patternPace = (s: Settings) => {
 type Pattern = keyof ReturnType<typeof patternPace>
 export type PatternShifts = Shifts<Pattern>
 export type PatternClocks = PaceClocks<Pattern>
+/** The bubbles over hot springs and lava vents, which the processor places itself. */
+export const ventPace = (s: Settings) => ({ vents: boiling(s).frequency })

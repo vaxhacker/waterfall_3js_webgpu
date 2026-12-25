@@ -728,6 +728,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     sim.swell.follow(live, sim.time)
     sim.motes.follow(live, sim.time)
     sim.paces.follow(live, sim.time)
+    sim.boils.follow(live, sim.time)
   }
   sim.restoreBodies(bodies)
   if (rings) sim.restoreWakes(cursor, rings)
