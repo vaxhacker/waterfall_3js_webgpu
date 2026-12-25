@@ -24,7 +24,7 @@ type Mode = typeof modes[number]
 type Motion = keyof typeof motions
 const motionNames = Object.keys(motions) as Motion[]
 // Auto can choose a different landmark when the next path needs more space.
-type Selection = Placement & { target: Placement['name']; fitted?: Motion }
+type Selection = Placement & { target: Placement['name']; fitted: Motion | undefined }
 const symbols = [
   'M2 19h20M12 1v5m0 8v4M3 10h5m8 0h5M5 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0',
   'M1 12c4-16 7 16 12 0s7-2 10 0M2 20h19m-4-3 4 3-4 3',
