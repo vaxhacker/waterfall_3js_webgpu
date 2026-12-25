@@ -35,6 +35,8 @@ export class FlowWater extends LitElement {
   private painter: FlowPainter | undefined
   private box = { width: 0, height: 0 }
   private last = 0
+  /** When the screen last asked for a picture. */
+  private beat = 0
   /** Seconds of the picture, which has a clock of its own. */
   private time = 0
   private places = [0, 0, 0, 0, 0]
@@ -90,11 +92,13 @@ export class FlowWater extends LitElement {
     return this.still.transit
   }
   private tick() {
-    const now = performance.now(), passed = now - this.last
-    if (passed < least) return
+    const now = performance.now(), passed = now - this.last, gap = now - this.beat
+    this.beat = now
+    // In a slow scene it takes one frame in three, like the pictures of PELT and HUSH.
+    if (passed < (gap > 20 && gap < 70 ? 2.5 * gap : least)) return
     this.last = now
     // A picture after a break goes on from where it was.
-    this.stale = !this.paint(this.moving ? Math.min(.05, passed / 1000) : 0)
+    this.stale = !this.paint(this.moving ? Math.min(.15, passed / 1000) : 0)
     // A still picture needs no clock until something changes again.
     if (!this.moving && !this.stale) this.requestUpdate()
   }
@@ -109,7 +113,9 @@ export class FlowWater extends LitElement {
       this.time += seconds
       wrinkleRates(s).forEach((rate, i) => { places[i]! += rate * seconds })
       const flow = poolFlow(s, this.transit(s), this.time), from = flow.land(-.5), to = flow.land(.5)
-      lines.trace(flow.velocity, view, box, seconds)
+      let step = seconds
+      for (; step > .05; step -= .05) lines.drift(flow.velocity, .05)
+      lines.trace(flow.velocity, view, box, step)
       lines.thread(s, flow, view, this.time)
       const { speed, depth, draw } = whirlField(s), half = fallsHalf(s)
       painter.paint(lines, view, box, this.shore, {

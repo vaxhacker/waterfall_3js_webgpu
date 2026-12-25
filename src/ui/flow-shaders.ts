@@ -92,7 +92,7 @@ void main() {
 /** One line for each instance, from a table of points. */
 export const lineVertex = `#version 300 es
 precision highp float;
-uniform sampler2D points;
+uniform highp sampler2D points;  // pixels, which phones would round otherwise
 uniform vec4 box;   // width and height of the page, pixels of the canvas to one of the page, how many times as wide
 out vec3 ink;       // across the line and half its width in pixels of the canvas, how fast the water is
 vec4 at(int n) { return texelFetch(points, ivec2(clamp(n, 0, ${linePoints - 1}), gl_InstanceID), 0); }

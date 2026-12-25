@@ -125,10 +125,15 @@ export class FlowPainter {
     gl.useProgram(line)
     gl.uniform1i(this.at(line, 'points'), 0)
     gl.uniform1i(this.at(line, 'letters'), 1)
+    const name = namePlace(box, shore)
+    // The second time only the letters are left, so only their strip is drawn.
+    gl.scissor(Math.floor(name.left * sharp), Math.floor((box.height - name.foot) * sharp), Math.ceil(name.wide * sharp) + 1, Math.ceil(name.tall * sharp) + 1)
     for (const [inside, wide] of [[0, 1], [1, 3]] as const) {
+      if (inside) gl.enable(gl.SCISSOR_TEST)
       gl.uniform1f(this.at(line, 'inside'), inside)
       gl.uniform4f(this.at(line, 'box'), box.width, box.height, sharp, wide)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * linePoints, lines.count)
     }
+    gl.disable(gl.SCISSOR_TEST)
   }
 }
