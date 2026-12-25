@@ -714,7 +714,7 @@ The public version is [1.3.0](https://github.com/vaxhacker/waterfall_3js_webgpu/
 
 ## Maintenance
 
-- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](../TEST-AUDIT.md) and sound review. Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
+- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) and sound review. Check all new shots in Chrome. The public build has its own [release check](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/RELEASE-CHECKLIST.md).
 
 - [x] **1.1.4** Test the four music responses across all 400 scenes. Check a 36 dB level change across four display rates, selectable sensitivity, Drop with Stick, and shared arrow navigation.
 

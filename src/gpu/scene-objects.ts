@@ -107,7 +107,8 @@ export class SceneObjects {
       const grown = !!object && kind.plant(object, frame)
       const seen = kind.look ? shows(kind.look, grown, slot.shades ? `${s.shadows}` : '') : grown
       slot.drawn = seen ? object : undefined
-      const shade = !slot.drawn || !slot.shades || kind.casts?.(s) === false ? undefined : slot.drawn.revision
+      const shade =
+        !slot.drawn || !slot.shades || kind.casts?.(s) === false ? undefined : slot.drawn.revision
       if (shade !== slot.shade) {
         slot.shade = shade
         this.revision++
@@ -150,7 +151,8 @@ export class SceneObjects {
   }
   /** What the sky shows through. */
   drawClear(pass: GPURenderPassEncoder) {
-    for (const { drawn, kind } of this.clearSlots) if (drawn) kind.drawClear?.(drawn, pass, this.frame)
+    for (const { drawn, kind } of this.clearSlots)
+      if (drawn) kind.drawClear?.(drawn, pass, this.frame)
   }
   private drawSlots(pass: GPURenderPassEncoder, slots: readonly Slot[]) {
     const { frame } = this

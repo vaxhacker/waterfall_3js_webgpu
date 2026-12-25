@@ -1,3 +1,7 @@
+/**
+ * The example mushrooms in the window of SHROOMZ, drawn with the scene's own
+ * shaders. window-stage.ts has the light and the ground around them.
+ */
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import { InstrumentDisplay } from './instrument-display'
 import { hash } from './tree-roots'

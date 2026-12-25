@@ -288,7 +288,7 @@ export async function checkLispScene(page) {
     await el.updateComplete
   }, [change, detail])
   const start = await app.evaluate((el) => el.lab.index)
-  const scenes = await app.evaluate((el, start) => [2, 3, start].map((index) => { el.load(index); return el.agentHost.scene }), start)
+  const scenes = await app.evaluate((el, start) => [2, 3, start].map((index) => { el.load(index); return el.agent.scene }), start)
   const stays = async (...step) => {
     await act(...step)
     assert.match(await say('(list brief)'), /\(5\)/, step.join(' '))
