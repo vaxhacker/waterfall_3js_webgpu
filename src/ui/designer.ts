@@ -64,7 +64,7 @@ const profiles = waterfallShapes.map((waterfallShape) => [waterfallShape, { wate
 const shapeHint =
   'Choose the starting profile of the sheet. Keeps the current width, twist and other adjustments.'
 const descriptions: Record<DesignerBank, string> = {
-  Shape: 'Change the lip, waist and landing widths.',
+  Shape: 'Set the width at the lip, waist and landing, and raise rocks at the brink.',
   Ribbons: 'Split the sheet and sculpt the spaces between the streams.',
   Path: 'Bend, bow or twist the sheet in flight.',
   Pulse: 'Shape each surge with attack, sustain and decay.',

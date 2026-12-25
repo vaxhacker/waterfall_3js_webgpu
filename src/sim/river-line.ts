@@ -41,8 +41,8 @@ export function shaped(s: Settings) {
 // At the narrowest section a disappearing shoulder could double back and
 // give one (x,z) two water heights. A 30% shoulder keeps dx/du positive
 // even where the crest fades into a one-metre channel. Match channel.wgsl.
-export function shift(s: Settings, d: number, u: number) {
-  const amount = s.fallStrength * 0.01 * (1 - smooth(d / Math.min(5, s.riverLength)))
+export function shift(s: Settings, d: number, u: number, span = Math.min(5, s.riverLength)) {
+  const amount = s.fallStrength * 0.01 * (1 - smooth(d / span))
   if (s.waterfallShape === 'Victoria') return 3.1 * u * amount
   if (s.waterfallShape !== 'Horseshoe') return 0
   return 3.7 * amount * (Math.sin(2.73 * u) - 1.75 * u + 17.6 * u ** 5 * (1 - 0.7 * smooth(d / 3)))

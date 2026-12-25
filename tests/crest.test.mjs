@@ -133,8 +133,10 @@ if (process.env.CASCADE_DAWN) {
           { binding: 13, resource: { buffer: device.createBuffer({ size: 16, usage: B.STORAGE }) } },
         ],
       })
-      for (const [riverEnabled, waterfallShape, quality, n, fallDirection, freeze = 0, iceDrip = 1] of [
+      for (const [riverEnabled, waterfallShape, quality, n, fallDirection, freeze = 0, iceDrip = 1, lipRocks = 0] of [
         [true, 'Natural', 'Low', 44, 1],
+        [true, 'Natural', 'High', 88, 1, 0, 1, 92],
+        [false, 'Natural', 'High', 88, 1, 0, 1, 92],
         [true, 'Horseshoe', 'Ultra', 152, -1],
         [true, 'Horseshoe', 'Ultra', 152, 0, 100],
         [true, 'Curtain', 'High', 88, 1, 62, 0],
@@ -144,7 +146,7 @@ if (process.env.CASCADE_DAWN) {
         [false, 'Curtain', 'Ultra', 152, 1, 52, 0],
         [false, 'Corkscrew', 'High', 88, -1],
       ]) {
-        const state = { ...s, riverEnabled, waterfallShape, quality, fallDirection, freeze, iceDrip, jetBulk: 2.4 }
+        const state = { ...s, riverEnabled, waterfallShape, quality, fallDirection, freeze, iceDrip, lipRocks, jetBulk: 2.4 }
         if (riverEnabled && fallDirection === 1) Object.assign(state, { riverLinked: false, riverVelocity: 5 })
         if (freeze && !riverEnabled) Object.assign(state, { icicles: 1.95, iceRidge: 2.04 })
         audit.log.uniforms.length = 0
