@@ -4,7 +4,10 @@ const libraries = new WeakMap<GPUDevice, Map<GPUTextureFormat, GPURenderPipeline
 
 function fadePipeline(device: GPUDevice, format: GPUTextureFormat) {
   let library = libraries.get(device)
-  if (!library) libraries.set(device, library = new Map())
+  if (!library) {
+    library = new Map()
+    libraries.set(device, library)
+  }
   let pipeline = library.get(format)
   if (!pipeline) {
     const module = device.createShaderModule({

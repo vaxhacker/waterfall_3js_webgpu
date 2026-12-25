@@ -5,7 +5,6 @@ import type { Parameter, Settings } from '../sim/settings'
 import { videoEffectDials, type VideoEffectKey } from '../sim/video-effects'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
-import type { ReadBeat } from './switcher-parts'
 import './maker-mark'
 import './mix-scene'
 import './preset-picker'
@@ -35,12 +34,14 @@ const lookHint = 'Set the eleven video effects below. The two scenes, the switch
 export class ToasterStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, watchVideo: { attribute: false }, mix: { attribute: false }, readBeat: { attribute: false }, preview: { type: Boolean },
+    live: { attribute: false }, watchVideo: { attribute: false }, mix: { attribute: false }, black: { type: Boolean }, touring: { type: Boolean }, sceneName: {}, preview: { type: Boolean },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   declare mix?: Crossfader | undefined
-  declare readBeat?: ReadBeat | undefined
+  declare black?: boolean
+  declare touring?: boolean
+  declare sceneName?: string
   declare preview?: boolean
   private feed: VideoFeed | undefined
   private release: (() => void) | undefined
@@ -70,11 +71,15 @@ export class ToasterStudio extends InstrumentPanel {
   }
   private scenes() {
     const { mix } = this
-    if (!mix) return html`<button type="button" class="start" @click=${() => emit(this, 'start-switcher', 'Across')}>Bring in a second scene</button>`
+    if (!mix) return this.touring
+      ? html`<button type="button" class="start" @click=${() => emit(this, 'take-over-tour', 'Across')}>Stop tour and start live mix</button>`
+      : html`<button type="button" class="start" @click=${() => emit(this, 'start-switcher', 'Across')}>Bring in a second scene</button>`
     return html`<mix-scene .mix=${mix} side="A"></mix-scene><mix-scene .mix=${mix} side="B"></mix-scene>
       <div class="end">
-        <button type="button" title="Close the mix and go on with the scene in front." @click=${() => emit(this, 'finish-mix', 'apply')}>Keep this scene</button>
-        <button type="button" title="Close the mix and go back to the scene you started from." @click=${() => emit(this, 'finish-mix', 'cancel')}>Back to the start</button>
+        <button type="button" title="Close the mix and keep this scene alone." @click=${() => emit(this, 'finish-mix', 'apply')}>
+          End on ${mix.side} · ${this.sceneName}</button>
+        <button type="button" title="Stop the fader and keep both scenes." @click=${() => emit(this, 'finish-mix', 'keep')}>Keep mix</button>
+        <button type="button" title="Return to the scene you started from." @click=${() => emit(this, 'finish-mix', 'cancel')}>Restore start</button>
       </div>`
   }
 
@@ -82,20 +87,25 @@ export class ToasterStudio extends InstrumentPanel {
     const s = this.settings
     return html`<article aria-label="TOASTER">
       <header>
-        <h2>TOASTER</h2><small>Two-scene video switcher</small>
+        <h2>TOASTER</h2>
+        <button type="button" class="fade" ?disabled=${!!this.preview} aria-pressed=${!!this.black}
+          aria-description="Fade the picture out or back in over one second. Audio keeps playing."
+          @click=${() => emit(this, 'program-fade', null)}>${this.black ? 'Fade back up' : 'Fade to Black'}</button>
+        <small>Picture only · 1 s</small>
         <preset-picker instant compact subject="Video effects" .recipes=${videoEffectLooks} .settings=${s} .hint=${lookHint}></preset-picker>
       </header>
       <div class="desk">
         <section class="out" aria-label="Pictures">
-          <h3>Program</h3>
+          <h3>Program · Live output</h3>
           <div class="screen"><canvas ?hidden=${!this.watchVideo} role="img" aria-label="The picture that goes out"></canvas>
             ${this.watchVideo ? nothing : html`<span>No picture</span>`}</div>
           <div class="scenes">${this.scenes()}</div>
         </section>
-        <switcher-grid .mix=${this.mix}></switcher-grid>
-        <switcher-lever .mix=${this.mix} .readBeat=${this.readBeat} ?hidden=${!this.mix}></switcher-lever>
+        <switcher-grid .mix=${this.mix} .locked=${!!this.touring || !!this.preview}></switcher-grid>
+        <switcher-lever .mix=${this.mix} ?hidden=${!this.mix}></switcher-lever>
         <switcher-trim .mix=${this.mix}></switcher-trim>
       </div>
+      <h3 class="record">Video effects · ${this.mix ? this.mix.side + ' · ' : ''}${this.sceneName}</h3>
       <div class="effects">${Object.entries(groups).map(([name, keys]) => html`<section aria-label=${name}>
         <h3>${name}</h3>${keys.map((key) => this.level(key))}</section>`)}</div>
       <maker-mark></maker-mark>

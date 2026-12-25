@@ -78,3 +78,25 @@ maker-mark { justify-self: end; --maker-ink: #4b535c; --maker-spacing: 0; }
 @container toaster (width < 480px) {
   .effects { grid-template-columns: minmax(0, 1fr); }
 }
+.fade {
+  min-height: 36px;
+  padding: 0 14px;
+  font-weight: 700;
+  background: #131921;
+  color: #eef2fa;
+  box-shadow: inset 1px 1px 0 #03060c, 1px 1px 0 #d9dde1;
+}
+.fade:hover { background: #27395c; color: white; }
+.fade[aria-pressed=true] { color: white; background: #aa201b; }
+.record { margin: 0; }
+.end button { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.end button:first-child { flex-basis: 100%; padding-block: 5px; }
+@container toaster (width < 400px) {
+  article { padding: 10px 9px; }
+  .desk { column-gap: 8px; }
+  .scenes { grid-template: "a" 66px "b" 66px "end" auto / minmax(0, 1fr); }
+  .start { grid-area: a / a / b / b; }
+}
+@container toaster (width < 300px) {
+  .desk { grid-template: "out" auto "lever" auto "grid" auto "trim" auto / minmax(0, 1fr); }
+}

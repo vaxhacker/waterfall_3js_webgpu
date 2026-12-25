@@ -43,3 +43,4 @@ footer {
     gap: 3px;
   }
 }
+footer { flex-wrap: wrap; }

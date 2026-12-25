@@ -303,3 +303,14 @@ canvas.probing {
   text-align: center;
   pointer-events: none;
 }
+.bring-back {
+  position: fixed;
+  left: 50%;
+  top: calc(70px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 10;
+  min-height: 40px;
+  padding: 0 14px;
+  color: white;
+  background: #a21e19;
+}
