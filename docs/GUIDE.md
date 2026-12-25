@@ -466,7 +466,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | --- | --- | --- |
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
 | [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
-| PUREMOODS | Turn the big dial to a mood. Every melodic instrument then plays in it. **As written** at the bottom brings the scene’s own music back. | All melodic strips. The splash bells are on Bells |
+| PUREMOODS | Turn the dial for the whole scene. **Backing only** keeps the key and synth part intact. When a third or seventh may clash, **Try** offers a matching scale for the backing. **As written** at the bottom restores the original sound. Switch on the bell to answer the named source on the next eighth note. A new connection starts with Impact. | All melodic strips, or just Drone and Bells |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
 | [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |

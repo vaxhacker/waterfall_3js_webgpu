@@ -1,6 +1,6 @@
 /**
  * PUREMOODS: one mood for the whole scene. A mood moves the key a little, keeps
- * every generated note in its scale, and sets how bright and how busy the music
+ * the generated notes in its scale, and sets how bright and how busy the music
  * is. Mood 0 is "As written" and changes nothing.
  */
 import { defineDials } from './dials'
@@ -40,10 +40,14 @@ export const moods: readonly Mood[] = [
 export const mood = defineDials({
   audioMood: [
     0, 'Mood', 0, moods.length, 1, '',
-    'Turn the whole scene to one mood. It moves the key, keeps the instruments in tune with each other and sets how bright and busy the music is. Zero plays the scene as written.',
+    'Choose a scale. Whole scene also moves the key and changes the brightness and pace. Backing only keeps the written key and fits Drone and Bells to the scale. Home or double-click the disc to play as written.',
+  ],
+  audioMoodBacking: [
+    0, 'Backing only', 0, 1, 1, '',
+    'Apply the dial to Drone and Bells only. Keep the synth, bass, key and tempo as written. Turn off to apply the mood to the whole scene.',
   ],
   audioMoodStrike: [
-    0, 'Splashes play along', 0, 100, 0.1, '%',
+    0, 'Mood bell', 0, 100, 0.1, '%',
     `Map A–D or SC. One bell in the mood’s notes as the signal rises to ${strikeHigh}%, in time with the music. Return to ${strikeLow}% to rearm. Needs a mood.`,
   ],
 })
@@ -78,6 +82,17 @@ export function moodPitch(s: Mooded, hz: number) {
   return hz * 2 ** ((moodStep(s, step) - step) / 12)
 }
 
+/** A moved backing tone can double a synth note. Match its equal-tempered
+ * tuning rather than carrying the offset of the old harmonic into the unison.
+ * Keep every unaltered ratio and leave the player's detune control alone. */
+export function backingPitch(s: AudioDesign, ratio: number) {
+  const hz = s.audioRoot * ratio
+  if (!backingOnly(s) || !moodOf(s)) return moodPitch(s, hz)
+  const step = Math.round(12 * Math.log2(ratio))
+  const target = moodStep(s, step)
+  return target === step ? hz : s.audioRoot * 2 ** (target / 12)
+}
+
 /** A note for the `count`th splash: up and down the scale, two octaves above the root. */
 export function moodReply(s: Mooded, count: number) {
   const m = moodOf(s)
@@ -101,11 +116,16 @@ export const overlay = <S extends object>(s: S, patch: Partial<S>): S =>
  * a small step of the key could throw it up by most of an octave. */
 export const writtenRoot = (s: { audioRoot: number; writtenRoot?: number }) => s.writtenRoot ?? s.audioRoot
 
+/** In Backing only, the original frame carries the scale for Drone and Bells.
+ * No other player should see it, even those that quantize their own notes. */
+export const backingOnly = (s: Pick<AudioDesign, 'audioMoodBacking'>) => s.audioMoodBacking >= 0.5
+
 /** The settings as the instruments should hear them. It reads through to the
  * scene, which is never written, and costs nothing without a mood. */
 export function inMood<S extends AudioDesign>(s: S): S {
   const m = moodOf(s)
   if (!m) return s
+  if (backingOnly(s)) return overlay<AudioDesign>(s, { audioMood: 0 }) as S
   const patch: Partial<AudioDesign> & { writtenRoot: number } = {
     writtenRoot: writtenRoot(s),
     audioRoot: s.audioRoot * 2 ** (m.key / 12),
