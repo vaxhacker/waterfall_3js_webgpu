@@ -1,3 +1,4 @@
+import type { WaterListener } from './water-listener'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
@@ -13,6 +14,7 @@ import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
 import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
+import { splashVoices } from './impact-audio'
 import { whitewater } from './audio-water'
 import { fieldLibrary } from './field-library'
 import type { FieldClip } from './field-monitor'
@@ -283,6 +285,7 @@ export function createStudio(
   deep.loopEnd = wind.loopEnd = noise.duration
   deep.start(0, deep.loopStart)
   wind.start(0, 1.1)
+  const splashes = splashVoices(nodes, noise, water)
   const cascade = whitewater(nodes, deep, wind, water)
   const field = gain(0)
   const { substitute } = cascade
@@ -482,6 +485,7 @@ export function createStudio(
     clearInterval(timer)
     timer = undefined
     set(output.gain, 0, 0.018)
+    splashes.reset()
     parts.end('Infinity', infinity.stop)
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))
@@ -505,6 +509,7 @@ export function createStudio(
     impact?: HammerBlow,
     timing?: MixTiming,
     origin?: number,
+    listener?: WaterListener,
   ) {
     design = s
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
@@ -569,7 +574,8 @@ export function createStudio(
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
     // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
     const landing = Math.sqrt(landedShare(s))
-    parts.run('Falls', () => cascade.update(s, intensity, landing))
+    parts.run('Falls', () => cascade.update(s, intensity, landing, listener))
+    parts.run('Splashes', () => splashes.update(s, listener))
     parts.run('Field', () => waterPlayer.update(s))
     set(field.gain, s.audioField * 0.01 * landing)
     parts.run('Grains', () => grains.update(s))

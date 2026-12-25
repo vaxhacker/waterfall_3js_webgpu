@@ -19,6 +19,10 @@ export class RockSpray {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     })
   }
+  /** Reuse the current CPU contact map for the listener. */
+  get surface() {
+    return this.contact
+  }
   /** Where water thrown off a placed rock meets the pool. */
   get strikes() {
     return this.contact.strikes

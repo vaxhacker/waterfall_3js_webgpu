@@ -47,7 +47,7 @@ export function playing(s: Settings, without?: Source) {
 }
 
 /** The minimum gain that would seat this sound, before the two faders. */
-function gainNeeded(s: Settings, key: Source, sound: string, rest: number) {
+function gainNeeded(key: Source, sound: string, rest: number) {
   const known = levels[key]
   if (!known) return
   // An unnamed patch could be the loudest of them.
@@ -60,7 +60,7 @@ const volume = (db: number, dry: number) => Math.min(top, Math.max(1, Math.round
 
 /** Instrument fader only, for an existing channel balance. */
 export function arrival(s: Settings, key: Source, sound = '') {
-  const strip = stripOf(key), needed = gainNeeded(s, key, sound, playing(s, key))
+  const strip = stripOf(key), needed = gainNeeded(key, sound, playing(s, key))
   return !strip || needed === undefined ? 50 : volume(needed, s[mixKey(strip.id, 'Dry')])
 }
 
@@ -95,7 +95,7 @@ function trim(key: Source, needed: number, rest: number) {
  * the one it came in with. A level that a scene or a hand has set stays. */
 export function arrive(s: Settings, key: Source, sound: string, patch: Partial<Settings>, wake = silent(s, key)): Partial<Settings> {
   if (!wake && (mapped(s, key) || !automatic(key, s[key]))) return patch
-  const strip = stripOf(key), rest = playing(s, key), needed = gainNeeded(s, key, sound, rest)
+  const strip = stripOf(key), rest = playing(s, key), needed = gainNeeded(key, sound, rest)
   if (!strip || needed === undefined) return { ...patch, [key]: 50 }
   coming.clear()
   const dry = mixKey(strip.id, 'Dry')

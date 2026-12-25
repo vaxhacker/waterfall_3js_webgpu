@@ -444,6 +444,8 @@ export class Renderer {
   private rockSpray?: RockSpray
   /** Whether the falls of the last frame met rock. */
   private striking = false
+  get rockContacts() { return this.striking ? this.rockSpray?.surface : undefined }
+  get springContacts() { return this.impact.active ? this.impact.land : undefined }
   private slide?: RockSlide
   private slideKey: string | undefined
   private fireMap?: FireMap

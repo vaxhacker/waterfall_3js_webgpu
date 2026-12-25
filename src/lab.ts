@@ -2,6 +2,7 @@ import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
+import { waterListener } from './sim/water-listener'
 import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
 import { CameraRig } from './sim/camera'
@@ -186,6 +187,7 @@ export class Lab {
       settings,
       time: sim.time,
       impact: sim.forge.sound(settings, sim.time),
+      water: waterListener(settings, sim, camera.camera, stage.renderer?.rockContacts, stage.renderer?.springContacts),
       distance: camera.radius,
       listener: diveAudio(settings, camera.dive),
       area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
@@ -1700,6 +1702,7 @@ export class Lab {
               forge.sound(settings, time),
               diveAudio(settings, dive),
               waiting,
+              waterListener(settings, this.sim, this.camera.camera, this.renderer?.rockContacts, this.renderer?.springContacts),
             )
             this.soundFailed = false
           } catch (error) {

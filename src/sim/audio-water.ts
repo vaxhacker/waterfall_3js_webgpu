@@ -1,3 +1,4 @@
+import type { WaterListener } from './water-listener'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 
@@ -47,17 +48,30 @@ export function whitewater(
   const substitute = gain(0.3)
   deep.connect(rounded('highpass', 145)).connect(rounded('lowpass', 3400)).connect(substitute)
 
-  const low = layer([roar, water]), high = layer([spray, water])
+  const pool = nodes.pan(0), air = nodes.pan(0)
+  pool.connect(water)
+  air.connect(water)
+  const low = layer([roar, pool]), high = layer([spray, air])
   /** `landing` is 1 where all of the water lands and 0 where none does. */
-  function update(s: AudioDesign, intensity: number, landing = 1) {
+  function update(s: AudioDesign, intensity: number, landing = 1, frame?: WaterListener) {
     low(s.audioRoar > 0 && landing > 0)
     high(s.audioSpray > 0 && landing > 0)
     const energy = 0.65 + (intensity - 0.65) * (s.audioResponse / 100)
-    set(bottom.frequency, 370 + 290 * energy, 0.21)
-    set(hiss.frequency, 2450 + 1620 * energy, 0.21)
+    // Keep the studio response with Follow scene off. Smoothing here also
+    // covers a camera cut within a single uninterrupted musical cue.
+    const follow = s.audioResponse / 100
+    const side = frame ? frame.pan * follow : 0
+    set(pool.pan, side * .36, .09)
+    set(air.pan, side * .57, .08)
+    const deep = frame ? follow * (frame.depth - .34) : 0
+    const highFall = frame ? follow * frame.height : 0
+    const rock = frame ? follow * frame.stone : 0
+    const pressure = frame ? follow * (frame.flow - .66) : 0
+    set(bottom.frequency, (370 + 290 * energy) * (1 - .45 * deep + .26 * rock), 0.21)
+    set(hiss.frequency, (2450 + 1620 * energy) * (1 + .21 * highFall + .37 * rock), 0.21)
     set(ripples.frequency, 0.67 + 0.87 * energy, 0.28)
-    set(roar.gain, 0.0075 * landing * s.audioRoar * (0.53 + 0.47 * Math.sqrt(s.audioRoar / 100)))
-    set(spray.gain, 0.0118 * landing * s.audioSpray * (0.64 + 0.36 * Math.sqrt(s.audioSpray / 100)))
+    set(roar.gain, 0.0075 * (1 + .28 * pressure + .1 * highFall - .22 * rock) * landing * s.audioRoar * (0.53 + 0.47 * Math.sqrt(s.audioRoar / 100)))
+    set(spray.gain, 0.0118 * (1 + .23 * pressure + .18 * highFall + .26 * rock) * landing * s.audioSpray * (0.64 + 0.36 * Math.sqrt(s.audioSpray / 100)))
   }
   return { update, substitute }
 }

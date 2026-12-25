@@ -1,3 +1,4 @@
+import type { WaterListener } from './water-listener'
 import type { DiveAudio } from './dive-audio'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EchoTest } from './echo'
@@ -194,13 +195,14 @@ export class FallsAudio {
     impact?: HammerBlow,
     listener?: DiveAudio,
     waiting?: boolean,
+    water?: WaterListener,
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running')
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting, water)
   }
 
   capture() {
