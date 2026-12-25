@@ -5,10 +5,20 @@ type Entry = { name: string; before: Patch; after: Patch }
 const routing = ['routes', 'chainLanes', 'routeAmounts', 'routeRanges'] as const
 const isRouting = (key: string) => routing.some((k) => k === key)
 
+// A detector, its depth and its destination span belong to one connection.
+// Compare values because a restored scene may own a fresh range object.
+function sameConnection(a: Patch, b: Patch, key: Parameter) {
+  const x = a.routeRanges?.[key]?.[16], y = b.routeRanges?.[key]?.[16]
+  return (((a.routes?.[key] ?? 0) ^ (b.routes?.[key] ?? 0)) & 16) === 0
+    && a.chainLanes?.[key] === b.chainLanes?.[key]
+    && a.routeAmounts?.[key]?.[16] === b.routeAmounts?.[key]?.[16]
+    && x?.min === y?.min && x?.max === y?.max && x?.curve === y?.curve && x?.scale === y?.scale
+}
+
 function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean) {
   const from = redo ? entry.before : entry.after
   const to = redo ? entry.after : entry.before
-  let kept = 0
+  const kept = new Set<Parameter>()
   for (const field of routing) {
     const left = from[field], right = to[field]
     if (!left || !right) continue
@@ -23,8 +33,8 @@ function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean
       }
       const expected = read(from), desired = read(to)
       if (expected === desired) continue
-      if (read(base) !== expected) {
-        kept++
+      if (!sameConnection(from, base, key)) {
+        kept.add(key)
         continue
       }
       changed = true
@@ -46,7 +56,7 @@ function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean
     }
     if (changed) Object.assign(patch, { [field]: next })
   }
-  return kept
+  return kept.size
 }
 
 /** Per editable scene. Keep sparse snapshots of touched controls. The
@@ -68,6 +78,12 @@ export class InputHistory {
     let changed = false
     for (const field of Object.keys(patch) as (keyof Settings)[]) {
       if (patch[field] === base[field]) continue
+      if (isRouting(field) && !('routes' in entry.before)) {
+        for (const key of routing) {
+          Object.assign(entry.before, { [key]: base[key] })
+          Object.assign(entry.after, { [key]: base[key] })
+        }
+      }
       if (!(field in entry.before)) Object.assign(entry.before, { [field]: base[field] })
       Object.assign(entry.after, { [field]: patch[field] })
       changed = true
@@ -95,7 +111,7 @@ export class InputHistory {
       if (from[field] !== base[field]) kept++
       else Object.assign(patch, { [field]: to[field] })
     }
-    this.notice = (redo ? 'Redid ' : 'Undid ') + entry.name + (kept ? ' · Kept ' + kept + ' later edits' : '')
+    this.notice = (redo ? 'Redid ' : 'Undid ') + entry.name + (kept ? ' · Kept ' + kept + (kept === 1 ? ' later edit' : ' later edits') : '')
     return patch
   }
 }
