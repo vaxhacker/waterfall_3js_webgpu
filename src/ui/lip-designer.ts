@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { riverFlow, riverVelocity } from '../sim/discharge'
 import { lipCut } from '../sim/lip-cut'
 import { adjustLip, lipName, lipPresets, readLipPlan, type LipRock } from '../sim/lip-plan'
 import { lipBlocked, lipSite } from '../sim/lip-rapids'
 import type { Settings } from '../sim/settings'
+import { lipStream } from './designer-programs'
 import { emit } from './events'
 import styles from './styles/lip-designer.css'
 
@@ -90,10 +90,9 @@ class LipDesigner extends LitElement {
       const w = site.lane * 900, h = site.deep * 100
       return { r, i, site, rim, peak, skew, w, h, cx: x(r), cy: y(r) }
     })
-    const speed = s.riverEnabled ? riverVelocity(s) : s.fallDirection
+    const { speed, still, foam: source } = lipStream(s)
     const reverse = speed < 0
-    const flowing = speed !== 0 && riverFlow(s) > .01 && s.freeze < 100
-    const moving = this.running && !preview && flowing
+    const moving = this.running && !preview && !still
     const dir = reverse ? -1 : 1
     const trace = (a: number) => {
       let line = ''
@@ -117,7 +116,7 @@ class LipDesigner extends LitElement {
         </g>
         <path fill="none" stroke="#8ecacb" stroke-width="1.5" d="M25 87v75m-11-11 11 11 11-11M975 87v75m-11-11 11 11 11-11"
           transform=${reverse ? 'rotate(180 500 125)' : ''}/>
-        ${flowing && s.lipFoam ? slots.map(({ cx, cy, w, h, site, peak, skew }) => {
+        ${!still && source && s.lipFoam ? slots.map(({ cx, cy, w, h, site, peak, skew }) => {
           const lean = Math.max(-.78, Math.min(.78, .74 * peak[0] + .63 * dir * skew))
           const foam = Math.min(1, Math.max(0, site.top + .11) * 2.4) * s.lipFoam / 100
           return svg`<g class="wake" transform=${`translate(${cx} ${cy}) scale(${w} ${dir * h})`}>

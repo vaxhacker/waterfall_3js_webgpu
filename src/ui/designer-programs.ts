@@ -1,6 +1,9 @@
 import { directionRecipes } from '../sim/cascade'
 import { ribbonRecipes } from '../sim/designer'
+import { riverFlow, riverSurface, riverVelocity } from '../sim/environment'
+import { readLipPlan } from '../sim/lip-plan'
 import { lipBlocked } from '../sim/lip-rapids'
+import { shareOf } from '../sim/liquid-mix'
 import { nozzle, type Nozzle } from '../sim/nozzle'
 import { slideBlocked, slideIdles } from '../sim/rock-slide'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
@@ -31,9 +34,25 @@ export type DesignerBank = keyof typeof designerBanks
 export const designerKeys = ['waterfallShape', ...mainDials, ...Object.values(designerBanks).flat(), 'lipPlan'] as const
 export type DesignerDial = Exclude<(typeof designerKeys)[number], 'waterfallShape' | 'lipPlan'>
 
+/** Match openWater and the two foam sources in falls.wgsl. A river can
+ * still be moving when its own foam or the local whitewater is off. */
+export function lipStream(s: Settings) {
+  const speed = s.riverEnabled ? riverVelocity(s) : s.fallDirection
+  const still = !shareOf(s, 'Water') ? 'No water' : s.freeze >= 94 ? 'Frozen'
+    : !speed || riverFlow(s) <= .01 ? 'No flow' : ''
+  const foam = s.riverEnabled ? riverSurface(s)[2] : s.foam / 100
+  return { speed, still, foam }
+}
+
 /** Why a dial changes nothing right now, in as few words as fit beside it. */
 export function designerIdle(key: DesignerDial, s: Settings, bands: number, gap: number) {
-  if (key === 'lipFoam') return lipBlocked(s) || (s.lipRocks ? '' : 'Lip rocks 0%')
+  if (key === 'lipFoam') {
+    const blocked = lipBlocked(s)
+    if (blocked || !s.lipRocks) return blocked || 'Lip rocks 0%'
+    if (!readLipPlan(s.lipPlan).some(r => r.height)) return 'No raised rocks'
+    const { still, foam } = lipStream(s)
+    return still || (foam ? '' : s.riverEnabled && !s.riverLinked ? 'River foam 0%' : 'Foam 0%')
+  }
   if (key === 'lipRocks') return lipBlocked(s)
   if (key.startsWith('slide')) {
     if (slideBlocked(s)) return 'Not in this world'

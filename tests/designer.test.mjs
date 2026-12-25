@@ -108,6 +108,15 @@ test('lip plans stay inside the banks, leave a chute and turn the same cuts as t
   const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: false }
   assert.equal(defaults.lipFoam, 100)
   assert.ok(m.designerIdle('lipFoam', { ...state, lipRocks: 0 }, 1, 0))
+  const idle = patch => m.designerIdle('lipFoam', { ...state, ...patch }, 1, 0)
+  assert.equal(idle({ lipFoam: 0 }), '')
+  assert.equal(idle({ foam: 0 }), 'Foam 0%')
+  assert.equal(idle({ riverEnabled: true, riverLinked: false, riverVelocity: -2, riverFoam: 0 }), 'River foam 0%')
+  assert.equal(idle({ riverEnabled: true, riverLinked: true, riverFoam: 0 }), '')
+  assert.equal(idle({ liquid: 'Oil' }), 'No water')
+  assert.equal(idle({ freeze: 94 }), 'Frozen')
+  assert.equal(idle({ fallDirection: 0 }), 'No flow')
+  assert.equal(idle({ lipPlan: m.writeLipPlan(plan.map(r => ({ ...r, height: 0 }))) }), 'No raised rocks')
   for (const [name, rocks] of Object.entries(m.lipLayouts)) {
     const lipPlan = m.writeLipPlan(rocks)
     assert.deepEqual(m.readLipPlan(lipPlan), rocks)
