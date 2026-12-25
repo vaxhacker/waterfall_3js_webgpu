@@ -71,6 +71,10 @@
     overflow: auto;
     scrollbar-width: none;
   }
+  /* A mouse cannot swipe, so the order takes a line of its own if it must. */
+  @media (hover: hover) {
+    .sift { flex-wrap: wrap; }
+  }
 }
 .saved {
   padding-inline: 10px;
@@ -326,6 +330,8 @@ p { margin: 22px auto; }
 }
 @container (max-width: 430px) {
   .groups { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* The columns stand below each other, so their headings keep the usual gap. */
+  .column:not(:first-child) { --first: var(--apart, 10px); }
   [role='option'] { min-height: 43px; font-size: 14px; }
 }
 @media (max-width: 810px), (max-height: 550px) {
@@ -472,6 +478,7 @@ app-caption {
 .browser.browser[data-view='list'] {
   .groups { display: block; columns: auto; }
   .column { display: block; }
+  .column:not(:first-child) { --first: var(--apart, 10px); }
   [role='option'] { min-height: 28px; padding-block: 3px; }
   :is(.name, suno-mark, kolors-mark) { flex: 0 0 156px; }
   .menu-meter { order: 1; }

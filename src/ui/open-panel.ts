@@ -16,7 +16,7 @@ import styles from './styles/sharing-form.css'
 import { keepTours } from './tours'
 
 /** What the person agreed to open. */
-export type OpenRequest = { title: string } & ({ scene: string } | { tour: Tour; card?: boolean })
+export type OpenRequest = { title: string } & ({ scene: string } | { tour: Tour })
 
 const kinds = {
   gist: 'A gist. Look inside fetches it from GitHub.',

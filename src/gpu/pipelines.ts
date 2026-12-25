@@ -832,6 +832,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lookAhead: (hints: () => void) => variants.lookAhead(hints),
     /** A grove of redwoods compiles dozens of passes, so looking ahead leaves it alone. */
     get lookingAhead() { return variants.ahead },
+    /** A phone compiles one after another, and nothing ahead. */
+    get oneByOne() { return variants.oneByOne },
     ready: (hints: () => void) => variants.ready(hints),
     /** Compile passes that keep their own pipelines. */
     warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
@@ -984,8 +986,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start)
       const starts: (() => Promise<unknown> | undefined)[] = redwoodBark()(sequoia).warm(inTurn)
       if (shadows) starts.push(...redwoodShadows())
-      for (const [key, { alone: apart }] of redwoodPasses) {
-        if (apart && !alone) continue
+      for (const [key, { only }] of redwoodPasses) {
+        if (only === (alone ? 'scene' : 'window')) continue
         starts.push(() => warm(`redwood ${key}`, redwood(key), shaped))
       }
       if (!alone) starts.push(...redwoodAir().warm(inTurn), () => warm('redwoodAir', effects.redwoodAir, shaped))

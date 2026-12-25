@@ -138,8 +138,16 @@ test('every article names its sources', () => {
   }
 })
 
+// The two groups of real falls, from the first name to the last: their places in the list move
+// when a scene is added or taken out before them.
+const scenesOfRealFalls = () => {
+  const names = presets.map(({ name }) => name)
+  return [['Niagara · Horseshoe Falls', 'Latourell Falls'], ['Iguazú Falls', 'Shoshone Falls']]
+    .flatMap(([first, last]) => names.slice(names.indexOf(first), names.indexOf(last) + 1))
+}
+
 test('each scene of a real fall belongs to its article', () => {
-  const real = presets.slice(136, 140).concat(presets.slice(179, 195)).map(({ name }) => name)
+  const real = scenesOfRealFalls()
   assert.equal(real.length, 20)
   for (const name of real) {
     const owners = falls.filter((fall) => fall.scenes?.[0] === name)
@@ -382,7 +390,7 @@ test('search returns the best article first even when its place is far down the 
 test('the guides give the numbers of articles that the book has', async () => {
   const of = (...ids) => entries.filter(({ subject }) => ids.includes(subject)).length
   const [all, real, work, lava] = [entries.length, falls.length, of('water', 'rock'), of('lava')]
-  const inScenes = falls.filter(({ scenes: list }) => list?.length && presets.slice(136, 140).concat(presets.slice(179, 195)).some(({ name }) => name === list[0])).length
+  const inScenes = falls.filter(({ scenes: list }) => list?.length && scenesOfRealFalls().includes(list[0])).length
   for (const [file, ...words] of [
     ['README.md', `${all} articles cover ${real} real falls`],
     ['docs/FEATURES.md', `${real} real falls`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],

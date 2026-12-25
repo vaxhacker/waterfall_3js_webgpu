@@ -1,0 +1,62 @@
+import type { Terrain } from './terrain'
+
+/** Height is kept in 32 slices, one bit each, from under the water to over the tallest palm. */
+const lowest = -1.2, slice = .4
+const slices = (low: number, high: number) => {
+  const a = Math.max(0, Math.floor((low - lowest) / slice)), b = Math.min(31, Math.floor((high - lowest) / slice))
+  return a > b ? 0 : (-1 << a) & (-1 >>> (31 - b))
+}
+
+/** Nobody asks for a place farther out than this. */
+const reach = 14.5
+const beyond = (a: number, b: number, c: number, low: number, high: number) => Math.max(a, b, c) < low || Math.min(a, b, c) > high
+
+/** What is built on a terrain, with everything overhead: for each of its cells the slices
+ * of height with a wall, a step, a column, a beam or an arch in them. The heights leave
+ * these out. `parts` are the vertices of the buildings, eight numbers each, three to a
+ * triangle. Nothing on land without a building. */
+export function builtSpace(terrain: Terrain, vertices: Float32Array, parts: readonly (readonly [start: number, end: number])[]) {
+  const built = new Uint32Array(terrain.heights.length), step = .9 * terrain.spacing
+  /** Points it takes along an edge to miss no cell and no slice. */
+  const along = (x: number, y: number, z: number) => Math.max(Math.sqrt(x * x + z * z) / step, Math.abs(y) / (.9 * slice))
+  let any = false
+  /** Large faces are halved first, so that the part out of reach costs nothing. */
+  const mark = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => {
+    if (beyond(ax, bx, cx, -reach, reach) || beyond(az, bz, cz, -reach, reach) || beyond(ay, by, cy, lowest, lowest + 32 * slice)) return
+    const ab = along(bx - ax, by - ay, bz - az), bc = along(cx - bx, cy - by, cz - bz), ca = along(ax - cx, ay - cy, az - cz)
+    // Go by the two shorter edges.
+    if (ab > bc || ca > bc) return mark(bx, by, bz, cx, cy, cz, ax, ay, az)
+    if (bc > 24) {
+      const x = (bx + cx) / 2, y = (by + cy) / 2, z = (bz + cz) / 2
+      mark(ax, ay, az, bx, by, bz, x, y, z)
+      mark(ax, ay, az, x, y, z, cx, cy, cz)
+      return
+    }
+    const m = Math.ceil(ab) || 1, n = Math.ceil(ca) || 1
+    for (let j = 0; j <= m; j++) for (let k = 0; k <= n * (1 - j / m); k++) {
+      const u = j / m, v = k / n, cell = terrain.cell(ax + u * (bx - ax) + v * (cx - ax), az + u * (bz - az) + v * (cz - az))
+      if (cell < 0) continue
+      const height = ay + u * (by - ay) + v * (cy - ay)
+      built[cell]! |= slices(height, height)
+      any = true
+    }
+  }
+  for (const [start, end] of parts) for (let i = 8 * start; i < 8 * end; i += 24) {
+    // These two are the ground itself.
+    const material = vertices[i + 6]!
+    if (material === 0 || material === 4) continue
+    mark(vertices[i]!, vertices[i + 1]!, vertices[i + 2]!, vertices[i + 8]!, vertices[i + 9]!, vertices[i + 10]!, vertices[i + 16]!, vertices[i + 17]!, vertices[i + 18]!)
+  }
+  return any ? built : undefined
+}
+
+/** Whether no building reaches into this ball. */
+export function freeOfBuildings(terrain: Terrain, x: number, y: number, z: number, radius: number) {
+  const { built, spacing } = terrain, n = Math.ceil(radius / spacing)
+  if (!built) return true
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const up = radius ** 2 - (i ** 2 + j ** 2) * spacing ** 2, cell = up < 0 ? -1 : terrain.cell(x + i * spacing, z + j * spacing)
+    if (cell >= 0 && built[cell]! & slices(y - Math.sqrt(up), y + Math.sqrt(up))) return false
+  }
+  return true
+}
