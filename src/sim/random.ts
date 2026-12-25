@@ -935,6 +935,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
+  'stormClouds',
   ...keys(moonlight.defaults),
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),

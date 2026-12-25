@@ -139,6 +139,8 @@ export function halfHeight(b: Body, s: Settings) {
 export interface Impact {
   /** Fixed simulation time of the contact, in seconds. */
   time?: number
+  /** Distinguish precipitation from a stone, poured water or a vent. */
+  weather?: Settings['weather']
   x: number
   z: number
   strength: number
@@ -573,8 +575,11 @@ export class Simulation {
     this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
   }
 
-  private hit(p: Vector3, strength: number, radius: number) {
-    if (this.impacts.length < MAX_IMPACTS) this.impacts.push({ x: p.x, z: p.z, strength, radius, time: this.time })
+  private hit(p: Vector3, strength: number, radius: number, weather?: Settings['weather']) {
+    if (this.impacts.length >= MAX_IMPACTS) return
+    const hit: Impact = { x: p.x, z: p.z, strength, radius, time: this.time }
+    if (weather) hit.weather = weather
+    this.impacts.push(hit)
   }
 
   /** Touch the pool. The same ring and pressure as a splash, without drops.
@@ -844,7 +849,7 @@ export class Simulation {
         // release less liquid than drops, with much weaker impulses.
         const liquid = snow ? .2 * liquidFraction(s) : 1
         if (floor && liquid) floor.land(strike.x, strike.z, .00003 * s.flakes * liquid, 0, 0, snow ? .16 : 1.5)
-        this.hit(strike, hail ? 1.3 : snow ? .045 : .27, (hail ? .16 : snow ? .045 : .095) * s.flakes)
+        this.hit(strike, hail ? 1.3 : snow ? .045 : .27, (hail ? .16 : snow ? .045 : .095) * s.flakes, s.weather)
         this.waterInput?.impact(s, 'senseRain', hail ? .63 : snow ? .055 : .21, strike.x, strike.z)
       }
     }

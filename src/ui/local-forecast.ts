@@ -1,23 +1,34 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { forecastDials, forecastPatterns } from '../sim/forecast-cycle'
+import { forecastAt, forecastDials, forecastPatterns } from '../sim/forecast-cycle'
 import { forecastKeys, regionalWeather } from '../sim/regional-weather'
 import type { Settings } from '../sim/settings'
 import { SettingsPanel } from './fields'
 import { matchesRecipe } from './preset-picker'
 import './forecast-screen'
-import './forecast-timeline'
+import { stormOffset } from './forecast-timeline'
 import styles from './styles/local-forecast.css'
 
-const relevant = [...forecastKeys, 'gravity', 'region'] as const
+// Air temperature is also editable here, but Icicle owns its search result.
+const relevant = [...forecastKeys, 'gravity', 'region', 'airTemp'] as const
 const changed = (a?: Settings, b?: Settings) => relevant.some(key => a?.[key] !== b?.[key])
-const recipes = [
-  ...Object.entries(forecastPatterns).map(([name, patch]) => ({ group: 'Weather cycles', name, patch })),
-  ...regionalWeather,
-]
 const durations = forecastDials.filter(key => key !== 'stormPhase')
 
 export class LocalForecast extends SettingsPanel {
+  // Choosing a cycle halfway through a show should still reveal the storm.
+  // Its name follows the weather and durations, even after seeking.
+  private readonly recipes = [
+    ...Object.entries(forecastPatterns).map(([name, pattern]) => {
+      const { stormPhase, ...patch } = pattern
+      const { period } = forecastAt(pattern, 0)
+      return {
+        group: 'Weather cycles', name, patch,
+        resolve: () => ({ ...patch, stormPhase: stormOffset(this.readTime?.() ?? 0, period, stormPhase) }),
+      }
+    }),
+    ...regionalWeather,
+  ]
+
   static override properties = {
     live: { attribute: false, hasChanged: changed },
     running: { type: Boolean },
@@ -53,7 +64,7 @@ export class LocalForecast extends SettingsPanel {
     const snow = s.weather === 'Snow' || s.weather === 'Blizzard'
     return html`
       <div class="sources">
-        <preset-picker instant compact subject="Weather" .recipes=${recipes} .settings=${s}
+        <preset-picker instant compact subject="Weather" .recipes=${this.recipes} .settings=${s}
           hint="Choose a timed weather cycle or regional conditions."></preset-picker>
         ${this.control('weather')}
         ${this.control('weatherCycle')}
@@ -75,10 +86,11 @@ export class LocalForecast extends SettingsPanel {
         </section>
         <section aria-label="Visibility and storms">
           <h2>Visibility</h2>
-          ${this.sliders('mist', 'mistDrift', 'haze', 'wetness')}
+          ${this.sliders('stormClouds', 'mist', 'mistDrift', 'haze', 'wetness')}
         </section>
         <section class="surface" aria-label="Snow and lightning">
           <h2>Snow &amp; lightning</h2>
+          ${this.slider('airTemp', 'Air temp.')}
           <div ?data-idle=${off || !snow}>${this.slider('fluff', 'Snow fluffiness')}</div>
           <div ?data-idle=${!snow}>${this.slider('snowCover')}</div>
           <div class="alert" ?data-active=${s.lightning > 0}>
