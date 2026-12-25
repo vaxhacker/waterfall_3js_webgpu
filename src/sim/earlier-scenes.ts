@@ -31,4 +31,5 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'The Drowned Arcade': { sideJets: 1 },
   'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
   'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
+  'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
 }

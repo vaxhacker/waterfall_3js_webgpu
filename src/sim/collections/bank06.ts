@@ -20,7 +20,8 @@ export const bank06 = {
     audioGrainSize: 249, audioSwell: 36, audioCycle: 8, audioNoise: 5, audioPad: 16,
   },
   'Memory Card Sea': {
-    longitude: -13.8, latitude: 31.2, skyPower: 0.46, bloom: 15, framePitch: -12.7, fallTwist: 33,
+    longitude: -4.5, latitude: 33, planetPhase: -33,
+    skyPower: 0.46, bloom: 15, framePitch: -12.7, fallTwist: 33,
     audioGrainFigure: 2, audioGrainStride: 4, audioGrainBurst: 57, audioGrainSize: 228, audioGrainRise: 72,
     audioGrains: 36, audioPitch: 0, audioGrainQ: 36, audioResonance: 79, audioSpread: 73,
     audioSynthLength: 1.2, audioMixSynthBass: -1.6, audioRoar: 23, audioOrbit: 38,

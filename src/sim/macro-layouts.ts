@@ -291,7 +291,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { console: 'pluck', lava: 'fire', crust: 'scatter', ash: 'drone' },
   ),
   'Memory Card Sea': cast(
-    ['console', 'planet', 'rings', 'plasma', 'pattern', 'spillway', 'wave', 'chroma'],
+    ['console', 'planet', 'rings', 'twist', 'pattern', 'spillway', 'wave', 'chroma'],
     'orbit', { console: 'snare', planet: 'keys', rings: 'scatter', pattern: 'sweep' },
   ),
   'The Drowned Arcade': cast(
