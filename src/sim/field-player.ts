@@ -41,6 +41,17 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     }))
   }
 
+  // A user's quad file must fade out when ejected, even if the next take
+  // is still downloading. Only built-in recordings may bridge that wait.
+  function leaveLocal() {
+    if (!local) return
+    local = undefined
+    if (feed) fadeOut(feed)
+    feed = undefined
+    monitor.loaded(undefined)
+    next = 0
+  }
+
   function connect(index: number, clip: FieldClip) {
     const region = fieldRegion(settings)
     const id = clip.take !== undefined && clip.take < 0 ? clip.take : index
@@ -52,11 +63,12 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     const player = shelf.listen(key, clip, region, gate, previous?.player)
     feed = { take: index, player, gate }
     monitor.loaded(player.clip, player.started, player.duration)
-    if (previous) {
+    if (previous || retiring.size) {
       // Matched exponential ramps keep live trims and quick take changes
       // continuous. Retire even if the editor is hidden or the cue ends.
       set(gate.gain, 1, .016)
-      fadeOut(previous)
+      if (previous) fadeOut(previous)
+      else set(substitute.gain, 0, .016)
     } else if (player.references > 1) {
       // The incoming deck already fades at the scene crossfader.
       gate.gain.value = 1
@@ -76,19 +88,13 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
         failed = true
         // Keep the last working recording. On a cold start, fall back
         // to the bundled WAV, then to the existing filtered water noise.
-        if (!feed || (feed.player.clip.take ?? 0) < 0) clip = await shelf.request(0).ready
+        if (!feed) clip = await shelf.request(0).ready
         if (ticket !== request || closed) return
       }
       request = undefined
       if (clip) connect(failed ? 0 : index, clip)
-      else if (!feed || (feed.player.clip.take ?? 0) < 0) {
-        // Eject really releases the private take, even offline when both
-        // the requested recording and the bundled original fail to decode.
-        if (feed) {
-          fadeOut(feed)
-          feed = undefined
-          set(substitute.gain, 1, .016)
-        }
+      else if (!feed) {
+        set(substitute.gain, 1, .016)
         monitor.loaded(undefined)
       }
     })
@@ -114,7 +120,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     restore() {
       serial++
       if (closed || !local) return
-      local = undefined
+      leaveLocal()
       last = -1
       failed = false
       load(take)
@@ -128,7 +134,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     const index = Math.round(s.audioFieldTake)
     if (take !== index) {
       serial++
-      local = undefined
+      leaveLocal()
       request?.release()
       request = undefined
       failed = false
@@ -156,7 +162,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     get ready() { return room.ready ? Promise.all([ready, room.ready]).then(() => undefined) : ready },
     read(): FieldReading | undefined {
       if (take > 0 && !settings.audioField && feed?.take !== take) return
-      if (feed && (feed.take !== take || (!local && (feed.player.clip.take ?? 0) < 0)) && !failed) return { state: 'loading', source }
+      if ((!feed && request) || (feed && feed.take !== take && !failed)) return { state: 'loading', source }
       const view = monitor.read()
       view.source = source
       if (view.state === 'loop' && feed) {

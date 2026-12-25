@@ -333,6 +333,50 @@ test('local quad wins a pending take, trims keep it, ejection releases it even o
   await assert.rejects(source.load({ name: 'Stale.wav' }, 0))
 })
 
+test('eject and take changes silence private quad before waiting for the next recording', async () => {
+  for (const action of ['eject', 'switch']) {
+    const { nodes, ctx, finish } = audioGraph()
+    const settings = { ...m.defaults, audioFieldTake: 1, audioField: 80 }
+    let resume
+    const delayed = new Promise(resolve => { resume = resolve })
+    const sample = take => ({ take, start: 0, buffer: {
+      length: 8, sampleRate: 4, duration: 2, numberOfChannels: take < 0 ? 4 : 2,
+      getChannelData() { return new Float32Array(8) },
+    } })
+    let reads = 0, gate, retired = 0
+    const shelf = {
+      request() { return { ready: reads++ ? delayed : Promise.resolve(sample(1)), release() {} } },
+      async quad() { return sample(-1) },
+      listen(key, clip, region, output) {
+        if (clip.take < 0) gate = output.gain
+        return { clip, key, references: 1, started: ctx.currentTime, duration: 2,
+          disconnect() { if (clip.take < 0) retired++ } }
+      },
+    }
+    const player = m.createFieldPlayer(nodes, shelf, nodes.gain(1), nodes.gain(0))
+    player.update(settings)
+    await player.ready
+    const source = player.read().source
+    await source.load({ name: 'Local.wav' }, 0)
+    finish()
+    assert.equal(gate.value, 1)
+    ctx.currentTime = 1
+    if (action === 'eject') source.restore()
+    else player.update({ ...settings, audioFieldTake: 2 })
+    assert.equal(source.name, '')
+    assert.equal(gate.value, 0, action + ' fades the local file before the download resolves')
+    finish()
+    assert.equal(retired, 1)
+    assert.equal(player.read().state, 'loading')
+    const recorded = action === 'eject' ? 1 : 2
+    resume(sample(recorded))
+    await player.ready
+    assert.equal(player.read().take, recorded)
+    player.close()
+    assert.equal(retired, 1)
+  }
+})
+
 test('each optional recording has source and rights notices, a short preview and a bounded MP3', async () => {
   const { readFile, stat } = await import('node:fs/promises')
   const text = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
