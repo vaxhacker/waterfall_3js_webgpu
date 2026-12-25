@@ -10,8 +10,9 @@ import { plantSpots } from './plant-spots'
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
   const { vertices, solidCount, roots, architecture, buildings, branches, vines } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
-  // should not rebuild a landscape or miss the prepared ledges.
-  const ledges = !miniature && s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
+  // should not rebuild a landscape or miss the prepared ledges. Without them
+  // a side stream would end in the air above the first one, in a small picture too.
+  const ledges = s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
   const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, ledges)
   terrain.branches = branches
   terrain.vines = vines

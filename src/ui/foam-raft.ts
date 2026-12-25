@@ -73,6 +73,7 @@ export class FoamRaft extends LitElement {
   private drawable = true
   private unwatch: (() => void) | undefined
   private last: number | undefined
+  private soon = 0
   // The meter asks after every update and whenever the picture comes into
   // view. That is the one drawing each of them gets.
   private readonly meter = new VisibleMeter(this, 40, () => {
@@ -90,6 +91,7 @@ export class FoamRaft extends LitElement {
   override disconnectedCallback() {
     this.still.removeEventListener('change', this.restart)
     this.unwatch?.()
+    clearTimeout(this.soon)
     super.disconnectedCallback()
   }
   protected override firstUpdated() {
@@ -112,6 +114,11 @@ export class FoamRaft extends LitElement {
     if (!!print !== this.drawable) this.requestUpdate()
     const wide = Math.round(this.clientWidth * Math.min(2, Math.max(1, devicePixelRatio))), tall = Math.round(wide * height / width)
     if (!wide || !print || !canvas) return
+    if (!print.ready) {
+      clearTimeout(this.soon)
+      this.soon = window.setTimeout(() => this.paint(), 40)
+      return
+    }
     if (canvas.width !== wide || canvas.height !== tall) {
       canvas.width = wide
       canvas.height = tall
