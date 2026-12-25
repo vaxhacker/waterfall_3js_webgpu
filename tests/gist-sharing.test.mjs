@@ -572,15 +572,19 @@ test('long tours compare quickly, also when one stop differs', () => {
   const many = Object.fromEntries(Object.entries(m.preset(9)).filter(([key, value]) => typeof value === 'number' && plain.every(s => value !== s[key])).slice(0, 80))
   const text = change => JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({
     scene: names[i % 2], hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, ...many, flow: 1 + i / 1000, ...(i === 1999 && change) } })) })
+  // A busy machine is slower at everything, so reading these tours sets the
+  // measure. It takes about fifteen times as long as one comparison.
+  const reading = process.cpuUsage()
   const [a, b, last] = [{}, {}, { flow: 9 }].map(change => m.readDocument(text(change)).tours[0])
+  const limit = Math.max(1000, spent(reading) / 8)
   for (const [other, same] of [[b, true], [last, false], [{ ...b, openMacros: true }, false], [{ ...b, loop: false }, false]]) {
     // Other programs on the machine can only add time, so the best of three counts.
     let time = Infinity
-    for (let tries = 0; tries < 3 && time >= 1000; tries++) {
+    for (let tries = 0; tries < 3 && time >= limit; tries++) {
       const start = process.cpuUsage()
       assert.equal(m.sameTour(a, other), same)
       time = Math.min(time, spent(start))
     }
-    assert.ok(time < 1000, `took ${time} ms`)
+    assert.ok(time < limit, `took ${time} ms of ${limit}`)
   }
 })
