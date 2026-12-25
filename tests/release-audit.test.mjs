@@ -3197,31 +3197,72 @@ test('an update and Back keep whose scene and tour it is', async () => {
   assert.equal(updated.lab.audio.ceiling, undefined)
 })
 
+function controllerStudio(shell, state, resume) {
+  const routes = [], warnings = []
+  const ctx = Object.assign(new EventTarget(), {
+    state, currentTime: 0, resume,
+    createConstantSource: () => ({ offset: {}, connect() {}, start() {}, stop() {}, disconnect() {} }),
+  })
+  shell.lab.audio.studio = {
+    ctx, output: {}, levels: { route(level, muted) { routes.push([level, muted]) } },
+    beginVoice() {}, cancelTransition() {}, silence() {}, retire() {},
+  }
+  shell.hint = text => warnings.push(text)
+  return { ctx, routes, warnings }
+}
+
 test('Turn on pressed twice while the sound starts leaves it on', async () => {
   const { shell, lab: { audio } } = controller()
   let started
-  const ctx = Object.assign(new EventTarget(), {
-    state: 'suspended', currentTime: 0, resume: () => new Promise(done => { started = done }),
-  })
-  audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {} }
+  const { ctx, routes, warnings } = controllerStudio(shell, 'suspended', () => new Promise(done => { started = done }))
   const presses = [1, 2].map(() => shell.wakeVoice({ detail: 'PanFord' }))
   assert.equal(audio.state, 'starting')
   ctx.state = 'running'
   started()
   await Promise.all(presses)
   assert.deepEqual([audio.enabled, audio.state], [true, 'running'])
+  assert.deepEqual(routes, [[undefined, false]])
+  assert.deepEqual(warnings, [])
+})
+
+test('a speaker tap mutes only local playback when split, and master power still silences both outputs', async () => {
+  for (const relink of [false, true]) {
+    const { shell, lab: { audio } } = controller()
+    const { routes, warnings } = controllerStudio(shell, 'running')
+    const air = shell.broadcast, taps = []
+    let stopped = 0, detached = 0
+    audio.enabled = true
+    audio.capture = stream => {
+      taps.push(stream)
+      return { track: { readyState: 'live', stop() { stopped++ } }, detach() { detached++ } }
+    }
+    air.state = 'live'
+    air.setStreamLevel(64)
+    shell.speakers()
+    assert.deepEqual([audio.enabled, air.speakersOn, routes.at(-1)], [true, false, [64, true]])
+    shell.speakers()
+    assert.deepEqual([audio.enabled, air.speakersOn, routes.at(-1)], [true, true, [64, false]])
+    assert.deepEqual([taps, stopped, detached], [[true], 0, 0])
+    if (relink) {
+      air.setStreamLevel(undefined)
+      shell.speakers()
+      await new Promise(setImmediate)
+    } else await shell.sound()
+    assert.deepEqual([audio.enabled, air.speakersOn, air.active], [false, false, true])
+    assert.deepEqual([taps, stopped, detached, warnings], [[true], 1, 1, []])
+  }
 })
 
 test('with its output lost, sound can still be muted, and an instrument leaves it on', async () => {
   const { shell, lab: { audio } } = controller()
-  const ctx = Object.assign(new EventTarget(), { state: 'suspended', currentTime: 0, resume: () => new Promise(() => {}) })
-  audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {}, retire() {} }
+  const { warnings } = controllerStudio(shell, 'suspended', () => new Promise(() => {}))
   Object.defineProperty(audio, 'lost', { get: () => audio.enabled })
   audio.enabled = true
   await shell.wakeVoice({ detail: 'PanFord' })
   assert.equal(audio.enabled, true)
   await shell.sound()
   assert.equal(audio.enabled, false)
+  assert.deepEqual(warnings, [])
 })
 
 test('a scene that takes over at once ends the echo of the last one, and an edit keeps it', () => {

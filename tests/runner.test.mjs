@@ -9,7 +9,7 @@ import { testPlan } from './test-plan.mjs'
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
   'dive-coverage', 'fader-study', 'frame-cpu', 'gallery-native', 'loupe-gpu',
-  'orrery-performance', 'performance-study', 'render-pairs', 'scene-performance', 'sphere-motion',
+  'orrery-performance', 'performance-study', 'render-pairs', 'scene-clipping', 'scene-performance', 'sphere-motion',
   'studio-levels', 'studio-score', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
 

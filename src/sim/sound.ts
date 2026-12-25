@@ -142,6 +142,7 @@ export class FallsAudio {
       }
     }
     const studio = this.studio
+    if (!this.enabled) studio.levels.route(undefined, false)
     this.starting = true
     try {
       await startOutput(studio.ctx)
@@ -203,20 +204,37 @@ export class FallsAudio {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
   }
 
-  capture() {
+  routeStream(level: number | undefined, muted: boolean) {
+    this.studio?.levels.route(level, muted, !this.enabled)
+  }
+  capture(stream = false) {
     if (!this.studio || !this.enabled) return
-    const { ctx, output } = this.studio
+    const { ctx } = this.studio
+    const output = stream ? this.studio.levels.stream : this.studio.output
     if (!ctx.createMediaStreamDestination) return
     const bus = ctx.createMediaStreamDestination()
     const [track] = bus.stream.getAudioTracks()
     if (!track) return
-    output.connect(bus)
+    try {
+      output.connect(bus)
+    } catch (error) {
+      track.stop()
+      throw error
+    }
+    let reader: ReturnType<typeof this.studio.streamMeter> | undefined
+    if (stream) {
+      // Failure to measure should never discard a working audio track.
+      try { reader = this.studio.streamMeter() } catch { /* No analysers available. */ }
+    }
     let attached = true
     return {
       track,
+      peak: reader?.peak,
       detach: () => {
-        if (attached && output === this.output) output.disconnect(bus)
+        if (!attached) return
         attached = false
+        reader?.disconnect()
+        if (this.studio?.ctx === ctx) output.disconnect(bus)
       },
     }
   }

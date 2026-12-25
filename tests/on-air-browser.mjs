@@ -12,6 +12,11 @@ const fixture = await build({
     resolveDir: process.cwd(),
     contents: `
       import './src/ui/on-air'
+      import './src/ui/volume-panel'
+      import { html, render } from 'lit'
+      import { holdAction } from './src/ui/hold-action'
+      import { FallsAudio } from './src/sim/sound'
+      import { audioDefaults } from './src/sim/audio-design'
       import './src/ui/on-air-badge'
       import './src/ui/on-air-light'
       import { Broadcast } from './src/ui/broadcast'
@@ -23,7 +28,7 @@ const fixture = await build({
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.
       let output
-      const audio = {
+      let audio = {
         enabled: false, get output() { return output },
         capture() {
           const bus = this.ctx.createMediaStreamDestination()
@@ -37,7 +42,34 @@ const fixture = await build({
         },
       }
       const broadcast = new Broadcast(() => audio)
-      window.fake = { broadcast, audio, running: true, color: '#00c000', calls: [], refuse: 0, peers: [] }
+      window.fake = { broadcast, audio, running: true, color: '#00c000', calls: [], refuse: 0 }
+      fake.falls = async key => {
+        const mix = audio = fake.audio = new FallsAudio()
+        await mix.resume()
+        app.audible = true
+        const ctx = mix.studio.ctx
+        const destination = ctx.createMediaStreamDestination.bind(ctx)
+        ctx.createMediaStreamDestination = () => {
+          const bus = destination()
+          fake.disconnect = () => mix.studio.levels.stream.disconnect(bus)
+          return bus
+        }
+        const design = { ...audioDefaults, audioField: 0, audioResponse: 0 }
+        const update = () => {
+          mix.update(12, 0, false, design, performance.now() / 1000)
+          mix.meterLevels('Master')
+        }
+        update()
+        fake.playing = setInterval(update, 40)
+        const panel = Object.assign(document.createElement('volume-panel'), { broadcast, value: 55 })
+        panel.addEventListener('tune', e => { panel.value = design.audioLevel = e.detail.audioLevel })
+        const tools = document.createElement('div')
+        const open = () => panel.open(tools.querySelector('button'))
+        render(html\`<button \${holdAction(open)} @click=\${() => broadcast.toggleSpeakers()}>Speaker</button>\`, tools)
+        document.body.prepend(tools, panel)
+        await panel.updateComplete
+        void broadcast.start(key)
+      }
       const draw = () => {
         if (fake.running) {
           paint.fillStyle = fake.color; paint.fillRect(0, 0, 1600, 900)
@@ -64,7 +96,7 @@ const fixture = await build({
       app.broadcast = badge.broadcast = light.broadcast = broadcast
       document.body.append(app, badge, light)
       const playing = { ready: true, start: undefined, intro: undefined, moving: false, calm: false }
-      const titles = new TourTitles({ addController() {} }, () => playing)
+      const titles = new TourTitles({ addController() {} }, () => playing, () => fake.titleTime ?? performance.now())
       streamTitles(titles, broadcast)
       document.body.append(Object.assign(document.createElement('title-overlay'), { titles, bare: true }))
       // A tour starts and shows its title for some seconds, or it ends.
@@ -93,8 +125,12 @@ const fixture = await build({
         fake.calls.push(init.headers.Authorization)
         fake.called = address
         if (fake.refuse) return new Response('invalid stream key', { status: fake.refuse })
+        // Each new WHIP call supersedes the previous test receiver. Leave
+        // sender cleanup to the app so that leaked senders still fail the test.
+        fake.receiver?.close()
+        if (fake.video) fake.video.srcObject = null
         const peer = new RTCPeerConnection()
-        fake.peers.push(peer)
+        fake.receiver = peer
         const video = Object.assign(document.createElement('video'), { muted: true, autoplay: true })
         const stream = new MediaStream()
         video.srcObject = stream
@@ -123,17 +159,23 @@ const fixture = await build({
       }
       fake.received = async () => {
         const all = {}
-        for (const item of (await fake.peers.at(-1).getStats()).values()) if (item.type === 'inbound-rtp') all[item.kind] = item
+        for (const item of (await fake.receiver.getStats()).values()) if (item.type === 'inbound-rtp') all[item.kind] = item
         return { frames: all.video?.framesDecoded ?? 0, keys: all.video?.keyFramesDecoded ?? 0, packets: all.audio?.packetsReceived ?? 0 }
       }
-      fake.levels = async () => {
+      fake.receiverMeter = () => {
         const ctx = new AudioContext(), split = ctx.createChannelSplitter(2)
         ctx.createMediaStreamSource(new MediaStream(fake.stream.getAudioTracks())).connect(split)
         const meters = [0, 1].map(channel => { const a = ctx.createAnalyser(); split.connect(a, channel); return a })
-        await new Promise(done => setTimeout(done, 900))
-        const peaks = meters.map(meter => { const data = new Float32Array(2048); meter.getFloatTimeDomainData(data); return Math.max(...data.map(Math.abs)) })
-        await ctx.close()
-        return peaks
+        const data = new Float32Array(2048)
+        const read = () => meters.map(meter => { meter.getFloatTimeDomainData(data); return Math.max(...data.map(Math.abs)) })
+        return { read, close: () => ctx.close() }
+      }
+      fake.levels = async () => {
+        const meter = fake.receiverMeter()
+        try {
+          await new Promise(done => setTimeout(done, 900))
+          return meter.read()
+        } finally { await meter.close() }
       }`,
   },
   bundle: true, write: false, target: 'es2022', loader: { '.webp': 'dataurl', '.bin': 'empty' },
@@ -150,10 +192,14 @@ async function open(before) {
   if (before) await page.addInitScript(before)
   page.setDefaultTimeout(20000)
   page.on('pageerror', error => errors.push(error.message))
+  // Only the fixture and its waterfall sample may load. A broken fake
+  // ingest handler must never send a test offer outside this page.
+  await page.route('**/*', route => route.abort())
   await page.route(origin, route => route.fulfill({
-    contentType: 'text/html',
+    contentType: 'text/html; charset=utf-8',
     body: '<!doctype html><body style="margin:0;background:#0000c0;--aqua:#62eed8;--tint:186 37%"><script>' + fixture.outputFiles[0].text.replaceAll('</script', '<\\/script') + '</script>',
   }))
+  await page.route(origin + 'audio/water.wav', route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' }))
   await page.goto(origin)
   return page
 }
@@ -222,10 +268,18 @@ async function allNight() {
   await page.waitForFunction(() => fake.broadcast.onAir)
   const since = await page.evaluate(() => fake.broadcast.since)
   const settled = () => page.evaluate(() => ({ listeners: left.listeners, timers: left.timers }))
+  const calling = () => page.evaluate(() => [...left.peers].filter(peer => peer !== fake.receiver).length)
   const tries = async (count, refuse) => {
     await page.evaluate(refuse => { fake.refuse = refuse; fake.calls.length = left.waits.length = 0 }, refuse)
-    await page.evaluate(() => { if (fake.broadcast.state === 'live') fake.peers.at(-1).close() })
-    await page.waitForFunction(count => fake.calls.length >= count, count, { timeout: 60000 })
+    await page.evaluate(() => { if (fake.broadcast.state === 'live') fake.receiver.close() })
+    // Each offer still gathers real ICE candidates. On a busy machine
+    // that can take a second per call even with the retry waits skipped.
+    // Check for progress and leftover peers throughout both long outages.
+    for (let i = 0; i < count; i += 10) {
+      const target = Math.min(count, i + 10)
+      await page.waitForFunction(n => fake.calls.length >= n, target, { polling: 50, timeout: 45000 })
+      assert.ok(await calling() <= 1, 'multiple senders after ' + target + ' calls')
+    }
   }
   // Twitch answers with an error a hundred times, then refuses the key.
   await tries(100, 500)
@@ -240,7 +294,6 @@ async function allNight() {
   const later = await settled()
   assert.ok(later.listeners <= some.listeners + 4 && later.timers <= some.timers + 1, JSON.stringify([some, later]))
   // Only the call being made is open.
-  const calling = () => page.evaluate(() => [...left.peers].filter(peer => !fake.peers.includes(peer)).length)
   assert.ok(await calling() <= 1)
 
   // It comes back by itself, and the clock still counts from the start.
@@ -269,7 +322,10 @@ async function allNight() {
   await page.waitForTimeout(1200)
   assert.deepEqual(await page.evaluate(() => [fake.broadcast.state, fake.broadcast.failed, left.timers]), ['idle', false, 0])
   assert.ok(await page.evaluate(() => fake.calls.length) <= calls + 1)
+  // Close the simulated receiving end separately. No sender may remain.
+  assert.equal(await page.evaluate(() => { fake.receiver.close(); return left.peers.size }), 0)
   console.log('ON AIR · two hundred failed calls leave nothing behind, and the stream comes back')
+  await page.close()
 }
 
 // Connected is not the same as on the air. A first start without video never
@@ -339,11 +395,113 @@ async function withoutVideo() {
   await page.waitForFunction(() => fake.broadcast.failed)
   assert.equal(await light.getAttribute('data-state'), 'failed')
   console.log('ON AIR · lost graphics, a shared window and an unseen failure passed')
+  await page.close()
 }
 
-try {
-  const alone = Promise.all([withoutVideo(), allNight()])
-  alone.catch(() => {})
+// Exercise the actual waterfall mix, including its master output. Packets
+// alone are not proof that the receiver hears anything.
+async function waterfallSound() {
+  const page = await open()
+  try {
+    await page.waitForFunction(() => !fake.broadcast.picture.blank)
+    // Keep the test key out of the inline page source. The main stream
+    // check verifies that no key survives in the DOM or browser storage.
+    await page.evaluate(() => fake.falls('live_good'))
+    await page.waitForFunction(() => fake.broadcast.onAir)
+    const offer = await page.evaluate(() => fake.offer)
+    assert.match(offer, /a=rtpmap:\d+ opus\/48000\/2/i)
+    assert.ok(offer.indexOf('m=audio') < offer.indexOf('m=video'))
+    // Keep one decoder attached across track replacement. The receiver's
+    // jitter buffer can still be playing the old level after a fader moves.
+    const listen = async (speakers, stream) => page.evaluate(async ([hearLocal, hearRemote]) => {
+      fake.listener ??= fake.receiverMeter()
+      const until = performance.now() + 10000
+      let local, remote, matches = 0
+      do {
+        await new Promise(done => setTimeout(done, 100))
+        remote = Math.max(...fake.listener.read())
+        local = Math.max(...fake.audio.meterLevels('Master'))
+        const localOK = hearLocal ? local > .003 : local < .001
+        const remoteOK = hearRemote ? remote > .003 : remote < .002
+        matches = localOK && remoteOK ? matches + 1 : 0
+        if (matches === 3) return { remote, local }
+      } while (performance.now() < until)
+      throw Error('Audio did not settle ' + JSON.stringify({ hearLocal, hearRemote, local, remote, matches }))
+    }, [speakers, stream])
+    const start = await listen(true, true)
+    // Disconnect only the capture destination. The live track can go silent
+    // while the speakers keep playing and Chrome retains its last loud sample.
+    await page.evaluate(() => {
+      fake.original = fake.broadcast.uplink.audio.track
+      fake.disconnect()
+    })
+    await page.waitForFunction(() => fake.broadcast.audioLevel === 0 && fake.broadcast.uplink?.audio.track === fake.original)
+    const broken = await listen(true, false)
+    assert.equal(await page.evaluate(() => fake.original.readyState), 'live')
+    await page.waitForFunction(() => fake.broadcast.uplink?.audio.track !== fake.original && fake.broadcast.onAir)
+    const restored = await listen(true, true)
+    assert.equal(await page.evaluate(() => fake.original.readyState), 'ended')
+    assert.equal(await page.evaluate(() => fake.calls.length), 1)
+    const button = page.getByRole('button', { name: 'Speaker', exact: true })
+    const panel = page.getByRole('dialog', { name: 'Volume', exact: true })
+    await button.hover()
+    await page.mouse.down()
+    await panel.waitFor()
+    await page.mouse.up()
+    const link = panel.getByLabel('Link stream volume')
+    assert.ok(await link.isChecked())
+    await panel.screenshot({ path: '.cache/on-air-linked.png' })
+    await link.uncheck()
+    const stream = panel.getByRole('slider', { name: 'Stream volume' })
+    assert.equal(await stream.inputValue(), '55')
+    await panel.screenshot({ path: '.cache/on-air-levels.png' })
+    const master = panel.getByRole('slider', { name: 'Speaker volume' })
+    await panel.getByRole('button', { name: 'Edit value · Stream volume' }).click()
+    const exact = panel.getByLabel('Exact value · Stream volume')
+    await exact.fill('93')
+    await exact.press('Escape')
+    assert.ok(await panel.isVisible())
+    assert.equal(await stream.inputValue(), '55')
+    await panel.getByRole('button', { name: 'Edit value · Stream volume' }).click()
+    await exact.fill('61')
+    await exact.press('Enter')
+    assert.equal(await stream.inputValue(), '61')
+    assert.equal(await master.inputValue(), '55')
+    await master.press('Home')
+    const localOff = await listen(false, true)
+    await master.press('End')
+    await stream.press('Home')
+    assert.equal(await page.evaluate(() => fake.broadcast.streamLevel), 0)
+    const remoteOff = await listen(true, false)
+    await stream.press('End')
+    await stream.press('Escape')
+    await button.click()
+    const muted = await listen(false, true)
+    await button.click()
+    await page.setViewportSize({ width: 360, height: 640 })
+    await button.press('ArrowDown')
+    await panel.waitFor()
+    const box = await panel.boundingBox()
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 360 && box.y + box.height <= 640)
+    await panel.screenshot({ path: '.cache/on-air-levels-mobile.png' })
+    const mute = panel.getByLabel('Mute stream')
+    await mute.check()
+    await link.check()
+    assert.ok(await mute.isChecked())
+    const sendOff = await listen(true, false)
+    await mute.uncheck()
+    await page.waitForFunction(() => fake.broadcast.uplink.audio.track === fake.broadcast.tap.track)
+    await panel.getByRole('slider', { name: 'Master volume' }).press('Home')
+    const linked = await listen(false, false)
+    assert.equal(await page.evaluate(() => fake.calls.length), 1)
+    console.log('ON AIR · decoded waterfall levels', { start, broken, restored, localOff, remoteOff, muted, sendOff, linked })
+  } finally {
+    await page.evaluate(() => { clearInterval(fake.playing); fake.broadcast.stop(); fake.audio.close?.(); return fake.listener?.close() }).catch(() => {})
+    await page.close()
+  }
+}
+
+async function liveStream() {
   const page = await open()
   const app = page.locator('on-air'), badge = page.locator('on-air-badge')
   const stream = app.getByRole('button', { name: 'Stream', exact: true })
@@ -401,7 +559,28 @@ try {
   console.log('ON AIR · another server passed')
 
   // The scene arrives in its own colors, 16:9, H.264, with silence for sound.
-  await page.evaluate(() => { fake.refuse = 0; fake.calls.length = 0 })
+  await page.evaluate(() => {
+    fake.refuse = 0
+    fake.calls.length = 0
+    // The status clears when a new call connects. Keep the first interruptions
+    // so a later assertion can identify the failing phase without logging keys.
+    const air = fake.broadcast, start = performance.now()
+    let previous = air.state
+    fake.gaps = []
+    air.addEventListener('change', () => {
+      if (previous !== air.state && air.state === 'retrying' && fake.gaps.length < 4) {
+        fake.gaps.push({
+          ms: Math.round(performance.now() - start), view: air.view, hidden: document.hidden,
+          cause: air.health.stuck ?? (air.picture.broken ? 'writer' : air.video?.readyState === 'ended' ? 'ended track' : 'connection'),
+        })
+      }
+      previous = air.state
+    })
+  })
+  const uninterrupted = async phase => {
+    const { calls, gaps } = await page.evaluate(() => ({ calls: fake.calls.length, gaps: fake.gaps }))
+    assert.ok(calls === 1 && !gaps.length, `${phase} had ${calls} calls and interruptions ${JSON.stringify(gaps)}`)
+  }
   await stream.click()
   await state('live')
   assert.deepEqual(await page.evaluate(() => fake.calls), ['Bearer live_good'])
@@ -438,7 +617,8 @@ try {
   assert.ok((await page.evaluate(() => fake.levels()))[0] > .1)
   await page.evaluate(() => fake.broadcast.sceneRecovering(false))
   await page.waitForFunction(() => fake.pixel()[0] > 120 && fake.pixel()[1] < 90, null, { polling: 100 })
-  assert.deepEqual(await page.evaluate(() => [fake.calls.length, fake.broadcast.since]), [1, held.since])
+  await uninterrupted('graphics restart')
+  assert.equal(await page.evaluate(() => fake.broadcast.since), held.since)
   await page.evaluate(() => { fake.color = '#00c000'; fake.hide(false) })
   await color(green, 'the scene did not return after the graphics restart')
   await page.screenshot({ path: '.cache/on-air-restored.png' })
@@ -461,18 +641,23 @@ try {
   // Headless Chrome never hides a page, so this one only says that it is
   // hidden and stops its frames. The stream goes on as fast as before.
   const rate = async () => {
+    const sample = () => page.evaluate(async () => ({
+      decoded: (await fake.received()).frames, made: fake.broadcast.picture.made, at: performance.now(),
+    }))
     await page.waitForTimeout(700)
-    const from = await page.evaluate(async () => [(await fake.received()).frames, performance.now()])
+    const from = await sample()
     await page.waitForTimeout(3000)
-    const to = await page.evaluate(async () => [(await fake.received()).frames, performance.now()])
-    return (to[0] - from[0]) / (to[1] - from[1]) * 1000
+    const to = await sample()
+    const ms = to.at - from.at, decoded = to.decoded - from.decoded
+    return { ms, made: to.made - from.made, decoded, fps: decoded * 1000 / ms }
   }
   const shown = await rate()
   await page.evaluate(() => fake.hide(true))
   const hiddenRate = await rate()
-  assert.ok(hiddenRate > shown * .75, `hidden page sent ${hiddenRate} fps, visible ${shown}`)
   await page.evaluate(() => fake.hide(false))
-  console.log(`ON AIR · hidden page keeps sending (${hiddenRate.toFixed(0)} fps, visible ${shown.toFixed(0)})`)
+  await uninterrupted('hidden frame rate')
+  assert.ok(shown.fps > 0 && hiddenRate.fps > shown.fps * .75, JSON.stringify({ visible: shown, hidden: hiddenRate }))
+  console.log(`ON AIR · hidden page keeps sending (${hiddenRate.fps.toFixed(0)} fps, visible ${shown.fps.toFixed(0)})`)
 
   // The title of a tour is in the picture that viewers get.
   // It looks by a timer, because a hidden page has no frames to look with.
@@ -488,16 +673,23 @@ try {
   await page.waitForTimeout(500)
   await page.evaluate(() => fake.tour())
   await titled(false, 'the title stayed in the held picture')
+  // The slab travels in 420 ms. At 8 fps a wall-clock sample can miss
+  // most of its positions. Step only this title's clock on real animation
+  // frames, then check both the outgoing canvas and the decoded picture.
   await page.evaluate(() => {
     fake.steps = new Set()
-    fake.look = setInterval(() => fake.steps.add(fake.slab(fake.broadcast.picture.canvas).right), 30)
+    fake.titleTime = performance.now()
     fake.tour(15)
   })
+  await page.waitForFunction(() => {
+    const slab = fake.slab(fake.broadcast.picture.canvas)
+    if (slab.count > 8000) fake.steps.add(slab.right)
+    fake.titleTime = Math.min(performance.now(), fake.titleTime + 20)
+    return fake.steps.size > 4
+  }).catch(() => assert.fail('the title did not move through five visible positions over a paused scene'))
   await titled(true, 'a paused scene got no title')
-  await page.waitForTimeout(700)
-  assert.ok(await page.evaluate(() => fake.steps.size) > 4, 'the title comes in frame by frame over a paused scene')
   await page.evaluate(() => {
-    clearInterval(fake.look)
+    delete fake.titleTime
     fake.tour()
   })
   await titled(false, 'the title did not leave the paused scene')
@@ -513,6 +705,7 @@ try {
     fake.hide(false)
     fake.running = true
   })
+  await uninterrupted('titles')
   console.log('ON AIR · titles over a running, a paused and a hidden scene passed')
 
   // The other mode shows the page itself, then goes back, on the same call.
@@ -541,11 +734,11 @@ try {
   await page.evaluate(() => fake.tour())
   await app.getByRole('radio', { name: /Scene only/ }).check()
   await color(green, 'the scene did not come back')
-  assert.equal(await page.evaluate(() => fake.calls.length), 1)
+  await uninterrupted('view switch')
   console.log('ON AIR · both views on one call passed')
 
   // Twitch goes away. The app calls again by itself with the same key.
-  await page.evaluate(() => fake.peers.at(-1).close())
+  await page.evaluate(() => fake.receiver.close())
   await state('retrying')
   assert.equal(await page.locator('on-air-light i').getAttribute('data-state'), 'wait')
   await state('live')
@@ -568,13 +761,30 @@ try {
   await badge.getByRole('button', { name: 'Stop stream' }).click()
   await state('idle')
   await page.evaluate(() => fake.broadcast.sceneRecovering(false))
-  await page.waitForFunction(() => fake.peers.at(-1).connectionState !== 'connected')
+  await page.waitForFunction(() => fake.receiver.connectionState !== 'connected')
   await page.waitForTimeout(2500)
   assert.equal(await page.evaluate(() => fake.calls.length), 3)
   assert.equal(await badge.getByRole('button').count(), 0)
   console.log('ON AIR · stop is final')
-  await alone
-  assert.deepEqual(errors, [])
+  await page.close()
+}
+
+// Measure the real-time picture and sound without the 200-call retry
+// storm competing for Chrome's encoder. Each case has its own page.
+try {
+  const cases = new Map([
+    ['audio', waterfallSound],
+    ['stream', liveStream],
+    ['no-video', withoutVideo],
+    ['reconnect', allNight],
+  ])
+  const selected = process.argv.find(arg => arg.startsWith('--case='))?.slice(7)
+  if (selected !== undefined) assert.ok(cases.has(selected), 'Choose --case=audio, stream, no-video or reconnect')
+  for (const [name, check] of cases) {
+    if (selected !== undefined && selected !== name) continue
+    await check()
+    assert.deepEqual(errors, [])
+  }
 } finally {
   await browser.close()
 }
