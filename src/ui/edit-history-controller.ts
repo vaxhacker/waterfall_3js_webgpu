@@ -261,7 +261,7 @@ export class EditHistoryController implements ReactiveController {
     this.whole = false
     const { put, drop, history: saved } = history.take()
     store.save({ ...saved, link: location.hash, ceiling: this.shell.edited.heldVolume }, put.map(this.withGiven), drop, whole)
-      // Everything is still here. Try once more from the start with the next step, or as soon as an old session has made room.
+      // Keep the full history for the next edit or the store's one quota retry.
       .catch(async (error: unknown) => {
         this.whole = true
         history.all()

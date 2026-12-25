@@ -173,7 +173,7 @@ test('on a full disk the oldest session makes room for the one at work', async (
   const error = await work().catch((e) => e)
   assert.equal(error.name, 'QuotaExceededError')
   assert.equal(await a.store.makeRoom(error), true)
-  assert.deepEqual(names(disk), ['old'])
+  assert.deepEqual(names(disk), ['old', 'older'], 'the replacement has not been saved yet')
   await work()
   assert.deepEqual(names(disk), [a.id, 'old'].sort())
   assert.equal(await a.store.makeRoom(Error('Something else')), false)
@@ -192,8 +192,8 @@ test('a disk that something else fills does not cost every earlier session', asy
     closed(disk, `day ${i}`, noon - i * day, { summary: { steps: 1, scenes: ['First'], last: noon - i * day, bytes: 20_000 } })
     disk.put('steps', { ...edit(1), macro: 'x'.repeat(20_000), session: `day ${i}` })
   }
-  const work = () => a.store.save(about(1), [{ ...edit(1), macro: 'x'.repeat(15_000) }], [], true)
-  // Whatever goes, the rest of the disk takes it.
+  const work = () => a.store.save(about(1), [{ ...edit(1), macro: 'x'.repeat(35_000) }], [], true)
+  // Even one of the earlier sessions cannot make enough room.
   let error
   for (let i = 0; i < 20; i++) {
     disk.size = disk.used
@@ -201,7 +201,7 @@ test('a disk that something else fills does not cost every earlier session', asy
     if (!await a.store.makeRoom(error)) break
   }
   assert.equal(error.name, 'QuotaExceededError')
-  assert.ok(names(disk).length >= 7, names(disk).join())
+  assert.equal(names(disk).length, 9)
   a.close()
 })
 
@@ -210,4 +210,64 @@ test('a browser that keeps nothing says so at once', async () => {
   const refuse = () => { throw Object.assign(Error('denied'), { name: 'SecurityError' }) }
   for (const [storage, database] of [[tab.sessionStorage, { open: refuse }], [{ getItem: refuse, setItem: refuse }, tab.indexedDB], [tab.sessionStorage, undefined]])
     await assert.rejects(load(tab.navigator, storage, database, tab.IDBKeyRange).open())
+})
+
+test('opening an untouched tab at quota keeps all closed legacy sessions and their steps', async () => {
+  const disk = new Disk()
+  await start(disk)
+  for (let i = 1; i <= 5; i++) {
+    closed(disk, 'legacy-' + i, noon - i * day, { summary: undefined })
+    disk.put('steps', { ...edit(1), session: 'legacy-' + i })
+  }
+  disk.size = disk.used
+  const before = structuredClone(disk.stores)
+  const a = await start(disk)
+  let retries = 0
+  for (; retries <= 5; retries++) {
+    const err = await a.store.save(about(0, { link: 'x'.repeat(3000) }), [], [], retries > 0).catch(e => e)
+    if (!await a.store.makeRoom(err)) break
+  }
+  assert.deepEqual(disk.stores, before)
+  assert.equal(retries, 0)
+  a.close()
+})
+
+test('a failed swap at quota keeps even the oldest session and stops retrying', async () => {
+  const disk = new Disk(), a = await start(disk)
+  for (let i = 1; i <= 5; i++) {
+    closed(disk, 'legacy-' + i, noon - i * day, { summary: undefined })
+    disk.put('steps', { ...edit(1), session: 'legacy-' + i })
+  }
+  disk.size = disk.used
+  const before = structuredClone(disk.stores)
+  const save = () => a.store.save(about(1), [{ ...edit(1), macro: 'x'.repeat(3000) }], [], true)
+  assert.equal(await a.store.makeRoom(await save().catch(e => e)), true)
+  const error = await save().catch(e => e)
+  assert.equal(error.name, 'QuotaExceededError')
+  assert.deepEqual(disk.stores, before)
+  assert.equal(await a.store.makeRoom(error), false)
+  disk.size = Infinity
+  await save()
+  assert.equal(names(disk).length, 6)
+  assert.deepEqual(stepsOf(disk, a.id), [1])
+  a.close()
+})
+
+test('quota retry checks free space again and never evicts an open tab', async () => {
+  for (const spaceReturned of [false, true]) {
+    const disk = new Disk(), a = await start(disk), b = await start(disk)
+    await b.store.save(about(1), [{ ...edit(1), macro: 'x'.repeat(10000) }], [])
+    closed(disk, 'closed', Date.now() + 1)
+    disk.put('steps', { ...edit(1), session: 'closed', macro: 'x'.repeat(10000) })
+    disk.size = disk.used
+    const save = () => a.store.save(about(1), [edit(1)], [], true)
+    assert.equal(await a.store.makeRoom(await save().catch(e => e)), true)
+    if (spaceReturned) disk.size = Infinity
+    await save()
+    assert.deepEqual(stepsOf(disk, b.id), [1])
+    assert.deepEqual(stepsOf(disk, a.id), [1])
+    assert.equal(names(disk).includes('closed'), spaceReturned)
+    a.close()
+    b.close()
+  }
 })
