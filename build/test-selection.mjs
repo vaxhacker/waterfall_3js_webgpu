@@ -6,7 +6,7 @@ const dedicated = [
 ]
 const smoke = [
   '--first-visit', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',
-  '--optics', '--benchmark', '--pictures', '--desktop', '--crossfader', '--skins', '--links',
+  '--optics', '--benchmark', '--pictures', '--desktop', '--toaster', '--crossfader', '--skins', '--links',
   '--orrery', '--skybox', '--bash', '--textures',
   '--phone', '--limits', '--windows', '--probe', '--photo', '--sessions', '--music-live', '--source-windows', '--actions', '--color', '--history',
 ]
