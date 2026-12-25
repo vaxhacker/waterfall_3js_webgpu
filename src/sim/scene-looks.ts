@@ -212,13 +212,9 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'It Brings Its Own Light': 'Ice',
   'Three Streams Before Dark': 'Lava',
   'Straight Down the Green Wall': 'Tropical',
-  'A Hole in the Dry Grass': 'Champagne',
   'The Sun Stays on the Rim': 'Crimson',
   'The Cliff Is Still Warm': 'Ruins',
   'The Swifts Sleep Behind It': 'Champagne',
-  'The Day It Rained on the Red Rock': 'Ruins',
-  'Three Leaps Down from Lake Quill': 'Ice',
-  'The River Turns to Rain': 'Graphite',
 
   // Picked by the reviewer of each scene
   'Lantern Hollow': 'Graphite',
