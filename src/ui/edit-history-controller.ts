@@ -273,6 +273,8 @@ export class EditHistoryController implements ReactiveController {
     const { history, place } = this
     if (!history || !place) return
     const { line } = place, { index, owner, heldVolume } = this.shell.edited
+    // Whatever was done by hand has a step at once here, so none of it can be in a slow change.
+    if (this.running) this.runSerial = this.gesture.serial
     const drag = this.stays(place) && this.continues(line)
     const before = drag ? from : rest(from, true), after = drag ? to : rest(to, false)
     if (drag && line.seen !== this.told) this.told = { ...line.seen }

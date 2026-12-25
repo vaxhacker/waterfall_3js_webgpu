@@ -2,7 +2,7 @@
 // "Probed" says what happened then.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { launch, load, trial } from './driven-app.mjs'
+import { launch, load, pointer, trial } from './driven-app.mjs'
 
 const m = await load()
 const near = (a, b, about) => assert.ok(Math.abs(a - b) < 1e-6, `${about}: ${a}, not ${b}`)
@@ -621,6 +621,24 @@ test('a drag during a slow change is one step, and the slow change goes on in an
     app.run(6)
     app.shell.stopTour(); app.update()
     assert.deepEqual([app.base.mist, app.base.flow, strays(app)], [91, left, []], mode)
+  }
+})
+
+test('a mouse button that goes down in a tour does not cut a slow change into steps', () => {
+  for (const settings of [{ flow: 17 }, { macro1: 90 }]) for (const held of [0.05, 1]) {
+    const app = launch(m, { tour: trial(m, { hold: 30 }) }), what = `${Object.keys(settings)}, ${held} s`
+    app.run(2)
+    const from = app.history.line.at, before = app.base
+    use(app, 'change_settings', { settings, seconds: 3 })
+    app.run(1)
+    m.page.dispatchEvent(pointer('pointerdown'))
+    app.run(held)
+    m.page.dispatchEvent(pointer('pointerup', { buttons: 0 }))
+    app.run(4)
+    // What the tour did until then is a step of its own.
+    assert.deepEqual(lately(app, from).map(({ kind }) => kind), ['tour', 'edit'], what)
+    app.shell.edits.undo(); app.update()
+    for (const key of Object.keys(settings)) assert.equal(app.base[key], before[key], what)
   }
 })
 
