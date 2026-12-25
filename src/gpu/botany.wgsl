@@ -102,8 +102,8 @@ fn mushroomSurface(t:f32,a:f32,k:u32,r:f32,seed:f32)->vec3f {
    spread=smoothstep(.40,.48,t);
    stalk=.301+.05*age;
    girth=.095+.008*sin(4.*a+seed);
-   width=(.209+.03*age)*sqrt(max(0.,1.-q*q))*(1.-(.24+.12*age)*q)
-         *(.85+.15*smoothstep(0.,.25,q))*(1.+.061*sin(4.*a+13.*q+seed));
+   width=(.209+.03*age)*sqrt(max(0.,1.-q*q))*(1.-(.18+.16*age)*q)
+         *(.85+.15*smoothstep(0.,.25,q))*(1.+.062*sin(4.*a+13.*q+seed)+.036*cos(7.*a-18.*q));
    rise=(.57-.06*age)*q;
    underside=spread*(.023+.011*fold*(1.-q));
    lean=.109*age;
@@ -131,22 +131,30 @@ fn mushroomSurface(t:f32,a:f32,k:u32,r:f32,seed:f32)->vec3f {
  return vec3f(shift.x+x*cos(tilt)-lift*sin(tilt),y,shift.y+sin(a)*radius);
 }
 
-// Distance to the nearest wall in a field of irregular pits. Wrap the
-// cell IDs, not just the coordinates, so the back of the cap has no join.
+// The nearest two pits define a wall. Space the rows along the curve
+// and fit fewer pits around each ring as it narrows to one at the crown.
+// Neighbour IDs wrap at the seam. A single Ridges step changes row spacing.
 fn morelWall(uv:vec2f,seed:f32)->f32 {
- let count=round(10.+.285*g.caps.w);
- let a=uv.x*2.*PI;
- let q=vec2f(count*uv.x,(uv.y-.43)*count*.80)+
-       .26*sin(vec2f(39.*uv.y+3.*a,6.*a-9.*uv.y)+seed)+
-       .107*sin(vec2f(7.*a-51.*uv.y,11.*a+28.*uv.y)-seed);
- let base=floor(q);
- var nearest=vec2f(9.);
+ let density=10.+.285*g.caps.w;
+ let a=2.*PI*uv.x;
+ let t=sat((uv.y-.43)/.57);
+ let dome=sqrt(max(0.,1.-t*t));
+ let warp=smoothstep(0.,.63,dome)*(
+          vec2f(.24,.18)*sin(vec2f(36.*uv.y+3.*a,6.*a-9.*uv.y)+seed)+
+          .104*sin(vec2f(7.*a-51.*uv.y,11.*a+28.*uv.y)-seed)+
+          .052*cos(vec2f(14.*a+74.*uv.y,9.*a-59.*uv.y)+seed));
+ let h=density*(.345*(1.-t)+.094*dome)+warp.y;
+ var nearest=vec2f(h*h,99.);
  for(var j=-1;j<=1;j++){
+  let row=max(2.,round(h))+f32(j);
+  let circumference=6.*row;
+  let count=round(density*circumference*inverseSqrt(density*density+.85*circumference*circumference));
+  let x=uv.x*count+warp.x+hash(row+seed);
   for(var i=-1;i<=1;i++){
-   let cell=base+vec2f(f32(i),f32(j));
-   let key=cell.x-count*floor(cell.x/count)+31.*cell.y+seed;
-   let offset=vec2f(hash(key),hash(key+53.31))*.84+.08;
-   let delta=cell+offset-q;
+   let cell=floor(x)+f32(i);
+   let key=cell-count*floor(cell/count)+31.*row+seed;
+   let offset=vec2f(hash(key),hash(key+53.31))*.84-.42;
+   let delta=(vec2f(cell+.5-x,row-h)+offset)*vec2f(min(1.,1.25*h),1.);
    let dist=dot(delta,delta);
    nearest=vec2f(min(nearest.x,dist),min(nearest.y,max(nearest.x,dist)));
   }
@@ -181,11 +189,11 @@ fn mushroomSample(uv:vec2f,k:u32,r:f32,seed:f32)->CapSample{
  }
  var relief=0.;
  if(k==8u && t>.4 && t<1.){
-  let depth=select(.005,select(.011,.022,g.mycelium.w>1.5),g.mycelium.w>.5);
+  let depth=select(.005,select(.010,.019,g.mycelium.w>1.5),g.mycelium.w>.5);
   // A wider shoulder on the mesh keeps the silhouette soft. The material
   // picks out a thinner crest above the same valley.
   let wall=morelWall(vec2f(fract(uv.x),t),seed);
-  relief=depth*(.60-smoothstep(0.,.57,wall))*smoothstep(.4,.49,t)*(1.-smoothstep(.88,1.,t));
+  relief=depth*(.57-smoothstep(0.,.60,wall))*smoothstep(.4,.49,t)*(1.-smoothstep(.96,1.,t));
  }else if(g.mycelium.w>1.5 && t>.4 && t<.55){
   relief=.005*sin(PI*(t-.4)/.15)*cos(gillPhase(vec2f(fract(uv.x),t),seed));
  }
@@ -303,25 +311,30 @@ fn mushroomBump(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
    case 1u:{
     let collar=smoothstep(.253,.31,t)*(1.-smoothstep(.32,.34,t));
     stem=mix(vec3f(.63,.546,.422),vec3f(.076,.044,.041),collar);
-    under=mix(vec3f(.077,.041,.059),vec3f(.26,.189,.20),gill);
-    under*=.82+.32*fiber;
+    // A pale edge catches the light above the purple-brown spore print.
+    let crest=smoothstep(.60,.98,gill);
+    under=mix(vec3f(.046,.023,.045),vec3f(.126,.080,.139),gill);
+    under=(under+vec3f(.13,.116,.125)*crest)*(.73+.42*fiber);
+    occlusion=1.-(.54-.39*crest)*folds;
     let amber=smoothstep(-.06,.88,u+.18*(fleck-.5)+.09*(grain-.5));
     paint=mix(vec3f(.734,.654,.52),vec3f(.373,.096,.008),amber);
     paint*=(1.01-.4*age)*(.86+.23*blemish);
+    let margin=1.-smoothstep(.04,.27,u);
     paint+=.17*pow(pores,6.);
-    tooth=.00047*(grain-.5);
+    paint*=1.+margin*(.31*(fiber-.5)+.075*(gill-.5));
+    tooth=.00047*(grain-.5)+margin*.00026*(fiber-.5);
     finish=.40+.13*blemish;
    }
    case 2u:{
     stem=mix(vec3f(.245,.105,.028),vec3f(.61,.449,.24),smoothstep(.02,.39,t));
     under=vec3f(.073,.036,.023);
-    let dry=smoothstep(.055,1.,u+.28*age+.11*(grain-.5)+.074*(blemish-.5));
-    paint=mix(vec3f(.029,.009,.003),mix(vec3f(.288,.085,.012),vec3f(.546,.363,.164),age),dry);
+    let dry=smoothstep(.06,1.,u+.35*age+.13*(grain-.5)+.12*(blemish-.5));
+    paint=mix(vec3f(.029,.009,.003),mix(vec3f(.268,.075,.012),vec3f(.597,.445,.276),age),dry);
     let grooves=(1.-smoothstep(.05,.58,u))*fine;
     paint*=.82+.32*(gill-.45)*grooves+.19*(blemish-.5)+.15*fiber;
     let margin=1.-smoothstep(.035,.23,u+.055*(grain-.5));
     paint=mix(paint,vec3f(.043,.019,.009),.69*margin);
-    paint=mix(paint,vec3f(.535,.258,.058),.46*smoothstep(.7,.98,u));
+    paint=mix(paint,vec3f(.535,.258,.058),(.57-.40*age)*smoothstep(.7,.98,u));
     tooth=.00058*grooves*gill;
     rib=.003;
     finish=.356+.116*age;
@@ -360,17 +373,19 @@ fn mushroomBump(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
    }
    case 8u:{
     let visible=1.-smoothstep(.014,.055,pixel.x);
-    let wall=mix(.38,1.-smoothstep(.006,.355,morelWall(v.uv,seed)),visible);
-    let edge=smoothstep(.40,.478,t);
-    cap=edge;
+    var wall=.38;
+    if(t>.4 && visible>0.){
+     wall=mix(.38,1.-smoothstep(.006,.454,morelWall(v.uv,seed)),visible);
+    }
+    cap=smoothstep(.40,.478,t);
     stem=vec3f(.61,.539,.39);
-    let floorColor=mix(vec3f(.028,.014,.006),vec3f(.081,.031,.009),age);
-    let crest=mix(vec3f(.486,.313,.161),vec3f(.714,.503,.245),age);
-    paint=mix(floorColor,crest,wall)*(.64+.56*blemish+.18*pores);
+    let floorColor=mix(vec3f(.044,.019,.009),vec3f(.154,.081,.033),age*age);
+    let crest=mix(vec3f(.467,.323,.204),vec3f(.79,.621,.390),age);
+    paint=mix(floorColor,crest,wall)*(.55+.55*blemish+.22*pores+.19*grain);
     rib=0.;
     mark=.046+.94*wall+.18*dots;
     occlusion=.46+.54*wall;
-    tooth=(.018*wall+.0023*(grain-.5))*edge;
+    tooth=(.014*wall+.0023*(grain-.5))*cap;
     finish=.63;
    }
    default:{under=.65*paint;}
@@ -415,12 +430,14 @@ fn mushroomBump(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
  }
  var n=normalize(normal+vec3f(1.e-10));
  n*=select(-1.,1.,dot(n,view)>0.);
- n=mushroomBump(n,dx,dy,vec2f(dpdx(relief),dpdy(relief)));
+ let slope=vec2f(dpdx(relief),dpdy(relief));
+ if(kind==2.){n=mushroomBump(n,dx,dy,slope);}
  let glow=g.alien.w*shine*pow(max(.001,mark),g.living.x)*cap*pulse;
  let light=shadow(v.p+n*.02);
- let sky=skyTint()*(.238+.12*n.y);
+ let sky=skyTint()*select(.24+.16*n.y,.238+.12*n.y,kind==2.);
  let sun=lightColor()*light;
- let lit=occlusion*(albedo*(sky+sun*(.34*sat(dot(g.sun.xyz,n))+leafGlint(n,view)))+sun*ggx(n,view,rough,.029));
+ let spec=select(vec2f(.37,.036),vec2f(rough,.029),kind==2.);
+ let lit=occlusion*(albedo*(sky+sun*(.34*sat(dot(g.sun.xyz,n))+leafGlint(n,view)))+sun*ggx(n,view,spec.x,spec.y));
  return gradeSample(vec4f(atmospheric(v.p,gradeTarget(lit+glow,g.plantGrade)+rig(v.p,n,view,albedo,rough)+fireLight(v.p,n,view,albedo,rough)),34.+kind),
    Z_PLANTS,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }

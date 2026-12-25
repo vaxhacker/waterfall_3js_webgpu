@@ -71,14 +71,18 @@ if (process.env.CASCADE_DAWN) test('SHROOMZ surfaces close, stay grounded and re
       return data
     }
     const clean = await measure(0, { gillCount: 8 })
+    // Adjacent values once rounded to the same number of pits.
+    const next = await measure(0, { gillCount: 9 })
     const fine = await measure(0, { gillCount: 72 })
-    let displaced = 0
-    for (let x = 0; x < around; x++) {
-      const a = point(fine, 8, 84, x), b = point(clean, 8, 84, x)
-      if (a.some((v, i) => Math.abs(v - b[i]) > .0001)) displaced++
+    for (const changed of [next, fine]) {
+      let displaced = 0
+      for (let x = 0; x < around; x++) {
+        const a = point(changed, 8, 84, x), b = point(clean, 8, 84, x)
+        if (a.some((v, i) => Math.abs(v - b[i]) > .0001)) displaced++
+      }
+      assert.ok(displaced > 8, 'even one Ridges step reshapes the morel cap')
+      assert.deepEqual(point(changed, 8, 23), point(clean, 8, 23), 'the foot stays still')
     }
-    assert.ok(displaced > 8, 'changing the pits displaces the morel surface')
-    assert.deepEqual(point(fine, 8, 23), point(clean, 8, 23), 'the foot stays still')
     for (const side of [-1, 1]) {
       const bent = {
         capWidth: 2.5, capHeight: 1.8, capWave: 2, capCurl: side * 100, capTilt: side * 35, capLobes: 100,

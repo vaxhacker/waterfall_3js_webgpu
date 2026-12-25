@@ -33,6 +33,7 @@ button:is(:hover, :focus-visible) svg { opacity: 1; transform: scale(1.06); }
 [data-kind=Amethyst] { --ink-cap: #a35cff; --ink-stem: #c9a2ff; }
 [data-kind=Morel] { --ink-cap: #ffb95b; }
 .detail { fill: none; stroke: #51261f; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+[data-kind='Fly agaric'] .detail { stroke: #fff5cc; stroke-width: 7; }
 span {
   display: grid;
   place-items: center;
@@ -42,8 +43,8 @@ span {
 button:is(:hover, :focus-visible) span { color: #fff; }
 button:focus-visible span { text-decoration: underline; text-underline-offset: 4px; }
 [aria-checked=true] { background: radial-gradient(ellipse 60% 62% at 50% 62%, #7a3dff8c, #7a3dff00); }
-[aria-checked=true] svg { opacity: 1; }
-[aria-checked=true] span { color: var(--mint); font-weight: 700; }
+button[aria-checked=true] svg { opacity: 1; }
+button[aria-checked=true] span { color: var(--mint); font-weight: 700; }
 /* Three rows of three on a phone. */
 @container shroomz (width < 640px) {
   svg { height: 48px; }
@@ -51,5 +52,6 @@ button:focus-visible span { text-decoration: underline; text-underline-offset: 4
 }
 @media (forced-colors: active) {
   .cap, .stem { fill: CanvasText; }
-  [aria-checked=true] span { color: Highlight; }
+  [data-kind] .detail { stroke: Canvas; }
+  button[aria-checked=true] span { color: Highlight; }
 }

@@ -37,6 +37,7 @@ export class ShroomGlass extends SceneGlass {
   protected override updated(changed: Map<PropertyKey, unknown>) {
     super.updated(changed)
     if (!this.inspect) this.drag = undefined
+    else if (changed.has('inspect')) this.renderRoot.querySelector<HTMLElement>('.orbit')?.focus({ preventScroll: true })
     if (changed.has('dark') || changed.has('inspect') || changed.has('orbit')) this.again()
   }
 
@@ -87,7 +88,7 @@ export class ShroomGlass extends SceneGlass {
 
   private controls() {
     return html`<div class="orbit" role="group" tabindex="0" aria-label="Rotate mushroom"
-        aria-description="Drag or use arrow keys to orbit. Use plus and minus to zoom, Home to reset."
+        aria-description="Drag or use arrow keys to orbit. Plus and minus zoom, Home resets the view, Escape returns to the grove."
         @keydown=${this.keys} @pointerdown=${this.grab} @pointermove=${this.move}
         @lostpointercapture=${() => { this.drag = undefined }}></div>
       <div class="lens" role="group" aria-label="Inspect mushroom">

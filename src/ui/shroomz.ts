@@ -129,9 +129,17 @@ export class ShroomzStudio extends InstrumentPanel {
     this.page = shroomPageFor(key)
   }
 
+  private leaveInspect(event: KeyboardEvent) {
+    if (!this.inspect || event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    this.inspect = false
+    this.renderRoot.querySelector<HTMLButtonElement>('.views .inspect')?.focus({ preventScroll: true })
+  }
+
   private views() {
     return html`<div role="group" aria-label="Mushroom preview" class="views">
-      <button type="button" ?disabled=${!this.watchVideo} aria-pressed=${this.inspect}
+      <button type="button" ?disabled=${!this.watchVideo} class="inspect" aria-pressed=${this.inspect}
         title="Isolate one mushroom, then drag to look around it"
         @click=${() => { this.inspect = !this.inspect }}>${icon('search', 15)} Inspect</button>
       <button type="button" ?disabled=${!this.watchVideo} class="lamp" aria-pressed=${this.dark}
@@ -149,11 +157,13 @@ export class ShroomzStudio extends InstrumentPanel {
 
   private preview() {
     const s = this.settings
+    const hint = this.dark && !(this.live ?? s).bioGlow && shroomsPlanted(s) ? 'Raise Glow in Grove' : this.inspect ? 'Drag to rotate' : ''
     const mine = this.saved.find(row => matchesRecipe(s, row.look))
     const matching = mine ? personal(mine.name) : looks.find(({ id }) => matchesRecipe(s, shroomLooks[id] ?? {}))?.id
     const options = this.saved.length ? [...looks, ...this.saved.map(({ name }) => ({ id: personal(name), label: name, group: 'My looks' }))] : looks
     return html`<div class="picture">
-        <shroom-glass ?inspect=${this.inspect} ?dark=${this.dark} .watchVideo=${this.watchVideo} label=${`Live model of ${this.specimen}`}></shroom-glass>
+        <shroom-glass ?inspect=${this.inspect} ?dark=${this.dark} .watchVideo=${this.watchVideo}
+          @keydown=${this.leaveInspect} label=${`Live model of ${this.specimen}`}></shroom-glass>
         <header>
           <h2 aria-label="SHROOMZ">${shroomzMark}</h2>
           <program-bar label="Look" placeholder="Choose a look" .options=${options} .value=${matching ?? this.last.name}
@@ -162,7 +172,7 @@ export class ShroomzStudio extends InstrumentPanel {
         <div class="legend">
           <div class="caption">
             <strong>${this.specimen}</strong>
-            ${this.inspect ? html`<span>Drag to rotate</span>` : nothing}
+            ${hint ? html`<span>${hint}</span>` : nothing}
           </div>
           ${shroomsPlanted(s) ? nothing : html`<button type="button" class="plant" aria-label="Plant mushrooms" @click=${this.plant}>Plant<span> mushrooms</span></button>`}
           ${this.views()}

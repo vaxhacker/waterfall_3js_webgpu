@@ -13,14 +13,13 @@ interface Outline {
 }
 export interface ShroomDrawing { cap: string; stem: string; detail?: string; x: number; size: number; kind: Single }
 type Single = Exclude<MushroomKind, 'Mixed grove'>
-type Domed = Exclude<Single, 'Chanterelle' | 'Morel' | 'Liberty cap' | 'Cubensis'>
+type Domed = Exclude<Single, 'Chanterelle' | 'Morel' | 'Liberty cap' | 'Cubensis' | 'Fly agaric'>
 
 const dome = (half: number, rise: number) => (u: number) => [half * Math.cos(u * Math.PI / 2), rise * Math.sin(u * Math.PI / 2)] as const
 const outlines: Readonly<Record<Domed, Outline>> = {
-  Prism: { cap: dome(.39, .24), stalk: .61, girth: .05 },
-  'Fly agaric': { cap: dome(.47, .31), stalk: .61, girth: .085 },
-  Inkcap: { cap: dome(.235, .42), stalk: .46, girth: .034 },
-  Amethyst: { cap: dome(.36, .15), stalk: .41, girth: .04 },
+  Prism: { cap: dome(.36, .18), stalk: .60, girth: .043 },
+  Inkcap: { cap: dome(.197, .41), stalk: .44, girth: .026 },
+  Amethyst: { cap: dome(.226, .10), stalk: .48, girth: .039 },
 }
 /** A funnel with a wavy rim, which runs into its stem without an edge. */
 const chanterelle = {
@@ -30,6 +29,11 @@ const chanterelle = {
 // Keep the short collar, curved bell and pitted cap readable at picker size.
 const silhouettes = {
   Chanterelle: chanterelle,
+  'Fly agaric': {
+    cap: 'M-42 -63C-42 -77 -21 -89 0 -89S42 -77 42 -63Q0 -57 -42 -63Z',
+    stem: 'M-14 0C-14 -17 -6 -17 -6 -41L-13 -42L-7 -51L-7 -65L7 -65L7 -51L13 -42L6 -41C6 -17 14 -17 14 0Z',
+    detail: 'M-28 -72h.3M-15 -80h.3M-6 -70h.3M5 -83h.3M15 -74h.3M30 -70h.3',
+  },
   Cubensis: {
     cap: 'M-34 -67C-34 -82 -15 -81 -6 -88Q0 -93 6 -88C14 -81 34 -82 34 -67Q2 -62 -34 -67Z',
     stem: 'M-7 0Q-9 -21 -4 -47L-10 -56L-4 -55L-4 -69L4 -69L4 -55L11 -56L5 -47Q0 -21 7 0Z',
@@ -49,13 +53,13 @@ const silhouettes = {
 const point = (x: number, y: number) => `${(100 * x).toFixed(1)} ${(-100 * y).toFixed(1)}`
 
 function draw(kind: Single, x = 0, size = 1): ShroomDrawing {
-  if (kind === 'Chanterelle' || kind === 'Cubensis' || kind === 'Liberty cap' || kind === 'Morel')
+  if (kind === 'Chanterelle' || kind === 'Cubensis' || kind === 'Liberty cap' || kind === 'Morel' || kind === 'Fly agaric')
     return { kind, x: 100 * x, size, ...silhouettes[kind] }
   const { cap, stalk, girth } = outlines[kind], rows = 18, rim = stalk + .05
   const side = Array.from({ length: rows + 1 }, (_, i) => cap(i / rows))
   const right = side.map(([half, rise]) => point(half, rim + rise)), left = side.map(([half, rise]) => point(-half, rim + rise)).reverse()
   // The rim hangs a little below its ends, where the gills are.
-  const under = `Q${point(0, rim - .07)} ${point(side[0]![0], rim + side[0]![1])}`
+  const under = `Q${point(0, rim - .07)} ${right[0]}`
   const foot = 1.35 * girth
   return {
     kind, x: 100 * x, size, cap: `M${[...right, ...left].join('L')}${under}Z`,
