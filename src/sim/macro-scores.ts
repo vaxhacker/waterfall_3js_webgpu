@@ -621,11 +621,11 @@ export const scores: Readonly<Record<string, Score>> = {
   'Worth Its Weight': ['Eighteen karat', 1, 3, -2, 4, 5, 6, -8, 7],
   'Hot Tap, Cold Tap': ['Nobody told the plumber', 1, 3, -4, 2, 5, 6, -7, 8],
   'Full of Holes': ['One more hole', 1, 2, -4, 3, 6, 5, -7, 8],
-  'The Curtain Is Still Coming Down': ['Second encore', 1, 3, -5, 4, 2, 6, -7, 8],
   'The Stone Says No': ['Ask again', 1, 2, -5, 3, 4, 6, -8, 7],
   'A Penny for the River': ['Make it two', 1, 3, -5, 2, 4, 6, -7, 8],
   'Still Polishing': ['Left one again', 2, 1, -5, 4, 3, 6, -7, 8],
   'Soft Landing': ['Both feet down', 1, 3, -5, 2, 4, 6, -7, 8],
   'Do Not Look Up': ['You looked again', 1, 3, -6, 2, 4, 5, -7, 8],
   'Step Back, Please': ['One step too far', 2, 1, -4, 3, 5, 6, -7, 8],
+  'Half of It Is Underneath': ['Hold your breath', 1, 2, -4, 3, 5, 6, -7, 8],
 }

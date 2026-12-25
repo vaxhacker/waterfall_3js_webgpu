@@ -2364,20 +2364,16 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'breath', { gaps: 'ebb', polish: 'bubbles', focus: 'hall' },
   ),
   'Hot Tap, Cold Tap': cast(
-    ['taps', 'surges', 'repaint', 'whiteair', 'polish', 'lamps', 'grade', 'glow'],
-    'duet', { taps: 'rings', surges: 'surge', repaint: 'accent', lamps: 'distance' },
+    ['taps', 'gaps', 'repaint', 'whiteair', 'longsecond', 'lamps', 'grade', 'glow'],
+    'duet', { taps: 'rings', gaps: 'surge', repaint: 'accent', lamps: 'distance' },
   ),
   'Full of Holes': cast(
     ['gaps', 'repaint', 'falltime', 'whiteair', 'stone', 'taps', 'contrast', 'lamps'],
     'negative', { gaps: 'breaks', repaint: 'scatter', falltime: 'transpose', whiteair: 'surge' },
   ),
-  'The Curtain Is Still Coming Down': cast(
-    ['drape', 'followspot', 'falltime', 'gaps', 'houselights', 'whiteair', 'amber', 'softplume'],
-    'nocturne', { drape: 'choir', followspot: 'drone', gaps: 'ebb', softplume: 'hall' },
-  ),
   'The Stone Says No': cast(
-    ['sayno', 'slow', 'sunhour', 'polish', 'mist', 'froth', 'amber', 'shade'],
-    'syncopation', { sayno: 'balance', slow: 'surge', mist: 'hall' },
+    ['sayno', 'longsecond', 'gaps', 'bow', 'mist', 'sunhour', 'grade', 'glow'],
+    'syncopation', { sayno: 'balance', longsecond: 'surge', bow: 'bubbles', mist: 'hall' },
   ),
   'A Penny for the River': cast(
     ['boulder', 'tarnish', 'slow', 'lowsun', 'mist', 'froth', 'grade', 'glow'],
@@ -2398,5 +2394,9 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Step Back, Please': cast(
     ['longsecond', 'gaps', 'splinter', 'whiteair', 'sunhour', 'froth', 'polish', 'grade'],
     'orbit', { longsecond: 'reverse', gaps: 'surge', splinter: 'bubbles', sunhour: 'distance' },
+  ),
+  'Half of It Is Underneath': cast(
+    ['sink', 'boulder', 'splinter', 'slow', 'sunhour', 'mist', 'grade', 'glow'],
+    'breath', { sink: 'distance', boulder: 'balance', splinter: 'bubbles', slow: 'surge' },
   ),
 }
