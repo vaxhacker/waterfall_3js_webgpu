@@ -44,6 +44,16 @@ const rings = [[0, 1], [.1, 6], [.2, 8], [.32, 10]].flatMap(([far, count]) => Ar
 type Seen = ReturnType<typeof inPicture>
 type Tree = Body & Spot & { placed: PlacedTree }
 
+/** Ground occupied by deer, their walks and boulders. Height edits need
+ * this even before the survey has found the first mark. */
+export function treeSpace(s: Settings, terrain: Terrain) {
+  const taken = [
+    ...(s.deer ? herdOf(s, terrain).flatMap((deer) => [...alongWalk(deer)].map(({ x, z }) => ({ x, z, room: .8 * deer.size }))) : []),
+    ...seatRocks(s).map(({ x, z, size }) => ({ x, z, room: .6 * size })),
+  ]
+  return (tree: Body) => taken.some(other => apart(other, tree) < other.room + .7 * tree.radius) ? 'Too close together' : undefined
+}
+
 /** What the opening picture of one scene makes of a Christmas tree. */
 class TreeView {
   readonly land: Land
@@ -53,8 +63,7 @@ class TreeView {
   private readonly cover: Cover
   private readonly behind: ReturnType<typeof backdropOf>
   private readonly falls: readonly Point[]
-  /** Deer and boulders, with the room they take. */
-  private readonly taken: readonly (Place & { room: number })[]
+  private readonly space: ReturnType<typeof treeSpace>
   readonly slender: number
   private readonly level = new Map<string, boolean>()
   constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, private readonly upright?: number) {
@@ -66,10 +75,7 @@ class TreeView {
     this.behind = backdropOf(this.shot, s, this.land, lightOf(s, this.land))
     const water = openFalls(s)
     this.falls = [.6, 2, 3.4, 4.8, 6.1].flatMap((y) => water(y).filter((_, i) => i % 4 === 2).map(({ x, z }): Point => [x, y, z]))
-    this.taken = [
-      ...(s.deer ? herdOf(s, terrain).flatMap((deer) => [...alongWalk(deer)].map(({ x, z }) => ({ x, z, room: .8 * deer.size }))) : []),
-      ...seatRocks(s).map(({ x, z, size }) => ({ x, z, room: .6 * size })),
-    ]
+    this.space = treeSpace(s, terrain)
     this.slender = habits[s.xmasKind].wide * s.xmasWidth
   }
   get middle() { const { left, right } = this.land.splash; return (left + right) / 2 }
@@ -94,11 +100,10 @@ class TreeView {
     // A Christmas tree wants to be tall more than anything else.
     return points && points + 14 * grade(tall, .1, .85 * high) + 4 * +mirrored(this.shot, this.land, tree.x, tree.y + .6 * tree.height, tree.z)
   }
-  private crowded(tree: Body) { return this.taken.some((other) => apart(other, tree) < other.room + .7 * tree.radius) }
   /** Its points, about 100 for the best. Nothing where it is cut off, hidden, over an edge or before the falls. */
   count(tree: Body, high = .5) {
     const { shot, other, land } = this, { x, y, z, height } = tree, plain = this.plain(tree, high)
-    if (!plain || y < land.water + treeClearance || this.crowded(tree)) return 0
+    if (!plain || y < land.water + treeClearance || this.space(tree)) return 0
     // An upright picture never shows half a tree.
     if (this.upright && reaches(this.frameOf(tree, other))) return 0
     if (hides(shot, tree, this.falls) > .1 || !isWhole(shot, tree, land) || screened(shot, tree, .7 * tree.radius, land)) return 0
@@ -127,8 +132,8 @@ class TreeView {
   /** Whether two trees leave each other in sight. */
   clearOf(a: Body, b: Body) { return apart(a, b) > .8 * (a.radius + b.radius) && hides(this.shot, a, outline(b)) < .3 && hides(this.shot, b, outline(a)) < .3 }
   flaw = (tree: Body, only?: 'space') => {
-    if (this.crowded(tree)) return 'Too close together'
-    if (only === 'space') return undefined
+    const blocked = this.space(tree)
+    if (blocked || only === 'space') return blocked
     if (hides(this.shot, tree, this.falls) > .12) return 'It hides the falls here'
     return isWhole(this.shot, tree, this.land) && !(this.upright && reaches(this.frameOf(tree, this.other))) ? undefined : 'Out of sight here'
   }

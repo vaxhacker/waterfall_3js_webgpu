@@ -8,7 +8,7 @@ import { advice } from './advice'
 import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
-import { deerKey, deerPlaces } from './deer-places'
+import { deerKey, deerPlaces, deerSpace } from './deer-places'
 import { deerGroups, deerHead, deerPose } from './deer-samples'
 import { screenOf, type Standing } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
@@ -124,7 +124,7 @@ export class HushStudio extends InstrumentPanel {
       this.wish = { ...this.wish, ...patch }
       return
     }
-    const deer = herding.change(slot, patch, this.offer)
+    const deer = herding.change(slot, patch, this.offer ?? { sites: [], flaw: deerSpace(this.settings, land) })
     if (deer === undefined || patch.stance === 'Walking' && !herdingOf({ ...this.settings, deer }, land).at(slot)?.route.length) return this.refuse(cannot[patch.stance ?? 'Standing'])
     this.write(deer)
   }

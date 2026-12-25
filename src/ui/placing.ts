@@ -114,7 +114,7 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     return
   }
   /** The place one belongs to, or the spot where it stands, if that is none. */
-  private home(thing: Thing, { sites }: Offer<Thing>): Site {
+  private home(thing: Thing, { sites }: Pick<Offer<Thing>, 'sites'>): Site {
     const near = [...sites].sort((a, b) => apart(a, thing) - apart(b, thing))[0]
     return near && within(thing, near) ? near : { x: thing.x, y: thing.y, z: thing.z, count: 0, name: '', heading: this.heading(thing.slot) }
   }
@@ -153,7 +153,7 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     return ways.filter(({ away, straight }) => away > has && straight > .5).sort((a, b) => a.away / a.straight - b.away / b.straight)[0]?.site
   }
   /** Changes one where it stands. Nothing if its ground does not bear that. */
-  change(slot: number, patch: Partial<Wish>, offer?: Offer<Thing>) {
+  change(slot: number, patch: Partial<Wish>, offer?: Pick<Offer<Thing>, 'sites' | 'flaw'>) {
     const old = this.slots[slot], now = this.at(slot)
     if (!old || !now) return
     const others = this.others(slot), home = offer ? this.home(now, offer) : now

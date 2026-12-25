@@ -24,7 +24,7 @@ import { baubleDials, firstHeight, footDials, garlandDials, lightDials, nextHeig
 import './tree-glass'
 import './tree-map'
 import { TrainGround } from './train-ground'
-import { treePlaces, treesKey } from './tree-places'
+import { treePlaces, treesKey, treeSpace } from './tree-places'
 import { VisibleMeter } from './visible-meter'
 
 const [least, most] = treeHeights
@@ -126,7 +126,7 @@ export class TinselStudio extends InstrumentPanel {
     this.write(added.text)
   }
   private grow(slot: number, height: number) {
-    const text = this.planting?.change(slot, { height }, this.offer)
+    const text = this.land && this.planting?.change(slot, { height }, this.offer ?? { sites: [], flaw: treeSpace(this.settings, this.land) })
     if (text === undefined) this.refuse('There is no room for it to grow.')
     else this.write(text)
   }

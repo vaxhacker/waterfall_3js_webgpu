@@ -70,6 +70,21 @@ type Held = NonNullable<ReturnType<typeof hold>>
 /** One that has its place in an arrangement, with its points. */
 type Counted = Held & { count: number }
 
+/** Ground occupied by trees and boulders. A pose can be changed before
+ * the survey has found the first mark, so this check needs no camera. */
+export function deerSpace(s: Settings, terrain: Terrain) {
+  const taken = [
+    ...(s.xmasTrees ? treesOf(s, terrain).map(({ x, z, radius }) => ({ x, z, room: .8 * radius })) : []),
+    ...seatRocks(s).map(({ x, z, size }) => ({ x, z, room: .6 * size })),
+  ]
+  return (deer: Standing & Partial<Pick<Deer, 'route'>>) => {
+    if (!taken.length) return
+    const room = .5 * tallOf(deer)
+    for (const at of alongWalk(deer)) if (taken.some(other => apart(other, at) < other.room + room)) return 'Too close together'
+    return
+  }
+}
+
 /** What the opening picture of one scene makes of a deer. */
 class DeerView {
   readonly land: Land
@@ -79,8 +94,7 @@ class DeerView {
   private readonly other: Shot
   private readonly cover: Cover
   private readonly lit: ReturnType<typeof lightOf>
-  /** Christmas trees and boulders, with the room they take. */
-  private readonly taken: readonly (Place & { room: number })[]
+  private readonly space: ReturnType<typeof deerSpace>
   constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, readonly needs = good, private readonly upright?: number) {
     this.land = land
     this.shot = openingShot(s, terrain, screen)
@@ -88,10 +102,7 @@ class DeerView {
     this.other = openingShot(s, terrain, upright ?? (screen < screens.tablet ? screens.computer : screens.phone))
     this.cover = cover
     this.lit = lightOf(s, this.land)
-    this.taken = [
-      ...(s.xmasTrees ? treesOf(s, terrain).map(({ x, z, radius }) => ({ x, z, room: .8 * radius })) : []),
-      ...seatRocks(s).map(({ x, z, size }) => ({ x, z, room: .6 * size })),
-    ]
+    this.space = deerSpace(s, terrain)
   }
   get middle() { const { left, right } = this.land.splash; return (left + right) / 2 }
   /** The direction to the viewer. */
@@ -111,19 +122,13 @@ class DeerView {
     return points + 12 * grade(high, .07, .15) + 12 * grade(side, .4, .85) * grade(ahead, .2, 1.4) * (looksIn ? 1 : .6) + 5 * +this.mirror(deer)
   }
   private mirror(deer: Standing) { return mirrored(this.shot, this.land, deer.x, deer.y + .7 * tallOf(deer), deer.z) }
-  private crowded(deer: Standing & Partial<Pick<Deer, 'route'>>) {
-    if (!this.taken.length) return false
-    const room = .5 * tallOf(deer)
-    for (const at of alongWalk(deer)) if (this.taken.some((other) => apart(other, at) < other.room + room)) return true
-    return false
-  }
   /** All its points, about 100 for the best. Nothing where it is cut off, hidden, in the way or about to fall. */
   count(deer: Standing, least = 0) {
     const { shot, other, land, land: { ground }, s, needs } = this, plain = this.plain(deer), tall = tallOf(deer)
     if (!plain || plain + 34 <= least) return 0
     // An upright picture never shows half a deer.
     if (this.upright && reaches(roomOf(other, deer))) return 0
-    if (this.crowded(deer) || screened(shot, deer, .6 * tall, land)) return 0
+    if (this.space(deer) || screened(shot, deer, .6 * tall, land)) return 0
     const along = (fore: number) => ground(deer.x + fore * tall * Math.sin(deer.heading), deer.z + fore * tall * Math.cos(deer.heading))
     if (Math.abs(along(.42) - along(-.42)) > needs.steep * .84 * tall || !(needs.whole ? isWhole(shot, deer, land) : fitsFrame(shot, deer)) || seenIn(shot, deer, land) < .8) return 0
     const clear = clearIn(shot, deer, this.cover)
@@ -145,8 +150,8 @@ class DeerView {
     return above > 0 || (gap < -.05 && gap > -.25 && Math.abs(a.y - b.y) + Math.abs(apart(a, b)) > .8)
   }
   flaw = (deer: Standing, only?: 'space') => {
-    if (this.crowded(deer)) return 'Too close together'
-    if (only === 'space') return undefined
+    const blocked = this.space(deer)
+    if (blocked || only === 'space') return blocked
     const { shot, falls, land, needs } = this, frame = frameOf(shot, deer), quarter = (falls.right - falls.left) / 4
     if (frame.right > falls.left + 1.4 * quarter && frame.left < falls.right - 1.4 * quarter && frame.bottom < falls.top && frame.top > falls.bottom && deer.z < land.splash.front + 1) return 'It hides the falls here'
     const whole = (needs.whole ? isWhole(shot, deer, land) : fitsFrame(shot, deer)) && seenIn(shot, deer, land) >= .8

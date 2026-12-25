@@ -328,3 +328,22 @@ test('both apps reserve the full walking loop, and HUSH tries a nearby path when
   assert.ok(moved.route.length && h.apart(moved, buck) <= 1.2)
   for (const way of moved.route) for (let at = 0; at < way.length; at += .05) assert.ok(h.apart(tree, way.at(at)) >= gap)
 })
+
+test('changing a pose or tree height while the survey runs still respects the other app', () => {
+  const animals = studio(hush, 'Lunar Falls')
+  animals.settings = animals.live = h.applyPatch(animals.settings, { deer: '1VJg8WA', xmasTrees: '1YbeIuA', xmasWidth: 1.5 })
+  assert.equal(animals.offer, undefined)
+  animals.become({ stance: 'Walking' })
+  const buck = animals.herding.at(0)
+  assert.ok(buck.route.length)
+  assert.equal(h.finish(h.deerPlaces(animals.settings, animals.land, computer)).flaw(buck, 'space'), undefined)
+
+  const forest = studio(tinsel, 'Paper Canyon')
+  forest.settings = forest.live = h.applyPatch(forest.settings, { deer: '1aTZ6OA', xmasTrees: '1Y5bySA', xmasWidth: 1.5 })
+  assert.equal(forest.offer, undefined)
+  forest.grow(0, 9)
+  assert.equal(forest.settings.xmasTrees, '1Y5bySA')
+  assert.equal(forest.refused?.why, 'There is no room for it to grow.')
+  forest.grow(0, 1.2)
+  assert.equal(forest.planting.at(0).height, 1.2)
+})
