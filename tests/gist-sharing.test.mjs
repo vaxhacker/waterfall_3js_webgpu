@@ -384,6 +384,19 @@ test('a link copied as Markdown opens like the link in it', async () => {
   await fails(() => m.openText('[{"cues":['), /not complete/)
 })
 
+test('Open follows Markdown destinations even when a label mentions another waterfall', () => {
+  const other = 'https://example.org/#p=other', url = 'https://example.org/#p=right'
+  for (const text of [
+    `[See ${other} too](${url})`, `[a [copy of ${other}] here](<${url}>)`,
+    `[line one\nline two](${url})`, `Look at [${other} first](${url} "title")`,
+    `${url} [another](${other})`, `[first](${url}) [second](${other})`, `[first](${url}) [copied]`,
+    `[note] [then ${other}](${url})`, `[waterfall](${url}) [elsewhere](https://example.org/)`,
+  ]) assert.deepEqual(m.recognise(text), { kind: 'link', hash: '#p=right' }, text)
+  assert.equal(m.recognise(`[${other} label](https://example.org/)`).kind, 'unknown')
+  assert.equal(m.recognise(`["[a](${url})"]`).kind, 'json')
+  assert.deepEqual(m.recognise(`[${other} label](https://gist.github.com/ada/${id})`), { kind: 'gist', gist: { id } })
+})
+
 test('an address with a revision still names the gist', () => {
   const revision = 'a'.repeat(40), short = 'b'.repeat(20)
   for (const [path, found] of [
