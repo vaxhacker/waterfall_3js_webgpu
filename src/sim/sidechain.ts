@@ -120,6 +120,13 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.waterSim = sim
     sim.waterInput = this
   }
+  /** A copy of this water goes on in its place, and the levels with it. */
+  moveWater(from: Simulation, to: Simulation) {
+    if (this.waterSim !== from) return
+    this.waterSim = to
+    to.waterInput = this
+    delete from.waterInput
+  }
   // Called before a frame advances. Leave the physics contact callback
   // detached in ordinary scenes, even if an audio input is connected.
   syncWater(sim: Simulation, s: Settings) {

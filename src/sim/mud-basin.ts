@@ -86,8 +86,9 @@ export function ventNear(view: MudView, shape: number, s: Layout, radius: number
   return best
 }
 
-/** The most bubbles of a vent in one picture, so large ones never flicker. The scene keeps its own pace. */
-const calm = .1
+/** The most bubbles of a vent in one picture, so large ones never flicker, and
+ * the bubbles a second that the basin comes near but never passes. The scene keeps its own pace. */
+const calm = .1, fast = 2.2
 /** Moves toward a value: most of the way in `seconds`. */
 const toward = (from: number, to: number, seconds: number, dt: number) => {
   const next = to + (from - to) * Math.exp(-3 * dt / seconds)
@@ -112,10 +113,10 @@ export class MudBoil {
 
   /** A scene that rests has no time to wait for, so everything is there at once. */
   advance(s: Settings, dt: number) {
-    const now = boiling(s), ice = s.freeze / 100
+    const now = boiling(s), ice = s.freeze / 100, frequency = now.frequency / Math.hypot(1, now.frequency / fast)
     this.heat = dt ? toward(this.heat, now.heat, 1.1, dt) : now.heat
     this.ice = dt ? toward(this.ice, ice, 1.3, dt) : ice
-    this.turns += Math.min(dt * now.frequency, calm)
+    this.turns += Math.min(dt * frequency, calm)
     this.kick = now.velocity
     this.count = Math.min(mostVents, Math.round(s.ventCount))
     const layout = { ventCount: this.count, ventSpread: s.ventSpread, ventZ: s.ventZ }
@@ -125,7 +126,8 @@ export class MudBoil {
       // over long before the shader would miss the fractions.
       const bubbles = 8 + (this.turns * pace + vent * .676) % 1024
       this.vents.set([x, z, scale.bubble * now.radius * (.76 + .23 * Math.sin(turn * 2.1)), bubbles], vent * 4)
-      this.spans[vent] = now.frequency ? 1 / (now.frequency * pace) : 0
+      // Thrown mud flies for this long, so it has to be the time that the picture shows.
+      this.spans[vent] = frequency ? 1 / (frequency * pace) : 0
     }
   }
 }
