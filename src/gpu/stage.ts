@@ -1,3 +1,7 @@
+/**
+ * What is on the canvas: one scene, or two while a transition or the Mixer shows
+ * both. Each has a renderer, a camera and a simulation of its own.
+ */
 import { visibleReveal } from '../sim/zone-effects'
 import type { Exposure } from '../sim/photo'
 import type { DisplayPass } from './reconstruction'

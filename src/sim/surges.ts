@@ -1,5 +1,10 @@
+/**
+ * Pushes of water that go over the lip, sent by hand or by a repeating pattern,
+ * and where each of them is on its way down.
+ */
 import type { CascadeTransit } from './cascade'
 import type { Settings } from './settings'
+import type { StatePart } from './state-part'
 import { calmRepeat, pushesApart } from './surge-pattern'
 import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
@@ -93,7 +98,7 @@ function nextOnes(beat: Beat, now: number, carried: Carried) {
  * by the count of falls, so pause holds it, reverse lifts it back, and it keeps
  * its place when a fall takes another time. Like drops in the air, they are not
  * saved with a scene. */
-export class Surges {
+export class Surges implements StatePart {
   /** The ninth takes the place of the oldest. */
   static readonly most = 8
   /** Seconds on screen between two at one place. */

@@ -1,3 +1,7 @@
+/**
+ * Patterns that grow on wet stone: their settings, and the scene signals that
+ * are read back from them. The growth itself runs in gpu/wet-patterns.ts.
+ */
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
@@ -80,7 +84,7 @@ export function patternSide(q: number, miniature: boolean) {
   return miniature ? 64 : q === 0 ? 96 : 192
 }
 
-// Keep the three vec4s aligned with Globals in common.wgsl.
+// In the order of the block `wetPatterns` in gpu/globals.ts.
 const off = Array<number>(12).fill(0)
 export function patternUniforms(s: Settings, side: number) {
   if (!side || !visiblePatterns(s)) return off

@@ -44,9 +44,9 @@ async function checkChantAudio(page) {
       for (const [i, [, edit]] of changes.entries()) {
         await waits[i]
         const before = voice.read()
-        if (edit === 'reset') voice.reset()
+        if (edit === 'reset') voice.silence()
         else if (edit === 'stop') {
-          voice.stop()
+          voice.close()
           stopped = true
         } else {
           s = { ...s, ...edit }
@@ -56,7 +56,7 @@ async function checkChantAudio(page) {
         await ctx.resume()
       }
       const buffer = await work
-      if (!stopped) voice.stop()
+      if (!stopped) voice.close()
       check(!voice.read(), 'a retired singer still reports a note')
       check(rms(buffer.getChannelData(1).subarray(-hz / 10)) > 0.01, 'sibling oscillator stopped')
       const y = buffer.getChannelData(0)

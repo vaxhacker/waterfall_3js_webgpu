@@ -1,3 +1,7 @@
+/**
+ * Dye in the river: three lines that drift down it, over the lip and out over
+ * the pool. The colors are in the shaders.
+ */
 import { CascadeTransit } from './cascade'
 import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
 import { riverFlow, riverVelocity } from './discharge'
@@ -5,6 +9,7 @@ import { dyeCurrent, type DyeCurrent, type DyeLanding } from './dye-current'
 import { airTime, fallTime, LIP } from './nappe'
 import { draftFrame } from './frames'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 import type { Terrain } from './terrain'
 
 // Ordered sections through three material lines. Keep x in bank fractions,
@@ -55,7 +60,7 @@ function drift(p: DyePoint, s: Settings, water: DyeCurrent, dt: number, bed?: Te
   }
 }
 
-export class DyeFlow {
+export class DyeFlow implements SavedPart<DyeSnapshot> {
   readonly rows: DyeRow[] = []
   revision = 0
   level = 0
@@ -268,9 +273,10 @@ export class DyeFlow {
     this.revision++
   }
 
-  snapshot(preserveClear = false) {
+  /** With dye at the lead, water without any counts as well, once it has run. */
+  snapshot(s?: Pick<Settings, 'dyeLead'>) {
     if (
-      !(preserveClear && this.started) &&
+      !(s && s.dyeLead > 0 && this.started) &&
       !this.rows.length &&
       !this.sweep &&
       !this.pulse &&
@@ -291,6 +297,9 @@ export class DyeFlow {
       rows: pack(this.rows),
       ...(this.landing && { landing: btoa(String.fromCharCode(...new Uint8Array(this.landing.buffer))) }),
     }
+  }
+  read(value: unknown) {
+    return readDye(value)
   }
   restore(snapshot?: DyeSnapshot) {
     this.clear()

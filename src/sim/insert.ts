@@ -1,3 +1,7 @@
+/**
+ * One track's rack while it plays. A new order fades in beside the old one, so a
+ * change never clicks.
+ */
 import { analogKeys } from './analog-design'
 import { glideLead } from './audio-nodes'
 import { atAudioTime } from './audio-timing'

@@ -1,3 +1,7 @@
+/**
+ * The effects of one track in the order of its rack, built and wired as one route
+ * through the browser's audio.
+ */
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
@@ -18,6 +22,7 @@ import {
 import { reverbInsert, type SpaceLibrary } from './reverb-insert'
 import { headKeys, tape, tapeKey, type TapeDesign } from './tape-design'
 import { tapeStage } from './tape-stage'
+import { unreachable } from './typed'
 
 export type InsertStage = 'Source' | 'Channel' | RackEffect
 
@@ -104,9 +109,9 @@ export function insertPath(
   let hole: ReturnType<typeof blkholeInsert> | undefined
   let reverb: ReturnType<typeof reverbInsert> | undefined
   for (const [i, name] of order.entries()) {
-    if (name === 'EQ' && eq) {
-      if (end !== eq.input) connect(end, eq.input)
-      end = eq.output
+    if (name === 'EQ') {
+      if (eq && end !== eq.input) connect(end, eq.input)
+      end = eq?.output ?? end
       taps[name] = end
       continue
     }
@@ -114,21 +119,32 @@ export function insertPath(
     // standard Tape → EQ → Glue strip needs no intermediate unity gains.
     const next = eq && order[i + 1] === 'EQ' ? eq.input
       : name === 'Glue' && i === order.length - 1 ? output : gain(1)
-    if (name === 'Tape') {
-      deck = tapeStage(end, next, aux ? id : 'Tape')
-      if (aux) {
-        bypass = gain(0)
-        connect(end, bypass)
-        bypass.connect(next)
-      } else connect(end, next)
-    } else if (name === 'BLKH0LE') {
-      hole = cloud?.attach(next) ?? blkholeInsert(next)
-      connect(end, hole.input)
-    } else if (name === 'Reverb') {
-      reverb = room?.attach(next) ?? reverbInsert(next, library)
-      connect(end, reverb.input)
-    } else if (name === 'Glue') compressor = glueInsert(end, next, readKey)
-    else sampler = masterConverter(end, next)
+    switch (name) {
+      case 'Tape':
+        deck = tapeStage(end, next, aux ? id : 'Tape')
+        if (aux) {
+          bypass = gain(0)
+          connect(end, bypass)
+          bypass.connect(next)
+        } else connect(end, next)
+        break
+      case 'Glue':
+        compressor = glueInsert(end, next, readKey)
+        break
+      case 'Converter':
+        sampler = masterConverter(end, next)
+        break
+      case 'Reverb':
+        reverb = room?.attach(next) ?? reverbInsert(next, library)
+        connect(end, reverb.input)
+        break
+      case 'BLKH0LE':
+        hole = cloud?.attach(next) ?? blkholeInsert(next)
+        connect(end, hole.input)
+        break
+      default:
+        unreachable(name)
+    }
     end = next
     taps[name] = end
   }

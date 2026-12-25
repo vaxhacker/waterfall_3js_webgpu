@@ -12,7 +12,7 @@ try {
   await access(binding)
 } catch {
   throw new Error(
-    'Set CASCADE_DAWN to the path of a local Dawn Node binding. See docs/reviews/TEST-AUDIT-14.md.',
+    'Set CASCADE_DAWN to the path of a local Dawn Node binding. See docs/TESTING.md.',
   )
 }
 

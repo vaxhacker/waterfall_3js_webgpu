@@ -1,0 +1,45 @@
+# WaterfallSim · Illustrated worlds
+
+[Play](https://thewaterfall.co/) · [All features](FEATURES.md)
+
+Click the scene name to open **Scene library** and search by artist or title. To play a sequence, open **Tours** and search by artist or tour name. The artist links lead to visual references. The scenes are original studies of technique, unaffiliated with the artists and publishers.
+
+[![Oils, cels, adventure graphics, print and ink examples](../renders/Print.webp)](CATALOG.md#tours)
+
+## Paper Current
+
+| Artist | Scene | What to adjust |
+| --- | --- | --- |
+| [Basil Wolverton](https://library.osu.edu/site/cartoons/2012/07/06/found-in-the-collection-basil-wolverton-1909-1978/) | The Big Drip | Exaggerate **Overbite** and **Stare**. Stipple the cheeks, keeping each crooked tooth distinct where it meets the stream. |
+| [Mœbius (Jean Giraud)](https://www.fondationcartier.com/programme/exposition/moebius-transe-forme) | The Apricot Sea | Reduce **Interior lines** until a thin blue outline separates the apricot mesas from the open sky. Search `Jean Giraud` for this scene alone. |
+| [Jim Woodring](https://www.rawckus.com/jim-woodring-talks-about-frank/) | A Quiet Appetite | Raise **Follow contours** to bend parallel pen strokes around the stems. Leave white around both pupils. |
+| [Spain Rodriguez](https://www.edlingallery.com/exhibitions/hard-ass-friday-nite-the-art-of-spain-rodriguez) | The Night Crew | Use **Shadow fill** to join the dark factory walls. Keep the gantry distinct above the red channel. |
+
+## The Black Index
+
+| Artist | Scene | What to adjust |
+| --- | --- | --- |
+| [Jason Limon](https://www.thisiscolossal.com/2022/05/jason-limon-stripped-down/) | Water for Bones | Set **Stare** to zero for hollow sockets. Use **Split toning** to separate aged bone from turquoise water. |
+| [Daniel Martin Diaz](https://www.danielmartindiaz.com/pages/about) | A Measure of Rain | Keep the fine lines of rain and the jetty legible between the columns. |
+| [Takato Yamamoto](https://gallerykogure.com/artists/takato-yamamoto/) | The Lacquer Garden | Raise **Accent threshold** until vermilion picks out fine plant edges and the stone behind the water stays dark. |
+| [Thomas Ott](https://cartoonmuseum.ch/en/ausstellungen/thomas-ott) | The White Cut | Start with **Scratchboard**. Adjust **Cut spacing** until narrow white scratches describe the pillars above a black floor. |
+
+## Machine Garden
+
+| Artist | Scenes in order | What to adjust |
+| --- | --- | --- |
+| [H. R. Giger](https://www.hrgigermuseum.com/hr-giger) | The Singing Spine · Amber Lens · The Brine Organ | Let ribs, vanes and fluted pipes frame the water. Adjust **Oil film** until one rim of light follows the curve from bone to metal. |
+| [Luan Tie (Dirty Iron)](https://www.gallerynucleus.com/detail/44559/) | Salvage Weather · Weld Light · The Last Dry Dock | Increase **Corrosion** around seams. Use the technicians for scale in daylight. Keep both inspection lamps distinct in the water at night. |
+
+The search term `luaan tie` is a tentative match for Luan Tie. Gallery Nucleus confirms the alias Dirty Iron.
+
+## The Quiet Brush
+
+| Technique reference | Scenes in order | What to adjust |
+| --- | --- | --- |
+| [Bob Ross](https://www.pbs.org/video/evening-at-the-falls-QI1F9P/) · wet-on-wet oils | Snow Above Stillwater · Two Little Pines · The Last Warm Light · A Place for the Mist | Blend the distant ridges into mist. Break the white of the fall into short palette knife strokes. Pull [reflections](https://www.pbs.org/video/mountain-reflections-LZQfg7/) straight down, then skim level ripples across them. |
+
+## Controls they share
+
+- **Comic ink** in **Apps → Textures** draws pen lines and paper texture. **Render → Monochrome & ink** adds stippling, scratchboard, color plates and diagrams to any look. **Print black point**, **Paper white point** and the red, green and blue sensitivities set the print.
+- **World → Spillway mask**, **Growth & vines** and **Machine garden** change the silhouettes independently.

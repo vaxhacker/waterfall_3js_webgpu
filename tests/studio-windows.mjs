@@ -300,7 +300,7 @@ export async function checkStudioWindows(page) {
   await region.waitFor()
   // Windows come back as they were left, after H and after a presented tour.
   await app.evaluate(async (el) => {
-    await el.openInstrument('events')
+    await el.jumps.toApp('events')
     await el.updateComplete
     window.left = [...el.shadowRoot.querySelectorAll('studio-window')]
     const events = el.shadowRoot.querySelector('#events')
@@ -320,12 +320,12 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('h')
   await region.waitFor()
   assert.deepEqual(await kept(), open)
-  const present = (on) => app.evaluate(async (el, on) => { el.presenting = on; el.requestUpdate(); await el.updateComplete }, on)
+  const present = (on) => app.evaluate(async (el, on) => { el.tours.presenting = on; el.requestUpdate(); await el.updateComplete }, on)
   await present(true)
   assert.deepEqual(await kept(), { ...open, shown: 0 })
   await present(false)
   assert.deepEqual(await kept(), open)
-  await app.evaluate(async (el) => { el.toggleStudio('events'); await el.updateComplete; delete window.left })
+  await app.evaluate(async (el) => { el.windows.toggle('events'); await el.updateComplete; delete window.left })
   await checkHiddenWindows(page)
   await page.keyboard.press('k')
   await region.waitFor({ state: 'detached' })
@@ -339,7 +339,7 @@ export async function checkHiddenWindows(page) {
   const app = page.locator('cascade-lab')
   // A morph draws the app with every picture. Windows that nobody sees stay out of it.
   await app.evaluate(async (el) => {
-    for (const id of ['city', 'grip', 'chroma', 'beamz']) await el.openInstrument(id)
+    for (const id of ['city', 'grip', 'chroma', 'beamz']) await el.jumps.toApp(id)
     await el.updateComplete
     const windows = [...el.shadowRoot.querySelectorAll('studio-window')]
     window.drawn = { count: 0, undo: [] }
@@ -364,9 +364,9 @@ export async function checkHiddenWindows(page) {
   })
   const morphing = async () => {
     await app.evaluate((el) => {
-      el.morphTo((el.index + 1) % 100, { mode: 'Soft morph', hold: 0, out: 20, in: 20 })
+      el.tours.morphTo((el.index + 1) % 100, { mode: 'Soft morph', hold: 0, out: 20, in: 20 })
     })
-    await page.waitForFunction(() => document.querySelector('cascade-lab').track.active)
+    await page.waitForFunction(() => document.querySelector('cascade-lab').tours.track.active)
     await page.waitForTimeout(500)
     return app.evaluate(async (el) => {
       const base = el.editable
@@ -393,7 +393,7 @@ export async function checkHiddenWindows(page) {
   const broken = () => app.evaluate((el) => Object.entries(el.editable).filter(([, v]) => typeof v === 'number' && !Number.isFinite(v)).map(([k]) => k))
   const pads = { city: '.street canvas', grip: 'shot-scope canvas', chroma: 'dye-print canvas' }
   for (const [id, pad] of Object.entries(pads)) for (const key of ['h', 'f']) {
-    await app.evaluate(async (el, id) => { await el.openInstrument(id); await el.updateComplete }, id)
+    await app.evaluate(async (el, id) => { await el.jumps.toApp(id); await el.updateComplete }, id)
     const box = await page.locator(`studio-window#${id} ${pad}`).first().boundingBox()
     const x = box.x + box.width / 2, y = box.y + box.height / 2
     await page.mouse.move(x, y)

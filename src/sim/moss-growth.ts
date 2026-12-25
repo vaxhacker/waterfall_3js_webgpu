@@ -1,5 +1,10 @@
+/**
+ * How far moss and lichen have spread over the rock since somebody last set them.
+ */
+import { number } from './checks'
 import { hasMacroRoute } from './macro-dials'
 import type { Parameter, Settings } from './settings'
+import type { SavedPart } from './state-part'
 
 type Pace = 'mossSpread' | 'mossSpeed'
 
@@ -26,7 +31,7 @@ const within = (s: Settings, added: number) => automated(s, 'mossSpread')
 /** How far moss and lichen have come. Growth speed counts from the moment that
  * it or Spread was set, or that the first kind was put on. Automation of either
  * bends the growth and never starts it again. */
-export class MossGrowth {
+export class MossGrowth implements SavedPart<number> {
   /** Cover on top of Spread, in percent. Unknown until the scene has run. */
   private added: number | undefined
   /** The values last set by hand. */
@@ -52,7 +57,10 @@ export class MossGrowth {
   snapshot(s: Settings, time: number) {
     return this.paced(s) ? this.more(s, time) : undefined
   }
-  restore(added: number | undefined, s?: Settings) {
+  read(value: unknown) {
+    return value == null ? undefined : number(value, -100, 100)
+  }
+  restore(added?: number, s?: Settings) {
     this.clear(s)
     this.added = added ?? this.added
   }

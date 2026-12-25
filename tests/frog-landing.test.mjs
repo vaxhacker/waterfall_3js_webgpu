@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { globalsLength, globalSpan } from './gpu-commands.mjs'
+import { globalsLength, globalSpan, m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 import { withParts } from './wgsl-parts.mjs'
 

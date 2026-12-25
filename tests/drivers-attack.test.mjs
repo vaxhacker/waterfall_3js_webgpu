@@ -11,9 +11,9 @@ const swinging = { routes: { mist: 1 }, rateA: 0.5, depthA: 20, shapeA: 'Sine' }
 // Probed for Next while paused: saved as 80, on screen 33, and 80 at release. The other two were not tried.
 test('a stop that is cut to shows what it saves while a slider is held', () => {
   for (const [name, go] of [
-    ['Next while paused', (app) => { app.shell.pause(); app.shell.stepCue(1) }],
-    ['Previous', (app) => app.shell.stepCue(-1)],
-    ['End', (app) => app.shell.jumpToCue(2)],
+    ['Next while paused', (app) => { app.shell.pause(); app.shell.tours.step(1) }],
+    ['Previous', (app) => app.shell.tours.step(-1)],
+    ['End', (app) => app.shell.tours.jumpTo(2)],
   ]) {
     const app = launch(m, { tour: trial(m, { more: { routes: { flow: 1 }, depthA: 10 } }) })
     app.run(1)
@@ -66,7 +66,7 @@ test('a change made as a scene fades in is still a change after a look at a link
   app.shell.load(9)
   assert.ok(back())
   app.update()
-  const { sceneOwner, loadedScenes } = app.shell
+  const { current: sceneOwner, loaded: loadedScenes } = app.shell.owners
   assert.deepEqual([app.base.mist, sceneOwner.edited, loadedScenes.known(sceneOwner).mist], [5, true, 80])
 })
 
@@ -105,7 +105,7 @@ test('a tour that ends leaves a held slider where it is', () => {
     const hand = app.grab(key)
     hand.move(app.live[key] + m.controls[key][3])
     const value = app.base[key]
-    if (stop) app.shell.stopTour()
+    if (stop) app.shell.tours.stop()
     else app.run(12)
     assert.equal(app.tour, null)
     near(app.base[key], value, `${key} after the tour ${stop ? 'was stopped' : 'ended'}`)
@@ -184,7 +184,7 @@ test('a glide that starts during a tour reaches its end, also if the tour ends b
     app.run(0.3)
     app.shell.glides.start(new Map([['mist', { to: 90, seconds: 12 }]]))
     app.run(4)
-    if (stop) app.shell.stopTour()
+    if (stop) app.shell.tours.stop()
     app.run(9)
     assert.equal(app.tour, null)
     assert.equal(app.base.mist, 90, stop ? 'after Stop' : 'after the last scene')
@@ -199,7 +199,7 @@ test('a glide goes on after Stop where the macros of the tour moved its setting'
   app.shell.glides.start(new Map([[key, { to, seconds: 4 }]]))
   app.run(1.5)
   assert.notEqual(app.live[key], app.base[key], 'a macro of the tour moves it as well')
-  app.shell.stopTour()
+  app.shell.tours.stop()
   app.run(4)
   assert.deepEqual([app.tour, app.base[key]], [null, to], key)
 })
@@ -212,10 +212,10 @@ test('a tour that ends leaves a macro that glides where the glide has it, with w
   const { key } = m.macros(settings)[lead].targets.find((target) => target.key in m.controls)
   // Another tour takes over as soon as the scene on its way in has landed.
   const next = launch(m)
-  next.shell.playTour(tour)
+  next.shell.tours.play(tour)
   next.run(0.4)
   assert.ok(next.track.active)
-  next.shell.playTour({ ...tour, name: 'Another' })
+  next.shell.tours.play({ ...tour, name: 'Another' })
   next.shell.glides.start(new Map([[macro, { to: 30, seconds: 9 }], ['mist', { to: 60, seconds: 9 }]]))
   let frames = 0, before = next.base[key]
   while (next.track.active && frames++ < 200) {
@@ -233,13 +233,13 @@ test('a setting that glides goes first, and a macro that glides moves it on from
     const [, low, high, step] = m.controls[key], to = m.snap((low + 2 * high) / 3, low, high, step)
     both.shell.glides.start(new Map([[macro, { to: 80, seconds: 6 }], [key, { to, seconds: 2 }]]))
     alone.shell.glides.start(new Map([[key, { to, seconds: 2 }]]))
-    while (alone.shell.agentHost.gliding.size) {
+    while (alone.shell.agent.gliding.size) {
       both.frame(); alone.frame()
       assert.equal(both.base[key], alone.base[key], `${key} on its way`)
     }
     assert.equal(both.base[key], to)
     let before = to, most = 0
-    while (both.shell.agentHost.gliding.size) {
+    while (both.shell.agent.gliding.size) {
       both.frame()
       most = Math.max(most, Math.abs(both.base[key] - before))
       before = both.base[key]
@@ -275,7 +275,7 @@ test('the last step is the scene on screen after a drag, a pause and Stop in a b
   app.shell.pause()
   hand.move(0.6).release()
   app.update()
-  app.shell.stopTour()
+  app.shell.tours.stop()
   app.update()
   const { base, history } = app, state = history.state(history.line.at, base)
   assert.deepEqual([state.bloom, state.mist, state.flow], [0.6, base.mist, base.flow])
@@ -342,7 +342,7 @@ test('an LFO’s rate stays in the hand in a mix, where another LFO moves it', (
   const app = launch(m)
   app.tune({ rateA: 2, rateB: 0.7, depthB: 20, routes: { mist: 1, rateA: 2 } })
   app.run(0.3)
-  app.shell.openMix(3)
+  app.shell.mix.open(3)
   app.run(0.5)
   const hand = app.slider('rateA')
   // In a mix, Explorer shows the side that is edited as its LFOs have it.
@@ -369,7 +369,7 @@ test('an LFO’s rate stays in the hand in a mix, where another LFO moves it', (
 test('an LFO’s rate stays in the hand in a morph without a tour', () => {
   const app = launch(m)
   app.tune({ rateA: 1, routes: { mist: 1 } })
-  app.shell.morphTo(m.presets.findIndex((_, i) => i && Math.abs(m.preset(i).rateA - 1) > 0.3))
+  app.shell.tours.morphTo(m.presets.findIndex((_, i) => i && Math.abs(m.preset(i).rateA - 1) > 0.3))
   app.run(1)
   const hand = app.grab('rateA'), { shows } = hand
   app.run(0.2)
@@ -399,7 +399,7 @@ test('a blend waits for rock that was changed, so that the page never has to bui
     const cases = {
       'early in the hold': (app) => { app.dwell(3); app.rock(); app.dwell(6) },
       'just before the end': (app) => { app.dwell(5.8); app.rock() },
-      'right before Next': (app) => { app.dwell(3); app.rock(); app.shell.stepCue(1) },
+      'right before Next': (app) => { app.dwell(3); app.rock(); app.shell.tours.step(1) },
       'on the way': (app) => { app.dwell(5.9); app.until(() => app.track.active); app.rock() },
     }
     for (const [name, change] of Object.entries(cases)) {
@@ -451,7 +451,7 @@ test('a slider that a lake cliff is cut for does not build it anew in a morph', 
     const app = launch(m, { worker: {}, tour: limited ? undefined : trial(m, { hold: 6, scenes }) }), what = `${key}, scenes ${scenes}${limited ? ', shared' : ''}`
     if (limited) {
       app.tune({ audioLevel: 30 })
-      app.shell.openTour(kept(trial(m, { hold: 6, scenes, own: { audioLevel: [100, 90, 80] } }), true, { shared: true }))
+      app.shell.tours.open(kept(trial(m, { hold: 6, scenes, own: { audioLevel: [100, 90, 80] } }), true, { shared: true }))
       app.lab.audio.enabled = true
       app.lab.holdVolume()
     }
@@ -502,7 +502,7 @@ test('the first branches in the next scene of a blend are built by the worker, a
 test('a value that an agent or Lisp names goes along, but not the liquid beside it with what that brings', () => {
   const named = { liquid: 'Magma', viscosity: 500, mist: 5 }
   const ways = {
-    agent: (app) => m.agentTools.find(({ name }) => name === 'change_settings').run(app.shell.agentHost, { settings: named }),
+    agent: (app) => m.agentTools.find(({ name }) => name === 'change_settings').run(app.shell.agent, { settings: named }),
     Lisp: (app) => app.shell.changeNamed({ detail: named }),
   }
   for (const [way, change] of Object.entries(ways)) for (const mode of ['Soft morph', 'Cascade morph', 'Match', 'Fade']) {
@@ -521,7 +521,7 @@ test('a value that an agent or Lisp names goes along, but not the liquid beside 
 })
 
 // What an agent does with a tool counts like what a hand or a glide does.
-const use = (app, name, input) => m.agentTools.find((tool) => tool.name === name).run(app.shell.agentHost, input)
+const use = (app, name, input) => m.agentTools.find((tool) => tool.name === name).run(app.shell.agent, input)
 /** What History has for the step it is at, where that is not what the screen shows. */
 const strays = (app) => {
   const { history } = app, state = history.state(history.line.at, app.base)
@@ -541,7 +541,7 @@ test('a slow change by an agent in a morph is one step, and goes on to its end w
     use(app, 'change_settings', { settings: { flow: 17, ...(liquid ? { liquid } : {}) }, seconds: 2 })
     assert.deepEqual([app.tour?.tour, app.track.active], [tour, true], `${what}: the tour goes on`)
     app.run(1)
-    assert.ok(app.base.flow !== 17 && app.shell.agentHost.gliding.has('flow'), `${what}: it is on its way`)
+    assert.ok(app.base.flow !== 17 && app.shell.agent.gliding.has('flow'), `${what}: it is on its way`)
     const edits = lately(app, from).filter(({ kind }) => kind === 'edit')
     assert.deepEqual([edits.length, edits[0].after.flow, edits[0].after.liquid], [1, app.base.flow, liquid], `${what}: one step`)
     app.run(3)
@@ -550,7 +550,7 @@ test('a slow change by an agent in a morph is one step, and goes on to its end w
       [1, false, 17, own.liquid, own.viscosity, own.density], `${what}: only what the agent moved is in the next scene`)
     app.run(8)
     assert.deepEqual([app.tour.position, app.base.flow], [2, tour.cues[2].settings.flow], `${what}: and the one after has its own`)
-    app.shell.stopTour(); app.update()
+    app.shell.tours.stop(); app.update()
     assert.deepEqual(strays(app), [], what)
   }
 })
@@ -576,7 +576,7 @@ test('an agent takes back a slow change in a tour whole, and it does not go on',
     const { result } = await use(app, 'do_action', { action: 'undo' })
     app.update()
     assert.ok(result.startsWith('Undid'), `${what}: ${result}`)
-    assert.deepEqual([app.tour, app.shell.agentHost.gliding.size, strays(app)], [null, 0, []], what)
+    assert.deepEqual([app.tour, app.shell.agent.gliding.size, strays(app)], [null, 0, []], what)
     const { mist, wind } = history.step(step).before
     assert.deepEqual([app.base.mist, app.base.wind], [mist, wind], `${what}: both are back`)
     app.run(3)
@@ -619,7 +619,7 @@ test('a drag during a slow change is one step, and the slow change goes on in an
     assert.deepEqual(edits.map(({ after }) => Object.keys(after).sort().join()), ['mist', 'flow,mist', 'mist'], mode)
     assert.deepEqual([edits[1].after.flow, edits[2].after.mist], [left, app.base.mist], mode)
     app.run(6)
-    app.shell.stopTour(); app.update()
+    app.shell.tours.stop(); app.update()
     assert.deepEqual([app.base.mist, app.base.flow, strays(app)], [91, left, []], mode)
   }
 })
@@ -679,8 +679,8 @@ test('a volume that is set while the sound is off stays for the whole tour', () 
   const app = launch(m, { worker: {}, tour: kept(trial(m, { hold: 6 })) })
   while (app.tour.elapsedHold < 5.8) app.frame()
   app.grab('rockHeight').move(1.33).release()
-  for (let i = 0; i < 20 && !app.shell.waitingForMorph; i++) app.frame()
-  assert.deepEqual([!!app.shell.waitingForMorph, app.track.active], [true, false], 'it waits')
+  for (let i = 0; i < 20 && !app.shell.tours.loading; i++) app.frame()
+  assert.deepEqual([!!app.shell.tours.loading, app.track.active], [true, false], 'it waits')
   app.tune({ audioLevel: 12 })
   app.run(6)
   assert.deepEqual([app.tour.position, app.base.audioLevel], [1, 12])
@@ -698,7 +698,7 @@ test('a shared tour cannot get louder than the listener, whatever was set while 
   for (const keepVolume of [true, false]) for (const own of [undefined, 12, 45]) {
     const app = launch(m), { audio } = app.lab
     app.tune({ audioLevel: 30 })
-    app.shell.openTour(kept(trial(m, { own: { audioLevel: [100, 90, 80] } }), keepVolume, { shared: true }))
+    app.shell.tours.open(kept(trial(m, { own: { audioLevel: [100, 90, 80] } }), keepVolume, { shared: true }))
     app.run(1)
     if (own) app.tune({ audioLevel: own })
     app.run(8)
@@ -851,7 +851,7 @@ test('what is done to the camera in a pause moves it only as long as it should',
   app = launch(m, { tour: trial(m, { hold: 5, own: { path: ['Orbit'], drift: [0.3] } }) })
   advance(app, 1); app.shell.pause()
   const hand = app.grab('drift').move(0.9)
-  app.shell.stepCue(1); app.update()
+  app.shell.tours.step(1); app.update()
   assert.equal(advance(app, 1), 0, 'the next stop waits for Play')
   hand.release(); app.update()
   assert.equal(advance(app, 1), 0)
@@ -875,9 +875,9 @@ test('undo after a drag in a macro tour goes back to where the setting stood at 
 test('a drag in a macro tour settles the scene where it begins, and not at every move', () => {
   const app = launch(m, { tour: m.macroTour })
   app.run(1.2)
-  const hand = app.grab('flow'), { settled } = app.shell
+  const hand = app.grab('flow'), { tours } = app.shell, { settled } = tours
   let count = 0
-  app.shell.settled = (...of) => { count++; return settled.apply(app.shell, of) }
+  tours.settled = (...of) => { count++; return settled.apply(tours, of) }
   for (let i = 1; i <= 20; i++) { hand.move(5 + i / 4); app.frame() }
   hand.release()
   assert.equal(count, 2)

@@ -129,7 +129,7 @@ test('only the land that shows them compiles the code of a lake cliff and of the
 // A question around anything else would take that from every plain scene.
 test('the plain stone goes without nothing but the objects', async () => {
   const asked = []
-  for (const file of await readdir('src/gpu')) if (file.endsWith('.wgsl'))
+  for (const file of await readdir('src/gpu', { recursive: true })) if (file.endsWith('.wgsl'))
     for (const [, what] of (await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
       asked.push(what.replaceAll(' ', '').replace('&&', ''))
   assert.deepEqual(asked.sort(), [

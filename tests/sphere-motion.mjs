@@ -1,6 +1,6 @@
-// Offscreen motion check with the actual scene renderer. See docs/reviews/SPHERES.md.
-// A supplied source directory replaces only the lens field and shader. Keep
-// terrain, water, lighting and the two drum-driven lenses identical in both runs.
+// Offscreen motion check with the actual scene renderer. See docs/TESTING.md.
+// A supplied source directory replaces only the lens field, shader and the two
+// drum-driven presets. Keep terrain, water and lighting identical in both runs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'

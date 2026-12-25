@@ -32,26 +32,26 @@ Of the 95 branches that were open, 27% of all pairs conflict. The conflicts are 
 
 Still by name: hues and very wide ranges in [slides.ts](../../src/sim/slides.ts), and switches.
 
-### 2. One definition per app: begun
+### 2. One definition per app: done
 
-[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. OPIUM, FRONDZ and SHROOMZ use it, and a new app takes its element, its definition and two lines. The other apps can move one at a time. Those with a branch of their own in [instrument-view.ts](../../src/ui/instrument-view.ts) first need their extra properties added to `needs`.
+[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. All apps use it, and a new one takes its element, its definition and two lines. [`needs`](../../src/ui/app-feeds.ts) says what its window hands to it, so no window has a branch of its own any more.
 
 ### 3. One table for the shader numbers
 
-A list of named blocks in TypeScript, from which the `Globals` text, the positions and the packed array all follow. A block can move at a time, and the bytes stay the same, which the present tests can prove.
+Done. [globals.ts](../../src/gpu/globals.ts) lists named blocks, and the struct, the positions and the packed array all follow from it. [How to add a number](EXTENDING.md#a-number-for-a-shader).
 
 **Saves:** swapped fields, fixed positions, and a conflict for any two branches that each add a number. It also lets a shader package bring its own block.
 
 ### 4. One description per scene object, instrument and effect
 
-- **Scene object:** extend `SceneProp` with shadow, key, create and destroy, so the renderer loops over a list. Move tree roots first, then poppies, then placed rocks.
-- **Instrument:** 14 shared files become about 6. 16 of the 28 strips are still wired by hand in [sound-studio.ts](../../src/sim/sound-studio.ts).
-- **Effect:** an unknown effect becomes a compile error, not a Converter.
-- **Simulation state:** give each part the same four methods, `clear`, `copy`, `snapshot` and `read`, and one list to loop over.
+- **Scene object**, done: [scene-object.ts](../../src/gpu/scene-object.ts) describes one, and the renderer loops over the list in [scene-objects.ts](../../src/gpu/scene-objects.ts). Tree roots, poppies, palms and placed rocks are on it.
+- **Instrument:** done. Every part of a deck answers to the same calls, and [ensemble.ts](../../src/sim/ensemble.ts) lists whose turn it is. A new voice is a row in the strip list and a builder.
+- **Effect:** done. One row in [effect-chains.ts](../../src/sim/effect-chains.ts), and an effect that a rack does not know no longer compiles.
+- **Simulation state:** done. Every part has the methods of [`SavedPart`](../../src/sim/state-part.ts), and new scenes, photos and files loop over one list. Links are still an array by hand.
 
 ### 5. Take main.ts apart
 
-194 commits changed it between 18 and 23 December, more than any other source file. Tours, the A/B mix, the probe and the windows can each become a controller, as [edit history](../../src/ui/edit-history-controller.ts) already is.
+Done for tours, the A/B mix, the probe, the windows, jumps to a setting and what an AI agent may do. Each is a controller now, listed under [the shell](README.md#the-shell), and main.ts went from about 3,650 lines to 2,250. What is left there is mostly the template. The loupe, the menus and the session are the next candidates.
 
 ## Which parts could be libraries
 

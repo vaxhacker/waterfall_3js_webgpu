@@ -178,7 +178,7 @@ export async function checkAppMenu(fixture, page) {
       }
     }
     for (const [id] of apps) {
-      await el.openInstrument(id)
+      await el.jumps.toApp(id)
       if (!shell(id)?.hasAttribute('front')) wrong.push(id + ' did not open in front')
     }
     await new Promise(requestAnimationFrame)

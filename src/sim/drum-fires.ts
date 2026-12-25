@@ -1,6 +1,12 @@
+/**
+ * The fires in the oil drums: how much fuel each one has left, and the steam
+ * that comes off when water hits it.
+ */
 import { Vector3, type Ray } from 'three'
+import { capped } from './checks'
 import { barrelPositions } from './foundry'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 import { quenchEnergy } from './thermal'
 
 export const DRUMS = 6
@@ -15,7 +21,9 @@ function bounded(v: unknown, min: number, max: number) {
     throw Error('Invalid drum fire state')
   return v
 }
-export function readDrums(raw: unknown) {
+
+type SavedDrums = ReturnType<typeof readDrums>
+function readDrums(raw: unknown) {
   if (raw === undefined) return
   if (!raw || typeof raw !== 'object') throw Error('Invalid drum fire state')
   const { heat, vapor } = raw as { heat?: unknown; vapor?: unknown }
@@ -38,7 +46,7 @@ export function readDrums(raw: unknown) {
 
 /** A separate fuel charge per stage. Steam detaches from the source on
  * impact so a floating drum can move away from its own cloud. */
-export class DrumFires {
+export class DrumFires implements SavedPart<SavedDrums> {
   readonly heat = new Float32Array(DRUMS).fill(1)
   private readonly clouds = Array.from({ length: SOURCES }, empty)
   private mouths: Vector3[] = []
@@ -60,20 +68,32 @@ export class DrumFires {
   get steaming() {
     return this.clouds.some((cloud) => cloud.density > 0)
   }
+  clear() {
+    this.heat.fill(1)
+    for (const cloud of this.clouds) Object.assign(cloud, empty())
+    this.layout = ''
+    this.mouths = []
+  }
+  copy(from: DrumFires) {
+    this.restore({ heat: Array.from(from.heat), vapor: from.rising() })
+  }
   snapshot() {
     return {
       heat: Array.from(this.heat),
-      vapor: this.clouds.filter((c) => c.density > 0).map((c) => ({ ...c })),
+      vapor: this.rising().map((cloud) => ({ ...cloud, age: capped(cloud.age) })),
     }
   }
-  restore(state?: ReturnType<typeof readDrums>) {
-    this.heat.fill(1)
-    if (state) this.heat.set(state.heat)
-    this.clouds.forEach((c, i) => {
-      Object.assign(c, state?.vapor[i] ?? empty())
-    })
-    this.layout = ''
-    this.mouths = []
+  private rising() {
+    return this.clouds.filter((cloud) => cloud.density > 0)
+  }
+  read(value: unknown) {
+    return readDrums(value)
+  }
+  restore(saved?: SavedDrums) {
+    this.clear()
+    if (!saved) return
+    this.heat.set(saved.heat)
+    for (const [i, cloud] of saved.vapor.entries()) Object.assign(this.clouds[i]!, cloud)
   }
   uniforms() {
     return this.clouds.flatMap(({ x, y, z, age, density }) => [x, y, z, density, age, 0, 0, 0])

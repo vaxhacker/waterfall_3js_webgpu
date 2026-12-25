@@ -1,0 +1,35 @@
+# Ten directed tours
+
+[Open WaterfallSim](https://thewaterfall.co/) · [Build your own](GUIDE.md#build-a-tour) · [All tours and scenes](CATALOG.md)
+
+## Last Call at the Pier
+
+[Open the two-minute tour](https://thewaterfall.co/#t=8f8yet). Start with the windows across the canal. At 30 seconds the camera is inside the club. Around 58 seconds, watch the light in the mirror ball become the lamp on the pier. The horn and kick take turns marking the same 128 BPM pulse.
+
+| [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) | [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) | [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) |
+| --- | --- | --- |
+| ![Amber spillway between wet brick walls at night](studio/tour-canal.webp) | ![Mirror ball against the red fall above a black and white dance floor](studio/tour-club.webp) | ![A lighthouse sweeps a dark harbor above the falls](studio/tour-pier.webp) |
+
+### Try the match cut
+
+1. Open **Tours → Edit tour**. Pause the tour and select clip **04**. Drag the time ruler from **00:55** to **01:01**. Watch the mirror ball line up with the lighthouse in the main view and the editor. The settings stay on the selected clip during the drag.
+2. Release to hold the shot. Press **Escape** during a drag to return to the original frame. A drag during playback resumes at the new time. A click starts playback at that spot.
+3. Select clip **04** again. The camera, match points and exit timing are editable. Try an earlier handoff, then drag across the cut again.
+4. Give your edit a new name and **Save**. Use **JSON → Download JSON** to take the custom settings to another browser.
+
+![At 00:58 the Tour Editor monitor shows the lighthouse shining through the mirror ball. The orange playhead sits inside the striped transition after clip 04.](studio/tour-scrub.webp)
+
+While you drag, the picture follows the shot clocks and sound goes quiet. Tossed stones, wakes, live microphone input and already playing notes have their own histories. A seek starts a fresh simulation at the selected point. Sound stays off until you enable it.
+
+## Nine more to try
+
+The pictures below are first frames of scenes from the tours rendered by the simulator at 640 × 360. Tour cameras, light and sound can change on each visit. Some tours include lightning and flashing effects.
+
+| | | |
+| --- | --- | --- |
+| [![Threads of liquid silver gather over a black ledge](studio/tour-silver.webp)](https://thewaterfall.co/#t=1oy1g1n) | [![Two-color rock and a cyan falls printed in halftone dots](studio/tour-halftone.webp)](https://thewaterfall.co/#t=zfnuhg) | [![Scarlet macaws pass the stone rings at the falls](studio/tour-macaws.webp)](https://thewaterfall.co/#t=59vohy) |
+| **[One Heat](https://thewaterfall.co/#t=1oy1g1n)** · Follow silver into the forge. Watch the hammer for the first beat of the bar. | **[Please Stand By](https://thewaterfall.co/#t=zfnuhg)** · The rock and water trade inks as the key changes. | **[Under New Management](https://thewaterfall.co/#t=59vohy)** · Give the empty pool half a minute. Look for the first vine. |
+| [![A single red droplet in a white valley](studio/tour-ice.webp)](https://thewaterfall.co/#t=iin7nc) | [![Two rainbows over a sandstone arch](studio/tour-arches.webp)](https://thewaterfall.co/#t=1afco73) | [![A lamp on a small boat among blue mantas](studio/tour-mantas.webp)](https://thewaterfall.co/#t=4eiz8h) |
+| **[Between Two Seconds](https://thewaterfall.co/#t=iin7nc)** · Follow one drop from ice to red glass. | **[The Weather Takes a Bow](https://thewaterfall.co/#t=1afco73)** · Count two beats from the flash to the thunder. | **[Everything Under the Boat](https://thewaterfall.co/#t=4eiz8h)** · Keep your eye on the boat as three mantas pass beneath it. |
+| [![A striped planet over the pillars of a temple](studio/tour-ceiling.webp)](https://thewaterfall.co/#t=udcpr) | [![Factory floodgates light up a deep blue whirlpool](studio/tour-overtime.webp)](https://thewaterfall.co/#t=1y78px1) | [![Palms against a red sun in bright comic print](studio/tour-holiday.webp)](https://thewaterfall.co/#t=bin093) |
+| **[A House Without a Roof](https://thewaterfall.co/#t=udcpr)** · Find the moon and its shadow on the striped planet. | **[The Water Clocks In](https://thewaterfall.co/#t=1y78px1)** · The gate starts closed. The first flood and the band arrive together. | **[Colourfast](https://thewaterfall.co/#t=bin093)** · Start on one red stitch. End on a sun that jumps with the beat. |

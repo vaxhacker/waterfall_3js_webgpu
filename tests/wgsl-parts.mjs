@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { m } from './gpu-commands.mjs'
 
 /** What some WGSL declares at its top level, without comments, by name. A function has a bracket after its name. */
 function declarations(text) {
@@ -19,8 +20,10 @@ function declarations(text) {
  * there, what that needs in turn, and so on. What the test declares itself stands in for the app's own. */
 export async function withParts(code, ...files) {
   const own = declarations(code), theirs = new Map(), parts = [code]
-  for (const file of files)
-    for (const [name, part] of declarations(await readFile(new URL(`../src/gpu/${file}.wgsl`, import.meta.url), 'utf8')))
+  // The struct Globals follows from a table, and the app puts it in front of common.wgsl.
+  const texts = await Promise.all(files.map((file) => readFile(new URL(`../src/gpu/${file}.wgsl`, import.meta.url), 'utf8')))
+  for (const text of [m.globalsCode, ...texts])
+    for (const [name, part] of declarations(text))
       if (!own.has(name)) theirs.set(name, part)
   // The list grows while it is read. A name after a dot is a field.
   for (const part of parts)

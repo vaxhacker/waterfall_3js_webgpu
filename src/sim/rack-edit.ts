@@ -1,13 +1,13 @@
-import { blkhole } from './blkhole-design'
-import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
-import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
+/**
+ * What the rack of a track holds, and the change to the scene when one is added,
+ * removed or moved.
+ */
+import { availableEffects, effectDials, effectOrder, rackEffects, type RackEffect } from './effect-chains'
+import { deviceKeys, eqFields, type TrackId } from './insert-design'
 import { defaults, type Settings } from './settings'
+import { unreachable } from './typed'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
-
-function tapePower(id: TrackId) {
-  return isReturn(id) ? (`audio${id}HeadBypass` as const) : deviceKeys(id).audioTapeBypass
-}
 
 /** Legacy scenes have a fixed set of processors, most at unity or bypassed.
  * Expose existing processing without editing the scene just by looking at it.
@@ -20,17 +20,22 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
   return effectOrder(s, id).filter((effect) => {
     switch (effect) {
       case 'Tape':
-        return s[tapePower(id)] < 0.5 || routed(tapePower(id))
-      case 'Converter':
-        return s.audioConverterBypass < 0.5 || routed('audioConverterBypass')
+      case 'Converter': {
+        const { bypass } = effectDials(id, effect)
+        return s[bypass] < 0.5 || routed(bypass)
+      }
       case 'Glue':
         return s[keys.audioGlueMix] > 0 || routed(keys.audioGlueMix)
       case 'EQ':
         // Legacy strips and returns use different centre frequencies and Q
         // from Master. Compare each control with its own authored default.
         return eqFields.some((key) => s[keys[key]] !== defaults[keys[key]] || routed(keys[key]))
+      case 'Reverb':
+      case 'BLKH0LE':
+        return false // never there without a saved order
+      default:
+        return unreachable(effect)
     }
-    return false
   })
 }
 
@@ -43,33 +48,9 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
     const effect = edit.add
     if (!availableEffects(id).includes(effect) || next.includes(effect)) return
     next.push(effect)
-    const keys = deviceKeys(id)
-    switch (effect) {
-      case 'EQ':
-        patch[keys.audioEqBypass] = 0
-        if (!s[keys.audioEqMix]) patch[keys.audioEqMix] = 100
-        break
-      case 'Glue':
-        patch[keys.audioGlueBypass] = 0
-        if (!s[keys.audioGlueMix]) patch[keys.audioGlueMix] = 100
-        break
-      case 'BLKH0LE':
-        patch[keys.audioHoleBypass] = 0
-        if (!s[keys.audioHoleMix]) patch[keys.audioHoleMix] = blkhole.defaults.audioHoleMix
-        break
-      case 'Reverb':
-        patch[keys.audioReverbBypass] = 0
-        if (!s[keys.audioReverbMix]) patch[keys.audioReverbMix] = insertReverbDefaults.audioReverbMix
-        break
-      case 'Tape':
-        patch[tapePower(id)] = 0
-        if (!isReturn(id) && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
-        break
-      case 'Converter':
-        patch.audioConverterBypass = 0
-        if (!s.audioConverterMix) patch.audioConverterMix = 100
-        break
-    }
+    const { bypass, mix } = effectDials(id, effect)
+    patch[bypass] = 0
+    if (mix && !s[mix]) patch[mix] = rackEffects[effect].blend
   } else if ('remove' in edit) {
     const index = next.indexOf(edit.remove)
     if (index < 0) return

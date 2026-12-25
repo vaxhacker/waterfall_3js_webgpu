@@ -1,6 +1,6 @@
 # WaterfallSim • Macro performance guide
 
-[Catalog](../CATALOG.md) · [Scene comparisons](SCENES.md) · [Original review](JURY.md)
+[Catalog](../CATALOG.md)
 
 Open a scene and press **K**. Push the first fader towards 75%, pull it back through centre, then try the second against it. The eight **Scene** faders shape the picture and often the sound together. **Music** adds up to four sound controls when the scene has suitable parts. The preset **Centered** sets every fader to 50%. On an unedited setup this restores the original picture and sound.
 

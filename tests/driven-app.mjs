@@ -163,8 +163,8 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
   shell.edits.hostConnected()
   shell.edits.look()
   // What the page asks for in firstUpdated.
-  lab.beforeRender = shell.advanceTour
-  lab.holdsCamera = shell.holdsCamera
+  lab.beforeRender = shell.tours.advance
+  lab.holdsCamera = shell.steering.holds
   const sliders = []
   const app = {
     m, shell, lab, sliders, page,
@@ -172,7 +172,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
     get base() { return shell.editable },
     get live() { return lab.live },
     get tour() { return shell.tour },
-    get track() { return shell.track },
+    get track() { return shell.tours.track },
     get coming() { return lab.stage.blend?.target },
     /** What the page does before a picture. Glides take their steps here. */
     tick(dt) {
@@ -191,7 +191,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
       // Older versions have no `replan`.
       if (lab.waitingForScene) lab.stage.replan?.(lab.settings)
       lab.waitingForScene = undefined
-      shell.advanceTour(dt)
+      shell.tours.advance(dt)
       lab.stage.warmHidden?.()
       const drawn = lab.settingsToDraw(), { stage } = lab
       if (real) {
@@ -261,7 +261,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
     undo: () => { shell.edits.undo(); app.update() },
     redo: () => { shell.edits.redo(); app.update() },
   }
-  if (tour) shell.openTour(tour)
+  if (tour) shell.tours.open(tour)
   app.update()
   return app
 }

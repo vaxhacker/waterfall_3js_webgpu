@@ -2,7 +2,7 @@
 
 Open **Apps → Educational → Encascada**. The book has 142 articles. 98 are about waterfalls, on every continent and one under the sea. 25 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
-![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
+![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](studio/encascada-contents.png)
 
 ## Look something up
 
@@ -23,7 +23,7 @@ Links in the text lead to another article, a scene, an app or a control. **Optio
 
 ## Work a diagram
 
-![The eight working diagrams in Encascada](reviews/studio-35/diagrams.png)
+![The eight working diagrams in Encascada](studio/encascada-diagrams.png)
 
 Drag the grip on a picture, move a slider or press **Play**. The figures and the graph follow. Point at a number on the picture, or Tab to it, to read what that part is. **Table** lists the values behind a graph.
 
@@ -48,6 +48,8 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 
 ## Move the sun from the book to the scene
 
+![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](studio/encascada-rainbow.png)
+
 1. Open **Diagrams → The bow in the spray**. Drag the sun down to **12°**. Watch the top of the rainbow rise to about **30°**. The diagram leaves your current scene alone.
 2. Under **See it on the set**, choose **The Sun at Your Back**. This loads the scene at **12°**. The diagram goes down to the horizon. The simulator’s lowest setting is **4°**.
 3. Close the book and press **Y** for [Explorer](PARAMETERS.md#explorer). Search for **Height of the sun**. **Sun elevation** reads **12°**. Drag it to **24°**. Try changing **Flow rate** too.
@@ -55,7 +57,7 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 
 | Find the control by its name in the diagram | Compare both edits with the loaded scene |
 | --- | --- |
-| ![Explorer finds Sun elevation at 12 degrees under Apps and Orrery](reviews/studio-34/height.png) | ![Changed shows flow rate and sun elevation with original values and separate resets](reviews/studio-34/changed.png) |
+| ![Explorer finds Sun elevation at 12 degrees under Apps and Orrery](studio/encascada-height.png) | ![Changed shows flow rate and sun elevation with original values and separate resets](studio/encascada-changed.png) |
 
 ## Where the facts come from
 

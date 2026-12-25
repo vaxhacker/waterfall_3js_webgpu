@@ -1,3 +1,7 @@
+/**
+ * What a part of the redwoods is: how it grows on a grove, and what it draws when
+ * somebody looks at it. grove.ts puts the parts together.
+ */
 import type { Vector3 } from 'three'
 import type { Settings } from '../../sim/settings'
 import type { Giant } from './floor'

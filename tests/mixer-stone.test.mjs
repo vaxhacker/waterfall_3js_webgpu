@@ -86,7 +86,7 @@ function opened(patch = {}) {
   shell.style = { setProperty() {}, getPropertyValue() {} }
   const context = { configure() {}, getCurrentTexture: () => output }
   shell.canvas = { width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {}, getContext: () => context }
-  Object.assign(lab, { beforeRender: shell.advanceTour, onError: assert.fail })
+  Object.assign(lab, { beforeRender: shell.tours.advance, onError: assert.fail })
   lab.pacer.allow = () => true
   lab.index = plain
   lab.settings = { ...preset(plain), quality: 'Low', ...patch }
@@ -133,13 +133,13 @@ function opened(patch = {}) {
       }
     },
     choose(side, index) {
-      shell.mixPicker = side
+      shell.mix.picking = side
       shell.choosePreset(index)
     },
     /** As a click on an end of the fader, or a key. */
     fader(to) {
       lab.crossfader.seek(to)
-      shell.mixChanged({ detail: undefined })
+      shell.mix.changed({ detail: undefined })
     },
     /** The stone and the water that were compiled while a frame waited for them. */
     held: () => late.filter((entry) => entry === 'rockFS' || entry === 'poolFS'),
@@ -153,7 +153,7 @@ function opened(patch = {}) {
 async function mixing(position, patch) {
   const made = opened(patch)
   made.begin()
-  made.shell.openMix(snow)
+  made.shell.mix.open(snow)
   made.frames(1)
   await made.finish()
   made.fader(position)
@@ -257,7 +257,7 @@ test('Apply takes the scene that was chosen, also while it is still on its way',
     made.choose(side, station)
     if (to !== position) made.fader(to)
     made.frames(1)
-    made.shell.finishMix('apply')
+    made.shell.mix.finish('apply')
     assert.deepEqual([lab.index, lab.settings.region, lab.crossfader], [station, 'Power station', undefined])
     made.frames()
     await made.finish()
@@ -375,8 +375,8 @@ test('a mix that ends during the wait goes on with the scene that plays, and wit
   mix.slot('A').shared = true
   made.choose('A', station)
   made.frames(1)
-  shell.resetTrack()
-  assert.deepEqual([lab.index, lab.settings.region, shell.sceneOwner.shared], [plain, preset(plain).region, true])
+  shell.tours.reset()
+  assert.deepEqual([lab.index, lab.settings.region, shell.owners.current.shared], [plain, preset(plain).region, true])
   made.end()
 })
 
@@ -453,7 +453,7 @@ test('a morph to a scene with zones waits for the stone of both lands', async ()
   made.frames()
   await made.finish()
   made.late.length = 0
-  shell.morphTo(zoned)
+  shell.tours.morphTo(zoned)
   for (let i = 0; i < 8; i++) {
     made.frames(8)
     await made.finish()

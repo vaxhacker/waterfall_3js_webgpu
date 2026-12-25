@@ -1,6 +1,6 @@
 # Sound presets and the waterfall
 
-[Studio mixes](MIXES.md) · [Mixer guide](../GUIDE.md#mix-the-channels)
+[Mixer guide](../GUIDE.md#mix-the-channels)
 
 **Falls** is still the starting sound. The other 35 arrangements and 15 instrument presets have new balances or timbres. They use the existing water recording, synthesized parts and space responses. Names, note sequences and controls are unchanged.
 

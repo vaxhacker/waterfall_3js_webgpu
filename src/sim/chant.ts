@@ -1,3 +1,7 @@
+/**
+ * Chant: a voice that sings and breathes, made of noise and tones through a moving
+ * vocal tract.
+ */
 import type { audioNodes } from './audio-nodes'
 import { chantLine, chantVowel, type ChantSettings } from './chant-score'
 import type { VoiceReading } from './voice'
@@ -295,5 +299,5 @@ export function createChant(
     set(master.gain, 0, 0.013)
     for (const source of running) source.stop(ctx.currentTime + nodes.lead + 0.13)
   }
-  return { update, schedule, read, reset, stop }
+  return { update, schedule, read, silence: reset, close: stop }
 }

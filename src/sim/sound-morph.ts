@@ -1,13 +1,16 @@
+/**
+ * The sound while one scene turns into another: which parts play on, and which
+ * fade between two decks.
+ */
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
 import { afterFade, glideLead } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
+import { channelIds, deviceKeys, insertKeys, isInsert, type ChannelId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
-import { blkhole } from './blkhole-design'
-import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
+import { effectOn, effectOrder, rackEffects, masterEffects, type RackEffect } from './effect-chains'
 import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
 import type { HammerBlow } from './forge-bell'
@@ -91,12 +94,7 @@ function samePatch(a: Settings, b: Settings) {
 function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boolean) {
   let common = false
   for (const name of order) {
-    if (name === 'Glue') common ||= worklets && s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
-    else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
-      (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0
-    else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
-      (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
+    if (!rackEffects[name].onDeck) common ||= (worklets || !rackEffects[name].worklet) && effectOn(s, 'Master', name)
     else if (common) return true
   }
   return false
@@ -106,9 +104,8 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
 const masterEQ = eqProbe(deviceKeys('Master'))
 const shapesDeck = (s: SoundScene) => masterEQ(s) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
 function masterRoute(order: readonly RackEffect[], crossed = false) {
-  const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
-  const deck = crossed ? [] : order.filter(local)
-  const shared = crossed ? order : order.filter(name => !local(name))
+  const deck = crossed ? [] : order.filter(name => rackEffects[name].onDeck)
+  const shared = crossed ? order : order.filter(name => !rackEffects[name].onDeck)
   return { order, crossed, deck, shared }
 }
 

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -9,7 +8,6 @@ const { outputFiles } = await build({
     contents: `
       export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './src/ui/shroomz-settings'
       export { shroomDrawings } from './src/ui/shroom-shapes'
-      export { shroomNumbers } from './src/gpu/shroom-monitor'
       export { mushrooms } from './src/sim/life'
       export { controls, defaults } from './src/sim/settings'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
@@ -19,7 +17,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const {
-  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults,
+  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, mushrooms, controls, defaults,
   otherLocations, settingLocations,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 
@@ -74,16 +72,4 @@ test('every kind has a whole drawing that fits its place', () => {
         assert.ok(Math.abs(x + size * px) <= 58 && size * py >= -118 && py <= 0, `${kind} ${px} ${py}`)
     }
   }
-})
-
-test('the example changes the numbers of the shader that it means to', async () => {
-  const code = await readFile('src/gpu/common.wgsl', 'utf8'), start = code.indexOf('struct Globals {')
-  const fields = code.slice(start, code.indexOf('\n}', start)).replace(/\/\/.*$/gm, '')
-  const places = {}
-  let at = 0
-  for (const [, name, type, count] of fields.matchAll(/(\w+)\s*:\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g)) {
-    places[name] = at
-    at += type === 'mat4x4f' ? 16 : 4 * (count ?? 1)
-  }
-  for (const [name, place] of Object.entries(shroomNumbers)) assert.equal(place, places[name], name)
 })

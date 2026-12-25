@@ -1,3 +1,8 @@
+/**
+ * A grove of palms with its undergrowth: where each one stands, the numbers that
+ * the present settings give it, and the lists that the graphics card draws. How a
+ * scene uses a grove is in palm-grove-object.ts.
+ */
 import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { framingKeys } from '../sim/framing'
 import { palmKinds, palmTerrain } from '../sim/palms'

@@ -7,7 +7,6 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/scene-search'
       export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
-      export { appNotes } from './src/ui/app-notes'
       export * from './src/sim/scene-finder'
       export * from './src/sim/tour-search'
       export * from './src/ui/catalog'
@@ -30,7 +29,7 @@ function load(copy = 0) {
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#${copy}`)
 }
 const {
-  appDirectory, findApps, savedApps, appNotes,
+  appDirectory, findApps, savedApps,
   preset,
   presets,
   defaults,
@@ -393,11 +392,10 @@ test('all Apps have a field guide entry, a unique stable identity and three sear
   const { ids } = findApps()
   const names = Object.keys(appDirectory)
   assert.deepEqual(ids.toSorted(), names.toSorted())
-  assert.deepEqual(Object.keys(appNotes).sort(), names.toSorted())
-  assert.equal(new Set(ids.map(id => appNotes[id].lore)).size, ids.length)
+  assert.equal(new Set(ids.map(id => appDirectory[id].lore)).size, ids.length)
   for (const id of ids) {
     const name = appDirectory[id].title
-    const { tags, use, lore } = appNotes[id]
+    const { tags, use, lore } = appDirectory[id]
     assert.equal(new Set(tags).size, 3, name)
     assert.ok(use.length > 24 && use.length < 100 && lore.length > 20 && lore.length < 100, name)
     assert.deepEqual(findApps(name).ids, [id], name)

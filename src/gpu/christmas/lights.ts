@@ -1,3 +1,7 @@
+/**
+ * The string of lights on a Christmas tree: its colors, its shows, and where each
+ * lamp sits on the wire. Drawn by lights.wgsl.
+ */
 import type { XmasLightColor, XmasLightShow } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import { waveRound, type XmasPart } from './parts'

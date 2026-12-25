@@ -265,7 +265,7 @@ export async function checkLisp(page) {
  * go when something else is opened, also while the window is closed. */
 export async function checkLispScene(page) {
   const app = page.locator('cascade-lab')
-  await app.evaluate((el) => el.openInstrument('lisp'))
+  await app.evaluate((el) => el.jumps.toApp('lisp'))
   const lisp = page.locator('studio-window#lisp lisp-listener')
   const input = lisp.getByLabel('Lisp', { exact: true })
   const say = async (text) => {
@@ -276,13 +276,19 @@ export async function checkLispScene(page) {
   const act = (change, detail) => app.evaluate(async (el, [change, detail]) => {
     const { lab } = el
     ;({
-      fader: () => { lab.crossfader.seek(detail); el.syncMix() },
-      tour: () => el.openTour({ name: 'Two stops', loop: true, cues: [0, 1].map((stop) => ({ scene: detail[stop], hold: 60, mode: 'Fade', out: .5, in: .5 })) }),
+      fader: () => { lab.crossfader.seek(detail); el.mix.sync() },
+      tour: () => el.tours.open({ name: 'Two stops', loop: true, cues: [0, 1].map((stop) => ({ scene: detail[stop], hold: 60, mode: 'Fade', out: .5, in: .5 })) }),
+          stop: () => el.tours.jumpTo(detail),
+      end: () => el.tours.stop(),
+      window: () => el.windows.toggle(detail),
+      app: () => el.jumps.toApp(detail),
+      open: () => el.mix.open(),
+      finish: () => el.mix.finish(detail),
     }[change] ?? (() => el[change](detail)))()
     await el.updateComplete
   }, [change, detail])
   const start = await app.evaluate((el) => el.lab.index)
-  const scenes = await app.evaluate((el, start) => [2, 3, start].map((index) => { el.load(index); return el.agentHost.scene }), start)
+  const scenes = await app.evaluate((el, start) => [2, 3, start].map((index) => { el.load(index); return el.agent.scene }), start)
   const stays = async (...step) => {
     await act(...step)
     assert.match(await say('(list brief)'), /\(5\)/, step.join(' '))
@@ -293,15 +299,15 @@ export async function checkLispScene(page) {
     await say('(setq brief 5)')
   }
   await say('(setq brief 5)')
-  for (const step of [['openMix'], ['fader', 1], ['fader', 0], ['finishMix', 'cancel'], ['openMix'], ['fader', 1], ['finishMix', 'apply'], ['restartRecipe']]) await stays(...step)
+  for (const step of [['open'], ['fader', 1], ['fader', 0], ['finish', 'cancel'], ['open'], ['fader', 1], ['finish', 'apply'], ['restartRecipe']]) await stays(...step)
   await goes('load', start + 1)
   await goes('tour', scenes)
-  for (const step of [['jumpToCue', 1], ['jumpToCue', 0], ['stopTour']]) await stays(...step)
+  for (const step of [['stop', 1], ['stop', 0], ['end']]) await stays(...step)
   // Nobody tells a closed window.
-  await act('toggleStudio', 'lisp')
+  await act('window', 'lisp')
   await act('load', start)
-  await goes('openInstrument', 'lisp')
-  await act('toggleStudio', 'lisp')
+  await goes('app', 'lisp')
+  await act('window', 'lisp')
 }
 
 /** Its window at the smallest size and wider again: the text wraps to the

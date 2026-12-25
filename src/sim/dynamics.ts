@@ -1,18 +1,26 @@
+/**
+ * One running scene: the water, everything that moves in it, and its clocks,
+ * in fixed steps of 1/120 s. It knows nothing of the screen or the sound, so
+ * it also runs in plain Node. The renderer and the detector read it.
+ */
+import { copyBody, MAX_BODIES, readBodies, savedBody, solidDensity, type Body } from './bodies'
+import { capped, count, flag, number, record } from './checks'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
 import { insideResort } from './resort'
+export { MAX_BODIES, solidDensity, type Body } from './bodies'
 export { dropletRadius } from './drop-profile'
 import { FLOOR_RIM, HardFloor } from './hard-floor'
 import { PatternPickup } from './wet-patterns'
 import { SphereContacts } from './sphere-contacts'
 import { ForgeDrive } from './forge'
 import { AirMotion } from './air-motion'
-import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
+import { checkerScale, launchChecker, reboundChecker, steerChecker } from './checker'
 import { fanField, fanSpeed } from './airjet'
 import { airLoad, dragTravel } from './decompression'
 import { airTime, clockSpeed, jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
-import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
+import { duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
 import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
@@ -26,10 +34,13 @@ import { FloodMemory, prescribedFlood } from './flood-memory'
 import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
 import { MoteClocks } from './mote-clocks'
+import { PoolWakes } from './pool-wakes'
 import type { WaterInput } from './sidechain'
+import { savedParts, stateParts } from './state-part'
+import { keysOf, mapValues } from './typed'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
-import { pourDrop, pourRate } from './pour'
+import { pourControls, pourDrop, pourRate } from './pour'
 import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from './launch-sample'
 import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
@@ -43,10 +54,9 @@ import { vents } from './thermal'
 import { Hearth, PIT } from './hearth'
 import { Quench } from './steam'
 import { SkipSchedule } from './skipping'
-import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles, type Stone } from './stone'
+import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles } from './stone'
 
 export const STEP = 1 / 120
-export const MAX_BODIES = 4096
 export const MAX_IMPACTS = 32
 
 export function fresnel(ior: number) {
@@ -88,40 +98,6 @@ export const surfaceResponse: Record<Settings['bed'], readonly [number, number]>
   'Glazed tile': [0.65, 0.96],
   'Safety enamel': [0.61, 0.82],
   'Cast iron': [0.53, 0.74],
-}
-export const solidDensity = {
-  stone: 2650,
-  Cork: 410,
-  Rubber: 940,
-  Steel: 7850,
-  'Beach ball': 85,
-  Wood: 670,
-  Door: 530,
-  Crate: 345,
-  'Tennis ball': 380,
-  Basketball: 92,
-  Checkerball: 92,
-  Ball: 750,
-  'Oil drum': 425,
-  'Rubber duck': duckDensity,
-}
-type Kind = 'drop' | keyof typeof solidDensity
-export interface Body {
-  kind: Kind
-  p: Vector3
-  v: Vector3
-  radius: number
-  age: number
-  skips: number
-  angle: number
-  pitch?: number
-  pitchRate?: number
-  heat?: number
-  overBrink?: boolean
-  /** Originating suspended material hue offset for airborne droplets. */
-  suspended?: number
-  stone?: Stone
-  drive?: CheckerDrive
 }
 
 // The bottom of the rendered shape contacts both the solid bed and the
@@ -235,44 +211,113 @@ export function collide(bodies: Body[], bounce: number, dt = 0) {
     bins.get(bucket)!.push(a)
   }
 }
+
+/** The entries of a file in the order they have always had. A new part needs no
+ * place here and is written after them. */
+const fileOrder = [
+  'time', 'speed', 'signalTime', 'remainder', 'riverTravel', 'transit', 'headworks', 'floor',
+  'dye', 'airMotion', 'floodMemory', 'mossGrowth', 'forge', 'paused', 'skips', 'skipSchedule', 'quench',
+  'sphereImpacts', 'dripPhase', 'drumFires', 'wakes', 'bodies', 'hearth',
+]
+const blank = Object.fromEntries(fileOrder.map((name) => [name, undefined]))
+
+/** A running scene as a file may have it: checked, and nothing changed yet. */
+type SavedSimulation = ReturnType<Simulation['read']>
+
 export class Simulation {
-  readonly drumFires = new DrumFires()
-  readonly hearth = new Hearth()
-  readonly quench = new Quench(this.hearth)
-  readonly skipSchedule = new SkipSchedule()
-  readonly ventData = new Float32Array(48 * 4)
-  waterInput?: WaterInput
-  readonly bodies: Body[] = []
-  private checker: Body | undefined
-  readonly impacts: Impact[] = []
-  readonly rings = new Float32Array(8 * 4)
+  // Clocks
+  time = 0 // s, in whole steps
+  signalTime = 0 // s, not slowed by slow motion, for the LFOs
+  riverTravel = 0 // m that the river has flowed, less in reverse
+  paused = false
+  private budget = 0 // s that wait for the next step
+
+  // Water that falls and stands
+  readonly transit = new CascadeTransit() // from the lip to the pool
+  readonly surges = new Surges() // pushes over the lip
+  readonly works = new Headworks(this.transit.profile) // the reservoir behind the falls
+  readonly floodMemory = new FloodMemory(this.works) // banks that are still wet
+  readonly dye = new DyeFlow()
+  floor: HardFloor | undefined // a floor that drains, in place of the pool
+
+  // Rings and waves on the water
+  readonly wakes = new PoolWakes()
+  readonly rings = this.wakes.rings // the same numbers, for the shaders
   readonly riverWakes = new RiverWakes()
-  private nextRing = 0
-  wakeSnapshot() {
-    if (!this.rings.some((x) => x !== 0)) return
-    return { cursor: this.nextRing, rings: Array.from(this.rings) }
+  // Where the long waves and the motes are. A move of a speed goes on from there.
+  swell = new SwellClock()
+  motes = new MoteClocks()
+
+  // What flies, floats and sinks
+  readonly bodies: Body[] = []
+  readonly impacts: Impact[] = [] // since the solver last took them
+  readonly spheres = new SphereContacts() // lenses that hang in the air
+  readonly skipSchedule = new SkipSchedule() // when a stone is thrown by itself
+  skips = 0 // of the last stone
+  private checker: Body | undefined // the ball that is steered, one of the bodies
+
+  // Where the next drop of a pour starts
+  pourAt: Vector3 | null = null // by hand, or else where the sliders say
+  private pourBudget = 0 // of a drop that is due
+  private outlet = 0
+  private seed = initialDropSeed // for everything random, not only drops
+
+  // Fire, air, machines and plants
+  readonly hearth = new Hearth()
+  readonly quench = new Quench(this.hearth) // water on the campfire
+  readonly drumFires = new DrumFires()
+  readonly airMotion = new AirMotion()
+  readonly forge = new ForgeDrive()
+  readonly mossGrowth = new MossGrowth()
+  roofAge = 0 // s since somebody last set out over the station roof
+  roofShift = 0 // how many did before
+
+  // From outside
+  terrain?: Terrain // only read, so a photo has the same one
+  waterInput?: WaterInput // the detector that listens to the water
+  readonly patterns = new PatternPickup() // measured by the GPU
+  readonly ventData = new Float32Array(48 * 4) // x, z, size and phase of each bubble, new for each picture
+
+  /** What a file keeps, by the name it has there. They are put back in this
+   * order, so a part stands after the ones it was given. */
+  private readonly savedParts = savedParts({
+    transit: this.transit,
+    headworks: this.works,
+    floodMemory: this.floodMemory,
+    dye: this.dye,
+    wakes: this.wakes,
+    sphereImpacts: this.spheres,
+    skipSchedule: this.skipSchedule,
+    hearth: this.hearth,
+    quench: this.quench,
+    drumFires: this.drumFires,
+    airMotion: this.airMotion,
+    forge: this.forge,
+    mossGrowth: this.mossGrowth,
+  })
+  /** Everything that starts anew with a scene and goes along into a photo.
+   * Surges and rings on the river are over so soon that no file keeps them. */
+  private readonly parts = stateParts({
+    ...this.savedParts,
+    surges: this.surges,
+    riverWakes: this.riverWakes,
+  })
+
+  get remainder() {
+    return Math.max(0, this.budget)
   }
-  restoreWakes(cursor: number, rings: number[]) {
-    this.nextRing = cursor
-    this.rings.set(rings)
+  get fractionalTime() {
+    return this.paused ? 0 : this.remainder
   }
+
   private ring(p: Vector3, size: number) {
     if (p.y > 5) {
       this.riverWakes.hit(p, this.time, size)
       return
     }
-    this.rings.set([p.x, p.z, this.time, size], 4 * this.nextRing)
-    this.nextRing = (this.nextRing + 1) % 8
+    this.wakes.add(p, this.time, size)
   }
-  get remainder() {
-    return Math.max(0, this.budget)
-  }
-  restoreRemainder(seconds: number) {
-    this.budget = seconds
-  }
-  get fractionalTime() {
-    return this.paused ? 0 : this.remainder
-  }
+
   /** Withdraw once per ejection. Only emitted beads count against the
    * budget. Preserve their relative sizes, including at a dry bank or
    * when the particle pool is nearly full. The river has its own feed. */
@@ -321,8 +366,7 @@ export class Simulation {
     }
     if (floor) this.liftSpray(floor, p, start)
   }
-  terrain?: Terrain
-  floor: HardFloor | undefined
+
   syncFloor(s: Settings) {
     if (!s.hardFloor) {
       this.floor = undefined
@@ -332,33 +376,10 @@ export class Simulation {
     this.floor.configure(s, this.terrain)
     return this.floor
   }
-  time = 0
-  roofAge = 0
-  roofShift = 0
-  paused = false
-  signalTime = 0
-  readonly spheres = new SphereContacts()
-  readonly patterns = new PatternPickup()
+
   private readonly shed = (p:Vector3,v:Vector3,r:number,tint=0) => {
     if(this.bodies.length<MAX_BODIES)this.bodies.push({kind:'drop',p,v,radius:r,age:0,angle:0,skips:0,suspended:tint})
   }
-  readonly forge = new ForgeDrive()
-  readonly airMotion = new AirMotion()
-  readonly floodMemory = new FloodMemory()
-  readonly mossGrowth = new MossGrowth()
-  readonly transit = new CascadeTransit()
-  readonly surges = new Surges()
-  readonly works = new Headworks()
-  readonly dye = new DyeFlow()
-  swell = new SwellClock()
-  motes = new MoteClocks()
-  riverTravel = 0
-  skips = 0
-  pourAt: Vector3 | null = null
-  private budget = 0
-  private outlet = 0
-  private pourBudget = 0
-  private seed = initialDropSeed
 
   // Continuous pours may still have hundreds of parcels in flight.
   // Save their emission phase and the deterministic scatter sequence
@@ -373,13 +394,23 @@ export class Simulation {
       pour: this.pourBudget,
     }
   }
-  restoreFloor(floor: HardFloor, seed: number, outlet: number, rain: number, pour: number) {
-    this.floor = floor
-    this.seed = seed
-    this.outlet = outlet
-    this.airMotion.partial = rain
-    this.pourBudget = pour
+
+  private readFloor(value: unknown, s: Settings) {
+    if (value == null) return
+    const { field, seed, outlet, rain, pour } = record(value)
+    const floor = {
+      field: HardFloor.read(field),
+      seed: number(seed, 0, 0xffffffff),
+      outlet: number(outlet, 0, pourControls.pourJets[2] + 1),
+      rain: number(rain, 0, 1),
+      pour: number(pour, 0, 1),
+    }
+    if (!Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
+    if (!s.hardFloor) return
+    floor.field.configure(s)
+    return floor
   }
+
   private random() {
     this.seed = nextDropSeed(this.seed)
     return sampleValue(this.seed)
@@ -388,83 +419,117 @@ export class Simulation {
   /** A private exposure starts at the exact live pose. Never clone the
    * sidechain connection, and share only the read-only collision terrain. */
   forkForPhoto() {
-    const out = new Simulation()
-    if (this.terrain) out.terrain = this.terrain
-    out.floor = this.floor?.fork()
-    out.budget = this.remainder
-    out.seed = this.seed
-    out.time = this.time
-    out.roofAge = this.roofAge
-    out.roofShift = this.roofShift
-    out.signalTime = this.signalTime
-    out.riverTravel = this.riverTravel
-    out.swell = this.swell.fork()
-    out.motes = this.motes.fork()
-    out.skips = this.skips
-    out.pourAt = this.pourAt?.clone() ?? null
-    out.outlet = this.outlet
-    out.pourBudget = this.pourBudget
-    out.ventData.set(this.ventData)
-    out.rings.set(this.rings)
-    out.nextRing = this.nextRing
-    out.riverWakes.copy(this.riverWakes)
-    out.skipSchedule.restore(this.skipSchedule.snapshot())
-    out.transit.copy(this.transit)
-    out.surges.copy(this.surges)
-    out.works.restore(this.works.snapshot(), out.transit.profile)
-    out.dye.copy(this.dye)
-    out.forge.phase = this.forge.phase
-    out.forge.age = this.forge.age
-    out.airMotion.restore(this.airMotion.snapshot())
-    out.floodMemory.copy(this.floodMemory)
-    out.mossGrowth.copy(this.mossGrowth)
-    out.hearth.copy(this.hearth)
-    out.quench.restore(this.quench.snapshot())
-    out.drumFires.restore(this.drumFires.snapshot())
-    out.spheres.restore(this.spheres.responses.map(r => r && ({
-      ...r, offset: r.offset.clone(), velocity: r.velocity.clone(), normal: r.normal.clone(),
-    })),this.spheres.dripPhase)
-    for (const impact of this.impacts) out.impacts.push({ ...impact })
-    out.restoreBodies(this.bodies.map(b => ({
-      ...b, p:b.p.clone(), v:b.v.clone(),
-      ...(b.drive && { drive:{...b.drive} }),
-      ...(b.stone && { stone:{...b.stone} }),
-    })))
-    return out
+    const photo = new Simulation()
+    for (const name of keysOf(this.parts)) photo.parts[name].copy(this.parts[name])
+
+    // It runs on while the scene is paused, so that does not go along.
+    photo.time = this.time
+    photo.signalTime = this.signalTime
+    photo.riverTravel = this.riverTravel
+    photo.swell = this.swell.fork()
+    photo.motes = this.motes.fork()
+    photo.budget = this.remainder
+
+    photo.setBodies(this.bodies.map(copyBody))
+    photo.impacts.push(...this.impacts.map((impact) => ({ ...impact })))
+    photo.skips = this.skips
+
+    photo.pourAt = this.pourAt?.clone() ?? null
+    photo.pourBudget = this.pourBudget
+    photo.outlet = this.outlet
+    photo.seed = this.seed
+
+    photo.roofAge = this.roofAge
+    photo.roofShift = this.roofShift
+
+    photo.floor = this.floor?.fork()
+    if (this.terrain) photo.terrain = this.terrain
+    photo.ventData.set(this.ventData)
+    return photo
   }
 
+  /** Empty, as a new scene starts. Whether it is paused stays as it is. */
   clear() {
     this.waterInput?.resetWater?.()
-    this.bodies.length = this.impacts.length = 0
-    this.floor = undefined
-    this.checker = undefined
-    this.roofShift = this.roofAge = 0
-    this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
-    this.outlet = 0
-    this.pourAt = null
-    this.seed = initialDropSeed
-    this.riverWakes.clear()
-    this.transit.clear()
-    this.surges.clear()
-    this.works.clear()
-    this.dye.clear()
+    this.patterns.reset()
+    for (const part of Object.values(this.parts)) part.clear()
     this.swell = new SwellClock()
     this.motes = new MoteClocks()
-    this.forge.clear()
-    this.airMotion.clear()
-    this.floodMemory.clear()
-    this.mossGrowth.clear()
-    this.spheres.restore()
-    this.patterns.reset()
-    this.rings.fill(0)
-    this.nextRing = 0
-    this.drumFires.restore()
-    this.hearth.reset()
-    this.quench.restore()
-    this.skipSchedule.restore()
+
+    this.time = this.signalTime = this.riverTravel = this.budget = 0
+    this.setBodies([])
+    this.impacts.length = 0
+    this.skips = 0
+    this.pourAt = null
+    this.pourBudget = this.outlet = 0
+    this.seed = initialDropSeed
+    this.roofAge = this.roofShift = 0
+    this.floor = undefined
   }
 
-  restoreBodies(bodies: Body[]) {
+  /** What a scene file holds of it. */
+  snapshot(s: Settings) {
+    return {
+      ...blank,
+      ...mapValues(this.savedParts, (part) =>
+        part.inUse?.(s) === false ? undefined : part.snapshot(s, this.time),
+      ),
+      time: capped(this.time),
+      speed: s.timeScale,
+      signalTime: capped(this.signalTime),
+      riverTravel: this.riverTravel,
+      remainder: this.remainder,
+      paused: this.paused,
+      skips: this.skips,
+      bodies: this.bodies.map(savedBody),
+      floor: s.hardFloor ? this.floorSnapshot() : undefined,
+      dripPhase: this.spheres.dripPhase || undefined,
+    }
+  }
+
+  /** Check all that a file holds, and change nothing. Throws if it is wrong. */
+  read(value: unknown, s: Settings) {
+    const file = record(value)
+    const parts = mapValues(this.savedParts, (part, name) => part.read(file[name], s))
+    if (parts.headworks && !parts.transit) throw Error('Missing hydraulic discharge profile')
+    return {
+      parts,
+      clocks: {
+        time: number(file.time, 0),
+        signalTime: number(file.signalTime ?? file.time, 0),
+        riverTravel: number(file.riverTravel ?? 0, -1e8, 1e8),
+        budget: number(file.remainder ?? 0, 0, STEP),
+        paused: flag(file.paused),
+      },
+      skips: count(file.skips),
+      bodies: readBodies(file.bodies, s),
+      floor: this.readFloor(file.floor, s),
+      dripPhase: number(file.dripPhase ?? 0, 0, Number.MAX_SAFE_INTEGER - 8),
+    }
+  }
+
+  /** Go on from what `read` let through. From here on nothing can fail. */
+  restore({ parts, clocks, skips, bodies, floor, dripPhase }: SavedSimulation, s: Settings) {
+    this.clear()
+    for (const name of keysOf(this.savedParts)) {
+      const part = this.savedParts[name]
+      part.restore(part.inUse?.(s) === false ? undefined : parts[name], s)
+    }
+
+    Object.assign(this, clocks)
+    this.skips = skips
+    this.setBodies(bodies)
+    this.spheres.dripPhase = dripPhase
+    if (!floor) return
+    this.floor = floor.field
+    this.seed = floor.seed
+    this.outlet = floor.outlet
+    this.pourBudget = floor.pour
+    this.airMotion.partial = floor.rain
+  }
+
+  private setBodies(bodies: readonly Body[]) {
+    this.bodies.length = 0
     this.bodies.push(...bodies)
     this.checker = bodies.find((b) => b.kind === 'Checkerball')
   }
@@ -568,7 +633,7 @@ export class Simulation {
     return b
   }
 
-  private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
+  private emit(kind: Body['kind'], p: Vector3, v: Vector3, radius: number) {
     if (this.bodies.length >= MAX_BODIES) return
     this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
   }
@@ -1148,7 +1213,7 @@ export class Simulation {
         (!river && outsidePool(p, basin) && !(lenses && this.spheres.inReach(p)))
       ) {
         if (b === stick) {
-          this.hearth.reset()
+          this.hearth.clear()
           continue
         }
         const last = this.bodies.pop()!

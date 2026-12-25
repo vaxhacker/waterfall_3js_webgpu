@@ -31,9 +31,6 @@ export function wallIndices(columns: number, rows: number) {
 
 type Pass = GPURenderPassEncoder
 type Get = () => GPURenderPipeline
-/** What of the front has a pass of its own. */
-export const frontPasses = ['frontIce', 'frontSea', 'frontBerg', 'frontFall', 'frontMist'] as const
-
 export class IceFrontDraw {
   readonly group: GPUBindGroup
   private readonly frame: GPUBuffer
@@ -44,6 +41,8 @@ export class IceFrontDraw {
   private bergs = 0
   private mist = false
   active = false
+  /** It throws no shadow that could change. */
+  readonly revision = 0
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
     this.frame = device.createBuffer({ label: 'Ice front', size: this.data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.frame } }] })

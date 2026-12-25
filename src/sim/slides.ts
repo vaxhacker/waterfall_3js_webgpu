@@ -1,3 +1,7 @@
+/**
+ * The ways to go from one scene to the next: the list of transitions, how long
+ * each part takes, and what a blend carries along.
+ */
 import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
 import { hasLakeCliff } from './lake-cliff'
