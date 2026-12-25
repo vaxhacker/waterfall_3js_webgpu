@@ -3,11 +3,7 @@
 b { color: var(--command-accent, currentcolor); }
 .entry { margin-top: 8px; }
 .input { white-space: pre-wrap; }
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 2ch;
-  width: 100%;
+.line, .pick {
   padding: 0;
   border: 0;
   background: none;
@@ -16,14 +12,24 @@ b { color: var(--command-accent, currentcolor); }
   text-align: left;
   white-space: pre-wrap;
 }
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2ch;
+  width: 100%;
+}
+.picks { display: flex; flex-wrap: wrap; gap: 0 1ch; }
 .line > span { min-width: 0; }
 /* Names and what they are line up in two columns. */
 .line > span:first-child:not(:only-child) { min-width: min(24ch, 100%); }
-button.line { cursor: pointer; }
-button.line:hover { background: var(--command-hover, #0003); }
-button.line:focus-visible { background: color-mix(in srgb, var(--command-accent, currentcolor) 26%, transparent); }
+button { cursor: pointer; }
+button:hover { background: var(--command-hover, #0003); }
+button:focus-visible { background: color-mix(in srgb, var(--command-accent, currentcolor) 26%, transparent); }
+/* As faint as they were at the prompt. */
+.closers { color: color-mix(in srgb, var(--command-soft, currentcolor) 65%, transparent); }
 @media (forced-colors: active) {
-  button.line:focus-visible { outline: 2px solid Highlight; }
+  button:focus-visible { outline: 2px solid Highlight; }
+  .closers { color: GrayText; }
 }
 .note { color: var(--command-soft, currentcolor); }
 .wrong { color: var(--command-wrong, currentcolor); }

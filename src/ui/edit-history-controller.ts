@@ -34,6 +34,8 @@ export interface Arrival {
   readonly edited?: boolean
   /** What recipes had set in it by then, and nobody by hand. */
   readonly given?: Partial<Settings> | undefined
+  /** Only a step within the scene that is open, so nothing else is opened. */
+  readonly sameVisit?: boolean
 }
 export interface HistoryShell extends ReactiveControllerHost {
   readonly edited: EditedScene
@@ -98,6 +100,8 @@ export class EditHistoryController implements ReactiveController {
   private told: Settings | undefined
   /** The step a morph is on its way to, with its settings. */
   private toward: { id: number; settings: Settings } | undefined
+  /** The visit that the last such morph went to. */
+  private morphVisit: Line['visit'] | undefined
   /** Such a morph was stopped, so the screen shows no step at all. */
   private adrift = false
   private last = { serial: -1, at: 0 }
@@ -279,6 +283,10 @@ export class EditHistoryController implements ReactiveController {
     const { edited } = this.shell
     return owner === edited.owner && line.visit.index === edited.index
   }
+  /** Whether Undo takes back the last edit, and not the tour that it was made in. */
+  get undoesEdit() {
+    return !!this.place && this.stays(this.place) && this.tourEdit === this.history?.line.at
+  }
   /** Whether the next edit belongs to the last step. A slow change goes on in
    * its own step. During a drag it is a part of that. */
   private continues(line: Line, at = Date.now()) {
@@ -442,6 +450,7 @@ export class EditHistoryController implements ReactiveController {
     if (!target) return
     this.shell.morphInto(target)
     this.toward = { id, settings: target.settings }
+    this.morphVisit = visitOf(this.history, id)
   }
   /** The morph is over and its step is on screen. */
   arrived() {
@@ -479,7 +488,7 @@ export class EditHistoryController implements ReactiveController {
       this.adrift = true
     } else if (heading === undefined) {
       // What the tour moved since an edit of this scene goes back with it.
-      this.paused = undoing && this.stays(this.place) && this.tourEdit === history.line.at
+      this.paused = undoing && this.undoesEdit
       shell.halt()
       this.paused = false
       this.moved = this.tourEdit = undefined
@@ -497,10 +506,11 @@ export class EditHistoryController implements ReactiveController {
   private target(history: EditHistory, id: number) {
     const { line } = history
     const { settings: now, heldVolume } = this.shell.edited
-    const settings = history.state(id, now)
-    if (visitOf(history, id) === line.visit) settings.audioLevel = history.volume(line.at, id, audible(now, heldVolume).audioLevel)
+    const settings = history.state(id, now), visit = visitOf(history, id)
+    if (visit === line.visit) settings.audioLevel = history.volume(line.at, id, audible(now, heldVolume).audioLevel)
     try {
-      return this.opened(history, id, settings)
+      // A morph opens what it goes to as it starts, also if it never gets there.
+      return { ...this.opened(history, id, settings), sameVisit: visit === (this.adrift ? this.morphVisit : line.visit) }
     } catch {
       this.shell.say('This scene could not be restored')
       return
@@ -510,7 +520,7 @@ export class EditHistoryController implements ReactiveController {
   private opened(history: EditHistory, id: number, state: Settings): Required<Arrival> {
     const visit = visitOf(history, id)
     const settings = validateSettings(state), loaded = validateSettings(history.loaded(visit, state))
-    return { index: visit.index, settings, loaded, shared: history.shared(id), edited: difference(loaded, settings, 'audioLevel').size > 0, given: this.given.get(id) }
+    return { index: visit.index, settings, loaded, shared: history.shared(id), edited: difference(loaded, settings, 'audioLevel').size > 0, given: this.given.get(id), sameVisit: false }
   }
   /** False if the step cannot be shown. */
   private travel(id: number) {

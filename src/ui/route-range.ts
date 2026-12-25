@@ -1,4 +1,5 @@
 import { logarithmicDial } from '../sim/dials'
+import { fittingScale } from '../sim/modulation'
 import { numberField } from './number-field'
 import { LitElement, html, nothing } from 'lit'
 import { controls, type Parameter, type RouteRange } from '../sim/settings'
@@ -25,7 +26,7 @@ export class RouteRangeEditor extends LitElement {
     this.dispatchEvent(new CustomEvent('edit-range', { detail: range }))
   }
   private fit() {
-    return Math.min(100, 100 / (Math.abs(this.depth) || 100))
+    return fittingScale(this.depth)
   }
   private field(key: keyof RouteRange, label: string, min: number, max: number, tip: string) {
     const range = this.range!

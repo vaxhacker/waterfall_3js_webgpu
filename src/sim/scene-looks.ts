@@ -13,7 +13,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Twelve Places at Midnight': 'Graphite',
   'Last Flight Out': 'Graphite',
   'Hot Master': 'Graphite',
-  'Runout Groove': 'Champagne',
   'Black on Chrome': 'Champagne',
   'Nickel Orchard': 'Champagne',
   'Motor Oil Mirage': 'Champagne',
@@ -47,7 +46,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Drowned Forge': 'Graphite',
   'The Singing Spine': 'Graphite',
   'The Smith’s Hollow': 'Graphite',
-  'Spare Parts for the Sun': 'Graphite',
 
   // Choirs, organs and bells
   'The Drowned Choir': 'Champagne',
@@ -59,7 +57,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Jade Cathedral': 'Champagne',
 
   // The sky, from the ground and from a window
-  'Two Bodies, One Shadow': 'Crimson',
   'Escape Key Observatory': 'Crimson',
   'The Threadbare Sky': 'Crimson',
   'A Wizard’s Palace': 'Crimson',
@@ -97,7 +94,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'C Drive': 'Graphite',
   'Mode 13h': 'Graphite',
   'Acid Test No. 5': 'Crimson',
-  'Neon Mycelium': 'Crimson',
   'Cubensis Cathedral': 'Crimson',
 
   // Palms, reefs and pools in the sun
@@ -178,7 +174,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Silver Before Breakfast': 'Graphite',
   'Mycelium Engine': 'Crimson',
   'The Wrong Floor': 'Crimson',
-  'Static in the Fruit Bowl': 'Crimson',
   'Ninety-Nine Open Windows': 'Crimson',
   'Tunnel Vision': 'Graphite',
   'A Measure of Rain': 'Champagne',
