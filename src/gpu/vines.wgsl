@@ -226,6 +226,7 @@ fn vineWood(i:VineIn,sun:bool)->Vine{
   let leave=vineAxis(i.axes.xy)*d; let arrive=vineAxis(i.axes.zw)*d;
   let s2=s*s; let s3=s2*s;
   var p=i.a.xyz*(2.*s3-3.*s2+1.)+leave*(s3-2.*s2+s)+i.b.xyz*(3.*s2-2.*s3)+arrive*(s3-s2);
+  p+=rimRoot(p);
   let along=normalize(i.a.xyz*(6.*s2-6.*s)+leave*(3.*s2-4.*s+1.)+i.b.xyz*(6.*s-6.*s2)+arrive*(3.*s2-2.*s)+chord*.001);
   let up=mix(vineAxis(i.bend.xy*2.-1.),vineAxis(i.bend.zw*2.-1.),s);
   let N=normalize(up-along*dot(up,along));
@@ -270,6 +271,8 @@ fn vinePoint(i:VineIn,sun:bool)->Vine{
   // A flower's list holds petals and stalks, a leaf's list blades and stalks.
   else if((i.code&0x400000u)!=0u){v=vineBloom(i,sun);}
   else{v=vineLeaf(i,sun);}
+  // What grows on the rim stands on its stones, see rimRoot in channel.wgsl.
+  if(i.more.y!=VN_WOOD){v.p+=rimRoot(i.a.xyz);}
   v.p=warp(v.p);
   v.more.w=f32(i.code>>31u);
   return v;
