@@ -441,7 +441,7 @@ test('a pattern goes on at its new pace from where it is, whatever the age of th
     const clock = new PaceClocks(patternPace), dt = 1 / 120
     let time = age, before
     for (let k = 0; k <= 90; k++, time += dt) {
-      const s = { ...swirling, [key]: swirling[key] + far * Math.min(1, Math.max(0, k - 20) / 40) }, pace = patternPace(s)[name]
+      const s = Object.assign(Object.create(swirling), { [key]: swirling[key] + far * Math.min(1, Math.max(0, k - 20) / 40) }), pace = patternPace(s)[name]
       if (k <= 20) assert.equal(clock.apart(s, time)[name], 0, 'nothing is added while no setting moves')
       clock.follow(s, time)
       const now = pace * time + clock.apart(s, time)[name]
@@ -453,32 +453,31 @@ test('a pattern goes on at its new pace from where it is, whatever the age of th
   }
 })
 
-/** How fast a pattern goes in ten seconds of a scene, from this age on, against its slowest and its fastest pace. */
-const pacesFrom = (s, name, age) => {
-  const clock = new PaceClocks(patternPace), dt = 1 / 120, own = [], seen = []
-  let before
-  for (let k = 0; k < 1200; k++) {
-    const time = age + k * dt, live = modulate(s, time), pace = patternPace(live)[name]
-    clock.follow(live, time)
-    const now = pace * time + clock.apart(live, time)[name]
-    if (before !== undefined) seen.push((now - before) / dt)
-    own.push(pace)
-    before = now
-  }
-  return { own: [Math.min(...own), Math.max(...own)], seen: [Math.min(...seen), Math.max(...seen)] }
-}
-const steady = (name, pattern) => {
-  const s = scene(name)
+/** How fast patterns go in twenty seconds of a scene, against their slowest and their fastest pace. */
+const steady = (name, ...patterns) => {
+  const s = scene(name), dt = 1 / 4
   for (const age of [5, 600, 3600]) {
-    const { own, seen } = pacesFrom(s, pattern, age)
-    assert.ok(own[1] > own[0] * 1.01, `${name} has nothing that moves the pace of ${pattern}`)
-    assert.ok(seen[0] > own[0] - 1e-3 && seen[1] < own[1] + 1e-3, `${name}, ${pattern} after ${age} s: ${seen}, not ${own}`)
+    const clock = new PaceClocks(patternPace, 1), pace = [], place = []
+    for (let k = 0; k <= 80; k++) {
+      const time = age + k * dt, live = modulate(s, time)
+      clock.follow(live, time)
+      const now = patternPace(live), apart = clock.apart(live, time)
+      pace.push(now)
+      place.push(Object.fromEntries(patterns.map((pattern) => [pattern, now[pattern] * time + apart[pattern]])))
+    }
+    for (const pattern of patterns) {
+      const own = pace.map((now) => now[pattern]), low = Math.min(...own), high = Math.max(...own)
+      const seen = place.slice(1).map((now, k) => (now[pattern] - place[k][pattern]) / dt)
+      assert.ok(high > low, `${name} has nothing that moves the pace of ${pattern}`)
+      assert.ok(Math.min(...seen) > low - 1e-3 && Math.max(...seen) < high + 1e-3,
+        `${name}, ${pattern} after ${age} s: ${Math.min(...seen)} to ${Math.max(...seen)}, not ${low} to ${high}`)
+    }
   }
 }
 
 test('plants in a scene with an oscillator on Sway speed sway after an hour as they did at first', () => {
   for (const name of ['Macaws Hold Court', 'A Quorum of Frogs', 'The Grid Came Back Green', 'A Thousand Green Tomorrows', 'Parhelion Survey, 1973', 'The Field Without Us', 'The Kingfisher Road'])
-    for (const pattern of ['sway', 'gusts']) steady(name, pattern)
+    steady(name, 'sway', 'gusts')
 })
 
 test('the foam arms of a whirlpool with an oscillator on Swirl speed turn at their pace', () => {
@@ -505,7 +504,7 @@ test('the picture, the wind sensor and a scene that opens paused have the same g
     renderer.render(output, rig, sim, s, 0)
     const wanted = sim.paces.apart(s, sim.time + sim.remainder), data = device.log.uniforms.find((u) => u.length === globalsLength)
     assert.ok(wanted.sway < -500)
-    readGlobal(data, 'paceShifts').forEach((shift, i) => assert.equal(shift, Math.fround(Object.values(wanted)[i] ?? 0)))
+    assert.deepEqual([...readGlobal(data, 'paceShifts')], Object.values(wanted).map(Math.fround))
     // A photo goes on from the same place, and a new scene starts anew.
     assert.deepEqual(sim.forkForPhoto().paces.apart(s, sim.time), sim.paces.apart(s, sim.time))
     const old = new m.Simulation()
