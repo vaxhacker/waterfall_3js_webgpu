@@ -149,7 +149,19 @@ fn dyeStain(track:vec2f,pool:bool,span:f32,tap:vec2f,strain:f32)->vec4f {
   return sample;
 }
 
-// Project the very last row of the jet onto the pool, inside the
+// A folded cord can cross the water several times in a single release.
+// Integrate its incoming colour over the last part of the fall.
+// Keep concentration and phase together so the veins do not pulse as
+// a short piece crosses the end of the atlas.
+fn dyeArrival(x:f32)->vec4f {
+  if(g.sugar.w<=0.){return dyeSample(vec2f(x,.987),false);}
+  let near=dyeSample(vec2f(x,.989),false);
+  let mid=dyeSample(vec2f(x,.962),false);
+  let far=dyeSample(vec2f(x,.931),false);
+  return mix(near,.36*near+.42*mid+.22*far,g.sugar.w);
+}
+
+// Project the arriving jet onto the pool, inside the
 // twists. The contact strip feeds the two tight rolls immediately, even
 // between deposition steps. Only the part actually dyed above can feed it.
 fn dyeImpact(at:vec2f,span:f32,pigment:vec4f,strength:f32)->vec4f {
@@ -180,7 +192,7 @@ fn dyeImpact(at:vec2f,span:f32,pigment:vec4f,strength:f32)->vec4f {
            (1.-smoothstep(.42,.56+span/width,abs(x)));
   var blend=pigment;
   if(film>0.){
-    let jet=dyeSample(vec2f(.5+clamp(x,-.48,.48),.987),false);
+    let jet=dyeArrival(.5+clamp(x,-.48,.48));
     let wet=strength*film*smoothstep(.0,.21,dot(jet.rgb,vec3f(1.)));
     blend=mix(blend,jet,wet);
   }
@@ -197,8 +209,8 @@ fn dyeImpact(at:vec2f,span:f32,pigment:vec4f,strength:f32)->vec4f {
     if(fan>0.){
       // A swinging filament can be fed by the inner side of the
       // outlet. Carry that pigment across the turn of the small jet.
-      let edge=dyeSample(vec2f(.5+side.z+.16*clamp(local,-.5,.5),.987),false);
-      let inner=dyeSample(vec2f(.5+.84*side.z,.987),false);
+      let edge=dyeArrival(.5+side.z+.16*clamp(local,-.5,.5));
+      let inner=dyeArrival(.5+.84*side.z);
       let jet=mix(edge,inner,.65*(1.-smoothstep(.0,.55,dot(edge.rgb,vec3f(1.)))));
       let wet=strength*fan*smoothstep(.0,.21,dot(jet.rgb,vec3f(1.)));
       blend=mix(blend,jet,wet);
@@ -246,21 +258,41 @@ fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec
     }
   }
   var sample=dyeStain(point,pool,fine,tap,strained);
-  if(pool&&style.y*style.z>0.){
-    sample=dyeImpact(point,span,sample,style.y*sqrt(style.z));
+  var contact=0.;
+  let feed=style.y*sqrt(style.z);
+  if(pool&&feed>0.){
+    // Limit the very fine print only where it moves through the contact
+    // line. Measure before the twists so the filter stays put as they turn.
+    let line=textureLoad(dyeMap,vec2i(241,i32(textureDimensions(dyeMap).y)-20),0);
+    let axis=line.zw-line.xy;
+    let width=max(.001,length(axis));
+    let delta=track-.5*(line.xy+line.zw);
+    let along=dot(delta,axis/width);
+    let edge=max(0.,abs(along)-.5*max(width,g.dyeScale.y));
+    let depth=dot(delta,vec2f(-axis.y,axis.x)/width);
+    contact=feed*g.sugar.w*(1.-smoothstep(.33,1.15,length(vec2f(edge,depth-.09))));
+    sample=dyeImpact(point,span,sample,feed);
   }
   if(!pool&&style.y>0.&&track.y>.9*g.dyeB.w){
     // The cord can swing sideways over the pool. Pick up the actual
     // landed color at its wet end, without staining a dry gap in the feed.
     let landed=dyeStain(world,true,span,vec2f(0.),0.);
     let join=smoothstep(.90,1.,track.y/g.dyeB.w)*style.y;
+    contact=join*sqrt(style.z)*g.sugar.w;
+    if(contact>0.){
+      sample=mix(sample,dyeArrival(.5+track.x),.86*contact);
+    }
     let both=min(dot(sample.rgb,vec3f(1.)),dot(landed.rgb,vec3f(1.)));
-    sample=mix(sample,landed,.83*join*smoothstep(.0,.28,both));
+    sample=mix(sample,landed,(.83-.48*contact)*join*smoothstep(.0,.28,both));
   }
-  let crisp=style.x*(1.-.48*strained);
+  let crisp=style.x*(1.-.48*strained)*(1.-.66*contact);
   let mass = dot(sample.rgb,vec3f(1.));
   let cover = (1.-exp(-2.48*mass))*mix(1.,smoothstep(.1,.5,mass),crisp);
-  var body = mix(base,vec3f(.89,.808,.67),paper);
+  // A subpixel glint from the moving syrup can otherwise blow out a
+  // whole curl. Compress only the brightest reflections at the join.
+  let excess=max(base-.72,vec3f(0.));
+  let surface=base-contact*excess*(excess/(excess+.26));
+  var body = mix(surface,vec3f(.89,.808,.67),paper);
   if(cover>.0001&&g.dye.x>0.){
     var ratio = sample.rgb/mass;
     if(crisp>0.){
@@ -271,7 +303,7 @@ fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec
     let concentrate = ratio*ratio/dot(ratio,ratio);
     var ink = colors*mix(ratio,concentrate,.62*g.dye.y);
     let detail = 1.-smoothstep(.006,.056,fine);
-    let veins = detail*g.dye.y*(1.-.68*strained)*(1.-.54*style.y*(1.-paper));
+    let veins = detail*g.dye.y*(1.-.9*contact)*(1.-.68*strained)*(1.-.54*style.y*(1.-paper));
     if(veins>0.){
       let turns = 2.15*log2(1.+2.41*mass)+.83*ratio.y+1.39*ratio.z+.79*sample.w/mass;
       let phase = 2.*PI*turns;
@@ -286,9 +318,9 @@ fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec
     // Pigment sits below the moving surface. Keep glints and the pale
     // aerated crest above the stain, fading both out on matte paper.
     let air=sat(froth);
-    let light=.27+1.03*sqrt(clamp(gradeLuma(base),0.,2.));
-    let glint=.65*max(base-.54,vec3f(0.));
-    let water=mix(ink*light+glint,base,.13+.55*air+.12*strained);
+    let light=.27+1.03*sqrt(clamp(gradeLuma(surface),0.,2.));
+    let glint=.65*max(surface-.54,vec3f(0.));
+    let water=mix(ink*light+glint,surface,.13+.55*air+.12*strained);
     let lit=mix(water,ink,paper);
     body = mix(body,lit,cover*g.dye.x);
   }
