@@ -27,14 +27,14 @@ export interface Mood {
 
 /** In the order of the dial, from the lightest to the darkest. */
 export const moods: readonly Mood[] = [
-  { name: 'Bright', description: 'Open and shining, with a raised fourth.', notes: [0, 2, 4, 6, 7, 9, 11], key: 2, light: 1.4, pace: 1.25, rest: 1 },
-  { name: 'Warm', description: 'Major, with a soft seventh.', notes: [0, 2, 4, 5, 7, 9, 10], key: 0, light: 0.9, pace: 1, rest: 1.5 },
-  { name: 'Calm', description: 'Five notes that never rub against each other.', notes: [0, 2, 4, 7, 9], key: 0, light: 0.8, pace: 0.6, rest: 4 },
-  { name: 'Dreamy', description: 'Floats between major and minor.', notes: [0, 2, 5, 7, 9], key: 1, light: 1.1, pace: 0.75, rest: 3 },
-  { name: 'Sacred', description: 'An old church mode, minor with a hopeful sixth.', notes: [0, 2, 3, 5, 7, 9, 10], key: -1, light: 0.85, pace: 0.7, rest: 3 },
-  { name: 'Sad', description: 'Plain minor, lower and softer.', notes: [0, 2, 3, 5, 7, 8, 10], key: -2, light: 0.7, pace: 0.75, rest: 2.5 },
-  { name: 'Dark', description: 'Low, with a half step right above the root.', notes: [0, 1, 3, 5, 7, 8, 10], key: -4, light: 0.55, pace: 0.85, rest: 2 },
-  { name: 'Tense', description: 'Minor with a sharp seventh that wants to resolve.', notes: [0, 2, 3, 5, 7, 8, 11], key: -1, light: 1.2, pace: 1.4, rest: 0.5 },
+  { name: 'Bright', description: 'Sunlight on the spray.', notes: [0, 2, 4, 6, 7, 9, 11], key: 2, light: 1.4, pace: 1.25, rest: 1 },
+  { name: 'Warm', description: 'Late afternoon, nothing to do.', notes: [0, 2, 4, 5, 7, 9, 10], key: 0, light: 0.9, pace: 1, rest: 1.5 },
+  { name: 'Calm', description: 'Few notes, long breaths.', notes: [0, 2, 4, 7, 9], key: 0, light: 0.8, pace: 0.6, rest: 4 },
+  { name: 'Dreamy', description: 'Neither happy nor sad, just floating.', notes: [0, 2, 5, 7, 9], key: 1, light: 1.1, pace: 0.75, rest: 3 },
+  { name: 'Sacred', description: 'An old chapel with the doors open.', notes: [0, 2, 3, 5, 7, 9, 10], key: -1, light: 0.85, pace: 0.7, rest: 3 },
+  { name: 'Sad', description: 'Rain on the window, lower and softer.', notes: [0, 2, 3, 5, 7, 8, 10], key: -2, light: 0.7, pace: 0.75, rest: 2.5 },
+  { name: 'Dark', description: 'Deep water, little light.', notes: [0, 1, 3, 5, 7, 8, 10], key: -4, light: 0.55, pace: 0.85, rest: 2 },
+  { name: 'Tense', description: 'Something is about to happen.', notes: [0, 2, 3, 5, 7, 8, 11], key: -1, light: 1.2, pace: 1.4, rest: 0.5 },
 ]
 
 export const mood = defineDials({

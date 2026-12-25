@@ -1,4 +1,4 @@
-import { moodPitch } from './mood-design'
+import { moodOf, moodPitch } from './mood-design'
 import { type Brin, type BrinPart, brinScales } from './brin-design'
 import { draw } from './note'
 
@@ -14,7 +14,7 @@ export const phrases = {
 
 export function sameBrinScore(a: BrinScore, b: BrinScore) {
   return a.audioRoot === b.audioRoot &&
-    Math.round(a.audioMood) === Math.round(b.audioMood) &&
+    moodOf(a) === moodOf(b) &&
     Math.round(a.audioBrinScale) === Math.round(b.audioBrinScale) &&
     Math.round(a.audioBrinSeed) === Math.round(b.audioBrinSeed)
 }

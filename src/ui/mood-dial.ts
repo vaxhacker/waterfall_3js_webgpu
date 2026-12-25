@@ -6,7 +6,7 @@ import { html, LitElement } from 'lit'
 import styles from './styles/mood-dial.css'
 
 /** Inside this part of the radius a hand turns the knob. Outside it, it points at a name. */
-const knob = 0.6
+const knob = 0.67
 
 export class MoodDial extends LitElement {
   static override styles = styles
@@ -65,8 +65,8 @@ export class MoodDial extends LitElement {
       ${stops.map((name, i) => {
         const a = i * this.gap * Math.PI / 180
         return html`<span class="name" ?data-on=${i === value} aria-hidden="true"
-          style=${`left:${50 - 43.5 * Math.sin(a)}%;top:${50 + 43.5 * Math.cos(a)}%`}>${name}</span>
-          <i class="lamp" ?data-on=${i === value} style=${`left:${50 - 34 * Math.sin(a)}%;top:${50 + 34 * Math.cos(a)}%`}></i>`
+          style=${`left:${50 - 45 * Math.sin(a)}%;top:${50 + 45 * Math.cos(a)}%`}>${name}</span>
+          <i class="lamp" ?data-on=${i === value} style=${`left:${50 - 37 * Math.sin(a)}%;top:${50 + 37 * Math.cos(a)}%`}></i>`
       })}
       <div class="skirt"><div class="cap"><b></b></div></div>
       <input type="range" min="0" max=${stops.length - 1} step="1" .value=${String(value)}

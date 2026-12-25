@@ -14,7 +14,7 @@
   font-size: clamp(12px, 4.4cqw, 21px);
   line-height: 1;
   white-space: nowrap;
-  opacity: 0.72;
+  opacity: 0.88;
   transition: opacity 0.2s, scale 0.2s;
 }
 .name[data-on] { opacity: 1; scale: 1.16; font-weight: 700; }
@@ -32,7 +32,7 @@
 /* The knob */
 .skirt {
   position: absolute;
-  inset: 20.5%;
+  inset: 16.5%;
   border-radius: 50%;
   rotate: calc(var(--turn) + 180deg);
   transition: rotate 0.22s cubic-bezier(0.3, 1.5, 0.6, 1);
