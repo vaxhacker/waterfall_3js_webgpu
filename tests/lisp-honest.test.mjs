@@ -108,6 +108,22 @@ test('a setting makes no variable, and the answer says what to type', () => {
   assert.deepEqual([long.text, long.fill], ['flow is a setting. Type (flow …).', undefined])
 })
 
+test('a function that would make a variable of a setting is refused when it is made, not only when it runs', () => {
+  for (const [line, instead] of [
+    ['(defun f () (setq flow 18) (rain 5))', '(flow 18)'], ['(defun f (n) (when n (setf wind (+ n 1))))', '(wind (+ n 1))'], ['(setq go (lambda () (setq flow 2)))', '(flow 2)'],
+  ]) assert.equal(last(line), `${instead.slice(1).split(' ')[0]} is a setting. Type ${instead}.`, line)
+  // So a reload can't change what one does.
+  for (const line of [
+    '(defun f (&optional flow) (setq flow 2) flow)', '(defun f () (let ((flow 1)) (setq flow 2) flow))', '(defun f () (dolist (flow (list 1)) (setq flow 2)) 2)',
+    "(defun f () '(setq flow 2) 2)", '(defvar flow 1) (defun f () (setq flow 2) flow)',
+  ]) {
+    const lisp = new m.SceneLisp()
+    assert.equal(last(`${line} (f)`, still, lisp), '2', line)
+    assert.equal(last('(f)', still, restored(...lisp.sources.values())), '2', line)
+  }
+  assert.deepEqual(run('(defun f () (setf (flow) 2)) (f)').patch, { flow: 2 })
+})
+
 test('a parameter, a (let) and what people saved keep such a name', () => {
   for (const [line, want] of [
     ['(defun f (flow) (setq flow (+ flow 1)) flow) (f 2)', '3'], ['(let ((flow 2)) (setf flow 5) flow)', '5'], ['(defvar flow 3) (setq flow 4) flow', '4'],
@@ -162,6 +178,10 @@ test('a switch still counts as 1 or 0 in what people saved', () => {
   assert.deepEqual([last('(muted)', on, lisp), last('(muted)', off, lisp)], ['t', 'nil'])
   assert.deepEqual([run('(flip)', on, lisp).patch, run('(flip)', off, lisp).patch], [{ audioTapeAMute: 0 }, { audioTapeAMute: 1 }])
   assert.deepEqual([last('(many)', on, lisp), last('(many)', off, lisp)], ['3', '2'])
+  // Before, such a slider read as a number, and (eq) could ask for it.
+  const eq = restored('(defun quiet () (if (eq (audio-tape-a-mute) 1) "yes" "no"))', '(defun loud () (equal 0 (audio-tape-a-mute)))')
+  assert.deepEqual([last('(quiet)', on, eq), last('(quiet)', off, eq), last('(loud)', on, eq), last('(loud)', off, eq)], ['"yes"', '"no"', 'nil', 't'])
+  assert.deepEqual([last('(eq (rain) nil)', { ...still, rain: 0 }), last('(eq 0 nil)'), last('(eq (audio-tape-a-mute) nil)', off)], ['nil', 'nil', 't'])
   assert.equal(last('(* 20 (fire))', { ...still, fire: true }), '20')
   assert.match(last("(+ 1 '(2))"), /works on numbers/)
 })

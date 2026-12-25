@@ -100,7 +100,9 @@ const numbered = (values: readonly (string | true | null)[]) => (key: Parameter,
   return {
     read: (bench) => meant(bench.read(key)),
     write: (bench, value) => {
-      const said = isNothing(value) ? null : isName(value) ? value.text : value
+      // A switch also takes 1 and 0, as everywhere.
+      const plain = texts.length ? value : value === 1 ? true : value === 0 ? null : value
+      const said = isNothing(plain) ? null : isName(plain) ? plain.text : plain
       const index = values.findIndex((each) => each === said || (typeof said === 'string' && typeof each === 'string' && each.toLowerCase() === said.toLowerCase()))
       if (index < 0) throw refused(`${name} takes ${takes}.`)
       bench.write(key, index, 0, { name, words: (now) => show(meant(now)) })

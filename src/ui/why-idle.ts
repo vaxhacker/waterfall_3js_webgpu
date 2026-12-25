@@ -31,7 +31,9 @@ const ice = Object.keys(iceCone.defaults) as (keyof typeof iceCone.defaults)[]
 const falls = designerKeys.filter((key): key is DesignerDial => key !== 'waterfallShape')
 
 /** These say enough only beside the dial. */
-const farFromDial: Readonly<Record<string, string>> = { 'Depth 0%': 'Pulse 0%', Even: 'Even edges' }
+const farFromDial: Readonly<Record<string, string>> = {
+  'Depth 0%': 'Pulse 0%', Even: 'Even edges', 'Free fall': 'The water falls free of the rock', '1 step': 'There is only one step', '1 ribbon': 'There is only one ribbon',
+}
 
 /** What each window says beside a control that rests. The words stay there. */
 const reasons: readonly Reason[] = [

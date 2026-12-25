@@ -100,7 +100,8 @@ test('switches of the mixer take t and nil, and read back so', () => {
     assert.deepEqual([run(`(channel 'drone :${word} t)`, dark).patch, run(`(channel 'drone :${word} nil)`, lit).patch], [{ [key]: on }, { [key]: off }])
     assert.deepEqual([says(`(channel 'drone :${word})`, dark), says(`(channel 'drone :${word})`, lit)], ['nil', 't'])
     assert.deepEqual([says(`(channel 'drone :${word} t)`, dark), says(`(channel 'drone :${word} nil)`, lit)], [`drone :${word} t`, `drone :${word} nil`])
-    refuses(`(channel 'drone :${word} 1)`, new RegExp(`^drone :${word} takes t or nil\\. Nothing changed\\.$`))
+    assert.deepEqual([run(`(channel 'drone :${word} 1)`, dark).patch, run(`(channel 'drone :${word} 0)`, lit).patch], [{ [key]: on }, { [key]: off }])
+    refuses(`(channel 'drone :${word} 2)`, new RegExp(`^drone :${word} takes t or nil\\. Nothing changed\\.$`))
     // The long name says it as the app does, and still takes 1.
     const long = run(`(${m.lispName(key)} 1)`)
     assert.deepEqual([long.patch, long.lines[0].text], [{ [key]: 1 }, `${m.lispName(key)} on`])

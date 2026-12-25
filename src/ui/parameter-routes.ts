@@ -255,7 +255,7 @@ export class ParameterRoutes extends LitElement {
 
   private inputLink(label: string) {
     const app = sensorRoute(this.sources?.chainLanes?.[this.param] ?? 0, this.chain?.mode === 'Water') ? 'Sens0R' : 'Input'
-    return html`<button class="input-link" type="button" aria-label=${'Open ' + app + ' for ' + label}
+    return html`<button part="source" class="input-link" type="button" aria-label=${'Open ' + app + ' for ' + label}
       aria-description="Edit this connection in ${app} without changing the route."
       @click=${() => {
         this.editing = 0

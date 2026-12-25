@@ -202,7 +202,7 @@ function atom(word: string): Value {
   return name === 'nil' ? null : name === 't' ? true : new Name(name)
 }
 
-/** A switch reads as t or nil. In a sum or a comparison it is 1 or 0. */
+/** A switch reads as t or nil. In a sum, or with = and <, it is 1 or 0. */
 const number = (name: string, value: Value | undefined) => {
   if (typeof value === 'number') return value
   if (value === true || value === null) return Number(value)
@@ -598,7 +598,32 @@ export class Lisp {
         if (optional) defaults.push(otherwise)
       }
     }
+    if (!this.trusts(scope)) this.refuseTaken(names, body, scope)
     return { params: names, defaults, body, scope, ...(this.restoring && { saved: true }) }
+  }
+  /** A function that would make a variable of a setting is refused when it is
+   * made. Later it could come from a save, where that is allowed. */
+  private refuseTaken(params: readonly string[], body: readonly Value[], scope: Scope | undefined) {
+    const own = new Set(params), given: [string, Value][] = []
+    const bind = (item: Value) => {
+      const name = isList(item) ? item[0] ?? null : item
+      if (isName(name)) own.add(name.text)
+    }
+    const look = (form: Value) => {
+      if (!isList(form)) return
+      const [head = null, first = null, second = null] = form, word = isName(head) ? head.text : ''
+      if (word === 'quote') return
+      if (word === 'dolist' || word === 'dotimes') bind(first)
+      const names = word === 'defun' ? second : word === 'let' || word === 'let*' || word === 'lambda' ? first : null
+      if (names && isList(names)) for (const item of names) bind(item)
+      if (word === 'setq' || word === 'setf') for (let i = 1; i < form.length; i += 2) {
+        const name = form[i] ?? null
+        if (isName(name)) given.push([name.text, form[i + 1] ?? null])
+      }
+      for (const item of form) look(item)
+    }
+    for (const form of body) look(form)
+    for (const [name, value] of given) if (!own.has(name) && this.isTaken(name) && !this.find(name, scope)) throw new TakenName(name, value, true)
   }
   private find(name: string, scope: Scope | undefined): Scope | undefined {
     for (let at = scope; at; at = at.above) if (at.values.has(name)) return at
@@ -611,8 +636,8 @@ export class Lisp {
     return value
   }
   /** What people saved goes on as it was made. */
-  private trusts(scope: Scope) {
-    for (let at: Scope | undefined = scope; at; at = at.above) if (at.saved) return true
+  private trusts(scope: Scope | undefined) {
+    for (let at = scope; at; at = at.above) if (at.saved) return true
     return this.restoring
   }
   private value(start: Value, home: Scope): Value {
@@ -642,7 +667,15 @@ export class Lisp {
     const own = this.made(text, scope)
     if (own) return this.apply(own, args(), `(${text})`)
     if (!this.has(text)) throw this.missing(text, new UnknownName(text))
-    return this.call(text, args())
+    return this.call(text, text === 'eq' || text === 'equal' ? this.compared(rest, args()) : args())
+  }
+  /** What (eq) gets. A switch that is compared with a number counts as 1 or 0,
+   * because it once was one: (eq (audio-mix-drone-mute) 1). */
+  private compared(asked: readonly Value[], values: readonly Value[]) {
+    return values.map((value, i) => {
+      const form = asked[i] ?? null, reads = isList(form) && form.length === 1 && isName(form[0] ?? null) && this.isTaken((form[0] as Name).text)
+      return reads && (value === true || value === null) && typeof values[1 - i] === 'number' ? Number(value) : value
+    })
   }
   /** The function people made by that name: in a variable, or with (defun). */
   private made(name: string, scope: Scope): Lambda | undefined {
@@ -833,9 +866,10 @@ export class UnknownName extends Error {
 /** (setq flow 18), where flow is no variable but something to change. */
 export class TakenName extends Error {
   readonly instead: string
-  constructor(name: string, value: Value) {
+  /** `isForm` when the value is still to be worked out, such as (+ n 1). */
+  constructor(name: string, value: Value, isForm = false) {
     let text = '…'
-    try { text = (isList(value) && value.length ? "'" : '') + show(value) } catch { /* It is too long to write out. */ }
+    try { text = (isList(value) && value.length && !isForm ? "'" : '') + show(value) } catch { /* It is too long to write out. */ }
     const instead = `(${name} ${text.length > 40 ? '…' : text})`
     super(`${name} is a setting. Type ${instead}.`)
     this.instead = instead
