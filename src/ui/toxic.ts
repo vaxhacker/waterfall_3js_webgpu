@@ -30,13 +30,15 @@ const percent = (share: number) => `${(100 * share).toFixed(2)}%`
 export class ToxicStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, readTime: { attribute: false },
+    live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false }, readTime: { attribute: false },
     sees: { state: true }, light: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Stands for the scene on screen. Another one is another object. */
   declare scene?: object | undefined
+  /** That scene as it was loaded. */
+  declare origin?: Settings | undefined
   /** Seconds the scene has run. Its waste pulses with this clock. */
   declare readTime?: (() => number) | undefined
   declare private sees: OutfallView
@@ -76,7 +78,7 @@ export class ToxicStudio extends InstrumentPanel {
   }
   private apply(name: string) {
     const look = toxicLooks[name] ?? {}
-    this.last.apply(name, look, this.settings)
+    this.last.apply(name, look, this.settings, this.origin)
     this.tune({ ...look })
   }
   /** One of the two feeds. Its line lights up while the scene has that kind of waste. */

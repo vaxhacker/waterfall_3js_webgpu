@@ -116,6 +116,17 @@ export async function checkToxic(page) {
     await host.evaluate((el) => { el.owner = {} })
     await asked()
     assert.match(await picker.textContent(), /^\s*Choose a look\s*$/, 'another scene')
+    const loaded = await host.evaluate((el) => (el.origin = el.base).scum)
+    for (const name of ['Dead channel', 'Storm drain']) {
+      await picker.click()
+      await panel.getByRole('option', { name, exact: true }).click()
+      await asked()
+    }
+    assert.match(await picker.textContent(), /^\s*Storm drain\s*$/)
+    await host.evaluate((el) => { el.settings = el.base = el.origin })
+    await wait()
+    assert.match(await picker.textContent(), /^\s*Choose a look\s*$/, 'two looks, then Reset all')
+    assert.equal(await now('scum'), loaded)
 
     // Without the liquid the values stay as they were.
     const set = await host.evaluate((el) => el.base.scum)
