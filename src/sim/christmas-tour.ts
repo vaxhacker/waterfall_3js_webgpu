@@ -277,7 +277,7 @@ const move = (change: Partial<ShotMove>): ShotMove => ({
 const shots: Readonly<Record<string, ShotMove>> = {
   'The Lights Stay On Tonight': move({ push: 8, yaw: -3 }),
   // From the train back to the whole tree and its star.
-  'The Train Is on Time': move({ push: -38, yaw: -5, tilt: -6 }),
+  'The Train Is on Time': move({ push: -54, yaw: -5, tilt: -6 }),
   'Candles for the Ice': move({ push: 9, yaw: -4 }),
   'Nobody Lives Out Here': move({ push: -8, yaw: 4 }),
 }

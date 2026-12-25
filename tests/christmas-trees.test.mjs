@@ -19,6 +19,8 @@ const { outputFiles } = await build({
       export { carriesTrain } from './src/gpu/christmas/gifts'
       export { landscapes } from './src/gpu/cache'
       export { CameraRig } from './src/sim/camera'
+      export { macros } from './src/sim/macros'
+      export { laterDefaults } from './src/sim/later-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -59,9 +61,21 @@ test('the train of its scene runs, and the whole foot of its tree is in the pict
 
 test('an edited copy of the train scene from before it was done over opens as it was sent', () => {
   const index = r.presets.findIndex(({ name }) => name === 'The Train Is on Time'), now = r.preset(index), refuse = () => Error('refused')
-  const old = r.restorePatch(index, { bloom: 41 }, refuse)
-  assert.deepEqual([old.region, old.terrainSeed, old.sky, old.xmasTheme, old.frameRadius, old.bloom], ['Mud flats', 150, 'Sunlight', 'Jewels', 4.8, 41])
-  assert.deepEqual(r.readTrees(old.xmasTrees).filter(Boolean).map(({ x, z }) => [x, z]), [[6.6, 6.2]])
+  const sent = {
+    ...now, bloom: 41, region: 'Mud flats', terrainSeed: 150, sky: 'Sunlight', elevation: 20, exposure: -.9,
+    xmasTrees: '1qUpsYA', xmasKind: 'Norway spruce', xmasTheme: 'Jewels', xmasBulb: 1.9, xmasGlow: 1.7,
+    frameRadius: 4.8, frameYaw: 27, framePitch: 12, frameX: 6.35, frameY: 2.4, frameZ: 6,
+  }
+  // Every copy says how its trees are dressed, and else only what was edited.
+  const patch = { bloom: 41, ...Object.fromEntries(Object.entries(sent).filter(([key, value]) => key.startsWith('xmas') && value !== r.laterDefaults[key])) }
+  const old = r.restorePatch(index, patch, refuse)
+  assert.deepEqual(old, sent)
+  const faders = (s) => r.macros(s).map(({ label }) => label)
+  assert.equal(faders(old)[0], 'Change the timetable')
+  assert.deepEqual(faders(old), faders(now))
+  // The same goes for the garden that was moved closer before.
+  const garden = r.presets.findIndex(({ name }) => name === 'Hemp Garden')
+  assert.deepEqual(faders(r.restorePatch(garden, { bloom: 41 }, refuse)), faders(r.preset(garden)))
   const today = { ...now, bloom: 41 }
   assert.deepEqual(r.restorePatch(index, r.presetPatch(index, today), refuse), today)
 })
