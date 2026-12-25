@@ -1190,7 +1190,9 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   var livingGlow=vec3f(0.);
   var wetHeight=select(0.,.0019*(skin.r+.34*skin.b*sat(g.hemp.z)),bloom);
   if((kind==0||kind==4||kind==6)&&(!atStation||finish<4||finish==5)){
-    let garden=colonize(p,n,view,wet,footprint,kind!=0,g.lichens.x,color,rough);
+    // Where mossBank leaves out the coat of a new kind, the stain stays.
+    let bare=kind==6&&(terrace||g.style.w==12.);
+    let garden=colonize(p,n,view,wet,footprint,kind!=0,select(g.lichens.x,g.support.z,bare),color,rough);
     color=garden.base;
     n=garden.normal;
     rough=garden.rough;

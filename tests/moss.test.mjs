@@ -227,6 +227,8 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   const built = 30
   for (const packed of [plain, crusted]) assert.equal(packed[built], .6)
   assert.match(scene, /colonize\([^;]*,true,g\.support\.z,surface\.base/)
+  // So do the power station and small carvings, which mossBank leaves out too.
+  assert.match(scene, /let bare=kind==6&&\(terrace\|\|g\.style\.w==12\.\);\s*let garden=colonize\([^;]*,select\(g\.lichens\.x,g\.support\.z,bare\),color/)
   assert.equal(crusted[cover], plain[cover])
   const waiting = growthUniforms({ ...s, mossKind: 'Cushion', lichenKind: 'Map' }, 0, { moss: false, lichen: false })
   assert.deepEqual(waiting, plain, 'the flat growth stays until the new kinds are ready')
