@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 567** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 578** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -843,3 +843,17 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 565 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) · 1 tour — Pending
 - [ ] 566 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) · 1 tour — Pending
 - [ ] 567 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) · 1 tour — Pending
+
+### The Wrong Side of the Railing
+
+- [ ] 568 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) · 1 tour — Pending
+- [ ] 569 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) · 1 tour — Pending
+- [ ] 570 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) · 1 tour — Pending
+- [ ] 571 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) · 1 tour — Pending
+- [ ] 572 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) · 1 tour — Pending
+- [ ] 573 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) · 2 tours — Pending
+- [ ] 574 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) · 1 tour — Pending
+- [ ] 575 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) · 1 tour — Pending
+- [ ] 576 · [Soft Landing](https://thewaterfall.co/#p=iharum) · 1 tour — Pending
+- [ ] 577 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) · 1 tour — Pending
+- [ ] 578 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) · 1 tour — Pending

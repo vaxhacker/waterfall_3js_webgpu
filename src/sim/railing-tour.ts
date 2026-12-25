@@ -1,6 +1,7 @@
 import type { BoulderShape } from './boulder-shapes'
 import { writeRocks, type RockMaterial } from './placed-rocks'
 import type { ReelCue } from './reels'
+import { percussion } from './rhythm'
 import type { Settings } from './settings'
 import { cascade, dissolve, shoot } from './shoot'
 import type { ShotMove } from './shot'
@@ -126,12 +127,12 @@ export const scenes = [
       audioTempo: 84,
       tempo: 84,
       audioEuclid: 62,
-      audioRing1Voice: 9,
+      audioRing1Voice: percussion.indexOf('Water tap'),
       audioRing1Steps: 16,
       audioRing1Pulses: 3,
       audioRing1Pitch: -5,
       audioRing1Level: 84,
-      audioRing2Voice: 9,
+      audioRing2Voice: percussion.indexOf('Water tap'),
       audioRing2Steps: 12,
       audioRing2Pulses: 2,
       audioRing2Pitch: 7,

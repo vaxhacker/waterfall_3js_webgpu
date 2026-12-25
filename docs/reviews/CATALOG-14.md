@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-564 scenes across 83 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+578 scenes across 85 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -13,7 +13,7 @@
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 42 | 42 |
-| [08 · Showpieces and suspension](#group-08) | 39 | 39 |
+| [08 · Showpieces and suspension](#group-08) | 50 | 50 |
 | [09 · Nocturnes and story worlds](#group-09) | 56 | 56 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
@@ -559,6 +559,20 @@
 - [x] 482 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) — Black basalt · Water stopped in mid-air. Checked from rendered stills and a measured mix, not by ear.
 - [x] 483 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
 - [x] 484 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
+
+### The Wrong Side of the Railing
+
+- [x] 568 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) — Basalt needles · Straight down into the pool. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 569 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) — Close up · Threads of water in a low sun. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 570 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) — Close up · A sheet of water tears in turquoise and pink light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 571 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) — Close up · Folds of water in orange and blue light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 572 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) — Redwall canyon · A torn sheet of water from below. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 573 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) — Basalt needles · One black stone in the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 574 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) — Basalt needles · Eight copper boulders under the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 575 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) — Cedar ravine · Jade boulders in white water. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 576 · [Soft Landing](https://thewaterfall.co/#p=iharum) — Close up · Liquid metal touches down. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 577 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) — Basalt needles · Lava comes over the edge. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 578 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) — Basalt needles · Ropes of water under northern lights. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
 
 <a id="group-09"></a>
 

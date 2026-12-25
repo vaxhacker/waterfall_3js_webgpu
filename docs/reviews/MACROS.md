@@ -663,7 +663,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>551–567</strong> · Chapel Falls to Nobody Lives Out Here</summary>
+<summary><strong>551–578</strong> · Chapel Falls to Nothing Is Holding It Up</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -684,6 +684,17 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 565 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) | Change the timetable + Turn up the tree | **1 Change the timetable** · ↑ Bell spread, ↑ Swing | **Express service** · Send the train around faster and pile up the presents. Turn the lights up until the water has them too. |
 | 566 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) | Turn up the tree + Blue ice | **1 Turn up the tree** · ↑ Detune, ↓ Drift period | **Every candle at once** · Turn the lights up until the water has them too. Cut bright veins into the ice. |
 | 567 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) | Blue hour + Turn up the tree | **1 Blue hour** · ↑ Detune, ↓ Drift period | **Brighter than the sky** · Turn the lights up until the water has them too. Lift the blue light in the shadows. |
+| 568 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) | Stretch the second + Open the gaps | **1 Stretch the second** · ↑ Grain attack, ↓ Sample position, ↑ Reverse grains | **One step too far** · Let the waves grow until the gaps show. Slow the water until every edge can be read. |
+| 569 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) | Walk the sun + Open the gaps | **2 Open the gaps** · ↓ Tidal swell, ↑ Wave period | **Eighteen karat** · Let the sun climb across the back wall. Pick out wet glints on the rock. |
+| 570 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) | Open the gaps + Repaint the water | **1 Open the gaps** · ↑ Glitch fills, ↑ Ghost notes, ↑ Drum decay | **One more hole** · Let the waves grow until the gaps show. Turn the warm lamp down and the cold one up. |
+| 571 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) | More hot, less cold + Open the gaps | **1 More hot, less cold** · ↑ Pan motion, ↑ Humanize, ↑ Percussion decay | **Nobody told the plumber** · Turn the cold lamp down and the warm one up. Send both lamps on around the color wheel. |
+| 572 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) | Open the gaps + Stretch the second | **1 Open the gaps** · ↑ Tidal swell, ↓ Wave period | **Too late to move** · Let the waves grow until the gaps show. Fill the water with air until it closes. |
+| 573 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) | Say it louder + Stretch the second | **1 Say it louder** · ↓ Low roar, ↑ Fine spray | **Ask again** · Burst the whole fall on the stone. Widen and brighten the spray bow. |
+| 574 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) | Break on the boulder + Leave it out in the rain | **1 Break on the boulder** · ↑ Steel pan mallet, ↑ Steel pan ring | **Make it two** · Throw the water wide where it hits the boulder. Lift the sun back off the water. |
+| 575 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) | Wet stone + Break on the boulder | **2 Break on the boulder** · ↓ Low roar, ↑ Fine spray | **Left one again** · Throw the water wide where it hits the boulder. Pick out wet glints on the rock. |
+| 576 · [Soft Landing](https://thewaterfall.co/#p=iharum) | Land harder + Silver links | **1 Land harder** · ↑ Bell spread, ↑ Swing | **Both feet down** · Spread wide collars and send rings across the pool. Send bright new colors through the reflections. |
+| 577 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) | Turn up the fire + Open seams | **1 Turn up the fire** · ↑ Fire activity, ↑ Crackle stereo width | **You looked again** · Stand tall flames on every seam. Open the lip and swell the falling sheet. |
+| 578 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) | Northern lights + Hang in the air | **1 Northern lights** · ↑ WF-2080 brightness, ↑ WF-2080 sweep | **Still falling** · Raise the lip and leave the waves in the air. Open the sky above the ridge. |
 
 </details>
 
@@ -693,9 +704,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 567 scenes have 6,137 macro slots linking to 1,191 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,536 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,665 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,510,866 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,536 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 578 scenes have 6,243 macro slots linking to 1,194 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,624 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,117 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,527,546 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,624 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
