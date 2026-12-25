@@ -23,7 +23,6 @@
 
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
-- Send a greeting card: under Share, pick a tour and type a message. The link opens with your words over the falls and nothing else on the screen.
 - TINSEL puts up to seven Christmas trees on the banks. Choose the tree, its lights, baubles, garland and topper, and lay presents and a toy train under it.
 - OLD GROWTH grows giant redwoods and sequoias around the falls. Drag the top of the tree to set the height, or choose one of eight looks with fog, low sun or snow.
 - HUSH brings deer to the water. Pick a herd, a buck or a doe with a fawn, and set where they stand, how they look and how watchful they are.
