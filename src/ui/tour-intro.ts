@@ -25,10 +25,8 @@ interface Option {
  */
 export class TourIntro extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { tour: { attribute: false }, label: {}, open: { type: Boolean, reflect: true } }
+  static override properties = { tour: { attribute: false }, open: { type: Boolean, reflect: true } }
   declare tour: Tour
-  /** The name of the text field. */
-  declare label: string
   /** Its look is unfolded. */
   declare open: boolean
   /** The look of the last title here. A text that was cleared comes back in it. */
@@ -36,7 +34,6 @@ export class TourIntro extends LitElement {
 
   constructor() {
     super()
-    this.label = 'Intro text'
     this.open = false
   }
   /** Show now, or the text while there is none to show. */
@@ -79,7 +76,7 @@ export class TourIntro extends LitElement {
   protected override render() {
     // As viewers will see it, while the field keeps what is typed.
     const intro = readIntro(this.tour.intro)
-    return html`<label class="text" data-tip="Shows once when the tour starts. Leave it empty for none.">${this.label}
+    return html`<label class="text" data-tip="Shows once when the tour starts. Leave it empty for none.">Intro text
         <input type="text" maxlength=${maxIntro} placeholder="None" autocomplete="off" .value=${this.tour.intro?.text ?? ''}
           @input=${(e: Event) => this.change({ text: (e.currentTarget as HTMLInputElement).value })}
           @blur=${() => emit(this, 'intro-typed', null)}></label>

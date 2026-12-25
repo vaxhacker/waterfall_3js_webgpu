@@ -143,8 +143,8 @@ export class MossMonitor {
     delete this.held
     this.look = ''
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
     this.deferred = false

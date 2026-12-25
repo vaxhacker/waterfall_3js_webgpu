@@ -24,7 +24,7 @@ function readAddress(word: string): Incoming | undefined {
   if (gist) return { kind: 'gist', gist }
   // Which site a link was made on does not matter. Everything it holds is
   // after the #, and that is all this reads.
-  const hash = /#(?:gist|scene|p|t|tour|card)=.+$/.exec(word)?.[0]
+  const hash = /#(?:gist|scene|p|t|tour)=.+$/.exec(word)?.[0]
   if (!hash) return
   if (!hash.startsWith('#gist=')) return { kind: 'link', hash }
   const named = readGistHash(hash)
@@ -46,7 +46,7 @@ export function recognise(text: string): Incoming {
 
 async function readLink(hash: string): Promise<SharedDocument> {
   try {
-    if (!/^#(?:t|tour|card)=/.test(hash)) return readDocument(await readShare(hash))
+    if (!/^#(?:t|tour)=/.test(hash)) return readDocument(await readShare(hash))
     const { tour, title, by } = await readTourLink(hash)
     return { ...readCredit(title, by), tours: [plainNames(tour)], favorites: [], unreadable: 0 }
   } catch {

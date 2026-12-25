@@ -356,6 +356,8 @@ export const bank12 = {
     framePitch: 6.9,
     frameRadius: 17.85,
     mist: 31,
+    // Far enough that the left stream lands behind the boulder.
+    reach: 1.2,
     sideJets: 0.47,
     bloom: 16,
     skyPower: 0.51,
