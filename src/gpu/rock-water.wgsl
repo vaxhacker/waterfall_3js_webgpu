@@ -314,7 +314,9 @@ fn thrown(k:f32,round:f32)->vec4f {
   if(!mist&&p.y<poolStage()-.05){return none;}
   let quad=vec2f(f32(corner==1u||corner==2u||corner==4u),f32(corner==2u||corner==4u||corner==5u))*2.-1.;
   let center=clip(warp(p));
-  if(center.w<.05){return none;}
+  // Like the other drops, these fade before they reach the lens. One that
+  // passes close by would draw a bar across the picture.
+  if(center.w<.34){return none;}
   let aspect=g.screen.x/g.screen.y;
   let scale=length((g.vp*vec4f(0.,1.,0.,0.)).xy*vec2f(aspect,1.))/center.w;
   // Drawn out along the flight by a sixtieth of a second and a little more.
@@ -325,7 +327,7 @@ fn thrown(k:f32,round:f32)->vec4f {
   let shown=min(1.,trail/max(1e-6,.02*weightPace()*length(now)*scale));
   along=select(vec2f(0.,1.),along/max(1e-6,trail),trail>1e-6&&!mist);
   var half_=vec2f(0.);
-  var alpha=fed*min(1.,rockAmount())*sqrt(power)*g.fx.z;
+  var alpha=fed*min(1.,rockAmount())*sqrt(power)*g.fx.z*smoothstep(.33,1.36,center.w);
   if(mist){
     half_=vec2f((.14+.6*sqrt(t))*(.55+.6*r.w)*size);
     alpha*=.2*smoothstep(0.,.1,t)*(1.-t)*(1.-t);

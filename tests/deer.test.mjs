@@ -525,3 +525,22 @@ test('the pool knows the legs of whoever wades, and nothing of the others', asyn
   assert.ok(Math.hypot(fx - hx, fz - hz) > .5, 'fore and hind legs share one ring')
   assert.ok(rest.every((v) => v === 0), 'only one of them wades')
 })
+
+test('no deer stands inside the rock of a slope, and the trees are where they were', () => {
+  for (const name of ['Sable Falls', 'Mosquito Falls', 'Chapel Falls']) {
+    const { s, output, rig, sim, renderer } = setup(m.preset(m.presets.findIndex((p) => p.name === name)))
+    renderer.render(output, rig, sim, s, 0)
+    const { land, ground } = renderer
+    assert.deepEqual(r.treeTrunks(s, ground), r.treeTrunks(s, land), name)
+    /** How many of those who are asked to stand beside the falls have rock up to the belly, on one ground or the other. */
+    const buried = (on) => {
+      const herds = []
+      for (let x = -3.6; x <= 2.4; x += .6) for (let z = -2.6; z <= 3; z += .7) herds.push(...r.herdOf({ ...s, deer: r.writeDeer([{ role: 'female', stance: 'Standing', x, z, heading: 90 }]) }, on))
+      assert.ok(herds.length > 20, `${name}: ${herds.length} found a place`)
+      return herds.filter((deer) => ground.at(deer.x, deer.z) - deer.y > .4).length
+    }
+    if (name !== 'Chapel Falls') assert.ok(buried(land) > 10, name)
+    assert.equal(buried(ground), 0, name)
+    renderer.destroy()
+  }
+})

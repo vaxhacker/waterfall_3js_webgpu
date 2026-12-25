@@ -10,4 +10,14 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
+  // Until 1.11.0 these lighthouses stood in the cliff. Whoever moved one along a
+  // single axis still finds it there.
+  'Escape Key Observatory': { signalTower: 0.88, towerX: -5.21, towerZ: -4.33 },
+  'The Last Ferryman': { signalTower: 0.78, towerX: -5.21, towerZ: -4.33 },
+  'A Place for the Mist': { signalTower: 0.96, towerX: -5.21, towerZ: -4.33 },
+  'Tide at Daybreak': { signalTower: 0.98, towerX: -5.21, towerZ: -4.33 },
+  'The Pier Keeps Time': {
+    signalTower: 1, towerX: -6.2, towerZ: -1,
+    keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
+  },
 }

@@ -110,7 +110,7 @@ export async function checkAviary(page) {
   try {
     assert.equal(await count(), 0)
     assert.match(await status(), /off or paused/)
-    assert.equal(await preset.inputValue(), 'Reed beds')
+    assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     const controls = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider, parameter-routes')].map(field =>
       [field.param, field.label, field.shadowRoot.querySelectorAll('[data-bit]').length, !!field.querySelector('.pin')]))
     assert.equal(new Set(controls.map(([key]) => key)).size, 14)

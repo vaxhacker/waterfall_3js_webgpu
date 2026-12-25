@@ -6,7 +6,7 @@ Solo **APOLLO** in Mixer to isolate the radio. Field recorder and [SCRIPTURE](SC
 
 ## Apollo 8 · Christmas Eve 1968
 
-Choose the **Apollo 8 · Genesis** preset to hear the crew’s message from lunar orbit on December 24, 1968. William Anders introduces the reading. He, Jim Lovell and Frank Borman take turns reading Genesis 1:1–10, then Borman signs off. The preset leaves Level alone, switches off added Static, Fade and Nudge, and keeps the noise on the original recording. **Flight** repeats the entire 1 minute 55.6 second excerpt after 30 seconds of quiet.
+Choose the **Apollo 8 · Genesis** preset to hear the crew’s message from lunar orbit on December 24, 1968. William Anders introduces the reading. He, Jim Lovell and Frank Borman take turns reading Genesis 1:1–10, then Borman signs off. The preset leaves a Level you set alone, switches off added Static, Fade and Nudge, and keeps the noise on the original recording. **Flight** repeats the entire 1 minute 55.6 second excerpt after 30 seconds of quiet.
 
 Use **Start call**, the waveform or the six points around the Moon to begin at a particular passage. **Scan** plays these six cuts in order with the selected Gap between them. Times below are seconds into [NASA’s Christmas Eve recording](https://www.nasa.gov/specials/apollo50th/audio.html). The speaker credits follow [NASA Goddard’s transcript](https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo8_xmas.html).
 

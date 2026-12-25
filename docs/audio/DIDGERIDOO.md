@@ -1,6 +1,6 @@
 # Didgeridoo
 
-With audio playing, raise **Level**. The drone follows the shared root, folded into the octave from 50 Hz up to 100 Hz before **Tune** shifts it by up to seven semitones. A 110 Hz root gives A1 at 55 Hz. A root swept across 100 or 200 Hz changes octaves with a short glide. Opening or closing the window leaves the instrument alone. Applying a timbre preserves Level, mixer settings and automation.
+With audio playing, raise **Level**. The drone follows the shared root, folded into the octave from 50 Hz up to 100 Hz before **Tune** shifts it by up to seven semitones. A 110 Hz root gives A1 at 55 Hz. A root swept across 100 or 200 Hz changes octaves with a short glide. Opening or closing the window leaves the instrument alone. Applying a timbre preserves a Level you set, mixer settings and automation. While the instrument is silent, a timbre also [sets its level](MIXES.md#new-sounds-find-their-level).
 
 ## Playing the mouth
 

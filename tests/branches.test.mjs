@@ -7,7 +7,7 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'gpu/branch-field', 'gpu/branch-mesh', 'gpu/branch-draw', 'gpu/station', 'sim/branches', 'sim/branch-music', 'sim/terrain',
+      'gpu/branch-field', 'gpu/branch-mesh', 'gpu/branch-draw', 'gpu/vine-forms', 'gpu/vine-parts', 'gpu/station', 'sim/branches', 'sim/branch-music', 'sim/terrain',
       'sim/sidechain', 'sim/scene-signals', 'sim/scene-search', 'sim/sequencer', 'ui/growth',
     ].map((key) => `export * from './src/${key}'`).join('\n'),
     resolveDir: process.cwd(),
@@ -26,11 +26,16 @@ function panel(x0, x1, z, material = 0, finish = 1) {
 const face = new Float32Array(panel(-3, 3, 0))
 const grow = (v, s = base, preview = false) => b.branchField(v, s, preview)
 const colonies = grow(face)
-const sites = b.branchMesh(colonies, false, () => {})
+const plant = (list, small) => {
+  const parts = new b.VineParts()
+  return { sites: b.branchMesh(list, small, parts), vines: parts.finish([]) }
+}
+const { sites, vines } = plant(colonies, false)
 function attached() {
   const sim = new m.Simulation()
   sim.terrain = new b.Terrain(face, 6)
   sim.terrain.branches = sites
+  sim.terrain.vines = vines
   return sim
 }
 
@@ -138,9 +143,8 @@ test('Lamp garden follows the actual battered spillway wall without rooting on g
     if (vertices[face + 7] === 2 && n.z > 0.9 && n.y > 0.03) sloping++
   }
   assert.ok(sloping > 20 && holdings > 10)
-  const plans = b.branchMesh(plants, false, () => {})
   const sim = attached()
-  sim.terrain.branches = plans
+  sim.terrain.branches = plant(plants, false).sites
   const frame = new Float32Array(b.branchLimit * 2)
   assert.equal(b.branchFrame(s, sim, frame), 0)
   sim.time = s.growSeconds
@@ -150,32 +154,73 @@ test('Lamp garden follows the actual battered spillway wall without rooting on g
   assert.ok(frame.every((value) => value === 0))
 })
 
-test('tapering rings, blades and flowers carry exact branch indices, reveal gates and plant probe tags', () => {
-  const tags = new Set()
-  let count = 0, curved = 0
-  const result = b.branchMesh(colonies, false, (a, b0, c, material, codes, ...joins) => {
-    const tag = Math.floor(material) + 10
-    const site = (material % 1) * b.branchLimit
-    assert.ok(Number.isInteger(site) && colonies[site])
-    for (const p of [a, b0, c, ...joins]) assert.ok(p.every(Number.isFinite))
-    for (const code of codes) {
-      assert.equal(Math.fround(code), code)
-      assert.equal(code & 2047, codes[0] & 2047)
-      if (tag === 31) assert.ok(((code >> 11) & 31) <= 25)
-      if (tag === 33 && (code & (1 << 23))) curved++
+test('the old stem of a plant stays on its support and ends at another plant or an edge', () => {
+  let long = 0
+  for (const { joints, stem, root, prop } of colonies) {
+    let last = joints[0]
+    for (const at of stem) {
+      assert.equal(at.p.z, 0)
+      assert.equal(at.prop, prop)
+      assert.ok(Math.abs(at.p.x) <= 3 && at.p.y > 0.1 && at.p.y < 5)
+      assert.ok(at.p.distanceTo(last.p) < 0.24)
+      last = at
     }
-    if (tag === 31 || tag === 32) {
-      assert.equal(joins[0], joins[1])
-      assert.equal(joins[1], joins[2])
+    if (stem.length > 2) {
+      long++
+      assert.ok(root ? last.p.y > joints[0].p.y : last.p.y < joints[0].p.y)
     }
-    tags.add(tag)
-    count += 3
-  })
-  assert.equal(result.at(-1).end, count)
-  assert.ok(curved > 0)
-  assert.deepEqual(result, sites)
-  assert.deepEqual([...tags].sort(), [30, 31, 32, 33])
-  for (const tag of tags) assert.equal(m.identify(tag, base).target, 'Plants')
+    for (const { p, lee } of joints) if (lee) {
+      assert.equal(lee.length, 4)
+      for (const corner of lee) assert.ok(Math.abs(corner.z - 0.004) < 1e-6 && corner.distanceTo(p) < 0.3)
+    }
+  }
+  assert.ok(long > 10)
+})
+
+test('every piece of a vine belongs to its plant, waits for the joint it grows on and stays inside its bounds', () => {
+  const words = new Float32Array(vines.data), codes = new Uint32Array(vines.data)
+  const n = b.pieceWords, { spans, bounds } = vines
+  assert.equal(bounds.length, 4 * colonies.length)
+  let end = 0
+  for (const key of b.vineLists) {
+    assert.equal(spans[key][0], end)
+    end = spans[key].at(-1)
+    assert.ok(spans[key].length === colonies.length + 1 && end > spans[key][0], key)
+  }
+  assert.equal(end * n, words.length)
+  for (const [id, { joints, stem, root }] of colonies.entries()) {
+    const deepest = Math.max(...joints.map((joint) => joint.depth)), [x, y, z, r] = bounds.subarray(4 * id)
+    const due = [...joints.map(({ p, depth, gate }) => ({ p, depth, gate: gate ? gate + 1 : 0 })), ...stem.map(({ p }) => ({ p, depth: 1, gate: 0 }))]
+    for (const key of b.vineLists) for (let i = spans[key][id]; i < spans[key][id + 1]; i++) {
+      const at = i * n, code = codes[at + 12]
+      assert.equal((code >> 14) & 127, id)
+      assert.ok((code & 255) / 8 <= Math.max(2, deepest))
+      if (key === 'leaf' || key === 'bloom')
+        assert.ok(due.some(({ p, depth, gate }) => gate === ((code >> 8) & 63) && (code & 255) / 8 >= depth - 0.07 &&
+          Math.hypot(words[at] - p.x, words[at + 1] - p.y, words[at + 2] - p.z) < 0.06), `${key} ${i} opens before its joint`)
+      const points = key === 'shade' ? 12 : 8
+      assert.ok(words.subarray(at, at + points).every(Number.isFinite))
+      assert.ok(Math.hypot(words[at] - x, words[at + 1] - y, words[at + 2] - z) <= r + 1e-4)
+      if (key === 'leaf') assert.equal(!!(code & (1 << 21)), root, 'leaves above roots thin out with the root share')
+      if (key === 'bloom') assert.ok(!root && code & (1 << 22))
+    }
+  }
+  const small = plant(colonies, true).vines
+  assert.equal(small.spans.fill[0], small.spans.fill.at(-1))
+  assert.ok(small.data.byteLength < 0.75 * vines.data.byteLength)
+})
+
+test('the shapes of leaves, flowers and wood are whole at every level of detail', () => {
+  const { points, faces, levels } = b.buildForms()
+  assert.ok(points.every(Number.isFinite))
+  assert.equal(faces.byteLength % 4, 0, 'the graphics card takes whole words')
+  assert.ok(faces.every((i) => i < points.length / b.formFloats) && faces.length % 3 === 0)
+  for (let i = 0; i < faces.length; i += 3) assert.equal(new Set(faces.subarray(i, i + 3)).size, 3)
+  for (const key of ['leaf', 'flower', 'wood']) {
+    const counts = levels.map((level) => level[key].count / 3)
+    assert.ok(counts.every((n, i) => !i || n >= counts[i - 1]) && counts[0] <= 10, `${key} ${counts}`)
+  }
+  for (const tag of [30, 31, 32, 33]) assert.equal(m.identify(tag, base).target, 'Plants')
 })
 
 test('branch growth is opt-in, routed through zero and stable under extreme LFO, macro and weather edits', () => {
@@ -364,7 +409,8 @@ test('branch recipes use ordinary knobs and preserve occupied routes, strips and
 
 test('small changes in a moving growth front respect the shadow budget and paused edits respond immediately', () => {
   const sim = attached()
-  const draw = new b.BranchDraw()
+  const { device } = setup(base)
+  const draw = new b.BranchDraw(device, {}, false)
   const s = { ...base, quality: 'Low', shadows: true, branchThirst: 0 }
   draw.update(s, sim, 8)
   const revision = draw.revision
@@ -378,7 +424,7 @@ test('small changes in a moving growth front respect the shadow budget and pause
   sim.paused = true
   draw.update({ ...s, branchCover: 0 }, sim, 8)
   assert.equal(draw.revision, revision + 2)
-  assert.equal(draw.hidden, sites.at(-1).end)
+  assert.ok(draw.frame.every((v) => !v))
   draw.update({ ...s, shadows: false }, sim, 8)
   assert.equal(draw.revision, revision + 2)
   sim.paused = false
@@ -389,14 +435,14 @@ test('small changes in a moving growth front respect the shadow budget and pause
   assert.equal(draw.revision, revision + 4, 'a hard bypass never leaves a detached shadow')
 })
 
-test('one planted mesh supplies shadow, mirror and primary passes and trims whole sites at low detail', () => {
+test('the sun, the pool and the camera draw the same plants, and low detail leaves out whole plants', () => {
   const { s, device, maps, output, rig, renderer, sim } = setup({
     ...base, quality: 'High', branchRoots: 0.5, branchCover: 1, vineRock: 1, vineWall: 1, shadows: true,
     reflection: 100, routes: { branchCover: 1 },
   })
   try {
     const terrain = sim.terrain
-    const plans = terrain.branches
+    const { branches: plans, vines: { spans } } = terrain
     assert.ok(plans.length > b.branchBudget({ ...s, quality: 'Low' }))
     const draw = (changes = {}) => {
       const state = { ...s, ...changes }
@@ -408,20 +454,27 @@ test('one planted mesh supplies shadow, mirror and primary passes and trims whol
       const phase = readGlobal(frames[0], 'shoots')
       assert.deepEqual(phase, readGlobal(frames[1], 'shoots'))
       assert.equal(phase.length, 2 * b.branchLimit)
-      const count = device.log.draws.filter(([vs]) => vs === 'shadowVS').reduce((sum, call) => sum + call[2], 0)
-      return { count, phase }
+      const pieces = (entry) => device.log.draws.filter(([vs]) => vs === entry).reduce((sum, call) => sum + call[3], 0)
+      return { sun: pieces('vineSun'), seen: pieces('vineVS'), phase }
     }
+    const upTo = (n, keys) => keys.reduce((sum, key) => sum + spans[key][n] - spans[key][0], 0)
     const full = draw()
     assert.ok(full.phase.every((v) => v > 0))
-    assert.equal(draw().count, 0, 'paused shadow reused')
+    assert.equal(full.sun, upTo(plans.length, ['wood', 'leaf', 'fill', 'bloom']))
+    assert.ok(full.seen > 0 && full.seen < 2 * full.sun, 'plants out of sight are left out')
+    assert.equal(draw().sun, 0, 'paused shadow reused')
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, reflection: 0 }, 0)
+    const alone = device.log.draws.filter(([vs]) => vs === 'vineVS').reduce((sum, call) => sum + call[3], 0)
+    assert.ok(alone > 0 && alone < full.seen, 'the pool draws them too')
     const low = draw({ quality: 'Low' })
     const bare = draw({ branchCover: 0 })
     const n = b.branchBudget({ ...s, quality: 'Low' })
     assert.ok(bare.phase.every((v) => !v))
+    assert.deepEqual([bare.sun, bare.seen], [0, 0])
     assert.deepEqual(low.phase.slice(0, 2 * n), full.phase.slice(0, 2 * n))
     assert.ok(low.phase.slice(2 * n).every((v) => !v))
-    assert.equal(low.count - bare.count, plans[n - 1].end)
-    assert.equal(full.count - bare.count, plans.at(-1).end)
+    assert.equal(low.sun, upTo(n, ['wood', 'leaf', 'bloom']))
     assert.deepEqual(draw().phase, full.phase)
   } finally {
     renderer.destroy()

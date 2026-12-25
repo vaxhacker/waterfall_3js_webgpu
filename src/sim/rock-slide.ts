@@ -4,7 +4,7 @@
  */
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
-import { rockLedges, rockNoise, type RockProfile, type RockStep } from './rock-profile'
+import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from './rock-profile'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
@@ -55,7 +55,10 @@ export const slideSettles = (x: number, y: number, z: number, rx: number, ry: nu
  * change nothing but the path of the spray jets, if those are on. */
 const freeFall = new Set(['reach', 'breakup', 'fallWaist', 'fallFocus', 'fallSpread', 'fallBend', 'fallArch', 'fallWave',
   'fallGather', 'fallFlutter', 'laminar', 'laminarReach', 'laminarRipple'])
-export const slideIdles = (key: string, s: SlideWorld & Pick<Settings, 'jetSpray'>) => freeFall.has(key) && slides(s) && !s.jetSpray
+/** Boiling needs water in mid-air, which no slide has. */
+const midAir = new Set(['boilAway', 'boilLevel', 'boilBank'])
+export const slideIdles = (key: string, s: SlideWorld & Pick<Settings, 'jetSpray'>) =>
+  (midAir.has(key) || freeFall.has(key) && !s.jetSpray) && slides(s)
 export const slideLeads = 'This rests here. The water runs down rock, and the rock leads it.'
 export const slideRests = 'Modulation rests here. The water runs down rock that is cut to this width, so it only moves when you set it.'
 
@@ -130,6 +133,12 @@ function unlike(p: RockProfile) {
     return { front, least: Math.min(...tilt.slice(1).map((v, i) => Math.abs(v - tilt[i]!))) }
   })
   return apart.reduce((a, b) => b.least > a.least ? b : a).front
+}
+/** Whether a place on the land lies inside this rock. */
+export function slideBuries(s: Settings) {
+  if (!slides(s)) return () => false
+  const p = slideFront(s)
+  return (x: number, y: number, z: number) => y < p.top && Math.abs(x - p.x) < p.half + p.fade && z < rockOut(p, x, y)
 }
 /** Changes whenever the rock has to be built again. */
 export const slideShape = (s: Settings) => slides(s)
