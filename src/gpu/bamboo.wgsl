@@ -39,7 +39,7 @@ fn bambooCulm(v:Geometry,p:vec3f,out:vec3f,tri:vec3f,speed:f32)->Varyings{
   let code=u32(v.kind.y);
   let foot=1.-.6*g.living.y*(1.-smoothstep(0.,.36,v.p.y-v.n.y));
   let local=vec3f(f32((code>>8u)&63u),dot(out.xz,vec2f(.78,.62)),-1.-f32((code>>14u)&15u)/15.);
-  return Varyings(clip(p),p,out,vec2f(11.,foot),local,tri,speed);
+  return Varyings(clip(p),p,out,vec2f(11.,foot),local,tri,speed,0.);
 }
 // The radius of a culm at this ring, for its soft outline. 0 without one.
 fn bambooRadius(v:Geometry,size:f32)->f32{
@@ -73,7 +73,7 @@ fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
     let rim=select(max(wide,.5),wide+1.2,soft);
     p+=side*(across*rim*pixel-flat*w);
     let shade=.62*select(mix(.2,1.,min(1.,2.*wide)),1.,soft);
-    return Varyings(clip(p),p,normalize(vec3f(out.x,1.5,out.z)),vec2f(bambooSpan(wide),shade),vec3f(.5,side*rim/wide,-1.),tri,speed);
+    return Varyings(clip(p),p,normalize(vec3f(out.x,1.5,out.z)),vec2f(bambooSpan(wide),shade),vec3f(.5,side*rim/wide,-1.),tri,speed,0.);
   }
   let seed=f32(code>>19u)/31.;
   let w=f32((code>>15u)&15u)*.002*size;
@@ -94,7 +94,7 @@ fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
       p+=side*(across*select(-1.,1.,facing>0.)*rim*pixel-flat*w)-.041*long*up;
       local=vec3f(.34,side*rim/wide,local.z);
     }
-    return Varyings(clip(p),p,normal,vec2f(bambooSpan(wide),local.z),local,tri,speed);
+    return Varyings(clip(p),p,normal,vec2f(bambooSpan(wide),local.z),local,tri,speed,0.);
   }
   // Never thinner than a pixel, or a leaf seen from its edge breaks up. Dim
   // the rim of one that is a few pixels wide, or it flickers in motion.
@@ -105,7 +105,7 @@ fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
     local.y=select(-1.,1.,corner==2u);
     p+=across*local.y*select(-1.,1.,facing>0.)*max(0.,.5*pixel-w*abs(facing));
   }
-  return Varyings(clip(p),p,normal,vec2f(11.,local.z*mix(.5,1.,cover)),local,tri,speed);
+  return Varyings(clip(p),p,normal,vec2f(11.,local.z*mix(.5,1.,cover)),local,tri,speed,0.);
 }
 // The camera sees twigs and leaves with soft edges. The bank draws only the
 // pixels they fill. The two passes in bamboo-edges.wgsl blend in the rest.

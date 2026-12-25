@@ -165,12 +165,64 @@ struct Varyings {
   @location(3) local:vec3f,
   @location(4) @interpolate(linear) tri:vec3f,
   @location(5) motion:f32,
+  @location(6) splash:f32,
 }
 
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
   return material(p.zy,layer,lod).rgb*w.x+
     material(p.xz,layer,lod).rgb*w.y+
     material(p.xy,layer,lod).rgb*w.z;
+}
+// The pressure front travels faster downwind. Use distance from the real
+// point of impact, including height, so the upper canopy stays quiet.
+// Outward XZ, distance in metres, seconds since the front reached this point.
+fn landingFront(p:vec3f,hit:vec4f)->vec4f{
+  let delta=p-vec3f(hit.x,poolStage(),hit.y);
+  let distance=length(delta);
+  let away=delta.xz/max(.24,distance);
+  let age=hit.z-distance/(6.5+.45*g.physics.y*away.x);
+  return vec4f(away,distance,age);
+}
+// A soft shove, then a smaller recoil. Return the exact derivative too,
+// for speed masks and grading. Both vanish at either end of the pulse.
+fn landingBend(p:vec3f)->vec4f{
+  var bend=vec2f(0.);
+  var velocity=vec2f(0.);
+  for(var i=0u;i<8u;i++){
+    let hit=g.surgeLandings[i];
+    if(hit.w<=0.||hit.z>2.6){break;}
+    let front=landingFront(p,hit);
+    if(front.w<=0.||front.w>=.9||front.z>=7.5){continue;}
+    let u=clamp((front.w-vec2f(0.,.4))*2.,vec2f(0.),vec2f(1.));
+    let arc=u*(1.-u);
+    let load=front.xy*hit.w*(1.-smoothstep(.5,7.5,front.z));
+    bend+=load*dot(16.*arc*arc,vec2f(1.,-.22));
+    velocity+=load*dot(64.*arc*(1.-2.*u),vec2f(1.,-.22));
+  }
+  // Saturate overlapping beats smoothly. Water held on leaves damps motion.
+  let scale=inverseSqrt(1.+dot(bend,bend));
+  let limited=bend*scale;
+  return .17*(1.-.32*sat(g.weather.z))*vec4f(limited,scale*(velocity-limited*dot(limited,velocity)));
+}
+// Wet the exposed, low faces. The film drains more slowly in damp weather.
+// Sample at rock vertices, never march the landing history per fragment.
+fn landingFilm(p:vec3f,face:vec3f)->f32{
+  if(g.surgeLandings[0].w<=0.||g.fx.x<=0.||g.fx.z<=0.||g.scene.z>=2.||g.pattern.x!=0.){return 0.;}
+  let bank=p.y-poolStage();
+  if(bank<=-.12||bank>=1.9){return 0.;}
+  var film=0.;
+  for(var i=0u;i<8u;i++){
+    let hit=g.surgeLandings[i];
+    if(hit.w<=0.){break;}
+    let front=landingFront(p,hit);
+    let age=front.w-.08*front.z;
+    if(age<=0.||front.z>=5.){continue;}
+    let exposed=sat(.36+.55*face.y-.82*dot(face.xz,front.xy));
+    let drain=1.-smoothstep(.28,2.35+sat(g.weather.z),age);
+    let reach=1.-smoothstep(.55,5.,front.z);
+    film=max(film,hit.w*exposed*reach*drain*smoothstep(0.,.23,age));
+  }
+  return g.fx.x*sat(g.fx.z)*openWater()*film*smoothstep(-.12,.04,bank)*(1.-smoothstep(.5,1.9,bank));
 }
 // Use the analytic velocity of the two gust harmonics, tip flutter
 // and travel along the stem. This keeps speed uniform at pause and
@@ -185,7 +237,12 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
   let flutter=.32*g.flex.x*sin(t*7.3+p.x*4.35+phase*2.);
   let bendScale=g.forest.w*bend*(.032+abs(g.physics.y)*.033);
   let d=axis*bendScale*(motion*gust+flutter+.48*g.physics.y);
-  let delta=vec3f(d.x,bendScale*flutter,d.y+.18*bendScale*sin(t+phase))+.025*bend*fanVelocity(p);
+  var delta=vec3f(d.x,bendScale*flutter,d.y+.18*bendScale*sin(t+phase))+.025*bend*fanVelocity(p);
+  var surge=vec4f(0.);
+  if(g.surgeLandings[0].w>0.&&g.forest.w*bend>0.){
+    surge=landingBend(p)*(g.forest.w*bend);
+    delta+=vec3f(surge.x,0.,surge.y);
+  }
   var speed=0.;
   let range=g.gradeRange[2].xy;
   if((g.gradeMaster.x>0. && g.gradeMode.z==4.) ||
@@ -195,7 +252,8 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
     let flex=1.67*cos(t*1.67-offset+phase*.21)+.31*2.71*cos(t*2.71+p.z+phase);
     let tip=.32*7.3*g.flex.x*cos(t*7.3+p.x*4.35+phase*2.);
     let v=axis*(flex*gust+motion*swell+tip);
-    speed=abs(g.breeze.x*g.cycle.x*bendScale)*length(vec3f(v.x,tip,v.y+.18*cos(t+phase)));
+    let rate=g.breeze.x*g.cycle.x*bendScale;
+    speed=length(rate*vec3f(v.x,tip,v.y+.18*cos(t+phase))+vec3f(surge.z,0.,surge.w));
   }
   return vec4f(delta,speed);
 }
@@ -354,7 +412,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   let grad=floorGradient(coord,0.);
   let normal=normalize(vec3f(-grad.x,1.,-grad.y));
   let world=warp(p);
-  return Varyings(clip(world),world,normal,vec2f(-2.,1.),p,vec3f(1.),0.);
+  return Varyings(clip(world),world,normal,vec2f(-2.,1.),p,vec3f(1.),0.,0.);
 }
 @vertex fn rockVS(v:Geometry,@builtin(vertex_index) vid:u32)->Varyings {
   var speed=0.;
@@ -375,7 +433,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
         normal=normalize(mix(v.n,slope,select(.68,.84,g.scene.x==1.)));
       }
     }
-    return Varyings(clip(p),p,normal,vec2f(id,shade),v.p,tri,speed);
+    return Varyings(clip(p),p,normal,vec2f(id,shade),v.p,tri,speed,landingFilm(p,normal));
   }
   if(hasObjects()&&v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.){p.z-=.19*stationRecess(v.p);}
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<170.){normal=machineMotion(normal,v.kind.y,true);}
@@ -459,7 +517,9 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     shade*=exp(-1.03*g.living.y*(1.-smoothstep(.0,.36,h)));
     shade*=1.+g.living.z*(hash(fract(v.kind.x)*827.)-.5)*.56;
   }
-  return Varyings(clip(p),p,normal,vec2f(id,shade),local,tri,speed);
+  var splash=0.;
+  if(id==4.){splash=landingFilm(p,normal);}
+  return Varyings(clip(p),p,normal,vec2f(id,shade),local,tri,speed,splash);
 }
 // Weathering follows world coordinates so veins stay on the stone during camera motion.
 fn patina(c:vec3f,p:vec3f,n:vec3f,plant:bool)->vec3f{
@@ -1140,7 +1200,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   var flooded=vec3f(0.);
   if(!plant){
     let face=normalize(v.normal);
-    if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
+    if(kind>=0){film=max(max(cap.x,v.splash),shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
     // Seen edge on, the stone of a cave faces more stone and not the sky.
     if(atLake()&&cliff){film*=sat(3.*dot(face,view));}
     if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
@@ -1490,6 +1550,7 @@ struct Scan {
   @location(2) uv:vec2f,
   @location(3) data:vec4f,
   @location(4) motion:f32,
+  @location(5) splash:f32,
 }
 fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
   let q=vec4f(v.p,1.);
@@ -1516,13 +1577,15 @@ fn scanVertex(v:Geometry,i:Instance)->Scan{
   let n=normalize(vec3f(dot(cross(i.y.xyz,i.z.xyz),v.n),dot(cross(i.z.xyz,i.x.xyz),v.n),dot(cross(i.x.xyz,i.y.xyz),v.n)));
   var shade=i.data;
   if(i.data.x>=7.){shade.z*=exp(-g.living.y*(1.-smoothstep(.0,.49,length(p-vec3f(i.x.w,i.y.w,i.z.w)))));}
-  return Scan(clip(p),p,n,v.kind,shade,speed);
+  var splash=0.;
+  if(i.data.x<7.){splash=landingFilm(p,n);}
+  return Scan(clip(p),p,n,v.kind,shade,speed,splash);
 }
 @vertex fn scanVS(v:Geometry,i:Instance)->Scan{return scanVertex(v,i);}
 @vertex fn scanSun(v:Geometry,i:Instance)->Scan{
   var speed=0.;
   let p=scanPoint(v,i,&speed);
-  return Scan(g.light*vec4f(p,1.),p,v.n,v.kind,i.data,0.);
+  return Scan(g.light*vec4f(p,1.),p,v.n,v.kind,i.data,0.,0.);
 }
 @fragment fn cutout(v:Scan){
   let span=2048.*max(length(dpdx(v.uv)),length(dpdy(v.uv)));
@@ -1724,7 +1787,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   var flooded=vec3f(0.);
   if(!plant){
     let face=normalize(v.n);
-    film=shoreFilm(p,face,broad,fine,footprint)*(1.-snow);
+    film=max(v.splash*(1.-millMetal),shoreFilm(p,face,broad,fine,footprint))*(1.-snow);
     if(flooding&&g.flood.w>0.){
       let memory=retainedWater(p,face,broad,fine,footprint)*(1.-snow)*(1.-millMetal);
       albedo=floodStain(albedo,memory,fine);

@@ -69,12 +69,12 @@ function reaches(box: Bounds, n: Vector3, constant: number, margin: number) {
 }
 
 // Upper bound in each axis of windBend, including flutter, the last
-// z oscillation, the local fan at peak speed and the fern multiplier.
+// z oscillation, the local fan, the bounded .17 m landing bend and fern flex.
 function plantMargin(s: Settings) {
   const speed = Math.abs(s.wind)
   const scale = s.sway * (0.032 + speed * 0.033)
   const motion = 1.31 * (1 + s.gust) + 0.32 * s.flutter + 0.48 * speed + 0.18
-  return (scale * motion + 0.025 * s.fanPower) * Math.max(1, s.fernFlex)
+  return (scale * motion + 0.025 * s.fanPower + 0.17 * s.sway) * Math.max(1, s.fernFlex)
 }
 
 // warp() leaves the first two spaces alone. Other spaces, patterns
