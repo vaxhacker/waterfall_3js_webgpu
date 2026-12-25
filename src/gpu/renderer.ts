@@ -124,7 +124,7 @@ import { ChristmasTrees } from './christmas/trees'
 import type { TreeMonitor } from './christmas/monitor'
 import { firPasses } from './christmas/passes'
 import { WaveGrid } from './solver'
-import { DyeAtlas, dyeUniforms } from './dye-atlas'
+import { DyeAtlas, dyeUniforms, warmDye } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
 import { bareBranches, BranchDraw } from './branch-draw'
 import { whirlUniforms } from '../sim/whirlpool'
@@ -778,6 +778,7 @@ export class Renderer {
     }
     if (!edit && (s.contactShade || s.localContrast || (s.bloomReach && s.bloom)))
       p.warmOwn('relief', (inTurn) => Relief.warm(this.device, inTurn))
+    if (s.dyeEnabled && s.riverEnabled) p.warmOwn('dye', (inTurn) => warmDye(this.device, inTurn))
     if (s.freeze > 0) p.warm('ice', shaped)
     if (hasIceCone(s)) {
       for (const key of ['icicles', 'iceGround', 'iceShell'] as const) p.warm(key, shaped)
