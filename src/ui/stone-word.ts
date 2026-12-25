@@ -1,5 +1,6 @@
 import { plainVS } from './boulder-shaders'
-import { chippedStone, glProgram, noiseTexture, screenQuad } from './stone-gl'
+import { GlBuild } from './gl-build'
+import { chippedStone, chipProgram, glProgram, type GlProgram, noiseTexture, readUniforms, screenQuad } from './stone-gl'
 import { letterField, margin, tall, width, type StoneField } from './stone-letters'
 import { wordFS } from './stone-word-shader'
 
@@ -9,20 +10,39 @@ export const wordRatio = .24
 export const wordFeet = .872
 
 let field: StoneField | undefined
+/** The word that the driver is still building the programs for. */
+let begun: { key: string; large: HTMLCanvasElement; gl: WebGL2RenderingContext; word: GlProgram; chips: GlProgram; build: GlBuild } | undefined
 let painted: { key: string; picture: HTMLCanvasElement } | undefined
 
-/** BOULDER in fitted stones, `w` pixels wide. It is painted once at twice the
- * size and brought down for clean edges, then kept until the size changes. */
-export function stoneWord(w: number, dpr: number) {
-  const key = `${w}x${dpr}`
-  if (painted?.key === key) return painted.picture
-  field ??= letterField(4)
-  const wide = Math.round(w * dpr), high = Math.round(w * wordRatio * dpr)
+const release = (gl: WebGL2RenderingContext) => gl.getExtension('WEBGL_lose_context')?.loseContext()
+function begin(key: string, wide: number, high: number) {
   const large = Object.assign(document.createElement('canvas'), { width: 2 * wide, height: 2 * high })
   const gl = large.getContext('webgl2', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false })
   if (!gl) throw Error('This drawing needs WebGL2.')
+  const word = glProgram(gl, plainVS, wordFS), chips = chipProgram(gl)
+  return { key, large, gl, word, chips, build: new GlBuild(gl, [word.program, chips.program]) }
+}
+
+/** BOULDER in fitted stones, `w` pixels wide. It is painted once at twice the
+ * size and brought down for clean edges, then kept until the size changes.
+ * Undefined while the driver is still building what paints it: ask again. */
+export function stoneWord(w: number, dpr: number) {
+  const key = `${w}x${dpr}`
+  if (painted?.key === key) return painted.picture
+  const wide = Math.round(w * dpr), high = Math.round(w * wordRatio * dpr)
+  if (begun && (begun.key !== key || begun.gl.isContextLost())) {
+    release(begun.gl)
+    begun = undefined
+  }
+  begun ??= begin(key, wide, high)
+  const { large, gl, word: { program, at }, chips, build } = begun
+  if (!build.ready) return
+  begun = undefined
+  readUniforms(gl, { program, at })
+  readUniforms(gl, chips)
+  field ??= letterField(4)
   const quad = screenQuad(gl)
-  chippedStone(gl, gl.TEXTURE1, quad)
+  chippedStone(gl, chips, gl.TEXTURE1, quad)
   noiseTexture(gl, gl.TEXTURE2)
   gl.getExtension('OES_texture_float_linear')
   gl.activeTexture(gl.TEXTURE0)
@@ -30,7 +50,6 @@ export function stoneWord(w: number, dpr: number) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, field.w, field.h, 0, gl.RG, gl.FLOAT, field.data)
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
-  const { program, at } = glProgram(gl, plainVS, wordFS)
   gl.useProgram(program)
   gl.uniform1i(at.S!, 0)
   gl.uniform1i(at.R!, 1)
@@ -53,7 +72,7 @@ export function stoneWord(w: number, dpr: number) {
     g.imageSmoothingQuality = 'high'
     g.drawImage(large, 0, 0, wide, high)
   }
-  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  release(gl)
   painted = { key, picture }
   return picture
 }

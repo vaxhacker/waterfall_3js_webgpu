@@ -3,7 +3,8 @@ import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
 import { rockMesh } from '../sim/rock-shapes'
 import { dropFS, dropVS, plainVS, rockFS, rockVS, skyFS, stillFS } from './boulder-shaders'
 import { eye, type View } from './boulder-view'
-import { chippedStone, glProgram, noiseTexture, screenQuad, type GlProgram } from './stone-gl'
+import { GlBuild } from './gl-build'
+import { chippedStone, chipProgram, glProgram, noiseTexture, readUniforms, screenQuad, type GlProgram } from './stone-gl'
 
 type Vec3 = [number, number, number]
 type Vec4 = readonly [number, number, number, number]
@@ -124,10 +125,14 @@ export class BoulderPainter {
   private readonly quad: WebGLVertexArrayObject
   private readonly empty: WebGLVertexArrayObject
   private readonly meshes: Record<BoulderShape, { vao: WebGLVertexArrayObject; count: number }>
+  private readonly chips: GlProgram
+  private readonly build: GlBuild
+  private built = false
   private word: WebGLTexture | undefined
   private wordAt: Vec4 = [0, 0, 0, 0]
   private kept: { picture: WebGLTexture; frame: WebGLFramebuffer; size: string; key: string } | undefined
 
+  /** Only asks for the programs. `ready` says when it can draw. */
   constructor(private readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' })
     if (!gl) throw Error('This drawing needs WebGL2.')
@@ -136,13 +141,26 @@ export class BoulderPainter {
     this.still = glProgram(gl, plainVS, stillFS)
     this.rock = glProgram(gl, rockVS, rockFS)
     this.drop = glProgram(gl, dropVS, dropFS)
+    this.chips = chipProgram(gl)
+    this.build = new GlBuild(gl, this.programs.map(({ program }) => program))
     this.quad = screenQuad(gl)
     this.empty = gl.createVertexArray()
     this.meshes = Object.fromEntries(boulderShapes.map(s => [s, this.mesh(s)])) as typeof this.meshes
     noiseTexture(gl, gl.TEXTURE0)
-    chippedStone(gl, gl.TEXTURE1, this.quad, 6)
+    gl.bindVertexArray(null)
+  }
+  private get programs() { return [this.sky, this.still, this.rock, this.drop, this.chips] }
+  /** Whether the driver has built everything. Until then nothing can be drawn. */
+  get ready() {
+    if (this.built) return true
+    if (!this.build.ready) return false
+    const { gl } = this
+    for (const program of this.programs) readUniforms(gl, program)
+    chippedStone(gl, this.chips, gl.TEXTURE1, this.quad, 6)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindVertexArray(null)
+    this.built = true
+    return true
   }
   /** Both cuts of a shape share one grid, so a boulder can grow from one into the other. */
   private mesh(shape: BoulderShape) {

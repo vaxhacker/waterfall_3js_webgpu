@@ -47,7 +47,11 @@ export class BoulderFalls extends LitElement {
 
   private bench: BoulderBench | undefined
   private painter: BoulderPainter | undefined
+  /** The size and place of the word when it was painted, and where it stands now. */
   private worded = ''
+  private wording = ''
+  /** Nothing is drawn yet. */
+  private fresh = true
   /** The pointer that is followed. */
   private pointer: number | undefined
   /** Texts this element has sent that have not come back yet. */
@@ -163,21 +167,34 @@ export class BoulderFalls extends LitElement {
   private paint() {
     const canvas = this.renderRoot.querySelector('canvas'), { bench, layout } = this
     if (!canvas || !bench || this.gone) return
-    const fresh = !this.painter
     if (!this.painter) {
       this.painter = new BoulderPainter(canvas)
       this.loser = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null
-      this.worded = ''
-      emit(this, 'stones-drawn', new Map(rockMaterialNames.map(name => [name, this.painter!.chip(name, 44)])))
+      this.worded = this.wording = ''
+      this.fresh = true
     }
-    const { painter } = this
+    const { painter, fresh } = this
+    if (!painter.ready) {
+      // Look again in the next frame, also while nothing moves.
+      this.awake = Math.max(this.awake, .6)
+      return
+    }
+    if (fresh) emit(this, 'stones-drawn', new Map(rockMaterialNames.map(name => [name, painter.chip(name, 44)])))
+    this.fresh = false
     painter.resize(layout.w, layout.h, bench.view)
     painter.ledge = bench.ledge
     const { word: w, falls: { across, brink } } = layout, high = w * wordRatio, worded = `${w} ${across} ${brink} ${painter.view.dpr}`
+    if (this.worded && worded !== this.wording) {
+      painter.setWord(undefined, [across - w / 2, brink + 4 - high * wordFeet, w, high])
+      this.wording = worded
+    }
     // One frame later, so that opening the window is not one long wait.
     if (!fresh && worded !== this.worded) {
-      painter.setWord(stoneWord(w, painter.view.dpr), [across - w / 2, brink + 4 - high * wordFeet, w, high])
-      this.worded = worded
+      const picture = stoneWord(w, painter.view.dpr)
+      if (picture) {
+        painter.setWord(picture, [across - w / 2, brink + 4 - high * wordFeet, w, high])
+        this.worded = worded
+      } else this.awake = Math.max(this.awake, .6)
     }
     painter.draw(bench.now, { ...bench.picture(this.closed), cliffs: this.cliffs })
     canvas.style.transform = bench.shake ? `translateY(${bench.shake.toFixed(2)}px)` : ''

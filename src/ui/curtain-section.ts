@@ -3,7 +3,7 @@ import { designSurface, type DesignTransit } from '../sim/designer-flow'
 import { controls, type Settings } from '../sim/settings'
 import { cobaltFace, gripAt, gripPull, limit, type CobaltFace, type Grip } from './cobalt-face'
 import { CobaltInk, movingWater, sprayStretch } from './cobalt-ink'
-import { cobaltWater, wetSteps, type WaterLevels, type WaterPass } from './cobalt-water'
+import { cobaltWater, waterComes, wetSteps, type WaterLevels, type WaterPass } from './cobalt-water'
 import { emit } from './events'
 import { hasJapanese } from './japanese-type'
 import { displayValue } from './parameter-help'
@@ -138,9 +138,9 @@ export class CurtainSection extends LitElement {
   }
   private readonly work = () => {
     this.frame = 0
-    if (!this.meter.shown || !this.job) return
+    if (!this.meter.shown) return
     const end = performance.now() + 6
-    while (performance.now() < end) {
+    while (this.job && performance.now() < end) {
       if (!this.job.next().done) continue
       this.job = undefined
       break
@@ -166,7 +166,6 @@ export class CurtainSection extends LitElement {
       this.job ??= this.build(face)
       this.job.next()
     }
-    if (this.job && !this.frame) this.frame = requestAnimationFrame(this.work)
     const s = this.live ?? settings
     const time = this.readTime?.() ?? 0
     const surface = designSurface(s, time, this.readTransit?.())
@@ -174,6 +173,7 @@ export class CurtainSection extends LitElement {
     const speeds = Array.from({ length: wetSteps }, (_, i) => surface.station(i / (wetSteps - 1)).speed)
     const wet = speeds.map((speed) => near(limit((speed - .05) / .3), .125))
     this.compose(art, face, s, wet)
+    if ((this.job || waterComes()) && !this.frame) this.frame = requestAnimationFrame(this.work)
 
     const g = mist.getContext('2d')
     if (!g) return

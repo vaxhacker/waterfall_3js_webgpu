@@ -12,6 +12,12 @@ const { outputFiles } = await build({
       export { HallView } from './src/ui/hall-view'
       export { defaults } from './src/sim/settings'
       export { fonts, warmFonts } from './src/ui/warm-fonts'
+      export { GlBuild } from './src/ui/gl-build'
+      export { BoulderPainter } from './src/ui/boulder-painter'
+      export { cobaltWater, waterComes } from './src/ui/cobalt-water'
+      export { foamPrint } from './src/ui/foam-slice'
+      export { stoneWord } from './src/ui/stone-word'
+      export { readyRenderer } from './src/ui/world-gl'
     `,
   },
   platform: 'node',
@@ -30,7 +36,7 @@ function driver({ builds = 3, parallel = true, fails = false } = {}) {
     if (!done()) seen.waited++
   }
   const calls = {
-    getExtension: (name) => (parallel && name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR } : null),
+    getExtension: (name) => name === 'KHR_parallel_shader_compile' ? (parallel ? { COMPLETION_STATUS_KHR } : null) : name === 'EXT_color_buffer_float' ? {} : null,
     getProgramParameter(_, name) {
       if (name !== COMPLETION_STATUS_KHR) {
         wait()
@@ -40,8 +46,11 @@ function driver({ builds = 3, parallel = true, fails = false } = {}) {
       return done()
     },
     linkProgram: () => void seen.links++,
+    getShaderParameter: wait,
+    getActiveUniform: wait,
     getUniformLocation: wait,
     useProgram: wait,
+    isContextLost: () => false,
     drawArrays: () => void seen.draws++,
     drawArraysInstanced: () => void seen.draws++,
     getAttachedShaders: () => [1],
@@ -74,6 +83,75 @@ test('Liminal Spaces works without the extension, and says why a shader failed',
   const view = new m.HallView(broken.gl)
   assert.throws(() => view.ready || view.ready, /no such tile/)
 })
+
+/** Gives every new canvas a driver of its own, and returns them in order. */
+async function withCanvases(options, run) {
+  const drivers = []
+  class Canvas {
+    width = 1
+    height = 1
+    addEventListener() {}
+    getContext(kind) {
+      if (kind !== 'webgl2') return new Proxy({}, { get: (_, name) => (_x, _y, w, h) => name === 'getImageData' ? { data: new Uint8ClampedArray(4 * w * h) } : {} })
+      if (!this.driver) drivers.push(this.driver = driver(options))
+      return this.driver.gl
+    }
+  }
+  const { warn } = console
+  Object.assign(globalThis, { OffscreenCanvas: Canvas, document: { createElement: () => new Canvas() } })
+  console.warn = () => {}
+  try {
+    return await run(drivers, Canvas)
+  } finally {
+    console.warn = warn
+    delete globalThis.OffscreenCanvas
+    delete globalThis.document
+  }
+}
+
+test('A build is ready when the driver says so, asks nothing else before, and gives its words on a failure', () => {
+  const { gl, seen } = driver(), build = new m.GlBuild(gl, [1, 2])
+  let looks = 0
+  while (!build.ready && looks < 99) looks++
+  assert.ok(looks > 1 && looks < 99)
+  assert.equal(seen.waited, 0)
+  const { asked } = seen
+  assert.ok(build.ready)
+  assert.equal(seen.asked, asked, 'a finished build is not asked about again')
+  // Without the extension each look waits for one program, not for all of them.
+  const plain = new m.GlBuild(driver({ parallel: false, builds: -1 }).gl, [1, 2])
+  assert.deepEqual([plain.ready, plain.ready], [false, true])
+  const broken = new m.GlBuild(driver({ builds: -1, fails: true }).gl, [1])
+  assert.throws(() => broken.ready, /no such tile/)
+  assert.equal(new m.GlBuild({ getExtension: () => null, isContextLost: () => true }, [1]).ready, false, 'lost')
+})
+
+const drawings = {
+  'Boulder': (_drivers, Canvas) => {
+    const painter = new m.BoulderPainter(new Canvas())
+    return () => painter.ready
+  },
+  'The word in Boulder': () => () => !!m.stoneWord(300, 1),
+  'Foam': () => () => !!m.foamPrint()?.ready,
+  'WHITEWATER': () => () => !!m.cobaltWater(),
+  'WRLDS': () => {
+    const steps = m.readyRenderer()
+    return () => steps.next().done
+  },
+}
+for (const [name, start] of Object.entries(drawings))
+  test(`${name} waits for its programs without holding up the page`, () => withCanvases({ builds: 9 }, (drivers, Canvas) => {
+    const look = start(drivers, Canvas)
+    let looks = 0
+    while (!look() && looks < 99) {
+      looks++
+      assert.equal(drivers[0].seen.waited, 0, 'asked something that waits')
+      assert.equal(drivers[0].seen.draws, 0, 'drew too early')
+    }
+    assert.ok(looks > 0 && looks < 99, `${looks} looks`)
+    assert.equal(drivers[0].seen.waited, 0)
+    assert.equal(drivers.length, 1, 'one context')
+  }))
 
 /** Run the warm-up as this browser would, and list what its worker asks for. */
 async function warmed(userAgent) {
