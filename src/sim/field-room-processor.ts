@@ -29,8 +29,10 @@ function plan(slot, mic, headroom, first) {
   const horizontal = (x - .5) * 2
   const widthScale = width * m.width
   const gain = amp(level) * headroom
-  const rotation = m.pattern === 'sphere' ? aim * rad : 0
-  const forward = (m.pattern === 'sphere' || m.focus === 0 ? 0 : aim * rad)
+  // A stereo rig's left and right turn with its stand. Single capsules
+  // keep the recording's stereo perspective when their pickup cone turns.
+  const rotation = m.pattern === 'sphere' || m.pattern === 'pair' ? aim * rad : 0
+  const forward = m.focus ? aim * rad : 0
   const elevation = tilt * rad
   const h = Math.cos(elevation)
   for (const count of [2, 4]) {
@@ -43,7 +45,8 @@ function plan(slot, mic, headroom, first) {
       const rise = Math.atan2((front > 0 ? 1.85 : .65) - height, 3.5 * distanceToChannel)
       const dot = limit(h * Math.cos(rise) * Math.cos(bearing - forward) + Math.sin(elevation) * Math.sin(rise), -1, 1)
       let polar = 1
-      if (m.pattern === 'eight') polar = .04 + .96 * Math.abs(dot)
+      // The two lobes of a ribbon have opposite polarity and a side null.
+      if (m.pattern === 'eight') polar = dot
       else if (m.focus) polar = 1 - m.focus + m.focus * ((1 + dot) * .5) ** (m.pattern === 'beam' ? 6 : 1.35)
       const u = Math.sin(bearing - rotation) * Math.SQRT2
       const stereo = limit(u * widthScale * (1 - Math.abs(pan)) + pan, -1, 1)

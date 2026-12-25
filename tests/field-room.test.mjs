@@ -113,10 +113,11 @@ function processor(rate, s) {
     work, levels,
     tune: next => work.port.onmessage({ data: next && fieldFrame(next) }),
     play(channel, frames = 2048, amplitude = .25, fill = false) {
+      const channels = Array.isArray(channel) ? channel : [channel]
       const result = [new Float32Array(frames), new Float32Array(frames)]
       for (let offset = 0; offset < frames; offset += 128) {
         const block = Array.from({ length: 6 }, () => new Float32Array(128))
-        if (channel >= 0 && !offset) block[channel][0] = amplitude
+        if (!offset) for (const ch of channels) if (ch >= 0) block[ch][0] = amplitude
         if (fill) for (const track of block) for (let i = 0; i < 128; i++) track[i] = amplitude * Math.sin((offset + i) / 7)
         assert.ok(work.process([block.slice(0, 2), block.slice(2)], [result.map(a => a.subarray(offset, offset + 128))]))
       }
@@ -127,6 +128,34 @@ function processor(rate, s) {
 const energy = track => track.reduce((sum, x) => sum + x * x, 0)
 const total = pair => energy(pair[0]) + energy(pair[1])
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
+
+test('quarter turns put the front and rear of a quad take in opposite ears on each stereo rig', () => {
+  for (const id of [8, 9, 12]) for (const aim of [-90, 90]) {
+    const rig = processor(48000, { ...clean, audioFieldMic1Model: id, audioFieldMic1Aim: aim })
+    for (const ch of [0, 1, 2, 3, 4, 5]) {
+      const pair = rig.play(ch)
+      // Both stereo inputs and the first two quad inputs face the waterfall.
+      // Facing right puts the waterfall on the left. A half turn exchanges ears.
+      const ear = (aim > 0) === (ch < 4) ? 0 : 1
+      assert.ok(energy(pair[ear]) > 10 * energy(pair[1 - ear]), `${capsules[id].name} at ${aim}°, input ${ch}`)
+    }
+  }
+})
+
+test('a ribbon reverses polarity at the rear and cancels equal front and rear pressure at the centre', () => {
+  // Centre the stand between the four source positions with the axis horizontal.
+  const s = { ...clean, audioFieldMic1Model: 1, audioFieldMic1Height: 125,
+    audioFieldMic1Depth: -100 * (placement(clean, 1).depth - .5) / .145 }
+  const impulse = ch => processor(48000, s).play(ch)
+  for (const side of [0, 1]) {
+    const front = impulse(2 + side)[side]
+    const rear = impulse(4 + side)[side]
+    assert.ok(front[0] > 0 && rear[0] < 0)
+    assert.ok(total(impulse([2 + side, 4 + side])) < 1e-12)
+    const sideways = processor(48000, { ...s, audioFieldMic1Aim: side ? -45 : 45 })
+    assert.ok(total(sideways.play(2 + side)) < 1e-12)
+  }
+})
 
 for (const rate of [44100, 48000, 96000]) {
   test(`${rate} Hz · stereo, four discrete directions, figure eight and independent sphere rotation`, () => {
