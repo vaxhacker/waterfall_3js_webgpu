@@ -135,6 +135,7 @@ import './ui/instrument-view'
 import type { SentSurge } from './ui/lip-launcher'
 import type { PoolTap } from './ui/pool-basin'
 import { prepareBehindOpening } from './ui/behind-opening'
+import { embedded, showStill, unattended } from './ui/embed'
 import { warmFonts } from './ui/warm-fonts'
 import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
@@ -960,7 +961,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.sim.paused = false
     this.menu(null)
     this.updateLayout()
-    this.canvas.focus({ preventScroll: true })
+    // Never take the keyboard from the page around a frame.
+    if (!embedded) this.canvas.focus({ preventScroll: true })
     if (!presenting) this.hint(tour.name, null)
   }
   /** Let a tour wait for the one on screen to end. Only one waits. */
@@ -1737,20 +1739,24 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // For a day there were greeting cards. Their links open as the tour they hold.
     if (location.hash.startsWith('#card=')) history.replaceState(history.state, '', location.hash.replace('#card=', '#tour='))
     const hash = location.hash
-    if (this.sharing.follow(hash)) return
+    if (!embedded && this.sharing.follow(hash)) return
     if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
       if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
         const selected = await readTour(hash)
         if (location.hash !== hash || !this.isConnected) return
         // A link followed later on replaces a scene, so keep the way back.
-        if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
+        if (embedded) this.sharingHost.openTour(unattended(selected))
+        else if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
         else this.sharingHost.openTour(selected)
         return
       }
       const json = await readShare(hash)
       if (location.hash !== hash || !this.isConnected) return
-      if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
+      if (embedded) {
+        this.applyShared(json)
+        this.lab.sim.paused = false
+      } else if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
     } catch (error) {
       if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
@@ -1992,9 +1998,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!revealed && this.lab.ready) {
         revealed = performance.now()
         // Phones and tablets keep the opening's memory for the first picture.
-        if (handheldScreen()) prepareBehindOpening()
+        if (handheldScreen() && !embedded) prepareBehindOpening()
         void launch?.reveal(!this.lab.pacer.software)
-        warmFonts()
+        if (!embedded) warmFonts()
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
       this.achievements.follow(this.lab.live)
@@ -2040,6 +2046,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     void offerTools(this.agentHost, this.agentTools.signal)
     const startup = async () => {
       if (!resumed) await this.readLink()
+      if (embedded) {
+        if (launch) void showStill(launch, this.lab.index)
+        if (this.isConnected) await this.lab.start(this.canvas)
+        return
+      }
       const { hash } = location
       // A link that was followed again wins over the scene this tab had. So does a tour, which starts over.
       const goesOn = !resumed && !leftBehind && !/^#(?:t|tour)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
@@ -2055,9 +2066,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (this.isConnected) await this.lab.start(this.canvas)
     }
     void startup().catch((error) => this.lab.onError(String(error), error))
-    if (!handheldScreen()) prepareBehindOpening()
-    window.addEventListener('keydown', this.key)
-    window.addEventListener('keyup', this.release)
+    if (!handheldScreen() && !embedded) prepareBehindOpening()
+    if (!embedded) {
+      window.addEventListener('keydown', this.key)
+      window.addEventListener('keyup', this.release)
+    }
     window.addEventListener('blur', this.clearKeys)
     window.addEventListener('resize', this.updateLayout)
     document.addEventListener('fullscreenchange', this.updateLayout)
@@ -3410,7 +3423,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       </section>
     </div>`
   }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.toggleAttribute('embed', embedded)
+  }
   protected override render() {
+    // Tours and shared scenes bring the controls back. A frame has none.
+    if (embedded) this.hiddenUI = true
     const { lab } = this
     const sim = lab.sim
     const live = lab.live
@@ -3494,8 +3513,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ></scene-studio>
       <scene-sharing .host=${this.sharingHost}></scene-sharing>
       <canvas
-        tabindex="0"
-        aria-label=${this.probing
+        tabindex=${embedded ? -1 : 0}
+        aria-label=${embedded ? 'Moving waterfall' : this.probing
           ? 'Scene probe. Arrows aim by one pixel, Shift by ten. Enter samples. Shift Enter starts a ramp. Plus or minus adjusts area. Z changes source. Escape cancels.'
           : 'Interactive waterfall. Press question mark for controls.'}
         class=${this.probing ? 'probing' : ''}

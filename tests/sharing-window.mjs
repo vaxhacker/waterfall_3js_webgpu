@@ -42,7 +42,7 @@ export async function sharingFixture() {
   return outputFiles[0].text
 }
 
-export async function openSharing(browser, script, options, answer = () => undefined) {
+export async function openSharing(browser, script, options, answer = () => undefined, query = '') {
   const context = await browser.newContext(options)
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
@@ -51,7 +51,7 @@ export async function openSharing(browser, script, options, answer = () => undef
   await page.route('**/*', async route => {
     const request = route.request(), url = request.url()
     if (url.startsWith('data:') || url.startsWith('blob:')) return route.continue()
-    if (url.split('#')[0] === origin)
+    if (url.split('#')[0] === origin + query)
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="margin:0;height:100vh;background:linear-gradient(#5d8fa3,#173840)"><sharing-fixture></sharing-fixture>' })
     if (url.startsWith(origin)) return route.fulfill({ status: 404, body: '' })
     requests.push({ url, method: request.method(), headers: await request.allHeaders() })
@@ -76,7 +76,7 @@ export async function openSharing(browser, script, options, answer = () => undef
       },
     } })
   })
-  await page.goto(origin)
+  await page.goto(origin + query)
   await page.addScriptTag({ content: script })
   const app = page.locator('sharing-fixture')
   await app.evaluate(async el => {
@@ -127,6 +127,15 @@ async function checkSharing(browser, script) {
   await page.waitForFunction(n => window.copied.length > n, 1)
   assert.equal(await page.evaluate(() => window.copied.at(-1)), link)
   await page.keyboard.press('Escape')
+
+  // The embed code shows the same scene without the controls.
+  await button('Share or open').first().click()
+  await button('Copy embed code').click()
+  await status.getByText('Embed code copied. Paste it into the HTML of your page.').waitFor()
+  const code = await page.evaluate(() => window.copied.at(-1))
+  assert.ok(code.startsWith(`<iframe src="${link.replace('#', '?embed#')}"`), code)
+  await page.evaluate(() => window.copied.pop())
+  await button('Close sharing').click()
 
   // The window asks for no title or name. Nothing has been sent to anyone so far.
   await button('Share or open').first().click()
@@ -1034,6 +1043,29 @@ async function checkStep(browser, script, name) {
   await t.context.close()
 }
 
+/** In a frame on another page only the picture shows, even when a tour or a
+ * shared scene would bring the controls back. */
+async function checkEmbed(browser, script) {
+  const t = await openSharing(browser, script, wide, undefined, '?embed')
+  const { page, app } = t
+  const shown = () => app.evaluate(async el => {
+    await el.updateComplete
+    return [...el.shadowRoot.children].filter(child => child.getClientRects().length).map(child => child.localName)
+  })
+  assert.deepEqual(await shown(), ['canvas'])
+  const tour = await page.evaluate(() => window.catalog.tours.find(({ openMacros }) => openMacros)?.name ?? window.catalog.tours[0].name)
+  await app.evaluate(async (el, name) => {
+    location.hash = '#t=' + window.catalog.entryCode(name)
+    await el.readLink(new Event('hashchange'))
+  }, tour)
+  assert.deepEqual(await shown(), ['canvas'])
+  assert.deepEqual(await app.evaluate(el => [el.tour.tour.name, el.tour.tour.loop, el.tour.tour.cues.some(({ wait }) => wait)]), [tour, true, false])
+  // Wheel, touch and clicks belong to the page around it.
+  assert.notEqual(await app.evaluate(el => el.shadowRoot.elementFromPoint(600, 400)?.localName), 'canvas')
+  assert.deepEqual(t.errors, [])
+  await t.context.close()
+}
+
 /** The touch plan: 44 px targets, 16 px fields, nothing cut off sideways. */
 async function checkTargets(page, label) {
   const problems = await page.locator('scene-sharing dialog').evaluate(dialog => {
@@ -1069,6 +1101,7 @@ export async function sharingChecks() {
     sound: { 'the volume at every entrance': sound },
     others: {
       'the sharing window': browser => checkSharing(browser, script),
+      'the picture in a frame': browser => checkEmbed(browser, script),
       'the way back': browser => checkWayBack(browser, script),
       ...others,
     },

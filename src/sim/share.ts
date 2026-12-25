@@ -159,6 +159,16 @@ export async function shareURL(json: string, base: string) {
   )
 }
 
+const attribute = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+/** HTML that shows a scene or tour link in another page, as a moving picture
+ * without controls. The browser loads it once it is about to scroll into view. */
+export function embedCode(url: string, title: string) {
+  const address = new URL(url)
+  address.search = 'embed'
+  return `<iframe src="${attribute(address.href)}" title="${attribute(title)}" loading="lazy" style="display:block;width:100%;aspect-ratio:16/9;border:0"></iframe>`
+}
+
 export async function readShare(hash: string) {
   if (hash.startsWith('#p=')) {
     const code = hash.slice(3)
