@@ -50,7 +50,7 @@ test('custom lip layouts survive scene and link round trips while old scenes kee
   assert.equal(restored.lipPlan, '')
   assert.equal(restored.lipRocks, 0)
   assert.equal(restored.lipFoam, 100)
-  const moved = adjustLip(lipLayouts['Split chute'], 2, { across: 61, back: 95, width: 71, yaw: 317 })
+  const moved = adjustLip(lipLayouts['Split chute'], 2, { across: 61, back: 95, width: 71, yaw: 317, height: 97 })
   const lipPlan = adjustLip(readLipPlan(moved), 5, { height: 0 })
   assert.equal(lipName(lipPlan), 'Custom')
   const settings = { ...original, lipPlan, lipFoam: 47, lipRocks: 85 }

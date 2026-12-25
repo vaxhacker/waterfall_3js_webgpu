@@ -1648,7 +1648,10 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.7/g.carpet.y+vec2f(v.data.w));}
     var carpet=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
     // The saturated flank stays dark and polished below a broken moss cap.
-    if(sillRock){carpet*=smoothstep(-.12,.71,v.n.y+.27*(fine-.5))*(1.-.81*lipWet);}
+    if(sillRock){
+      let tuft=smoothstep(.35,.65,.38*mossPatch+.62*fine);
+      carpet*=smoothstep(-.12,.71,v.n.y+.27*(fine-.5))*(1.-.81*lipWet)*(.22+.78*tuft);
+    }
     var moss=(vec3f(.012,.013,.018)+leafPigment(g.carpet.z)*vec3f(.164,.104,.104))*(.45+fine+g.fractal.x*lichen);
     if((g.style.x==3.||g.style.x==4.) && g.scene.x==0. && g.carpet.x>0.){
       // Keep the scan's crevices and flecks visible through a moss patch.
