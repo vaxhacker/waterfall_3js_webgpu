@@ -139,7 +139,7 @@ export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: n
   return (x: number, z: number) => {
     function swell(dx: number, dz: number, k: number, wave: number) {
       const modulation = (x * dz + z * dx) * 1.8 + t * 0.72
-      const angle = k * (x * dx + z * dz) + offset + chaos * Math.sin(modulation)
+      const angle = k * (x * dx + z * dz) + offset + (chaos ? chaos * Math.sin(modulation) : 0)
       return Math.sin((angle * pi) / Math.PI - turns[wave]!)
     }
     const long =
@@ -168,7 +168,7 @@ export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: n
         Math.exp(-path * path * 3.4 * rippleSharp - tail * 1.8) *
         (1 - smooth(2.25, 2.6, tail)) *
         (1 - ice)
-      height += (Math.sin(phase) + 0.46 * rippleEcho * Math.sin(phase * 0.53 - 2 * age)) * magnitude
+      height += (Math.sin(phase) + (rippleEcho ? 0.46 * rippleEcho * Math.sin(phase * 0.53 - 2 * age) : 0)) * magnitude
     }
     return tide + height * strength * cover
   }

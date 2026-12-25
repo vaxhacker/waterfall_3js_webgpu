@@ -33,24 +33,30 @@ export function keepBlend(s: Settings) {
   return s
 }
 
-const listed = new WeakMap<Settings, readonly (keyof Settings)[]>()
-/** Listing thousands of names takes about as long as copying their values, so
- * remember those of settings that are copied often. */
-export const knownNames = (s: Settings, names: readonly (keyof Settings)[]) => {
-  listed.set(s, names)
+let names: readonly (keyof Settings)[] | undefined
+/** Every scene has the same names in the same order. Listing the thousands of
+ * them takes about as long as copying their values, so keep them. */
+export const knownNames = (all: readonly (keyof Settings)[]) => {
+  names = all
+}
+
+/** All values in an object of their own. The kept names are several times as
+ * fast as a spread. */
+export function copyValues(source: Settings) {
+  const result: Record<string, unknown> = {}
+  let base = source
+  while (!names && frames.has(base)) base = Object.getPrototypeOf(base) as Settings
+  for (const key of names ?? (Object.keys(base) as (keyof Settings)[])) result[key] = source[key]
+  return result as Settings
 }
 
 export function copySettings(source: Settings) {
-  const result: Record<string, unknown> = {}
-  let base = source
-  while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of listed.get(base) ?? (Object.keys(base) as (keyof Settings)[]))
-    result[key] = source[key]
-  carryForecast(source, result as Settings)
-  carryWorks(source, result as Settings)
-  carryIce(source, result as Settings)
-  authored.set(result as Settings, authoredSettings(source))
-  return result as Settings
+  const result = copyValues(source)
+  carryForecast(source, result)
+  carryWorks(source, result)
+  carryIce(source, result)
+  authored.set(result, authoredSettings(source))
+  return result
 }
 
 export function materializeFrame(frame: Settings) {

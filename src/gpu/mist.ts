@@ -1,3 +1,4 @@
+import { boils } from '../sim/boil-away'
 import type { Settings } from '../sim/settings'
 import type { ShaderSource } from './shader-source'
 
@@ -8,8 +9,9 @@ const block = 64
 /** Cells of the shared block that holds shade and bursts, in whole groups of 4. */
 const calm = [48, 28, 24] as const
 
-/** MistField in mist.wgsl: a box, the plume, two lists of four and nine rows. */
-const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48
+/** MistField in mist.wgsl: a box, the plume, two lists of four and nine rows.
+ * Behind them the bank of boil-fog.wgsl. */
+const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48 + 48
 
 export type MistPlan = ReturnType<typeof mistPlan>
 /** Every pass that shapes the mist. Nothing here is built until a scene asks for it. */
@@ -109,9 +111,12 @@ export interface MistScene {
   floor: GPUBuffer
 }
 
+/** Mist from the landing. */
 export function mistActive(s: Settings) {
   return s.realVeil + s.realPlume > 0 && s.mist > 0
 }
+/** Whether this scene needs the volume at all, for that mist or for falls that boil. */
+export const airborne = (s: Settings) => mistActive(s) || boils(s)
 
 /** A small tiling block of curls and billows that every kind of drifting air is cut from. */
 export class Billows {

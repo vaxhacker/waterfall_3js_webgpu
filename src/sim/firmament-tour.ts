@@ -728,6 +728,8 @@ export const cues: ReelCue[] = [
     move('View', { tilt: 8, push: 8, finish: 90 }), {
       ...totality(9), orreryMoonRadius: 6.4, orreryHour: 71,
       frameY: 6, framePitch: -14, fov: 46, audioSynth: 0, audioChant: 50,
+      // The style of the planet in the next shot, see `loans` in tours.ts.
+      planetType: 'Mercury',
     }),
 
   // Night. The returning edge of the sun becomes the edge of a planet. One
@@ -747,10 +749,10 @@ export const cues: ReelCue[] = [
 
   // The fall holds still while the sky behind it is replaced.
   shoots(vault, { mode: 'Cut', hold: 5 * bar, in: 0, out: 0, cutZoom: 14, cutFlash: 22, cutRelease: 0.9 },
-    move('View', { push: 16, tilt: 5, yaw: 6 }), { audioChant: 0, audioRing1Pulses: 1, audioRing2Pulses: 0 }),
+    move('View', { push: 16, tilt: 5, yaw: 6 }), { audioChant: 0, audioRing1Pulses: 1, audioRing2Pulses: 0, planetType: 'Mercury' }),
   // The cut's punch takes 0.9 s of this shot's first bar.
   shoots(vault, cascade(7 * bar - 0.9, 2 * bar, 22, 14), move('Lip', { push: 26, yaw: -16, strength: 34 }),
-    { frameRadius: 15, frameY: 4, framePitch: -27, fov: 80 }),
+    { frameRadius: 15, frameY: 4, framePitch: -27, fov: 80, moonType: 'Ice' }),
 
   // Morning again, with everyone singing. It stops where the first shot began.
   shoots(ceiling, dissolve(6 * bar, 2 * bar), move('View', { tilt: -17, finish: 94 }), {

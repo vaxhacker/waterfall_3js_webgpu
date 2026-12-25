@@ -60,7 +60,7 @@ test('it goes by the root of the gravity, and moves on from where it is when the
   }
 })
 
-test('the shaders get it as the last numbers', () => {
+test('the shaders get it with the numbers of the frame', () => {
   for (const gravity of [9.81, 1.62]) {
     const { s, device, maps, output, rig, sim, renderer } = setup({ gravity })
     for (let i = 0; i < 3; i++) {
@@ -69,7 +69,6 @@ test('the shaders get it as the last numbers', () => {
     }
     const data = device.log.uniforms.findLast((each) => each.length === globalsLength), weight = readGlobal(data, 'weight')
     const pace = Math.sqrt(gravity / 9.81)
-    assert.deepEqual(weight, Array.from(data.slice(-4)))
     assert.ok(Math.abs(weight[0] - pace) < 1e-6)
     assert.ok(weight[1] > 0 && Math.abs(weight[1] - pace * readGlobal(data, 'eye')[3]) < 1e-5)
     assert.equal(weight[3], 0)

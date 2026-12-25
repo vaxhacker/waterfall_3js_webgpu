@@ -55,7 +55,10 @@ export const slideSettles = (x: number, y: number, z: number, rx: number, ry: nu
  * change nothing but the path of the spray jets, if those are on. */
 const freeFall = new Set(['reach', 'breakup', 'fallWaist', 'fallFocus', 'fallSpread', 'fallBend', 'fallArch', 'fallWave',
   'fallGather', 'fallFlutter', 'laminar', 'laminarReach', 'laminarRipple'])
-export const slideIdles = (key: string, s: SlideWorld & Pick<Settings, 'jetSpray'>) => freeFall.has(key) && slides(s) && !s.jetSpray
+/** Boiling needs water in mid-air, which no slide has. */
+const midAir = new Set(['boilAway', 'boilLevel', 'boilBank'])
+export const slideIdles = (key: string, s: SlideWorld & Pick<Settings, 'jetSpray'>) =>
+  (midAir.has(key) || freeFall.has(key) && !s.jetSpray) && slides(s)
 export const slideLeads = 'This rests here. The water runs down rock, and the rock leads it.'
 export const slideRests = 'Modulation rests here. The water runs down rock that is cut to this width, so it only moves when you set it.'
 

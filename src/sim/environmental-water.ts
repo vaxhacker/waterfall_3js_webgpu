@@ -1,3 +1,4 @@
+import { liquidShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { riverAt, riverPoint } from './channel'
@@ -180,6 +181,7 @@ export class WaterfallPickup extends WaterSignal {
     const arrival = (i: number) =>
       (mix(q, sim.transit.profile[i] ?? q, transportWeight(s)) *
         envelope(sim.transit.seconds - (flight * sim.transit.stretch * i) / 15, s) *
+        liquidShare(s, i / 15) *
         motion) /
       10.5
     const lip = arrival(0)
