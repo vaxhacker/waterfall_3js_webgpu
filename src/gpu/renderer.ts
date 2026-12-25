@@ -1683,7 +1683,7 @@ export class Renderer {
       lightning = flash(s, sim.time),
       heat = boiling(s)
     const capillarity = filmCoefficients(s)
-    if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain)
+    if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain, 0, undefined, sim.boils.apart(s, sim.time).vents)
     const stream = streamedMaps(this.maps)
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)

@@ -26,7 +26,7 @@ import { FloodMemory, prescribedFlood } from './flood-memory'
 import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
 import { MoteClocks } from './mote-clocks'
-import { PaceClocks, patternPace } from './pace-clocks'
+import { PaceClocks, patternPace, ventPace } from './pace-clocks'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -354,6 +354,7 @@ export class Simulation {
   swell = new SwellClock()
   motes = new MoteClocks()
   paces = new PaceClocks(patternPace)
+  boils = new PaceClocks(ventPace)
   riverTravel = 0
   skips = 0
   pourAt: Vector3 | null = null
@@ -403,6 +404,7 @@ export class Simulation {
     out.swell = this.swell.fork()
     out.motes = this.motes.fork()
     out.paces = this.paces.fork()
+    out.boils = this.boils.fork()
     out.skips = this.skips
     out.pourAt = this.pourAt?.clone() ?? null
     out.outlet = this.outlet
@@ -454,6 +456,7 @@ export class Simulation {
     this.swell = new SwellClock()
     this.motes = new MoteClocks()
     this.paces = new PaceClocks(patternPace)
+    this.boils = new PaceClocks(ventPace)
     this.forge.clear()
     this.airMotion.clear()
     this.floodMemory.clear()
@@ -814,6 +817,7 @@ export class Simulation {
     this.swell.follow(s, this.time)
     this.motes.follow(s, this.time)
     this.paces.follow(s, this.time)
+    this.boils.follow(s, this.time)
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
       // a walking foot or puts someone halfway through the next crossing.
@@ -868,7 +872,7 @@ export class Simulation {
           this.emit('drop', origin.clone(), velocity, r * dropletRadius(s, this.random()) * 6)
         }
         if (floor) this.liftSpray(floor, origin, start)
-      })
+      }, this.boils.apart(s, this.time).vents)
     if (this.pourAt || s.pourLocked) {
       this.pourBudget += STEP * pourRate(s, this.time)
       const count = Math.floor(this.pourBudget)
