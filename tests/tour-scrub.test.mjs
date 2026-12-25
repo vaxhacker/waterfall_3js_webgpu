@@ -204,11 +204,12 @@ test('the scrub monitor and canvas share a single fade after reconstruction, inc
     scrub.pending = { tour: show, index, offset }
     assert.ok(scrub.prepare())
     const view = display.prepare(output, budget.limits, 896)
-    device.log.blendConstants.length = 0
+    device.log.draws.length = 0
     scrub.draw(renderer, output, device, view, live)
     assert.equal(picture, expected ? output : view.image)
     assert.equal(device.log.draws.at(-1)[1], expected ? 'black' : 'spatialFS')
-    assert.deepEqual(device.log.blendConstants, expected ? [[expected, expected, expected, 1]] : [])
+    const fades = device.log.draws.filter(([, fragment]) => fragment === 'black')
+    assert.deepEqual(fades.map(draw => draw.at(-1)), expected ? [Math.round(expected * 65535)] : [])
   }
   scrub.destroy()
   display.destroy()
