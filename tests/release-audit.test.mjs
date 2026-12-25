@@ -1881,6 +1881,31 @@ for (const [way, restored] of Object.entries(returns)) {
   })
 }
 
+test('controls hidden with H stay hidden when the page updates itself', () => {
+  const after = (text) => {
+    const { shell } = watching()
+    shell.restoreSession(text)
+    return [shell.hiddenUI, shell.tour?.tour.name]
+  }
+  for (const tour of [undefined, short]) {
+    const { shell } = watching(tour)
+    assert.deepEqual(after(shell.session()), [false, tour?.name])
+    shell.hide()
+    assert.deepEqual(after(shell.session()), [true, tour?.name])
+    // An earlier version did not say.
+    const { hiddenUI, ...before } = JSON.parse(shell.session())
+    assert.deepEqual(after(JSON.stringify(before)), [false, tour?.name])
+  }
+  // The way back inside the page leaves them as they are.
+  const { shell } = watching()
+  shell.hide()
+  const back = shell.sharingHost.session()
+  shell.hide()
+  shell.sharingHost.openTour(short)
+  assert.ok(back())
+  assert.equal(shell.hiddenUI, false)
+})
+
 test('Back to your own scene ends a tour that another one flowed into', () => {
   const { shell, lab, run } = watching()
   lab.settings = { ...lab.settings, flow: 3.21 }

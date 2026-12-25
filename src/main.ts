@@ -1798,6 +1798,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       randomTours: this.randomTours,
       atRandom: tour?.atRandom,
       presenting: this.presenting,
+      hiddenUI: this.hiddenUI,
       options: this.options,
       loaded: arrived ? [authored ?? this.lab.settings] : this.loadedScenes.saved(this.sceneOwners),
     }
@@ -1826,6 +1827,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Text of an earlier version does not say what was done by hand. Then nothing was.
     if (updated) for (const [i, [owner, now]] of this.scenes.entries()) this.countFrom(owner, { ...now, ...state.byHand?.[i] })
     if (state.options) this.options = state.options
+    if (updated) this.hiddenUI = !!state.hiddenUI
     // Updating from older previews keeps the live scene, but never resumes a
     // retired automatic show. Explicitly chosen named tours can continue.
     if (state.tour && !(updated && (state.gallery || state.welcoming || state.tour.name === 'Showcase'))) {
