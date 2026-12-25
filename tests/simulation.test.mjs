@@ -1481,7 +1481,7 @@ test('reef, mushroom, halo and ripple controls have complete shader blocks and p
   }
   assert.deepEqual(
     mushrooms.map((mushroom) => lifeUniforms({ ...s, mushroom })[0]),
-    [0, 1, 2, 3, 4, 5, 6, 7],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8],
   )
   assert.throws(() => validateSettings({ ...s, mushroom: 'Unlisted' }))
 })

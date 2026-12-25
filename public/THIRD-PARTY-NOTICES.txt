@@ -91,8 +91,8 @@ src/materials/hemp/fan.webp. The flower layer is procedural.
 
 SHROOMZ field photographs, via Wikimedia Commons
 
-The primary photographs in src/materials/shroomz/ are 1280 px and 250 px
-renditions converted to WebP. The additional views are 250 px WebP prints.
+The photographs in src/materials/shroomz/ are resized WebP copies, up to
+2560 px for large prints and 400 px for thumbnails.
 The picker and cover crop them to fit on screen. Each photograph retains
 its listed license. Original files are linked separately.
 
@@ -171,6 +171,10 @@ https://creativecommons.org/licenses/by-sa/2.0/
 Lukas Large - Psilocybe semilanceata (54274631486).jpg (liberty-cap-lawn), © Lukas Large, CC BY-SA 2.0
 https://commons.wikimedia.org/wiki/File:Lukas_Large_-_Psilocybe_semilanceata_(54274631486).jpg
 https://creativecommons.org/licenses/by-sa/2.0/
+
+Morchella esculenta grouping 01.jpg (morel), © DrewHeath, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Morchella_esculenta_grouping_01.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
 
 Mossy Rock by Rob Tuytel, Poly Haven. CC0.
 https://polyhaven.com/a/mossy_rock

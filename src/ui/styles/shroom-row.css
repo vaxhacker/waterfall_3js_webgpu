@@ -1,6 +1,6 @@
 /* A contact sheet. Each label stays on solid ink below its photograph. */
 :host { display: block; min-width: 0; }
-div { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+div { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; }
 button {
   min-width: 0;
   padding: 0;
@@ -44,10 +44,10 @@ button:focus-visible .label { text-decoration: underline; text-underline-offset:
   button:hover img:only-child { transform: scale(1.06); }
 }
 @container shroomz (width < 640px) {
-  div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .frames { height: clamp(52px, 17cqw, 76px); }
 }
-:host([album]) div { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+:host([album]) div { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 :host([album]) .frames { height: clamp(44px, 10cqw, 68px); }
 @container shroomz (width < 680px) {
   :host([album]) div { gap: 3px; }

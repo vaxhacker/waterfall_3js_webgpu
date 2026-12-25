@@ -7,7 +7,13 @@ struct Flora {
  @location(2) info:vec3f,
 }
 fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
-fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x==7.);}
+fn species(r:f32)->u32{
+ let chosen=u32(g.caps.x);
+ if(chosen!=7u){return chosen;}
+ // Mixed grove draws from the seven natural species, skipping the mix itself.
+ let pick=1u+u32(floor(7.*r));
+ return select(pick,8u,pick==7u);
+}
 @vertex fn floraVS(@builtin(vertex_index) id:u32,@builtin(instance_index) idx:u32)->Flora{
  let uv=(vec2f(f32(id/6u%10u),f32(id/60u))+corner(id))/vec2f(10.,20.);
  let t=uv.y;
@@ -40,6 +46,7 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
     case 4u:{width=.48*(1.-u);rise=.21*cap-.21*u+.056*cos(a*6.+seed)*(1.-u);girth=.07;stalk=.45;}
     case 5u:{width=.235*edge;rise=.42*sin(u*PI*.5);girth=.032;stalk=.46;}
     case 6u:{width=.36*edge;rise=.13*sin(u*PI);stalk=.41;girth=.038;}
+    case 8u:{width=.23*sqrt(max(0.,1.-v*v))*(1.-.18*v);rise=.54*v;stalk=.32;girth=.078;}
     default:{}
    }
    let wave=sin(a*5.+seed+time*1.34);
@@ -84,6 +91,14 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
      case 4u:{paint=vec3f(.98,.35,.022);}
      case 5u:{paint=vec3f(.66,.61,.56)*(.18+smoothstep(.67,.82,t+.056*gill));}
      case 6u:{paint=vec3f(.34,.076,.44);}
+     case 8u:{
+      // Tapered, pitted cap. Whole cells meet across the back of the stem.
+      let cells=2.+round(.5*g.caps.w);
+      let h=abs(fract(vec2f(cells*v.uv.x+.1*sin(t*47.+v.info.z),7.*t+.1*sin(12.*PI*v.uv.x+v.info.z)))-.5);
+      let d=dot(h,vec2f(.5,1.5));
+      let rim=min(max(h.x,d),max(.5-h.x,1.-d));
+      paint=mix(vec3f(.09,.033,.01),vec3f(.91,.63,.34),smoothstep(.32,.48,rim+.12*(fine-.5)));
+     }
      default:{}
     }
     albedo=mix(vec3f(.62,.48,.34),paint,cap)*(.67+.4*fine+.11*gill)*(1.-.42*smoothstep(.61,.68,t)*(1.-smoothstep(.69,.72,t)));

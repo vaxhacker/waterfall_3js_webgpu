@@ -24,6 +24,8 @@ import libertyCapPale from '../materials/shroomz/liberty-cap-pale.webp'
 import libertySmall from '../materials/shroomz/liberty-cap-small.webp'
 import libertyCapSun from '../materials/shroomz/liberty-cap-sun.webp'
 import liberty from '../materials/shroomz/liberty-cap.webp'
+import morelSmall from '../materials/shroomz/morel-small.webp'
+import morel from '../materials/shroomz/morel.webp'
 import parasolSmall from '../materials/shroomz/parasol-small.webp'
 import parasol from '../materials/shroomz/parasol.webp'
 import type { Settings } from '../sim/settings'
@@ -103,6 +105,13 @@ export const fieldPhotos: Readonly<Record<Specimen, FieldPhoto>> = {
     alt: 'Violet amethyst deceivers on a bank of bright green moss',
     by: 'James Johnstone', file: 'Amethyst_Deciever_(25296955878).jpg',
     folder: '7/7f', size: '3,488 × 2,436', license: 'by/2.0',
+  },
+  Morel: {
+    full: morel, small: morelSmall, position: '50% 17%',
+    species: 'Morchella esculenta',
+    alt: 'A cluster of honeycombed morels beneath white flowers',
+    by: 'DrewHeath', file: 'Morchella_esculenta_grouping_01.jpg',
+    folder: '6/67', size: '4,032 × 3,024', license: 'by-sa/4.0',
   },
 }
 

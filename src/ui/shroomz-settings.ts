@@ -55,5 +55,6 @@ export const shroomLooks: Readonly<Record<string, LookPatch>> = {
   'Butter and thyme': look({ mushroom: 'Chanterelle', fungi: 48, fungusSize: .75, capWidth: 1.2, capWave: 1.3, stemHeight: .75, gillCount: 28, alienHue: 40 }),
   'Spilled ink': look({ mushroom: 'Inkcap', fungi: 40, fungusSize: 1.1, stemHeight: 1.45, gillCount: 60, spores: 25, bioGlow: .5, alienHue: 230, capGlow: .4 }),
   'Purple hour': look({ mushroom: 'Amethyst', fungi: 46, fungusSize: .95, capWave: .5, spores: 18, bioGlow: 1.1, alienHue: 265, capGlow: .5 }),
+  'Honeycomb': look({ mushroom: 'Morel', fungi: 24, fungusSize: 1.14, capWidth: 1.1, stemHeight: .95, capWave: .25, gillCount: 24, bioGlow: .05, alienHue: 37 }),
   'Forager’s basket': look({ mushroom: 'Mixed grove', fungi: 60, fungusSize: .9, capFleck: 1.3, capWave: .3, bioGlow: .12, alienHue: 45 }),
 }

@@ -70,6 +70,7 @@ test('a slider rests while it would change nothing', () => {
 test('each species has a local print, thumbnail and matching photo credit', async () => {
   const notices = (await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')).split('\n\n')
   assert.deepEqual(specimens, mushrooms.filter(kind => kind !== 'Mixed grove'))
+  assert.equal(originalPhoto(fieldPhotos.Morel), 'https://upload.wikimedia.org/wikipedia/commons/6/67/Morchella_esculenta_grouping_01.jpg')
   const grove = specimensFor('Mixed grove')
   assert.equal(new Set(grove).size, 3)
   assert.ok(grove.every(kind => specimens.includes(kind)))

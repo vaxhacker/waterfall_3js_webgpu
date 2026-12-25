@@ -47,7 +47,7 @@ export async function checkShroomz(page) {
     assert.ok(await focused(slider('Mushrooms')), 'the number of mushrooms has the focus once the button is gone')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), await panel.locator('flow-slider').count())
 
-    // The kinds are one group of eight, for the pointer and for the keys.
+    // The kinds are one group of nine, for the pointer and for the keys.
     await kind('Fly agaric').click()
     await kind('Fly agaric').press('ArrowRight')
     await kind('Chanterelle').press('Home')
@@ -116,10 +116,18 @@ export async function checkShroomz(page) {
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
     }
+    await kind('Morel').click()
+    assert.deepEqual(await asked(), [{ mushroom: 'Morel' }])
+    assert.ok(await slider('Ridges').isVisible())
+    await button('Photo').click()
+    await button('View full photo of Morchella esculenta').click()
+    assert.match(await panel.locator('shroom-album .full').getAttribute('href'), /Morchella_esculenta_grouping_01.jpg$/)
+    await button('Back to SHROOMZ').click()
+    assert.deepEqual(await asked(), [])
     await kind('Prism').click()
     await kind('Prism').press('ArrowDown')
-    assert.ok(await focused(kind('Chanterelle')), 'down to the second row on a phone')
-    console.log('SHROOMZ · 19 photos, 13 settings, eight kinds, black light and looks')
+    assert.ok(await focused(kind('Fly agaric')), 'down to the second row on a phone')
+    console.log('SHROOMZ · 20 local photos, 13 settings, nine kinds, black light and looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

@@ -56,7 +56,10 @@ export class ShroomzStudio extends InstrumentPanel {
 
   private group(name: ShroomGroup) {
     return html`<section aria-label=${name}><h3>${name}</h3>${Object.entries(shroomGroups[name]).map(([key, label]) =>
-      this.liveLevel(key as Parameter, { name: label, live: this.live, idle: shroomzIdle(key as Parameter, this.settings), inPlace: true }))}</section>`
+      this.liveLevel(key as Parameter, {
+        name: key === 'gillCount' && this.settings.mushroom === 'Morel' ? 'Ridges' : label,
+        live: this.live, idle: shroomzIdle(key as Parameter, this.settings), inPlace: true,
+      }))}</section>`
   }
   private apply(name: string) {
     const look = shroomLooks[name] ?? {}

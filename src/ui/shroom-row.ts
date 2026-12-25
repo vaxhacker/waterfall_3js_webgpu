@@ -1,12 +1,12 @@
 /** The mushroom picker uses small versions of the same photographs as the
  * window. The selected kind is the one tab stop in the group. */
 import { html, LitElement, nothing } from 'lit'
-import { mushrooms } from '../sim/life'
 import { advice } from './advice'
 import { emit } from './events'
 import { commonName, fieldPhotos, type MushroomKind, specimens, specimensFor } from './shroom-photos'
 import styles from './styles/shroom-row.css'
 
+const kinds: readonly MushroomKind[] = [...specimens, 'Mixed grove']
 const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
 
 /** @fires choose with a kind of mushroom */
@@ -16,7 +16,7 @@ export class ShroomRow extends LitElement {
   declare kind: MushroomKind
   declare album: boolean
 
-  private get choices(): readonly MushroomKind[] { return this.album ? specimens : mushrooms }
+  private get choices(): readonly MushroomKind[] { return this.album ? specimens : kinds }
 
   private readonly keys = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -30,7 +30,9 @@ export class ShroomRow extends LitElement {
     if (to === undefined) return
     event.preventDefault()
     event.stopPropagation()
-    emit(this, 'choose', this.choices[to]!)
+    const choice = this.choices[to]
+    if (choice === undefined) return
+    emit(this, 'choose', choice)
     buttons[to]?.focus({ preventScroll: true })
   }
 

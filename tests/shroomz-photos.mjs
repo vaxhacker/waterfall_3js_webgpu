@@ -17,7 +17,7 @@ export async function checkShroomPhotos() {
   check(!example && !root.querySelector('shroom-glass'), 'opening the photos should leave the model asleep')
   const thumbs = [...root.querySelector('shroom-row').shadowRoot.querySelectorAll('img')]
   await Promise.all(thumbs.map(img => img.decode()))
-  check(new Set(thumbs.map(img => img.src)).size === 7 && thumbs.every(img => img.naturalWidth === 250), 'seven distinct thumbnails')
+  check(new Set(thumbs.map(img => img.src)).size === 8 && thumbs.every(img => img.naturalWidth >= 250), 'eight distinct thumbnails')
   const first = root.querySelector('.photos img')
   await first.decode()
   check(first.naturalWidth === 1280 && root.querySelector('.caption').textContent.includes('Mycena interrupta'), 'Prism has a real reference')
@@ -27,20 +27,20 @@ export async function checkShroomPhotos() {
   check(album.activeElement === back, 'the album should have the keyboard')
   check(!root.querySelector('flow-slider'), 'the album cannot edit the patch')
   const photos = new Set()
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     const print = album.querySelector('img'), credit = album.querySelector('figcaption')
     await print.decode()
-    check(print.naturalWidth === 1280 && print.alt, 'album has the full photo with a description')
+    check(print.naturalWidth >= 1280 && print.alt, 'album has the full photo with a description')
     check(credit.querySelectorAll('.credit a').length === 2 && credit.querySelector('.full').href.startsWith('https://upload.wikimedia.org/') && credit.querySelector('i').textContent, 'species, source and license')
     photos.add(print.src)
     await key(back, 'ArrowRight')
   }
-  check(photos.size === 7 && album.querySelector('img').src === first.src, 'the album wraps')
+  check(photos.size === 8 && album.querySelector('img').src === first.src, 'the album wraps')
   await click(album, '[aria-label="Zoom in"]')
   const scroll = album.querySelector('.scroll')
   check(scroll.scrollWidth > scroll.clientWidth && scroll.scrollLeft > 0, 'zoom opens the center at full size')
   await click(album, '[aria-label="Previous photo"]')
-  check(scroll.scrollWidth === scroll.clientWidth && album.querySelector('strong').textContent === 'Amethyst', 'changing photos resets zoom')
+  check(scroll.scrollWidth === scroll.clientWidth && album.querySelector('strong').textContent === 'Morel', 'changing photos resets zoom')
   const originals = new Set()
   for (const name of ['Cubensis', 'Liberty cap']) {
     await click(album.querySelector('shroom-row').shadowRoot, `[aria-label="${name}"]`)

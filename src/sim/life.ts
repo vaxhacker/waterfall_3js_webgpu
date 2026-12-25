@@ -1,6 +1,7 @@
 import { habitat, soundBeds } from './scene-sounds'
 import type { Settings } from './settings'
 
+// The order is part of the GPU settings. Mixed grove stays at index 7.
 export const mushrooms = [
   'Prism',
   'Cubensis',
@@ -10,6 +11,7 @@ export const mushrooms = [
   'Inkcap',
   'Amethyst',
   'Mixed grove',
+  'Morel',
 ] as const
 export const lifeDefaults = {
   mushroom: 'Prism',
@@ -56,7 +58,7 @@ export const lifeAdvice = {
   mushroom: 'Choose the silhouette and markings of the caps, or mix the species on both banks.',
   capWidth: 'Spread the mushroom canopy independently of the stalk.',
   stemHeight: 'Stretch the stems while keeping roots on the shoreline.',
-  gillCount: 'Number of radial gills beneath each cap.',
+  gillCount: 'Set the number of gills beneath each cap or the density of ridges on a morel.',
   capFleck: 'Bright flecks and spots on the caps.',
   capWave: 'Ripple the scalloped edges of caps with the breeze.',
   capGlow: 'Speed of the glow that travels along the gills. Zero holds the light still.',

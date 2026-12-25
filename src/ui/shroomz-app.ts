@@ -16,7 +16,7 @@ export const shroomzApp = defineApp({
   needs: ['live', 'running', 'watchVideo', 'scene', 'origin'],
   active: (s) => (s.fungi ? 'Mushrooms' : s.tendrils ? 'Tendrils' : s.spores ? 'Spores' : ''),
   words:
-    'shrooms shroom mushroom mushrooms fungus fungi toadstool toadstools fly agaric cubensis psilocybe liberty cap chanterelle inkcap amethyst caps gills spores glow bioluminescence black light psychedelic trippy field photos',
+    'shrooms shroom mushroom mushrooms fungus fungi toadstool toadstools fly agaric cubensis psilocybe liberty cap chanterelle inkcap amethyst morel morels morchella caps gills spores glow bioluminescence black light psychedelic trippy field photos',
   glyph: 'M2 12q0-9 10-9t10 9q-10 3-20 0M9.500 13.500q1 4-1 8h7q-2-4-1-8M7 7.500h.1M12 6h.1M16.500 8h.1',
   tags: ['nature', 'mushrooms', 'glow'],
   use: 'Browse field photos, plant mushrooms by the water and check their glow under black light.',

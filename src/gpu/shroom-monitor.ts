@@ -122,7 +122,7 @@ export class ShroomMonitor {
   /** Puts roots under the example and steps back until all of it is in the picture. */
   private plant({ globals, s }: WindowFrame, aspect: number, tendrils: readonly Spot[]) {
     const { camera, numbers } = this, { alien, roots, plantGrade, season, fanSource } = shroomNumbers
-    const stalk = .72 * s.stemHeight + .36
+    const stalk = s.mushroom === 'Morel' ? .32 * s.stemHeight + .61 : .72 * s.stemHeight + .36
     // Small mushrooms look small. Only tall or wide ones make the camera step back.
     const tallest = Math.max(...sizes) * s.fungusSize * stalk
     const top = Math.max(1.1, 1.12 * tallest, .62 * s.fungusSize * s.capWidth, tendrils.length ? 1.12 * tendrilTop * s.fungusSize : 0)
