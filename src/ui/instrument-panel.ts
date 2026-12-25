@@ -60,7 +60,9 @@ export abstract class InstrumentPanel extends SettingsPanel {
     if (own[key]) return fitting(false)
     if (mapped(own, key) && !s[mute] && s[key]) return {}
     if (mapped(own, key) && s[mute] && left[key] === 0) return { [mute]: 0 }
-    return left[key] ? { [key]: left[key] } : fitting(true)
+    const kept = left[key]
+    if (!kept) return fitting(true)
+    return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false) : { [key]: kept }
   }
   /** Raising the volume here turns it on again, whichever control does it.
    * The scene itself tells after Redo or a reload, `silenced` once the LFO is gone. */

@@ -1,5 +1,5 @@
 import { html, nothing, svg } from 'lit'
-import { arrive } from '../sim/arrival'
+import { arrive, silent } from '../sim/arrival'
 import { loopWave } from '../sim/infinity-cut'
 import { infinity, loopIndex, loopRate, loopStart, loopPosition, loops } from '../sim/infinity-design'
 import { InstrumentPanel } from './instrument-panel'
@@ -136,7 +136,7 @@ class InfinityLooper extends InstrumentPanel {
       <div class="pads" role="group" aria-label="Infinity loop" data-setting="audioInfinityLoop">
         ${loops.map((name,i)=>html`<button type="button" aria-label=${name} aria-pressed=${selected===i}
           aria-description=${infinity.advice.audioInfinityLoop} data-tip=${infinity.advice.audioInfinityLoop}
-          @click=${()=>this.editOwn(arrive(this.own, 'audioInfinity', name, { audioInfinityLoop: i }))}>
+          @click=${()=>{if(selected!==i||silent(this.own,'audioInfinity'))this.editOwn(arrive(this.own, 'audioInfinity', name, { audioInfinityLoop: i }))}}>
           <strong>${ordinal(i)}</strong><span>${name}</span></button>`)}
       </div>
       <div class="speed" role="group" aria-label="Infinity speed" data-setting="audioInfinitySpeed">

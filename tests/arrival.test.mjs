@@ -59,7 +59,7 @@ test('each one that joins stays near the others and the sum does not run away', 
   let s = defaults
   const before = playing(s), keys = Object.keys(readySounds).filter((key) => key !== 'audioField')
   for (const key of keys) {
-    const rest = playing(s, key), level = arrival(s, key), own = loudness(key, '', level)
+    const [{ name }] = readySounds[key], rest = playing(s, key), level = arrival(s, key, name), own = loudness(key, name, level)
     if (level < 80) assert.ok(own < rest && own > rest - 14, `${key} is ${(own - rest).toFixed(1)} against the others`)
     s = applyPatch(s, { [key]: level })
   }
@@ -80,10 +80,41 @@ test('only a silent instrument, or one that nobody has set, takes a level', () =
   s = applyPatch(s, next)
   // Somebody moves it, even back to where it was: from now on it stays.
   levelsTaken({ audioCity: s.audioCity + 9 })
+  levelsTaken({ audioCity: s.audioCity })
   assert.deepEqual(arrive(s, 'audioCity', first, sound), sound)
   const again = applyPatch(defaults, arrive(defaults, 'audioCity', first, sound))
   forgetArrivals()
   assert.deepEqual(arrive(again, 'audioCity', second, sound), sound, 'a scene that brings the same number keeps it')
+})
+
+test('Undo goes back to a level that came from here, and what a hand has set stays', () => {
+  const key = 'audioNoise', own = arrival(defaults, key, 'Sheet brass')
+  const pick = (s, name) => {
+    const patch = arrive(s, key, name, {})
+    levelsTaken(patch)
+    return applyPatch(s, patch)
+  }
+  const hand = (s, level) => {
+    levelsTaken({ [key]: level })
+    return applyPatch(s, { [key]: level })
+  }
+  const start = () => { forgetArrivals(); return pick(defaults, 'Wire whistle') }
+  let s = start()
+  pick(s, 'Steady hiss')
+  assert.equal(pick(s, 'Sheet brass')[key], own, 'after Undo of a pick')
+  s = start()
+  hand(s, 20)
+  assert.equal(pick(s, 'Sheet brass')[key], own, 'after Undo of the fader')
+  s = start()
+  assert.equal(pick(hand(s, 33), 'Sheet brass')[key], 33)
+  assert.equal(pick(hand(s, s[key]), 'Sheet brass')[key], s[key], 'the same number by hand')
+  forgetArrivals()
+})
+
+test('a strip that is turned up and a sound without a name do not come in louder', () => {
+  const up = applyPatch(defaults, { audioMixSynthDry: 6 }), heard = (s, name) => loudness('audioSynth', 'Two panes', arrival(s, 'audioSynth', name))
+  assert.ok(heard(up, 'Two panes') + 6 < heard(defaults, 'Two panes') + .5)
+  for (const { name } of readySounds.audioSynth) assert.ok(loudness('audioSynth', name, arrival(defaults, 'audioSynth')) < -24.5, name)
 })
 
 test('scenes and the sound engine know nothing of it', async () => {

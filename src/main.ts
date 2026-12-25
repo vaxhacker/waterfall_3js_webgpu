@@ -327,6 +327,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.applyScene(json, () => this.resetTrack(), shared ? this.lab.ownLevel : undefined)
     this.inputScene = {}
     this.opened = {}
+    forgetArrivals()
     for (const scene of this.onScreen) scene.shared = shared
   }
   private applyShared(json: string) {
@@ -1544,6 +1545,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     const mix = lab.crossfader
+    if (!sameVisit) forgetArrivals()
     // As with any other scene, the limit comes from what is playing now.
     if (mix) Object.assign(mix.active, { shared, edited, steered: undefined, token: undefined, before: undefined })
     else this.inputScene = { shared, edited }

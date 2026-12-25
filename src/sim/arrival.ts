@@ -42,29 +42,41 @@ export function playing(s: Settings, without?: Source) {
 }
 
 /** The level at which this sound sits right with the others. */
-export function arrival(s: Settings, key: Source, sound?: string) {
-  const most = full(key, sound)
-  if (most === undefined) return 50
+export function arrival(s: Settings, key: Source, sound = '') {
+  const known = levels[key], strip = mixerBuses.find(({ sources }) => (sources as readonly Source[]).includes(key))
+  if (!known || !strip) return 50
+  // Without a name it could be the loudest of them. A strip that is turned up must not add to it.
+  const most = ((sound && known[sound]) || Math.max(...Object.values(known))) + Math.max(0, s[mixKey(strip.id, 'Dry')])
   const target = Math.min(loudest, Math.max(quietest, playing(s, key) - under)) + (lift[key] ?? 0)
   return Math.min(top, Math.max(1, Math.round(100 * 10 ** ((target - most) / 20))))
 }
 
-/** Levels that came from here and that nobody has touched since. */
-const given = new Map<string, number>()
+/** Every level that came from here in this scene, so that Undo can go back to one. */
+const given = new Map<string, Set<number>>()
+/** What a hand gave it last. */
+const taken = new Map<string, number>()
+/** The pick that is on its way into the scene. */
+let coming: string | undefined
 /** Silent until somebody turns it up. An LFO or a hand on its level decides for itself. */
 export const silent = (s: Settings, key: Source) => !s[key] && !s.routes[key]
 
 /** A ready-made sound, with its level if the instrument was silent or still has
  * the one it came in with. A level that a scene or a hand has set stays. */
 export function arrive(s: Settings, key: Source, sound: string, patch: Partial<Settings>, wake = silent(s, key)): Partial<Settings> {
-  if (!wake && (s.routes[key] || given.get(key) !== s[key])) return patch
+  if (!wake && (s.routes[key] || !given.get(key)?.has(s[key]) || taken.get(key) === s[key])) return patch
   const level = arrival(s, key, sound)
-  given.set(key, level)
+  given.set(key, (given.get(key) ?? new Set()).add(level))
+  taken.delete(key)
+  coming = key
   return { ...patch, [key]: level }
 }
 /** An edit that sets one of these levels to something else makes it that hand's own. */
 export function levelsTaken(patch: Partial<Settings>) {
-  for (const [key, level] of given) if (key in patch && patch[key as Source] !== level) given.delete(key)
+  for (const key of given.keys()) if (key in patch && key !== coming) taken.set(key, patch[key as Source]!)
+  coming = undefined
 }
 /** Another scene brings its own levels. */
-export const forgetArrivals = () => given.clear()
+export const forgetArrivals = () => {
+  given.clear()
+  taken.clear()
+}
