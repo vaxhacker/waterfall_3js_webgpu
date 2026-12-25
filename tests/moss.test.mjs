@@ -144,12 +144,12 @@ test('a file, a link and a photo open as far grown as the scene was', async () =
 })
 
 /** Settings in a scene that has run, was saved and is opened again, still paused. */
-function reopened(s, time) {
+function reopened(s, time, mix) {
   const { sim } = running(s, time), rig = new m.CameraRig()
   rig.frame(s)
   sim.paused = true
   const copy = new m.Simulation()
-  const { settings } = m.restoreScene(m.sceneJSON(s, rig, sim, 0), new m.CameraRig(), copy)
+  const { settings } = m.restoreScene(m.sceneJSON(s, rig, sim, 0, mix?.serialize(sim.signalTime)), new m.CameraRig(), copy)
   assert.ok(copy.paused)
   const opens = (now) => {
     const again = new m.Simulation()
@@ -183,6 +183,35 @@ test('moss set in a scene that was opened paused grows from then on, and the sce
   const faster = grown.edit(grown.settings, { mossSpeed: 1 })
   near(grown.cover(faster), .52, .003)
   near(grown.cover({ ...faster, mossSpread: 30 }), .3)
+})
+
+test('moss in an A/B mix that was opened paused grows from then on, and grown moss stays', async () => {
+  const bare = { ...plain, mossSpread: 20 }, at = (settings, position) => {
+    const mix = new m.Crossfader({ index: 0, settings }, 1)
+    mix.seek(position)
+    return mix
+  }
+  const { settings, cover, edit, opens } = reopened(bare, 600, at(bare, 0))
+  const s = edit(settings, { mossKind: 'Cushion', mossSpeed: 1 })
+  near(cover(s), .2)
+  opens(s)
+  near(cover(s, 5), .25)
+  // Between two scenes the picture has a Spread and speed of its own, in a file and in a link.
+  for (const position of [0, .37, .8, 1]) {
+    const mix = at(young, position), shown = mix.frame().settings, { sim } = running(shown, 0), rig = new m.CameraRig()
+    rig.frame(shown)
+    for (let i = 0; i < 600; i++) sim.tick(shown)
+    sim.paused = true
+    const json = m.sceneJSON(shown, rig, sim, 0, mix.serialize(sim.signalTime)), link = await m.shareURL(json, 'https://waterfall.test/')
+    for (const saved of [json, await m.readShare(new URL(link).hash)]) {
+      const copy = new m.Simulation()
+      m.restoreScene(saved, new m.CameraRig(), copy)
+      const again = m.Crossfader.restore(JSON.parse(saved).crossfader).frame().settings
+      near(copy.mossGrowth.cover(again, copy.time), sim.mossGrowth.cover(shown, sim.time), 1e-9)
+      copy.tick(again)
+      near(copy.mossGrowth.cover(again, copy.time), sim.mossGrowth.cover(shown, sim.time))
+    }
+  }
 })
 
 test('moss after a long jump in a tour can be saved, grown full or gone', () => {

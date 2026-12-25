@@ -678,8 +678,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   sim.dye.restore(dye)
   sim.floodMemory.restore(keepFlood(settings, sim) ? floodMemory : undefined)
-  // The two sides of a mix have settings of their own.
-  sim.mossGrowth.restore(mossGrowth, data.crossfader == null ? settings : undefined)
+  sim.mossGrowth.restore(mossGrowth, settings)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)
