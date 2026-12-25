@@ -1,6 +1,6 @@
 # Field Recorder
 
-Open **Apps → Sound → Field recorder** and switch from **Tape** to **Microphones**. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare, or **Reverb only** to hear just the reflections. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
+Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or a local quad recording is active, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare, or **Reverb only** to hear just the reflections. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
 
 The input is the recording on the **Recording** strip. The five built-in takes are Flowing water, River falls, Mühlgraben, Shore wash and Canopy rain. The recorder never requests access to a microphone. Other instruments, including Grains, keep their own sources.
 
