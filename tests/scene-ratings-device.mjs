@@ -19,8 +19,12 @@ export async function checkRatings(page, library) {
   await tile(first.index).hover()
   await page.waitForFunction((name) =>
     document.querySelector('preset-browser').shadowRoot.querySelector('.detail-name h4').textContent === name, first.name)
-  await tile(second.index).hover()
-  await details.locator('.detail-name').hover()
+  // Both moves at once: on a busy machine the pointer would rest in between.
+  const [over, there] = await Promise.all([tile(second.index), details.locator('.detail-name')].map((part) => part.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    return [x + width / 2, y + height / 2]
+  })))
+  await Promise.all([page.mouse.move(...over), page.mouse.move(...there)])
   await page.waitForTimeout(400)
   assert.equal(await shown(), first.name)
   await star(0, 5).click()
