@@ -1518,11 +1518,14 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let threshold=select(g.forest.x,g.pool.w,i.data.y<0.);
     if(abs(i.data.y)>threshold){return vec3f(0.,-140.,0.);}
     let base=vec3f(i.x.w,i.y.w,i.z.w);
-    p=base+(p-base)*clearOfFalls(base)*clearOfTrees(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5))+rimRoot(base);
+    p=base+(p-base)*clearOfFalls(base)*clearOfTrees(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
     let weight=smoothstep(.052,.85,length(p-base));
     let sample=windSample(p,weight,i.data.w);
     let amount=select(1.,g.flex.z,i.data.x==7.);
     p+=sample.xyz*amount;
+    // In the way of the water nothing of it may stay, however tall it is.
+    let moved=rimRoot(base);
+    p=mix(base,p,sat(1.+moved.y))+moved;
     *speed=sample.w*abs(amount);
   }
   return warp(p);

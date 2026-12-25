@@ -1029,7 +1029,9 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   var neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x>0.);
   if(run){
     // The smooth tongue reaches further down where the water is deep.
+    // Between two pulses there is none, and it must not cover ice.
     neck=1.-smoothstep(.0,.2,-r.feed-.07-.17*smoothstep(.3,.7,noise(vec2f(1.7*r.source.y,3.))+.3*(front-.5)));
+    neck*=smoothstep(0.,.25,pulse)*(1.-smoothstep(.4,.9,g.ice.x));
   }
   if(g.channel.x>0.||run){
     let part=smoothstep(.05,.34,t+.08*(front-.5));
