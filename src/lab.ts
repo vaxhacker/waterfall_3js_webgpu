@@ -23,6 +23,7 @@ import { MoonfallMonitor } from './gpu/moonfall-monitor'
 import { DeerMonitor } from './gpu/deer-monitor'
 import { TreeMonitor } from './gpu/christmas/monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
+import { ShroomMonitor } from './gpu/shroom-monitor'
 import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
@@ -40,7 +41,7 @@ import { SlideTrack, type SlideOptions, type SlideFrame } from './sim/slides'
 import { SlideDrag } from './sim/slide-drag'
 import { present } from './ui/present'
 import { PreviewPacer } from './ui/preview-pacer'
-import { advanceLive, carryFeedback, liveSettings, renderSettings } from './sim/modulation'
+import { advanceLive, carryFeedback, liveSettings, ownPace, renderSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
 import type { PhotoProof } from './sim/photo-proof'
@@ -60,7 +61,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { copySettings, keepBlend, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
+import { copySettings, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
 
 const log = logger('Sound')
 
@@ -153,11 +154,11 @@ export class Lab {
   }
   /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
   get land() { return this.ready ? this.renderer?.land : undefined }
-  readonly audio: FallsAudio = new FallsAudio((base, other) => {
+  readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain)
+    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
     return {
       settings,
       time: sim.time,
@@ -267,7 +268,7 @@ export class Lab {
    * look like a missed click. Called again when it ends. */
   onWait = (_waiting: boolean) => {}
   beforeRender = (_elapsed: number) => {}
-  /** A paused tour keeps the camera where it is as well. */
+  /** A pause keeps the camera where it is as well. Asked before every picture. */
   holdsCamera = () => false
   needsLiveReadout = () => false
   /** A line over the picture. With a problem it is about something that failed. */
@@ -436,13 +437,13 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | ShroomMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
     const scene = view && !('view' in view) ? view : undefined
     const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
-      : 'cut' in view ? new SceneMonitor(canvas, view)
+      : 'cut' in view ? new SceneMonitor(canvas, view) : 'shrooms' in view ? new ShroomMonitor(canvas, view)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
@@ -454,7 +455,7 @@ export class Lab {
         if (scene) scene.refresh = () => { this.dirty = true }
       } else {
         if (attached && !this.disposed && monitor instanceof LoupeMonitor) monitor.suspend()
-        else monitor.close()
+        else monitor.close(attached && !this.disposed)
         this.videoMonitors.delete(monitor)
         if (scene) delete scene.refresh
       }
@@ -487,11 +488,12 @@ export class Lab {
       if (!this.disposed && !this.photoOpen) this.renderer?.paintPool(screen, true)
     }
     this.poolMonitor = screen
-    const { sim } = this
+    // A blend or an A/B mix puts another simulation on screen. Ask each time.
+    const { stage } = this
     screen.scene = {
-      get time() { return sim.time },
-      get rings() { return sim.rings },
-      wet: (x, z) => (sim.terrain?.at(x, z) ?? -1) < 0,
+      get time() { return stage.sim.time },
+      get rings() { return stage.sim.rings },
+      wet: (x, z) => (stage.sim.terrain?.at(x, z) ?? -1) < 0,
       repaint,
     }
     repaint()
@@ -756,7 +758,7 @@ export class Lab {
     stage.camera.frame(base)
     stage.camera.reducedMotion = this.camera.reducedMotion
     stage.camera.arrival = 6
-    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : index === 98 ? 0.05 : 3.17
+    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : presets[index]?.name === 'Scarlet in Profile' ? 0.05 : 3.17
     const thumbnail = canvas.hasAttribute('data-tile')
     if (!thumbnail) landscapes.prefetch(opening ?? preset(targetIndex ?? index))
     const pace = this.previewPacer
@@ -1145,9 +1147,13 @@ export class Lab {
     mixed: boolean
     from: number
   } | undefined
-  /** An effect compiled during this report, behind a scene that held its pace until then. */
+  /** A look of the scene, or of a window that has just opened, compiled during this report. */
+  private lookCompiled = false
+  /** An effect compiled during this report, behind a scene that held its pace until then.
+   * Whatever slow frames that brought say nothing about the size the device can hold. */
   private get besideEffect() {
-    return !!this.ahead?.mixed && this.ahead.from === this.index
+    // Compiling alone does not hold a picture this slow for long. The scene is too heavy, and a first visit compiles for half a minute.
+    return (this.lookCompiled && this.fps >= 20) || (!!this.ahead?.mixed && this.ahead.from === this.index)
   }
   /** While a scene plays, compile the effects of all the others, one at a time.
    * Some take seconds, and picking their scene would hold the last picture that
@@ -1236,7 +1242,7 @@ export class Lab {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
   private soundFailed = false
-  private heard: { settings: Settings; play: (paused: boolean, settings: Settings) => void } | undefined
+  private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause
    * and the volume still have to reach it. */
@@ -1246,8 +1252,8 @@ export class Lab {
     this.tended = { paused, level }
     if (paused) this.audio.holdFrame()
     if (!heard) return
-    if (level !== before.level) heard.settings = { ...heard.settings, audioLevel: level }
-    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings)
+    if (level !== before.level) heard.settings = { ...materializeFrame(heard.settings), audioLevel: level }
+    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings, true)
   }
   private advance(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
@@ -1341,7 +1347,7 @@ export class Lab {
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.holdsCamera())
+      const moving = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1430,6 +1436,7 @@ export class Lab {
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
+          else if (monitor instanceof ShroomMonitor) renderer.paintShrooms(monitor, refreshMonitors)
           else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
           else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
           else if (monitor instanceof MoonfallMonitor) monitor.paint(device, refreshMonitors, this.sim.paused)
@@ -1463,6 +1470,7 @@ export class Lab {
         }
         this.frames++
         this.gpuIdle = this.pacer.idle(this.governor.target)
+        this.lookCompiled ||= renderer.compiling
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
         if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
@@ -1488,7 +1496,7 @@ export class Lab {
       this.heard = undefined
       if (this.audio.enabled) {
         const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
-        const play = (paused: boolean, settings: Settings) => {
+        const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
           // A fault in the sound does not stop the picture, nor the next try.
           try {
             audio.update(
@@ -1501,6 +1509,7 @@ export class Lab {
               crossfader,
               forge.sound(settings, time),
               diveAudio(settings, dive),
+              waiting,
             )
             this.soundFailed = false
           } catch (error) {
@@ -1531,6 +1540,7 @@ export class Lab {
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job
         else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()

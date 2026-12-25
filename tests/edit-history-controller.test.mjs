@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 
 // The controller with a shell and a disk made of plain objects.
-const disk = { sessions: new Map(), last: undefined, wait: undefined }
+const disk = { sessions: new Map(), last: undefined, wait: undefined, error: undefined, spare: 0 }
 // Under a name of its own, as other suites share this process.
 globalThis.historyPage = Object.assign(new EventTarget(), { setTimeout, disk, location: { hash: '' } })
 const storage = {
@@ -17,12 +17,24 @@ const storage = {
       export class HistoryStore {
         constructor(id) { this.id = id; disk.last = id }
         static async open() {
+          if (disk.error) throw disk.error
           const kept = disk.sessions.get(disk.last)
           await disk.wait
           return { store: new HistoryStore(disk.last ?? 'tab-' + ++names), kept: kept && structuredClone(kept) }
         }
         async renew() { return new HistoryStore('tab-' + ++names) }
+        async list() {
+          if (disk.error) throw disk.error
+          return [...disk.sessions].filter(([id]) => id !== this.id).map(([id, { steps }]) => ({ id, steps: steps.length }))
+        }
+        async read(id) {
+          if (disk.error) throw disk.error
+          return structuredClone(disk.sessions.get(id))
+        }
+        async remove(id) { return disk.sessions.delete(id) }
+        async makeRoom() { return disk.spare-- > 0 }
         async save(session, put, drop, whole) {
+          if (disk.error) throw disk.error
           const steps = new Map((whole ? [] : disk.sessions.get(this.id)?.steps ?? []).map((step) => [step.id, step]))
           for (const id of drop) steps.delete(id)
           for (const step of put) steps.set(step.id, structuredClone(step))
@@ -114,11 +126,23 @@ class Shell {
     this.edits.look()
     return this.edits.history.line.at
   }
+  morphInto(arrival) {
+    this.goal = arrival
+    this.put({ moving: 'morph' })
+    this.edits.look()
+  }
+  /** The morph is over. */
+  finish() {
+    const { index, settings, shared } = this.goal
+    this.put({ moving: undefined, index, settings, owner: { shared } })
+    this.edits.arrived()
+    this.edits.look()
+  }
   save() { this.edits.save() }
 }
 const loud = (index, level = 95) => ({ ...preset(index), audioLevel: level })
 const start = async () => {
-  Object.assign(disk, { sessions: new Map(), last: undefined, wait: undefined })
+  Object.assign(disk, { sessions: new Map(), last: undefined, wait: undefined, error: undefined, spare: 0 })
   const shell = new Shell()
   await shell.edits.recover(() => assert.fail('nothing was stored'))
   shell.edits.look()
@@ -247,6 +271,27 @@ test('a history that is found late never erases the stored one', async () => {
   moved.shell.edits.undo()
   assert.deepEqual([moved.shell.scene.index, moved.shell.scene.settings.mist], [0, 44])
 })
+test('an update while a loud scene from someone else is open and muted is no step', async () => {
+  const shell = await start()
+  shell.tune({ audioLevel: 20 })
+  shell.open(3, loud(3), true)
+  shell.save()
+  // The new page has the scene before it finds the history, and keeps it.
+  const updated = new Shell()
+  updated.put({ ...structuredClone(shell.scene), owner: { shared: true } })
+  await updated.edits.recover(() => {})
+  updated.edits.look()
+  const { history } = updated.edits
+  assert.deepEqual([updated.level, updated.scene.heldVolume, history.size, history.line.at], [95, 20, 2, 2])
+  updated.edits.undo()
+  assert.deepEqual([updated.scene.index, updated.level], [0, 20])
+  // Another scene than the stored one is still a step.
+  const other = new Shell()
+  other.put({ index: 7, settings: loud(7), owner: { shared: true }, heldVolume: 20 })
+  await other.edits.recover(() => {})
+  other.edits.look()
+  assert.equal(other.edits.history.size, 3)
+})
 test('a damaged stored step is never shown', async () => {
   const first = await start()
   const bad = first.tune({ flow: 5 })
@@ -332,6 +377,24 @@ test('going back and forth past a sound preset earns nothing, and work by hand s
       shell.edits.go(given)
       assert.deepEqual(shell.got, [], `${name}, from the history`)
     }
+    // A drag while a slow change runs is a step of its own, before that goes on.
+    const busy = new Studio()
+    busy.edits.look()
+    busy.open(at)
+    busy.watch.measure()
+    busy.tune(programs[0].patch)
+    busy.edits.goOn(true, ['mist'])
+    busy.tune({ mist: 61 })
+    const { gesture } = busy.edits, { settings: from } = busy.scene
+    gesture.pointers.add(1)
+    gesture.serial++
+    busy.edits.goOn(false, ['mist'])
+    busy.edits.wentOn(from, { ...from, mist: 62 })
+    const last = busy.tune({ mist: 62, flow: 6 })
+    gesture.pointers.clear()
+    busy.edits.undo()
+    assert.deepEqual([busy.scene.settings.flow, busy.scene.settings.mist, busy.edits.history.line.at < last], [6, 61, true])
+    assert.deepEqual(busy.got, [], 'undone to a drag in a slow change')
     const shell = new Studio()
     shell.edits.look()
     shell.open(at)
@@ -371,4 +434,154 @@ test('Undo stops a tour that has yet to show its first scene, and keeps the edit
   shell.put({ index: 3, settings: preset(3), owner: {} })
   edits.undo()
   assert.deepEqual([edits.history.line.at, shell.scene.index, shell.scene.settings.mist], [at, 0, 71])
+})
+
+/** What a tab did before it closed, and a new tab. */
+const after = async (work) => {
+  const old = await start()
+  await work(old)
+  old.save()
+  const id = disk.last
+  disk.last = undefined
+  const shell = new Shell()
+  await shell.edits.recover(() => assert.fail('a new tab starts with its own scene'))
+  shell.edits.look()
+  return { old, id, shell, earlier: shell.edits.sessions }
+}
+const stepsIn = ({ edits: { history } }) => [...history.children().values()].flat()
+
+test('a step of an earlier session opens as a step of this one, and Undo returns', async () => {
+  const ids = {}
+  const { old, id, shell, earlier } = await after((it) => {
+    it.tune({ flow: 9 })
+    it.open(4)
+    ids.kept = it.tune({ mist: 33 })
+    it.edits.undo()
+    ids.other = it.tune({ mist: 66 })
+  })
+  const stored = structuredClone(disk.sessions.get(id))
+  assert.deepEqual((await earlier.list()).map((session) => session.id), [id])
+  const past = await earlier.open(id)
+  assert.deepEqual([past.size, past.line.at], [old.edits.history.size, ids.other])
+
+  shell.tune({ flow: 5 })
+  const mine = shell.tune({ mist: 71 }), before = shell.scene.settings, steps = stepsIn(shell)
+  shell.edits.reopen(past, ids.kept)
+  const { history } = shell.edits
+  assert.deepEqual(shell.scene.settings, old.edits.history.state(ids.kept, preset(0)), 'the scene comes back whole')
+  assert.equal(shell.scene.index, 4)
+  assert.deepEqual([history.size, history.step(history.line.at).kind, history.back()], [steps.length + 1, 'session', mine])
+  shell.edits.reopen(past, ids.other)
+  shell.edits.reopen(past, 0)
+  assert.deepEqual([shell.scene.index, history.size], [0, steps.length + 3])
+  assert.deepEqual(steps.map((step) => history.step(step.id)), steps, 'every step from before is still there')
+  for (let i = 0; i < 3; i++) shell.edits.undo()
+  assert.deepEqual([history.line.at, shell.scene.settings], [mine, before])
+  shell.save()
+  assert.deepEqual(disk.sessions.get(id), stored, 'the earlier session stays as it was')
+
+  // The step is stored like any other.
+  shell.edits.redo()
+  shell.save()
+  const again = await reload()
+  assert.deepEqual([again.scene.index, again.scene.settings.mist, again.edits.history.size], [4, 33, steps.length + 3])
+})
+test('a morph into an earlier session is one step, and nothing if it is stopped', async () => {
+  let goal
+  const { id, shell, earlier } = await after((it) => { it.open(6); goal = it.tune({ mist: 33 }) })
+  const past = await earlier.open(id), mine = shell.tune({ flow: 5 })
+  const halt = shell.halt
+  shell.edits.reopen(past, goal, true)
+  assert.equal(shell.scene.moving, 'morph')
+  shell.halt = () => shell.put({ moving: undefined, settings: { ...shell.scene.settings, mist: 50 } })
+  shell.edits.undo()
+  assert.deepEqual([shell.edits.history.size, shell.edits.history.line.at, shell.scene.settings.flow], [1, mine, 5])
+  shell.halt = halt
+  shell.edits.reopen(past, goal, true)
+  shell.finish()
+  const { history } = shell.edits
+  assert.deepEqual([history.size, history.step(history.line.at).kind, shell.scene.index, shell.scene.settings.mist], [2, 'session', 6, 33])
+  shell.edits.undo()
+  assert.deepEqual([history.line.at, shell.scene.index, shell.scene.settings.flow], [mine, 0, 5])
+})
+test('a shared scene from an earlier session is no louder than this one', async () => {
+  let goal
+  const { id, shell, earlier } = await after((it) => { goal = it.open(3, loud(3), true) })
+  shell.tune({ audioLevel: 20 })
+  shell.edits.reopen(await earlier.open(id), goal)
+  shell.play()
+  assert.deepEqual([shell.scene.index, shell.scene.owner.shared, shell.level], [3, true, 20])
+})
+test('what cannot be read in an earlier session is left out', async () => {
+  const ids = {}
+  const { id, shell, earlier } = await after((it) => {
+    ids.flow = it.tune({ flow: 9 })
+    ids.gone = it.open(4)
+    ids.after = it.tune({ mist: 33 })
+    it.edits.go(ids.flow)
+    ids.fine = it.open(5)
+    ids.odd = it.tune({ mist: 44 })
+    ids.wild = it.tune({ flow: 3 })
+  })
+  const { steps, session } = disk.sessions.get(id), stored = (step) => steps.find((other) => other.id === step)
+  stored(ids.gone).visit.scene = 'A scene that was taken out'
+  stored(ids.odd).at = undefined
+  stored(ids.wild).after.flow = 1e9
+  const past = await earlier.open(id)
+  assert.deepEqual([ids.flow, ids.gone, ids.after, ids.fine, ids.odd, ids.wild].map((step) => !!past.step(step)), [true, false, false, true, false, false])
+  assert.equal(past.line.at, ids.fine)
+  shell.edits.reopen(past, ids.gone)
+  assert.equal(shell.edits.history.size, 0, 'a step that is not there goes nowhere')
+
+  // Without a start there is nothing to show. It is not offered again.
+  session.root.scene = 'A scene that was taken out'
+  assert.equal(await earlier.open(id), undefined)
+  assert.equal(shell.said.at(-1), 'This session could not be opened')
+  assert.deepEqual(await earlier.list(), [])
+  assert.equal(await earlier.open('nobody'), undefined)
+})
+test('a session that cannot go on after an update becomes an earlier one', async () => {
+  const first = await start()
+  first.tune({ flow: 9 })
+  first.open(4)
+  first.save()
+  const id = disk.last, { steps } = disk.sessions.get(id)
+  steps.at(-1).visit.scene = 'A scene that was taken out'
+  const shell = new Shell()
+  await shell.edits.recover(() => assert.fail('its place is gone'))
+  shell.edits.look()
+  shell.tune({ flow: 2 })
+  shell.save()
+  assert.notEqual(disk.last, id)
+  assert.deepEqual([disk.sessions.get(id).steps.length, disk.sessions.get(disk.last).steps.length], [2, 1])
+  assert.equal((await shell.edits.sessions.open(id)).size, 1)
+})
+test('without a disk there are no earlier sessions, and all else works', async () => {
+  Object.assign(disk, { sessions: new Map(), last: undefined, wait: undefined, error: Error('denied') })
+  const shell = new Shell()
+  await shell.edits.recover(() => assert.fail('nothing was stored'))
+  const { sessions } = shell.edits
+  assert.deepEqual([await sessions.list(), await sessions.remove('any'), await sessions.open('any')], [[], false, undefined])
+  shell.edits.look()
+  shell.tune({ flow: 5 })
+  shell.edits.undo()
+  assert.equal(shell.scene.settings.flow, preset(0).flow)
+  // It can also go away later.
+  const { shell: late, earlier } = await after((it) => it.tune({ flow: 9 }))
+  disk.error = Error('closed')
+  assert.deepEqual([await earlier.list(), await earlier.open('any')], [[], undefined])
+  late.tune({ flow: 5 })
+  late.save()
+  disk.error = undefined
+})
+test('a save that failed is made up for as soon as there is room', async () => {
+  const shell = await start()
+  shell.tune({ flow: 5 })
+  shell.tune({ mist: 44 })
+  Object.assign(disk, { error: Error('full'), spare: 1 })
+  shell.save()
+  await new Promise((done) => setTimeout(done, 20))
+  disk.error = undefined
+  await new Promise((done) => setTimeout(done, 400))
+  assert.equal(disk.sessions.get(disk.last).steps.length, 2)
 })

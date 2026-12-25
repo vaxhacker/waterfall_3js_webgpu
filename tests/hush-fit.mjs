@@ -17,7 +17,7 @@ export async function checkHushFit(app, page) {
       for (const automated of [false, true]) {
         const { controls, lost, map } = await studio.evaluate(outOfSight, {
           automated, outputs: '.level output', map: 'deer-map',
-          columns: [['.watching', '.this', '.count'], ['.antlers', '.all', 'maker-mark'], ['look-pill', 'deer-map']],
+          columns: [['.watching', '.this', '.count'], ['.antlers', '.all', 'maker-mark'], ['look-pill', 'deer-map', '.herds']],
         })
         const at = `HUSH at ${width} × ${height}${automated ? ', automated' : ''}`
         // Ten sliders with an LFO and a pin button each, eleven pictures, and what adds and removes deer.

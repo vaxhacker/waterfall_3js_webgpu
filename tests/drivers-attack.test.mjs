@@ -2,7 +2,7 @@
 // "Probed" says what happened then.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { launch, load, trial } from './driven-app.mjs'
+import { launch, load, pointer, trial } from './driven-app.mjs'
 
 const m = await load()
 const near = (a, b, about) => assert.ok(Math.abs(a - b) < 1e-6, `${about}: ${a}, not ${b}`)
@@ -296,6 +296,90 @@ test('a slider for rock, framing, a seed or a count lets go when the next scene 
   }
 })
 
+// Probed: the next scene had the new rate without the new connection, so its own LFO ran at the wrong speed.
+test('an LFO that is changed in a blend stays in its scene as a whole', () => {
+  const lfo = ({ routes, rateA, depthA, phaseA }) => ({ routes, rateA, depthA, phaseA })
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const app = launch(m, { tour: trial(m, { mode, hold: 2, more: { routes: { mist: 1 }, rateA: 0.25, depthA: 12, phaseA: 0 } }) })
+    while (!app.track.active) app.frame()
+    app.run(0.3)
+    const hand = app.grab('rateA').move(3)
+    assert.equal(app.base.rateA, 3, `${mode}: the scene on screen has it`)
+    hand.release()
+    app.grab('depthA').move(40).release()
+    app.shell.mapLFO(new CustomEvent('map', { detail: { key: 'flow', bit: 1 } }))
+    const taken = lfo(app.base)
+    while (app.tour.position === 0) {
+      assert.deepEqual(lfo(app.base), taken, `${mode}: it stays while the blend runs`)
+      app.frame()
+    }
+    app.run(0.1)
+    assert.equal(app.tour.position, 1)
+    assert.deepEqual(lfo(app.base), { routes: { mist: 1 }, rateA: 0.25, depthA: 12, phaseA: 0 }, mode)
+  }
+})
+
+test('an LFO’s rate that is held in a blend stands still until the next scene, also when it is not moved', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const early of [false, true]) {
+    const app = launch(m, { tour: trial(m, { mode, hold: 2, out: 2, back: 2, own: { rateA: [1, 5], routes: [{ mist: 1 }, { flow: 1 }] } }) })
+    let hand = early && app.grab('rateA')
+    while (!app.track.active) app.frame()
+    app.run(2)
+    const at = app.base.rateA
+    assert.ok(early ? at === 1 : at > 1 && at < 5, `${mode}: ${at}`)
+    hand ||= app.grab('rateA')
+    while (app.tour.position === 0) {
+      near(app.base.rateA, at, `${mode}, ${early ? 'held before' : 'pressed on the way'}`)
+      app.frame()
+    }
+    app.run(0.1)
+    assert.deepEqual([app.base.rateA, hand.held], [5, false], mode)
+  }
+})
+
+// Probed, in a repair that was not out yet: the slider let go at the first move, and a key that was held down wrote what the LFO made of the value.
+test('an LFO’s rate stays in the hand in a mix, where another LFO moves it', () => {
+  const app = launch(m)
+  app.tune({ rateA: 2, rateB: 0.7, depthB: 20, routes: { mist: 1, rateA: 2 } })
+  app.run(0.3)
+  app.shell.openMix(3)
+  app.run(0.5)
+  const hand = app.slider('rateA')
+  // In a mix, Explorer shows the side that is edited as its LFOs have it.
+  app.sliders.length = 0
+  const show = () => hand.it.show(m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain))
+  const move = (value) => { hand.it.hand.move(value); app.shell.change({ detail: { rateA: value } }); show(); app.frame(); show() }
+  show()
+  hand.press()
+  for (const value of [3.05, 3.1, 3.15]) {
+    move(value)
+    assert.deepEqual([hand.held, hand.shows], [true, value], 'dragged')
+  }
+  hand.release()
+  show()
+  const start = hand.shows
+  for (let i = 1; i <= 10; i++) {
+    hand.it.hand.key({ key: 'ArrowRight' }, hand.shows)
+    move(Number((hand.shows + 0.01).toFixed(2)))
+    near(app.base.rateA, Number((start + i * 0.01).toFixed(2)), `repeat ${i} of a key`)
+  }
+  hand.it.hand.end()
+})
+
+test('an LFO’s rate stays in the hand in a morph without a tour', () => {
+  const app = launch(m)
+  app.tune({ rateA: 1, routes: { mist: 1 } })
+  app.shell.morphTo(m.presets.findIndex((_, i) => i && Math.abs(m.preset(i).rateA - 1) > 0.3))
+  app.run(1)
+  const hand = app.grab('rateA'), { shows } = hand
+  app.run(0.2)
+  assert.deepEqual([app.track.active, hand.held, hand.shows], [true, true, shows])
+  hand.move(6)
+  app.frame()
+  assert.deepEqual([hand.held, hand.shows], [true, 6])
+  hand.release()
+})
+
 // Vines come in with the second scene, so the way there needs a landscape that neither of the two has.
 const vines = { foliage: [true], vineDensity: [0, 40, 0], vineDrop: [0, 30, 0], branchCover: [0, 30, 0] }
 const phone = { compact: true, limit: 48e6, mesh: 30e6 }
@@ -540,6 +624,24 @@ test('a drag during a slow change is one step, and the slow change goes on in an
   }
 })
 
+test('a mouse button that goes down in a tour does not cut a slow change into steps', () => {
+  for (const settings of [{ flow: 17 }, { macro1: 90 }]) for (const held of [0.05, 1]) {
+    const app = launch(m, { tour: trial(m, { hold: 30 }) }), what = `${Object.keys(settings)}, ${held} s`
+    app.run(2)
+    const from = app.history.line.at, before = app.base
+    use(app, 'change_settings', { settings, seconds: 3 })
+    app.run(1)
+    m.page.dispatchEvent(pointer('pointerdown'))
+    app.run(held)
+    m.page.dispatchEvent(pointer('pointerup', { buttons: 0 }))
+    app.run(4)
+    // What the tour did until then is a step of its own.
+    assert.deepEqual(lately(app, from).map(({ kind }) => kind), ['tour', 'edit'], what)
+    app.shell.edits.undo(); app.update()
+    for (const key of Object.keys(settings)) assert.equal(app.base[key], before[key], what)
+  }
+})
+
 // Found by the random runs: a macro moved the sensor, and the focal length on the way was another one.
 test('a lens without a length of its own keeps its angle of view when the sensor goes along', () => {
   const app = launch(m, { tour: trial(m, { own: { lensMm: [110, 0, 0], fov: [46, 54, 54], sensor: [24, 24, 24] } }) })
@@ -618,7 +720,7 @@ test('a camera move that is chosen in a paused tour plays, and one of the tour w
     return camera.camera.position.toArray().map((x) => x.toFixed(4)).join()
   }
   // What the lab does with the camera in each picture.
-  const watch = (app, seconds) => { for (let i = 0; i < seconds * 20; i++) { app.frame(); app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.sim.paused && app.lab.holdsCamera()) } }
+  const watch = (app, seconds) => { for (let i = 0; i < seconds * 20; i++) { app.frame(); app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.holdsCamera()) } }
   const moves = (app) => { watch(app, 0.05); const before = pose(app); watch(app, 2); return pose(app) !== before }
   for (const own of [{}, { path: ['Orbit'], drift: [0.3] }]) {
     const paused = (patch) => {
@@ -636,6 +738,123 @@ test('a camera move that is chosen in a paused tour plays, and one of the tour w
   watch(app, 1); app.tune({ drift: 0.9 })
   watch(app, 10); app.shell.pause()
   assert.deepEqual([app.tour.position, moves(app)], [1, false], 'the next scene starts fresh')
+})
+
+// Probed: 460 of 548 scenes went on drawing after Pause, because their camera sways or follows a path.
+test('a paused scene stands still, and asks for no more pictures', () => {
+  const advance = (app, seconds) => {
+    let moved = 0
+    for (let i = 0; i < seconds * 20; i++) { app.frame(); moved += app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.holdsCamera()) }
+    return moved
+  }
+  const wander = { path: 'Orbit', drift: 0.3, breath: 2 }
+  const app = launch(m), { camera } = app.lab
+  app.tune(wander)
+  assert.equal(advance(app, 10), 200, 'it moves while it plays')
+  app.shell.pause()
+  assert.equal(advance(app, 2), 0)
+  app.tune({ mist: 7 })
+  assert.equal(advance(app, 2), 0, 'mist does not set the camera in motion')
+  camera.orbitBy(40, 0)
+  assert.ok(advance(app, 1) > 0, 'a hand still turns the view')
+  advance(app, 3)
+  assert.equal(advance(app, 1), 0)
+  camera.auto = true
+  assert.equal(advance(app, 1), 20, 'so does the orbit that B starts')
+  camera.auto = false
+  app.tune({ drift: 0.6 })
+  assert.equal(advance(app, 1), 20, 'a move chosen during the pause plays')
+  app.shell.pause()
+  assert.equal(advance(app, 1), 20)
+  app.shell.pause()
+  assert.equal(advance(app, 1), 0, 'and the next pause holds it')
+  app.tune({ path: 'Manual' })
+  assert.equal(advance(app, 1), 0, 'to turn a move off sets nothing in motion')
+  app.tune({ path: 'Orbit' })
+  assert.equal(advance(app, 1), 20)
+  app.shell.pause()
+  advance(app, 0.05)
+  app.shell.pause()
+  // A scene that opens in a pause, and Replay, still glide to their shot.
+  app.tune({ intro: 6 })
+  app.shell.pause()
+  advance(app, 0.05)
+  app.shell.pause()
+  app.shell.playAgain({ detail: 'intro' })
+  assert.ok(advance(app, app.base.settle / 2) > 0)
+  advance(app, app.base.settle)
+  assert.ok(camera.arrival > app.base.settle)
+  assert.equal(advance(app, 1), 0)
+  app.tune({ diveEnabled: true, diveHeight: -1.5 })
+  app.shell.pause()
+  advance(app, 5)
+  app.shell.pause()
+  assert.equal(advance(app, 1), 0)
+  app.shell.playAgain({ detail: 'dive' })
+  assert.equal(advance(app, 1), 20, 'Replay of a dive plays in a pause')
+})
+
+// Probed in the first version of the pause that stands still.
+test('what is done to the camera in a pause moves it only as long as it should', () => {
+  const advance = (app, seconds) => {
+    let moved = 0
+    for (let i = 0; i < seconds * 20; i++) { app.frame(); moved += app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.holdsCamera()) }
+    return moved
+  }
+  const paused = (patch = {}, play = 10) => {
+    const app = launch(m)
+    app.tune({ path: 'Orbit', breath: 2, drift: 0.4, intro: 0, settle: 5, diveEnabled: false, ...patch })
+    advance(app, play); app.shell.pause()
+    assert.equal(advance(app, play > 5 ? 1 : 0), 0)
+    return app
+  }
+  let app = paused()
+  app.tune({ drift: 0.9 })
+  assert.equal(advance(app, 1), 20)
+  app.undo()
+  assert.equal(advance(app, 1), 0, 'Undo')
+  app.shell.home()
+  advance(app, app.base.settle + 1)
+  assert.equal(advance(app, 1), 0, 'R')
+  app = paused()
+  app.tune({ path: 'Orbit' })
+  assert.equal(advance(app, 1), 20, 'the same path again')
+  app = paused({}, 3)
+  const glide = advance(app, 10)
+  assert.ok(glide > 30 && glide < 50, `the rest of the entrance, ${glide} pictures`)
+  app = paused({ diveEnabled: true, diveHeight: -1.5, diveEase: 12, diveLoop: false }, 1)
+  advance(app, 20)
+  assert.ok(app.lab.camera.dive.progress > 0.999, 'a dive reaches the water')
+  app = paused({ diveEnabled: true, diveHeight: -1.5, diveEase: 3, diveLoop: false }, 20)
+  app.shell.playAgain({ detail: 'dive' })
+  const dive = advance(app, 10)
+  assert.ok(dive >= 60 && dive < 80, `Replay of a dive ends, after ${dive} pictures`)
+  app.shell.pause(); app.shell.playAgain({ detail: 'dive' }); advance(app, 1); app.shell.pause()
+  advance(app, 5)
+  assert.equal(app.lab.camera.dive.progress, 1, 'a pause in the middle of a dive')
+  assert.equal(advance(app, 1), 0)
+  app = paused()
+  app.shell.resetShot()
+  advance(app, app.base.settle + 1)
+  assert.equal(advance(app, 1), 0, 'Reset shot')
+  app = paused()
+  app.tune({ drift: 0.9 })
+  advance(app, 1)
+  app.tune({ mist: 7 })
+  app.undo()
+  assert.equal(advance(app, 1), 20, 'Undo of something else lets a chosen move go on')
+  // An edit and a pause with no picture between them.
+  app = paused(); app.shell.pause(); advance(app, 1)
+  app.tune({ drift: 0.7 }); app.shell.pause()
+  assert.equal(advance(app, 1), 0)
+  // Next in a paused tour, with a hand on a camera slider.
+  app = launch(m, { tour: trial(m, { hold: 5, own: { path: ['Orbit'], drift: [0.3] } }) })
+  advance(app, 1); app.shell.pause()
+  const hand = app.grab('drift').move(0.9)
+  app.shell.stepCue(1); app.update()
+  assert.equal(advance(app, 1), 0, 'the next stop waits for Play')
+  hand.release(); app.update()
+  assert.equal(advance(app, 1), 0)
 })
 
 // Probed: Undo went to 13.6, where the scene has it without the macro that swings it.
