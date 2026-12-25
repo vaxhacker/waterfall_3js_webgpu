@@ -778,7 +778,9 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   var white=sat(g.fx.y*foam*(.53+g.jetAir.y*.56));
   let glint=g.brinkLight.w*min(vec3f(1.4),spec);
   let streak=base*max(.12,.77+.38*wave+.48*ripple+.47*cells+.22*frost);
-  let film=mix(streak,min(vec3f(2.1),skyLight),sat(g.brinkLight.w*fres*.78));
+  // Seen from the height of the edge a run would mirror the rock around it here,
+  // as a strip of stone across the water.
+  let film=mix(streak,min(vec3f(2.1),skyLight),sat(g.brinkLight.w*fres*select(.78,.16,g.channel.x<0.)));
   var milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
   if(stained()){
     milk=stainMilk(milk,frost+.6);
