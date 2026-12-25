@@ -354,6 +354,9 @@ fn nearbyForms(p:vec3f,dir:vec3f,owner:u32,water:bool,limit:f32,cone:f32)->Retur
     if(index==owner && i!=count){continue;}
     let band=index<ribbons;
     if(!water && ((!band && index==owner) || f32(index)+1.==partnerIndex)){continue;}
+    // The place where a drop hangs has no picture of it.
+    let hung=i32(index)-i32(groupLens.glints.z);
+    if(!water&&hung>=0&&hung<i32(groupLens.glints.y)&&u32(groupLens.necks[max(0,hung)].line.w)==owner){continue;}
     let a=groupLens.drops[index];
     let interval=sphereChord(p,dir,a.ball.xyz,orbScale(a));
     if(interval.y<.0001 || interval.x>=hit.t){continue;}
@@ -549,14 +552,20 @@ fn orbPixel(surface:vec3f,id:f32,p:vec3f,distanceTo:f32,point:vec4f,pixel:vec2f)
   var form=a.form;
   var impact=a.strike;
   var age=a.link.z;
+  var body=v.index;
+  var wet=1.;
   if(a.link.x>0.){
     let weight=fused(p,a,b).y;
     n=normalize(mix(pairGradient(p,a),pairGradient(p,b),weight));
     form=mix(form,b.form,weight);
-    if(weight>.5){impact=b.strike; age=b.link.z;}
+    if(weight>.5){impact=b.strike; age=b.link.z; body=u32(a.link.x-1.);}
+    wet=smoothstep(0.,.8,abs(2.*weight-1.));
   }
   if(interior || dot(n,dir)>0.){n=-n;}
-  if(groupLens.glints.y>0.&&v.index<u32(groupLens.glints.z)){n=filmed(p,n,a,v.index);}
+  if(groupLens.glints.y>0.){
+    let pixel=.5*(length(dpdx(p))+length(dpdy(p)))*g.sampling.x;
+    n=filmed(p,n,body,pixel,wet);
+  }
   let skin=orbSkin(p,-dir,n,form.z,a.ball.xyz);
   n=skin.n;
   if(impact.w>.0001){

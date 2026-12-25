@@ -971,7 +971,7 @@ export class SuspendedField {
         const long = 1 + 0.12 * drop.gone
         this.writeBead(next++, point.x, point.y - drop.reach, point.z, drop.radius / Math.sqrt(long), drop.radius * long,
           a[headerLength + this.host * sphereStride + 5]!)
-        a.set([0, 0, 0.07 + 0.17 * drop.gone, 0.75 * drop.gone ** 3, 0, -1, 0, 0], k + 8)
+        a.set([0, 0, 0.05 + 0.19 * drop.gone, 0.75 * drop.gone ** 3, drop.fillet], k + 8)
         a[k + 6] = event % 64
       }
     }

@@ -52,6 +52,8 @@ export interface HangingDrop {
   speed: number
   /** 0 while it hangs, 1 when it lets go. */
   gone: number
+  /** How far the drop and the wet surface run into each other. */
+  fillet: number
   /** Where the neck widens into the surface: radius and length. */
   foot: number
   flare: number
@@ -67,7 +69,7 @@ export interface HangingDrop {
 export function hangingDrop(s: Settings, event: number, phase: number, parent: number): HangingDrop {
   const places = dripPlaces(s), rate = s.orbDrip, vary = s.orbDripVar, seed = s.orbSeed
   const end = dripMoment(s, event), life = Math.max(1e-3, (end - dripMoment(s, event - places)) / rate)
-  const left = Math.min(life, Math.max(0, (end - phase) / rate)), since = life - left
+  const left = Math.min(life, Math.max(0, (end - phase) / rate)), since = life - left, share = since / life
   const usual = Math.min(parent * 0.32, s.orbDripRadius)
   const full = Math.min(parent * 0.32, s.orbDripRadius * (1 + (2 * beadNoise(seed + 1, event) - 1) * vary))
   const thick = dripThickness(s), g = s.gravity * (1 - 0.8 * thick)
@@ -82,7 +84,6 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
     length = falling * (s.orbDripKick + 0.5 * g * falling)
   }
   const seconds = Math.max(0, falling - left), gone = falling > 0 ? seconds / falling : 1 - left / life
-  const share = 1 - left / life, filled = step(0, 1, share)
   const beads: HangingDrop['beads'] = [0.5, 0, 0.75, 0]
   let kept = 1
   if (thick < 0.5) {
@@ -96,20 +97,23 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
       beads[2 * j + 1] = r * swell
     }
   }
-  const radius = full * Math.cbrt(kept * share)
-  // The stump left by the drop before springs back, faster than it fills.
-  const back = Math.exp(-since / (pace * (1.1 + 2 * string + 3 * thick)))
+  // The stump left by the drop before springs back, faster than it fills. What
+  // was in it is the start of this drop.
+  const slack = pace * (1.1 + 2 * string + 3 * thick), back = Math.exp(-since / slack), taken = 1 - Math.exp(-since / pace)
+  const radius = full * Math.cbrt(kept * lerp(0.2 * taken, 1, share))
   const stump = (0.12 + 0.42 * string) * usual * stretch + 0.5 * usual
   const bounce = back * (0.7 + 0.3 * Math.cos(dripPace(s, usual) * 0.8 * since))
-  const neck = 0.74 * radius, rope = usual * (0.2 * string + 0.22 * thick)
+  const neck = 0.72 * radius, rope = usual * (0.2 * string + 0.22 * thick), parting = step(0, 0.4, gone)
   const cone = 0.22 * usual * (stretch + 1) + 0.25 * usual
+  const reach = radius * (1.15 * step(0, 1, share) - 0.1) + stump * bounce + s.orbDripKick * seconds + 0.5 * g * seconds * seconds
   return {
     radius,
-    reach: radius * (1.2 * filled - 0.1) + stump * bounce + s.orbDripKick * seconds + 0.5 * g * seconds * seconds,
+    reach,
     speed: s.orbDripKick + g * seconds,
     gone,
-    foot: usual * lerp(lerp(0.42, 0.9, filled), 0.42, step(0, 1, gone)),
-    flare: lerp(0.5 * radius + cone * back, cone, gone),
+    fillet: usual * lerp(lerp(0.34, 0.8, share), 0.34, step(0, 0.8, gone)),
+    foot: usual * 0.42 * Math.max(back, parting) * step(0.2, 1, reach / usual),
+    flare: lerp(0.4 * usual, cone, Math.max(back, parting)),
     top: lerp(lerp(rope, neck, step(0, 0.3, share)), rope, Math.sqrt(gone)),
     end: neck * Math.cbrt((1 - gone) ** 2) / Math.sqrt(1 + (0.6 * (length * gone * gone)) / Math.max(1e-4, full)),
     beads,

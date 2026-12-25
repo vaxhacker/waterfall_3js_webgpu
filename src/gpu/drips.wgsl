@@ -13,6 +13,7 @@ struct Drip {
   swing:f32, // and how strong that is
   tail:f32,
   hung:bool,
+  fillet:f32, // where it runs into the wet surface
   onRibbon:bool,
   neck:Neck,
   host:Globule,
@@ -24,8 +25,9 @@ fn dripAt(index:u32)->Drip {
   let neck=groupLens.necks[select(0u,index-first,hung)];
   let host=u32(neck.line.w);
   let turn=6.2831853*hash(a.form.z*1.37+3.1);
-  return Drip(a.ball.xyz,a.form.w,a.strike.xyz,a.strike.w,vec3f(cos(turn),0.,sin(turn)),a.link.y,a.link.z,a.link.w,
-    hung,f32(host)<groupLens.counts.z,neck,groupLens.drops[host]);
+  return Drip(a.ball.xyz,a.form.w,select(a.strike.xyz,vec3f(0.,-1.,0.),hung),a.strike.w,
+    vec3f(cos(turn),0.,sin(turn)),a.link.y,a.link.z,a.link.w,
+    hung,a.strike.x,f32(host)<groupLens.counts.z,neck,groupLens.drops[host]);
 }
 
 struct DripWindow {
@@ -42,7 +44,7 @@ struct DripWindow {
   var wide=d.radius*(1.05+d.swing);
   if(d.hung){
     high=d.neck.place.xyz;
-    wide=max(wide,1.9*d.neck.place.w);
+    wide=max(wide,2.6*d.fillet);
   }
   let middle=.5*(high+low);
   let away=distance(middle,eye);
@@ -65,16 +67,16 @@ fn melt(a:f32,b:f32,k:f32)->f32 {
 }
 // Round only on average. It swings between long and flat, leans to one side
 // while it does, and starts with the point where its neck was.
-fn beadGap(p:vec3f,d:Drip)->f32 {
+fn beadGap(p:vec3f,d:Drip,least:f32)->f32 {
   let to=p-d.center;
-  let q=to-d.way*clamp(dot(to,d.way),-d.blur,d.blur);
+  let q=to-d.way*dot(to,d.way)*d.blur/(d.radius+d.blur);
   let far=length(q);
   let n=q/max(1e-6,far);
   let u=-dot(n,d.way);
   let w=dot(n,d.side);
   let shape=1.+d.swing*(cos(d.beat)*(1.5*u*u-.5)+.42*cos(1.94*d.beat)*u*(2.5*u*u-1.5)+.55*sin(1.31*d.beat)*(1.5*w*w-.5))
     +d.tail*exp(7.*(u-1.));
-  return .82*(far-d.radius*shape);
+  return .82*(far-max(least,d.radius)*shape);
 }
 fn ribbonGap(p:vec3f,a:Globule)->f32 {
   let axes=orbScale(a);
@@ -93,17 +95,17 @@ fn ribbonGap(p:vec3f,a:Globule)->f32 {
 // Distance to the drop with all that hangs above it. The thinnest neck is as
 // wide as a pixel, or it would break into dots.
 fn dripBody(p:vec3f,d:Drip,least:f32)->f32 {
-  var gap=beadGap(p,d);
+  let gap=beadGap(p,d,least);
   if(!d.hung){return gap;}
   let reach=max(1e-4,d.neck.place.y-d.center.y);
   let down=d.neck.place.y-p.y;
   let out=length(p.xz-d.neck.place.xz);
-  let flare=exp(-max(0.,down)/max(1e-4,d.neck.line.z));
-  let widening=d.neck.place.w*flare;
-  let line=mix(d.neck.line.x,d.neck.line.y,sat(down/reach));
-  let steep=widening/max(1e-4,d.neck.line.z);
-  var neck=(out-max(least,line+widening))/sqrt(1.+steep*steep);
-  neck=max(neck,down-reach);
+  let along=sat(down/reach);
+  // It widens into the surface above, and its end is inside the drop.
+  let widening=d.neck.place.w*exp(-max(0.,down)/max(1e-4,d.neck.line.z))*(1.-along*along);
+  let steep=widening/max(1e-4,d.neck.line.z)+2.*d.neck.place.w*along/max(reach,d.neck.place.w);
+  var neck=(out-max(least,mix(d.neck.line.x,d.neck.line.y,along)+widening))/sqrt(1.+steep*steep);
+  if(down>reach){neck=max(down-reach,length(vec2f(max(0.,neck),down-reach)));}
   for(var i=0u;i<2u;i++){
     let bead=select(d.neck.beads.xy,d.neck.beads.zw,i==1u);
     if(bead.y>0.){
@@ -119,8 +121,8 @@ fn hostGap(p:vec3f,d:Drip)->f32 {
 }
 fn dripGap(p:vec3f,d:Drip,least:f32)->f32 {
   let gap=dripBody(p,d,least);
-  if(!d.hung||d.neck.place.y-p.y>2.5*d.neck.place.w){return gap;}
-  return melt(gap,hostGap(p,d),.8*d.neck.place.w);
+  if(!d.hung||d.neck.place.y-p.y>3.*d.fillet){return gap;}
+  return melt(gap,hostGap(p,d),d.fillet);
 }
 fn dripSlope(p:vec3f,d:Drip,least:f32,by:f32)->vec3f {
   let e=vec2f(1.,-1.)*by;
@@ -131,15 +133,17 @@ fn dripSlope(p:vec3f,d:Drip,least:f32,by:f32)->vec3f {
 fn dripFirst(eye:vec3f,dir:vec3f,d:Drip,pixel:f32)->vec2f {
   let top=select(d.center-d.way*(d.blur+d.radius*d.tail),d.neck.place.xyz,d.hung);
   let middle=.5*(top+d.center);
-  let bound=distance(top,middle)+1.4*d.radius+d.blur+select(0.,1.2*d.neck.place.w,d.hung);
+  let bound=distance(top,middle)+1.4*d.radius+d.blur+2.*d.fillet*f32(d.hung);
   let along=dot(middle-eye,dir);
   var t=max(.02,along-bound);
   let stop=along+bound;
-  let least=.45*pixel*max(.02,along);
+  // Half a pixel smaller, for a soft edge of one pixel round the outline.
+  let edge=.45*pixel;
+  let least=2.*edge*max(.02,along);
   var closest=vec2f(t,1e3);
   let limit=select(24u,48u,groupLens.film.w>=2.);
   for(var i=0u;i<limit;i++){
-    let gap=dripGap(eye+dir*t,d,least);
+    let gap=dripGap(eye+dir*t,d,least)+edge*t;
     let off=gap/(pixel*t);
     if(off<closest.y){closest=vec2f(t,off);}
     if(off<.08||t>stop){break;}
@@ -190,9 +194,9 @@ fn dripThrough(p:vec3f,dir:vec3f,n:vec3f,eta:f32,d:Drip,coat:vec3f)->vec3f {
   let p=eye+dir*found.x;
   let point=g.vp*vec4f(scenePoint(p),1.);
   if(cover<=0.||point.w<=.07||point.z>point.w||point.z<0.||p.y<poolStage()-.002){discard;}
-  let least=.45*pixel*found.x;
+  let least=.9*pixel*found.x;
   // The surface that it hangs from is drawn by itself.
-  if(d.hung&&d.neck.place.y-p.y<2.5*d.neck.place.w&&dripBody(p,d,least)-hostGap(p,d)>.8*d.neck.place.w){discard;}
+  if(d.hung&&d.neck.place.y-p.y<3.*d.fillet&&dripBody(p,d,least)-hostGap(p,d)>d.fillet){discard;}
   var n=dripSlope(p,d,least,max(.6*pixel*found.x,.012*d.radius));
   if(dot(n,dir)>0.){n=normalize(n-1.02*dir*dot(n,dir));}
   var from_=a;
@@ -215,47 +219,64 @@ fn dripThrough(p:vec3f,dir:vec3f,n:vec3f,eta:f32,d:Drip,coat:vec3f)->vec3f {
   return orbPixel(light,103.,p,found.x,point,v.clip.xy);
 }
 
-// The film on a form that drips. It gathers into threads of water that run down
-// to the places where the drops leave, thicker the lower they are.
+// The film on a form that drips. Beads of water run down it with a thin track
+// behind them, all of them towards the place where the drops leave.
+fn filmRun(turn:f32,down:f32,round:f32,lanes:f32,seed:f32,size:f32)->f32 {
+  let x=turn*lanes/6.2831853;
+  let lane=floor(x);
+  let own=hash(lane*7.31+seed);
+  let other=hash(lane*3.17+seed*2.3+5.);
+  let period=2.6+3.4*own;
+  let t=clockRounds(sceneSeconds(0.),period)+other;
+  let run=t-floor(t);
+  // It hesitates, then runs.
+  let head=-.75+1.8*run*(.35+.65*run);
+  let bend=.18*sin(5.*down+6.28*own)+.09*sin(11.*down+9.*other);
+  let across=(x-lane-.5-.24*(other-.5)-bend)*6.2831853/lanes*round*size;
+  let past=(head-down)*size;
+  let bead=size*(.016+.022*own)*smoothstep(0.,.12,run)*(1.-smoothstep(.9,1.,run));
+  let from_=vec2f(across,past*select(.45,1.,past<0.));
+  let front=max(0.,1.-dot(from_,from_)/max(1e-9,bead*bead));
+  let track=max(0.,1.-across*across/max(1e-9,.2*bead*bead))*exp(-max(0.,past)/(9.*bead+1e-6))*step(0.,past);
+  return bead*(.5*front*front+.12*track*track);
+}
 fn filmHeight(p:vec3f,a:Globule,index:u32)->f32 {
   let size=a.form.w;
-  var turn=0.;
   var fade=1.;
   var sink=vec3f(0.);
   var weight=0.;
+  let first=u32(groupLens.glints.z);
   for(var i=0u;i<u32(groupLens.glints.y);i++){
     let neck=groupLens.necks[i];
     if(u32(neck.line.w)!=index){continue;}
     let to=neck.place.xyz-p;
     let near=dot(to,to);
-    let pull=1./pow(near+.0004*size*size,2.);
-    sink+=pull*neck.place.xyz;
-    weight+=pull;
-    fade*=smoothstep(1.2,3.2,sqrt(near)/max(1e-4,neck.place.w));
+    sink+=neck.place.xyz;
+    weight+=1.;
+    fade*=smoothstep(2.2,4.4,sqrt(near)/max(1e-4,groupLens.drops[first+i].strike.x));
   }
+  let to=(p-a.ball.xyz)/size;
+  var turn=0.;
+  var round=.75;
   if(index<u32(groupLens.counts.z)){
     let q=ribbonLocal((p-a.ball.xyz)/orbScale(a));
     turn=atan2(q.z,q.x);
   }else{
-    let from_=select(a.ball.xyz,sink/max(1e-9,weight),weight>0.);
-    turn=atan2(p.z-from_.z,p.x-from_.x);
+    let from_=select(vec3f(0.),sink/max(1.,weight)-a.ball.xyz,weight>0.)/size;
+    let out=to.xz-from_.xz*(.5-.5*to.y);
+    turn=atan2(out.y,out.x);
+    round=length(out);
   }
-  let low=sat(.5-.55*(p.y-a.ball.y)/size);
-  let down=(p.y-a.ball.y)/size;
-  let clock=sceneSeconds(0.);
-  let wander=.35*sin(3.1*down+a.form.z);
-  let wide=sin(9.*turn+1.4*sin(2.*turn+a.form.z)+wander);
-  let fine=sin(16.*turn+2.1*sin(3.*turn-a.form.z)-1.3*wander);
-  let first=.62+.38*sin(clockAngle(clock,7.,11.*down+4.*sin(2.*turn)));
-  let second=.55+.45*sin(clockAngle(clock,11.,17.*down+5.*sin(3.*turn+1.)));
-  let lumps=.5+.5*sin(clockAngle(clock,9.,14.*down+3.*sin(5.*turn)));
-  return size*fade*mix(.12,1.,low)*
-    (.016*exp(5.*(wide-1.))*first+.008*exp(5.*(fine-1.))*second+.0016*lumps);
+  let swell=sin(clockAngle(sceneSeconds(0.),5.,-13.*to.y+3.*sin(2.*turn+a.form.z)));
+  return fade*(filmRun(turn,-to.y,round,13.,a.form.z,size)+filmRun(turn+2.,-to.y,round,8.,a.form.z+17.,size)
+    +.0011*size*swell*smoothstep(-.7,.6,-to.y));
 }
-fn filmed(p:vec3f,n:vec3f,a:Globule,index:u32)->vec3f {
+fn filmed(p:vec3f,n:vec3f,index:u32,pixel:f32,strength:f32)->vec3f {
+  let a=groupLens.drops[index];
   let side=normalize(cross(n,select(vec3f(1.,0.,0.),vec3f(0.,1.,0.),abs(n.y)<.9)));
   let up=cross(n,side);
-  let by=.008*a.form.w;
+  let by=max(.004*a.form.w,.7*pixel);
   let here=filmHeight(p,a,index);
-  return normalize(n-(side*(filmHeight(p+side*by,a,index)-here)+up*(filmHeight(p+up*by,a,index)-here))/by);
+  let slope=vec2f(filmHeight(p+side*by,a,index)-here,filmHeight(p+up*by,a,index)-here)/by;
+  return normalize(n-(side*slope.x+up*slope.y)*strength*(1.-smoothstep(.012,.05,pixel/a.form.w)));
 }
