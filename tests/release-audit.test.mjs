@@ -259,6 +259,43 @@ test('a browser that draws nothing while an effect compiles prepares no more of 
   assert.equal(paused.asked.length, 2)
 })
 
+test('in a tour the stops after the next one are prepared in their order, one effect at a time', async () => {
+  const { lab, frames, pass } = preparing(), jobs = [], asked = [], lacks = [2, 0, 1]
+  const scenes = lacks.map((_, i) => ({ ...m.preset(i + 4) }))
+  lab.budget.render = (settings) => settings
+  lab.comingScenes = () => scenes
+  lab.stage.renderer.compileAhead = (settings) => {
+    const i = scenes.indexOf(settings)
+    if (!lacks[i]) return
+    lacks[i]--
+    asked.push(i)
+    return new Promise((resolve) => jobs.push(resolve))
+  }
+  lab.lookAhead(true)
+  lab.lookAhead(true)
+  assert.deepEqual(asked, [0], 'one at a time')
+  for (let i = 0; i < 4; i++) {
+    await frames(2, 1)
+    jobs.shift()?.()
+    await new Promise(setImmediate)
+    lab.lookAhead(true)
+  }
+  assert.deepEqual(asked, [0, 0, 2], 'and none of the other scenes')
+  // A browser that draws nothing meanwhile is left alone.
+  const other = preparing()
+  other.lab.comingScenes = () => scenes
+  other.lab.lookAhead(true)
+  let release
+  other.lab.device.queue.onSubmittedWorkDone = () => new Promise((resolve) => { release = resolve })
+  other.lab.submitted(other.lab.device, performance.now())
+  await pass(330)
+  await other.finish()
+  release()
+  await pass(1)
+  other.lab.lookAhead(true)
+  assert.equal(other.asked.length, 1)
+})
+
 test('no effect is prepared in a recording, a hidden page, a pause, software, on a phone or while a device is measured', () => {
   for (const [name, change] of Object.entries({
     recording: (lab) => { lab.recordSize = { width: 1920, height: 1080 } },
@@ -3242,7 +3279,7 @@ test('the first automatic launch after a cut uses the arriving collision terrain
   assert.equal(device.log.live, 0)
 })
 
-test('the last picture and every clock hold while a scene compiles, even if that fails', async (t) => {
+test('the last scene plays on and every clock of the next one holds while it compiles, even if that fails', async (t) => {
   let canceled = 0
   globalThis.cancelAnimationFrame = () => { canceled++ }
   t.after(() => { delete globalThis.cancelAnimationFrame })
@@ -3252,7 +3289,9 @@ test('the last picture and every clock hold while a scene compiles, even if that
     const draws = []
     const errors = []
     lab.onError = (reason) => errors.push(reason)
-    lab.stage.renderer.render = () => draws.push(lab.index)
+    const names = new Map([0, 4].map((index) => [m.preset(index).flow, index]))
+    assert.equal(names.size, 2)
+    lab.stage.renderer.render = (_output, _camera, _sim, { flow }) => draws.push(names.get(flow))
     let end
     lab.stage.renderer.prefetch = () => new Promise((resolve, reject) => { end = { resolve, reject } })
     lab.animate(20)
@@ -3261,7 +3300,7 @@ test('the last picture and every clock hold while a scene compiles, even if that
     shell.tour = new m.TourPlayer({ name: 'Held', loop: false, cues })
     const before = [lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold]
     for (const now of [40, 2000, 9000]) lab.animate(now)
-    assert.deepEqual(draws, [0])
+    assert.deepEqual(draws, [0, 0, 0, 0])
     assert.deepEqual([lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold], before)
     assert.match(lab.beginPhoto(), /finish loading/)
     if (ending === 'lost device') {
@@ -3274,7 +3313,7 @@ test('the last picture and every clock hold while a scene compiles, even if that
     end[ending](Error('Compile'))
     await new Promise(setImmediate)
     lab.animate(9016)
-    assert.deepEqual(draws, [0, 4])
+    assert.deepEqual(draws, [0, 0, 0, 0, 4])
     // The wait itself is not added to the cue or the water.
     assert.ok(shell.tour.elapsedHold < 0.1 && lab.sim.time < 0.1)
     assert.deepEqual(errors, [])
@@ -3352,6 +3391,128 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   frames(180)
   assert.deepEqual(heard, [[false, lab.settings.flow, 12, lab.settings.audioTempo, false]])
   assert.notEqual(lab.settings.flow, flow)
+})
+
+// A lab that notes each picture, and compiles an effect only when the test says so.
+function waitingLab(index = 0, change = {}) {
+  const { lab, shell } = controller(), pictures = [], clears = [], state = { now: 0, compiles: false }
+  lab.index = index
+  lab.settings = { ...m.preset(index), ...change }
+  lab.camera.frame(lab.settings)
+  Object.assign(lab.stage.renderer, {
+    render(_output, camera, sim, live) {
+      if (state.breaks) throw Error('Nothing to draw with')
+      pictures.push({ sim, camera, time: sim.time, live, view: camera.vp.elements.map((x) => +x.toFixed(9)).join(), bodies: sim.bodies.map((b) => b.p.toArray().join()).join(' ') })
+    },
+    clear: () => clears.push(pictures.length),
+    prefetch: () => state.compiles ? new Promise((resolve) => { state.ready = async () => { resolve(); await new Promise(setImmediate) } }) : undefined,
+  })
+  const play = (frames) => { for (let i = 0; i < frames; i++) { state.now += 16; lab.animate(state.now) } }
+  return { lab, shell, pictures, clears, state, play }
+}
+
+test('a scene that was left plays on just as it would have, until the next one can be drawn', async () => {
+  // Drops fall, the camera drifts and an oscillator swings.
+  const change = { path: 'Orbit', routes: { mist: 1 }, rateA: 0.5, depthA: 20 }
+  const stays = waitingLab(0, change), goes = waitingLab(0, change)
+  stays.play(150)
+  goes.play(100)
+  goes.state.compiles = true
+  const { lab } = goes, { sim, camera } = lab, before = goes.clears.length
+  goes.shell.load(4)
+  goes.play(50)
+  const seen = ({ time, view, bodies, live: { mist, flow } }) => ({ time, view, bodies, mist, flow })
+  assert.deepEqual(goes.pictures.map(seen), stays.pictures.map(seen))
+  assert.ok(new Set(goes.pictures.slice(-50).map(({ view }) => view)).size > 40, 'the camera moves')
+  assert.equal(goes.clears.length, before, 'its waves stay')
+  // The next scene has not begun meanwhile.
+  assert.deepEqual([lab.sim, lab.camera, lab.sim.time, lab.sim.bodies.length], [sim, camera, 0, 0])
+  goes.state.compiles = false
+  await goes.state.ready()
+  goes.play(1)
+  assert.equal(goes.clears.length, before + 1)
+  const first = goes.pictures.at(-1)
+  assert.deepEqual([first.sim, first.live.flow, goes.pictures.length], [sim, m.preset(4).flow, 151])
+  assert.ok(first.time < 0.1)
+})
+
+test('a pause holds the scene that was left, and Play goes on from there', async () => {
+  const { lab, shell, pictures, state, play } = waitingLab()
+  play(10)
+  state.compiles = true
+  shell.load(4)
+  play(5)
+  lab.sim.paused = true
+  play(100)
+  assert.equal(pictures.length, 15)
+  lab.sim.paused = false
+  play(5)
+  assert.equal(pictures.length, 20)
+  assert.ok(pictures.at(-1).time - pictures[14].time < 0.15, 'the pause is not made up for')
+})
+
+test('of two scenes picked in a row only the second one comes', async () => {
+  const { shell, pictures, state, play } = waitingLab()
+  play(10)
+  state.compiles = true
+  shell.load(4)
+  play(5)
+  const { ready } = state
+  shell.load(6)
+  play(5)
+  await ready()
+  play(5)
+  assert.ok(pictures.every(({ live }) => live.flow === m.preset(0).flow))
+  state.compiles = false
+  await state.ready()
+  play(5)
+  assert.deepEqual([...new Set(pictures.map(({ live }) => live.flow))], [m.preset(0).flow, m.preset(6).flow])
+  assert.notEqual(m.preset(4).flow, m.preset(6).flow)
+})
+
+test('a scene picked in the middle of a morph keeps the last picture, and one that is there at once copies nothing', async () => {
+  const { lab, shell, pictures, state, play } = waitingLab()
+  play(10)
+  let copies = 0
+  const { sim } = lab, fork = sim.forkForPhoto
+  sim.forkForPhoto = function () { copies++; return fork.call(this) }
+  shell.load(2)
+  play(3)
+  assert.deepEqual([copies, pictures.length], [0, 13])
+  lab.stage.draw = () => {}
+  Object.defineProperty(lab.stage, 'single', { get: () => false })
+  play(2)
+  state.compiles = true
+  shell.load(4)
+  play(5)
+  assert.deepEqual([copies, pictures.length], [0, 13])
+})
+
+test('a scene that cannot play on leaves its last picture, and the next one comes all the same', async () => {
+  const { shell, pictures, state, play } = waitingLab()
+  play(10)
+  state.compiles = true
+  shell.load(4)
+  state.breaks = true
+  play(5)
+  state.breaks = state.compiles = false
+  await state.ready()
+  play(2)
+  assert.deepEqual(pictures.map(({ live }) => live.flow).slice(9), [m.preset(0).flow, m.preset(4).flow, m.preset(4).flow])
+})
+
+test('a scene from a file waits like a pick', async () => {
+  const { lab, shell, pictures, state, play } = waitingLab(), text = m.sceneJSON(m.preset(4), new m.CameraRig(), new m.Simulation(), 4)
+  play(10)
+  state.compiles = true
+  lab.applyScene(text)
+  play(5)
+  assert.deepEqual([pictures.length, pictures.at(-1).live.flow, shell.lab.index], [15, m.preset(0).flow, 4])
+  assert.ok(pictures.at(-1).time > pictures[9].time)
+  state.compiles = false
+  await state.ready()
+  play(1)
+  assert.equal(pictures.at(-1).live.flow, m.preset(4).flow)
 })
 
 test('the puddle of RiPPLEZ reads the water on screen after a blend and across an A/B mix', () => {
@@ -3439,6 +3600,31 @@ test('slow frames beside an effect being prepared leave the picture alone, and a
   lab.index = 1
   await play(30, 5)
   assert.notDeepEqual(size(), other)
+})
+
+test('slow frames while the next scene compiles leave the picture alone', async () => {
+  const { lab } = controller(), { beforeRender } = lab
+  lab.adapterLabel = 'nvidia'
+  lab.spatial = { prepare() {}, clear() {} }
+  let waits = true, now = performance.now()
+  lab.beforeRender = (elapsed) => { lab.stage.awaited = waits; return beforeRender(elapsed) }
+  lab.recheck()
+  const play = async (hz, seconds) => {
+    for (let frame = 0; frame < seconds * hz; frame++) {
+      lab.pacer.measure(1000 / hz)
+      now += 1000 / hz
+      lab.animate(now)
+      await undefined
+    }
+  }
+  const size = () => [lab.fit.level, lab.governor.scale]
+  await play(60, 5)
+  const before = size()
+  for (const hz of [40, 20, 12]) await play(hz, 4)
+  assert.deepEqual(size(), before)
+  waits = false
+  await play(30, 8)
+  assert.notDeepEqual(size(), before, 'a scene that is slow by itself still gets a lighter picture')
 })
 
 test('a routed speed uses the same clock through uneven callbacks and pause', () => {

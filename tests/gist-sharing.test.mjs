@@ -112,8 +112,8 @@ test('scenes, tours and packs come back unchanged from their text', async () => 
   const plain = m.readDocument(json)
   assert.deepEqual([plain.scene.index, plain.scene.changed, plain.tours.length], [4, true, 0])
   assert.equal(m.readDocument(scene()).scene.changed, false)
-  // Links always say whether these have a hard floor, and how this garden is seen.
-  const told = m.presets.flatMap(({ name }, i) => m.preset(i).hardFloor || name === 'Hemp Garden' ? [i] : [])
+  // Links always say whether these have a hard floor, how this garden is seen, and where a lighthouse stands.
+  const told = m.presets.flatMap(({ name }, i) => m.preset(i).hardFloor || name === 'Hemp Garden' || m.preset(i).signalTower ? [i] : [])
   assert.ok(told.length > 3)
   for (const i of told) {
     const untouched = m.readDocument(await m.readShare(new URL(await m.shareURL(scene(i), site)).hash))

@@ -33,6 +33,7 @@ export class FlightPressure extends SettingsPanel {
       <small>${drag < 0.1 ? '<0.1' : drag.toFixed(1)}% air drag · ${airTime(s).toFixed(2)} s from lip to pool<br>
         ${result}</small>
       ${wet && coolable ? this.sliders('jetTemp', 'skinDepth', 'escapeRate') : nothing}
+      ${this.sliders('boilAway', 'boilLevel', 'boilBank')}
     `
   }
 }

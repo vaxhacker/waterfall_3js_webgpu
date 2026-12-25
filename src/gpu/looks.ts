@@ -2,6 +2,8 @@
 export type Look =
   | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'surging falls' | 'kinds of surges' | 'clean water' | 'stained water' | 'mist' | 'leaf edges' | 'bamboo edges' | 'poppies' | 'poppy window' | 'palms' | 'palm window' | 'moss' | 'lichen' | 'moss strands' | 'stone window' | 'moss window' | 'rock slide' | 'dry slide' | 'ice column' | 'ice front' | 'deer' | 'deer window' | 'glints' | 'mushroom window'
   | 'redwoods' | 'sequoias' | 'redwood shadows' | 'redwood window' | 'sequoia window' | 'christmas trees' | 'christmas window'
+  | 'boiling falls' | 'whole falls'
+  | 'vines'
 
 /** These also wait when another scene opens. */
 const patient: ReadonlySet<Look> = new Set<Look>(['wet rock', 'lava fire', 'poppy window', 'palm window', 'mushroom window', 'stone window', 'moss window', 'deer window', 'christmas window',

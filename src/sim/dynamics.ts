@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
 import { insideResort } from './resort'
@@ -418,6 +419,7 @@ export class Simulation {
     out.airMotion.restore(this.airMotion.snapshot())
     out.floodMemory.copy(this.floodMemory)
     out.mossGrowth.copy(this.mossGrowth)
+    out.patterns.copy(this.patterns)
     out.hearth.copy(this.hearth)
     out.quench.restore(this.quench.snapshot())
     out.drumFires.restore(this.drumFires.snapshot())
@@ -804,7 +806,7 @@ export class Simulation {
     const tube = this.works.active ? this.works.tube : undefined
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
     this.surges.advance(s, this.transit.seconds)
-    if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
+    if (tube) this.works.finish(s, STEP, this.transit.discharge(0)! * landedShare(s))
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     this.swell.follow(s, this.time)
@@ -916,7 +918,8 @@ export class Simulation {
       // The CPU terrain raster contains the undeformed mesh. Within the
       // channel, buoyancy and bed contact must use the local water level.
       const before = kind !== 'drop' && oldY > 4 && !b.overBrink ? riverAt(s, p.x, p.z, radius) : undefined
-      const previous =
+      // A drop needs the level it came from only in the step in which it lands.
+      const previous = kind === 'drop' ? 0 :
         before?.height ??
         floor?.level(p.x, p.z) ??
         (vortex?.height ?? 0) +
@@ -963,7 +966,7 @@ export class Simulation {
               v.z += response * floor.sample(p.x, p.z, 3) / water
             }
             v.x += response * (vortex?.vx ?? 0)
-            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
+            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * landedShare(s) * (1 - s.freeze / 100)) / 10.5)
           }
           if (b.drive && water > 0.5 * oldHalf) reboundChecker(s, b, depth, incoming, STEP)
         }
@@ -1081,7 +1084,8 @@ export class Simulation {
         p.y - half <= surface &&
         (river || b.overBrink || height <= Math.max(0, surface)) &&
         (water >= 0.0001 || kind === 'drop') &&
-        (oldY - oldHalf >= previous || b.age === STEP || (floor && kind === 'drop')) &&
+        (b.age === STEP || (floor && kind === 'drop') || oldY - oldHalf >= (kind !== 'drop' ? previous :
+          (vortex?.height ?? 0) + (oldY <= oldHalf + band ? poolBefore(oldX, oldZ) : 0))) &&
         (b !== stick || (this.hearth.state !== 'Floating' && v.y <= 0))
       ) {
         b.overBrink = false

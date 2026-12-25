@@ -219,7 +219,9 @@ test('switching foliage preserves solid triangles, collision heights, and fixed 
   for (let i = plants.withoutHemp * 8; i < plants.vertices.length; i += 8)
     assert.equal(Math.floor(plants.vertices[i + 6]), 10)
   const vines = prepare({ ...rain, vineDensity: 1, vineDrop: 1 }, true)
-  assert.equal(vines.withoutHemp, vines.vertices.length / 8, 'trailing vines keep the whole draw')
+  assert.equal(vines.withoutHemp, plants.withoutHemp)
+  assert.equal(vines.vertices.length, plants.vertices.length, 'vines are no part of the land')
+  assert.ok(!plants.terrain.vines && vines.terrain.vines.clumps.length > 0)
 })
 
 test('rapid selection coalesces in-flight landscape jobs, then releases waits after worker failure', async () => {

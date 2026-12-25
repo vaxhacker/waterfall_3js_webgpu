@@ -405,10 +405,10 @@ export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0,
 
 // The public liveSettings API returns an enumerable scene for editors,
 // serialization and capture. A draw only needs a read-through view.
-export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
+export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
-  const live = applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base)), sim.time, sim.airMotion)
+  const live = applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base), pace), sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }
 
