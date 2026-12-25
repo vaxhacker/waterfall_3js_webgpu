@@ -737,7 +737,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   poolHall(s, tri, preview)
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
-  waterfront(s, tri, preview, lightGround)
+  waterfront(s, tri, preview, lightGround, data.subarray(0, cursor), bankStart)
   wizardPalace(s, tri, preview)
   const terraceStart = cursor
   terraceArchitecture(s, tri, preview)
