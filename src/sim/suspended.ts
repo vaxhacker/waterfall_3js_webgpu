@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { Body } from './dynamics'
-import { RibbonProfile, beadNoise, dripSlots, formDials, maxFlyingBeads } from './liquid-forms'
+import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPlaces } from './drips'
+import { RibbonProfile, beadNoise, formDials, maxFlyingBeads } from './liquid-forms'
 import { riverAt, riverPoint } from './channel'
 import type { OrbResponse } from './sphere-contacts'
 import { defineDials } from './dials'
@@ -722,7 +723,10 @@ export function sphereAnchor(s: Settings, travel = 0) {
 // tint and phase, a link to a touching neighbor, and a surface impulse.
 export const sphereStride = 16
 export const headerLength = 40
-export const sphereFloats = headerLength + (sphereLimit+dripSlots) * sphereStride
+// Each hanging drop also has a row for its neck, after all the instances.
+export const neckStride = 12
+export const neckStart = headerLength + (sphereLimit + maxDripPlaces + maxFlyingBeads) * sphereStride
+export const sphereFloats = neckStart + maxDripPlaces * neckStride
 export const shadeCount = 4
 
 export class SuspendedField {
@@ -736,6 +740,12 @@ export class SuspendedField {
   ribbons = 0
   segments = 0
   sides = 0
+  /** Rows of the table before the first drop. */
+  forms = 0
+  /** Drops that hang. Their rows come next. */
+  hung = 0
+  /** The form that the last place asked for is on. */
+  host = 0
   readonly profile = new RibbonProfile()
   private readonly bead = new Vector3()
 
@@ -902,73 +912,94 @@ export class SuspendedField {
     }
   }
 
-  /** Only the primary forms participate in the drip supply. Independent
-   * sites fill in parallel, sharing one rate rather than multiplying it. */
-  attach(i:number, bias:number, angle:number, point:Vector3) {
-    const a=this.data,k=headerLength+i*sphereStride
-    if(i<this.ribbons)this.profile.underside(bias,point)
-    else{
-      const radial=.67*bias
-      point.set(radial*Math.cos(angle),-Math.sqrt(1-radial*radial),radial*Math.sin(angle))
+  /** The lowest wet place of a form, `out` of it by a share of its spread and
+   * towards an angle. Where another form covers that place, its own lowest one. */
+  attach(i: number, out: number, angle: number, point: Vector3) {
+    const a = this.data, k = headerLength + i * sphereStride
+    if (i < this.ribbons) this.profile.underside(out * Math.cos(angle), point)
+    else {
+      const radial = 0.5 * out
+      point.set(radial * Math.cos(angle), -Math.sqrt(1 - radial * radial), radial * Math.sin(angle))
     }
-    return point.set(a[k]!+point.x*a[k+3]!,a[k+1]!+point.y*a[k+4]!,a[k+2]!+point.z*a[k+3]!)
+    this.host = i
+    return point.set(a[k]! + point.x * a[k + 3]!, a[k + 1]! + point.y * a[k + 4]!, a[k + 2]! + point.z * a[k + 3]!)
   }
 
-  hanging(s:Settings,event:number,progress:number,point:Vector3) {
-    const i=(event-1)%Math.round(s.orbCount)
-    const spread=(beadNoise(s.orbSeed,event)*2-1)*s.orbDripSpread
-    this.attach(i,spread,event*2.39996323,point)
-    const k=headerLength+i*sphereStride
-    const radius=Math.min(this.data[k+7]!*.32,
-      s.orbDripRadius*(1+(beadNoise(s.orbSeed+1,event)*2-1)*s.orbDripVar)) * Math.cbrt(progress)
-    const stretch=1+s.orbDripLength*progress**3
-    point.y-=radius * (.66*progress+stretch-.43)
-    return radius
+  /** The place that drop number `event` leaves from. Places stay where they
+   * are on a form, so that one drop after another comes from the same one. */
+  private seat(s: Settings, event: number, point: Vector3) {
+    const forms = Math.round(s.orbCount), places = dripPlaces(s)
+    const place = (event - 1) % places, i = place % forms, seat = Math.floor(place / forms)
+    const seats = Math.floor((places - 1 - i) / forms) + 1
+    const near = beadNoise(s.orbSeed + 3, place), turn = beadNoise(s.orbSeed + 4, place) - 0.5
+    if (i < this.ribbons) {
+      const along = seats > 1 ? (2 * (seat + 0.5 + 0.7 * turn)) / seats - 1 : turn
+      return this.attach(i, along * s.orbDripSpread, 0, point)
+    }
+    this.attach(i, s.orbDripSpread * (seats > 1 ? 0.3 + 0.7 * near : 0.5 * near), (tau * (seat + 0.6 * turn)) / seats + tau * beadNoise(s.orbSeed + 5, i), point)
+    const a = this.data
+    for (let j = this.ribbons; j < forms; j++) {
+      const k = headerLength + j * sphereStride
+      const inside = Math.hypot((point.x - a[k]!) / a[k + 3]!, (point.y - a[k + 1]!) / a[k + 4]!, (point.z - a[k + 2]!) / a[k + 3]!) < 1
+      if (j !== i && inside) return this.attach(j, 0, 0, point)
+    }
+    return point
   }
 
-  /** Rendering-only shapes go after the physical contact table. Keep
-   * subpixel necks off the flight list and never draw a detached drop
-   * twice (as a regular water particle and a suspended metal one). */
-  appendBeads(s:Settings, phase:number, bodies:readonly Body[], dt:number) {
-    let next=this.count
-    if(!next)return 0
-    if(s.orbDrip>0) {
-      const sites=Math.round(s.orbDripSites)
-      for(let j=1;j<=sites;j++){
-        const event=Math.floor(phase)+j
-        const progress=Math.max(0,1-(event-phase)/sites)
-        const point=this.bead
-        const r=this.hanging(s,event,progress,point)
-        if(r<.001)continue
-        const i=(event-1)%Math.round(s.orbCount)
-        const tint=this.data[headerLength+i*sphereStride+5]!
-        const stretch=s.orbDripLength*progress**3
-        const ratio=1+.23*Math.sin(Math.PI*progress)+.12*stretch
-        this.writeBead(next++,point.x,point.y,point.z,r/Math.sqrt(ratio),r*ratio,tint)
-        const neck=.6*r*(1-.91*progress**4)
-        const length=r*(.27+stretch+.25*progress)
-        this.writeBead(next++,point.x,point.y+length*.6,point.z,neck,length*.81,tint)
+  /** Drop number `event` as it hangs at a reading of the drip clock. The point
+   * is its place on the wet surface, `host` the form that has it. */
+  hanging(s: Settings, event: number, phase: number, point: Vector3) {
+    this.seat(s, event, point)
+    return hangingDrop(s, event, phase, this.data[headerLength + this.host * sphereStride + 7]!)
+  }
+
+  /** Rendering-only shapes go after the physical contact table: a row for each
+   * hanging drop, then those in the air. */
+  appendBeads(s: Settings, phase: number, bodies: readonly Body[], dt: number) {
+    const a = this.data
+    let next = this.count
+    this.forms = next
+    this.hung = 0
+    if (!next) return 0
+    if (s.orbDrip > 0) {
+      const places = dripPlaces(s), first = Math.floor(phase)
+      for (let event = Math.max(1, first); event <= first + places + 1; event++) {
+        if (dripMoment(s, event) <= phase || dripMoment(s, event - places) > phase || this.hung === maxDripPlaces) continue
+        const point = this.bead, drop = this.hanging(s, event, phase, point)
+        const n = neckStart + this.hung++ * neckStride, k = headerLength + next * sphereStride
+        a.set([point.x, point.y, point.z, drop.foot, drop.top, drop.end, drop.flare, this.host, ...drop.beads], n)
+        const long = 1 + 0.12 * drop.gone
+        this.writeBead(next++, point.x, point.y - drop.reach, point.z, drop.radius / Math.sqrt(long), drop.radius * long,
+          a[headerLength + this.host * sphereStride + 5]!)
+        a.set([0, 0, 0.07 + 0.17 * drop.gone, 0.75 * drop.gone ** 3, 0, -1, 0, 0], k + 8)
+        a[k + 6] = event % 64
       }
     }
-    let flying=0
-    for(const b of bodies){
-      if(b.suspended===undefined||b.kind!=='drop')continue
-      if(flying===maxFlyingBeads)break
-      const ratio=1+.17*Math.exp(-b.age*5)*Math.cos(b.age*31)
-      this.writeBead(next++,b.p.x+b.v.x*dt,b.p.y+b.v.y*dt,b.p.z+b.v.z*dt,b.radius/Math.sqrt(ratio),b.radius*ratio,b.suspended)
+    a[33] = this.hung
+    a[34] = this.forms
+    let flying = 0
+    const thick = dripThickness(s), usual = 0.5 * s.orbDripRadius, exposure = Math.min(1, s.timeScale) / 90
+    for (const b of bodies) {
+      if (b.suspended === undefined || b.kind !== 'drop') continue
+      if (flying === maxFlyingBeads) break
+      const age = b.age + dt, speed = b.v.length(), k = headerLength + next * sphereStride
+      const pace = dripPace(s, b.radius), calm = Math.exp((-pace * age * (0.05 + 1.2 * thick)) / 3)
+      // Drawn out by its own speed during an exposure, and thinner for it.
+      const blur = Math.min(1.3 * b.radius, 0.5 * speed * exposure), r = b.radius * (1 + blur / b.radius) ** -0.3
+      this.writeBead(next++, b.p.x + b.v.x * dt, b.p.y + b.v.y * dt, b.p.z + b.v.z * dt, r, b.radius ** 3 / r ** 2, b.suspended)
+      a.set([0, pace * age, (b.radius > usual ? 0.24 : 0.32) * calm, b.radius > usual ? 0.75 * Math.exp(-0.9 * pace * age) : 0], k + 8)
+      a.set(speed > 1e-4 ? [b.v.x / speed, b.v.y / speed, b.v.z / speed, blur] : [0, -1, 0, 0], k + 12)
+      a[k + 6] = (b.radius * 7919) % 1 * 64
       flying++
     }
-    this.count=next
-    this.data[16]=next
+    this.count = next
+    a[16] = next
     return flying
   }
 
-  private writeBead(i:number,x:number,y:number,z:number,r:number,h:number,tint:number) {
-    const k=headerLength+i*sphereStride,a=this.data
-    a[k]=x;a[k+1]=y;a[k+2]=z;a[k+3]=r;a[k+4]=h;a[k+5]=tint;a[k+6]=0;a[k+7]=r
-    a.fill(0,k+8,k+sphereStride)
+  private writeBead(i: number, x: number, y: number, z: number, r: number, h: number, tint: number) {
+    this.data.set([x, y, z, r, h, tint, 0, r], headerLength + i * sphereStride)
   }
-
 
   // Form symmetric pairs. Each draw has at most two implicit surfaces.
   // No frame history or ordering dependency survives a scrub or recall.

@@ -168,7 +168,7 @@ export class SleevePainter {
         right = Math.max(right, cx + r + pad)
         top = Math.min(top, cy - h - pad)
         bottom = Math.max(bottom, cy + h + pad)
-        drops.set([cx, cy, (d[k + 2]! - a.z) * scale, r, h, d[k + 5]!, d[k + 6]!, soft[j]!, d[k + 12]!, d[k + 13]!, d[k + 14]!, d[k + 15]!, d[k + 10]!, d[k + 7]! * scale, 0, 0], row++ * 16)
+        drops.set([cx, cy, (d[k + 2]! - a.z) * scale, r, h, d[k + 5]!, d[k + 6]!, soft[j]!, ...(i < solid ? [d[k + 12]!, d[k + 13]!, d[k + 14]!, d[k + 15]!, d[k + 10]!] : [0, 0, 0, 0, 0]), d[k + 7]! * scale, 0, 0], row++ * 16)
       })
       forms.set([left, top, right, bottom, start, parts.length, kind || (parts.length > 1 ? 1 : 0), 0], n * 8)
     })

@@ -99,35 +99,102 @@ test('The pointer, pour height and splash agree on the hole and the surface of a
   assert.equal(field.pick(ray(0.7), { ...ring, orbContact: 0 }, 0, 0), null)
 })
 
-test('At each release the last attached bead and the first flying bead meet, with independent contacts', () => {
+const dripping = {
+  ...ring,
+  orbDrip: 4,
+  orbDripSites: 5,
+  orbDripRadius: 0.1,
+  orbDripLength: 2.6,
+  orbDripVar: 0.25,
+  orbDripSpread: 0.6,
+  orbDripKick: 0.3,
+}
+
+test('A drop falls on from where it hung, and the small drops of its neck follow it', () => {
   for (const orbRibbons of [0, 1])
-    for (const orbContact of [0, 1]) {
-      const s = {
-        ...ring,
-        orbRibbons,
-        orbContact,
-        orbDrip: 16,
-        orbDripSites: 8,
-        orbBandTurn: 0.14,
-        orbDripRadius: 0.11,
-      }
+    for (const patch of [{}, { orbContact: 0 }, { orbDrip: 16, orbDripSites: 8 }, { orbDripVar: 0 }]) {
+      const s = { ...dripping, orbBandTurn: 0.14, orbRibbons, ...patch }
       const field = new m.Simulation().spheres
       const shape = new m.SuspendedField()
+      const place = new Vector3()
       let released = 0
-      for (let i = 1; i <= 240; i++) {
-        const time = i / 120
-        shape.update(s, time)
-        field.advance(s, time, 0, 0, 1 / 120, true, (point, velocity, radius, tint) => {
-          const target = new Vector3()
-          const r = shape.hanging(s, ++released, 1, target)
-          close(point.distanceTo(target), 0)
-          close(radius, r)
-          assert.ok(velocity.y <= -s.orbDripKick)
-          assert.ok(Number.isFinite(tint))
-        })
-        assert.equal(released, Math.floor((i * 16) / 120))
+      let small = 0
+      let last = 0
+      for (let i = 1; i <= 480; i++) {
+        const drops = []
+        const expected = []
+        shape.update(s, i / 120)
+        field.advance(s, i / 120, 0, 0, 1 / 120, true, (point, velocity, radius) => drops.push({ point, velocity, radius }))
+        for (let event = 1; event <= field.dripPhase + 1; event++) {
+          const moment = m.dripMoment(s, event)
+          if (moment <= last || moment > field.dripPhase) continue
+          const { reach, radius, gone, beads } = shape.hanging(s, event, moment, place)
+          close(gone, 1)
+          released++
+          for (const [share, r] of [[1, radius], beads.slice(0, 2), beads.slice(2)])
+            if (r) expected.push({ y: place.y - share * reach, share, r, x: place.x })
+        }
+        assert.equal(drops.length, expected.length)
+        for (const [n, { x, y, r, share }] of expected.entries()) {
+          close(drops[n].point.x, x)
+          close(drops[n].point.y, y)
+          close(drops[n].radius, r)
+          assert.ok(drops[n].velocity.y <= -share * s.orbDripKick)
+          if (share < 1) small++
+        }
+        last = field.dripPhase
       }
-      assert.equal(field.dripPhase, 32)
+      assert.ok(Math.abs(released - 4 * s.orbDrip) <= 1, `${released} drops in four seconds`)
+      assert.ok(small > 0, 'No neck left a small drop')
+    }
+})
+
+test('A drop sags from its place without a jump, and its neck closes as it lets go', () => {
+  for (const patch of [{}, { orbDrip: 16 }, { viscosity: 8500 }, { orbDripVar: 0, orbDripSpread: 0 }]) {
+    const s = { ...dripping, ...patch }
+    const places = m.dripPlaces(s)
+    assert.equal(places, s.orbDripSpread ? 5 : 1)
+    for (let event = 20; event < 30; event++) {
+      const from = m.dripMoment(s, event - places)
+      const to = m.dripMoment(s, event)
+      assert.ok(to > m.dripMoment(s, event - 1) - 0.5 && to > from)
+      const steps = 2000
+      let last = m.hangingDrop(s, event, from, 1)
+      assert.ok(last.radius < 0.02 * s.orbDripRadius)
+      for (let i = 1; i <= steps; i++) {
+        const drop = m.hangingDrop(s, event, from + ((to - from) * i) / steps, 1)
+        for (const key of ['radius', 'reach', 'foot', 'flare']) {
+          assert.ok(Number.isFinite(drop[key]) && drop[key] >= 0, key)
+          assert.ok(Math.abs(drop[key] - last[key]) < 0.2 * s.orbDripRadius, `${key} jumped`)
+        }
+        assert.ok(drop.radius >= last.radius - 1e-12)
+        last = drop
+      }
+      close(last.gone, 1)
+      close(last.end, 0)
+      // Honey keeps its thread whole. Water leaves drops in it.
+      if (s.viscosity > 1000) assert.deepEqual([last.beads[1], last.beads[3]], [0, 0])
+    }
+  }
+})
+
+test('Drops hang from the lowest wet edge, one after another from the same places', () => {
+  const s = m.preset(m.sceneIndex('Rain Made of Mirrors'))
+  const shape = new m.SuspendedField()
+  const place = new Vector3()
+  shape.update(s, 4)
+  const places = m.dripPlaces(s)
+  const first = Array.from({ length: places }, (_, i) => (shape.hanging(s, i + 1, 0, place), [shape.host, ...place.toArray()]))
+  assert.deepEqual(first, Array.from({ length: places }, (_, i) => (shape.hanging(s, i + 1 + 7 * places, 0, place), [shape.host, ...place.toArray()])))
+  assert.equal(new Set(first.map(([host]) => host)).size, 3, 'A sphere stays dry')
+  for (const [host, x, y, z] of first)
+    for (let i = 0; i < 3; i++) {
+      const k = m.headerLength + i * m.sphereStride
+      const [ox, oy, oz, r, h] = shape.data.slice(k, k + 5)
+      const inside = Math.hypot((x - ox) / r, (y - oy) / h, (z - oz) / r)
+      if (i === host) close(inside, 1, 1e-5)
+      if (i === host) assert.ok(y < oy - 0.85 * h, 'A drop hangs from the side of a sphere')
+      else assert.ok(inside >= 1, 'A drop hangs inside another sphere')
     }
 })
 
@@ -143,12 +210,14 @@ test('Maximum attachments, satellites and flying beads fit the fixed uniform ran
     suspended: 0.8,
     radius: 0.12,
   }
-  const visible = shape.appendBeads(s, 0.5, Array(340).fill(body), 0.01)
+  const visible = shape.appendBeads(s, 40.5, Array(340).fill(body), 0.01)
   assert.equal(visible, m.maxFlyingBeads)
-  assert.equal(shape.count, 96 + 2 * 8 + m.maxFlyingBeads)
-  assert.equal(shape.data.length, m.headerLength + shape.count * m.sphereStride)
+  assert.deepEqual([shape.forms, shape.hung], [96, m.maxDripPlaces])
+  assert.equal(shape.count, 96 + m.maxDripPlaces + m.maxFlyingBeads)
+  assert.equal(m.neckStart, m.headerLength + shape.count * m.sphereStride)
+  assert.equal(shape.data.length, m.neckStart + m.maxDripPlaces * m.neckStride)
   assert.ok(shape.data.byteLength <= 16384 && shape.data.every(Number.isFinite))
-  const last = shape.data.slice(-m.sphereStride)
+  const last = shape.data.slice(m.neckStart - m.sphereStride, m.neckStart)
   close(last[1], 1.97)
   close(last[3] ** 2 * last[4], body.radius ** 3)
   close(last[5], body.suspended)
@@ -240,6 +309,7 @@ test('Only local mirror scenes capture reflections, update one face per frame an
     assert.equal(count('recordFace'), faces)
     assert.equal(count('filterFace'), faces * 5)
     assert.ok(device.log.draws.filter(([vs]) => vs === 'sphereVS').length <= 2)
+    assert.ok(device.log.draws.filter(([vs]) => vs === 'dripVS').length <= 2)
     return device.log.live
   }
   try {
