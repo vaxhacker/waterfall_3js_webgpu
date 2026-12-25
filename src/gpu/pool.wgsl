@@ -892,8 +892,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     }
     // The same sources feed the lace, which spreads them by age.
     var torn=Lace(0.,0.,vec2f(0.),0.);
+    // Stained water has rafts of its own, and the lace fades out as they come in.
+    let clean=1.-g.stainForm.w*sat(g.stainForm.z/max(.001,g.stainForm.x));
+    let laced=wetFoam>0.&&g.fx.y>0.&&clean>0.;
     let boil=sat(1.5*v.roller.x);
-    if(wetFoam>0.&&g.fx.y>0.&&!stainedPool()){
+    if(laced){
       let feed=min(1.7,g.bubbleFeed.x);
       let fed=max(air*feed,v.foam.x)*clamp(1.14+.73*ridge,.74,1.58)+.5*islands*max(feed,sat(v.foam.x));
       let supplied=max(fed*mix(1.,g.bubbleSkin.z,boil),.16*gathered)*min(2.,g.fx.y);
@@ -913,8 +916,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       white=mix(white,shell+rimLight+specular,near);
       foam*=mix(1.,fine.cover,near);
     }
-    if(wetFoam>0.&&g.fx.y>0.&&!stainedPool()){
-      let near=smoothstep(0.,.74,wetFoam)*sat(g.fx.y*6.)*water;
+    if(laced){
+      let near=smoothstep(0.,.74,wetFoam)*sat(g.fx.y*6.)*water*clean;
       // Bubbles too fine to rise turn the water around fresh foam pale.
       let pale=mix(skyTint(),tint,.5)*(.3+.42*l);
       color=mix(color,pale,near*torn.milk*sat(1.6*g.bubbleBody.x)*(.5+.4*turbulence)*(1.-.6*fresnel));

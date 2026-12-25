@@ -58,7 +58,8 @@ fn raftFrame(p:vec2f,crest:vec2f)->vec2f{
 // rate, so its logarithm is the age of the foam.
 fn foamLace(p:vec2f,velocity:vec2f,supply:f32,liquid:f32,pixel:f32)->Lace{
   let fresh=sat(1.+.17*log(max(1e-5,supply)));
-  if(fresh<=0.){return Lace(0.,0.,vec2f(0.),0.);}
+  // By now the last flecks are gone, and only a trace of pale water is left.
+  if(fresh<.12){return Lace(0.,0.,vec2f(0.),fresh*fresh);}
   // Two copies ride the current and take turns starting again while unseen.
   // Heights are mixed, not colours, so no edge is ever drawn twice. Each place
   // has its own turn, or the whole pool would breathe as one.
