@@ -1,0 +1,109 @@
+/* The owner sets the font and the --command colours. */
+:host {
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  margin-block: 4px 6px;
+  cursor: default;
+  /* The prompt has its own colours in every window theme, and so have the
+   * controls in it. */
+  --aqua: #7ff0de;
+  --silver-ink: #fff;
+  --ui-muted: var(--command-soft, currentcolor);
+  --ui-stroke: 1px solid #ffffff59;
+  --ui-radius: 4px;
+  --ui-hover: var(--command-hover, #0003);
+  --value-size: 13px;
+  --value-weight: 400;
+  --desk-font: var(--command-font, monospace);
+  --desk-style: dark;
+  --desk-face: #fff;
+  --desk-text: #fff;
+  --desk-mid: #b7d3f5;
+  --desk-inverse: #00264d;
+  --desk-paper: #00397a;
+  --desk-field-bg: #00397a;
+  --desk-field-ink: #fff;
+  --desk-field: none;
+  --desk-bevel: none;
+  --desk-highlight: none;
+  --desk-control: none;
+  --desk-corner: 4px;
+  --desk-round: 4px;
+  --desk-ruler: var(--ui-stroke);
+  --desk-track: 4px;
+  --desk-thumb: 14px;
+  --desk-thumb-height: 14px;
+  --control-scheme: prompt;
+  --control-chrome: prompt;
+}
+/* Out of sight, and still copied and read aloud. */
+slot {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Names and controls line up in two columns, like names and notes. */
+.answer {
+  display: grid;
+  grid-template-columns: fit-content(24ch) minmax(0, 1fr);
+  align-items: start;
+  gap: 5px 2ch;
+  user-select: none;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.name {
+  min-height: 26px;
+  overflow-wrap: anywhere;
+}
+.name:hover { background: var(--command-hover, #0003); }
+button:focus-visible { background: color-mix(in srgb, var(--command-accent, currentcolor) 26%, transparent); }
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 1.5ch;
+  min-width: 0;
+  min-height: 26px;
+}
+setting-row { flex: 1 1 220px; min-width: 0; }
+color-plane { flex: none; }
+lfo-wave { flex: 0 1 210px; }
+.note { flex: 1 1 14ch; min-width: 0; color: var(--command-soft, currentcolor); }
+/* The strip needs the whole width, and tells by it how to fold. */
+.strip {
+  container: studio-chain / inline-size;
+  grid-column: 1 / -1;
+}
+.scene { min-width: 0; }
+.scene .name { min-height: 0; }
+.answer:has(> .scene) { grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr)); align-items: start; gap: 10px 12px; }
+.answer:has(> .scene) > :not(.scene) { grid-column: 1 / -1; }
+.picture { display: block; width: 100%; margin-bottom: 3px; outline: 1px solid #ffffff59; }
+.picture:is(:hover, :focus-visible) { outline-color: #fff; background: none; filter: brightness(1.2); }
+/* Long names break at a hyphen, and the sliders stay long enough to use. */
+@container (width < 540px) {
+  .answer:not(:has(> .scene)) { grid-template-columns: fit-content(15ch) minmax(0, 1fr); }
+}
+/* On the narrowest ones a name stands above its control. */
+@container (width < 360px) {
+  .answer:not(:has(> .scene)) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .answer:not(:has(> .scene)) > .name:not(:first-child) { margin-top: 6px; }
+}
+@media (pointer: coarse) {
+  .name { min-height: 32px; }
+}
+@media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; }
+}

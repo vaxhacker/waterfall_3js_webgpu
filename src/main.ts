@@ -2688,7 +2688,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
     this.applyEdit(base, next, patch, set)
   }
-  private changeNamed = (e: CustomEvent<Partial<Settings>>) => this.change(e, e.detail)
+  /** A line at the prompt names what it sets. A control in its answer is one of a panel. */
+  private changeByLisp = (e: CustomEvent<Partial<Settings>>) => {
+    const [from] = e.composedPath()
+    this.change(e, from instanceof Element && from.localName === 'lisp-listener' ? e.detail : undefined)
+  }
   /** Show an edit of the scene. The patch says what to frame, plant or play again. */
   private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>, set?: Partial<Settings>) {
     // A paused shot can be very expensive to render again at export size.
@@ -3709,7 +3713,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool} .readTurn=${this.readTurn} @send-surge=${this.sendSurge}
-                      .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand}
+                      .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' || id === 'lisp' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand}
                       .readQuench=${this.readQuench} .readMotes=${this.readMotes}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .readSails=${id === 'wrlds' ? lab.readSails : undefined}
@@ -3743,7 +3747,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
-                      @tune=${id === 'lisp' ? this.changeNamed : this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
+                      @tune=${id === 'lisp' ? this.changeByLisp : this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>
                   </studio-window>`)}
       ${

@@ -30,6 +30,30 @@ If a change does nothing in this scene, the answer often says why. After `(rate-
 
 Drag the window’s bottom right corner to resize it, or double-click the corner for the usual size.
 
+## Answers with controls
+
+Some answers are more than text. They show the same controls as the app’s own windows:
+
+| Type | You get |
+| --- | --- |
+| `(flow)`, `(sky)`, `(fire)` | The setting’s slider, list or switch, with its LFO switches and pin |
+| `(tint-water-hue)` | A slider and a swatch that opens the color picker |
+| `(lfo 'a)` | The wave, its rate and depth, and what it moves |
+| `(channel 'drone)` | The strip of the mixer |
+| `(scenes "rain")` | Pictures. Click one to open the scene |
+| `(find "fog")` | One control for each setting it found |
+
+They show the scene that is open now, also when you change it somewhere else. Click a name to put the call at the prompt as it stands, such as `(flow 18)`. After you turn a slider you can type on, and the letters go to the prompt.
+
+A list of names shows all of them, so a function can be a small panel of your own:
+
+```lisp
+(defun desk () '(flow mist sky (lfo a) (channel drone)))
+(desk)
+```
+
+Reading shows a control and changing answers in a line of text. The value is the same as before: `(* 2 (flow))` is a number. Selected answers copy as text.
+
 ## More, less, and LFOs
 
 ```lisp

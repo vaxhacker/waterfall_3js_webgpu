@@ -1,0 +1,7 @@
+:host {
+  --mono: ui-monospace, "DejaVu Sans Mono", monospace;
+  display: block;
+  min-width: 0;
+}
+/* The screen has a rim outside its box. */
+.scope { margin: 3px; }

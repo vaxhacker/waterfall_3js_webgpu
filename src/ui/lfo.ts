@@ -11,6 +11,7 @@ import './lfo-patch'
 import { revealSetting } from './reveal'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/lfo.css'
+import screens from './styles/lfo-scope.css'
 
 const stages = ['attack', 'decay', 'sustain', 'hold', 'release'] as const
 
@@ -24,7 +25,7 @@ export class LfoRack extends SettingsPanel {
     live: { attribute: false },
     channel: { state: true },
   }
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, screens, styles]
   declare time?: number
   declare running?: boolean
   declare readTime?: () => number
