@@ -45,7 +45,7 @@ interface Finger {
 
 const fingers = new Map<number, Finger>()
 /** What each slider under a finger shows. */
-const still = new Map<HTMLInputElement, number>()
+const still = new WeakMap<HTMLInputElement, number>()
 let lastTap: { input: HTMLInputElement; time: number } | undefined
 let last = ''
 
@@ -81,7 +81,8 @@ function sliderAt(path: readonly EventTarget[]) {
 
 /** Set a slider as its own thumb would, on one of its steps. */
 export function slideTo(input: HTMLInputElement, value: number) {
-  const min = Number(input.min), max = Number(input.max), step = Number(input.step)
+  // A range without a step (for example Walk the gallery) steps by one.
+  const min = Number(input.min), max = Number(input.max || 100), step = Number(input.step || 1)
   const next = Number.isNaN(step) ? value : min + Math.round((value - min) / step) * step
   const previous = input.valueAsNumber
   input.valueAsNumber = Math.max(min, Math.min(max, next))
@@ -94,14 +95,14 @@ const along = (finger: Finger, event: PointerEvent) => finger.upright ? event.cl
 /** How far the cap of an upright fader is from the finger. */
 function fromCap(input: HTMLInputElement, y: number, way: 1 | -1) {
   const { top, bottom, height } = input.getBoundingClientRect()
-  const share = (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min))
+  const share = (input.valueAsNumber - Number(input.min)) / (Number(input.max || 100) - Number(input.min))
   const inside = Math.min(12, height / 4), length = height - 2 * inside
   return Math.abs(y - (way < 0 ? bottom - inside - share * length : top + inside + share * length))
 }
 
 function land(event: PointerEvent) {
   // The first finger on the screen. Any other was lost with its window.
-  if (event.isPrimary) for (const lost of fingers.keys()) drop(lost)
+  if (event.isPrimary) abandon()
   const path = event.composedPath(), input = sliderAt(path)
   if (!input || input.disabled || fingers.has(event.pointerId)) return
   if (drawn(input)) return
@@ -180,7 +181,7 @@ function move(event: PointerEvent) {
   if (!input.isConnected) return end(event)
   const away = upright ? x : y
   const speed = away > 150 ? .1 : away > 90 ? .25 : away > 50 ? .5 : 1
-  const min = Number(input.min), max = Number(input.max), at = along(finger, event)
+  const min = Number(input.min), max = Number(input.max || 100), at = along(finger, event)
   const { width, height } = input.getBoundingClientRect()
   const length = Math.max(travel, upright ? height : width)
   finger.value = Math.max(min, Math.min(max, finger.value + way * (at - finger.at) * speed * (max - min) / length))
@@ -199,11 +200,24 @@ function drop(id: number) {
   return finger
 }
 
+// A window can lose the end of a gesture. Its inputs must still take keys
+// and mouse events when the window comes back.
+function abandon() {
+  for (const id of fingers.keys()) {
+    const finger = drop(id)
+    if (finger) release(finger.input)
+  }
+}
+
 function end(event: PointerEvent) {
   const finger = drop(event.pointerId)
   if (!finger) return
   const { input, landing, phase, within, moved } = finger
-  const done = () => setTimeout(release, 0, input)
+  const done = () => {
+    input.removeEventListener('touchend', done)
+    input.removeEventListener('touchcancel', done)
+    setTimeout(release, 0, input)
+  }
   if (event.type === 'pointerup' || !within) done()
   else for (const type of ['touchend', 'touchcancel']) input.addEventListener(type, done, { once: true })
   if (moved) input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -218,6 +232,8 @@ function end(event: PointerEvent) {
 }
 
 function follow(on: boolean) {
+  if (on) window.addEventListener('blur', abandon)
+  else window.removeEventListener('blur', abandon)
   const listen = on ? document.addEventListener.bind(document) : document.removeEventListener.bind(document)
   listen('pointermove', move as EventListener, true)
   listen('pointerup', end as EventListener, true)

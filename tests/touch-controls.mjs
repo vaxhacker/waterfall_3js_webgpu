@@ -49,6 +49,7 @@ const page = `
           <audio-fader id="other" mode="Dry" .master=\${true} .value=\${this.settings.audioLevel}></audio-fader>
           <audio-fader id="flat" horizontal mode="Dry" .strip=\${strip} .value=\${this.settings[mixKey(strip.id,'Dry')]}></audio-fader>
         </div>
+        <input id="walk" type="range" min="0" max="1000" value="100" aria-label="Walk the gallery" style="width:100%;touch-action:pan-y">
         <div id="routes">\${this.routing('flow')}</div>
         \${${JSON.stringify(fields.slice(0, 6))}.map(key => html\`<div>\${this.slider(key)}</div>\`)}\`
     }
@@ -185,6 +186,20 @@ export async function checkTouchControls(browser) {
   assert.ok(to[0] < from[0] && to[1] < from[1], `Both faders came down: ${from} to ${to}`)
   assert.equal(await top(), still, 'Nothing scrolls under a held cap')
   await heard()
+
+  // Ranges without an explicit step use their native step of one. A lost
+  // gesture must release the slider so the next key can move it.
+  const walk = panel.locator('#walk')
+  const start = await spot(walk, .2)
+  const finish = await slide(start, [72, 0])
+  const walked = Number(await walk.inputValue())
+  assert.ok(walked > 100)
+  await tab.evaluate(() => window.dispatchEvent(new Event('blur')))
+  assert.equal(await tab.locator('finger-reading').count(), 0)
+  await finish()
+  const released = Number(await walk.inputValue())
+  await walk.press('ArrowRight')
+  assert.equal(Number(await walk.inputValue()), released + 1)
 
   // The number opens the details.
   const number = slider('mist').locator('precise-value')
