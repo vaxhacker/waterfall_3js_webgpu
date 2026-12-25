@@ -119,6 +119,7 @@ import { patience, RedwoodGrove } from './redwoods/grove'
 import { wooded } from './redwoods/sites'
 import { ChristmasTrees } from './christmas/trees'
 import type { TreeMonitor } from './christmas/monitor'
+import { firPasses } from './christmas/passes'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -1136,8 +1137,12 @@ export class Renderer {
   paintTree(screen: TreeMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    screen.deferred = !this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false)))
-    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: p.xmas }, force)
+    const whole = this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false, undefined, true)))
+    // The bare tree stands as soon as it can be drawn, and what hangs on it follows piece by piece.
+    screen.deferred = !whole && !firPasses.every(p.xmasIfReady)
+    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: whole ? p.xmas : p.xmasIfReady }, force)
+    // A paused scene has to come back for the rest.
+    if (!whole) screen.deferred = true
   }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
