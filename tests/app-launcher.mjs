@@ -586,6 +586,14 @@ async function checkAppOrders(root, page) {
   await dialog.waitFor({ state: 'hidden' })
   assert.deepEqual(await root.evaluate((el) => el.openedFromShortcut), ['agate'])
   await trigger.click()
+  // A mouse has no way to swipe, so nothing hides beside a narrow menu.
+  for (const width of [680, 600, 500]) {
+    await page.setViewportSize({ width, height: 810 })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const [box, last] = await Promise.all([dialog.boundingBox(), key('Recent first').boundingBox()])
+    assert.ok(last.x >= box.x && last.x + last.width <= box.x + box.width, JSON.stringify({ width, box, last }))
+  }
+  await page.setViewportSize({ width: 1420, height: 810 })
   await key('Recent first').click()
   assert.equal((await order())[0], 'agate', 'An app brought forward counts as recent')
   await key('Groups').click()
@@ -619,6 +627,12 @@ export async function checkTouchLauncher(browser, script) {
     await trigger.tap()
     await dialog.waitFor()
     await keyboardClosed()
+    const gaps = await dialog.locator('.directory h3').evaluateAll((els) => els.slice(1).map((el) => {
+      const rows = [...el.getRootNode().querySelectorAll('.entry')]
+      const above = rows.filter((row) => row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)
+      return Math.round(el.getBoundingClientRect().top - above.getBoundingClientRect().bottom)
+    }))
+    assert.deepEqual([...new Set(gaps)], [10], 'Every heading keeps the same gap')
     await favorite.tap()
     await keyboardClosed()
     assert.equal(await favorite.getAttribute('aria-pressed'), 'true')

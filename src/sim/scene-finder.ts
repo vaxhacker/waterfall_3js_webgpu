@@ -1,6 +1,6 @@
 import { savedChoices } from './library-choices'
 export { toggleChoice } from './library-choices'
-import { previousTitles } from './config'
+import { renamedScenes } from './config'
 import { once } from './once'
 import { sceneCatalog, tagKey, type Scene } from './scene-search'
 
@@ -245,5 +245,5 @@ export function similarScenes(index: number): readonly RelatedScene[] {
 export const sceneStarsKey = 'cascade.scene-stars.v1'
 export function savedSceneNames(data: string | null) {
   const titles = new Set(sceneCatalog().map((s) => s.name))
-  return savedChoices(data, titles, previousTitles)
+  return savedChoices(data, titles, renamedScenes)
 }

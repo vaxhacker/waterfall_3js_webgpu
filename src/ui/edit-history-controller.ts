@@ -1,10 +1,10 @@
 import { validateSettings } from '../sim/config'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Crossfader, SceneSlot, Side } from '../sim/crossfader'
-import { difference, EditHistory, opens, type Line, type StepKind } from '../sim/edit-history'
+import { difference, EditHistory, opens, type Line, type SavedStep, type StepKind } from '../sim/edit-history'
 import { preset, type Settings } from '../sim/settings'
 import { GestureWatch } from './gesture-watch'
-import { HistoryStore } from './history-store'
+import { HistoryStore, type StoredStep } from './history-store'
 import type { SceneOwner } from './loaded-scenes'
 import { sceneName, stepWords } from './step-words'
 
@@ -34,6 +34,8 @@ export interface Arrival {
   readonly edited?: boolean
   /** What recipes had set in it by then, and nobody by hand. */
   readonly given?: Partial<Settings> | undefined
+  /** Only a step within the scene that is open, so nothing else is opened. */
+  readonly sameVisit?: boolean
 }
 export interface HistoryShell extends ReactiveControllerHost {
   readonly edited: EditedScene
@@ -61,6 +63,19 @@ const visitOf = (history: EditHistory, id: number) => history.step(id)?.visit ??
  * A step keeps what the listener would have heard, so Undo is never louder. */
 const audible = (settings: Settings, limit: number | undefined) =>
   limit !== undefined && settings.audioLevel > limit ? { ...settings, audioLevel: limit } : settings
+type Given = Map<number, Partial<Settings> | undefined>
+/** What recipes had set by each stored step. How the scene opened is part of it,
+ * for a shell that knows no more than its preset. If a step does not say, all
+ * that it changed is. */
+function readGiven(history: EditHistory, steps: readonly StoredStep[]) {
+  const all: Given = new Map([[0, history.root.loaded as Partial<Settings>]])
+  for (const { id, given, ...stored } of [...steps].sort((a, b) => a.id - b.id)) {
+    const opened = visitOf(history, id).loaded
+    const before = opens(stored) ? opened : all.get(stored.parent)
+    all.set(id, (given === null ? before : given ? { ...opened, ...given } : { ...before, ...stored.after }) as Partial<Settings>)
+  }
+  return all
+}
 const firstStep = ({ index, settings, owner }: EditedScene) => new EditHistory(index, settings, undefined, undefined, !!owner.shared)
 
 /** Records what happens to the scene and takes it back.
@@ -85,11 +100,13 @@ export class EditHistoryController implements ReactiveController {
   private told: Settings | undefined
   /** The step a morph is on its way to, with its settings. */
   private toward: { id: number; settings: Settings } | undefined
+  /** The visit that the last such morph went to. */
+  private morphVisit: Line['visit'] | undefined
   /** Such a morph was stopped, so the screen shows no step at all. */
   private adrift = false
   private last = { serial: -1, at: 0 }
   /** What recipes had set by each step. */
-  private readonly given = new Map<number, Partial<Settings> | undefined>()
+  private given: Given = new Map()
   private volume: number | undefined
   private store: HistoryStore | undefined
   /** Replace what is stored with the next save. */
@@ -128,17 +145,18 @@ export class EditHistoryController implements ReactiveController {
       // A copy of another tab's session is new here. So is one that does not fit.
       this.whole = kept.session.id !== store.id
       const { session: { link, ceiling }, steps, session } = kept
-      let history: EditHistory, found: Required<Arrival>
+      let history: EditHistory, found: Required<Arrival>, given: Given
       try {
         history = EditHistory.restore(session, steps, this.shell.edited.settings)
+        given = readGiven(history, steps)
         // The app may have changed since. Never open what it cannot show.
-        found = this.opened(history, history.line.at, audible(history.line.seen, ceiling))
+        found = { ...this.opened(history, history.line.at, audible(history.line.seen, ceiling)), given: given.get(history.line.at) }
       } catch {
         this.whole = true
         return
       }
       history.line.seen = found.settings
-      this.begin(history, {})
+      this.begin(history, {}, given)
       if (this.whole) history.all()
       show({ ...found, link, ceiling })
     } catch {
@@ -154,13 +172,12 @@ export class EditHistoryController implements ReactiveController {
     this.volume = edited.heldVolume
     this.expect = undefined
   }
-  private begin(history: EditHistory, owner: SceneOwner) {
+  private begin(history: EditHistory, owner: SceneOwner, given: Given = new Map([[history.line.at, this.shell.given(owner)]])) {
     this.history?.removeEventListener('change', this.later)
     this.history = history
     history.addEventListener('change', this.later)
     this.place = { owner, line: history.line }
-    this.given.clear()
-    this.given.set(history.line.at, this.shell.given(owner))
+    this.given = given
     this.volume = this.shell.edited.heldVolume
     this.later()
   }
@@ -185,7 +202,7 @@ export class EditHistoryController implements ReactiveController {
     if (!store || !history) return
     this.whole = false
     const { put, drop, history: saved } = history.take()
-    store.save({ ...saved, link: location.hash, ceiling: this.shell.edited.heldVolume }, put, drop, whole)
+    store.save({ ...saved, link: location.hash, ceiling: this.shell.edited.heldVolume }, put.map(this.withGiven), drop, whole)
       // Everything is still here. Try once more from the start with the next step.
       .catch(() => { this.whole = true; history.all() })
   }
@@ -210,6 +227,10 @@ export class EditHistoryController implements ReactiveController {
     if (this.gesture.held) return
     this.look()
     this.last = { serial: -1, at: 0 }
+  }
+  private readonly withGiven = (step: SavedStep): StoredStep => {
+    const given = this.given.get(step.id)
+    return { ...step, given: given && (opens(step) || given !== this.given.get(step.parent)) ? given : null }
   }
   /** Record what changed since the last look. */
   look() {
@@ -262,6 +283,10 @@ export class EditHistoryController implements ReactiveController {
     const { edited } = this.shell
     return owner === edited.owner && line.visit.index === edited.index
   }
+  /** Whether Undo takes back the last edit, and not the tour that it was made in. */
+  get undoesEdit() {
+    return !!this.place && this.stays(this.place) && this.tourEdit === this.history?.line.at
+  }
   /** Whether the next edit belongs to the last step. A slow change goes on in
    * its own step. During a drag it is a part of that. */
   private continues(line: Line, at = Date.now()) {
@@ -288,7 +313,8 @@ export class EditHistoryController implements ReactiveController {
         this.runSerial = gesture.serial
         const byHand = { ...settings }
         for (const key of Object.keys(settings) as (keyof Settings)[]) if (running.has(key)) Object.assign(byHand, { [key]: line.seen[key] })
-        history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })
+        const given = this.given.get(line.at)
+        if (history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })) this.given.set(line.at, given)
       }
       const join = this.continues(line, at), own = running && (!join || line.at === this.run)
       line.seen = audible(line.seen, this.volume)
@@ -318,6 +344,7 @@ export class EditHistoryController implements ReactiveController {
         A: this.place,
         B: { owner: b, line: history.fork(line, b.index, b.settings, this.gesture.origin, undefined, !!(b as SceneOwner).shared) },
       }
+      this.given.set(this.sides.B.line.at, this.shell.given(b))
     } else {
       // Swapping turns the letters round. Each scene keeps its own line.
       const { A, B } = this.sides
@@ -423,6 +450,7 @@ export class EditHistoryController implements ReactiveController {
     if (!target) return
     this.shell.morphInto(target)
     this.toward = { id, settings: target.settings }
+    this.morphVisit = visitOf(this.history, id)
   }
   /** The morph is over and its step is on screen. */
   arrived() {
@@ -460,7 +488,7 @@ export class EditHistoryController implements ReactiveController {
       this.adrift = true
     } else if (heading === undefined) {
       // What the tour moved since an edit of this scene goes back with it.
-      this.paused = undoing && this.stays(this.place) && this.tourEdit === history.line.at
+      this.paused = undoing && this.undoesEdit
       shell.halt()
       this.paused = false
       this.moved = this.tourEdit = undefined
@@ -478,10 +506,11 @@ export class EditHistoryController implements ReactiveController {
   private target(history: EditHistory, id: number) {
     const { line } = history
     const { settings: now, heldVolume } = this.shell.edited
-    const settings = history.state(id, now)
-    if (visitOf(history, id) === line.visit) settings.audioLevel = history.volume(line.at, id, audible(now, heldVolume).audioLevel)
+    const settings = history.state(id, now), visit = visitOf(history, id)
+    if (visit === line.visit) settings.audioLevel = history.volume(line.at, id, audible(now, heldVolume).audioLevel)
     try {
-      return this.opened(history, id, settings)
+      // A morph opens what it goes to as it starts, also if it never gets there.
+      return { ...this.opened(history, id, settings), sameVisit: visit === (this.adrift ? this.morphVisit : line.visit) }
     } catch {
       this.shell.say('This scene could not be restored')
       return
@@ -491,7 +520,7 @@ export class EditHistoryController implements ReactiveController {
   private opened(history: EditHistory, id: number, state: Settings): Required<Arrival> {
     const visit = visitOf(history, id)
     const settings = validateSettings(state), loaded = validateSettings(history.loaded(visit, state))
-    return { index: visit.index, settings, loaded, shared: history.shared(id), edited: difference(loaded, settings, 'audioLevel').size > 0, given: this.given.get(id) }
+    return { index: visit.index, settings, loaded, shared: history.shared(id), edited: difference(loaded, settings, 'audioLevel').size > 0, given: this.given.get(id), sameVisit: false }
   }
   /** False if the step cannot be shown. */
   private travel(id: number) {

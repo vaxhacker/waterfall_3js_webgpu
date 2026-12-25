@@ -26,6 +26,7 @@ import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
 import type { MoteClocks } from '../sim/mote-clocks'
 import type { EditHistory } from '../sim/edit-history'
+import type { Settings } from '../sim/settings'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
@@ -130,8 +131,9 @@ export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     loupe: { attribute: false },
     history: { attribute: false }, moving: {},
-    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, standalone: {type:Boolean}, app: {},
+    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, readOpened: {attribute:false}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
+    origin: { attribute: false },
     audio: { attribute: false },
     doused: { type: Boolean },
     playing: { type: Boolean },
@@ -161,9 +163,13 @@ export class InstrumentView extends AudioPanel {
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
   declare owner?: object
+  /** The scene as it was loaded. Only windows that compare with it get it. */
+  declare origin?: Settings | undefined
   declare sceneName?: string
   declare noHdr?: string | undefined
   declare readOpenApps?: () => ReadonlySet<AppId>
+  /** Stands for the scene or tour that was opened last. */
+  declare readOpened?: () => object
   declare standalone?: boolean
   declare app: InstrumentId
   declare audio: FallsAudio
@@ -256,7 +262,7 @@ export class InstrumentView extends AudioPanel {
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
@@ -273,7 +279,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .scene=${this.owner} .settings=${this.base ?? this.settings}
+    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .scene=${this.owner} .origin=${this.origin} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -315,7 +321,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
+    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}

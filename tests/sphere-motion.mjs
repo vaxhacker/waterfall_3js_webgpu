@@ -1,10 +1,11 @@
 // Offscreen motion check with the actual scene renderer. See docs/reviews/SPHERES.md.
-// A supplied source directory replaces only the lens field, shader and the two
-// drum-driven presets. Keep terrain, water and lighting identical in both runs.
+// A supplied source directory replaces only the lens field and shader. Keep
+// terrain, water, lighting and the two drum-driven lenses identical in both runs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { build } from 'esbuild'
+import { drumLenses } from './fixtures/drum-lenses.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 const { CASCADE_DAWN, CASCADE_MAPS } = process.env
@@ -45,10 +46,6 @@ const { outputFiles } = await build({
           }))
           b.onLoad({ filter: /[/]sim[/]suspended[.]ts$/ }, () => ({
             contents: readFileSync(resolve(reference, 'src/sim/suspended.ts'), 'utf8'),
-            loader: 'ts',
-          }))
-          b.onLoad({ filter: /[/]sim[/]reverse-label[.]ts$/ }, () => ({
-            contents: readFileSync(resolve(reference, 'src/sim/reverse-label.ts'), 'utf8'),
             loader: 'ts',
           }))
         }
@@ -119,9 +116,10 @@ async function readFrame() {
 }
 
 async function measure(name, start, frames, live) {
-  const index = m.presets.findIndex((p) => p.name === name)
-  assert.ok(index >= 0, name)
-  const base = m.preset(index)
+  const { scene, patch } = drumLenses[name] ?? { scene: name }
+  const index = m.presets.findIndex((p) => p.name === scene)
+  assert.ok(index >= 0, scene)
+  const base = { ...m.preset(index), ...patch }
   const sim = new m.Simulation()
   sim.time = sim.signalTime = start
   let s = m.liveSettings(live ? base : { ...base, routes: {} }, sim)
@@ -208,16 +206,16 @@ try {
   m.streams.set(maps, stream)
   renderer = new m.Renderer(device, output.format, maps, m.preset(0))
   console.log(adapter.info.description, width, height, reference ?? 'working tree')
-  const beach = await measure('Capacitor Beach', 1.45, 26, true)
-  const glass = await measure('Pocket Archipelago', 1.2, 12, true)
+  const silver = await measure('Silver drop', 1.45, 26, true)
+  const glass = await measure('Clear bead', 1.2, 12, true)
   if (!reference) {
-    assert.ok(beach.peakChange < 3 && beach.peakArea < 10 && beach.gradient > 6, 'Capacitor Beach')
-    assert.ok(glass.peakChange < 2 && glass.peakArea < 24 && glass.gradient > 9, 'Pocket Archipelago')
+    assert.ok(silver.peakChange < 3 && silver.peakArea < 10 && silver.gradient > 6, silver.name)
+    assert.ok(glass.peakChange < 2 && glass.peakArea < 24 && glass.gradient > 9, glass.name)
   }
   if (process.argv.includes('--all')) {
-    for (const { name, options } of m.presets) {
-      if (!(options.orbCount >= 0.5)) continue
-      const row = await measure(name, 3.17, name === beach.name ? 18 : 12, false)
+    const scenes = m.presets.filter(({ options }) => options.orbCount >= 0.5).map(({ name }) => name)
+    for (const name of [...Object.keys(drumLenses), ...scenes]) {
+      const row = await measure(name, 3.17, name === silver.name ? 18 : 12, false)
       // Small beads reflecting a star field stress the shader independently
       // of the score. Keep a contrast floor alongside the temporal limit.
       if (!reference && name === 'Twelve Places at Midnight')
