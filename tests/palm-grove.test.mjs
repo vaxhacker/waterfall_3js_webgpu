@@ -257,6 +257,43 @@ test('a palm that would hide the falls goes, and nothing else changes for it', (
   for (const look of ['Still lagoon', 'Beach at noon']) assert.equal(wide.all(palmLooks[look]).length - wide.stand(palmLooks[look]).length, 1, look)
 })
 
+test('a scene opens with its palms where they stood when it was saved', () => {
+  const at = ({ palms }) => palms.map(({ x, y, z }) => [x, y, z].join())
+  for (const [name, patch, changes] of [
+    ['Emerald Falls', { palms: 10, palmPlace: 'Framing the falls' }, [{ fish: 5 }, { jellies: 3 }]],
+    ['Emerald Falls', { palms: 12, palmPlace: 'In groves' }, [{ fish: 5 }, { rays: 2 }]],
+    ['The Kingfisher Road', { palms: 10, palmPlace: 'Framing the falls', path: 'Manual' }, [{ path: 'Upstream' }]],
+    ['The Kingfisher Road', { palms: 10, palmPlace: 'Framing the falls' }, [{ riverLength: 4 }, { riverLength: 20 }]],
+    // With an LFO on the width of the river, only the view follows what the scene has.
+    ['The Kingfisher Road', { palms: 10, palmPlace: 'Framing the falls', routes: { riverWidth: 1 } }, [{ riverWidth: 1 }]],
+  ]) {
+    const { s, terrain, roots } = land(name, patch), { device } = setup(s), grove = new PalmGrove(device, {})
+    grove.plant(s, terrain, '', roots)
+    const before = at(grove)
+    for (const change of changes) {
+      const next = { ...s, ...change }, opened = new PalmGrove(device, {})
+      grove.plant(next, terrain, '', roots)
+      opened.plant(next, terrain, '', roots)
+      assert.notDeepEqual(at(opened), before, 'the opening view is another one')
+      assert.deepEqual(at(grove), at(opened), `${name} ${JSON.stringify(change)}`)
+      opened.destroy()
+    }
+    // Fish that an LFO brings move nothing, nor does a river that it stretches.
+    const live = (patch) => Object.assign(m.draftFrame(s), patch), swing = { fish: 8, jellies: 2, riverLength: 7, ...s.routes.riverWidth && { riverWidth: 2 } }
+    grove.plant(s, terrain, '', roots)
+    grove.plant(live(swing), terrain, '', roots)
+    assert.deepEqual(at(grove), before)
+    const swimming = new PalmGrove(device, {})
+    swimming.plant(live(swing), terrain, '', roots)
+    assert.deepEqual(at(swimming), before)
+    // Palms that it takes away leave the others where they are.
+    grove.plant(live({ palms: 6 }), terrain, '', roots)
+    assert.ok(grove.palms.length && at(grove).every((place) => before.includes(place)), name)
+    grove.destroy()
+    swimming.destroy()
+  }
+})
+
 test('trunks that grow with an LFO stay on the ground that was found once', () => {
   const { s, terrain, roots } = land('Palm Spring', { palmPlace: 'In groves', palmUnder: 60 }), { device } = setup(s)
   let asked = 0
@@ -435,4 +472,35 @@ test('every kind keeps its shape over the whole range of its settings', {
     w.end()
     device.destroy()
   }
+})
+
+test('palms that are added beside the rock of a slope keep out of it too', () => {
+  for (const name of ['Firefly Garden', 'Dial Tone at Sunrise']) {
+    const { s, output, rig, sim, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), slideRun: 3, palms: 4 })
+    renderer.render(output, rig, sim, s, 0)
+    renderer.render(output, rig, sim, { ...s, palms: 12 }, 0)
+    const { land, ground, roots } = renderer
+    for (let i = 0; i < 12; i++) if (roots[4 * i + 1] > -50) assert.ok(ground.at(roots[4 * i], roots[4 * i + 2]) <= land.at(roots[4 * i], roots[4 * i + 2]) + .05, `${name}, palm ${i + 1}`)
+    renderer.destroy()
+  }
+})
+
+test('no palm stands inside the rock of a slope', () => {
+  let before = 0
+  for (const [name, patch] of [['Sandstone Oasis', {}], ['Firefly Garden', {}], ['Palm Spring', {}], ['Sandstone Oasis', { palms: 12, palmPlace: 'Far shore', slideRun: 4 }], ['Firefly Garden', { palms: 8, palmPlace: 'Far shore' }]]) {
+    const { s, output, rig, sim, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), slideRun: 3, ...patch })
+    renderer.render(output, rig, sim, s, 0)
+    const { land, ground } = renderer, roots = new Float32Array(32 * 4)
+    rootedPatches(s, land, roots)
+    // The rock alone gives palms no other look, and none that stood clear of it another place.
+    assert.equal(palmGrove(s), palmGrove({ ...s, slideRun: 0 }), name)
+    const covered = (at) => ground.at(at.x, at.z) > land.at(at.x, at.z) + .05, stands = findGround(s, ground, roots)
+    for (const [i, at] of findGround(s, land, roots).entries()) if (at && !covered(at)) assert.deepEqual([stands[i]?.x, stands[i]?.z], [at.x, at.z], name)
+    const count = (terrain) => findGround(s, terrain, roots).filter((at) => at && covered(at)).length
+    before += count(land)
+    assert.equal(count(ground), 0, name)
+    assert.ok(findGround(s, ground, roots).filter(Boolean).length >= Math.min(Math.floor(s.palms), 16) - 2, name)
+    renderer.destroy()
+  }
+  assert.ok(before > 1, `${before} stood in it on the land without the rock`)
 })

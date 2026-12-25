@@ -555,6 +555,15 @@ export const gestures = {
   trimming: ['Trim the tree', ['xmasBaubles', 84, 0.95], ['xmasFigures', 26, 1.08], ['xmasBaubleSize', 0.34, 1.18]],
   boughsnow: ['Snow on the boughs', ['xmasSnow', 0.55, 0.95], ['xmasFull', -0.24, 1.08]],
   timetable: ['Change the timetable', ['xmasTrain', 0.36, 0.95], ['xmasGifts', 11, 1.08], ['xmasShine', 0.28, 1.18]],
+
+  // The Wrong Side of the Railing
+  longsecond: ['Stretch the second', ['timeScale', -0.24, 0.96], ['surgeRate', -0.42, 1.08], ['surgeEdge', 0.5, 1.18]],
+  taps: ['More hot, less cold', ['rimPower', 64, 0.95], ['keyPower', -64, 1.05]],
+  repaint: ['Repaint the water', ['keyHue', 76, 0.95], ['rimHue', -76, 1.05]],
+  sayno: ['Say it louder', ['rockSpray', 0.92, 0.94], ['toeLift', 0.94, 1.08], ['impactSurge', 0.74, 1.18], ['toeReach', 0.84, 1.31]],
+  tarnish: ['Leave it out in the rain', ['zoneStoneShift', 118, 0.96], ['zoneStoneSaturation', -26, 1.08]],
+  footfall: ['Land harder', ['metalWake', 0.9, 0.95], ['metalRise', -0.09, 1.08], ['metalSpread', 0.62, 1.18]],
+  turnsky: ['Turn the sky', ['skyYaw', 64, 0.96], ['skyPower', 0.38, 1.08], ['skySaturation', 0.4, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

@@ -359,20 +359,36 @@ export class SlideFlow {
       if (aloft) data[k + 2] = Math.max(0, mix(off, depth[r * slideLanes + i]! - rockOut(p, data[k]!, height), aloft))
     }
   }
+  /** Where a table has the lanes of the row that passes just above a place on the stone. */
+  private rowAt(x: number, height: number) {
+    const { y, columns, left, step, rows } = this.bed!, c = Math.min(columns - 1, Math.max(0, Math.round((x - left) / step)))
+    let a = 0, b = rows - 1
+    while (b - a > 1) {
+      const m = (a + b) >> 1
+      if (y[m * columns + c]! > height) a = m
+      else b = m
+    }
+    return laneAt + 8 * a * slideLanes
+  }
+  /** Whether the water of a table runs over this place of the rock. */
+  covers(data: Float32Array, { x, y, z }: { x: number; y: number; z: number }) {
+    const { p } = this.bed!
+    // A ledge is nearly level, so a little higher or lower the stone is far away.
+    const near = [y - .1, y, y + .1].map((height) => rockOut(p, x, height))
+    if (y > p.top || z < Math.min(...near) - .3 || z > Math.max(...near) + .3) return false
+    const at = this.rowAt(x, y)
+    let i = 0
+    while (i < slideLanes - 2 && data[at + 8 * (i + 1)]! < x) i++
+    const a = data[at + 8 * i]!, b = data[at + 8 * (i + 1)]!
+    // The lane before a gap has its thickness below zero.
+    return x >= a && x <= b && (data[at + 8 * i + 5]! >= 0 || opened(b - a) < .5)
+  }
   /** The distance of each vertex of the stone from the water, in metres. The
    * wet stone beside a slide is wider below a place where water lands. */
   away(vertices: Float32Array) {
-    const { data } = this, { y, columns, left, step, rows } = this.bed!, out = new Float32Array(vertices.length / 8)
+    const { data } = this, out = new Float32Array(vertices.length / 8)
     for (let k = 0; k < vertices.length; k += 8) {
-      const x = vertices[k]!, height = vertices[k + 1]!
-      const c = Math.min(columns - 1, Math.max(0, Math.round((x - left) / step)))
-      let a = 0, b = rows - 1
-      while (b - a > 1) {
-        const m = (a + b) >> 1
-        if (y[m * columns + c]! > height) a = m
-        else b = m
-      }
-      const at = laneAt + 8 * a * slideLanes
+      const x = vertices[k]!, at = this.rowAt(x, vertices[k + 1]!)
       let i = 0, j = slideLanes - 1
       while (j - i > 1) {
         const m = (i + j) >> 1
@@ -408,7 +424,8 @@ export function slideCourse(s: Settings): Course {
   return course
 }
 /** The path of the water at a place across the falls, -1/2 to 1/2, and a share
- * of its time to the pool. For drawings of the falls. */
+ * of its time to the pool, with the stone behind it and its speed there. For
+ * drawings of the falls. */
 export function slidePath(s: Settings) {
   const { data, profile, rows } = slideCourse(s).flow!
   return (across: number, t: number) => {
@@ -422,7 +439,8 @@ export function slidePath(s: Settings) {
     }
     const f = Math.min(1, Math.max(0, (t - at(a, 3)) / Math.max(1e-6, at(b, 3) - at(a, 3))))
     const x = mix(at(a, 0), at(b, 0), f), y = mix(at(a, 1), at(b, 1), f)
-    return { x, y, z: rockOut(profile, x, y) + mix(at(a, 2), at(b, 2), f) }
+    const stone = rockOut(profile, x, y)
+    return { x, y, z: stone + mix(at(a, 2), at(b, 2), f), stone, speed: mix(at(a, 4), at(b, 4), f) }
   }
 }
 /** How hard the falls strike the pool next to a free fall from the same lip. */

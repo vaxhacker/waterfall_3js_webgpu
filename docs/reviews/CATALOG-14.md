@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-552 scenes across 84 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+563 scenes across 85 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -13,7 +13,7 @@
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 40 | 40 |
-| [08 · Showpieces and suspension](#group-08) | 33 | 33 |
+| [08 · Showpieces and suspension](#group-08) | 44 | 44 |
 | [09 · Nocturnes and story worlds](#group-09) | 66 | 66 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
@@ -552,6 +552,20 @@
 - [x] 468 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
 - [x] 469 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
 
+### The Wrong Side of the Railing
+
+- [x] 553 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) — Cedar ravine · Straight down onto black boulders. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 554 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) — Close up · Threads of water in a low sun. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 555 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) — Close up · A sheet of water tears in turquoise and pink light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 556 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) — Close up · Folds of water in orange and blue light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 557 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) — Redwall canyon · A torn sheet of water from below. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 558 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) — Basalt needles · One black stone in the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 559 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) — Basalt needles · Eight copper boulders under the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 560 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) — Cedar ravine · Jade boulders in white water. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 561 · [Soft Landing](https://thewaterfall.co/#p=iharum) — Close up · Liquid metal touches down. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 562 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) — Basalt needles · Lava comes over the edge. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 563 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) — Basalt needles · Ropes of water under northern lights. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+
 <a id="group-09"></a>
 
 ## 09 · Nocturnes and story worlds
@@ -641,19 +655,19 @@
 
 ### Two Thousand Rings
 
-- [x] 553 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) — Coast redwoods · A doe in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 554 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) — Coast redwoods · Evening sun in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 555 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) — Coast redwoods · Fireflies by moonlight. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 556 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) — Giant sequoias · Falling snow. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 564 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) — Coast redwoods · A doe in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 565 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) — Coast redwoods · Evening sun in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 566 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) — Coast redwoods · Fireflies by moonlight. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 567 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) — Giant sequoias · Falling snow. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 
 ### Walk Softly
 
-- [x] 557 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) — Cedar ravine · A doe and her fawn at dawn. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 558 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) — Skylit cave · Hanging moss after rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 559 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 560 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 561 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Deep moss · A fallow buck in soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 562 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 568 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) — Cedar ravine · A doe and her fawn at dawn. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 569 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) — Skylit cave · Hanging moss after rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 570 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 571 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 572 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Deep moss · A fallow buck in soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 573 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 
 <a id="group-10"></a>
 

@@ -447,7 +447,7 @@ fn sampleObjective(film:vec2f)->vec3f{
   let trapLevel=g.orbitGrade.y*zoneLevel(routed,4u);
   let damageLevel=g.damage.x*zoneLevel(routed,5u);
   let demoLevel=g.demo.y*zoneLevel(routed,6u);
-  let phase=g.eye.w*g.demo.z;
+  let phase=paceCome(g.demo.z,PACE_DEMO);
   if(g.demo.x>0.&&demoLevel>0.&&g.demo.x!=3.){
     let aspect=vec2f(g.screen.x/g.screen.y,1.);
     let center=(uv-.5)*aspect;

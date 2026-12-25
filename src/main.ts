@@ -662,6 +662,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly readLand = () => this.lab.land
   private readonly readQuench = () => this.lab.sim.quench
   private readonly readMotes = () => this.lab.sim.motes
+  private readonly readPaces = () => this.lab.sim.paces
   private readonly readSpheres = () => this.lab.sim
   private pinned = false
   private pinnedScene = -1
@@ -1767,6 +1768,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
     return frame
   }
+  private readonly stops = new WeakMap<Cue, Settings>()
+  /** The stops after the next one. Each is worked out only once. */
+  private readonly comingStops = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map((cue) => {
+    const settings = this.stops.get(cue) ?? cueSettings(cue, this.lab.settings)
+    this.stops.set(cue, settings)
+    return settings
+  })
   /** Stops of a tour that were passed over since a scene came. */
   private skipped = 0
   /** An effect of the next scene does not compile. Drawing it would end the
@@ -1992,13 +2000,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const cue = this.tour.next ?? this.tour.tour.cues[0]
       return cue && cueSettings(cue, this.lab.settings)
     }
-    const stops = new WeakMap<Cue, Settings>()
-    const stop = (cue: Cue) => {
-      const settings = stops.get(cue) ?? cueSettings(cue, this.lab.settings)
-      stops.set(cue, settings)
-      return settings
-    }
-    this.lab.comingScenes = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map(stop)
+    this.lab.comingScenes = this.comingStops
     this.lab.beforeRender = this.advanceTour
     this.lab.holdsCamera = this.holdsCamera
     this.lab.awaitsChoice = this.awaitsChoice
@@ -2220,7 +2222,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
-      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand} .readQuench=${this.readQuench} .readMotes=${this.readMotes}
+      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand} .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
       .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
   }
 
@@ -3780,7 +3782,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool} .readTurn=${this.readTurn} @send-surge=${this.sendSurge}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand}
-                      .readQuench=${this.readQuench} .readMotes=${this.readMotes}
+                      .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .readSails=${id === 'wrlds' ? lab.readSails : undefined}
                       .renderer=${id === 'encascada' && lab.ready && !away && !this.replay.reviewing ? lab.preview : undefined}
@@ -3819,7 +3821,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ${
         this.hiddenUI ? nothing : html`
                 <aside class="info">
-                  ${this.math ? html`<live-math ?hidden=${aside} .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${now.live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .swell=${sim.swell.apart(live, sim.time)} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                  ${this.math ? html`<live-math ?hidden=${aside} .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${now.live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .swell=${sim.swell.apart(live, sim.time)} .paces=${sim.paces.apart(live, sim.time)} .flights=${sim.transit.flights(live, sim.time)} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
                     <button
                       class="glass math-button"

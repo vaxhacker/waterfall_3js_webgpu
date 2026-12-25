@@ -108,7 +108,7 @@ export class SceneSensors {
     // trigger. A rain setting under a clear sky produces neither.
     rain?.sample(s, dt, gain, threshold, rainStrikes(s, 1) / 170, this.rainHit, false)
     this.rainHit = 0
-    wind?.sample(s, dt, gain, threshold, Math.abs(s.wind * gustAtOrigin(s, sim.time)) / 4, 0)
+    wind?.sample(s, dt, gain, threshold, Math.abs(s.wind * gustAtOrigin(s, sim.time, sim.paces.apart(s, sim.time).gusts)) / 4, 0)
     if (bolt) {
       const light = flash(s, sim.time)
       const struck = light.id !== this.bolt && light.age <= dt + 1e-9

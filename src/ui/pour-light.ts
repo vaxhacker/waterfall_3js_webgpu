@@ -1,5 +1,6 @@
 import type { Pigment, PourModel } from './pour-model'
 import { opticalIndex, opticalPath, spectrum } from './oil-film'
+import { PaceClocks } from '../sim/pace-clocks'
 
 // Canvas sampling is intentionally periodic. Out-of-range coordinates
 // after wrapping indicate a broken view transform or an invalid table.
@@ -66,9 +67,16 @@ export class Marbling {
     this.pixels = pen.createImageData(this.cloth.width, this.cloth.height)
   }
 
+  /** The threads and the film go on from where they are when their speeds move. */
+  private readonly clocks = new PaceClocks((s) => ({ stir: s.mixSpeed, film: s.slickRate }), Infinity)
   private stationary: PourModel | undefined
   paint(model: PourModel, time: number, film = false) {
+    // The sample spans the flight. Its midpoint already has half a
+    // transit of travel on the first frame, even with motion reduced.
+    const age = time + model.flight * .5
+    this.clocks.follow(model.s, age)
     if (this.stationary === model) return this.cloth
+    const apart = this.clocks.apart(model.s, age)
     const { s, w, a, b, c, d, materials, shares } = model
     const palette = film ? spectrum() : undefined
     const oilA = Number(materials[0] === 'Oil')
@@ -77,14 +85,11 @@ export class Marbling {
     const oilD = Number(materials[3] === 'Oil')
     // Add C to the 100 mL base first, then add D to that result.
     const doseC = shares[2] / (1 - shares[3]), doseD = shares[3]
-    // The sample spans the flight. Its midpoint already has half a
-    // transit of travel on the first frame, even with motion reduced.
-    const age = time + model.flight * .5
-    const drift = age * s.slickRate
+    const drift = age * s.slickRate + apart.film
     this.stationary = (model.separated && s.mixSpeed) || (film && s.slickRate) ? undefined : model
     const data = turbulence()
     const { width, height, data: target } = this.pixels
-    const t = model.separated ? age * s.mixSpeed : 0
+    const t = model.separated ? age * s.mixSpeed + apart.stir : 0
     const dx = 36 / (width * s.mixScale)
     const dy = 62 / (height * s.mixScale * s.mixStretch)
     const twist = 16 * s.mixSwirl * 2.06

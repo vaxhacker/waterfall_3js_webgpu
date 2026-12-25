@@ -240,4 +240,17 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Terminal Velocity': 'Neon',
   'Missing Macaws': 'Tropical',
   'A Quorum of Frogs': 'Tropical',
+
+  // The Wrong Side of the Railing
+  'Here It Comes': 'Ruins',
+  'Nothing Is Holding It Up': 'Space',
+  'Worth Its Weight': 'Champagne',
+  'Hot Tap, Cold Tap': 'Graphite',
+  'Full of Holes': 'Neon',
+  'The Stone Says No': 'Graphite',
+  'A Penny for the River': 'Champagne',
+  'Still Polishing': 'Tropical',
+  'Soft Landing': 'Crimson',
+  'Do Not Look Up': 'Lava',
+  'Step Back, Please': 'Ice',
 }
