@@ -24,7 +24,7 @@ export abstract class LivePicture extends LitElement {
   }, () => this.blank)
   private readonly resize = new ResizeObserver(() => this.repaint())
 
-  /** Yield wherever the drawing may pause until the next frame, or a promise to wait for. */
+  /** Yield wherever the drawing may pause until the next frame. */
   protected abstract paint(sheet: Sheet): Iterator<unknown>
   /** Whether the sheet is still empty. A first picture gets more of a slow frame. */
   protected get blank() { return false }

@@ -11,7 +11,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/ui/growroom-bank'
       export { pigment, plantInk } from './src/ui/growroom-ink'
-      export { Brushwork } from './src/ui/brushwork'
+      export { Brushwork, nextFrame } from './src/ui/brushwork'
       export { controls, defaults } from './src/sim/settings'
       export { hempForms, plantLayouts } from './src/sim/scenery'
     `,
@@ -154,33 +154,20 @@ test('a slow drawing yields every frame, ends whole and draws a change made mean
     assert.ok(after(300) <= 8)
     slow.stop()
 
-    // A drawing that waits for another thread asks for no frames until the answer is there.
-    let answer, came = ''
+    // A drawing that can only go on in the next frame leaves the rest of this one alone.
+    let there = false, asked = 0
     const patient = new g.Brushwork(function* () {
-      yield new Promise(done => { answer = done })
-      came = setting
+      while (!there) {
+        asked++
+        yield g.nextFrame
+      }
     })
-    setting = 'e'
     patient.request()
+    for (let i = 0; i < 3; i++) frame()
+    assert.deepEqual([asked, queue.length], [3, 1])
+    there = true
     frame()
-    patient.request()
     assert.equal(queue.length, 0)
-    answer()
-    await Promise.resolve()
-    assert.equal(queue.length, 1)
-    frame()
-    assert.equal(came, 'e')
-    answer()
-    await Promise.resolve()
-    frame()
-    // An answer that comes after the drawing has stopped changes nothing.
-    came = ''
-    patient.request()
-    frame()
-    patient.stop()
-    answer()
-    await Promise.resolve()
-    assert.deepEqual([queue.length, came], [0, ''])
 
     // A drawing that fails ends there, and the next request starts again.
     let fails = true, whole = 0

@@ -3,8 +3,8 @@ const slice = 7
 /** The part of a slow frame that a first picture may use, and its limit. */
 const share = .4
 const longest = 40
-/** In place of a frame while a drawing waits for a promise. */
-const waiting = -1
+/** What a drawing yields when it can only go on in the next frame. */
+export const nextFrame = Symbol('next frame')
 /** The pictures being drawn on an empty sheet. */
 const empty = new Set<Brushwork>()
 let stamp = -1
@@ -19,9 +19,8 @@ function budget(now: number) {
 
 /**
  * Spreads one drawing over several frames, so a slow brush never holds up the
- * page. The drawing yields wherever it may pause, or a promise of something that
- * it has to wait for. A pass always finishes with the settings it started from,
- * and requests made meanwhile share one more pass.
+ * page. The drawing yields wherever it may pause. A pass always finishes with
+ * the settings it started from, and requests made meanwhile share one more pass.
  */
 export class Brushwork {
   private frame = 0
@@ -51,12 +50,6 @@ export class Brushwork {
     this.again = false
     for (const done of this.waiting.splice(0)) done()
   }
-  private wait(job: Promise<unknown>) {
-    const { pass } = this, resume = () => { if (this.pass === pass) this.frame = requestAnimationFrame(this.step) }
-    this.frame = waiting
-    empty.delete(this)
-    void job.then(resume, resume)
-  }
   private readonly step = (now: number) => {
     if (now !== stamp) {
       end = performance.now() + budget(now)
@@ -68,9 +61,11 @@ export class Brushwork {
       this.pass ??= this.begin()
       // Each picture moves on by one step, even when others used up the slice.
       do {
-        const next = this.pass?.next()
-        if (next?.value instanceof Promise) return this.wait(next.value)
-        if (!next?.done) continue
+        const step = this.pass?.next()
+        if (step && !step.done) {
+          if (step.value === nextFrame) break
+          continue
+        }
         this.pass = this.again ? this.begin() : undefined
         this.again = false
       } while (this.pass && performance.now() < end)

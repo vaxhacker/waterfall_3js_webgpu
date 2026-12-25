@@ -107,11 +107,11 @@ test('the processor paints a drawing of many strokes, a part of it in every step
   }
 })
 
-/** Run a drawing like the page does, and wait for whatever it waits for. */
+/** Run a drawing like the page does, with time for others wherever it waits for the next frame. */
 async function draw(steps) {
   let step = steps.next(), paused = 0
   while (!step.done) {
-    if (step.value instanceof Promise) await step.value
+    if (typeof step.value === 'symbol') await new Promise(done => setTimeout(done))
     else paused++
     step = steps.next()
   }

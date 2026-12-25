@@ -1,5 +1,6 @@
 import { startWorker } from '../gpu/landscape-worker'
 import { logger } from '../sim/event-log'
+import { nextFrame } from './brushwork'
 import { paintSheet, type Drawing } from './redwood-sheets'
 
 /** Drawings that the helper still has to paint, the one it is painting included. */
@@ -51,7 +52,8 @@ function ask(drawing: Drawing) {
 
 /** Paint a drawing on another thread. It takes thousands of strokes, and the page has to keep up with the falls. */
 export function* sheetOf(drawing: Drawing): Generator<unknown, ImageBitmap | OffscreenCanvas> {
-  let sheet: ImageBitmap | undefined
-  yield ask(drawing).then(picture => { sheet = picture })
-  return sheet ?? (yield* paintSheet(drawing))
+  let answer: { sheet?: ImageBitmap | undefined } | undefined
+  void ask(drawing).then(sheet => { answer = { sheet } })
+  while (!answer) yield nextFrame
+  return answer.sheet ?? (yield* paintSheet(drawing))
 }
