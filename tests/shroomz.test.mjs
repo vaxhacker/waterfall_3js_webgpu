@@ -211,20 +211,23 @@ test('the example changes the numbers of the shader that it means to', async () 
   for (const [name, place] of Object.entries(shroomNumbers)) assert.equal(place, places[name], name)
 })
 
-test('all three meshes share their seams, feet and crowns on the same surface', () => {
+test('all quality levels preserve the seam, veil, rolled rim and crown on the same surface', () => {
   for (const [name, [sides, rows]] of Object.entries(shroomGrids)) {
     const faces = shroomIndices(name), vertices = new Set(faces)
-    assert.equal(faces.length, 6 * sides * rows)
-    assert.equal(vertices.size, (sides + 1) * (rows + 1))
-    for (let y = 0; y <= rows; y++) {
-      const start = (241 * 120 / rows) * y
+    assert.equal(faces.length, 6 * sides * (rows.length - 1))
+    assert.equal(vertices.size, (sides + 1) * rows.length)
+    for (const anchor of [0, 33, 36, 39, 48, 66, 69, 117, 120]) assert.ok(rows.includes(anchor), name)
+    for (const y of rows) {
+      const start = 241 * y
       for (let x = 0; x <= sides; x++) assert.ok(vertices.has(start + 240 * x / sides))
     }
     for (let i = 0; i < faces.length; i += 3) {
       const [a, b, c] = faces.subarray(i, i + 3)
       const area = (b % 241 - a % 241) * (Math.floor(c / 241) - Math.floor(a / 241)) -
         (c % 241 - a % 241) * (Math.floor(b / 241) - Math.floor(a / 241))
-      assert.equal(area, -(240 / sides) * (120 / rows))
+      const band = Math.floor(i / (6 * sides))
+      assert.ok(rows[band + 1] > rows[band])
+      assert.equal(area, -(240 / sides) * (rows[band + 1] - rows[band]))
     }
   }
 })
@@ -253,9 +256,14 @@ test('scene, grove and Inspect share one shader, switch grids and leave scene li
     } else write(buffer, ...args)
   }
   try {
-    renderer.render(output, rig, sim, s, 0)
-    assert.ok(flora().some(([, fragment, count, instances]) =>
-      fragment === 'floraFS' && count === 16 * 20 * 6 && instances === s.fungi + s.tendrils))
+    // Keep every scene tier below the old 1,200 unshared vertices per mushroom.
+    for (const [quality, sides, rows] of [['Low', 16, 24], ['Ultra', 30, 35], ['High', 24, 24]]) {
+      assert.ok((sides + 1) * (rows + 1) < 1200)
+      device.log.draws.length = 0
+      renderer.render(output, rig, sim, { ...s, quality }, 0)
+      assert.ok(flora().some(([, fragment, count, instances]) =>
+        fragment === 'floraFS' && count === sides * rows * 6 && instances === s.fungi + s.tendrils), quality)
+    }
     const source = renderer.windowFrame.globals, before = source.slice()
     const preview = async (detail) => {
       device.log.draws.length = writes.length = 0

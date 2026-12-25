@@ -4,7 +4,7 @@ import { globalSpan, globalsLength, m, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 // Evaluate the same positions as floraVS, before roots, wind and world warp.
-// Include the seam twice and the two poles. The three meshes share these rows.
+// Include the seam twice and the two poles. All mesh densities sample these rows.
 if (process.env.CASCADE_DAWN) test('SHROOMZ surfaces close, stay grounded and respond to relief controls', async () => {
   const { gpu, globals: { GPUBufferUsage: B, GPUMapMode } } = nativeGpu()
   const device = await (await gpu.requestAdapter()).requestDevice()
@@ -23,9 +23,12 @@ if (process.env.CASCADE_DAWN) test('SHROOMZ surfaces close, stay grounded and re
       @compute @workgroup_size(8,8) fn measureMushroom(@builtin(global_invocation_id) id:vec3u) {
         if(id.x>${around}u||id.y>${rows}u){return;}
         let uv=vec2f(id.xy)/vec2f(${around}.,${rows}.);
-        let seed=13.71*14.+.7;
+        // Instance 7 is one of the shortest on the bank. Number 14 is the
+        // central example in Inspect. Neither has a cluster offset.
+        let seed=13.71*select(14.,7.,g.alien.y==.25)+.7;
         let r=hash(seed);
-        let sample=mushroomSample(uv,select(id.z,species(r),id.z==7u),r,seed);
+        let scale=(.52+.84*r)*g.alien.y;
+        let sample=mushroomSample(uv,select(id.z,species(r),id.z==7u),r,seed,scale);
         surface[(id.z*${height}u+id.y)*${width}u+id.x]=vec4f(sample.point,length(sample.direction));
       }` })
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'measureMushroom' } })
@@ -82,6 +85,11 @@ if (process.env.CASCADE_DAWN) test('SHROOMZ surfaces close, stay grounded and re
       }
       assert.ok(displaced > 8, 'even one Ridges step reshapes the morel cap')
       assert.deepEqual(point(changed, 8, 23), point(clean, 8, 23), 'the foot stays still')
+    }
+    // planting.ts seats each root 68 mm below the sampled bank.
+    const small = await measure(0, { fungusSize: .25, capWidth: .25, capHeight: .25, stemHeight: .35 })
+    for (const [k, kind] of species.entries()) {
+      assert.ok(point(small, k, rows)[1] > .068, `${kind} tip clears the soil at minimum size`)
     }
     for (const side of [-1, 1]) {
       const bent = {

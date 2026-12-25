@@ -168,7 +168,7 @@ struct CapSample {
  point:vec3f,
  direction:vec3f,
 }
-fn mushroomSample(uv:vec2f,k:u32,r:f32,seed:f32)->CapSample{
+fn mushroomSample(uv:vec2f,k:u32,r:f32,seed:f32,scale:f32)->CapSample{
  let t=uv.y;
  let a=2.*PI*fract(uv.x);
  var normal=vec3f(0.,1.,0.);
@@ -197,7 +197,11 @@ fn mushroomSample(uv:vec2f,k:u32,r:f32,seed:f32)->CapSample{
  }else if(g.mycelium.w>1.5 && t>.4 && t<.55){
   relief=.005*sin(PI*(t-.4)/.15)*cos(gillPhase(vec2f(fract(uv.x),t),seed));
  }
- return CapSample(point+normal*relief,normal);
+ // planting.ts sinks the root 68 mm below the bank. Leave the foot
+ // there, then grow the visible stem from the surface. Otherwise the
+ // smallest mushrooms can disappear entirely beneath their own patch.
+ let soil=select(.068*smoothstep(0.,.10,t),0.,g.mycelium.w>.5);
+ return CapSample((point+normal*relief)*scale+vec3f(0.,soil,0.),normal);
 }
 struct Mushroom {
  @builtin(position) pos:vec4f,
@@ -221,9 +225,9 @@ struct Mushroom {
  var normal=vec3f(0.,1.,0.);
  if(f32(idx)<g.alien.x){
   let k=species(r);
-  let sample=mushroomSample(uv,k,r,seed);
+  let sample=mushroomSample(uv,k,r,seed,scale);
   normal=sample.direction;
-  p+=scale*sample.point;
+  p+=sample.point;
  }else{
   kind=3.;
   let phase=seed+5.*t+g.eye.w*1.1;

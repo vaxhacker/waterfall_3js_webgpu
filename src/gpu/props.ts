@@ -124,7 +124,8 @@ const propCatalog: readonly SceneProp[] = [
     vertex: 'floraVS',
     fragment: 'floraFS',
     instances: (s) => s.fungi + s.tendrils,
-    geometry: { indices: () => shroomIndices('scene') },
+    meshLevel: pondDetail,
+    geometry: { indices: level => shroomIndices(level === 2 ? 'ultra' : level === 1 ? 'high' : 'low') },
   },
   {
     id: 'lilies',
