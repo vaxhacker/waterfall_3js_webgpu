@@ -1,4 +1,5 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
+import { type Broadcast, BroadcastWatch } from './broadcast'
 import './audio-fader'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -10,9 +11,17 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * that opens the panel can slide straight on to set the level. */
 export class VolumePanel extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { value: { type: Number }, muted: { type: Boolean } }
+  static override properties = { broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
   declare value: number
   declare muted: boolean
+  declare broadcast?: Broadcast
+  constructor() {
+    super()
+    new BroadcastWatch(this, () => this.broadcast)
+  }
+  protected override updated() {
+    if (this.opened && this.anchor) this.place(this.anchor)
+  }
   private anchor?: HTMLElement
   private listeners: AbortController | undefined
   private slide: { y: number; value: number; moved: boolean } | undefined
@@ -26,6 +35,7 @@ export class VolumePanel extends LitElement {
 
   open(anchor: HTMLElement) {
     if (this.opened || !this.panel) return
+    this.requestUpdate()
     this.anchor = anchor
     anchor.setAttribute('aria-expanded', 'true')
     this.listeners = new AbortController()
@@ -98,9 +108,25 @@ export class VolumePanel extends LitElement {
   }
 
   protected override render() {
-    return html`<div class="panel" popover="manual" role="dialog" aria-label="Volume">
+    const air = this.broadcast
+    const show = air && (air.active || air.previewing)
+    const level = air?.streamLevel
+    return html`<div class="panel" ?data-air=${show} popover="manual" role="dialog" aria-label="Volume">
       <audio-fader master mode="Dry" .value=${this.value}></audio-fader>
-      <span class="state" role="status">${this.muted ? 'Muted' : 'Volume'}</span>
+      <span class="state" role="status">${this.muted || air?.speakersMuted ? 'Muted' : show && level !== undefined ? 'Speakers' : 'Volume'}</span>
+      ${show ? html`<div class="stream">
+        <label><input type="checkbox" .checked=${level === undefined}
+          @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : this.muted ? 0 : this.value)}>Link stream volume</label>
+        ${air.active && air.audioLevel !== undefined ? html`<meter aria-label="Outgoing audio level" min="0" max="1" .value=${air.audioLevel}></meter>` : nothing}
+        ${level === undefined ? nothing : html`
+          <label class="send">Stream <span>${level}%</span>
+            <input type="range" aria-label="Stream volume" min="0" max="100"
+              .value=${String(level)} aria-valuetext=${level + '%'}
+              @input=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).valueAsNumber)}>
+          </label>
+          <label><input type="checkbox" .checked=${!air.sound}
+            @change=${(e: Event) => air.setSound(!(e.target as HTMLInputElement).checked)}>Mute stream</label>`}
+      </div>` : nothing}
     </div>`
   }
 }

@@ -12,6 +12,9 @@ const fixture = await build({
     resolveDir: process.cwd(),
     contents: `
       import './src/ui/on-air'
+      import './src/ui/volume-panel'
+      import { FallsAudio } from './src/sim/sound'
+      import { audioDefaults } from './src/sim/audio-design'
       import './src/ui/on-air-badge'
       import './src/ui/on-air-light'
       import { Broadcast } from './src/ui/broadcast'
@@ -23,7 +26,7 @@ const fixture = await build({
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.
       let output
-      const audio = {
+      let audio = {
         enabled: false, get output() { return output },
         capture() {
           const bus = this.ctx.createMediaStreamDestination()
@@ -38,6 +41,21 @@ const fixture = await build({
       }
       const broadcast = new Broadcast(() => audio)
       window.fake = { broadcast, audio, running: true, color: '#00c000', calls: [], refuse: 0, peers: [] }
+      fake.falls = async () => {
+        const mix = audio = fake.audio = new FallsAudio()
+        await mix.resume()
+        const design = { ...audioDefaults, audioField: 0, audioResponse: 0 }
+        const update = () => mix.update(12, 0, false, design, performance.now() / 1000)
+        update()
+        setInterval(update, 40)
+        mix.meterLevels('Master')
+        const panel = Object.assign(document.createElement('volume-panel'), { broadcast, value: 55 })
+        panel.addEventListener('tune', e => { panel.value = design.audioLevel = e.detail.audioLevel })
+        document.body.append(panel)
+        await panel.updateComplete
+        void broadcast.start('live_good')
+        panel.open(app)
+      }
       const draw = () => {
         if (fake.running) {
           paint.fillStyle = fake.color; paint.fillRect(0, 0, 1600, 900)
@@ -341,6 +359,55 @@ async function withoutVideo() {
   console.log('ON AIR · lost graphics, a shared window and an unseen failure passed')
 }
 
+// Exercise the actual waterfall mix, including its master output. Packets
+// alone are not proof that the receiver hears anything.
+async function waterfallSound() {
+  const page = await open()
+  try {
+    await page.waitForFunction(() => !fake.broadcast.picture.blank)
+    await page.evaluate(() => fake.falls())
+    await page.waitForFunction(() => fake.broadcast.onAir)
+    const offer = await page.evaluate(() => fake.offer)
+    assert.match(offer, /a=rtpmap:\d+ opus\/48000\/2/i)
+    const listen = async () => page.evaluate(async () => {
+      const remote = Math.max(...await fake.levels())
+      const local = Math.max(...fake.audio.meterLevels('Master'))
+      return { remote, local }
+    })
+    const start = await listen()
+    assert.ok(start.remote > .003 && start.local > .003, JSON.stringify(start))
+    const panel = page.getByRole('dialog', { name: 'Volume', exact: true })
+    const link = panel.getByLabel('Link stream volume')
+    assert.ok(await link.isChecked())
+    await link.uncheck()
+    const stream = panel.getByRole('slider', { name: 'Stream volume' })
+    assert.equal(await stream.inputValue(), '55')
+    await panel.screenshot({ path: '.cache/on-air-levels.png' })
+    const master = panel.getByRole('slider', { name: 'Master volume' })
+    await master.press('Home')
+    const localOff = await listen()
+    assert.ok(localOff.remote > .003 && localOff.local < .001, JSON.stringify(localOff))
+    await master.press('End')
+    await stream.press('Home')
+    const remoteOff = await listen()
+    assert.ok(remoteOff.remote < .002 && remoteOff.local > .003, JSON.stringify(remoteOff))
+    await stream.press('End')
+    await page.evaluate(() => fake.broadcast.toggleSpeakers())
+    const muted = await listen()
+    assert.ok(muted.remote > .003 && muted.local < .001, JSON.stringify(muted))
+    await page.evaluate(() => fake.broadcast.toggleSpeakers())
+    await link.check()
+    await master.press('Home')
+    const linked = await listen()
+    assert.ok(linked.remote < .002 && linked.local < .001, JSON.stringify(linked))
+    assert.equal(await page.evaluate(() => fake.calls.length), 1)
+    console.log('ON AIR · decoded waterfall levels', { start, localOff, remoteOff, muted, linked })
+  } finally {
+    await page.evaluate(() => { fake.broadcast.stop(); fake.audio.close?.() }).catch(() => {})
+    await page.close()
+  }
+}
+
 try {
   const alone = Promise.all([withoutVideo(), allNight()])
   alone.catch(() => {})
@@ -574,6 +641,7 @@ try {
   assert.equal(await badge.getByRole('button').count(), 0)
   console.log('ON AIR · stop is final')
   await alone
+  await waterfallSound()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

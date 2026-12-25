@@ -152,6 +152,45 @@ export class Broadcast extends EventTarget {
   view: StreamView = 'scene'
   size: StreamSize = '720p30'
   sound = true
+  /** Undefined links the stream to the speaker fader. */
+  streamLevel: number | undefined
+  speakersMuted = false
+  setStreamLevel(value: number | undefined) {
+    if (value !== undefined && !Number.isFinite(value)) return
+    this.streamLevel = value === undefined ? undefined : Math.max(0, Math.min(100, value))
+    if (value === undefined) this.linkSpeakers()
+    else this.startMix()
+    this.syncSound()
+    this.changed()
+  }
+  toggleSpeakers() {
+    if (!this.active || this.streamLevel === undefined || !this.audio().enabled) return false
+    this.speakersMuted = !this.speakersMuted
+    this.syncSound()
+    this.changed()
+    return true
+  }
+  /** Only an explicit unmuted stream level may start a silent monitor.
+   * Make the speaker branch quiet before the mix can play its first frame. */
+  private startMix() {
+    const run = this.run, audio = this.audio()
+    if (!run || !this.sound || !this.streamLevel || this.speakersMuted || audio.state !== 'off') return
+    this.speakersMuted = true
+    void audio.resume().then(() => {
+      if (this.run === run) this.syncSound()
+    }, () => {
+      if (this.run !== run || !this.speakersMuted) return
+      this.speakersMuted = false
+      this.note('The mix could not start. Try enabling sound again.')
+    })
+    audio.routeStream(this.streamLevel, true)
+  }
+  private linkSpeakers() {
+    const audio = this.audio()
+    if (this.speakersMuted) audio.mute()
+    audio.routeStream?.(undefined, this.speakersMuted)
+    this.speakersMuted = false
+  }
   since = 0
   reading: StreamReading | undefined
   /** The last stream ended by itself, unseen. `message` says why. */
@@ -289,6 +328,7 @@ export class Broadcast extends EventTarget {
   }
   setSound(sound: boolean) {
     this.sound = sound
+    if (sound) this.startMix()
     this.syncSound()
     this.changed()
   }
@@ -339,6 +379,7 @@ export class Broadcast extends EventTarget {
       const context = new AudioContext({ latencyHint: 'playback' })
       this.context = context
       void context.resume().catch(() => {})
+      this.startMix()
       if (this.view === 'window' && !await this.shareTab()) return this.finish(run, this.message)
       if (run.signal.aborted) return
       this.silence = context.createMediaStreamDestination().stream.getAudioTracks()[0]
@@ -411,6 +452,9 @@ export class Broadcast extends EventTarget {
         this.syncSound()
         this.counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
         this.health = new StreamHealth()
+        this.audioLevel = undefined
+        this.quiet = 0
+        this.previousMix = undefined
         if (!reached) this.since = Date.now()
         reached = true
         up = performance.now()
@@ -483,6 +527,10 @@ export class Broadcast extends EventTarget {
     this.lock = undefined
     this.releaseTab()
     this.releaseSound()
+    this.linkSpeakers()
+    this.previousMix = undefined
+    this.quiet = 0
+    this.audioLevel = undefined
     this.replacing = undefined
     this.soundMissing = false
     this.silence?.stop()
@@ -503,10 +551,11 @@ export class Broadcast extends EventTarget {
   private syncSound() {
     if (!this.active) return
     const audio = this.audio(), wanted = this.sound && audio.enabled
-    if (this.tap && (!wanted || this.tap.output !== audio.output || this.tap.track.readyState === 'ended')) this.releaseSound()
+    if (audio.enabled) audio.routeStream?.(this.streamLevel, this.speakersMuted)
+    if (this.tap && (!wanted || this.tap.output !== audio.output || this.tap.track.readyState === 'ended' || this.tap.track.enabled === false)) this.releaseSound()
     if (wanted && !this.tap) {
       try {
-        const capture = audio.capture()
+        const capture = audio.capture(true)
         if (capture) this.tap = { ...capture, output: audio.output }
       } catch {
         // The audio graph can disappear between checking it and taking the tap.
@@ -610,7 +659,10 @@ export class Broadcast extends EventTarget {
     if (this.message || !this.active) return this.message
     if (this.state !== 'live') return 'Connecting…'
     if (!this.onAir) return 'Connected. Waiting for the video to get through…'
-    if (this.soundMissing || (this.tap && this.uplink?.audio.track !== this.tap.track))
+    if (this.sound && !this.audio().enabled && this.streamLevel !== 0) return `Sending to ${this.service}. WaterfallSim sound is off.`
+    if (this.sound && this.uplink && !this.uplink.acceptsSound) return `Live without sound. ${this.service} declined the audio track.`
+    if (this.quiet >= 10) return 'Live without sound. Check the stream audio or reconnect.'
+    if (this.quiet >= 5 || this.soundMissing || (this.tap && this.uplink?.audio.track !== this.tap.track))
       return 'Live without sound. Trying to restore the simulator mix.'
     if (this.health.struggling) return 'Live, but choppy. This computer or the upload cannot keep up. A smaller size may help.'
     return this.address === undefined ? 'Sending to Twitch. Viewers are a few seconds behind.' : 'Sending to your server.'
@@ -625,6 +677,46 @@ export class Broadcast extends EventTarget {
     this.measuring = uplink
     const finished = () => { if (uplink === this.measuring) this.measuring = undefined }
     void this.measure(uplink).then(finished, finished)
+  }
+  // Count only reports made while the mixer itself is audible. A quiet
+  // scene, pause or intentional mute must never cause a track replacement.
+  private previousMix: { track: MediaStreamTrack; packets: number | undefined; energy: number | undefined } | undefined
+  private quiet = 0
+  audioLevel: number | undefined
+  private checkMix(uplink: Uplink, report: RTCStatsReport) {
+    const track = this.tap?.track
+    this.audioLevel = undefined
+    if (!track || this.streamLevel === 0 || !uplink.acceptsSound) {
+      this.previousMix = undefined
+      this.quiet = 0
+      return
+    }
+    if (uplink.audio.track !== track) return
+    let packets: number | undefined, energy: number | undefined
+    report.forEach((item) => {
+      if (item.kind !== 'audio') return
+      if (item.type === 'outbound-rtp') packets = item.packetsSent
+      if (item.type === 'media-source' && (!item.trackIdentifier || item.trackIdentifier === track.id)) {
+        energy = item.totalAudioEnergy
+        this.audioLevel = item.audioLevel
+      }
+    })
+    const last = this.previousMix
+    this.previousMix = { track, packets, energy }
+    if (last?.track !== track) return
+    const flat = track.muted || packets !== undefined && packets === last.packets ||
+      energy !== undefined && energy === last.energy && !(this.audioLevel && this.audioLevel > .001)
+    if (!flat || !(this.audio().streamPeak?.() > .001)) {
+      this.quiet = 0
+      return
+    }
+    // One repair per outage. Preserve video even if the receiver cannot hear us.
+    if (this.quiet < 10) this.quiet++
+    if (this.quiet === 5) {
+      log.warn('Audio stopped while the mix was playing. Replacing its track')
+      this.releaseSound()
+      this.syncSound()
+    }
   }
   private async measure(uplink: Uplink) {
     const report = await uplink.peer.getStats()
@@ -649,6 +741,8 @@ export class Broadcast extends EventTarget {
       }
       this.counted = { bytes, at: now, keys, keyAt }
       this.health.look({ at: now, made: this.picture.made, sent: sent.framesSent ?? 0, heard }, this.recovering && this.picture.blank)
+      // A stale or closed audio graph must not starve the video watchdog.
+      try { this.checkMix(uplink, report) } catch { this.previousMix = undefined }
       this.changed()
       if (this.health.stuck) return this.stall?.abort()
     } else this.counted = { ...was, keys, keyAt }

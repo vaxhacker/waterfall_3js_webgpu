@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { OutputLevels } from './src/sim/output-levels'
       export { tuneAnswer } from './src/ui/whip'
       export { fitPicture } from './src/ui/stream-picture'
       export { clock } from './src/ui/on-air-clock'
@@ -17,6 +18,31 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary' }, bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+const { OutputLevels } = m
+test('speaker and stream levels are independent across the complete fader range', () => {
+  const context = { currentTime: 1, createGain: () => ({
+    context, connect: destination => destination, disconnect() {},
+    gain: { value: 1, setTargetAtTime(n) { this.value = n } },
+  }) }
+  const levels = new OutputLevels(context, context.createGain())
+  const heard = () => levels.speakers.gain.value, sent = () => levels.stream.gain.value
+  for (let speaker = 0; speaker <= 100; speaker++) {
+    levels.listen(speaker)
+    levels.route(undefined, false)
+    assert.deepEqual([levels.master, heard(), sent()], [undefined, 1, 1])
+    for (let stream = 0; stream <= 100; stream++) {
+      levels.route(stream, false)
+      assert.ok(heard() <= 1 && sent() <= 1)
+      assert.ok(Math.abs(levels.master * heard() - speaker) < 1e-6)
+      assert.ok(Math.abs(levels.master * sent() - stream) < 1e-6)
+      levels.route(stream, true)
+      assert.equal(heard(), 0)
+      assert.ok(Math.abs(levels.master * sent() - stream) < 1e-6)
+    }
+  }
+  levels.close()
+})
 
 test('ON AIR is found by what it does', () => {
   for (const words of ['twitch', 'stream', 'obs', 'go live']) assert.ok(m.findApps(words).ids.includes('onair'), words)

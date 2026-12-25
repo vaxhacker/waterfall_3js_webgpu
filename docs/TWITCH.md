@@ -12,10 +12,15 @@ The stream uses the title and category the channel already has. Twitch does not 
 
 **Scene only** sends the picture without menus or windows. **With the UI** sends the whole tab, including the pointer. The browser asks permission to share the tab each time, and only Chrome and Edge offer it. Both views share one 16:9 picture, so switching keeps the stream up.
 
-The sound is the simulator’s own stereo mix. No microphone and no other tab is included. The stream runs in the background. Close the ON AIR window, use another tab or minimize the browser, and it goes on. The light beside Apps pulses red while video goes out, turns amber during a restart or a connection problem, and shows a mark if the stream ends unexpectedly. Click it to open ON AIR. With the controls hidden, a small sign with **Stop stream** takes its place.
+The stream carries the simulator’s stereo mix. It leaves out the microphone and other tabs.
+
+With ON AIR open or live, hold the speaker button, or focus it and press ↓. **Link stream volume** is on by default. Turn it off for a separate **Stream** slider and **Mute stream**. The slider starts at your current volume, or zero if muted. While live and unlinked, tapping the speaker mutes only your speakers. Link the levels again to follow the speaker setting.
+
+The stream runs in the background. Close the ON AIR window, use another tab or minimize the browser, and it goes on. The light beside Apps pulses red while video goes out, turns amber during a restart or a connection problem, and shows a mark if the stream ends unexpectedly. Click it to open ON AIR. With the controls hidden, a small sign with **Stop stream** takes its place.
 
 ## If something goes wrong
 
+- **Live without sound** means ON AIR detected a problem with the audio track. It tries a fresh track if the mix is playing but the outgoing audio stalls. The volume panel shows the browser’s outgoing level when available. Only playback on the receiving side can confirm what viewers hear.
 - **Restoring graphics** means the simulator is rebuilding the picture. ON AIR keeps the call open and continues the mix. It repeats the last picture if the browser still has it. If the browser also lost the capture canvas, video waits for a fresh picture. The simulator tries twice, using lighter graphics for the second attempt or after a memory error. Your saved quality settings stay the same. If both attempts fail, the stream ends and **Try again** reloads the page.
 - **Reconnecting** means the call dropped or video stopped getting through. Once a stream has sent video, ON AIR retries until it works or you press **Stop stream**. The clock includes those gaps. If the simulator’s sound disappears, ON AIR sends silence and tries to restore the mix.
 - **Stop stream** works during either kind of restart. Closing or reloading the page also ends the stream. A browser crash ends the call. If the browser restores the tab and its session storage within 30 minutes, the last saved scene can return. Open ON AIR and start a new stream yourself.

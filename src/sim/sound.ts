@@ -142,6 +142,7 @@ export class FallsAudio {
       }
     }
     const studio = this.studio
+    if (!this.enabled) studio.levels.route(undefined, false)
     this.starting = true
     try {
       await startOutput(studio.ctx)
@@ -203,9 +204,21 @@ export class FallsAudio {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
   }
 
-  capture() {
+  streamPeak() { return this.studio?.streamPeak() ?? 0 }
+  routeStream(level: number | undefined, muted: boolean) {
+    const studio = this.studio
+    if (!studio) return
+    studio.levels.route(level, muted)
+    if (muted && !this.enabled) {
+      // Even the first sample of a stream-only start belongs off the speakers.
+      const now = studio.ctx.currentTime
+      studio.levels.speakers.gain.cancelScheduledValues(now).setValueAtTime(0, now)
+    }
+  }
+  capture(stream = false) {
     if (!this.studio || !this.enabled) return
-    const { ctx, output } = this.studio
+    const { ctx } = this.studio
+    const output = stream ? this.studio.levels.stream : this.studio.output
     if (!ctx.createMediaStreamDestination) return
     const bus = ctx.createMediaStreamDestination()
     const [track] = bus.stream.getAudioTracks()
@@ -215,7 +228,7 @@ export class FallsAudio {
     return {
       track,
       detach: () => {
-        if (attached && output === this.output) output.disconnect(bus)
+        if (attached && this.studio?.ctx === ctx) output.disconnect(bus)
         attached = false
       },
     }

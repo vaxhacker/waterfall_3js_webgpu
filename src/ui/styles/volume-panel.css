@@ -12,6 +12,26 @@
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
   border-radius: var(--desk-corner, min(18px, var(--radius)));
 }
+.panel[data-air] {
+  width: min(256px, calc(100vw - 40px));
+  grid-template-columns: 78px minmax(0, 1fr);
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+}
+.panel[data-air] .state { grid-column: 1; }
+.stream {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  padding-inline: 8px;
+  font-size: var(--ui-detail);
+}
+.stream label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
+.stream input { margin: 0; accent-color: var(--aqua); }
+.stream meter { width: 100%; height: 12px; }
+.stream .send { justify-content: space-between; font-variant-numeric: tabular-nums; }
+.stream input[type=range] { width: 100%; min-width: 0; cursor: pointer; }
 /* The scale of the fader is made for the dark Mixer. */
 @container style(--desk-style: light) {
   .panel {

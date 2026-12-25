@@ -10,6 +10,7 @@ export interface Uplink {
   peer: RTCPeerConnection
   video: RTCRtpSender
   audio: RTCRtpSender
+  acceptsSound: boolean
 }
 
 export interface UplinkRequest {
@@ -104,12 +105,16 @@ export async function publish({ url, service, key, video, audio, bitrate, fps, s
     signal.addEventListener('abort', stop)
   })
   const connect = async () => {
-    const stream = new MediaStream([video, audio])
+    const stream = new MediaStream([audio, video])
+    const sound = peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
+    if (url === twitchIngest) {
+      const opus = RTCRtpSender.getCapabilities('audio')?.codecs.filter(c => c.mimeType.toLowerCase() === 'audio/opus')
+      if (opus?.length) sound.setCodecPreferences?.(opus)
+    }
     const picture = peer.addTransceiver(video, {
       direction: 'sendonly', streams: [stream], sendEncodings: [{ maxBitrate: bitrate, maxFramerate: fps }],
     })
     picture.setCodecPreferences?.(codecs)
-    const sound = peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
     await peer.setLocalDescription()
     signal.throwIfAborted()
     await gathered(peer, signal)
@@ -139,7 +144,9 @@ export async function publish({ url, service, key, video, audio, bitrate, fps, s
     settings.degradationPreference = 'maintain-resolution'
     await picture.sender.setParameters(settings).catch(() => {})
     await connected(peer, service, signal)
-    return { peer, video: picture.sender, audio: sound.sender }
+    const direction = sound.currentDirection
+    const acceptsSound = direction === undefined || direction === 'sendonly' || direction === 'sendrecv'
+    return { peer, video: picture.sender, audio: sound.sender, acceptsSound }
   }
   try {
     return await Promise.race([connect(), stopped])

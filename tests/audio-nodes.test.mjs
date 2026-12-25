@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'
+      export { FallsAudio } from './src/sim/sound'
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
       export { renderSettings } from './src/sim/modulation'
@@ -291,6 +292,52 @@ function desk(t, sample) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('real mixer routes the stream separately from a recording during a change of scene', t => {
+  const { ctx, mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const connected = [], detached = []
+  const listen = mixer.output, send = mixer.levels.stream
+  assert.notEqual(listen, send)
+  let serial = 0
+  ctx.createMediaStreamDestination = () => {
+    const track = { id: ++serial }
+    return { id: track.id, stream: { getAudioTracks: () => [track] } }
+  }
+  for (const node of [listen, send]) {
+    node.gain.value = 1
+    node.gain.setTargetAtTime = (value) => { node.gain.value = value }
+    node.connect = target => { if (target.id) connected.push([target.id, node === listen]); return target }
+    node.disconnect = target => { if (target?.id) detached.push(target.id) }
+  }
+  const clip = audio.capture(), live = audio.capture(true)
+  const a = { ...m.defaults, ...silent, audioLevel: 55 }, b = { ...a, audioRoar: a.audioRoar + 5 }
+  run(.12, a)
+  audio.routeStream(55, false)
+  assert.equal(mixer.levels.master, 55)
+  assert.deepEqual([listen.gain.value, send.gain.value], [1, 1])
+  run(.3, { ...a, audioLevel: 0 })
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [55, 0, 1])
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = b
+  mix.seek(.4)
+  run(.3, a, mix)
+  audio.routeStream(0, false)
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [55, 1, 0])
+  audio.routeStream(90, true)
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [90, 0, 1])
+  assert.deepEqual(connected, [[1, true], [2, false]])
+  live.detach()
+  live.detach()
+  clip.detach()
+  assert.deepEqual(detached, [2,1])
+  audio.routeStream(undefined, false)
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [undefined, 1, 1])
+  assert.equal(mixer.output, listen)
+  assert.equal(mixer.levels.stream, send)
+})
 
 test('turning Swing in a scene with an LFO keeps the notes', t => {
   const still = { ...m.defaults, ...silent, audioBeat: 80, audioPanFord: 80, audioPanFordNotes: 8, audioPanFordBars: 4, audioPanFordRest: 0, routes: { flow: 1 } }
