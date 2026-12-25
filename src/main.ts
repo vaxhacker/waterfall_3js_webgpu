@@ -1395,7 +1395,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pressed = false
   /** The die, a morph, Next or a tour was pressed. A hold that ends by itself is nobody's press. */
   private readonly awaitsChoice = () =>
-    !!this.waitingForMorph && !this.lab.sim.paused && (this.destination !== null || this.pressed || !!this.tour?.entering)
+    !!this.waitingForMorph && !this.lab.sim.paused && (this.destination !== null || this.pressed || (!!this.tour?.entering && !this.tour.atRandom))
   private stopWaiting() {
     this.waitingForMorph = undefined
     this.owed = 0
@@ -1454,6 +1454,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.manualOptions = undefined
     this.heading = undefined
+    this.skipped = 0
     this.stopWaiting()
     this.afterMorph = undefined
     this.landing = undefined
@@ -1726,6 +1727,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     let onward: number | undefined
     if (frame.complete) {
+      this.skipped = 0
       this.newScene()
       if (frame.authored) {
         this.inputScene.edited = true
@@ -1765,11 +1767,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
     return frame
   }
+  /** Stops of a tour that were passed over since a scene came. */
+  private skipped = 0
   /** An effect of the next scene does not compile. Drawing it would end the
    * graphics, so the scene on screen stays. A tour goes on to the scene after. */
   private passOver(): undefined {
     const { tour } = this
-    if (tour && !tour.entering && tour.later(2)) {
+    // Once around without a scene that comes, the fault is in all of them.
+    if (tour && !tour.entering && tour.later(2) && ++this.skipped < tour.tour.cues.length) {
       this.lab.stage.cancel()
       this.leaveFor(tour.position + 2, false)
       this.hint('A scene of this tour could not be prepared. It goes on to the next one.', 'Warning')
@@ -1987,7 +1992,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const cue = this.tour.next ?? this.tour.tour.cues[0]
       return cue && cueSettings(cue, this.lab.settings)
     }
-    this.lab.comingScenes = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map((cue) => cueSettings(cue, this.lab.settings))
+    const stops = new WeakMap<Cue, Settings>()
+    const stop = (cue: Cue) => {
+      const settings = stops.get(cue) ?? cueSettings(cue, this.lab.settings)
+      stops.set(cue, settings)
+      return settings
+    }
+    this.lab.comingScenes = () => [2, 3, 4].flatMap((steps) => this.tour?.later(steps) ?? []).map(stop)
     this.lab.beforeRender = this.advanceTour
     this.lab.holdsCamera = this.holdsCamera
     this.lab.awaitsChoice = this.awaitsChoice

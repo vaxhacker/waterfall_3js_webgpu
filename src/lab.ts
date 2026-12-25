@@ -69,7 +69,6 @@ import { copySettings, keepBlend, materializeFrame, presets, preset, scenesToPre
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
-const noKeys = new Set<string>()
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -1172,7 +1171,7 @@ export class Lab {
    * tour and the hands on the controls belong to the next one already. */
   private playOn(now: number) {
     const { last, stage, chain, canvas, context, device } = this
-    if (!last || !canvas || !context || !device || this.capture || this.scrub || last.renderer !== stage.renderer) return
+    if (!last || !canvas || !context || !device || this.capture || this.scrub || last.renderer !== stage.renderer || !stage.single) return
     if (this.sim.paused) {
       last.at = now
       return
@@ -1184,7 +1183,7 @@ export class Lab {
     if (chain.mode && chain.mode !== 'Water') chain.tick(renderSettings(scene, sim, chain), dt)
     const settings = renderSettings(scene, sim, chain)
     chain.syncWater(sim, settings)
-    camera.advance(dt, settings, noKeys)
+    camera.advance(dt, settings, this.keys)
     chain.observeArea(settings, sim, camera.camera)
     const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
     camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
@@ -1195,6 +1194,10 @@ export class Lab {
       Object.assign(stage, next)
     }
     this.submitted(device, now)
+  }
+  /** The camera of the picture on screen, which a hand on it turns. */
+  private get view() {
+    return this.last?.camera ?? this.camera
   }
   /** The next scene can be drawn. */
   private endLast() {
@@ -1244,6 +1247,8 @@ export class Lab {
     stops: boolean
     mixed: boolean
     from: number
+    /** Stops of a tour that lack nothing. */
+    known: WeakSet<Settings>
   } | undefined
   /** A look of the scene, or of a window that has just opened, compiled during this report. */
   private lookCompiled = false
@@ -1268,7 +1273,7 @@ export class Lab {
     const { renderer, fit } = this
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
-    this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, stops: false, mixed: false, from: -1 }
+    this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, stops: false, mixed: false, from: -1, known: new WeakSet() }
     const { ahead } = this
     const start = performance.now()
     const begin = (settings: Settings) => {
@@ -1292,7 +1297,11 @@ export class Lab {
     }
     // In a tour the program knows what comes. The next stop is ready, so go on with those after it.
     if (coming) {
-      if (!ahead.job && !ahead.stops) for (const settings of this.comingScenes()) if (begin(settings)) return
+      if (!ahead.job && !ahead.stops) for (const settings of this.comingScenes()) {
+        if (ahead.known.has(settings)) continue
+        if (begin(settings)) return
+        ahead.known.add(settings)
+      }
       return
     }
     while (!ahead.job && performance.now() - start < 1) {
@@ -1700,13 +1709,15 @@ export class Lab {
     }
     const action = e.shiftKey || e.button === 2 ? 'pan' : e.altKey || e.button === 1 ? 'Orbit' : this.pointerTool
     if (action !== 'Orbit' && action !== 'pan') {
+      // The water to play with is not on screen yet.
+      if (this.last) return
       const rect = this.canvas!.getBoundingClientRect()
       if (!this.camera.inPicture((e.clientY - rect.top) / rect.height)) return
     }
     const {point,lens} = this.position(e)
     this.drag = { x: e.clientX, y: e.clientY, action, point, lens }
     if (action === 'Orbit' || action === 'pan') {
-      this.camera.auto = false
+      this.view.auto = false
     }
     if (action === 'Pour') {
       this.sim.beginPour(point, this.glance)
@@ -1721,7 +1732,7 @@ export class Lab {
     this.pointers.get(e.pointerId)!.set(e.clientX, e.clientY, 0)
     if (this.pointers.size >= 2) {
       const dist = this.distance()
-      this.camera.zoom((this.pinch - dist) * 3)
+      this.view.zoom((this.pinch - dist) * 3)
       this.pinch = dist
     } else if (this.drag) {
       const drag = this.drag
@@ -1730,8 +1741,8 @@ export class Lab {
       if (drag.action === 'Orbit' || drag.action === 'pan') {
         const dx = e.clientX - drag.x,
           dy = e.clientY - drag.y
-        if (drag.action === 'Orbit') this.camera.orbitBy(dx, dy)
-        else this.camera.panBy(dx, dy)
+        if (drag.action === 'Orbit') this.view.orbitBy(dx, dy)
+        else this.view.panBy(dx, dy)
         drag.x = e.clientX
         drag.y = e.clientY
       }
@@ -1818,7 +1829,7 @@ export class Lab {
     // A trackpad pinch arrives as Ctrl and small wheel steps. Follow the
     // fingers, but never by more than one notch of a wheel at a time.
     const pinch = e.ctrlKey && Math.abs(e.deltaY) < 100
-    this.camera.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
+    this.view.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
     this.invalidate()
   }
 }

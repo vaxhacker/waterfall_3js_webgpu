@@ -17,6 +17,8 @@ import type { Renderer } from './renderer'
 import type { LandscapeData } from './preparation'
 
 const stationary = new Set<string>()
+/** A mesh that someone waits for goes up in so many pictures, each a few milliseconds longer. */
+const uploads = 3
 
 // Keep the arriving camera, physics, and GPU wave grid when the transition
 // ends. Each stage has private clocks and writable buffers. Immutable data
@@ -98,7 +100,8 @@ export class Stage {
     for (const at of [.25, .75]) void this.renderer?.compileScene(this.budget.render(morph(source, target, at, false)), true)
   }
   // Prepare the next cue in advance without starting its physics or camera.
-  prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings, waterReveal = 0) {
+  prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings, waterReveal = 0,
+    blends = blending && source && this.planned !== target ? this.along(source, target) : []) {
     if (!this.renderer || this.blend) return
     if (this.planned !== target) {
       this.cancel()
@@ -106,7 +109,7 @@ export class Stage {
       this.meets = blending
       // The next stop of a tour is chosen, not guessed. Phones build it too.
       landscapes.prefetch(target, true)
-      this.renderer.prefetch(this.budget.render(target), true, (blending && source && !landscapes.compact ? this.along(source, target) : []).map((s) => this.budget.render(s)))
+      this.renderer.prefetch(this.budget.render(target), true, (landscapes.compact ? [] : blends).map((s) => this.budget.render(s)))
       if (blending && source) this.compileBetween(source, target)
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
@@ -148,16 +151,18 @@ export class Stage {
   awaits(target: Settings, mode: Transition, source: Settings, waterReveal = 0) {
     const { renderer } = this, blending = isBlend(mode)
     if (!renderer) return false
-    if (this.asked?.target !== target) this.asked = undefined
-    this.prepare(target, blending, 0.3 + (this.asked?.steps ?? 9) / 45, 1 / 60, source, waterReveal)
-    this.asked ??= this.ask(target, !blending ? [] : mode === 'Match' ? [target] : this.along(source, target, mode === 'Cascade morph'), renderer)
+    const known = this.asked?.target === target
+    if (!known) this.asked = undefined
+    const blends = known || !blending ? [] : mode === 'Match' ? [target] : this.along(source, target, mode === 'Cascade morph')
+    this.prepare(target, blending, 0.31 + (this.asked?.steps ?? uploads) / 45, 1 / 60, source, waterReveal, blends)
+    this.asked ??= this.ask(target, blends, renderer)
     const { asked } = this
     if (this.incoming && asked.steps > 1) asked.steps--
     this.awaited = !!asked.missing?.() || !!this.incoming?.renderer?.uploading
     return this.awaited
   }
   private ask(target: Settings, blends: readonly Settings[], renderer: Renderer) {
-    const asked: NonNullable<typeof this.asked> = { target, missing: undefined, steps: 9, failed: false }
+    const asked: NonNullable<typeof this.asked> = { target, missing: undefined, steps: uploads, failed: false }
     // A next scene that stands already is not asked for again. A phone has room
     // for one land at a time, and that place belongs to the way there.
     const between = landscapes.compact ? [] : blends.filter((s) => !renderer.matches(s) && fieldKey(s) !== fieldKey(target))
@@ -165,6 +170,7 @@ export class Stage {
       blends,
       effects: () => renderer.prefetch(this.budget.render(target), true, blends.map((s) => this.budget.render(s))),
       lands: this.incoming?.renderer?.matches(target) ? between : [target, ...between],
+      stands: (s) => !!this.incoming?.renderer?.matches(s),
       failed: () => { asked.failed = true },
     })
     return asked

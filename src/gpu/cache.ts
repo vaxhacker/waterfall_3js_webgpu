@@ -97,11 +97,13 @@ export class LandscapeCache {
    * if some of it failed. That gets a second try, and then `failed` hears of it.
    * A phone compiles one effect after another and would first finish those of
    * every scene passed by, so there nothing waits for them. */
-  requestScene(settings: Settings, { effects, failed, blends = [], lands = [settings] }: {
+  requestScene(settings: Settings, { effects, failed, blends = [], lands = [settings], stands = () => false }: {
     effects?: () => Promise<unknown> | undefined
     failed?: () => void
     blends?: readonly Settings[]
     lands?: readonly Settings[]
+    /** The world that comes stands on it already. A large land is handed over to it and not kept on a phone. */
+    stands?: (s: Settings) => boolean
   } = {}) {
     let compiling = false
     const compile = (tries: number) => {
@@ -119,7 +121,7 @@ export class LandscapeCache {
     const building = () => {
       for (let one = lands[at]; one; one = lands[at]) {
         if (land?.()) return true
-        if (land && !this.cache.has(fieldKey(one))) {
+        if (land && !this.cache.has(fieldKey(one)) && !stands(one)) {
           // The land of another scene took its place in the line. Ask once more.
           if (this.current) return true
           // A worker that cannot build gives none of the others either. The page builds them as ever.
