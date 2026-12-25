@@ -70,9 +70,11 @@ fn foamLace(p:vec2f,velocity:vec2f,supply:f32,liquid:f32,pixel:f32)->Lace{
   let span=g.bubbleRaft.y;
   let a=laceWeb(p-velocity*(phase-.5),g.impactAxis.xy,span,fresh,pixel);
   let b=laceWeb(p-velocity*(other-.5),g.impactAxis.xy,span,fresh,pixel);
-  // The mean of two patterns is flatter than either. Undo that.
+  // The mean of two layers is flatter the less they are alike. Undo that. They
+  // stand half a second of current apart: the nearer, the more alike.
+  let alike=span/(span+1.9*length(velocity));
   let mean=vec3f(LACE_MEAN,0.,0.);
-  let web=(mix(a,b,share)-mean)/sqrt(share*share+(1.-share)*(1.-share))+mean;
+  let web=(mix(a,b,share)-mean)/sqrt(share*share+(1.-share)*(1.-share)+2.*alike*share*(1.-share))+mean;
   // Holes open above this line. Lace openings raises it, and so does draining.
   let line=mix(1.07,.28,pow(fresh,1.7))+.12*(g.bubbleRaft.x-.68)+.1*(.35-liquid);
   // The boil is soft, old lace is cut sharp.

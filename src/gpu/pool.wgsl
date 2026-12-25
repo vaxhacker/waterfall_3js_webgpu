@@ -894,7 +894,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     var torn=Lace(0.,0.,vec2f(0.),0.);
     // Stained water has rafts of its own, and the lace fades out as they come in.
     let clean=1.-g.stainForm.w*sat(g.stainForm.z/max(.001,g.stainForm.x));
-    let laced=wetFoam>0.&&g.fx.y>0.&&clean>0.;
+    let laced=wetFoam>0.&&g.fx.y>0.&&clean>.001;
     let boil=sat(1.5*v.roller.x);
     if(laced){
       let feed=min(1.7,g.bubbleFeed.x);
