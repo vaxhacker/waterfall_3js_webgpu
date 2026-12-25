@@ -445,3 +445,33 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   assert.deepEqual((await readTour(new URL(await tourURL(today, site)).hash)).cues[0].settings, now)
   assert.deepEqual(tourShelf(saveTour(null, today)).tours[0].cues[0].settings, now)
 })
+
+test('old edits keep omitted scene values and new shares retain the current framing and light', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const omitted = {
+    'Camp at Blue Hour': { backdrop: 'Violet dusk', frameX: -1.39, lensMm: 27 },
+    'The Drowned Arcade': { sideJets: 1 },
+    'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
+    'Parrot Patrol': { skyYaw: 106, skyDrift: 0.37 },
+    'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
+    'After the Test Card': { checkerRate: 0.15, gravity: 9.81, frameX: -0.45, framePitch: 14.8 },
+    'Maple After Rain': { skyYaw: 0 },
+    'Tithe of Gold': { frameYaw: 30, sun: -42 },
+    'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
+    'Black Mass': { frameYaw: 7.4, framePitch: -5.2 },
+    'Moth Light': { frameRadius: 7.3, sunHalo: 1, skyPower: 0.49 },
+    'Customs on Europa': { longitude: 26, planet: 9.7, fov: 56 },
+    'Havasu Falls': { zoneSheetSaturation: 0, frameX: 0.61, mineralHeight: 1.18 },
+  }
+  for (const [name, values] of Object.entries(omitted)) {
+    const index = presets.findIndex(p => p.name === name)
+    const current = { ...preset(index), bloom: 41 }
+    const patch = { $mix: 1, bloom: 41, ...(current.hardFloor && { hardFloor: true }) }
+    const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+    assert.equal(old.bloom, 41, name)
+    for (const [key, value] of Object.entries(values)) assert.equal(old[key], value, `${name} / ${key}`)
+    const json = sceneJSON(current, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), current, name)
+  }
+})
