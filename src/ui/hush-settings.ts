@@ -33,5 +33,7 @@ export const hushLooks = {
 export const hushHerds: Readonly<Record<keyof typeof hushLooks, readonly string[]>> = {
   'Buck in the mist': ['Both banks'], 'Doe at dawn': ['Family', 'With a fawn', 'Resting'], 'Fawns in spots': ['With a fawn', 'Family'],
   'Drinking at dusk': ['Drinking', 'Both banks'], 'First snow': ['Resting', 'Family'], 'Velvet summer': ['Alone'],
-  'Red stag': ['On the edge'], 'Fallow herd': ['Grazing', 'Family', 'With a fawn'],
+  'Red stag': ['On the edge'], 'Fallow herd': ['Grazing', 'Family'],
 }
+/** What a look may bring to a screen. An upright phone shows one large deer rather than a small group. */
+export const herdsOf = (look: keyof typeof hushLooks, screen: number) => hushHerds[look].slice(0, screen < 1 ? 1 : undefined)

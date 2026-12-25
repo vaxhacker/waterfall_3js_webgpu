@@ -20,7 +20,7 @@ const { outputFiles } = await build({
       export { Herding, herdingOf } from './src/ui/herding'
       export { deerPlaces } from './src/ui/deer-places'
       export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './src/ui/herd-view'
-      export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
+      export { antlers, coat, herdsOf, hushIdle, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
       export { apart, finish, groupFor } from './src/ui/sites'
       export { otherLocations } from './src/ui/setting-locations'
     `,
@@ -47,7 +47,7 @@ test('HUSH holds every deer setting once', () => {
 /** What a look brings to a scene without deer. */
 function dressed(at, name, screen = h.screens.computer) {
   const { s, terrain } = scene(at), there = h.validateSettings({ ...s, ...h.hushLooks[name] }), offer = h.finish(h.deerPlaces(there, terrain, screen))
-  return { terrain, offer, there: { ...there, deer: h.groupFor(offer, h.hushHerds[name])?.text ?? '' } }
+  return { terrain, offer, there: { ...there, deer: h.groupFor(offer, h.herdsOf(name, screen))?.text ?? '' } }
 }
 
 test('every look sets every deer setting but where they stand, and brings deer to very different scenes', () => {

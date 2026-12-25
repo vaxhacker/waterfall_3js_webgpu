@@ -12,7 +12,7 @@ import { deerKey, deerPlaces } from './deer-places'
 import { deerGroups, deerHead, deerPose } from './deer-samples'
 import { screenOf, type Standing } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
-import { antlers, coat, deerKinds, hushHerds, hushIdle, hushKeys, hushLooks, kindNames, watching } from './hush-settings'
+import { antlers, coat, deerKinds, herdsOf, hushIdle, hushKeys, hushLooks, kindNames, watching } from './hush-settings'
 import { InstrumentPanel } from './instrument-panel'
 import './look-pill'
 import './maker-mark'
@@ -127,7 +127,7 @@ export class HushStudio extends InstrumentPanel {
   }
   /** A look changes how deer look and leaves them where they are. The first one also brings some. */
   private dressed({ detail }: CustomEvent<string>) {
-    this.coming = this.settings.deer ? undefined : hushHerds[detail as keyof typeof hushHerds]
+    this.coming = this.settings.deer ? undefined : herdsOf(detail as keyof typeof hushLooks, screenOf(innerWidth, innerHeight))
   }
 
   private level(key: Parameter, help?: string) {
