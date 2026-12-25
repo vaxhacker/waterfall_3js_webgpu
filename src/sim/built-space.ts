@@ -7,7 +7,7 @@ const slices = (low: number, high: number) => {
   return a > b ? 0 : (-1 << a) & (-1 >>> (31 - b))
 }
 
-/** Nobody asks for a place farther out than this. A city goes on for much longer. */
+/** Nobody asks for a place farther out than this. */
 const reach = 14.5
 const beyond = (a: number, b: number, c: number, low: number, high: number) => Math.max(a, b, c) < low || Math.min(a, b, c) > high
 
