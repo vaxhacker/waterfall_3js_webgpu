@@ -702,7 +702,7 @@ test('a camera move that is chosen in a paused tour plays, and one of the tour w
     return camera.camera.position.toArray().map((x) => x.toFixed(4)).join()
   }
   // What the lab does with the camera in each picture.
-  const watch = (app, seconds) => { for (let i = 0; i < seconds * 20; i++) { app.frame(); app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.sim.paused && app.lab.holdsCamera()) } }
+  const watch = (app, seconds) => { for (let i = 0; i < seconds * 20; i++) { app.frame(); app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.holdsCamera()) } }
   const moves = (app) => { watch(app, 0.05); const before = pose(app); watch(app, 2); return pose(app) !== before }
   for (const own of [{}, { path: ['Orbit'], drift: [0.3] }]) {
     const paused = (patch) => {
@@ -720,6 +720,105 @@ test('a camera move that is chosen in a paused tour plays, and one of the tour w
   watch(app, 1); app.tune({ drift: 0.9 })
   watch(app, 10); app.shell.pause()
   assert.deepEqual([app.tour.position, moves(app)], [1, false], 'the next scene starts fresh')
+})
+
+// Probed: 460 of 548 scenes went on drawing after Pause, because their camera sways or follows a path.
+test('a paused scene stands still, and asks for no more pictures', () => {
+  const advance = (app, seconds) => {
+    let moved = 0
+    for (let i = 0; i < seconds * 20; i++) { app.frame(); moved += app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.holdsCamera()) }
+    return moved
+  }
+  const wander = { path: 'Orbit', drift: 0.3, breath: 2 }
+  const app = launch(m), { camera } = app.lab
+  app.tune(wander)
+  assert.equal(advance(app, 10), 200, 'it moves while it plays')
+  app.shell.pause()
+  assert.equal(advance(app, 2), 0)
+  app.tune({ mist: 7 })
+  assert.equal(advance(app, 2), 0, 'mist does not set the camera in motion')
+  camera.orbitBy(40, 0)
+  assert.ok(advance(app, 1) > 0, 'a hand still turns the view')
+  advance(app, 3)
+  assert.equal(advance(app, 1), 0)
+  camera.auto = true
+  assert.equal(advance(app, 1), 20, 'so does the orbit that B starts')
+  camera.auto = false
+  app.tune({ drift: 0.6 })
+  assert.equal(advance(app, 1), 20, 'a move chosen during the pause plays')
+  app.shell.pause()
+  assert.equal(advance(app, 1), 20)
+  app.shell.pause()
+  assert.equal(advance(app, 1), 0, 'and the next pause holds it')
+  app.tune({ path: 'Manual' })
+  assert.equal(advance(app, 1), 0, 'to turn a move off sets nothing in motion')
+  app.tune({ path: 'Orbit' })
+  assert.equal(advance(app, 1), 20)
+  app.shell.pause()
+  advance(app, 0.05)
+  app.shell.pause()
+  // A scene that opens in a pause, and Replay, still glide to their shot.
+  app.tune({ intro: 6 })
+  app.shell.pause()
+  advance(app, 0.05)
+  app.shell.pause()
+  app.shell.replayMove({ detail: 'intro' })
+  assert.ok(advance(app, app.base.settle / 2) > 0)
+  advance(app, app.base.settle)
+  assert.ok(camera.arrival > app.base.settle)
+  assert.equal(advance(app, 1), 0)
+  app.tune({ diveEnabled: true, diveHeight: -1.5 })
+  app.shell.pause()
+  advance(app, 0.05)
+  app.shell.pause()
+  assert.equal(advance(app, 1), 0)
+  app.shell.replayMove({ detail: 'dive' })
+  assert.equal(advance(app, 1), 20, 'Replay of a dive plays in a pause')
+})
+
+// Probed in the first version of the pause that stands still.
+test('what is done to the camera in a pause moves it only as long as it should', () => {
+  const advance = (app, seconds) => {
+    let moved = 0
+    for (let i = 0; i < seconds * 20; i++) { app.frame(); moved += app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.holdsCamera()) }
+    return moved
+  }
+  const paused = (patch = {}, play = 10) => {
+    const app = launch(m)
+    app.tune({ path: 'Orbit', breath: 2, drift: 0.4, intro: 0, settle: 5, diveEnabled: false, ...patch })
+    advance(app, play); app.shell.pause()
+    assert.equal(advance(app, play > 5 ? 1 : 0), 0)
+    return app
+  }
+  let app = paused()
+  app.tune({ drift: 0.9 })
+  assert.equal(advance(app, 1), 20)
+  app.undo()
+  assert.equal(advance(app, 1), 0, 'Undo')
+  app.shell.home()
+  advance(app, app.base.settle + 1)
+  assert.equal(advance(app, 1), 0, 'R')
+  app = paused()
+  app.tune({ path: 'Orbit' })
+  assert.equal(advance(app, 1), 20, 'the same path again')
+  app = paused({}, 3)
+  const glide = advance(app, 10)
+  assert.ok(glide > 30 && glide < 50, `the rest of the entrance, ${glide} pictures`)
+  app = paused({ diveEnabled: true, diveHeight: -1.5, diveEase: 12, diveLoop: false }, 1)
+  advance(app, 20)
+  assert.ok(app.lab.camera.dive.progress > 0.999, 'a dive reaches the water')
+  // An edit and a pause with no picture between them.
+  app = paused(); app.shell.pause(); advance(app, 1)
+  app.tune({ drift: 0.7 }); app.shell.pause()
+  assert.equal(advance(app, 1), 0)
+  // Next in a paused tour, with a hand on a camera slider.
+  app = launch(m, { tour: trial(m, { hold: 5, own: { path: ['Orbit'], drift: [0.3] } }) })
+  advance(app, 1); app.shell.pause()
+  const hand = app.grab('drift').move(0.9)
+  app.shell.stepCue(1); app.update()
+  assert.equal(advance(app, 1), 0, 'the next stop waits for Play')
+  hand.release(); app.update()
+  assert.equal(advance(app, 1), 0)
 })
 
 // Probed: Undo went to 13.6, where the scene has it without the macro that swings it.
