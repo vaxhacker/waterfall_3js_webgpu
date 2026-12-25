@@ -11,8 +11,10 @@ import { FlowPainter } from './flow-painter'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/flow-water.css'
 
-/** At most thirty pictures a second, whatever the screen does. */
-const least = 1000 / 30 - 4
+/** Milliseconds from one picture to the next: at most thirty a second. A slow
+ * scene pays for one frame in three, like the pictures of PELT and HUSH, and
+ * no picture takes more than a fourteenth of the time. Seven a second are left. */
+export const pictureGap = (frame: number, cost: number) => Math.min(150, Math.max(1000 / 30, frame > 20 ? 3 * frame : 0, 14 * cost))
 
 /** The pool from above with the current drawn on it: how fast and which way
  * the water goes, the whirlpool, the wrinkles and the threads of the falls.
@@ -35,8 +37,10 @@ export class FlowWater extends LitElement {
   private painter: FlowPainter | undefined
   private box = { width: 0, height: 0 }
   private last = 0
-  /** When the screen last asked for a picture. */
+  /** When the screen last asked for a picture, how long it takes from one time to the next, and how long a picture takes. */
   private beat = 0
+  private frame = 16
+  private cost = 0
   /** Seconds of the picture, which has a clock of its own. */
   private time = 0
   private places = [0, 0, 0, 0, 0]
@@ -56,7 +60,7 @@ export class FlowWater extends LitElement {
   constructor() {
     super()
     this.failed = this.running = false
-    new VisibleMeter(this, 33, () => !this.failed && (this.moving || this.stale), () => this.tick(), () => { this.last = 0 }, eachFrame)
+    new VisibleMeter(this, 33, () => !this.failed && (this.moving || this.stale), () => this.tick(), () => { this.last = this.beat = 0 }, eachFrame)
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -92,13 +96,15 @@ export class FlowWater extends LitElement {
     return this.still.transit
   }
   private tick() {
-    const now = performance.now(), passed = now - this.last, gap = now - this.beat
+    const now = performance.now(), passed = now - this.last
+    if (this.beat) this.frame += .15 * (Math.min(100, now - this.beat) - this.frame)
     this.beat = now
-    // In a slow scene it takes one frame in three, like the pictures of PELT and HUSH.
-    if (passed < (gap > 20 && gap < 70 ? 2.5 * gap : least)) return
+    // A resting scene leaves time enough. Frames are seldom right on time.
+    if (passed < (this.moving ? pictureGap(this.frame, this.cost) : 1000 / 30) - Math.min(20, this.frame / 2)) return
     this.last = now
     // A picture after a break goes on from where it was.
     this.stale = !this.paint(this.moving ? Math.min(.15, passed / 1000) : 0)
+    this.cost += .2 * (Math.min(12, performance.now() - now) - this.cost)
     // A still picture needs no clock until something changes again.
     if (!this.moving && !this.stale) this.requestUpdate()
   }

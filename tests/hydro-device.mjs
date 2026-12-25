@@ -50,12 +50,16 @@ export async function checkHydro(page) {
     await page.mouse.up()
   }
   /** The chart follows the whirlpool, and is at rest again. */
-  const settled = () => page.waitForFunction(() => {
-    const chart = document.querySelector('#hydro instrument-view').shadowRoot.querySelector('hydro-studio').shadowRoot.querySelector('flow-chart')
-    const place = JSON.stringify(chart.view), same = window.__view === place
-    window.__view = place
-    return same
-  }, null, { polling: 120 })
+  const settled = async () => {
+    await page.evaluate(() => { window.__view = undefined })
+    await wait()
+    await page.waitForFunction(() => {
+      const chart = document.querySelector('#hydro instrument-view').shadowRoot.querySelector('hydro-studio').shadowRoot.querySelector('flow-chart')
+      const place = JSON.stringify(chart.view), same = window.__view === place && !chart.frame
+      window.__view = place
+      return same
+    }, null, { polling: 120 })
+  }
   const scale = () => chart.evaluate(el => el.view.scale)
   try {
     await button('Start a whirlpool').waitFor()
@@ -70,7 +74,18 @@ export async function checkHydro(page) {
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 11)
 
     // The water runs with the scene, holds still with it, and still shows what is set.
-    const water = chart.locator('flow-water'), picture = async () => { await page.waitForTimeout(160); return (await water.screenshot()).toString('base64') }
+    const water = chart.locator('flow-water')
+    /** What is on the canvas. It can only be read while it is painted, so the same picture is painted once more. */
+    const picture = async () => {
+      await page.waitForTimeout(160)
+      return water.evaluate(async el => {
+        // The first one waits for the shaders.
+        while (el.stale) await new Promise(requestAnimationFrame)
+        el.paint(0)
+        return el.shadowRoot.querySelector('canvas').toDataURL()
+      })
+    }
+    await settled()
     const paused = await picture()
     assert.ok(paused.length > 20000, 'there is a picture')
     assert.equal(await picture(), paused, 'a paused scene has a still picture')
@@ -91,6 +106,21 @@ export async function checkHydro(page) {
     })
     for (let i = 0; i < 20 && await picture() !== whole; i++);
     assert.equal(await picture(), whole, 'a lost picture is drawn again')
+    // Only the strip of the name is drawn twice. The whole page twice gives the same name.
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await settled()
+      const strip = await picture()
+      await water.evaluate(el => { el.shadowRoot.querySelector('canvas').getContext('webgl2').scissor = () => {} })
+      await water.evaluate(el => {
+        const canvas = el.shadowRoot.querySelector('canvas'), gl = canvas.getContext('webgl2')
+        WebGL2RenderingContext.prototype.scissor.call(gl, 0, 0, canvas.width, canvas.height)
+        el.requestUpdate('settings')
+      })
+      assert.ok(await picture() === strip, `the name is whole at ${width} px`)
+      await water.evaluate(el => { delete el.shadowRoot.querySelector('canvas').getContext('webgl2').scissor })
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
 
     // Each part of the dial is a value of its own, in the metres of the chart.
     await settled()
@@ -119,6 +149,21 @@ export async function checkHydro(page) {
     assert.deepEqual(Object.keys(got), ['whirlSpeed'])
     near(got.whirlSpeed, -1.56, .3, 'the other side turns the other way')
     near((await at(dial.locator('drag-target.spin')))[1], sy, slack, 'as fast')
+    // Slowly it goes through still water, where there is no whirlpool for a moment. Its handles stay in the hand.
+    const [tx, ty] = await at(dial.locator('drag-target.spin')), speeds = [await now('whirlSpeed')]
+    await page.mouse.move(tx, ty)
+    await page.mouse.down()
+    for (let i = 1; i <= 60; i++) {
+      await page.mouse.move(tx + 2 * (cx - tx) * i / 60, ty)
+      await wait()
+      assert.equal(await dial.count(), 1, `the handles are there after step ${i}`)
+      speeds.push(await now('whirlSpeed'))
+    }
+    await page.mouse.up()
+    assert.ok(speeds.every((speed, i) => !i || speed >= speeds[i - 1]), `it only turns one way: ${speeds}`)
+    assert.ok(speeds.some(speed => Math.abs(speed) < .06), 'and passes still water')
+    near(speeds.at(-1), 1.56, .3, 'and turns the other way again')
+    await asked()
 
     // A tap on open water brings the whirlpool there. One beside the picture changes nothing.
     await settled()
@@ -156,6 +201,34 @@ export async function checkHydro(page) {
     got = await merged()
     assert.equal(got.whirlArms, 4)
     assert.ok('whirlX' in got)
+
+    // Another scene takes what is in the hand, and gets nothing from it.
+    for (const [name, handle, across, down] of [
+      ['ring', dial.locator('drag-target.ring'), 24, 24], ['turn', dial.locator('drag-target.spin'), 30, 30], ['pull', dial.locator('drag-target.pull'), 24, 0],
+      ['place', dial.locator('drag-target.place'), 30, 20], ['stream', stream, 0, 24], ['funnel', funnel.locator('drag-target'), 0, 10],
+    ]) for (const whirlSpeed of [3, 0]) {
+      await set({ whirlSpeed: 2, whirlRadius: 1.4, whirlX: 0, whirlZ: 3.1, whirlDraw: 1, whirlDepth: 1, current: .3 })
+      await settled()
+      await asked()
+      const [x, y] = await at(handle)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + across, y + down, { steps: 4 })
+      assert.ok((await asked()).length, `the ${name} is in the hand`)
+      const scene = await host.evaluate((el, whirlSpeed) => {
+        el.owner = {}
+        el.settings = el.base = window.model.applyPatch(window.model.defaults, { whirlSpeed, whirlRadius: 2.2 })
+        return JSON.stringify(el.base)
+      }, whirlSpeed)
+      await wait()
+      await page.mouse.move(x + 2 * across, y + 2 * down, { steps: 4 })
+      await page.mouse.up()
+      assert.deepEqual(await asked(), [], `the ${name} writes nothing into the next scene`)
+      assert.equal(await host.evaluate(el => JSON.stringify(el.base)), scene)
+      assert.equal(await dial.count(), whirlSpeed ? 1 : 0)
+    }
+    await set({ whirlSpeed: 2 })
+    await settled()
 
     await button('Pin Current').click()
     await button('Map LFO · Eddy speed').click()
