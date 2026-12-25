@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.8.1",
+    "title": "Greeting cards are gone",
+    "changes": [
+      "Greeting cards are gone from the Share window."
+    ]
+  },
+  {
     "version": "1.8.0",
     "title": "Change things while a tour plays",
     "changes": [

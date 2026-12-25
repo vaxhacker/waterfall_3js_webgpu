@@ -1712,7 +1712,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readLink = async (change?: Event) => {
-    // For a day, version 1.7 made greeting cards. Their links open as the tour they hold.
+    // For a day there were greeting cards. Their links open as the tour they hold.
     if (location.hash.startsWith('#card=')) history.replaceState(history.state, '', location.hash.replace('#card=', '#tour='))
     const hash = location.hash
     if (this.sharing.follow(hash)) return

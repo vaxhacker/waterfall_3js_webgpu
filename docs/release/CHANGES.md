@@ -2,6 +2,10 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.8.1 · Greeting cards are gone
+
+- Greeting cards are gone from the Share window.
+
 ## 1.8.0 · Change things while a tour plays
 
 - A tour goes on while you change a setting. What you hold stays yours until the tour's next step takes it over, and Undo takes your change back.
