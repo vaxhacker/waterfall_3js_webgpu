@@ -21,6 +21,8 @@ export class LandscapeCache {
   private next: Request | undefined
   private current: Request | undefined
   private disabled = false
+  /** The worker gave nothing for the last land. */
+  private barren = false
   private bytes = 0
   /** Compiles what only this land is drawn with, and gives nothing once it is
    * there. Whoever waits for a land waits for that too. Set with the device. */
@@ -89,13 +91,13 @@ export class LandscapeCache {
     return waiting() ? waiting : undefined
   }
   /** Ask for all that a scene is drawn with, while another one plays on. Gives
-   * nothing if it is there. `lands` are those that a blend stands on between the
-   * two, and `blends` its pictures there. `effects` compiles what is missing. It
-   * gives nothing once all is there, and `true` in the end if some of it failed.
-   * That gets a second try, and then `failed` hears of it. A phone compiles one
-   * effect after another and would first finish those of every scene passed by,
-   * so there only the land counts. */
-  requestScene(settings: Settings, { effects, failed, blends = [], lands = [] }: {
+   * nothing if it is there. `blends` are the pictures on the way there, and
+   * `lands` what still has to be built, for the scene first. `effects` compiles
+   * what is missing. It gives nothing once all is there, and `true` in the end
+   * if some of it failed. That gets a second try, and then `failed` hears of it.
+   * A phone compiles one effect after another and would first finish those of
+   * every scene passed by, so there nothing waits for them. */
+  requestScene(settings: Settings, { effects, failed, blends = [], lands = [settings] }: {
     effects?: () => Promise<unknown> | undefined
     failed?: () => void
     blends?: readonly Settings[]
@@ -112,28 +114,30 @@ export class LandscapeCache {
       }, () => { compiling = false })
     }
     compile(2)
-    const wanted = this.compact ? [settings] : [settings, ...lands]
-    let at = 0, again = true, land = this.request(settings)
+    let at = 0, again = true, land = lands[0] && this.request(lands[0])
     /** The worker builds one land at a time, so each is asked for once the one before is there. */
     const building = () => {
-      while (at < wanted.length) {
+      for (let one = lands[at]; one; one = lands[at]) {
         if (land?.()) return true
-        if (land && !this.cache.has(fieldKey(wanted[at]!))) {
+        if (land && !this.cache.has(fieldKey(one))) {
           // The land of another scene took its place in the line. Ask once more.
           if (this.current) return true
-          if (again) {
-            again = false
-            land = this.request(wanted[at]!)
-            continue
+          // A worker that cannot build gives none of the others either. The page builds them as ever.
+          if (!again || this.barren) {
+            at = lands.length
+            break
           }
+          again = false
+          land = this.request(one)
+          continue
         }
-        at++
         again = true
-        land = at < wanted.length ? this.request(wanted[at]!) : undefined
+        at++
+        land = lands[at] && this.request(lands[at]!)
       }
       return false
     }
-    const waiting = () => blends.map((s) => !!this.shaders(s)).includes(true) || building() || compiling
+    const waiting = () => [settings, ...blends].map((s) => !!this.shaders(s)).includes(true) || building() || compiling
     return waiting() ? waiting : undefined
   }
   prefetch(settings: Settings, selected = false) {
@@ -158,6 +162,7 @@ export class LandscapeCache {
     const { key, settings } = request
     return this.worker.build(settings, false, this.compact).then((data) => {
       if (this.disabled) return
+      this.barren = !data
       if (data) {
         if (!this.next || !this.compact) this.store(key, data, request.selected)
         performance.clearMarks(mark)
