@@ -152,6 +152,37 @@ test('an effect that does not compile leaves the scene on screen', () => {
   assert.deepEqual(follow(app, 40).seen.slice(0, 4), [0, 6, 0, 6])
 })
 
+test('a tour in which no other scene can be prepared comes to rest', () => {
+  for (const scenes of [[0, 5], [0, 5, 6], [0, 5, 6, 7]]) for (const loop of [true, false]) {
+    const app = launch(m, { tour: trial(m, { ...stops, scenes, loop }), effects: () => 0.05, broken: () => true }), said = []
+    app.shell.hint = (text, kind) => { if (kind) said.push(text) }
+    // It passes over each of them once.
+    app.run(20, step)
+    const { length } = app.compiled, warnings = said.length
+    assert.ok(warnings > 0 && warnings <= scenes.length, `${warnings} warnings for ${scenes.length} stops`)
+    app.run(40, step)
+    assert.deepEqual([app.lab.index, app.compiled.length, said.length, !!app.shell.waitingForMorph], [0, length, warnings, false], `${scenes}, loop ${loop}`)
+  }
+})
+
+test('a phone builds a large land once for the scene that comes', () => {
+  // A land above the limit is handed over to the next scene and not kept.
+  const phone = { seconds: 0.4, compact: true, limit: 48 * 1024 ** 2, mesh: 60e6 }
+  for (const way of ['a morph', 'the die', 'a tour that starts', 'Next']) {
+    const [options, go] = ways[way], app = launch(m, { ...options, worker: phone }), { worker } = m.landscapes, answer = worker.build
+    let asked = 0
+    worker.build = (settings, ...more) => {
+      if (m.fieldKey(settings) === land(5)) asked++
+      return answer(settings, ...more)
+    }
+    app.run(1, step)
+    app.page.length = 0
+    go(app)
+    app.run(4, step)
+    assert.deepEqual([app.lab.index, asked, app.page.length], [5, 1, 0], way)
+  }
+})
+
 test('an effect that compiles at the second try only takes longer', () => {
   let tries = 0
   const app = launch(m, { effects: slow(0.5, 5), broken: () => !tries++ })

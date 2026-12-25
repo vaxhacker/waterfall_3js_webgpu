@@ -436,7 +436,7 @@ fn stormSeed(i:u32)->vec4f{
   let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
   let omega=2.*PI*g.breeze.x*g.cycle.x/g.breeze.w;
   let k=1.978/g.flex.y;
-  let phase=omega*g.eye.w-dot(p.xz,axis)*k;
+  let phase=2.*PI*paceCome(g.breeze.x*g.cycle.x/g.breeze.w,PACE_GUSTS)-dot(p.xz,axis)*k;
   let rateAtDrop=omega-dot(velocity.xz,axis)*k;
   let gust=vec3f(axis.x,0.,axis.y)*(drift*g.physics.y*g.breeze.z);
   let excursion=min(.075*g.flex.y,.53/(1.+abs(omega)));

@@ -1,4 +1,5 @@
-import { jetSection, LIP } from '../sim/nappe'
+import { jetSection, LIP, slopeSection, slopeSpeed } from '../sim/nappe'
+import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import {
   home,
@@ -315,6 +316,11 @@ export function measurements(
   const q = surface.feed(t)
   const sample = probe ? surface.filament(probe.lane, probe.slot)(surface.station(t)) : undefined
   const section = jetSection(s, t, q)
+  // Water on a rock slope has no core or air of a free fall, and ends where the rock does.
+  const rock = slides(s) ? slopeSection(s)(probe?.lane ?? 0, t) : undefined
+  // Every strand arrives at its own speed. Without a pointer it is that of all the water.
+  const speed = !rock ? section.speed : probe ? rock.speed : slopeSpeed(s)
+  const reached = sample?.z ?? rock?.out ?? surface.landing.distance
   const size = width < 285 ? 10 : compact ? 11 : 13
   const line = compact || height < 304 ? 35 : 39
   const reading = (right: boolean, index: number, label: string, value: string, local = false) => {
@@ -337,8 +343,8 @@ export function measurements(
   reading(false, 0, 'LIP', `${surface.lip.width.toFixed(2)} m`)
   reading(true, 0, 'FLOW', `${q.toFixed(1)} m³/s`, true)
   if (width > 410 || height > 165) {
-    reading(false, 1, 'THROW', `${(sample?.z ?? surface.landing.distance).toFixed(2)} m`, true)
-    reading(true, 1, 'SPEED', `${(q ? section.speed * Math.abs(s.fallDirection) : 0).toFixed(1)} m/s`, true)
+    reading(false, 1, 'THROW', `${reached.toFixed(2)} m`, true)
+    reading(true, 1, 'SPEED', `${(q ? speed * Math.abs(s.fallDirection) : 0).toFixed(1)} m/s`, true)
   }
   if ((width >= 400 && height >= 194) || (width >= 350 && height >= 260)) {
     reading(
@@ -347,11 +353,11 @@ export function measurements(
       'FLIGHT',
       s.fallDirection ? `${(surface.flight / Math.abs(s.fallDirection)).toFixed(2)} s` : '—',
     )
-    reading(true, 2, 'CORE', `${Math.round(section.depth * 1000)} mm`, true)
+    reading(true, 2, 'CORE', rock ? '—' : `${Math.round(section.depth * 1000)} mm`, true)
   }
   if (!compact) {
     reading(false, 3, 'DROP', `${(sample?.y ?? LIP).toFixed(2)} m`, true)
-    reading(true, 3, 'AIR', `${(section.voidFraction * 100).toFixed(1)}%`, true)
+    reading(true, 3, 'AIR', rock ? '—' : `${(section.voidFraction * 100).toFixed(1)}%`, true)
   }
   const y = line * 4 + 30
   if (!compact && height > y + 110) elevations(ctx, surface, width, y, Math.min(63, height - y - 72), probe)

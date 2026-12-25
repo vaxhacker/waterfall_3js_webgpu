@@ -1,6 +1,7 @@
 import { weatherFrame } from '../sim/environment'
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import type { PatternClocks } from '../sim/pace-clocks'
 import type { Settings } from '../sim/settings'
 import { gustAtOrigin, precipitationCount, precipitationDrift, precipitationSpeed, rainStrikes } from '../sim/weather-input'
 import { requiredElements } from './required-element'
@@ -53,7 +54,7 @@ class ForecastScreen extends LitElement {
     station: {},
     sceneName: {},
     running: { type: Boolean },
-    readTime: { attribute: false },
+    readTime: { attribute: false }, readPaces: { attribute: false },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
@@ -61,6 +62,7 @@ class ForecastScreen extends LitElement {
   declare sceneName?: string
   declare running?: boolean
   declare readTime?: () => number
+  declare readPaces?: () => PatternClocks
   private time!: HTMLElement
   private wind!: HTMLElement
   private gust!: HTMLElement
@@ -101,7 +103,7 @@ class ForecastScreen extends LitElement {
     if (!this.time) return
     const time = this.readTime?.() ?? 0
     const s = weatherFrame(this.settings, time)
-    const gust = gustAtOrigin(s, time)
+    const gust = gustAtOrigin(s, time, this.readPaces?.().apart(s, time).gusts)
     const put = (field: HTMLElement, text: string) => {
       if (field.textContent !== text) field.textContent = text
     }

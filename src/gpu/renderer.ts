@@ -174,6 +174,8 @@ import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, warmPatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
+import { hasBranches } from '../sim/branches'
+import { hasVines } from './creepers'
 import { lichenGrows, mossGrows } from '../sim/moss'
 import { automated, coatReturns } from '../sim/moss-growth'
 import { sceneryUniforms } from '../sim/scenery'
@@ -469,7 +471,7 @@ export class Renderer {
   /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
   land: Terrain
-  private ground: Terrain
+  ground: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
   private bed: GPUBuffer
@@ -755,7 +757,7 @@ export class Renderer {
   growAhead(s: Settings) {
     if (!s.xmasTrees) return
     this.christmas ??= new ChristmasTrees(this.device, this.p.xmasFrame)
-    this.christmas.ahead(s, this.land, this.area)
+    this.christmas.ahead(s, this.ground, this.area)
   }
   private birdLevel(s: Settings, photo = false) {
     // Each silhouette on Low still has the articulated Hi-fi beak and flight
@@ -800,10 +802,12 @@ export class Renderer {
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
+      if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
       if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (palmGrove(s)) p.warm('grove', shaped)
+    if (s.foliage && (hasBranches(s) || hasVines(s))) for (const key of ['vines', 'vineLee'] as const) p.warm(key, shaped)
     if (mossGrows(s) || lichenGrows(s)) {
       p.warmMossWork(strandsGrow(s))
       if (strandsGrow(s)) p.warm('mossStrands', shaped)
@@ -1111,6 +1115,7 @@ export class Renderer {
   }
   clear() {
     this.reset = true
+    this.iceCone?.restart()
     this.looks.open()
   }
   private timer?: RenderTimer
@@ -1271,7 +1276,7 @@ export class Renderer {
   inspect(point: ProbeRequest, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
     if (!this.images || this.bindings?.rt !== this.images || !this.grid || this.probe?.busy) return
     this.probe ??= new PixelProbe(this.device)
-    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim, this.masks)
+    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim, this.masks, this.slideKey ? this.slide : undefined)
   }
   destroy() {
     this.masks?.destroy()
@@ -1291,6 +1296,7 @@ export class Renderer {
     this.iceCone?.destroy()
     this.iceFront?.destroy()
     this.poppies?.destroy()
+    this.branches?.destroy()
     this.grove?.destroy()
     this.moss?.destroy()
     this.deer?.destroy()
@@ -1499,6 +1505,8 @@ export class Renderer {
       else this.slide = new RockSlide(this.device, s)
     }
     this.ground = this.terrain = key ? this.slide!.ground(this.land) : this.land
+    // Palms that its rock covers step aside, and come back when it goes.
+    this.roots = this.rooted
     this.rockKey = undefined
     this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
     this.shadowKey = ''
@@ -1777,7 +1785,7 @@ export class Renderer {
       lightning = flash(s, sim.time),
       heat = boiling(s)
     const capillarity = filmCoefficients(s)
-    if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain)
+    if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain, 0, undefined, sim.boils.apart(s, sim.time).vents)
     const stream = streamedMaps(this.maps)
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
@@ -1804,7 +1812,7 @@ export class Renderer {
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     const palms = 4 * Math.min(16, Math.floor(s.palms))
-    if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.terrain, this.rooted)
+    if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.ground.bare ? this.ground : this.terrain, this.rooted)
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
     const moonGain = lunarGain(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase)
     const moonBeam = s.moonShafts * .01 * moonGain
@@ -1830,7 +1838,7 @@ export class Renderer {
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
-    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q)
+    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q, weight[1]!)
     const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
     if (hasIceFront(s)) this.iceFront ??= new IceFrontDraw(device, p.poppyFrame)
     this.iceFront?.update(s, [sun.x, sun.y, sun.z], camera.pictureTime, this.miniature ? 0 : q)
@@ -1851,7 +1859,7 @@ export class Renderer {
       this.grove.destroy()
       delete this.grove
     }
-    if (newPalms) this.grove?.plant(s, this.land, this.area, this.roots)
+    if (newPalms) this.grove?.plant(s, this.ground, this.area, this.roots)
     const grove = newPalms ? this.grove : undefined
     const plainPalms = grove && 'palms'
     // Each plant has passes of its own, so each waits for them alone.
@@ -1871,7 +1879,7 @@ export class Renderer {
       this.deer.destroy()
       delete this.deer
     }
-    this.deer?.gather(s, this.land, this.area, wait)
+    this.deer?.gather(s, this.ground, this.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
     deer?.move(s, sim.time)
     // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
@@ -1895,7 +1903,7 @@ export class Renderer {
       this.christmas.destroy()
       delete this.christmas
     }
-    this.christmas?.plant(s, this.land, this.area)
+    this.christmas?.plant(s, this.ground, this.area)
     const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
     christmas?.update(s, sim.time, wait || opening)
     const shape = designerUniforms(s)
@@ -1964,10 +1972,15 @@ export class Renderer {
       habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
       if (iceCone) habitat = iceCone.thin(habitat)
     }
-    const planted = s.foliage && this.terrain.branches?.length
-    if (planted) this.branches ??= new BranchDraw()
+    const planted = !!(s.foliage && this.terrain.vines)
+    if (planted) this.branches ??= new BranchDraw(device, p.poppyFrame, this.miniature)
+    else if (this.branches && !this.terrain.vines) {
+      this.branches.destroy()
+      delete this.branches
+    }
     const branches = planted ? this.branches : undefined
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
+    const vines = shows('vines', planted, `${s.shadows}`) ? branches : undefined
     {
       const values = pack(this.frameData, [
         camera.vp.elements,
@@ -2401,6 +2414,7 @@ export class Renderer {
         pool,
         sim.swell.turns(s, camera.pictureTime),
         sim.motes.uniforms(s, camera.pictureTime),
+        Object.values(sim.paces.apart(s, camera.pictureTime)),
         pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,
@@ -2509,7 +2523,7 @@ export class Renderer {
     const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
     const { solidCount, bodyCount, burningDrums } = instances
     if (bodyCount) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, bodyCount * 12)
-    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]! - (branches?.hidden ?? 0)
+    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]!
     const density = Math.fround(s.hemp / 100)
     const z = (image: GPUTexture): GPURenderPassDepthStencilAttachment => ({
       view: this.view(image),
@@ -2545,7 +2559,7 @@ export class Renderer {
         s.vineSize,
         s.vineWind,
         s.vineFruit,
-        branches?.revision,
+        vines?.revision,
         treeRoots?.revision,
         poppies?.revision,
         s.palmShade > 0 ? grove?.revision : undefined,
@@ -2687,6 +2701,11 @@ export class Renderer {
         pass.setPipeline(p.groveShadow)
         pass.setBindGroup(0, this.plantSun)
         grove.draw(pass, 'all')
+      }
+      if (vines) {
+        pass.setPipeline(p.vineShadow)
+        pass.setBindGroup(0, this.plantSun)
+        vines.draw(pass, 'all')
       }
       if (iceCone) {
         pass.setBindGroup(0, this.plantSun)
@@ -2909,6 +2928,10 @@ export class Renderer {
           pass.setPipeline(p.grove)
           grove.draw(pass, 'all')
         }
+        if (vines) {
+          pass.setPipeline(p.vines)
+          vines.draw(pass, 'all')
+        }
         if (deer) {
           deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
         }
@@ -3025,6 +3048,16 @@ export class Renderer {
         poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, finest)
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
+      }
+      if (vines) {
+        const view = i ? 'mirror' : 'camera'
+        vines.aim(view, s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, this.miniature || !q || i ? 2 : 3)
+        if (!i) {
+          pass.setPipeline(variant(p.vineLee))
+          vines.shade(pass, view)
+        }
+        pass.setPipeline(variant(p.vines))
+        vines.draw(pass, view)
       }
       if (deer) {
         const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0

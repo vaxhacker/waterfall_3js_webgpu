@@ -1,29 +1,3 @@
-// Attach a shoot to the support used by the terrain, shadow and mirror passes.
-// The material fraction is constant across a shoot, the join across a leaf.
-fn creeperPoint(v:Geometry,kind:f32,speed:ptr<function,f32>)->vec3f {
-  let priority=fract(v.kind.x);
-  let hanging=v.kind.y>=4.;
-  let building=(u32(v.kind.y)&2u)!=0u;
-  let reach=select(g.hypha.w,g.climb.x,hanging)*select(g.support.y,g.support.x,building);
-  let joint=fract(v.kind.y);
-  if(priority>reach || (kind==15. && hash(priority*532.+joint*327.)>g.ivy.y)){
-    return vec3f(0.,-80.,0.);
-  }
-  let stage=min(g.climb.y,plantProgress(v.n,priority*782.));
-  let growth=smoothstep(max(0.,joint-.065),joint,stage);
-  let opening=smoothstep(joint,min(1.,joint+.05),stage);
-  let extent=select(growth,g.climb.z*opening,kind>=14.);
-  if(extent==0.){return vec3f(0.,-80.,0.);}
-  let offset=(v.p-v.n)*extent;
-  var p=v.n+offset+rimRoot(v.n);
-  if(kind>=14.&&g.climb.w>0.){
-    // Flex the tip about the petiole, leaving the root on the same triangle.
-    let bend=windSample(v.n,sat(length(offset)*5.),priority*6.);
-    p+=bend.xyz*g.climb.w*.21;
-    *speed=bend.w*g.climb.w*.21;
-  }
-  return warp(p);
-}
 fn leafPigment(angle:f32)->vec3f{
   let hue=.5+.5*cos(angle+vec3f(0.,-2.0944,2.0944));
   return hue*hue;
@@ -69,106 +43,10 @@ fn flowerPigment(part:f32,fine:f32,blotch:f32,span:f32,photo:bool)->vec4f{
   let color=mix(base,vec3f(.49,.58,.455),resin*select(.39,1.,photo));
   return vec4f(color,select(0.,resin,photo));
 }
-// Each site's pair of limits also clocks its sensor. Stem vertices store
-// the corresponding point on the preceding ring. A blade waits until that
-// ring has arrived, then unfolds about its petiole.
-fn shootPoint(v:Geometry,kind:f32,speed:ptr<function,f32>)->vec3f{
-  let site=u32(fract(v.kind.x)*128.);
-  let pair=g.shoots[site>>1u];
-  let limits=select(pair.xy,pair.zw,(site&1u)!=0u);
-  let code=u32(v.kind.y);
-  let age=limits.x-f32(code&31u);
-  let gate=f32((code>>5u)&63u);
-  let phase=select(age,min(age,limits.y-gate),gate>0.);
-  if(phase<=0.){return vec3f(0.,-80.,0.);}
-  if(kind==20.||kind==23.){return warp(mix(v.n,v.p,smoothstep(0.,1.,phase)));}
-  let seed=dot(v.n,vec3f(413.,57.,729.));
-  let flower=kind==22.;
-  if(phase<=1. || (flower && hash(seed)>=g.ivy.y)){return vec3f(0.,-80.,0.);}
-  let opening=smoothstep(select(1.,1.23,flower),1.89,phase);
-  let arm=(v.p-v.n)*opening*select(g.climb.z,sqrt(g.climb.z),flower);
-  let lengthM=length(arm);
-  var p=v.n+arm;
-  if(g.climb.w>0.){
-    let wave=windSample(v.n,sat(lengthM*4.5),hash(seed)*6.28)*g.climb.w*.34;
-    let tip=min(1.,.46*lengthM/max(.0001,length(wave.xyz)));
-    *speed=wave.w*tip;
-    p+=wave.xyz*tip;
-  }
-  p.y-=.58*lengthM*lengthM*(sqrt(g.physics.x/9.81)-1.);
-  return warp(p);
-}
-fn shootUV(code:u32)->vec2f{
-  return vec2f(f32((code>>11u)&63u)/63.,f32(code>>17u)/127.);
-}
 fn shootNormal(uv:vec2f)->vec3f{
   let xy=uv*2.-1.;
   let z=1.-abs(xy.x)-abs(xy.y);
   return normalize(vec3f(xy-sign(xy)*max(0.,-z),z));
-}
-// Long fissures follow the stem, even when its tangent turns beside a
-// crack in the rock. Suppress fine fibers before they reach a pixel.
-fn barkPigment(n:vec3f,t:vec3f,fine:f32,wet:f32,px:f32,root:bool)->vec3f{
-  let light=vec3f(.251,.153,.079);
-  let dark=vec3f(.043,.021,.009);
-  let age=t.x*.76+t.y;
-  let across=dot(n,vec3f(.78,.48,-.63))*6.9;
-  let uv=vec2f(across+t.y+.31*sin(age*1.3),age);
-  let grain=noise(uv);
-  let ribs=vec3f(.092,.067,.047)*smoothstep(.27,.76,grain);
-  var wood=mix(dark,light,sat(.24+.33*fine+.12*cos(t.y)))+ribs;
-  let amount=1.-smoothstep(.003,.024,px);
-  if(g.post.w>0. && amount>0.){
-    let fibers=noise(uv*vec2f(4.8,1.36)+grain*.72);
-    let seam=1.-smoothstep(.035,.134,abs(grain-.46));
-    let split=smoothstep(.37,.58,noise(uv*.58))*seam;
-    wood*=1.+amount*(.58*(fibers-.5)-.65*split);
-    let damp=smoothstep(.53,.84,noise(uv*.29)*.69+.39*fine+.12*fibers)*wet;
-    wood=mix(wood,vec3f(.031,.054,.013)*(.5+fibers),amount*.67*damp);
-  }
-  let young=mix(vec3f(.043,.06,.012),vec3f(.154,.177,.046),grain);
-  return select(young,wood,root)*(1.-.36*wet);
-}
-// Veins and the edge of a petal live in the leaf's own coordinates. Fade
-// detail as it approaches a pixel instead of letting it crawl in the wind.
-fn bladePigment(uv:vec3f,flower:bool,px:f32)->vec3f{
-  let t=uv.x;
-  let w=abs(2.*uv.y-1.);
-  let seed=uv.z-.5;
-  let hue=select(g.ivy.x,g.ivy.z,flower);
-  let pigment=leafPigment(hue+seed*.59+.16*t);
-  let visible=1.-smoothstep(.001,.016,px);
-  if(flower){
-    let pollen=mix(vec3f(1.,.63,.079),vec3f(.61,.18,.018),smoothstep(.23,.38,t));
-    let silk=sin(w*(23.-9.*t)+seed*4.)*.32+cos(w*12.+t)*.68;
-    let petal=(.056+pigment*.81+.16*smoothstep(.42,.98,t))*(1.+silk*.13*visible);
-    let throat=sin(35.*w+seed*3.-.68*t)*.095*(1.-smoothstep(.39,.8,t));
-    let head=mix(pollen,petal,smoothstep(.31,.53,t))*(1.-.13*w+visible*throat);
-    return mix(vec3f(.087,.16,.03),head,smoothstep(.08,.17,t));
-  }
-  let fresh=vec3f(.096,.081,.018)*sat(.43+seed+.4*t);
-  var blade=(vec3f(.014,.017,.012)+.16*pigment+fresh)*(.62+.47*t+.13*w);
-  if(visible>0.){
-    let mid=(1.-smoothstep(.009,.041+px*6.,w))*(1.-.72*t);
-    let rim=smoothstep(.87,.99,w);
-    if(g.post.w==0.){
-      blade+=visible*(mid+.29*rim)*(blade*.63+vec3f(.056,.043,.009));
-      return mix(vec3f(.094,.138,.014),blade,smoothstep(.12,.24,t));
-    }
-    let spot=uv.xy*vec2f(15.,11.)+vec2f(seed*38.,seed*19.);
-    let fleck=noise(spot);
-    let stain=noise(spot*.34+.64*fleck);
-    let phase=(t-.167*w-.048*w*w)*(7.+3.*seed)+.22*fleck+.18*sign(uv.y-.5);
-    let side=(1.-smoothstep(.009,.047+px*5.,abs(fract(phase)-.5)))*(1.-.58*w);
-    let twig=abs(fract(9.5*w+.08*fleck+.84*abs(fract(phase)-.5))-.5);
-    let fine=(1.-smoothstep(.017,.085+px*5.,twig))*(1.-smoothstep(.0007,.004,px));
-    let network=sat(mid+.48*side+.33*rim+.21*fine);
-    let scar=smoothstep(.75,.92,fleck)*smoothstep(.35,.9,stain);
-    blade*=1.+visible*(.39*(fleck-.5)+.34*(stain-.5));
-    blade+=visible*network*(blade*.66+vec3f(.056,.043,.009));
-    blade=mix(blade,vec3f(.115,.066,.019),scar*visible*.86);
-  }
-  return mix(vec3f(.094,.138,.014),blade,smoothstep(.12,.24,t));
 }
 // A pale midrib feeds the smaller oblique veins of a fan leaf. Rushes
 // and bamboo have parallel veins. Remove each set of marks independently
