@@ -161,8 +161,8 @@ export class DeerHerd {
     return legs
   }
   /** Settles when a first skin of every deer is there. */
-  dress() {
-    return this.skins.ready(pieces(this.deer))
+  dress(rack: Rack) {
+    return this.skins.ready(pieces(this.deer, rack))
   }
   /** Settles when the skins have become as fine as the last picture asked, and
    * whoever is on the way has some. */

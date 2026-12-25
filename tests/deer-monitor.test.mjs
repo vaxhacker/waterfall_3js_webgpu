@@ -173,7 +173,7 @@ test('24 pictures a second at most, and 12 on the map, however fast the scene ru
 function skinsOf({ device }) {
   const made = [], { createBuffer } = device
   device.createBuffer = (spec) => {
-    if (/^Deer (body|head),/.test(spec.label)) made.push(spec.label)
+    if (/^Deer (body|head|antlers),/.test(spec.label)) made.push(spec.label)
     return createBuffer(spec)
   }
   return made
@@ -184,7 +184,7 @@ test('the skins are built while the shaders still compile', async () => {
   const { looks } = w.renderer, { shows } = looks
   looks.shows = (look, ...rest) => look !== 'deer window' && shows.call(looks, look, ...rest)
   assert.equal(await w.pictures(3), 0, 'a deer without its shaders shows')
-  assert.ok(['body', 'head'].every((part) => made.some((label) => label.startsWith(`Deer ${part}`))), made.join())
+  assert.ok(['body', 'head', 'antlers'].every((part) => made.some((label) => label.startsWith(`Deer ${part}`))), made.join())
   looks.shows = shows
   await w.first()
   w.end()
@@ -204,7 +204,8 @@ test('a window that opens right after another finds the animal there', async () 
     mock.timers.tick(60000)
     w.tune({ deerAntlers: .5 })
     assert.equal(await w.pictures(1, true), 1, 'its skins went while it stood there')
-    assert.deepEqual(made, [])
+    assert.ok(made.length && made.every((name) => name.startsWith('Deer antlers,')))
+    made.length = 0
     w.monitor.close()
     mock.timers.tick(3500)
     await w.first()
@@ -236,6 +237,7 @@ test('an animal that is half built when its window closes is there for the next'
     let drawn = 0
     for (let i = 0; i < 40 && !drawn; i++) {
       drawn = await w.pictures(1)
+      if (drawn) assert.ok(built.some((key) => key.startsWith('antlers,')), 'the grips appeared before the antlers')
       deliver()
     }
     assert.ok(drawn, 'no picture came')

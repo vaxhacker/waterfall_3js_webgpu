@@ -1,5 +1,6 @@
 import { type OrthographicCamera, type PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
+import { rackOf } from './deer-antler-limbs'
 import { DeerHerd, type DeerPipes } from './deer-herd'
 import type { Joint, Point3 } from './deer-rig'
 import type { Deer } from './deer-sites'
@@ -91,6 +92,7 @@ export class DeerMonitor {
   private standing: readonly Deer[] | undefined
   /** Their first skins are there. Until then the last picture stays. */
   private dressed = false
+  private growing = false
   private awaiting = false
   /** They changed since the last picture, or got a finer skin. */
   private stale = false
@@ -107,11 +109,11 @@ export class DeerMonitor {
   }
 
   /** Ask for the skins before the passes are there. */
-  prepare(device: GPUDevice, layout: GPUBindGroupLayout) {
+  prepare(device: GPUDevice, layout: GPUBindGroupLayout, s: Settings) {
     const { across, down } = this.shot.size()
     if (this.stopped || !(across > 0 && down > 0)) return
     try {
-      this.bring(device, layout)
+      this.bring(device, layout, s)
     } catch (error) {
       this.fail(error)
     }
@@ -127,7 +129,7 @@ export class DeerMonitor {
     if (this.deferred || !(across > 0 && down > 0)) return
     this.waited = 0
     try {
-      const herd = this.bring(device, frame.layout)
+      const herd = this.bring(device, frame.layout, frame.s)
       if (!this.dressed) return
       // A close portrait needs the current pose before framing the shot.
       const { shown } = this
@@ -163,23 +165,26 @@ export class DeerMonitor {
   }
 
   /** The herd, with the deer that stand there now. */
-  private bring(device: GPUDevice, layout: GPUBindGroupLayout) {
+  private bring(device: GPUDevice, layout: GPUBindGroupLayout, s: Settings) {
     if (this.device !== device) this.release()
     this.device = device
     this.herd ??= new DeerHerd(device, layout)
-    this.gather(this.herd)
+    this.gather(this.herd, s)
     return this.herd
   }
-  private gather(herd: DeerHerd) {
-    const deer = this.shot.herd()
-    if (deer === this.standing) return
+  private gather(herd: DeerHerd, s: Settings) {
+    const deer = this.shot.herd(), rack = rackOf(s), growing = !!rack.age
+    // The handles need a first pair to sit on. Later edits can show the
+    // previous shape while the next one is being built.
+    if (deer === this.standing && growing === this.growing) return
     this.standing = deer
+    this.growing = growing
     this.stale = true
     herd.stand(deer.map(lifted))
-    const dressing = herd.dress()
+    const dressing = herd.dress(rack)
     this.dressed = !dressing
     void dressing?.then(() => {
-      if (deer !== this.standing) return
+      if (deer !== this.standing || growing !== this.growing) return
       this.dressed = true
       this.shot.refresh?.()
     })

@@ -74,6 +74,7 @@ export class DeerPortrait extends LitElement {
       this.face.frame = frame
       return
     }
+    this.removeAttribute('drawn')
     this.face = new FaceCamera(animal, seed, frame)
     this.herd = [exampleDeer(animal, this.number)]
   }

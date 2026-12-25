@@ -1268,7 +1268,7 @@ export class Renderer {
       for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key)
     }))
     // The skins are built while the passes compile.
-    if (screen.deferred) screen.prepare(this.device, p.deerFrame)
+    if (screen.deferred) screen.prepare(this.device, p.deerFrame, frame.s)
     else screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
   }
   /** One Christmas tree of its own, for a window. */
