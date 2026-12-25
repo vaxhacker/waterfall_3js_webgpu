@@ -124,7 +124,7 @@ export class OnAir extends LitElement {
             ${Object.entries(streamSizes).map(([id, { label }]) =>
               html`<option value=${id} .selected=${id === (broadcast?.size ?? '720p30')}>${label}</option>`)}
           </select></label>
-          <label class="check"><input type="checkbox" .checked=${live(broadcast?.sound ?? true)}
+          <label class="check" title="Hold the speaker button to set a separate stream volume"><input type="checkbox" .checked=${live(broadcast?.sound ?? true)}
             @change=${(e: Event) => broadcast?.setSound((e.target as HTMLInputElement).checked)} />
             ${brand.name} sound${!broadcast?.sound || this.audible ? '' : ' (now off)'}</label>
         </div>

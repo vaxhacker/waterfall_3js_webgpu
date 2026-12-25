@@ -10,6 +10,7 @@ export interface Uplink {
   peer: RTCPeerConnection
   video: RTCRtpSender
   audio: RTCRtpSender
+  acceptsSound: boolean
 }
 
 export interface UplinkRequest {
@@ -104,12 +105,20 @@ export async function publish({ url, service, key, video, audio, bitrate, fps, s
     signal.addEventListener('abort', stop)
   })
   const connect = async () => {
-    const stream = new MediaStream([video, audio])
+    // Keep other WHIP destinations on their existing video-first offer.
+    const twitch = url === twitchIngest
+    const stream = new MediaStream(twitch ? [audio, video] : [video, audio])
+    const addSound = () => peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
+    const first = twitch ? addSound() : undefined
     const picture = peer.addTransceiver(video, {
       direction: 'sendonly', streams: [stream], sendEncodings: [{ maxBitrate: bitrate, maxFramerate: fps }],
     })
     picture.setCodecPreferences?.(codecs)
-    const sound = peer.addTransceiver(audio, { direction: 'sendonly', streams: [stream] })
+    const sound = first ?? addSound()
+    if (twitch) {
+      const opus = RTCRtpSender.getCapabilities('audio')?.codecs.filter(c => c.mimeType.toLowerCase() === 'audio/opus')
+      if (opus?.length) sound.setCodecPreferences?.(opus)
+    }
     await peer.setLocalDescription()
     signal.throwIfAborted()
     await gathered(peer, signal)
@@ -139,7 +148,9 @@ export async function publish({ url, service, key, video, audio, bitrate, fps, s
     settings.degradationPreference = 'maintain-resolution'
     await picture.sender.setParameters(settings).catch(() => {})
     await connected(peer, service, signal)
-    return { peer, video: picture.sender, audio: sound.sender }
+    const direction = sound.currentDirection
+    const acceptsSound = direction === undefined || direction === 'sendonly' || direction === 'sendrecv'
+    return { peer, video: picture.sender, audio: sound.sender, acceptsSound }
   }
   try {
     return await Promise.race([connect(), stopped])
@@ -165,7 +176,10 @@ export function lost(peer: RTCPeerConnection, signal: AbortSignal, patience = 50
     const check = () => {
       clearTimeout(limit)
       if (peer.connectionState === 'failed' || peer.connectionState === 'closed') done()
-      else if (peer.connectionState !== 'connected') limit = setTimeout(done, patience)
+      else if (peer.connectionState !== 'connected') limit = setTimeout(() => {
+        // A busy page may run this timer before the queued recovery event.
+        if (peer.connectionState !== 'connected') done()
+      }, patience)
     }
     peer.addEventListener('connectionstatechange', check)
     signal.addEventListener('abort', done)
