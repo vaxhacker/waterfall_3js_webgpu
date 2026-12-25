@@ -10,7 +10,7 @@ drag-target {
   visibility: hidden;
   border-radius: 50%;
 }
-:host([drawn]) drag-target { visibility: visible; }
+:host([drawn]) drag-target { visibility: visible; pointer-events: auto; }
 .hoof {
   display: block;
   width: 30px;

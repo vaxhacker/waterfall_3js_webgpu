@@ -1,12 +1,13 @@
 import { html, LitElement, type PropertyValues } from 'lit'
+import { sameRack, wholeRack, type Rack } from '../gpu/deer-antler-limbs'
 import { antlerTip } from '../gpu/deer-antlers'
 import type { DeerFinder } from '../gpu/deer-monitor'
-import type { Animal } from '../gpu/deer-rig'
+import type { Animal, Point3 } from '../gpu/deer-rig'
 import { seedOf, type Deer } from '../gpu/deer-sites'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { DeerKind } from '../sim/deer'
 import { roleNames, type DeerRole } from '../sim/placed-deer'
-import { antlerSides, exampleDeer, FaceCamera } from './deer-frame'
+import { antlerSides, exampleDeer, FaceCamera, headFrame } from './deer-frame'
 import './deer-glass'
 import type { Pull } from './drag-target'
 import './drag-target'
@@ -20,18 +21,20 @@ import styles from './styles/deer-portrait.css'
 export class DeerPortrait extends LitElement {
   static override styles = styles
   static override properties = {
-    watchVideo: { attribute: false }, kind: {}, role: {}, number: { type: Number }, age: { type: Number }, drawnAge: { type: Number },
+    watchVideo: { attribute: false }, kind: {}, role: {}, number: { type: Number }, age: { type: Number }, rack: { attribute: false, hasChanged: (now: Rack, old?: Rack) => !old || !sameRack(now, old) },
   }
   declare watchVideo?: VideoFeed | undefined
   declare kind: DeerKind
   declare role: DeerRole
   /** Its place in the list of the scene, which gives it its own looks. */
   declare number: number
-  /** The setting Antler age, and what automation makes of it right now. */
+  /** The setting Antler age, and the antlers that automation makes of all settings right now. */
   declare age: number
-  declare drawnAge: number
+  declare rack: Rack
   private herd: readonly Deer[] = []
   private face = new FaceCamera({ kind: 'White-tailed deer', role: 'male' }, 0)
+  /** The tips of both antlers, and of the first spikes and the full head on the left. */
+  private tips: Readonly<Record<string, Point3>> = {}
   /** Pixels from the first spikes to the full head, and the age when the pull began. */
   private rise = 1
   private from = 0
@@ -41,18 +44,17 @@ export class DeerPortrait extends LitElement {
     this.kind = 'White-tailed deer'
     this.role = 'male'
     this.number = 0
-    this.age = this.drawnAge = 0
+    this.age = 0
+    this.rack = wholeRack
   }
   private get animal(): Animal { return { kind: this.kind, role: this.role } }
 
   /** The handles stay on the tips while the head turns. */
   private readonly follow = (find: DeerFinder) => {
-    const { animal, clientWidth: w, clientHeight: h } = this, seed = seedOf(this.number)
-    const at = (age: number, side: 1 | -1) => find(0, 'head', antlerTip(animal, age, seed, side))
-    this.face.follow(find)
-    this.rise = Math.max(40, h * (at(0, 1).y - at(1, 1).y))
+    const { clientWidth: w, clientHeight: h } = this, at = (tip: string) => find(0, 'head', this.tips[tip]!)
+    if (this.role === 'male') this.rise = Math.max(40, h * (at('first').y - at('full').y))
     for (const grip of this.renderRoot.querySelectorAll<HTMLElement>('drag-target')) {
-      const { x, y } = at(this.drawnAge, grip.dataset.side === '1' ? 1 : -1)
+      const { x, y } = at(grip.dataset.side!)
       grip.style.transform = `translate(${(x * w).toFixed(1)}px, ${(y * h).toFixed(1)}px)`
     }
     this.toggleAttribute('drawn', true)
@@ -63,9 +65,18 @@ export class DeerPortrait extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (!changed.has('kind') && !changed.has('role') && !changed.has('number')) return
-    this.face = new FaceCamera(this.animal, seedOf(this.number))
-    this.herd = [exampleDeer(this.animal, this.number)]
+    const other = changed.has('kind') || changed.has('role') || changed.has('number'), { animal, rack } = this, seed = seedOf(this.number)
+    if (!other && !changed.has('rack')) return
+    const tip = (age: number, side: 1 | -1) => antlerTip(animal, { ...rack, age }, seed, side)
+    if (this.role === 'male') this.tips = { 1: tip(rack.age, 1), [-1]: tip(rack.age, -1), first: tip(0, 1), full: tip(1, 1) }
+    const frame = headFrame(animal, seed, rack)
+    if (!other) {
+      this.face.frame = frame
+      return
+    }
+    this.removeAttribute('drawn')
+    this.face = new FaceCamera(animal, seed, frame)
+    this.herd = [exampleDeer(animal, this.number)]
   }
   protected override render() {
     const name = roleNames[this.kind][this.role]

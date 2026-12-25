@@ -1,4 +1,5 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
+import { rackOf } from '../gpu/deer-antler-limbs'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { DeerKind } from '../sim/deer'
 import { deerLimit, deerStances, deerRoles, roleNames, type DeerRole, type DeerStance } from '../sim/placed-deer'
@@ -12,7 +13,7 @@ import { deerKey, deerPlaces } from './deer-places'
 import { deerGroups, deerHead, deerPose } from './deer-samples'
 import { screenOf, type Standing } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
-import { antlers, coat, deerKinds, hushHerds, hushIdle, hushKeys, hushLooks, kindNames, watching } from './hush-settings'
+import { antlerNames, antlers, coat, deerKinds, hushHerds, hushIdle, hushKeys, hushLooks, kindNames, living } from './hush-settings'
 import { InstrumentPanel } from './instrument-panel'
 import './look-pill'
 import './maker-mark'
@@ -139,7 +140,7 @@ export class HushStudio extends InstrumentPanel {
   }
 
   private level(key: Parameter, help?: string) {
-    const [name, , , step] = controls[key], idle = hushIdle(key, this.settings), value = this.live?.[key] ?? this.settings[key]
+    const [full, , , step] = controls[key], name = antlerNames[key] ?? full, idle = hushIdle(key, this.settings), value = this.live?.[key] ?? this.settings[key]
     const moving = !idle && value !== this.settings[key]
     const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
     return html`<div class="level" data-param=${key} ?data-idle=${!!idle}>${this.slider(key, name, moving
@@ -154,31 +155,35 @@ export class HushStudio extends InstrumentPanel {
     return html`<article aria-label="HUSH" ?inert=${this.preview}>
       <div class="air" aria-hidden="true"></div>${word}
       <deer-portrait .watchVideo=${this.watchVideo} .kind=${s.deerKind} .role=${role} .number=${Math.max(0, slot)}
-        .age=${s.deerAntlers} .drawnAge=${live.deerAntlers}></deer-portrait>
+        .age=${s.deerAntlers} .rack=${rackOf(live)}></deer-portrait>
       <look-pill label="Ready-made look" .looks=${hushLooks} .settings=${s} @recipe-applied=${this.dressed}></look-pill>
-      <section class="watching" aria-label="Movement">${watching.map(key => this.level(key, key === 'deerAlert' ? advice[key] : undefined))}</section>
-      <section class="antlers" aria-label="Antlers">${antlers.map(key => this.level(key))}</section>
       <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .offer=${offer} .watchVideo=${this.watchVideo} @place-add=${(e: CustomEvent<Site>) => this.add(e.detail)}></deer-map>
       <picture-choice class="herds" label="Where they stand" style="--columns:${herds.length}" .value=${offer?.groups.find(({ text }) => text === s.deer)?.id} .options=${herds} @choose=${this.arrange}></picture-choice>
-      <section class="this" aria-label=${slot < 0 ? 'First deer' : 'This deer'}>
-        <h3>${slot < 0 ? 'First deer' : 'This deer'} ${this.pin('deer', 'Deer')}</h3>
-        <picture-choice class="heads" label="Buck, doe or fawn" .value=${role} .options=${deerRoles.map(id => ({ id, label: names[id], picture: deerHead(s.deerKind, id) }))}
-          @choose=${(e: CustomEvent<DeerRole>) => this.become({ role: e.detail })}></picture-choice>
-        <picture-choice class="poses" label="Pose" .value=${stance} .options=${deerStances.map(id => ({ id, label: id, picture: deerPose(role, id) }))}
-          @choose=${(e: CustomEvent<DeerStance>) => this.become({ stance: e.detail })}></picture-choice>
-      </section>
-      <div class="count">
-        <button type="button" class="plain" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || !offer || herding.full} @click=${() => this.add()}>Add a deer</button>
-        <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ?? (count && offer?.aside ? 'Turn the phone to see them.' : `${count} of ${deerLimit}`)}</output>
-        <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
+      <div class="living">
+        <section class="all" aria-label="All deer">
+          <h3>All deer ${this.pin('deerKind', 'Kind of deer')}</h3>
+          <picture-choice class="heads" label="Kind of deer" setting="deerKind" .hint=${advice.deerKind} .value=${s.deerKind} .options=${deerKinds.map(id => ({ id, label: kindNames[id], picture: deerHead(id, 'male') }))}
+            @choose=${(e: CustomEvent<DeerKind>) => this.tune({ deerKind: e.detail })}></picture-choice>
+          ${living.map(key => this.level(key, key === 'deerAlert' ? advice[key] : undefined))}
+        </section>
+        <section class="this" aria-label=${slot < 0 ? 'First deer' : 'This deer'}>
+          <h3>${slot < 0 ? 'First deer' : 'This deer'} ${this.pin('deer', 'Deer')}</h3>
+          <picture-choice class="heads" label="Buck, doe or fawn" .value=${role} .options=${deerRoles.map(id => ({ id, label: names[id], picture: deerHead(s.deerKind, id) }))}
+            @choose=${(e: CustomEvent<DeerRole>) => this.become({ role: e.detail })}></picture-choice>
+          <picture-choice class="poses" label="Pose" .value=${stance} .options=${deerStances.map(id => ({ id, label: id, picture: deerPose(role, id) }))}
+            @choose=${(e: CustomEvent<DeerStance>) => this.become({ stance: e.detail })}></picture-choice>
+        </section>
+        <div class="count">
+          <button type="button" class="plain" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || !offer || herding.full} @click=${() => this.add()}>Add a deer</button>
+          <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ?? (count && offer?.aside ? 'Turn the phone to see them.' : `${count} of ${deerLimit}`)}</output>
+          <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
+        </div>
       </div>
-      <section class="all" aria-label="All deer">
-        <h3>All deer ${this.pin('deerKind', 'Kind of deer')}</h3>
-        <picture-choice class="heads" label="Kind of deer" setting="deerKind" .hint=${advice.deerKind} .value=${s.deerKind} .options=${deerKinds.map(id => ({ id, label: kindNames[id], picture: deerHead(id, 'male') }))}
-          @choose=${(e: CustomEvent<DeerKind>) => this.tune({ deerKind: e.detail })}></picture-choice>
-        ${coat.map(key => this.level(key))}
-      </section>
-      <maker-mark></maker-mark>
+      <div class="looks">
+        <section class="antlers" aria-label="Antlers"><h3>Antlers</h3>${antlers.map(key => this.level(key))}</section>
+        <section class="coat" aria-label="Coat"><h3>Coat</h3>${coat.map(key => this.level(key))}</section>
+        <maker-mark></maker-mark>
+      </div>
     </article>`
   }
 }

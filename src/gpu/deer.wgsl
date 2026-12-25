@@ -9,7 +9,7 @@ struct DeerLook {
   body:vec4f, // breath, place of the body
   atlas:vec4f, // the joint of neck and skull on the standing animal, size of the head against the doe's
   ring:vec4f, // up the neck at the ring, and how far along it the ring lies from the atlas
-  spare:array<vec4f,2>, // height at the withers and size of the skull as modelled, and which way it heads
+  spare:array<vec4f,2>, // height at the withers and size of the skull as modelled, which way it heads, and how dark the antlers are
 }
 struct DeerGround {
   feet:array<vec4f,5>, // where each hoof meets the ground, then the middle of the body, and how close they are to it

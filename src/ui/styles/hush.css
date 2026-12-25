@@ -31,7 +31,7 @@ article {
   isolation: isolate;
   box-sizing: border-box;
   display: grid;
-  grid-template: var(--air) auto minmax(0, 1fr) auto / var(--side) minmax(0, 1fr) var(--side);
+  grid-template: var(--air) 126px minmax(0, 1fr) auto / var(--side) minmax(0, 1fr) var(--side);
   column-gap: 16px;
   min-width: 0;
   padding: 0 22px 16px;
@@ -84,17 +84,14 @@ look-pill {
   width: 232px;
   margin-top: 12px;
 }
-.watching { grid-area: 2 / 1; }
-.antlers { grid-area: 2 / 3; }
-.watching, .antlers { padding-top: 12px; min-width: 0; }
-.this { grid-area: 3 / 1; }
-.all { grid-area: 3 / 3; }
-.this, .all { min-width: 0; padding-top: 30px; }
-.count { grid-area: 4 / 1; }
+/* Who they are and how they live on the left, what they wear on the right. */
+.living { grid-area: 2 / 1 / -1; }
+.looks { grid-area: 2 / 3 / -1; }
+.living, .looks { display: flex; flex-direction: column; gap: 22px; min-width: 0; padding-top: 8px; }
 deer-map { grid-area: 3 / 2 / 5; margin: var(--neck) 0 var(--row); }
+.count, maker-mark { margin-top: auto; }
 maker-mark {
-  grid-area: 4 / 3;
-  place-self: end;
+  align-self: end;
   --maker-ink: var(--soft);
   --maker-size: 11.5px;
   --maker-weight: 600;
@@ -117,7 +114,7 @@ picture-choice {
 }
 .heads { --picture-shape: .8; }
 .poses { --picture-shape: 1.34; --choice-gap: 8px 4px; margin-top: 16px; }
-.all .heads { margin-bottom: 14px; }
+.all .heads { margin-bottom: 12px; }
 /* One row under the map, with room kept until the search is done. */
 .herds {
   --picture-shape: 1.5;
@@ -184,14 +181,16 @@ flow-slider::part(label) { font-size: 12.5px; }
 
 /* A low screen has no height for sliders below the word, so they stand beside
    it, and the picture and the map share what is between them. */
-@media (height < 926px), (width < 1580px) and (height < 994px), (width < 780px) and (orientation: portrait) {
+@media (height < 1130px), (width < 1580px) and (height < 1190px), (width < 780px) and (orientation: portrait) {
   @container hush (width >= 680px) {
     article {
       /* The map comes up for the pictures under it. */
       --row: clamp(52px, 12px + 5.6dvh, 62px);
       --up: clamp(20px, 128px - 12dvh, 42px);
-      /* A little more room between the groups, where there is some. */
-      --loose: clamp(0px, (100dvh - 720px) / 9, 20px);
+      /* A little more room between the groups, where there is some, and
+         sliders closer together where there is none. */
+      --loose: clamp(0px, (100dvh - 870px) / 3, 20px);
+      --tight: clamp(0px, (870px - 100dvh) / 14, 11px);
       grid-template-rows: auto auto minmax(0, 1fr) auto;
     }
     /* Only behind the word, for the sake of the text beside it. */
@@ -208,15 +207,33 @@ flow-slider::part(label) { font-size: 12.5px; }
     deer-portrait { grid-area: 1 / 1 / -1 / 4; inset: 44px 50% calc(53% + var(--up)) auto; }
     deer-map { position: absolute; grid-area: 1 / 2 / -1 / 3; inset: calc(47% - var(--up)) 0 var(--row); margin: 0; }
     .herds { --picture-shape: 1.7; max-width: calc((var(--row) + 6px) * var(--columns)); height: var(--row); padding-top: 4px; }
-    .watching { grid-row: 1 / 3; }
-    .antlers { grid-row: 1; }
-    .watching, .antlers { padding-top: calc(11px + 2 * var(--loose)); }
-    .all { grid-row: 2 / -1; margin-bottom: 18px; }
-    .this, .all { padding-top: calc(10px + var(--loose)); }
-    .heads { --picture-width: clamp(60px, 100dvh - 660px, 100%); }
+    .living, .looks { grid-row: 1 / -1; gap: calc(8px + var(--loose)); padding-top: calc(9px + .5 * var(--loose)); }
+    .heads { --picture-width: clamp(60px, 100dvh - 840px, 100%); }
     .all .heads { margin-bottom: calc(6px + .5 * var(--loose)); }
-    .level { min-height: calc(40px + .2 * var(--loose)); }
+    .level { min-height: 0; }
+    flow-slider::part(track) { height: calc(20px - .6 * var(--tight)); margin-top: calc(3px - .4 * var(--tight)); }
+    /* In the margin, below everything. */
+    maker-mark { position: absolute; inset: auto 22px 3px auto; }
   }
+}
+@media (height < 870px) {
+  @container hush (width >= 680px) {
+    h3 { min-height: 24px; margin: 0; }
+    .heads { --picture-width: clamp(60px, 100dvh - 656px, 76px); }
+    .level p { margin-bottom: 4px; }
+    /* One row, with more room for the long name. */
+    .poses { --choice-tracks: repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr) minmax(0, 1fr); --choice-size: 10.5px; margin-top: 8px; }
+  }
+}
+
+/* A tablet still has room for a map between the controls. Keep the five
+   poses on two rows before their names would meet. */
+@container hush (680px <= width < 920px) {
+  .heads { --picture-width: min(100%, 64px); }
+  .all .heads { --choice-tracks: 1.35fr .75fr .9fr; }
+  .poses { --choice-tracks: repeat(3, minmax(0, 1fr)); --picture-width: 46px; --choice-size: 11px; --choice-gap: 4px; }
+  .count { gap: 4px; }
+  .plain { padding: 0 9px; }
 }
 
 /* One column: the head, the map, one deer, then everything they share. */
@@ -232,13 +249,12 @@ flow-slider::part(label) { font-size: 12.5px; }
   deer-portrait { grid-area: auto; inset: 52px 50% auto auto; height: 244px; }
   look-pill { position: absolute; inset: 8px 12px auto; width: auto; margin: 0; --pill-height: 42px; --pill-size: 15px; }
   deer-map { height: clamp(290px, 80cqi, 460px); margin: 0 -14px; --map-corner: 0; }
-  .count { order: 1; min-height: 60px; }
-  .this { order: 2; padding: 0; }
+  .living, .looks { display: contents; }
+  .count { order: 1; min-height: 60px; margin: 0; }
+  .this { order: 2; }
   .herds { order: 1; align-self: auto; --choice-size: 13px; height: auto; max-width: none; padding: 14px 0 0; }
-  .watching { order: 3; padding-top: 22px; }
-  .antlers { order: 4; padding: 0; }
-  .all { order: 5; padding-top: 8px; }
-  maker-mark { order: 6; align-self: end; margin-top: 10px; }
+  .all, .antlers, .coat { order: 3; padding-top: 22px; }
+  maker-mark { order: 6; margin-top: 10px; }
   .heads { --choice-size: 14px; max-width: 420px; }
   .poses { --columns: 5; --choice-size: 12.5px; }
   .plain { min-height: 44px; padding: 0 18px; font-size: 14px; }
@@ -248,6 +264,9 @@ flow-slider::part(label) { font-size: 12.5px; }
   .level p { font-size: 13px; }
   flow-slider::part(label) { font-size: 14px; }
   flow-slider::part(track) { --at: calc(var(--fill) * .937 + 11px); height: 26px; }
+}
+@container hush (width < 350px) {
+  .poses { --columns: 3; }
 }
 @media (forced-colors: active) {
   article { border: 1px solid CanvasText; }

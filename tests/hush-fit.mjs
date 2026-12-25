@@ -17,11 +17,11 @@ export async function checkHushFit(app, page) {
       for (const automated of [false, true]) {
         const { controls, lost, map } = await studio.evaluate(outOfSight, {
           automated, outputs: '.level output', map: 'deer-map',
-          columns: [['.watching', '.this', '.count'], ['.antlers', '.all', 'maker-mark'], ['look-pill', 'deer-map', '.herds']],
+          columns: [['.all', '.this', '.count'], ['.antlers', '.coat', 'maker-mark'], ['look-pill', 'deer-map', '.herds']],
         })
         const at = `HUSH at ${width} × ${height}${automated ? ', automated' : ''}`
-        // Ten sliders with an LFO and a pin button each, eleven pictures, and what adds and removes deer.
-        assert.ok(controls >= 46, `${at} has ${controls} controls`)
+        // Seventeen sliders with an LFO and a pin button each, eleven pictures, and what adds and removes deer.
+        assert.ok(controls >= 67, `${at} has ${controls} controls`)
         assert.ok(map.width >= 365 && map.height >= 290, `${at} has a map of ${map.width} × ${map.height}`)
         wrong.push(...lost.map((what) => `${at}: ${what}`))
       }

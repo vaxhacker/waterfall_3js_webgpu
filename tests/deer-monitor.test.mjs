@@ -7,9 +7,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { DeerMonitor } from './src/gpu/deer-monitor'
-      export { antlerTip } from './src/gpu/deer-antlers'
+      export { antlerPoints, antlerTip } from './src/gpu/deer-antlers'
+      export { rackOf, wholeRack } from './src/gpu/deer-antler-limbs'
       export { seedOf } from './src/gpu/deer-sites'
-      export { exampleDeer, FaceCamera } from './src/ui/deer-frame'
+      export { exampleDeer, FaceCamera, headFrame } from './src/ui/deer-frame'
       export { deerKinds } from './src/sim/deer'
       export { deerRoles } from './src/sim/placed-deer'
       export { makeSkin } from './src/gpu/deer-mesh'
@@ -25,14 +26,14 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene without deer, and the head of one in the HUSH window beside it. */
-async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s) {
-  const scene = setup({ deer: '', deerAntlers: .8 }), { device, output, rig, sim, renderer } = scene
+async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s, shape = {}, slot = 0) {
+  const scene = setup({ deer: '', deerAntlers: .8, ...shape }), { device, output, rig, sim, renderer } = scene
   const screen = { configure(options) { this.alphaMode = options.alphaMode }, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [600, 560], format: 'bgra8unorm' }) }
-  const face = new r.FaceCamera(animal, r.seedOf(0))
-  let herd = [r.exampleDeer(animal, 0)], s = scene.s, drawn = 0
+  const face = new r.FaceCamera(animal, r.seedOf(slot), r.headFrame(animal, r.seedOf(slot), r.rackOf(scene.s)))
+  let herd = [r.exampleDeer(animal, slot)], s = scene.s, drawn = 0
   const found = {}, monitor = new r.DeerMonitor({ width: 0, height: 0, getContext: () => screen }, {
     herd: () => herd, camera: face.aim, level, rate, size: () => ({ across: 600, down: 560, density: 1 }),
-    drawn: (find) => { drawn++; found.find = find; face.follow(find) }, failed: () => assert.fail('the head stopped'),
+    drawn: (find) => { drawn++; found.find = find }, failed: () => assert.fail('the head stopped'),
   })
   const { writeBuffer } = device.queue, { createCommandEncoder } = device
   // The window hands over more numbers than the scene does.
@@ -41,7 +42,7 @@ async function window(animal = { kind: 'White-tailed deer', role: 'male' }, leve
     const encoder = createCommandEncoder(spec), { beginRenderPass } = encoder
     return { ...encoder, beginRenderPass: (pass) => ({ setViewport() {}, ...beginRenderPass(pass) }) }
   }
-  return { ...scene, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false, held = false) {
+  return { ...scene, scene: s, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false, held = false) {
     drawn = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, live(s), 0)
@@ -83,16 +84,45 @@ test('both antlers and the whole face are in the picture of every head', async (
   for (const kind of r.deerKinds) for (const role of r.deerRoles) {
     const animal = { kind, role }, w = await window(animal, 2)
     await w.first()
-    // Then the camera knows how it holds its neck.
     await w.pictures(4, true)
     const { find } = w.found, inside = ({ x, y }) => x > .02 && x < .98 && y > .01 && y < .98
     const nose = find(0, 'head', [0, 0, 0])
     assert.ok(Number.isFinite(nose.x) && Number.isFinite(nose.y), `${kind} ${role}`)
     if (role === 'male') for (const side of [1, -1]) {
-      const low = find(0, 'head', r.antlerTip(animal, .1, r.seedOf(0), side)), tip = find(0, 'head', r.antlerTip(animal, 1, r.seedOf(0), side))
+      const low = find(0, 'head', r.antlerTip(animal, { ...r.wholeRack, age: .1 }, r.seedOf(0), side)), tip = find(0, 'head', r.antlerTip(animal, r.wholeRack, r.seedOf(0), side))
       assert.ok(inside(tip), `${kind}: a tip at ${tip.x.toFixed(2)}, ${tip.y.toFixed(2)}`)
       assert.ok(low.y - tip.y > .12, `${kind}: pulling up makes them ${(low.y - tip.y).toFixed(2)} longer`)
       assert.equal(Math.sign(tip.x - .5), side, `${kind}: side ${side} is on its own side`)
+    }
+    w.end()
+  }
+})
+
+test('antlers of every shape are whole in the picture', async () => {
+  for (const kind of r.deerKinds) for (const shape of [{ deerSpread: 1.6 }, { deerPointLength: 1.8, deerCurve: 0 }, { deerSpread: 1.6, deerThickness: 1.6, deerPointLength: 1.8, deerPoints: 2, deerUneven: 1 }]) {
+    const animal = { kind, role: 'male' }, full = { deerAntlers: 1, ...shape }, w = await window(animal, 2, undefined, undefined, full)
+    await w.first()
+    await w.pictures(4, true)
+    for (const side of [1, -1]) for (const point of r.antlerPoints(animal, r.rackOf(w.scene), r.seedOf(0), side).all) {
+      const { x, y } = w.found.find(0, 'head', point)
+      assert.ok(x > .005 && x < .995 && y > .005, `${kind}, ${JSON.stringify(shape)}: a point at ${x.toFixed(2)}, ${y.toFixed(2)}`)
+    }
+    w.end()
+  }
+})
+
+test('a portrait follows a sideways turn before drawing the antlers', async () => {
+  const slot = 5, shape = { deerMovement: 1, deerAntlers: .53, deerSpread: 1.6, deerThickness: 1.6, deerPointLength: 1.8, deerPoints: 2, deerCurve: 1.4, deerUneven: 1 }
+  for (const kind of r.deerKinds) {
+    const animal = { kind, role: 'male' }, w = await window(animal, 2, undefined, undefined, shape, slot)
+    await w.first()
+    for (const time of [12, 3, 1.2, 8.7]) {
+      w.sim.time = time
+      await w.pictures(1, true)
+      for (const side of [1, -1]) for (const point of r.antlerPoints(animal, r.rackOf(w.scene), r.seedOf(slot), side).all) {
+        const { x, y } = w.found.find(0, 'head', point)
+        assert.ok(x > .01 && x < .99 && y > .01 && y < .99, `${kind} at ${time}s: a point at ${x.toFixed(2)}, ${y.toFixed(2)}`)
+      }
     }
     w.end()
   }
@@ -113,7 +143,7 @@ for (const [scene, live] of [['', undefined], [' beside mixed liquids', (s) => O
     assert.equal(await w.pictures(3), 0, 'the clock of the scene goes on')
   }
   assert.equal(written, 0)
-  for (const patch of [{ deerAntlers: .5 }, { deerWinter: .9 }, { deerColor: .8 }]) {
+  for (const patch of [{ deerAntlers: .5 }, { deerSpread: .55 }, { deerUneven: 0 }, { deerStain: .7 }, { deerWinter: .9 }, { deerColor: .8 }]) {
     w.tune(patch)
     assert.equal(await w.pictures(3), 1, `${Object.keys(patch)} shows`)
     await settle()
@@ -143,7 +173,7 @@ test('24 pictures a second at most, and 12 on the map, however fast the scene ru
 function skinsOf({ device }) {
   const made = [], { createBuffer } = device
   device.createBuffer = (spec) => {
-    if (/^Deer (body|head),/.test(spec.label)) made.push(spec.label)
+    if (/^Deer (body|head|antlers),/.test(spec.label)) made.push(spec.label)
     return createBuffer(spec)
   }
   return made
@@ -154,7 +184,7 @@ test('the skins are built while the shaders still compile', async () => {
   const { looks } = w.renderer, { shows } = looks
   looks.shows = (look, ...rest) => look !== 'deer window' && shows.call(looks, look, ...rest)
   assert.equal(await w.pictures(3), 0, 'a deer without its shaders shows')
-  assert.ok(['body', 'head'].every((part) => made.some((label) => label.startsWith(`Deer ${part}`))), made.join())
+  assert.ok(['body', 'head', 'antlers'].every((part) => made.some((label) => label.startsWith(`Deer ${part}`))), made.join())
   looks.shows = shows
   await w.first()
   w.end()
@@ -174,7 +204,8 @@ test('a window that opens right after another finds the animal there', async () 
     mock.timers.tick(60000)
     w.tune({ deerAntlers: .5 })
     assert.equal(await w.pictures(1, true), 1, 'its skins went while it stood there')
-    assert.deepEqual(made, [])
+    assert.ok(made.length && made.every((name) => name.startsWith('Deer antlers,')))
+    made.length = 0
     w.monitor.close()
     mock.timers.tick(3500)
     await w.first()
@@ -206,6 +237,7 @@ test('an animal that is half built when its window closes is there for the next'
     let drawn = 0
     for (let i = 0; i < 40 && !drawn; i++) {
       drawn = await w.pictures(1)
+      if (drawn) assert.ok(built.some((key) => key.startsWith('antlers,')), 'the grips appeared before the antlers')
       deliver()
     }
     assert.ok(drawn, 'no picture came')

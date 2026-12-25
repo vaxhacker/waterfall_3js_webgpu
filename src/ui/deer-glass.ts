@@ -26,7 +26,7 @@ export class DeerGlass extends SceneGlass {
     const host = this
     return {
       herd: () => host.herd,
-      camera: (shape) => host.camera(shape),
+      camera: (shape, where) => host.camera(shape, where),
       get level() { return host.level },
       get outlined() { return !!host.outlined },
       get rate() { return host.rate },

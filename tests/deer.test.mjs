@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { build } from 'esbuild'
 import { deviceForAudit, m, readGlobal, setup } from './gpu-commands.mjs'
 
@@ -18,6 +18,8 @@ const { outputFiles } = await build({
       export { bodyForms } from './src/gpu/deer-body'
       export { deerStride, Form } from './src/gpu/deer-form'
       export { makeSkin } from './src/gpu/deer-mesh'
+      export { DeerSkins } from './src/gpu/deer-skins'
+      export { wholeRack } from './src/gpu/deer-antler-limbs'
       export { skinLayout } from './src/gpu/deer-head'
       export { solidCells } from './src/sim/solid-cells'
       export { PIT } from './src/sim/hearth'
@@ -49,6 +51,20 @@ test('scenes start without deer, but for a few, and links carry deer only when t
   assert.equal(patch.deer, settings.deer)
   assert.equal(r.restorePatch(at, patch, () => Error('invalid')).deer, settings.deer)
   for (const deer of ['rubbish', settings.deer + 'A', 3, null]) assert.throws(() => r.validateSettings({ ...settings, deer }))
+})
+
+test('edited scenes keep antler shape and color while earlier links inherit the natural shape', () => {
+  const scene = r.preset(at)
+  const original = { deer: r.writeDeer([{ ...doe, role: 'male' }]), deerAntlers: .47, deerVelvet: .32 }
+  const shape = { deerPoints: 2, deerSpread: .5, deerThickness: 1.6, deerPointLength: 1.8, deerCurve: 0, deerUneven: 1, deerStain: -1 }
+  const restore = (patch) => r.restorePatch(at, JSON.parse(JSON.stringify(patch)), () => Error('invalid'))
+  const earlier = restore(original)
+  const now = restore(r.presetPatch(at, { ...scene, ...original, ...shape }))
+  for (const [key, value] of Object.entries(original)) assert.equal(earlier[key], value, key)
+  for (const [key, value] of Object.entries(shape)) {
+    assert.equal(earlier[key], scene[key], key)
+    assert.equal(now[key], value, key)
+  }
 })
 
 test('nine deer come back from their text as they were put, and a gap stays a gap', () => {
@@ -258,6 +274,119 @@ test('another kind takes over only when every one of its deer is whole', async (
   }
 })
 
+test('antlers that change with every picture keep the last shape, and no pile of them grows', async () => {
+  const old = Object.fromEntries(['Worker', 'document'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)])), orders = []
+  let worker, buffers = 0
+  globalThis.Worker = class { constructor() { worker = this } postMessage(order) { orders.push(order) } terminate() {} }
+  globalThis.document = { getElementById: () => ({ textContent: '0' }) }
+  const device = { createBuffer() { buffers++; return { destroy() { buffers--; this.gone = true } } }, queue: { writeBuffer() {} } }, skins = r.DeerSkins.of(device)
+  try {
+    const animal = { kind: 'Red deer', role: 'male' }, shape = (step) => ({ part: 'antlers', animal, level: 3, seed: .4, rack: { ...r.wholeRack, spread: 1 + step / 1000 } })
+    const first = skins.get(shape(0), true), shown = new Set([first])
+    let built = 0
+    for (let step = 1; step <= 600; step++) {
+      const worn = skins.get(shape(step), false)
+      assert.ok(worn && !worn.vertices.gone, `nothing to wear at step ${step}`)
+      shown.add(worn)
+      // The helper needs three pictures for one shape.
+      if (step % 3) continue
+      assert.equal(orders.length, 1, 'one order at a time')
+      const { key, deer } = orders.pop()
+      assert.ok(deer.rack.spread > 1 + (step - 9) / 1000, `at step ${step} it still builds ${deer.rack.spread}`)
+      worker.onmessage({ data: { key, skin: r.makeSkin(deer) } })
+      await Promise.resolve()
+      built++
+    }
+    assert.ok(built === 200 && shown.size > 195, `${shown.size} of ${built} shapes were seen`)
+    assert.ok(buffers <= 2 * 60, `${buffers} buffers`)
+  } finally {
+    // The skins go a moment after the last herd.
+    mock.timers.enable({ apis: ['setTimeout'] })
+    skins.leave()
+    mock.timers.tick(3500)
+    mock.timers.reset()
+    for (const [name, value] of Object.entries(old)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name]
+  }
+  assert.equal(buffers, 0)
+})
+
+test('a sequence of photos retires old antler buffers even without a worker', async () => {
+  const animal = { kind: 'White-tailed deer', role: 'male' }
+  let buffers = 0
+  const device = { createBuffer() { buffers++; return { destroy() { buffers--; this.gone = true } } }, queue: { writeBuffer() {} } }
+  const skins = r.DeerSkins.of(device)
+  const frame = (spread) => skins.get({ part: 'antlers', animal, level: 3, seed: .2, rack: { ...r.wholeRack, spread } }, true)
+  try {
+    const first = frame(.5)
+    for (let i = 1; i <= 100; i++) {
+      assert.equal(frame(.5 + i / 100).vertices.gone, undefined)
+      await Promise.resolve()
+    }
+    assert.ok(first.vertices.gone)
+    assert.ok(buffers <= 2 * 60, `${buffers} buffers`)
+  } finally {
+    skins.leave()
+  }
+})
+
+test('a lone portrait asks for a coarse pair before detail, and wears a new shape when it arrives', async () => {
+  const old = Object.fromEntries(['Worker', 'document'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)])), orders = []
+  let worker
+  globalThis.Worker = class { constructor() { worker = this } postMessage(order) { orders.push(order) } terminate() {} }
+  globalThis.document = { getElementById: () => ({ textContent: '0' }) }
+  const animal = { kind: 'Red deer', role: 'male' }, job = { part: 'antlers', animal, level: 0, seed: .8, rack: r.wholeRack }
+  const skins = r.DeerSkins.of({ createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } })
+  const finish = () => {
+    const { key, deer } = orders.shift()
+    worker.onmessage({ data: { key, skin: r.makeSkin({ ...deer, level: 3 }) } })
+  }
+  try {
+    assert.equal(skins.get(job, false), undefined)
+    assert.equal(orders[0].deer.level, 2)
+    finish()
+    assert.equal(orders[0].deer.level, 0)
+    finish()
+    const first = skins.get(job, false)
+    const next = { ...job, rack: { ...job.rack, thick: .6 } }
+    const coarse = { ...next, level: 2 }
+    skins.get(coarse, false)
+    assert.equal(skins.get(next, false), first)
+    finish()
+    assert.equal(skins.get(next, false), skins.get(coarse, false), 'the new shape takes precedence over old detail')
+    finish()
+    await skins.building
+    assert.notEqual(skins.get(next, false), first)
+  } finally {
+    skins.leave()
+    for (const [name, value] of Object.entries(old)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name]
+  }
+})
+
+test('a stag gets a coarse pair of antlers before the fine skin of anybody', () => {
+  const old = Object.fromEntries(['Worker', 'document'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)])), orders = []
+  let worker
+  globalThis.Worker = class { constructor() { worker = this } postMessage(order) { orders.push(order) } terminate() {} }
+  globalThis.document = { getElementById: () => ({ textContent: '0' }) }
+  const skins = r.DeerSkins.of({ createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } }), animal = { kind: 'Red deer', role: 'male' }
+  const horns = { part: 'antlers', animal, level: 0, seed: .4, rack: r.wholeRack }
+  try {
+    for (const part of ['body', 'head']) skins.get({ part, animal, level: 0 }, false)
+    assert.equal(skins.get(horns, false), undefined)
+    // The helper finishes what it has begun. Then come the antlers.
+    const deliver = () => {
+      const { key, deer } = orders.pop()
+      worker.onmessage({ data: { key, skin: r.makeSkin({ ...deer, level: 3 }) } })
+    }
+    deliver()
+    assert.deepEqual([orders[0].deer.part, orders[0].deer.level], ['antlers', 2])
+    deliver()
+    assert.ok(skins.get(horns, false), 'he wears them while the fine ones are built')
+  } finally {
+    skins.leave()
+    for (const [name, value] of Object.entries(old)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name]
+  }
+})
+
 test('in a paused scene the shadow follows the antlers and the pose', async () => {
   const deer = r.writeDeer([{ ...doe, role: 'male' }]), scene = setup({ deer, deerAntlers: .1, deerMovement: .6 }), { renderer, device, output, rig, sim, s } = scene
   sim.time = 3
@@ -269,7 +398,7 @@ test('in a paused scene the shadow follows the antlers and the pose', async () =
   }
   for (let i = 0; i < 40; i++) { cast(s); await renderer.looks.pending; await new Promise(setImmediate) }
   assert.deepEqual(cast(s), [], 'nothing changes, and the shadow is drawn again')
-  const [{ animal, seed }] = renderer.deer.deer, pair = r.makeSkin({ part: 'antlers', animal, level: 2, age: 1, seed }).indices.length
+  const [{ animal, seed }] = renderer.deer.deer, pair = r.makeSkin({ part: 'antlers', animal, level: 2, rack: r.wholeRack, seed }).indices.length
   // Another thread builds the new pair, and it comes some frames later.
   const old = Object.fromEntries(['Worker', 'document'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)])), orders = []
   let worker
@@ -297,8 +426,8 @@ test('in a paused scene the shadow follows the antlers and the pose', async () =
 
 test('every point of every skin faces somewhere', () => {
   const short = (view, at) => Math.hypot(...[0, 2, 4].map((i) => view.getInt16(at + i, true) / 32767)) < .5
-  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const part of ['body', 'head', ...role === 'male' ? ['antlers'] : []]) for (const level of [2, 3]) {
-    const { vertices } = r.makeSkin({ part, animal: { kind, role }, level, age: .9, seed: .4 }), view = new DataView(vertices), stride = part === 'head' ? r.skinLayout.arrayStride : r.deerStride
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const part of ['body', 'head', ...role === 'male' ? ['antlers'] : []]) for (const level of part === 'antlers' ? [0, 1, 2, 3] : [2, 3]) {
+    const { vertices } = r.makeSkin({ part, animal: { kind, role }, level, rack: { ...r.wholeRack, age: .9 }, seed: .4 }), view = new DataView(vertices), stride = part === 'head' ? r.skinLayout.arrayStride : r.deerStride
     for (let at = 0; at < vertices.byteLength; at += stride) if (short(view, at + 12)) assert.fail(`${kind}, ${role}: a point of the ${part} at level ${level} has no direction, ${[0, 4, 8].map((i) => view.getFloat32(at + i, true).toFixed(4))}`)
   }
 })
