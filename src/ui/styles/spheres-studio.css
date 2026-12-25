@@ -280,10 +280,21 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--sleeve-top, 0px) - 62p
 [data-phone] section .count { height: 40px; grid-template-columns: minmax(0, 1fr) 72px 48px; }
 [data-phone] section .count::part(track) { grid-row: 1; grid-column: 2; }
 [data-phone] .sw { height: 30px; }
+[data-phone] section .count::part(label) { white-space: normal; line-height: 16px; }
+@container (max-width: 365px) {
+  [data-phone] section .count { column-gap: 6px; grid-template-columns: minmax(0, 1fr) 72px 40px; }
+  [data-phone] section flow-slider::part(label) { font-size: 13px; }
+}
 [data-phone] > .presets { left: calc(var(--spine) + 12px); right: 12px; bottom: 42px; width: auto; }
 [data-phone] preset-picker::part(select) { height: 38px; font-size: 14px; }
 [data-phone] .strip { left: calc(var(--spine) + 12px); right: 8px; bottom: 5px; height: 32px; }
 [data-phone] .strip parameter-routes::part(socket) { width: 27px; height: 30px; margin-left: 0; }
+
+@container (max-width: 365px) {
+  [data-phone] .strip { gap: 3px; }
+  [data-phone] .strip strong { font-size: 12px; }
+  [data-phone] .strip parameter-routes::part(socket) { width: 24px; }
+}
 
 @media (forced-colors: active) {
   button[aria-pressed=true] { outline: 3px solid Highlight; outline-offset: -4px; }

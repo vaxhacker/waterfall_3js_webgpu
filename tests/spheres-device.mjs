@@ -328,6 +328,23 @@ export async function checkSpheres(page) {
         assert.deepEqual(problems, [], mode + ' ' + width)
       }
     }
+    await page.setViewportSize({ width: 320, height: 700 })
+    await view.evaluate(el => { el.style.width = '304px' })
+    await choose('Dials')
+    const overlap = await studio.evaluate(async el => {
+      const lost = []
+      for (let i = 0; i < 11; i++) {
+        el.page = i
+        await el.updateComplete
+        for (const row of el.shadowRoot.querySelectorAll('section flow-slider')) {
+          const label = row.shadowRoot.querySelector('label span')
+          const control = row.querySelector('.sw') ?? row.shadowRoot.querySelector('precise-value')
+          if (label.getBoundingClientRect().right > control.getBoundingClientRect().left + 1) lost.push(row.param)
+        }
+      }
+      return lost
+    })
+    assert.deepEqual(overlap, [], 'narrow dial labels clear the count buttons and values')
     await page.setViewportSize({ width: 390, height: 844 })
     await view.evaluate(el => { el.style.width = '374px' })
     await choose('Dials')

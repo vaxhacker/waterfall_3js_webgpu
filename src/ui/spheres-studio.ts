@@ -190,7 +190,7 @@ export class SpheresStudio extends SettingsPanel {
   private readonly place = (spots: readonly Spot[]) => {
     const [orb] = spots, { spine, side, phone, width } = this.layout
     if (!orb || this.mode !== 'Dials') return
-    const room = { left: spine, right: width, bottom: side, inset: phone ? 16 : 18, gap: phone ? 14 : 15 }, taken: Parameters<StopSeats['seat']>[3] = []
+    const room = { left: spine, right: width, bottom: side, inset: phone ? 22 : 18, gap: phone ? 14 : 15 }, taken: Parameters<StopSeats['seat']>[3] = []
     if (!phone) taken.push({ x: spine, y: side - 34, width: 130, height: 34 })
     for (const name of ['stretch', 'tether'] as const) {
       const stop = this.renderRoot.querySelector<OrbStop>(`orb-stop.${name}`)
