@@ -757,6 +757,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     roots,
     branches,
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
+    /** Where the vertices of buildings start and end. A cut bank has written over the first ones. */
+    buildings: [[rigidStart / 8, cutBank ? rigidStart / 8 : rigidEnd / 8], [machineryStart / 8, solidCount]] as const,
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
   // the same widened banks, architecture and solver bed when it is off.

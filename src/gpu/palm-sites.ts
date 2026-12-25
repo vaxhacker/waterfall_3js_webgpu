@@ -1,3 +1,4 @@
+import { freeOfBuildings } from '../sim/built-space'
 import { palmKinds, palmsUnmoved, type PalmKind } from '../sim/palms'
 import { authoredSettings, defaults, draftFrame, type Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
@@ -173,12 +174,45 @@ function trunkOf(i: number, toward: Spot, palmKind: PalmKind, palmLean: number):
 /** Whether a trunk meets no rock on its way, with this much room around it. */
 const open = (terrain: Terrain, { x, y, z }: Ground, trunk: Trunk, room: number) => trunk.every((at) =>
   around.every(([dx, dz]) => terrain.at(x + at.x + room * at.near * dx, z + at.z + room * at.near * dz) < y + at.up))
+/** Whether palm number `i` stands clear of every building, trunk and crown, with this much room
+ * around it. Judged at its usual size, or it would step aside while a slider moves. */
+const clearOfBuildings = (terrain: Terrain, i: number, { x, y, z }: Ground, toward: Spot, lean: number, room: number) => {
+  const up = tallness(i)
+  const free = (t: number, radius: number) =>
+    freeOfBuildings(terrain, x + lean * t * up * toward[0], y + t * up, z + lean * t * up * toward[1], radius + room)
+  return !terrain.built || [.12, .25, .4, .55, .7, .85].every((t) => free(t, .15)) && free(.93, 1.7)
+}
 
 /** Where the palms stood before they could be placed. */
 const plainPlaces = (roots: Float32Array) => Array.from({ length: 16 }, (_, i): Stand => {
   const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
   return { x, y, z, toward: [-side, 0] }
 })
+/** A palm that grew into a temple stands to its side instead. The farther back, the farther
+ * out, so that no column is before or behind it as one looks over the pool. */
+const besideRuins = ({ x, z }: Ground): Wish => {
+  const side = Math.sign(x - middle)
+  return { x: side * (7.4 + .6 * Math.max(0, 2.8 - z)) - .7, z, toward: [-side, 0], high: 3.6 }
+}
+/** Rooted places with those of palms clear of every building. The heights of a land know
+ * nothing of what is built on it, so a palm whose place is in a column or under an arch gets the
+ * nearest free one farther from the falls. This goes by the land alone, like the places themselves. */
+export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<ArrayBuffer>) {
+  if (!terrain.built || lakeLand(s)) return rooted
+  const roots = rooted.slice()
+  const places = plainPlaces(roots).map((at) => ({ ...at, y: at.y + root }))
+  const kept = places.map((at, i) => at.y < -50 || clearOfBuildings(terrain, i, at, at.toward, .2, 0))
+  const taken: Ground[] = places.filter((_, i) => kept[i])
+  for (const [i, at] of places.entries()) {
+    if (kept[i]) continue
+    const wish = s.region === 'Ancient ruins' ? besideRuins(at) : at
+    const site = settle(s, terrain, wish, taken, (place) => at.toward[0] * (place.x - at.x) <= 0 && clearOfBuildings(terrain, i, place, at.toward, .2, .3) &&
+      taken.every(({ x, z }) => Math.hypot(place.x - x, place.z - z) > 2))
+    roots.set(site ? [site.x, site.y - root, site.z] : [at.x, -100, at.z], 4 * i)
+  }
+  return roots
+}
+
 /** The ground of every palm, with a gap for one that finds none. What the palms
  * look like never moves them. `roots` are the places palms always had on the banks. */
 export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
@@ -195,7 +229,8 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
     const crown = ({ x, z }: Ground, lean: number): Spot => [x + lean * up * want.toward[0], z + lean * up * want.toward[1]]
     const firm = (site: Ground, { low }: Wish) => !wood(site.x, site.z, .35) && !falls.near(site.x, site.z) && !view.blocked(site.x, site.z) &&
       // Up on the cliff a crown is above the water.
-      (!!low || !falls.under(...crown(site, .3), .2)) && open(terrain, site, plain, .35)
+      (!!low || !falls.under(...crown(site, .3), .2)) && open(terrain, site, plain, .35) &&
+      [.1, .3].every((lean) => clearOfBuildings(terrain, i, site, want.toward, lean, .1))
     const clear = (site: Ground, wish: Wish) => !view.blocked(...crown(site, .5), true) && firm(site, wish) &&
       trunks.every((trunk) => open(terrain, site, trunk, .35))
     const own = (site: Ground, wish: Wish) => (site.x - middle) * (want.x - middle) > 0 && clear(site, wish)
