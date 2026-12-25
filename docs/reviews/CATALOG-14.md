@@ -648,6 +648,24 @@
 - [x] 567 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) — Sea arch · Candle lights on ice. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 - [x] 568 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) — Basalt needles · Five blue spruces under the aurora. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 
+### Two Thousand Rings
+
+- [x] 569 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) — Coast redwoods · A doe in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 570 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) — Coast redwoods · Evening sun in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 571 · [Small Lights, Old Trees](https://thewaterfall.co/#p=10js37r) — Coast redwoods · Fireflies by moonlight. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 572 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) — Giant sequoias · Falling snow. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+
+### Walk Softly
+
+- [x] 573 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) — Cedar ravine · A doe and her fawn at dawn. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 574 · [The Moss Moved In](https://thewaterfall.co/#p=1mqsx3g) — Ancient ruins · Sun through the old gate. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 575 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) — Sea arch · Hanging moss after rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 576 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 577 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 578 · [The Canyon Keeps One Green Room](https://thewaterfall.co/#p=1gz9kj8) — Redwall canyon · Fan palms in old fronds. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 579 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Cushion moss · Soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 580 · [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+
 <a id="group-10"></a>
 
 ## 10 · Ambient and experimental records
