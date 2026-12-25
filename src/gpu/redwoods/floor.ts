@@ -1,13 +1,8 @@
-import shader from './floor.wgsl'
-import bake from './floor-bake.wgsl'
 import type { Settings } from '../../sim/settings'
 import { lakeLand } from '../lake-cliff'
-import type { Draw, Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
+import type { Draw, Grove, RedwoodPart, Sight } from './parts'
 import { dice, floorBelow, trunkAt, type Land, type Redwood } from './sites'
-
-export const floorLeaves: RedwoodImage = {
-  label: 'Redwood floor', shader: bake, size: [[256, 512], [512, 1024]], layers: 5, draw: 'bakeFloor', halve: 'bakePlain',
-}
+import { drawings } from './passes'
 
 /** The fallen giant: an axis from the end on the bank to the far end. */
 export interface Giant {
@@ -361,19 +356,7 @@ function drawGiant(giant: Giant, { view, eye, pixels, level, sees }: Sight, draw
 }
 
 export const floor: RedwoodPart = {
-  shader,
-  passes: {
-    log: { vertex: 'redLogVS', fragment: 'redLogFS', sun: 'redLogSun', rows: 5 },
-    break: { vertex: 'redLogVS', fragment: 'redBreakFS', sun: 'redLogSun', rows: 5 },
-    shard: { vertex: 'redShardVS', fragment: 'redShardFS', rows: 5 },
-    duff: { vertex: 'redDuffVS', fragment: 'redDuffFS', rows: 14, cut: true },
-    bit: { vertex: 'redBitVS', fragment: 'redBitFS', rows: 14, cut: true },
-    sorrel: { vertex: 'redSorrelVS', fragment: 'redSorrelFS', rows: 14, cut: true },
-    fern: { vertex: 'redFernVS', fragment: 'redFernFS', sun: 'redFernSun', sunCut: 'redFernCut', rows: 3, cut: true },
-    young: { vertex: 'redYoungVS', fragment: 'redYoungFS', sun: 'redYoungSun', sunCut: 'redYoungGap', rows: 2, cut: true },
-    cut: { vertex: 'redCutVS', fragment: 'redCutFS', sun: 'redCutSun', rows: 1 },
-    soil: { vertex: 'redSoilVS', fragment: 'redSoilFS', rows: 1, alone: true },
-  },
+  ...drawings.floor,
   create() {
     let wood: Grove['wood'] = [], soil = 0
     let giant: Grove['giant']

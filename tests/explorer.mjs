@@ -1774,11 +1774,15 @@ async function details(browser, code, errors) {
   await framed(folded)
   // One setting can have two controls here. The box is on the one in use.
   await page.evaluate(() => place(explorer(), 'Fluid', ['Fluid']))
-  await x.evaluate(async (el) => {
-    const area = el.shadowRoot.querySelector('.settings')
-    for (let i = 0; i < 40; i++) { area.scrollTo(0, area.scrollHeight); await new Promise(requestAnimationFrame); await settle(folders(el)) }
-  })
   const copies = x.locator('.settings flow-slider').and(page.locator(':visible')).filter({ has: page.locator('label', { hasText: /^Splash droplet size$/ }) })
+  // The folder is built as it scrolls.
+  for (let i = 0; i < 200 && await copies.count() < 2; i++)
+    await x.evaluate(async (el) => {
+      const area = el.shadowRoot.querySelector('.settings')
+      area.scrollTo(0, area.scrollHeight)
+      await new Promise(requestAnimationFrame)
+      await settle(folders(el))
+    })
   assert.equal(await copies.count(), 2)
   for (const at of [1, 0, 1]) {
     await copies.nth(at).locator('label').click()

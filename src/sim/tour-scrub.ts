@@ -29,7 +29,7 @@ function position(world: World, s: Settings, elapsed: number) {
   sim.signalTime = elapsed
   sim.time = elapsed * s.timeScale
   sim.riverTravel = sim.time * riverVelocity(s)
-  sim.mossGrowth.clear()
+  sim.mossGrowth.clear(s)
 }
 
 /** Used both by the isolated drag and by the real player on release.

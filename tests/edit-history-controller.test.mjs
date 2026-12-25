@@ -332,6 +332,20 @@ test('going back and forth past a sound preset earns nothing, and work by hand s
       shell.edits.go(given)
       assert.deepEqual(shell.got, [], `${name}, from the history`)
     }
+    // A drag while a slow change runs is a step of its own, before that goes on.
+    const busy = new Studio()
+    busy.edits.look()
+    busy.open(at)
+    busy.watch.measure()
+    busy.tune(programs[0].patch)
+    busy.edits.goOn(true, ['mist'])
+    busy.tune({ mist: 61 })
+    busy.edits.goOn(false, ['mist'])
+    busy.edits.gesture.serial++
+    const last = busy.tune({ mist: 62, flow: 6 })
+    busy.edits.undo()
+    assert.deepEqual([busy.scene.settings.flow, busy.scene.settings.mist, busy.edits.history.line.at < last], [6, 61, true])
+    assert.deepEqual(busy.got, [], 'undone to a drag in a slow change')
     const shell = new Studio()
     shell.edits.look()
     shell.open(at)
@@ -350,4 +364,25 @@ test('going back and forth past a sound preset earns nothing, and work by hand s
   } finally {
     delete globalThis.document
   }
+})
+
+test('Undo stops a tour that has yet to show its first scene, and keeps the edit before it', () => {
+  const shell = new Shell()
+  const { edits } = shell
+  // As in main.ts, what a tour leaves on screen is recorded when it ends.
+  shell.halt = () => { shell.put({ moving: undefined }); edits.look() }
+  const edit = (change) => { shell.put({ settings: applyPatch(shell.scene.settings, change) }); edits.look() }
+  const start = () => { shell.put({ moving: 'tour' }); edits.look() }
+  edits.look()
+  edit({ mist: 71 })
+  const { at } = edits.history.line
+  start()
+  assert.equal(edits.undo(), 'Stopped the tour')
+  assert.deepEqual([edits.history.line.at, shell.scene.settings.mist, shell.scene.moving], [at, 71, undefined])
+
+  // Once a scene of the tour is there, Undo goes back to the one before.
+  start()
+  shell.put({ index: 3, settings: preset(3), owner: {} })
+  edits.undo()
+  assert.deepEqual([edits.history.line.at, shell.scene.index, shell.scene.settings.mist], [at, 0, 71])
 })

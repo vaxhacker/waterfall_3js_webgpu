@@ -41,7 +41,7 @@ import { SlideTrack, type SlideOptions, type SlideFrame } from './sim/slides'
 import { SlideDrag } from './sim/slide-drag'
 import { present } from './ui/present'
 import { PreviewPacer } from './ui/preview-pacer'
-import { advanceLive, carryFeedback, liveSettings, renderSettings } from './sim/modulation'
+import { advanceLive, carryFeedback, liveSettings, ownPace, renderSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
 import type { PhotoProof } from './sim/photo-proof'
@@ -61,7 +61,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { copySettings, keepBlend, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
+import { copySettings, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
 
 const log = logger('Sound')
 
@@ -154,11 +154,11 @@ export class Lab {
   }
   /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
   get land() { return this.ready ? this.renderer?.land : undefined }
-  readonly audio: FallsAudio = new FallsAudio((base, other) => {
+  readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain)
+    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
     return {
       settings,
       time: sim.time,
@@ -488,11 +488,12 @@ export class Lab {
       if (!this.disposed && !this.photoOpen) this.renderer?.paintPool(screen, true)
     }
     this.poolMonitor = screen
-    const { sim } = this
+    // A blend or an A/B mix puts another simulation on screen. Ask each time.
+    const { stage } = this
     screen.scene = {
-      get time() { return sim.time },
-      get rings() { return sim.rings },
-      wet: (x, z) => (sim.terrain?.at(x, z) ?? -1) < 0,
+      get time() { return stage.sim.time },
+      get rings() { return stage.sim.rings },
+      wet: (x, z) => (stage.sim.terrain?.at(x, z) ?? -1) < 0,
       repaint,
     }
     repaint()
@@ -1237,7 +1238,7 @@ export class Lab {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
   private soundFailed = false
-  private heard: { settings: Settings; play: (paused: boolean, settings: Settings) => void } | undefined
+  private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause
    * and the volume still have to reach it. */
@@ -1247,8 +1248,8 @@ export class Lab {
     this.tended = { paused, level }
     if (paused) this.audio.holdFrame()
     if (!heard) return
-    if (level !== before.level) heard.settings = { ...heard.settings, audioLevel: level }
-    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings)
+    if (level !== before.level) heard.settings = { ...materializeFrame(heard.settings), audioLevel: level }
+    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings, true)
   }
   private advance(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
@@ -1490,7 +1491,7 @@ export class Lab {
       this.heard = undefined
       if (this.audio.enabled) {
         const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
-        const play = (paused: boolean, settings: Settings) => {
+        const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
           // A fault in the sound does not stop the picture, nor the next try.
           try {
             audio.update(
@@ -1503,6 +1504,7 @@ export class Lab {
               crossfader,
               forge.sound(settings, time),
               diveAudio(settings, dive),
+              waiting,
             )
             this.soundFailed = false
           } catch (error) {

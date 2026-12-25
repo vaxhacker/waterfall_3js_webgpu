@@ -22,12 +22,15 @@ const looks: readonly FaceChoice<string>[] = Object.keys(shroomLooks).map((id) =
 export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, dark: { state: true },
+    live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
+    dark: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Stands for the scene on screen. Another one is another object. */
   declare scene?: object | undefined
+  /** That scene as it was loaded. */
+  declare origin?: Settings | undefined
   declare private dark: boolean
   private readonly last = new LastLook()
 
@@ -51,7 +54,7 @@ export class ShroomzStudio extends InstrumentPanel {
   }
   private apply(name: string) {
     const look = shroomLooks[name] ?? {}
-    this.last.apply(name, look, this.settings)
+    this.last.apply(name, look, this.settings, this.origin)
     this.tune({ ...look })
   }
   /** The button goes away, so the number of mushrooms takes over its focus. */

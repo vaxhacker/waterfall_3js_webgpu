@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     contents: [
       ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'bass-headroom', 'settings', 'config', 'mixer', 'modulation', 'collections']
         .map(name => `export * from './src/sim/${name}'`),
-      "export { traceHeight } from './src/ui/pan-ford-trace'",
+      "export { phraseCurves, traceHeight } from './src/ui/pan-ford-trace'",
     ].join('\n'),
     resolveDir: process.cwd(),
   },
@@ -189,6 +189,15 @@ test('synced returns follow the tempo and stay inside the delay line', () => {
   assert.equal(m.returnSeconds(s, 90), 1)
   assert.equal(m.returnSeconds({ ...s, audioPanFordBeats: 16 }, 40), m.longestReturn)
   assert.equal(m.returnSeconds({ ...s, audioPanFordSync: 0, audioPanFordTime: 0.33 }, 90), 0.33)
+})
+
+test('the drawn Spring repeats are as far apart as the ones that sound', () => {
+  const seconds = 60, s = { ...base, audioPanFordBars: 24, audioPanFordTail: 1, audioPanFordTailDecay: 30, audioTempo: 96 }
+  const drawn = patch => [...m.phraseCurves({ ...s, ...patch }, seconds).tail]
+  // Sixteen beats would be ten seconds.
+  assert.equal(m.returnSeconds({ ...s, audioPanFordSync: 1, audioPanFordBeats: 16 }, 96), 8)
+  assert.deepEqual(drawn({ audioPanFordSync: 1, audioPanFordBeats: 16 }), drawn({ audioPanFordSync: 0, audioPanFordTime: 8 }))
+  assert.notDeepEqual(drawn({ audioPanFordSync: 1, audioPanFordBeats: 8 }), drawn({ audioPanFordSync: 0, audioPanFordTime: 8 }))
 })
 
 test('the display shows a height in decibels', () => {
