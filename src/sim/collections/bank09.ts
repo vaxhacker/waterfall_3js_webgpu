@@ -19,7 +19,8 @@ export const bank09 = {
   },
   'Moth Light': {
     emberSize: 7, sparkTrail: 26, fireCurl: 1.32, smoke: 16, fogOpacity: 0.18,
-    mistOpacity: 0.29, skyPower: 0.49, fallPleat: 0.08, fallFray: 22,
+    frameRadius: 8.2, frameYaw: 10, frameX: -1.6,
+    mistOpacity: 0.29, sunHalo: 0, skyPower: 0.86, skyContrast: 1.5, fallPleat: 0.08, fallFray: 22,
     audioField: 23, audioMixFallsPan: 17, audioFireRate: 0.65, audioEmbers: 73, audioTimber: 47,
     audioEarly: 32, audioPredelay: 37, audioSwell: 38, audioCycle: 5.7,
   },

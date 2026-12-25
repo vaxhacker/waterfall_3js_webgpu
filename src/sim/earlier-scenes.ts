@@ -40,4 +40,5 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'Tithe of Gold': { frameYaw: 30, frameX: -0.93, sun: -42 },
   'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
   'Black Mass': { frameYaw: 7.4, framePitch: -5.2 },
+  'Moth Light': { frameRadius: 7.3, frameYaw: 23, frameX: -1.87, skyContrast: 1, sunHalo: 1, skyPower: 0.49 },
 }
