@@ -56,7 +56,7 @@ export async function checkLispPrompt(page) {
     await page.keyboard.press('ArrowLeft')
     assert.equal((await look()).pair, '', 'the arrow keys')
     await page.keyboard.press('ArrowRight')
-    assert.equal((await look()).pair, '()')
+    assert.equal((await look()).pair, ')', 'back at (b), with the caret on its (')
     await caret(3, 6)
     assert.equal((await look()).pair, '', 'nothing while text is selected')
     await caret(6)
