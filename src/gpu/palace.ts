@@ -7,7 +7,7 @@ const tau = PI * 2
 
 // The gate saddles the source at (-.72, 6.38, -3.26). Only the piers
 // have contact caps. The open passage under each vault stays navigable.
-export function wizardPalace(s: Settings, tri: Triangle, miniature: boolean) {
+export function stoneObservatory(s: Settings, tri: Triangle, miniature: boolean) {
   const lift = s.palaceHeight
   if (!lift) return
   const { block, face } = masonry(tri)

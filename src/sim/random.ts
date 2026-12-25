@@ -954,9 +954,17 @@ const fixed = new Set<keyof Settings>([
   'iceGrowth',
   'iceHours',
 ])
-function vary(s: Settings, offset: () => number) {
+// Both shuffle modes used one draw per dial. Keep later settings on the
+// same draws for existing seeds after removing seven observatory dials.
+function* shuffleDials(offset: () => number) {
   for (const key of dials) {
     if (fixed.has(key) || unshuffled.has(key)) continue
+    yield key
+    if (key === 'palaceIvory') for (let i = 0; i < 7; i++) offset()
+  }
+}
+function vary(s: Settings, offset: () => number) {
+  for (const key of shuffleDials(offset)) {
     const [, lo, hi] = controls[key]
     const v = s[key]
     const u = offset()
@@ -1008,8 +1016,7 @@ function colorize(s: Settings, hue: number, strength: number, pick: Pick) {
 // sensitive dials using the same shaped draw, so tilt and strength still work.
 function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => number) {
   const between = (a: number, b: number) => a + (b - a) * range(0.5 + offset() / 2, 0, 1)
-  for (const key of dials) {
-    if (fixed.has(key) || unshuffled.has(key)) continue
+  for (const key of shuffleDials(offset)) {
     const [, lo, hi] = controls[key]
     const logarithmic = key === 'viscosity' || key === 'density'
     s[key] = snap(key, logarithmic ? lo * (hi / lo) ** between(0, 1) : between(lo, hi))

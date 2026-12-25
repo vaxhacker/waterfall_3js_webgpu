@@ -48,11 +48,11 @@ function hidden(s, terrain, wood, falls) {
   })
 }
 
-const parts = 4, looks = [...Object.entries(treeLooks), ['Nine trees', undefined]], show = process.env.REDWOOD_VIEW
-for (let part = 0; part < parts; part++) test(`in no scene and no look a foot ends over the ground or hides the falls, part ${part + 1} of ${parts}`, () => {
+const looks = [...Object.entries(treeLooks), ['Nine trees', undefined]], show = process.env.REDWOOD_VIEW
+test('redwood roots stay in the ground and the falls stay visible across the gallery', t => {
   const scratch = new Float32Array(19 * 1024 * 1024)
   let pairs = 0, over = 0
-  for (let i = part; i < presets.length; i += parts) {
+  for (let i = 0; i < presets.length; i++) {
     const scene = { ...preset(i), foliage: false, space: 'Gorge' }, { terrain } = prepare(scene, false, scratch), land = landHeight(scene, terrain), path = openFalls(scene)
     const falls = Array.from({ length: 11 }, (_, k) => .045 + .6435 * k).flatMap((y) => path(y).map(({ x, z }) => [x, y, z]))
     for (const [look, patch] of looks) {
@@ -76,8 +76,12 @@ for (let part = 0; part < parts; part++) test(`in no scene and no look a foot en
       if (most > .15) over++
     }
   }
-  // Some scenes look from the side, and there a trunk can stand before the water.
-  assert.ok(over <= .035 * pairs, `${over} of ${pairs} pictures hide more than a seventh`)
+  // A side view can put a trunk before the water. Measure the share once
+  // across all views so reordering the gallery cannot change the result.
+  assert.equal(pairs, presets.length * looks.length)
+  const report = `${over} of ${pairs} views have more than 15% of the falls behind trunks`
+  t.diagnostic(report)
+  assert.ok(over <= .035 * pairs, report)
 })
 
 test('a lake cliff carries the redwoods on its top, and only giants with sand under them stand at its foot', () => {

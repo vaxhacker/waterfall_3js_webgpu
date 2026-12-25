@@ -1824,19 +1824,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { second: 'keys', sunlight2: 'choir', sunrim: 'trails', separation: 'snare', airfall: 'surge', hazeair: 'weave', longlight: 'focus' },
   ),
 
-  // A Wizard’s Palace
-  'A Wizard’s Palace': cast(
-    ['lancets', 'hat', 'brooch', 'chute', 'key', 'mist', 'longlight', 'glow'],
-    'nocturne', { lancets: 'choir', hat: 'bells', brooch: 'focus', chute: 'surge', mist: 'weave', longlight: 'distance' },
-  ),
-  'The Missing Astronomer': cast(
-    ['hat', 'brooch', 'lancets', 'rim', 'mist', 'longlight', 'fog', 'glow'],
-    'duet', { hat: 'bells', brooch: 'drone', lancets: 'hall', mist: 'bubbles', longlight: 'ebb' },
-  ),
-  'Winter Orrery': cast(
-    ['ice', 'snow', 'lancets', 'moon', 'lacefall', 'key', 'shade', 'glow'],
-    'breath', { ice: 'choir', snow: 'scatter', lancets: 'bells', moon: 'focus', lacefall: 'surge', shade: 'hall' },
-  ),
   'The Ibis Gate': cast(
     ['head', 'channels', 'spray', 'pool', 'wind', 'burnish', 'inlay', 'sun'],
     'breath', { head: 'surge', wind: 'answers', burnish: 'choir', inlay: 'bells' },
@@ -1850,6 +1837,18 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
   // Scenes that were taken out, for the edited copies people made.
+  'A Wizard’s Palace': cast(
+    ['lancets', 'stars', 'rim', 'chute', 'key', 'mist', 'longlight', 'glow'],
+    'nocturne', { lancets: 'choir', stars: 'bells', rim: 'focus', chute: 'surge', mist: 'weave', longlight: 'distance' },
+  ),
+  'The Missing Astronomer': cast(
+    ['chute', 'key', 'lancets', 'rim', 'mist', 'longlight', 'fog', 'glow'],
+    'duet', { chute: 'bells', key: 'drone', lancets: 'hall', mist: 'bubbles', longlight: 'ebb' },
+  ),
+  'Winter Orrery': cast(
+    ['ice', 'snow', 'lancets', 'moon', 'lacefall', 'key', 'shade', 'glow'],
+    'breath', { ice: 'choir', snow: 'scatter', lancets: 'bells', moon: 'focus', lacefall: 'surge', shade: 'hall' },
+  ),
   'Two Bodies, One Shadow': cast(
     ['join', 'orbsize', 'lift', 'stretchorb', 'breathorb', 'prismorb', 'glassorb', 'gloworb'],
     'duet', { lift: 'rings', stretchorb: 'sweep', breathorb: 'scatter', prismorb: 'bells' },

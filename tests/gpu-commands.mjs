@@ -56,7 +56,6 @@ const { outputFiles } = await build({
       'sim/sequencer',
       'sim/sidechain',
       'gpu/props',
-      'gpu/wizard-hat',
       'gpu/palace',
       'sim/palace',
       'ui/palace',
