@@ -131,19 +131,22 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
   sheet(draw, cove.map(([y, r]) => ring(r, y, around)), cove.map(() => wallStone(1)))
 
   // A pier of large rough stones, laid from the lowest ground up to the plinth.
-  // Twelve courses are enough. The stones are higher where it goes far down.
+  // Twelve courses are enough. Where it goes far down, those from the second
+  // one under the water on are higher, or all of them if it stands on dry land.
   const deep = foot - (site.sole - lift) / size
   const courses = Math.min(12, 2 + Math.ceil((deep + 0.3) / 0.46))
-  const course = Math.max(0.46, (plinth + deep + 0.2) / courses)
+  const wet = Math.ceil((base + lift / size) / 0.46) + 1, even = wet > courses - 3 ? 0 : wet
+  const high = Math.max(0.46, (plinth + deep + 0.2 - 0.46 * even) / (courses - even))
+  const level = (j: number) => base - 0.46 * Math.min(j, even) - high * Math.max(0, j - even)
   // In the pool the core goes down to the bed. On land it ends inside the pier.
-  const bed = foot ? base - course * courses : (-s.depth - 0.28 - lift) / size
+  const bed = foot ? level(courses) : (-s.depth - 0.28 - lift) / size
   lathe(solid, [[bed, wide + (foot ? 0.05 : 0.3)], [foot + core, wide + 0.1], [foot + core + 0.001, 0]], footing, 16)
   for (let j = 0; j < courses; j++) {
-    const top = base - course * j, many = 12
+    const top = level(j), many = 12
     for (let i = 0; i < many; i++) {
       const id = 31 * j + i, r = wide + 0.24 + 0.05 * j + 0.1 * odd(id)
       const a = (tau * (i + 0.5 * (j % 2) + 0.16 * odd(id + 400))) / many, b = (tau * (i + 1 + 0.5 * (j % 2) + 0.16 * odd((i + 1) % many + 31 * j + 400))) / many
-      block(draw, a + 0.012, b - 0.012, top - course + 0.01, top + (j ? 0 : 0.03 * odd(id + 50)), r, rough(odd(id + 90)))
+      block(draw, a + 0.012, b - 0.012, level(j + 1) + 0.01, top + (j ? 0 : 0.03 * odd(id + 50)), r, rough(odd(id + 90)))
     }
   }
 
