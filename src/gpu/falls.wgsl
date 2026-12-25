@@ -1368,17 +1368,20 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
   let volume=select(1.,g.droplet.x,b.info.x==0.);
   let strain=select(0.,g.droplet.y*g.droplet.z*(0.27+seed)*length(b.v.xyz)/(9.+g.fluid.z*0.064),b.info.x==0.);
   var axes=vec2f(1.);
+  var lead=vec3f(0.);
   if(b.info.x==0.){
     // A drop that has just left the stream is still long. Then it swings between
     // long and flat, and its speed draws it out while the picture is taken.
     let size=max(1e-5,b.p.w*volume);
     let thick=smoothstep(1.3,3.6,g.fluid.y);
-    let drawn=min(2.6,.5*length(b.v.xyz)*b.info.z/size)+mix(1.3,3.6,thick)*exp(-b.v.w*mix(5.,.8,thick));
+    let drawn=min(2.6,.5*length(b.v.xyz)*b.info.z/size)+mix(1.3,2.4,thick)*exp(-b.v.w*mix(5.,1.1,thick));
     let swing=.17*(1.-thick)*exp(-.7*b.v.w)*cos(b.v.w*min(38.,3.07*sqrt(abs(g.physics.x)/size))+6.28*seed);
     axes=dropAxes(strain,seed)*vec2f(pow(1.+drawn,-.35)*(1.-.5*swing),(1.+drawn)*(1.+swing));
+    // Its tail starts at the mouth of the stream, not behind it.
+    lead=b.v.xyz/max(1e-4,length(b.v.xyz))*size*max(0.,axes.y-axes.x)*exp(-6.*b.v.w);
   }
   if(b.info.x==1.){axes=vec2f(1.18,0.48+abs(sin(b.info.y))*0.22);}
-  var drop=billboard(id,warp(b.p.xyz),b.p.w*volume*axes,b.info.x,axes.x/axes.y,select(b.info.y*0.06,-atan2(b.v.x,b.v.y+0.001),b.info.x==0.));
+  var drop=billboard(id,warp(b.p.xyz+lead),b.p.w*volume*axes,b.info.x,axes.x/axes.y,select(b.info.y*0.06,-atan2(b.v.x,b.v.y+0.001),b.info.x==0.));
   drop.speed=length(b.v.xyz);
   return drop;
 }
