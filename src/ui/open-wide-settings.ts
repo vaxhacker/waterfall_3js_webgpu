@@ -7,14 +7,16 @@ import type { Parameter, Settings } from '../sim/settings'
 import type { Field } from './fields'
 
 export const faceGroups = {
-  Head: { maskScale: 'Size', maskCrane: 'Brow height', maskCheeks: 'Cheek volume', maskOdd: 'Asymmetry', maskRegalia: 'Bronze headdress' },
+  Head: { maskScale: 'Size', maskCrane: 'Brow height', maskCheeks: 'Cheek volume', maskOdd: 'Asymmetry' },
   'Jaw and teeth': {
     maskJaw: 'Jaw length', maskWidth: 'Jaw width', maskFangs: 'Teeth', maskBite: 'Overbite', maskTusks: 'Lower fangs', maskDrips: 'Fang drips',
   },
   Ribs: { maskRibs: 'Rib pairs', maskRibSpan: 'Rib span' },
-  Eyes: { maskEyes: 'Eye size', maskPop: 'Stare', maskLook: 'Divergence', maskIris: 'Iris pigment', maskGlow: 'Socket radiance' },
-  Shade: { maskHue: 'Face hue', maskTint: 'Face saturation' },
-  Age: { maskWrinkle: 'Etched wrinkles', maskSutures: 'Bone seams', maskPhosphor: 'Luminous seams', maskPatina: 'Sculpture age' },
+  Eyes: { maskEyes: 'Eye size', maskPop: 'Stare', maskLook: 'Divergence' },
+  Shade: { maskHue: 'Face hue', maskTint: 'Face saturation', maskRegalia: 'Bronze headdress' },
+  Age: { maskWrinkle: 'Etched wrinkles', maskSutures: 'Bone seams', maskPatina: 'Sculpture age' },
+  // The color of the irises is also that of both glows.
+  Glow: { maskIris: 'Iris pigment', maskGlow: 'Socket radiance', maskPhosphor: 'Luminous seams' },
   Place: { maskX: 'Side to side', maskY: 'Mouth height', maskZ: 'Forward' },
 } as const satisfies Record<string, Partial<Record<Parameter, string>>>
 export type FaceGroup = keyof typeof faceGroups

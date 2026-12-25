@@ -18,7 +18,8 @@ face-glass { background: none; pointer-events: none; }
 .dish { fill: url(#dish); stroke: #3f7d69; }
 .ring { fill: #eef4f1; stroke: #6d7e78; }
 .hand { cursor: ew-resize; touch-action: pan-y; outline: 0; }
-.hand:focus-visible { background: linear-gradient(#0000 calc(100% - 3px), #c2402e 0); }
+/* The keyboard is on the chair: it stands in more light. */
+.hand:focus-visible { background: radial-gradient(closest-side, #ffffff59, #fff0); }
 
 .grip { position: absolute; width: 34px; height: 34px; translate: -50% -50%; cursor: grab; touch-action: none; }
 .grip:active { cursor: grabbing; }

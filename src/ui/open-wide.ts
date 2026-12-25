@@ -78,10 +78,8 @@ export class OpenWideStudio extends InstrumentPanel {
         <section aria-label="Eyes"><h3>Eyes</h3><gaze-lamps .settings=${s} ?resting=${resting}></gaze-lamps>${this.levels('Eyes')}</section>
       </div>
       <div class="tray">
-        <section class="shades" aria-label="Shade"><shade-guide .hue=${s.maskHue} .saturation=${s.maskTint} ?resting=${resting} @shade=${this.shade}></shade-guide>
-          <div>${this.levels('Shade')}</div></section>
-        <section class="age" aria-label="Age">${this.levels('Age')}</section>
-        <section class="place" aria-label="Place">${this.levels('Place')}</section>
+        <shade-guide .hue=${s.maskHue} .saturation=${s.maskTint} ?resting=${resting} @shade=${this.shade}></shade-guide>
+        ${(['Shade', 'Age', 'Glow', 'Place'] as const).map((name) => html`<section aria-label=${name}><h3>${name}</h3>${this.levels(name)}</section>`)}
         <maker-mark></maker-mark>
       </div>
     </article>`

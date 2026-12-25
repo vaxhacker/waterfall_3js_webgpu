@@ -1,12 +1,17 @@
 import { svg } from 'lit'
 
-/** The name as one squeeze of striped toothpaste for each stroke. */
-const letters = [
-  'M20 9A12 14.500 0 1 0 20.010 9Z', 'M44 38V9H52.500A8.700 8.700 0 0 1 52.500 26.400H44', 'M86 9H71V38H86M71 23.500H83.500', 'M99 38V9L117 38V9',
-  'M146 9 153 38 161 16 169 38 176 9', 'M190 9V38', 'M204 9V38H209A14.500 14.500 0 0 0 209 9Z', 'M252 9H237V38H252M237 23.500H249.500',
-].map((d) => svg`<path d=${d}/>`)
-const tufts = Array.from({ length: 13 }, (_, i) => `M${10 + i * 19.500} 43V55h15V43Z`).join('')
-export const openWideMark = svg`<svg viewBox="0 0 262 68" aria-hidden="true">
-  <path class="tufts" d=${tufts}/><path class="stem" d="M-20 60H252"/><path class="sheen" d="M-20 57.500H250"/>
-  <g class="shade" transform="translate(1 2.500)">${letters}</g><g class="paste">${letters}</g><g class="stripe">${letters}</g>
-  <g class="gleam" transform="translate(-2.200 -2.400)">${letters}</g></svg>`
+/** One word squeezed onto a toothbrush, a stroke for each pull of the tube.
+ * The handle leaves the window at the side of its word. */
+const brush = (name: string, letters: readonly string[], from: number, handle: readonly [number, number]) => {
+  const paste = letters.map((d) => svg`<path d=${d}/>`)
+  const tufts = Array.from({ length: 12 }, (_, i) => `M${from + i * 17} 65V80h13.500V65Z`).join('')
+  return svg`<svg class=${name} viewBox="0 0 228 92" preserveAspectRatio=${name === 'open' ? 'xMinYMid' : 'xMaxYMid'} aria-hidden="true">
+    <path class="tufts" d=${tufts}/><path class="stem" d=${`M${handle[0]} 85H${handle[1]}`}/><path class="sheen" d=${`M${handle[0]} 82H${handle[1]}`}/>
+    <g class="shade" transform="translate(1.500 3)">${paste}</g><g class="paste">${paste}</g><g class="stripe">${paste}</g>
+    <g class="gleam" transform="translate(-3 -3.200)">${paste}</g></svg>`
+}
+/** The two halves of the name stand on either side of the lamp. */
+export const openWideMark = [
+  brush('open', ['M37 11A22 25 0 1 0 37.010 11Z', 'M78 61V11H92A14.500 14.500 0 0 1 92 40H78', 'M151 11H124V61H151M124 36H147', 'M171 61V11L208 61V11'], 14, [-40, 218]),
+  brush('wide', ['M20 11 34 61 49.500 24 65 61 79 11', 'M100 11V61', 'M121 11V61H130A25 25 0 0 0 130 11Z', 'M205 11H177V61H205M177 36H201'], 12, [10, 268]),
+]

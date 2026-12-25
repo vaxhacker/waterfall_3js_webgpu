@@ -9,26 +9,17 @@ article {
   --ink: #12332b;
   --soft: #3f665a;
   --porcelain: #f9faf4;
-  --aqua: #c2402e;
+  --coral: #ee6a58;
+  --aqua: #b1301f;
   --silver-ink: var(--soft);
   --desk-field-bg: #fff;
   --desk-field-ink: var(--ink);
   --desk-font: Inter, system-ui, sans-serif;
-  /* A groove, and a tooth to pull along it. */
-  --desk-track: 5px;
-  --desk-highlight: linear-gradient(90deg, #ee6a58 var(--fill), #bdd2c8 var(--fill));
-  --desk-field: inset 0 1px 1px #0b2f2559;
-  --desk-thumb: 14px;
-  --desk-thumb-height: 18px;
-  --desk-control: linear-gradient(#fff 45%, #dfe9e3);
-  --thumb-lit: #fff;
-  --thumb-shadow: 0 0 0 .75px #5b7a6e, 0 2px 3px #0b2f2566;
-  --thumb-border: 0;
   --side: 270px;
   position: relative;
   display: grid;
   grid-template:
-    "mark patient looks" auto
+    "open patient wide" auto
     "mouth patient sight" minmax(0, 1fr)
     "tray tray tray" auto / var(--side) minmax(0, 1fr) var(--side);
   min-height: 100%;
@@ -42,17 +33,21 @@ article {
   font: 12.5px/1.3 var(--desk-font);
 }
 
-h2 { grid-area: mark; z-index: 1; margin: 6px 0 0; }
-h2 svg { display: block; width: 100%; overflow: visible; }
+/* The name is one heading, and each half of it a brush at its own side. */
+h2 { display: contents; }
+.open, .wide { z-index: 1; display: block; width: 100%; height: 84px; margin-top: 6px; overflow: visible; }
+.open { grid-area: open; }
+.wide { grid-area: wide; }
 h2 path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-h2 .tufts { fill: #f7fbf8; stroke: #a9c9bc; stroke-width: .8; }
-h2 .stem { stroke: #d8503f; stroke-width: 10; }
-h2 .sheen { stroke: #ffffff73; stroke-width: 1.600; }
-.shade path { stroke: #0b3b3047; stroke-width: 10.500; }
-.paste path { stroke: #fff; stroke-width: 10; }
-.stripe path { stroke: #ee6350; stroke-width: 3; }
-.gleam path { stroke: #ffffffd9; stroke-width: 1.300; }
+h2 .tufts { fill: #f7fbf8; stroke: #a9c9bc; }
+h2 .stem { stroke: #d8503f; stroke-width: 11; }
+h2 .sheen { stroke: #ffffff73; stroke-width: 1.800; }
+.shade path { stroke: #0b3b3047; stroke-width: 14; }
+.paste path { stroke: #fff; stroke-width: 13.500; }
+.stripe path { stroke: #ee6350; stroke-width: 4; }
+.gleam path { stroke: #ffffffd9; stroke-width: 1.700; }
 
+/* The looks lie at the foot of the chair. */
 program-bar {
   --bar: 34px;
   --panel-cut: transparent;
@@ -64,17 +59,20 @@ program-bar {
   --panel-slot: var(--porcelain);
   --panel-slot-ink: var(--ink);
   --panel-type: var(--desk-font);
-  grid-area: looks;
-  z-index: 1;
-  align-self: center;
-  margin: 0 14px;
+  grid-area: patient;
+  z-index: 2;
+  place-self: end center;
+  width: min(280px, 100% - 24px);
+  margin-bottom: 10px;
+  border-radius: 17px;
+  box-shadow: 0 5px 14px #0b2f2573;
 }
 
 .patient { grid-area: patient; position: relative; }
 patient-view { position: absolute; inset: 0; }
 .carve {
   position: absolute;
-  inset: auto 0 18px;
+  inset: auto 0 62px;
   width: fit-content;
   min-height: 44px;
   margin: auto;
@@ -111,75 +109,101 @@ gaze-lamps { flex: 1 1 78px; margin-bottom: 4px; }
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 400px minmax(0, 1fr) 210px;
-  gap: 0 26px;
-  padding: 10px 22px 8px;
+  grid-template-columns: 196px repeat(4, minmax(0, 1fr));
+  gap: 0 22px;
+  padding: 9px 20px 8px 16px;
   background: linear-gradient(#fbfdfc, #c3cfca 5px, #e6ecea 12px, #d3dcd9 60%, #bcc8c4);
   box-shadow: 0 -8px 18px -8px #0b2f2580;
 }
-.shades { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: end; }
-shade-guide { height: 104px; margin-top: -14px; }
-.age { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; align-content: start; }
+shade-guide { align-self: center; height: 116px; }
+/* On the steel, beside the last heading. */
 maker-mark {
   position: absolute;
-  right: 50%;
-  bottom: 9px;
-  translate: 50%;
+  right: 20px;
+  top: 10px;
   --maker-ink: #4c6c62;
   --maker-weight: 600;
   --maker-spacing: 0;
 }
 
 flow-slider { font-size: 12.5px; }
-/* The range keeps its height for the pointer and moves up under its name. */
-flow-slider::part(track) { margin-top: -3px; }
+/* A groove with a tooth to pull along it. The range keeps its height for the
+   pointer and moves up under its name. */
+flow-slider::part(track) {
+  --track: linear-gradient(90deg, var(--coral) var(--fill), #b9cfc5 var(--fill));
+  --desk-track: 5px;
+  --desk-field: inset 0 1px 1.500px #0b2f2566;
+  margin-top: -3px;
+}
+[data-param$=Hue] flow-slider::part(track), [data-param=maskIris] flow-slider::part(track) {
+  --track: linear-gradient(90deg, #d8584b, #c9a02f 16.7%, #6fa843 33.3%, #35a394 50%, #4a7fc4 66.7%, #a35bb0 83.3%, #d8584b);
+}
+flow-slider::part(track)::-webkit-slider-thumb {
+  width: 14px;
+  height: 19px;
+  margin-top: -7px;
+  border-radius: 5px 5px 7px 7px / 4px 4px 12px 12px;
+  background: linear-gradient(#fff 40%, #dbe6df);
+  box-shadow: 0 0 0 1px #4d6f62, 0 2px 3px #0b2f2566;
+}
+flow-slider::part(track)::-moz-range-thumb {
+  width: 14px;
+  height: 19px;
+  border: 0;
+  border-radius: 5px 5px 7px 7px / 4px 4px 12px 12px;
+  background: linear-gradient(#fff 40%, #dbe6df);
+  box-shadow: 0 0 0 1px #4d6f62, 0 2px 3px #0b2f2566;
+}
+/* The keyboard is on this tooth. */
+flow-slider::part(track):focus-visible::-webkit-slider-thumb { background: var(--ink); }
+flow-slider::part(track):focus-visible::-moz-range-thumb { background: var(--ink); }
 [data-idle] { opacity: .5; }
 
 /* A low screen takes a little air out of every row, so nothing scrolls. */
 @media (height < 860px) {
   @container openwide (width >= 940px) {
-    article { --desk-thumb-height: 16px; }
-    h2 { margin-top: 2px; }
-    h2 svg { height: 54px; }
+    .open, .wide { height: 70px; margin-top: 4px; }
     .cabinet { gap: 7px; padding: 3px 0 8px; }
     .cabinet > section { padding: 6px 11px 3px; }
     h3 { margin-bottom: 2px; }
     bone-film { height: clamp(96px, 100dvh - 600px, 164px); margin-bottom: 7px; }
     tooth-chart, gaze-lamps { flex-basis: 56px; }
     flow-slider::part(track) { margin-top: -7px; }
-    .tray { padding: 7px 22px 5px; }
-    shade-guide { height: 92px; }
+    .tray { padding: 7px 20px 5px 16px; }
+    shade-guide { height: 100px; }
   }
 }
 @container openwide (width < 940px) {
   article {
-    grid-template: "mark looks" auto "patient patient" 460px "mouth sight" auto "tray tray" auto / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: "open wide" auto "patient patient" 470px "mouth sight" auto "tray tray" auto / minmax(0, 1fr) minmax(0, 1fr);
   }
-  h2 svg { max-width: 290px; }
   .mouth { margin-left: 12px; }
   .sight { margin-right: 12px; }
   .mouth, .sight { margin-top: 10px; }
   .cabinet { padding-inline: 5px; }
   tooth-chart, gaze-lamps { flex: none; height: 110px; }
-  .tray { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 26px; padding-bottom: 40px; }
-  .shades { grid-column: 1 / -1; }
+  .tray { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  maker-mark { top: auto; bottom: 14px; }
 }
 @container openwide (width < 600px) {
-  article { grid-template: "mark" auto "looks" auto "patient" 430px "mouth" auto "sight" auto "tray" auto / minmax(0, 1fr); font-size: 14px; }
-  program-bar { --bar: 44px; --panel-corner: 22px; margin: 4px 12px 0; }
+  article { grid-template: "open wide" auto "patient patient" 440px "mouth mouth" auto "sight sight" auto "tray tray" auto / minmax(0, 1fr) minmax(0, 1fr); font-size: 14px; }
+  .open, .wide { height: auto; }
+  program-bar { --bar: 44px; --panel-corner: 22px; border-radius: 22px; }
+  .carve { bottom: 72px; }
   .cabinet { margin: 0 12px; padding: 5px 0; }
   .mouth { margin-top: 12px; }
   .cabinet > section { padding: 12px 14px; }
   tooth-chart, gaze-lamps { height: 128px; margin-bottom: 10px; }
   bone-film { height: 210px; margin-bottom: 14px; }
-  .tray { grid-template-columns: minmax(0, 1fr); margin-top: 8px; padding: 18px 22px 44px; }
-  .shades { grid-template-columns: minmax(0, 1fr); }
-  shade-guide { height: 150px; margin: 0; }
-  .age { grid-template-columns: minmax(0, 1fr); }
+  .tray { grid-template-columns: minmax(0, 1fr); row-gap: 16px; margin-top: 8px; padding: 18px 24px 48px; }
+  shade-guide { height: 150px; }
   flow-slider { font-size: 14px; }
   flow-slider::part(track) { margin-top: 2px; }
   .level + .level { margin-top: 6px; }
 }
 @media (forced-colors: active) {
   article, .cabinet > section, .tray { background: Canvas; }
+  flow-slider::part(track) { --track: linear-gradient(90deg, Highlight var(--fill), GrayText var(--fill)); }
+  flow-slider::part(track)::-webkit-slider-thumb { background: ButtonText; }
+  flow-slider::part(track)::-moz-range-thumb { background: ButtonText; }
 }
