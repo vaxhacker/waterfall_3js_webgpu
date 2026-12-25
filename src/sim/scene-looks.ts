@@ -216,4 +216,18 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Train Is on Time': 'Crimson',
   'Candles for the Ice': 'Ice',
   'Nobody Lives Out Here': 'Ice',
+
+  // The Wrong Side of the Railing
+  'Here It Comes': 'Ice',
+  'Nothing Is Holding It Up': 'Space',
+  'Worth Its Weight': 'Champagne',
+  'Hot Tap, Cold Tap': 'Graphite',
+  'Full of Holes': 'Neon',
+  'The Curtain Is Still Coming Down': 'Crimson',
+  'The Stone Says No': 'Graphite',
+  'A Penny for the River': 'Champagne',
+  'Still Polishing': 'Tropical',
+  'Soft Landing': 'Crimson',
+  'Do Not Look Up': 'Lava',
+  'Step Back, Please': 'Ruins',
 }

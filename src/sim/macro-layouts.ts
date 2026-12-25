@@ -2349,4 +2349,54 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['night', 'treelights', 'boughsnow', 'ice', 'trimming', 'flow', 'bulbs', 'cobalt'],
     'orbit', { night: 'drone', treelights: 'bells', ice: 'pluck', flow: 'scatter' },
   ),
+
+  // The Wrong Side of the Railing
+  'Here It Comes': cast(
+    ['gaps', 'longsecond', 'whiteair', 'sunhour', 'polish', 'haze', 'grade', 'glow'],
+    'surge', { gaps: 'surge', longsecond: 'balance', whiteair: 'bubbles', haze: 'hall' },
+  ),
+  'Nothing Is Holding It Up': cast(
+    ['boreal', 'falltime', 'gaps', 'rim', 'whiteair', 'softplume', 'grade', 'glow'],
+    'nocturne', { boreal: 'chords', falltime: 'drifters', gaps: 'surge', softplume: 'distance' },
+  ),
+  'Worth Its Weight': cast(
+    ['sunhour', 'gaps', 'polish', 'longsecond', 'focus', 'whiteair', 'amber', 'shade'],
+    'breath', { gaps: 'ebb', polish: 'bubbles', focus: 'hall' },
+  ),
+  'Hot Tap, Cold Tap': cast(
+    ['taps', 'surges', 'repaint', 'whiteair', 'polish', 'lamps', 'grade', 'glow'],
+    'duet', { taps: 'rings', surges: 'surge', repaint: 'accent', lamps: 'distance' },
+  ),
+  'Full of Holes': cast(
+    ['gaps', 'repaint', 'falltime', 'whiteair', 'stone', 'taps', 'contrast', 'lamps'],
+    'negative', { gaps: 'breaks', repaint: 'scatter', falltime: 'transpose', whiteair: 'surge' },
+  ),
+  'The Curtain Is Still Coming Down': cast(
+    ['drape', 'followspot', 'falltime', 'gaps', 'houselights', 'whiteair', 'amber', 'softplume'],
+    'nocturne', { drape: 'choir', followspot: 'drone', gaps: 'ebb', softplume: 'hall' },
+  ),
+  'The Stone Says No': cast(
+    ['sayno', 'slow', 'sunhour', 'polish', 'mist', 'froth', 'amber', 'shade'],
+    'syncopation', { sayno: 'balance', slow: 'surge', mist: 'hall' },
+  ),
+  'A Penny for the River': cast(
+    ['boulder', 'tarnish', 'slow', 'lowsun', 'mist', 'froth', 'grade', 'glow'],
+    'syncopation', { boulder: 'pans', slow: 'surge', mist: 'bubbles', tarnish: 'hall' },
+  ),
+  'Still Polishing': cast(
+    ['polish', 'boulder', 'slow', 'bow', 'mist', 'froth', 'sun', 'glow'],
+    'breath', { boulder: 'balance', slow: 'surge', mist: 'bubbles', sun: 'hall' },
+  ),
+  'Soft Landing': cast(
+    ['footfall', 'cords', 'turnsky', 'mirror', 'slow', 'focus', 'grade', 'glow'],
+    'orbit', { footfall: 'bells', cords: 'pluck', turnsky: 'drone', focus: 'hall' },
+  ),
+  'Do Not Look Up': cast(
+    ['lavaTorch', 'lavaSeams', 'flow', 'threads', 'cosmic', 'crust', 'grade', 'glow'],
+    'surge', { lavaTorch: 'fire', lavaSeams: 'drone', flow: 'surge' },
+  ),
+  'Step Back, Please': cast(
+    ['longsecond', 'gaps', 'splinter', 'whiteair', 'sunhour', 'froth', 'polish', 'grade'],
+    'orbit', { longsecond: 'reverse', gaps: 'surge', splinter: 'bubbles', sunhour: 'distance' },
+  ),
 }
