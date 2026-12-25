@@ -1,4 +1,5 @@
 import type { Simulation } from '../sim/dynamics'
+import { dripMoment, hangingDrop } from '../sim/drips'
 import { draftFrame } from '../sim/frames'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../sim/suspended'
@@ -68,6 +69,19 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
  * group is followed round. */
 const brisk = .03
 
+/** Frame the drop just before release. Sample the same few events every
+ * time so a growing drop never makes the whole sleeve zoom in and out. */
+function hangingRoom(s: Settings) {
+  if (!s.orbDrip || s.orbCount < .5) return 0
+  const parent = s.orbRadius * (1 + s.orbPulse)
+  let reach = 0
+  for (let event = 1; event <= 8; event++) {
+    const drop = hangingDrop(s, event, dripMoment(s, event), parent)
+    reach = Math.max(reach, drop.reach + 1.12 * drop.radius)
+  }
+  return reach
+}
+
 /** Fit the group to the sleeve, with every orb in full. The frame follows the
  * settings and a slow orbit. Drift, pulse and wobble move the orbs inside it,
  * so the picture holds still around them. */
@@ -79,12 +93,14 @@ export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Poin
   // Read the rest through the scene's own settings. A copy of thousands would cost more than the frame.
   const still = Object.assign(draftFrame(s), { orbElastic: 0, orbPulse: 0, orbMerge: 0, orbDrift: 0, orbRate: 0 })
   const a = sphereAnchor(s, travel), lead = Math.round(s.orbCount), whole = Math.abs(s.orbOrbit) > brisk
+  const swell = 1 + s.orbPulse, stretch = Math.exp(.42 * s.orbElastic / Math.sqrt(.74 + .26 * s.orbTension))
+  const across = swell * Math.sqrt(stretch), tall = swell * stretch
   for (let turn = 0; turn < (whole ? 12 : 1); turn++) {
     if (whole) still.orbPhase = s.orbPhase + turn * 30
     probe.update(still, whole ? 0 : time, true, undefined, travel)
     for (let n = 0; n < probe.count; n++) {
       const k = headerLength + n * sphereStride, d = probe.data, x = d[k]! - a.x, y = a.y - d[k + 1]!
-      const swell = 1 + s.orbPulse, r = d[k + 3]! * swell + s.orbDrift, h = d[k + 4]! * swell + s.orbDrift
+      const r = d[k + 3]! * across + s.orbDrift, h = d[k + 4]! * tall + s.orbDrift
       for (const box of n < lead ? [orbs, all] : [all]) {
         box.left = Math.min(box.left, x - r)
         box.right = Math.max(box.right, x + r)
@@ -98,6 +114,7 @@ export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Poin
   // Beads may leave the sleeve when room for them would make the orbs small.
   const t = Math.min(1, Math.max(0, (room(all) / room(orbs) - .6) / .2))
   const box: Bounds = { left: mix(orbs.left, all.left, t), right: mix(orbs.right, all.right, t), top: mix(orbs.top, all.top, t), bottom: mix(orbs.bottom, all.bottom, t) }
+  box.bottom = Math.max(box.bottom, orbs.bottom + hangingRoom(s))
   const largest = 196 * side / 480 * (s.orbRadius / 3.6) ** .33 / s.orbRadius, scale = Math.min(largest, room(box))
   const wide = scale * (box.right - box.left) / 2, high = scale * (box.bottom - box.top) / 2
   const within = (by: number, low: number, high: number) => Math.max(Math.min(0, low), Math.min(Math.max(0, high), by))

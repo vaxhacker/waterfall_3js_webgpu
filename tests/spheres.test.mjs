@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { SleeveForms } from './src/ui/sleeve-painter'
       export { sphereAnchor, headerLength, sphereStride, neckStart, neckStride } from './src/sim/suspended'
       export { StopSeats, cardAt } from './src/ui/stop-seats'
-      export { suspension, SuspendedField } from './src/sim/suspended'
+      export { sphereRecipes, suspension, SuspendedField } from './src/sim/suspended'
       export { controls, defaults } from './src/sim/settings'
       export { instrumentFor, isOpaque } from './src/ui/instrument-catalog'
       export { searchPaths } from './src/ui/paths'`,
@@ -288,6 +288,31 @@ test('the frame rests while the orbs drift, and eases to a new group without ove
     frame = next
   }
   assert.ok(looks > 20 && looks < 90, `${looks} looks`)
+})
+
+test('long drops stay on the sleeve until release across every arrangement and drip program', () => {
+  const field = new m.SuspendedField()
+  for (const [width, height] of [[640, 756], [640, 572], [374, 640], [304, 560]]) {
+    const at = m.sleeve(width, height)
+    for (const [name, recipe] of Object.entries(m.sphereRecipes)) {
+      for (const [flow, patch] of Object.entries(m.flows)) {
+        if (!patch.orbDrip || !recipe.orbCount) continue
+        const s = { ...m.defaults, ...recipe, ...patch }
+        let seen = 0
+        for (let i = 0; i < 36; i++) {
+          const time = i * .83, frame = m.frameOf(s, at, time)
+          field.update(s, time)
+          field.appendBeads(s, i * .171 + .239, [], 0)
+          for (let j = 0; j < field.hung; j++) {
+            const { x, y, r, h } = m.spotOf(field, field.forms + j, s, 0, frame)
+            assert.ok(x - r > at.spine && x + r < width && y + h < at.side, `${name} · ${flow} on ${width}×${height} at ${time}`)
+            seen++
+          }
+        }
+        assert.ok(seen > 0, `${name} · ${flow}`)
+      }
+    }
+  }
 })
 
 test('the sleeve reflects the selected bank and recenters after another shot', () => {
