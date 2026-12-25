@@ -15,7 +15,7 @@ export async function checkFrondz(page) {
     const view = document.createElement('instrument-view')
     view.app = 'frondz'
     view.standalone = true
-    view.settings = view.base = { ...defaults }
+    view.settings = view.base = view.origin = { ...defaults }
     view.writes = []
     view.signals = []
     view.addEventListener('tune', ({ detail }) => {
@@ -107,6 +107,16 @@ export async function checkFrondz(page) {
     await host.evaluate(el => { el.owner = {} })
     await asked()
     assert.match(await picker('Look').textContent(), /^\s*Choose a look\s*$/, 'another scene')
+    const edited = await host.evaluate(el => el.base)
+    await pick('Look', 'Beach at noon')
+    await pick('Look', 'Still lagoon')
+    await asked()
+    assert.match(await picker('Look').textContent(), /^\s*Still lagoon\s*$/)
+    await host.evaluate(el => { el.settings = el.base = el.origin })
+    await wait()
+    assert.match(await picker('Look').textContent(), /^\s*Choose a look\s*$/, 'two looks, then Reset all')
+    await host.evaluate((el, edited) => { el.settings = el.base = edited }, edited)
+    await wait()
 
     await button('Pin Kind of palm').click()
     await button('Map LFO · Wind').click()

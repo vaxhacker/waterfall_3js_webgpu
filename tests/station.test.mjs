@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -368,13 +368,11 @@ if (process.env.CASCADE_DAWN)
     const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
     const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
     try {
-      const wgsl = await readFile('src/gpu/roof-shift.wgsl', 'utf8')
       // Move the boot by the same distance as the hips, and measure the two
       // extreme sole vertices in metres along the roof and above the roof.
-      const module = device.createShaderModule({ code: `
+      const module = device.createShaderModule({ code: await withParts(`
         const PI=3.14159265;
         fn sat(x:f32)->f32 { return clamp(x,0.,1.); }
-        ${wgsl.slice(wgsl.indexOf('fn shiftTurn('), wgsl.indexOf('struct ShiftPoint'))}
         @group(0) @binding(0) var<storage,read_write> contact:array<vec4f>;
         @compute @workgroup_size(64) fn measure(@builtin(global_invocation_id) gid:vec3u){
           let i=gid.x;
@@ -387,7 +385,7 @@ if (process.env.CASCADE_DAWN)
           let ankle=boot.ankle+vec2f(stride*u,0.);
           let r=shiftTurn(boot.pitch);
           contact[i]=k*vec4f(ankle+r*vec2f(-.093,-.105),ankle+r*vec2f(.195,-.105));
-        }` })
+        }`, 'roof-shift') })
       const pipe = await device.createComputePipelineAsync({
         layout: 'auto', compute: { module, entryPoint: 'measure' },
       })
