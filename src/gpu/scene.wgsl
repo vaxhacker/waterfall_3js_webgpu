@@ -517,7 +517,7 @@ fn modelSurface(p:vec3f,n:vec3f,view:vec3f,base:vec3f,lit:vec3f,tri:vec3f)->vec3
  let wire=.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944));
  return mix(result,wire,g.wire.x*line*(1.-mist));
 }
-fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f)->vec4f {
+fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  let uv=vec2f(p.x+.63*p.z,p.y-.27*p.x)*g.style.z;
  let node=fbm(uv*2.3);
  let face=1.-abs(dot(n,eye));
@@ -535,7 +535,14 @@ fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f)->vec4f {
    case 10:{base=mix(vec3f(.27,.038,.47),vec3f(.83,.31,.039),smoothstep(.42,.64,node))*(.58+.47*floor(stripe*3.)/2.);polish=.14;}
    case 11:{base=vec3f(.047,.039,.036)*(.46+node)+vec3f(.89,.091,.003)*vein*grain;polish=.76;}
    case 12:{base=mix(vec3f(.19,.049,.014),vec3f(.53,.172,.049),node)*(.8+.32*grain);polish=.64;}
-   default:{base=vec3f(.083,.129,.17)*(.45+.2*floor(node*6.)+.23*sin(uv.y*68.+node*5.));polish=.47;}
+   default:{
+     // Uneven beds of slate, split into thin leaves. They fade before they are finer than a pixel.
+     let far=smoothstep(.02,.09,footprint);
+     let bed=1.5*node+4.5*mix(fbm(vec2f(.5*uv.x+node,5.*uv.y+2.*node)),.5,far);
+     let leaf=fbm(vec2f(1.1*uv.x,17.*uv.y+3.*node))-.5;
+     base=vec3f(.083,.129,.17)*(.45+.2*mix(floor(bed),bed-.5,far)+.5*leaf*(1.-far));
+     polish=.47;
+   }
  }
  let damp=(1.-smoothstep(0.,1.84,p.y))*g.fx.x;
  return vec4f(mix(c,base*(.51+node*.7+.21*grain),.86)*(1.-damp*.32),mix(polish,.127,damp));
@@ -1135,7 +1142,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let skin=millSurface(p,normalize(v.normal),n,wet,footprint);
     color=skin.color;rough=skin.rough;n=skin.n;metallic=skin.metal;
   }else if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
-    let finish=stoneFinish(p,color,view,n);
+    let finish=stoneFinish(p,color,view,n,footprint);
     color=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
     metallic=select(.035,.78,g.scene.x==7.);
   }
@@ -1724,7 +1731,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     let skin=millSurface(p,normalize(v.n),n,wet,footprint);
     albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
   }else if(!plant&&g.scene.x>=6.){
-    let finish=stoneFinish(p,albedo,view,n);
+    let finish=stoneFinish(p,albedo,view,n,footprint);
     albedo=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
   }
   if(!plant&&g.style.w==13.){albedo=canyonStrata(p,albedo);}
