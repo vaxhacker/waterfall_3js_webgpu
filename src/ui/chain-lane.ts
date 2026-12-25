@@ -3,7 +3,7 @@ import { live } from 'lit/directives/live.js'
 import { bassEdge, trebleEdge } from '../sim/music-bands'
 import { drumLanes } from '../sim/break-score'
 import { grainLanes } from '../sim/grain-score'
-import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
+import { firstSceneLane, isTrigger, isPictureLane, pictureTarget, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { VisibleMeter } from './visible-meter'
@@ -21,17 +21,18 @@ const water = [
 ] as const
 const combined = ['Combined', 'Use the full detector. Water includes all enabled sources.'] as const
 
-/** Shared by the pink dot editor and the route list. When the source is
+/** Shared by the SC editor and the route list. When the source is
  * disconnected the paired names explain what reconnecting will do. */
 class LaneSelector extends LitElement {
   static override properties = {
-    field:{},
+    field:{}, destination: {},
     lane: { type: Number },
     label: {},
     compact: { type: Boolean },
     detector: { type: Boolean },
   }
   declare field?: Parameter
+  declare destination?: Parameter
   declare lane?: ChainLane | -1
   declare label: string
   declare compact: boolean
@@ -86,6 +87,7 @@ class LaneSelector extends LitElement {
         (isTrigger(lane) ? ' Trigger a fresh pulse with retrigger delay.' : ' Follow the continuous level.')
       : paired ? `${title} / ${paired[0]} · ${help} ${paired[1]}` : `${title} · ${help}`
     const option = (id: number, name: string) => html`<option value=${id}
+      ?disabled=${!this.detector && isPictureLane(id) && (!this.destination || !pictureTarget(this.destination))}
       .selected=${live(lane === id)}>${name}</option>`
     return html`<label>
       ${this.compact ? nothing : this.detector ? 'Key' : 'Source'}

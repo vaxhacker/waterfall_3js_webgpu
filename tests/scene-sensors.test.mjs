@@ -308,3 +308,171 @@ test('a visible monitor preserves routed water, triggers and detector history ac
     }
   }
 })
+
+test('Synesthesia arms only for listeners and ignores a held color, elapsed score time and stale pictures', () => {
+  const {chain, sim, s, tick} = setup({ mist: 43, audioRoar: 41, audioSpray: 33 }, { pictureHue: 359, pictureBand: 12 })
+  const red = frame(255,0,0), gray = frame(127,127,127)
+  const bank = chain.scene, picture = bank.picture
+  assert.ok(picture)
+  const pulse = bank.trigger(43)
+  picture.receive(red, s)
+  tick(24)
+  assert.equal(pulse.count, 0)
+  assert.equal(chain.lane(41), 0)
+  near(chain.lane(33),.2126,.001)
+  for(let i=0;i<12;i++) { picture.receive(red,s); tick(10) }
+  assert.equal(pulse.count,0)
+  picture.receive(gray,s)
+  tick(12)
+  near(chain.lane(41),128/255,.001)
+  picture.receive(red,s)
+  tick()
+  assert.equal(pulse.count,1)
+  assert.equal(chain.lane(43),1)
+  assert.ok(m.modulate(s,0,chain).mist>s.mist)
+  tick(24)
+  near(chain.lane(43),.05)
+  tick(50)
+  assert.equal(chain.lane(33),0)
+  picture.receive(red,s)
+  tick(2)
+  assert.equal(pulse.count,1)
+  const unlinked = {...s,routes:{}}
+  chain.syncWater(sim,unlinked)
+  assert.equal(chain.scene,undefined)
+  assert.equal(sim.waterInput,undefined)
+  chain.syncWater(sim,s)
+  assert.notEqual(chain.scene.picture,picture)
+  picture.receive(gray,s)
+  tick(1)
+  assert.equal(chain.lane(33),0)
+  assert.equal(chain.mode,undefined)
+})
+
+function frame(r,g,b) {
+  const bytes = new Uint8Array(64*36*4)
+  for(let i=0;i<bytes.length;i+=4) bytes.set([r,g,b,255],i)
+  return bytes
+}
+
+test('pixel region, hue wrap, gray, brightness, chroma, polarity and cooldown', () => {
+  const {chain,s,tick} = setup({ audioRoar:33, audioDrops:34, mist:35, ripple:37, spray:42, flow:43 },
+    {pictureSize:25, pictureX:0, pictureHue:0,pictureBand:24})
+  const pic=chain.scene.picture, pulse=chain.scene.trigger(43)
+  const split=frame(0,0,255)
+  for(let y=0;y<36;y++) for(let x=0;x<32;x++) split.set([255,0,0,255],4*(64*y+x))
+  pic.receive(split,s); tick(5)
+  near(chain.lane(42),1)
+  near(chain.lane(34),1)
+  near(chain.lane(35),1)
+  s.pictureX=100
+  pic.receive(split,s); tick(12)
+  near(chain.lane(42),0)
+  near(chain.lane(35),0)
+  near(chain.lane(33),.0722)
+  assert.equal(chain.lane(37),0)
+  for(const rgb of [[255,0,0],[0,0,0],[255,0,0]]) { pic.receive(frame(...rgb),s); tick() }
+  assert.equal(pulse.count,1)
+  pic.receive(frame(200,200,200),s); tick(18)
+  near(chain.lane(34),0)
+  pic.receive(frame(255,0,0),s); tick()
+  assert.equal(pulse.count,2)
+  s.routeAmounts={flow:{16:-.15}}
+  s.flow=10
+  assert.ok(m.modulate(s,0,chain).flow < s.flow)
+})
+
+test('color triggers cannot run a score or strikes, including fixed spans and indirect destinations', () => {
+  for(const id of [33,34,35,37,38,39,40,41,42,43]){
+    for(const key of ['audioSynth','audioSynthPattern','audioSteelStrike','audioSankyokuStrike','audioPanFordStrike',
+      'audioDidgeridooStrike','audioPitch','audioTempo','macro1','depthA','sceneThreshold']){
+      const s={...m.defaults,audioSynth:32,routes:{[key]:16},chainLanes:{[key]:id},
+        routeRanges:{[key]:{16:{min:m.controls[key][1],max:m.controls[key][2],scale:1,curve:1}}}}
+      assert.equal(m.synthTrigger(s),undefined)
+      assert.throws(()=>m.validateSettings(s),/sidechain lane/)
+      assert.throws(()=>m.editMapping(s,{key,bit:16,lane:id,amount:1}),/visual control/)
+      assert.equal(m.modulate(s,0,1)[key],s[key])
+    }
+  }
+  for(const id of [18,19,20,21,36,44,1000]) assert.throws(()=>m.validateSettings({...m.defaults,chainLanes:{mist:id}}))
+})
+
+test('color source mappings survive scene serialization and retain other channels', () => {
+  const s={...m.defaults, routes:{mist:1},pictureX:3,pictureHue:357,pictureSize:42}
+  const patch=m.editMapping(s,{key:'mist',bit:16,lane:43,amount:.5})
+  const rig=new m.CameraRig(), sim=new m.Simulation()
+  const saved=m.sceneJSON({...s,...patch},rig,sim,0)
+  const {settings}=m.restoreScene(saved,rig,sim)
+  assert.equal(settings.chainLanes.mist,43)
+  assert.equal(settings.routes.mist,17)
+  assert.equal(settings.pictureX,3)
+  assert.equal(settings.pictureHue,357)
+  assert.equal(settings.pictureSize,42)
+  assert.equal(settings.audioTempo,s.audioTempo)
+  assert.equal(settings.audioSynth,s.audioSynth)
+})
+
+test('only a visible color panel or a color destination requests readback, and preview counts cannot leak', () => {
+  const {chain,s,sim,tick}=setup({})
+  const endWater=chain.watchScene()
+  chain.syncWater(sim,s)
+  assert.equal(chain.previewPicture,undefined)
+  const endPicture=chain.watchScene(true)
+  chain.syncWater(sim,s)
+  const preview=chain.previewPicture
+  const red=frame(255,0,0), black=frame(0,0,0)
+  assert.ok(preview)
+  preview.receive(black,s);tick(15);preview.receive(red,s);tick()
+  assert.equal(chain.lane(40),0)
+  assert.equal(chain.sensorReading(m.sensorIndex(40)).count,1)
+  const active={...s,routes:{spray:16},chainLanes:{spray:40}}
+  chain.syncWater(sim,active)
+  assert.equal(chain.scene.trigger(40).count,0)
+  assert.notEqual(chain.scene.picture,preview)
+  const live=chain.scene.picture
+  live.receive(red,s);tick()
+  assert.equal(chain.lane(40),0)
+  live.receive(black,s);tick(16);live.receive(red,s);tick()
+  assert.equal(chain.scene.trigger(40).count,1)
+  chain.syncWater(sim,{...active,routes:{spray:16,mist:16},chainLanes:{spray:40,mist:43}})
+  assert.equal(chain.scene.picture, live)
+  tick()
+  assert.ok(chain.lane(40)>.5)
+  assert.equal(chain.lane(43),0)
+  endPicture()
+  chain.syncWater(sim,active)
+  assert.equal(chain.previewPicture,undefined)
+  assert.equal(chain.scene.picture,live)
+  endWater()
+  chain.syncWater(sim,s)
+  assert.equal(chain.scene,undefined)
+})
+
+test('a constant picture never makes an event even through tempo changes and a pause', () => {
+  const {chain,s,sim,tick}=setup({flow:37,audioEcho:43,spray:40},{pictureHue:0,pictureBand:15})
+  const still=frame(221,40,31)
+  for(let i=0;i<96;i++){
+    s.audioTempo=i%3===0?72:135
+    chain.scene.picture.receive(still,s)
+    tick(10)
+    if(i===30){sim.paused=true;sim.advance(1,s);sim.paused=false}
+  }
+  for(const lane of [37,40,43]){
+    assert.equal(chain.lane(lane),0)
+    assert.equal(chain.scene.trigger(lane).count,0)
+  }
+})
+
+test('the original Glue key ordinals and all stored scene routes survive adding picture ids', () => {
+  assert.deepEqual(m.detectorLanes.slice(0,25),[-1,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,24,25,26,27,28,29])
+  let examined=0
+  for(let i=0;i<m.presets.length;i++){
+    const start=m.preset(i)
+    if(!Object.keys(start.chainLanes).length)continue
+    const copy=m.validateSettings(start)
+    assert.deepEqual(copy.chainLanes,start.chainLanes)
+    assert.deepEqual(copy.routes,start.routes)
+    examined++
+  }
+  assert.ok(examined>10)
+})

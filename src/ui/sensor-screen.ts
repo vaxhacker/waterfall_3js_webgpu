@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { sceneSensors, sensorIndex, isTrigger, type SceneLane } from '../sim/scene-detectors'
+import { sceneSensors, sensorIndex, isPictureLane, isTrigger, type SceneLane } from '../sim/scene-detectors'
 import { quietReason } from './sensor-layout'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
@@ -20,6 +20,11 @@ const marks = [
   'M3 5h7v7H3zm10 7h7v7h-7zM6 16h3v3H6zm9-12h4v4h-4z',
   'M12 22V6m0 11-8-6V7m0 4H2m10 1 7-5V3m0 4h3M12 8 7 3m5 13 5-3',
   'M12 2C8 8 5 10 5 14a7 7 0 1 0 14 0c0-4-3-6-7-12zM9 15q0 3 3 3',
+  'M12 7a5 5 0 1 0 .1 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
+  'M12 3a5 5 0 1 0 .1 0M7 11a5 5 0 1 0 .1 0M17 11a5 5 0 1 0 .1 0',
+  'M4 21q-3-5 1-9t1-9m6 18q-3-5 1-9t1-9m6 18q-3-5 1-9t1-9',
+  'M2 13h5l3-9 4 16 3-7h5',
+  'M12 3a9 9 0 1 0 .1 0M12 3v9l7-5M12 12l-7 5',
 ]
 
 const db = (v: number) => v > 0 ? Math.max(-72, 20 * Math.log10(v)) : -72
@@ -183,7 +188,7 @@ class SensorScreen extends LitElement {
         <i></i>${label} <strong>${percent((trigger ? last?.trigger : last?.level) ?? 0)}</strong></button>`
     }
     return html`<div class="matrix" role="group" aria-label="Scene sensors">
-        ${sceneSensors.map((sensor, k) => this.strip(sensor, k))}
+        ${sceneSensors.map((sensor, k) => isPictureLane(this.lane) === isPictureLane(sensor.level) ? this.strip(sensor, k) : nothing)}
         ${this.events()}
       </div>
       <div class="scope">

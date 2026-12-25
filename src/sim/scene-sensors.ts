@@ -2,7 +2,8 @@ import {branching, BranchSensor} from './branches'
 import type { Simulation } from './dynamics'
 import type { WaterfallPickup } from './environmental-water'
 import { gustAtOrigin, rainStrikes } from './environment'
-import { isTrigger, sceneSensors, sensorIndex } from './scene-signals'
+import { PictureSignals } from './picture-signals'
+import { isTrigger, sceneSensors, pictureSensors, sensorIndex } from './scene-signals'
 import type { Settings } from './settings'
 import { flash } from './thermal'
 import { visiblePatterns } from './wet-patterns'
@@ -27,6 +28,12 @@ export class SceneSensor {
   count = 0
   age = Infinity
   private high = false
+
+  /** A newly connected bright frame establishes a baseline without firing. */
+  prime(value: number, threshold: number) {
+    this.silence()
+    this.high = value >= threshold
+  }
 
   silence() {
     this.input = this.level = this.trigger = 0
@@ -53,7 +60,10 @@ export class SceneSensor {
   }
 }
 
+export const pictureMask = pictureSensors.reduce((mask, row) => mask | (1 << sensorIndex(row.level)), 0)
+
 export class SceneSensors {
+  picture?: PictureSignals
   readonly channels = new Array<SceneSensor | undefined>(sceneSensors.length)
   depth = 0
   rainHit = 0
@@ -64,6 +74,8 @@ export class SceneSensors {
 
   arm(mask: number) {
     if (mask === this.mask) return
+    if (mask & pictureMask) this.picture ??= new PictureSignals()
+    else delete this.picture
     this.mask = mask
     if (this.branches && !(mask & (1 << sensorIndex(26)))) delete this.branches
     for (let i = 0; i < this.channels.length; i++) {
@@ -83,6 +95,7 @@ export class SceneSensors {
     const gain = 10 ** (s.sceneGain / 20)
     const threshold = 10 ** (s.sceneThreshold / 20)
     this.depth = s.sceneDepth / 100
+    this.picture?.sample(s, dt, gain, threshold, this.channels)
     const [crest, impact, spray, rain, wind, bolt, fire] = this.channels
     const pattern = this.channels[sensorIndex(24)]
     if (pattern) {

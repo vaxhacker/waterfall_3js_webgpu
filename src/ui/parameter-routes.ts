@@ -1,8 +1,9 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { assignable, channels, type Channel } from '../sim/modulation'
-import { firstSceneLane, scoreSource } from '../sim/scene-signals'
+import type { SidechainFields, SidechainValue } from './sidechain-fields'
+import './sidechain-fields'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
-import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
+import { controls, defaults, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { sensorRoute } from './sensor-layout'
 import { emit } from './events'
@@ -33,7 +34,7 @@ export class ParameterRoutes extends LitElement {
     amounts: { attribute: false },
     ranges: { attribute: false },
     sources: { attribute: false },
-    editing: { state: true },
+    editing: { state: true }, previewLink: { state: true },
   }
   declare mask: number
   declare param: Parameter
@@ -45,6 +46,7 @@ export class ParameterRoutes extends LitElement {
   declare ranges?: Partial<Record<number, RouteRange>>
   declare sources?: Settings
   declare protected editing: number
+  declare private previewLink?: SidechainValue | undefined
   /** The amount editor opens in the row's own place instead of above the page. */
   protected get docked() { return false }
   private chain: Sidechain | undefined
@@ -101,6 +103,7 @@ export class ParameterRoutes extends LitElement {
       this.mapping = false
       this.editing = 0
     }
+    if (this.editing !== 16 || (this.mask & 16)) this.previewLink = undefined
     this.listenOutside(!!this.editing)
     this.linkSource(!!this.mapping || this.editing === 16)
   }
@@ -109,6 +112,7 @@ export class ParameterRoutes extends LitElement {
     this.linkSource(false)
     this.listenOutside(false)
     this.editing = 0
+    this.previewLink = undefined
     super.disconnectedCallback()
   }
   async openAmount(bit: number) {
@@ -116,6 +120,8 @@ export class ParameterRoutes extends LitElement {
     this.editing = bit
     await this.updateComplete
     const box = this.renderRoot.querySelector<HTMLElement>('.amount')
+    const sc = box?.querySelector<SidechainFields>('sidechain-fields')
+    if (sc) await sc.updateComplete
     const target = this.renderRoot.querySelector<HTMLElement>(`[data-bit="${bit}"]`)
     if (!box || !target || !this.isConnected || this.editing !== bit) return
     // Auto popovers dismiss on the very pointerup that ends a long hold.
@@ -130,13 +136,14 @@ export class ParameterRoutes extends LitElement {
       box.style.top = Math.max(8, y) + 'px'
       box.style.maxHeight = window.innerHeight - Math.max(8, y) - 8 + 'px'
     }
-    box.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
+    if (sc) await sc.focusAmount()
+    else box.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
   }
   protected closeAmount() {
     this.renderRoot.querySelector<HTMLButtonElement>(`[data-bit="${this.editing}"]`)?.focus({ preventScroll: true })
     this.editing = 0
   }
-  protected routeButton(label: string, bit: number, channel?: Channel, inline = false) {
+  protected routeButton(label: string, bit: number, channel?: Channel, _inline = false) {
     const name = channel ? 'LFO ' + channel : 'Sidechain'
     const color = channel ? lfoColors[channel] : '#fa91bc'
     const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
@@ -155,7 +162,9 @@ export class ParameterRoutes extends LitElement {
       aria-pressed=${active}
       aria-disabled=${idle ? 'true' : nothing}
       ?data-idle=${!!rests}
-      aria-description=${rests ? `${rests}${active ? ' Click to disconnect.' : ''}` : `Amount ${amount}%. Click to ${active ? 'disconnect' : 'connect'}. Hold or press ↓ to edit ${edit}.`}
+      aria-description=${rests ? `${rests}${active ? ' Click to disconnect.' : ''}` : !channel
+        ? `${active ? 'Connected' : 'Off'}. Click to view the source, amount and range. Opening settings keeps the connection as it is.`
+        : `Amount ${amount}%. Click to ${active ? 'disconnect' : 'connect'}. Hold or press ↓ to edit ${edit}.`}
       @pointerdown=${(e: PointerEvent) => {
         this.cancelHold()
         this.held = false
@@ -184,16 +193,45 @@ export class ParameterRoutes extends LitElement {
       @click=${(e: MouseEvent) => {
         this.cancelHold()
         if (idle || (this.held && e.detail)) return
+        if (bit === 16 && !rests) {
+          if (this.editing === bit) this.closeAmount()
+          else void this.openAmount(bit)
+          return
+        }
         this.editing = 0
         emit(this, 'map-lfo', { key: this.param, bit })
       }}
     >
-      ${channel ?? (inline ? 'SC' : '●')}
+      ${channel ?? 'SC'}
     </button>`
   }
+  private sidechainEditor(label: string) {
+    const key = this.param
+    const connected = !!(this.mask & 16)
+    const value = this.previewLink ?? {
+      lane: this.sources?.chainLanes[key] ?? 0,
+      amount: this.amounts?.[16] ?? 1,
+      range: this.ranges?.[16],
+    }
+    const commit = (v: SidechainValue) => emit(this, 'route-amount', { key, bit: 16, ...v, range: v.range ?? null })
+    return html`<sidechain-fields .param=${key} .label=${label} .value=${value} .base=${this.sources ?? defaults}
+        @sc-edit=${(e: CustomEvent<SidechainValue>) => {
+          if (connected) commit(e.detail)
+          else this.previewLink = e.detail
+        }}></sidechain-fields>
+      <div class="row links">
+        <button type="button" class="link-toggle" aria-label=${(connected ? 'Remove ' : 'Add ') + label + ' connection'}
+          @click=${() => {
+            if (!connected && this.previewLink) commit(this.previewLink)
+            else emit(this, 'map-lfo', { key, bit: 16 })
+            this.closeAmount()
+          }}>${connected ? 'Disconnect' : 'Connect'}</button>
+        ${this.inputLink(label)}
+      </div>`
+  }
+
   protected amountEditor(label: string) {
     const bit = this.editing
-    const lane = this.sources?.chainLanes[this.param] ?? 0
     const name = bit === 16 ? 'Sidechain' : 'LFO ' + channels[Math.log2(bit)]
     const value = Math.round((this.amounts?.[bit] ?? 1) * 100)
     return html`<div
@@ -210,11 +248,12 @@ export class ParameterRoutes extends LitElement {
       }}
     >
       <div class="row">
-        <label for="amt">${name} amount <output>${value}%</output></label>
+        ${bit === 16 ? html`<strong>${label} · ${this.mask & bit ? 'Connected' : 'Preview'}</strong>`
+          : html`<label for="amt">${name} amount <output>${value}%</output></label>`}
         <button class="map" aria-label="Close amount" aria-description="Return to the source button and keep your edits."
           @click=${this.closeAmount}>${icon('close', 14)}</button>
       </div>
-      <input
+      ${bit === 16 ? this.sidechainEditor(label) : html`<input
         id="amt"
         type="range"
         min="-100"
@@ -232,28 +271,20 @@ export class ParameterRoutes extends LitElement {
             amount: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
           })}
       />
-      ${bit === 16
-        ? html`<chain-lane
-            .label=${label}
-            .lane=${this.sources?.chainLanes[this.param]}
-            @lane-change=${(e: CustomEvent<number>) =>
-              emit(this, 'route-amount', { key: this.param, bit, amount: this.amounts?.[bit] ?? 1, lane: e.detail })}
-          ></chain-lane>`
-        : nothing}
       <route-range
         .param=${this.param}
         .range=${this.ranges?.[bit]}
-        .mic=${bit === 16}
-        .depth=${bit !== 16 ? this.sources?.[`depth${channels[Math.log2(bit)]!}`]
-          : scoreSource(lane) ? 100 : lane >= firstSceneLane ? this.sources?.sceneDepth : this.sources?.chainDepth}
+        .mic=${false}
+        .depth=${this.sources?.[`depth${channels[Math.log2(bit)]!}`]}
         @edit-range=${(e: CustomEvent<RouteRange | null>) => emit(this, 'route-amount', { key: this.param, bit, amount: this.amounts?.[bit] ?? 1, range: e.detail })}
       >
-      </route-range>
-      ${bit === 16 ? this.inputLink(label) : nothing}
+      </route-range>`}
     </div>`
   }
 
   private inputLink(label: string) {
+    // The destination window reads saved routes. Keep unsaved choices here until Connect.
+    if (this.previewLink) return nothing
     const app = sensorRoute(this.sources?.chainLanes?.[this.param] ?? 0, this.chain?.mode === 'Water') ? 'Sens0R' : 'Input'
     return html`<button part="source" class="input-link" type="button" aria-label=${'Open ' + app + ' for ' + label}
       aria-description="Edit this connection in ${app} without changing the route."

@@ -4,14 +4,15 @@ import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { assignable, editMapping } from '../sim/modulation'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
-import { scoreSource, sceneSensors, sensorIndex, isTrigger } from '../sim/scene-signals'
+import { scoreSource, isPictureLane, pictureTarget, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit, SettingsPanel } from './fields'
 import { sensorRoute, quietReason } from './sensor-layout'
 import { searchSettings } from './catalog'
 import './control-path'
-import { numberField } from './number-field'
+import type { SidechainFields, SidechainValue } from './sidechain-fields'
+import './sidechain-fields'
 import { children, depthFor, display, percent, predict, routeKeys, signalName, targetLabel } from './input-routing'
 import './chain-lane'
 import './route-range'
@@ -68,7 +69,8 @@ export class InputTargets extends SettingsPanel {
     emit(this, 'target-page', true)
     await this.updateComplete
     this.scroller?.scrollTo(0, 0)
-    this.focusField(this.picking ? '#target' : '#amount')
+    if (this.picking) this.focusField('#target')
+    else await this.renderRoot.querySelector<SidechainFields>('sidechain-fields')?.focusAmount()
     if (this.sensor) this.scrollIntoView({ block: 'nearest' })
   }
   private choose(key?: Parameter) {
@@ -235,46 +237,29 @@ export class InputTargets extends SettingsPanel {
         <button class="link" @click=${() => emit(this, 'open-input', {target: key})}>${owner} ↗</button></section>`
     }
     const dormant = !active && (saved.range || saved.lane || this.base.routeAmounts[key]?.[16] !== undefined)
-    const { lane, amount, range } = active ? saved : selection
+    const { lane, amount } = active ? saved : selection
+    const blocked = isPictureLane(lane) && !pictureTarget(key)
     const [, low, high] = controls[key]
     const label = targetLabel(this.base, key)
-    const depth = depthFor(this.base, lane)
-    const { quiet, peak } = predict(this.base, key, lane, amount, range)
     const targets = children(this.base, key)
-    const score = scoreSource(lane), sensor = sceneSensors[sensorIndex(lane)]
     const mode = this.chain?.mode
-    const name = signalName(lane, mode)
-    const value = Number((100 * amount).toFixed(4))
     return html`<section>
       <div class="line">
         <strong>${active ? label : percent(amount)}</strong>
         ${active ? html`<small>${percent(amount)}</small>`
-          : html`<button class="primary" aria-description=${dormant ? 'Replace the saved connection with this preview.' : 'Use the signal, amount and range shown below.'}
+          : html`<button class="primary" ?disabled=${blocked} aria-description=${dormant ? 'Replace the saved connection with this preview.' : 'Use the signal, amount and range shown below.'}
                 @click=${() => this.write(selection)}>Add ${label} connection</button>`}
       </div>
       ${dormant ? html`<small>Adding replaces the saved connection for ${label}.</small>
         <button @click=${() => this.reconnect(key)}>Reconnect previous · ${signalName(saved.lane, mode)} ${percent(saved.amount)}
           ${saved.range ? saved.range.min + '–' + saved.range.max + ' ×' + saved.range.scale + ' curve ' + saved.range.curve : 'relative'}</button>` : nothing}
-      <div class="note">${name} alone · ${depth}% depth · ${display(key, quiet)} → ${display(key, peak)} at peak
-        ${quiet === peak ? html`<small>${!depth ? 'Depth zero. Adjust shared depth separately.' : !amount ? 'Amount zero.' : 'No travel. Try the opposite sign or a wider range.'}</small>` : nothing}
-        ${range ? html`<small>Silence can hold the first value, even after disconnecting.</small>` : nothing}
-      </div>
       <control-path link .field=${key}></control-path>
       <small>${active ? '' : 'Preview · '}${low}–${high} · Base ${display(key, this.base[key])} · Live ${display(key, this.settings[key])}</small>
       ${targets.length ? html`<small>Macro moves ${targets.map(k => targetLabel(this.base, k)).join(', ')}.</small>` : nothing}
-      <chain-lane .label=${label} .lane=${lane} @lane-change=${(e: CustomEvent<ChainLane | 0>) => this.edit({ lane: e.detail })}></chain-lane>
-      <small>${score ? score.tip : sensor ? sensor.tip + (isTrigger(lane) && key === 'audioSynth' && amount > 0 ? ' Each trigger can play a new note.' : '')
-        : lane ? signalName(lane, 'File') + ' with audio · ' + signalName(lane, 'Water') + ' with Water.' : 'Follow the full selected input.'}
-        ${!score && !sensor && !mode ? ' Waiting for input.' : ''}</small>
+      <sidechain-fields .label=${label} .base=${this.base} .param=${key}
+        .value=${active ? saved : selection} @sc-edit=${(e: CustomEvent<SidechainValue>) => this.edit(e.detail)}></sidechain-fields>
+      ${!scoreSource(lane) && sensorIndex(lane) < 0 && !mode ? html`<small>Waiting for input.</small>` : nothing}
       ${!this.owns(lane) ? html`<small>${this.sensor ? 'Input' : 'Sens0R'} will list this connection.</small>` : nothing}
-      <div class="amount">
-        <input type="range" id="amount" min="-100" max="100" step="1" aria-label=${'Sidechain amount · ' + label}
-          .value=${String(value)} aria-valuetext=${percent(amount)}
-          @input=${(e: Event) => this.edit({ amount: (e.currentTarget as HTMLInputElement).valueAsNumber / 100 })}>
-        ${numberField('Amount %', value, -100, 100, 'Negative amounts reverse motion.', n => this.edit({ amount: n / 100 }), true)}
-      </div>
-      <route-range mic .param=${key} .range=${range} .depth=${depth}
-        @edit-range=${(e: CustomEvent<RouteRange | null>) => this.edit({ range: e.detail ?? undefined })}></route-range>
       ${active ? html`<button @click=${() => this.unmap(key)}>Remove ${label} connection</button>` : nothing}
     </section>`
   }

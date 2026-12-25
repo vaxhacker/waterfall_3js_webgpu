@@ -26,9 +26,22 @@
   cursor: default;
   border-color: #ffffff42;
 }
+.amount .links { margin: 10px 0 0; justify-content: space-between; }
+.link-toggle {
+  padding: 5px 12px;
+  border: 1px solid #fa91bc88;
+  background: #fa91bc22;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 5px;
+  font: inherit;
+  min-height: 30px;
+}
+.amount > .row strong { flex: 1; overflow-wrap: anywhere; }
+.amount:not([popover]) { max-width: 100%; }
 .channels .sidechain {
   color: var(--signal);
-  font-size: 15px;
+  font-size: 10px;
   line-height: 1;
 }
 .channels button[aria-expanded='true'] {

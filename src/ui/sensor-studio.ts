@@ -3,7 +3,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
-import { isTrigger, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
+import { isPictureLane, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit } from './events'
 import type { Field } from './fields'
@@ -20,6 +20,7 @@ import styles from './styles/sensor-studio.css'
 
 const tabs = [
   { id: 'Signals', help: 'Sensitivity, follower timing and individual trigger envelopes.' },
+  { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
   { id: 'Water pickup', help: 'Mix flowing water, contacts and reflections. Control the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
@@ -40,6 +41,7 @@ export class SensorStudio extends RouteEditor {
   declare private lane: SceneLane
   declare private view: View
   private unwatch: (() => void) | undefined
+  private watchesPictures = false
 
   constructor() {
     super()
@@ -47,7 +49,13 @@ export class SensorStudio extends RouteEditor {
     this.view = 'Signals'
     this.compactSliders = true
     new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.preview,
-      () => { this.unwatch ??= this.chain?.watchScene() },
+      () => {
+        const pictures = isPictureLane(this.lane)
+        if (this.unwatch && this.watchesPictures === pictures) return
+        this.unwatch?.()
+        this.watchesPictures = pictures
+        this.unwatch = this.chain?.watchScene(pictures)
+      },
       () => { this.unwatch?.(); this.unwatch = undefined })
   }
   protected override get base() { return this.authored ?? super.base }
@@ -59,18 +67,18 @@ export class SensorStudio extends RouteEditor {
     super.willUpdate(changes)
     if (changes.has('owner') || !this.hasUpdated) {
       const links = consumers(this.base, true).targets
-      // On a fresh score, lead with a note trigger or the first sound
-      // mapping. Do not switch away from a chosen lane on later hits.
-      const sound = links.filter(key => key.startsWith('audio'))
-      const routed = sound.find(key => isTrigger(this.base.chainLanes[key] ?? 0)) ?? sound[0] ?? links[0]
+      const routed = links[0]
       this.lane = (routed && this.base.chainLanes[routed] || 4) as SceneLane
+      if (isPictureLane(this.lane)) this.view = 'Synesthesia'
+      else if (this.view === 'Synesthesia') this.view = 'Signals'
     }
   }
 
   async reveal(field: Field) {
     if (!(sensorKeys as readonly string[]).includes(field)) return false
-    this.view = field.startsWith('scene') ? 'Signals'
+    this.view = field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
       : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup'
+    if (this.view === 'Synesthesia' && !isPictureLane(this.lane)) this.lane = 37
     return revealSetting(this, field)
   }
   async openTarget(target: Parameter) {
@@ -78,14 +86,14 @@ export class SensorStudio extends RouteEditor {
     const lane = this.base.chainLanes[target] ?? 0
     if (sensorIndex(lane) >= 0) {
       this.lane = lane as SceneLane
-      this.view = 'Signals'
+      this.view = isPictureLane(lane) ? 'Synesthesia' : 'Signals'
     } else this.view = 'Water pickup'
     await this.updateComplete
     await this.targets?.open(target)
   }
   private choose(lane: SceneLane) {
     this.lane = lane
-    this.view = 'Signals'
+    this.view = isPictureLane(lane) ? 'Synesthesia' : 'Signals'
   }
 
   private connectionBar() {
@@ -135,6 +143,19 @@ export class SensorStudio extends RouteEditor {
       ${this.dial('sceneThreshold', 'Scene threshold')}${this.dial('sceneCooldown', 'Retrigger delay')}${this.dial('sceneDecay', 'Trigger decay')}
     </div>`
   }
+  private synesthesia() {
+    return html`<h3>Synesthesia <span>Color to sidechain</span></h3>
+      <p>Choose Light, Chroma, Warmth, Change or Hue above. Level follows the picture.
+        Trigger pulses when the signal rises past the threshold. Use the shared controls below for timing.</p>
+      <div class="follow">
+        ${this.dial('pictureX','Sample X')}${this.dial('pictureY','Sample Y')}
+        ${this.dial('pictureSize','Sample size')}
+        <div class="swatch" aria-label=${'Target hue ' + this.settings.pictureHue + '°'}
+          style=${'background:hsl(' + this.settings.pictureHue + ' 86% 56%)'}></div>
+        ${this.dial('pictureHue','Target hue')}${this.dial('pictureBand','Hue tolerance')}
+      </div>
+      <details><summary>Level and trigger settings</summary>${this.signals()}</details>`
+  }
   private pickup() {
     const state = this.editor.processing
     const saved = this.base.senseFalls
@@ -169,7 +190,7 @@ export class SensorStudio extends RouteEditor {
     const scene = consumers(this.base, true)
     const common = water ? consumers(this.base) : undefined
     const glue = [...scene.glue, ...common?.glue ?? []]
-    const origin = water && this.view !== 'Signals' ? 0 : this.lane
+    const origin = water && (this.view === 'Water pickup' || this.view === 'Contacts') ? 0 : this.lane
     return html`<section class="links">
       ${!this.detail && this.view === 'Water pickup' ? html`<environmental-meter></environmental-meter>` : nothing}
       ${!this.detail && water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
@@ -185,7 +206,7 @@ export class SensorStudio extends RouteEditor {
       </div>` : nothing}
       ${!this.detail ? html`${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
           ${g.name} · ${signalName(g.lane, this.chain?.mode)} ↗</button>`)}
-        <music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>` : nothing}
+        ${isPictureLane(origin) ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>`}` : nothing}
     </section>`
   }
   protected override render() {
@@ -196,8 +217,13 @@ export class SensorStudio extends RouteEditor {
         @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`)}
       <div class="surface">
         <studio-tabs label="Sens0R controls" .tabs=${tabs} .selected=${this.view}
-          @change-view=${(e: CustomEvent<View>) => { this.view = e.detail }}>
+          @change-view=${(e: CustomEvent<View>) => {
+            this.view = e.detail
+            if (this.view === 'Synesthesia' && !isPictureLane(this.lane)) this.lane = 37
+            if (this.view !== 'Synesthesia' && isPictureLane(this.lane)) this.lane = 4
+          }}>
           <div class="deck">${keyed(this.editor, this.view === 'Signals' ? this.signals()
+            : this.view === 'Synesthesia' ? this.synesthesia()
             : this.view === 'Water pickup' ? this.pickup() : this.contacts())}</div>
         </studio-tabs>
         ${keyed(this.editor, this.links())}

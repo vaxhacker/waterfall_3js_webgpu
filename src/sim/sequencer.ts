@@ -6,7 +6,7 @@ import { sleeveKeys } from './sleeve-keys'
 import { rainKeys } from './lofi-keys'
 import type { audioNodes } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
-import { isTrigger } from './scene-signals'
+import { isPictureLane, isTrigger } from './scene-signals'
 import type { SoundScene } from './soundscape'
 
 // Two bars of sixteenth notes. The first pitch is a bass note, a separate
@@ -537,7 +537,7 @@ export function synthReader() {
 
 export function synthTrigger(s: SoundScene) {
   const lane = s.chainLanes?.audioSynth
-  return lane && isTrigger(lane) && ((s.routes?.audioSynth ?? 0) & 16)
+  return lane && !isPictureLane(lane) && isTrigger(lane) && ((s.routes?.audioSynth ?? 0) & 16)
     && (s.routeAmounts?.audioSynth?.[16] ?? 1) > 0 && s.sceneDepth !== 0 ? lane : undefined
 }
 

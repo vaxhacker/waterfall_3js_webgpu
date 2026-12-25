@@ -1,3 +1,4 @@
+.swatch { display:block; align-self: center; min-height:24px; border-radius: 5px; }
 :host {
   display: block;
   --aqua:#78f0df;

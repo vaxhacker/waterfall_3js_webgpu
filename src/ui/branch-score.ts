@@ -6,7 +6,7 @@ import { matchesRecipe } from './preset-picker'
 import styles from './styles/control-stack.css'
 
 function guidance(s: Settings, routed: boolean, occupied: boolean) {
-  if (occupied) return 'Synth level follows another source. In Mixer › Synth, hold its pink dot or press ↓ on it to change sources.'
+  if (occupied) return 'Synth level follows another source. In Mixer › Synth, open SC to change sources.'
   if (!s.foliage || !s.branchCover)
     return 'Choose Rain bells to grow flowering vines, or turn on Vegetation and raise Branching density.'
   if (!s.branchForks) return 'Raise Side shoots to open forks and hear their accents.'
@@ -15,9 +15,9 @@ function guidance(s: Settings, routed: boolean, occupied: boolean) {
   if (routed) {
     if (!s.sceneDepth) return 'Raise Scene depth in Sens0R to hear the accents.'
     if ((s.routeAmounts.audioSynth?.[16] ?? 1) <= 0)
-      return 'Set a positive amount on the pink dot for Synth level to play a note on each trigger.'
+      return 'Set a positive amount in SC for Synth level to play a note on each trigger.'
     if (!s.audioLevel) return 'Master is at zero. Raise it in Mixer to hear the accents.'
-    return 'Enable audio in Mixer, then restart the scene or splash beside the bank. Hold the pink dot on Synth level to edit the link.'
+    return 'Enable audio in Mixer, then restart the scene or splash beside the bank. Open SC on Synth level to edit the link.'
   }
   return s.growSeconds
     ? 'Restart to see the first shoots. Link growth accents to play a note as each larger fork opens.'
@@ -48,7 +48,7 @@ export class BranchScore extends SettingsPanel {
     const timed = s.foliage && s.branchCover && s.growSeconds
     const hint = ours
       ? 'Restore the previous synth and routes.'
-      : 'Set a soft synth voice for new forks. Spare pink dots link growth to Filter peak and Flower glow.'
+      : 'Set a soft synth voice for new forks. Free sidechain inputs link growth to Filter peak and Flower glow.'
     return html`
       ${timed ? html`<button type="button" class="toggle"
         aria-description="Start growth from the beginning. This also restarts the camera, physics and modulation clocks."
