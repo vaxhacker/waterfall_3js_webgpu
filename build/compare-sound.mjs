@@ -1,7 +1,7 @@
 /**
  * Says whether this checkout makes the same sound as another one: the same
  * nodes, wires, levels and random draws, in the same order and at the same time.
- *   node build/compare-sound.mjs ../other-checkout [part of a scene's name]
+ *   node build/compare-sound.mjs ../other-checkout [PART/PARTS | part of a scene's name]
  * Both play the same scenes on a stand-in for the browser's audio. The first
  * line that differs is printed. Nothing is heard and no browser is needed.
  * Parts may change places within one instant if they share no node. The calls
@@ -521,7 +521,11 @@ const nodeNames = /Worklet:[\w-]+|[A-Z][A-Za-z]+\d+/g
 const [, , other, only = ''] = process.argv
 if (!other) throw Error('Pass the path of the checkout to compare with')
 const [here, there] = [scenes(await soundOf('.')), scenes(await soundOf(other))]
-const names = Object.keys(there).filter((name) => name.includes(only))
+const [part, parts] = /^\d+\/\d+$/.test(only) ? only.split('/').map(Number) : []
+const names = Object.keys(there).filter((name, i) =>
+  parts ? i % parts === part : name.includes(only),
+)
+if (!names.length) throw Error(`No scene for ${only}`)
 let total = 0
 let moved = 0
 let different = 0
