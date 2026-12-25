@@ -10,12 +10,15 @@ const { outputFiles } = await build({
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { formerScene, previousTitles, renamedScenes, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
       export { assignable } from './src/sim/destinations'
       export { laterDefaults } from './src/sim/later-settings'
+      export { macros } from './src/sim/macros'
+      export { macroPresets } from './src/sim/macro-presets'
+      export { default as formerSettings } from './src/sim/removed-scenes.json'
       export { Crossfader } from './src/sim/crossfader'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -35,7 +38,7 @@ const { outputFiles } = await build({
 const {
   pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults,
+  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
@@ -204,6 +207,49 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
   }))
   assert.equal(saved.cues[0].scene, current)
   assert.equal(saved.name, 'Local test')
+})
+
+test('links and saved tours with a scene that was taken out open the one before it', async () => {
+  const old = 'The Bronze Meridian', instead = 'The Fourteenth Mark'
+  assert.equal(JSON.parse(await readShare('#p=1j2p5bf')).preset, instead)
+  const saved = await readTour(wire('tour', {
+    name: 'Local test', loop: false, cues: [{ scene: old, hold: 6, mode: 'Cut', in: 0, out: 0 }],
+  }))
+  assert.equal(saved.cues[0].scene, instead)
+})
+
+test('a title from before leads straight to a scene, and one that was taken out kept its settings', () => {
+  for (const [old, now] of previousTitles) {
+    assert.ok(!presets.some(({ name }) => name === old), old)
+    assert.ok(presets.some(({ name }) => name === now), `${old} leads to ${now}`)
+    assert.ok(renamedScenes.has(old) || formerSettings[old], old)
+  }
+})
+
+test('an edited copy of a scene that was taken out looks as it did', async () => {
+  const old = 'The Bronze Meridian', patch = { $mix: 1, flow: 7.25 }
+  const was = validateSettings({ ...defaults, ...formerSettings[old], flow: 7.25 })
+  const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
+  const side = { preset: old, patch }
+  const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+  const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
+  assert.deepEqual(validateSettings(linked.settings), was)
+  assert.deepEqual(Crossfader.restore(linked.crossfader).slot('B').settings, was)
+  const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
+  const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [stop] }))
+  assert.deepEqual(tour.cues[0].settings, was)
+  const { tours: [stored] } = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] }))
+  assert.deepEqual(stored.cues[0].settings, was)
+  // It keeps its macros too, by the names people know.
+  assert.deepEqual(macros(was).slice(0, 3).map(({ label }) => label), ['Draw wire', 'Broken ledge', 'Stretch the light'])
+  assert.equal(macroPresets(was)[0].name, 'Ring of hours')
+})
+
+test('a long tour of scenes that were taken out opens without a wait', () => {
+  // Only what sets such a scene apart is added to a stop, and it is worked out once.
+  for (const title of previousTitles.keys()) assert.ok(Object.keys(formerScene(title) ?? {}).length < 400, title)
+  assert.equal(formerScene('The Bronze Meridian'), formerScene('The Bronze Meridian'))
+  assert.equal(formerScene('The Fourteenth Mark'), undefined)
 })
 
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
