@@ -20,5 +20,5 @@ export const fathomzApp = defineApp({
   glyph: 'M3 12q7-8 14 0q-7 8-14 0M17 12l4-4v8zM7 11h.1M12 9q2 3 0 6',
   tags: ['nature', 'animals', 'water'],
   use: 'Let reef fish, manta rays and moon jellies swim in the pool, at your depth, speed and colors.',
-  lore: 'A stamp album from the pump room. Every stamp is of something that should not fit through the intake.',
+  lore: 'A stamp album from the pump room. Nothing in it should fit through the intake.',
 })

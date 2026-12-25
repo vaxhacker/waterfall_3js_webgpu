@@ -2804,9 +2804,13 @@ export class Renderer {
       : 0
     const slideSpray = slide && flowing ? slideDrops(s, q) : 0
     const airBehind = (mirror: boolean) => {
-      const depth = this.view(mirror ? this.noAir ??= device.createTexture({ size: [1, 1], format: DEPTH, usage: GPUTextureUsage.TEXTURE_BINDING }) : rt.depth)
+      if (mirror) this.noAir ??= device.createTexture({ size: [1, 1], format: DEPTH, usage: GPUTextureUsage.TEXTURE_BINDING })
+      const depth = this.view(mirror ? this.noAir! : rt.depth)
       let group = this.air.get(depth)
-      if (!group) this.air.set(depth, group = device.createBindGroup({ layout: p.airDepth, entries: [{ binding: 2, resource: depth }] }))
+      if (!group) {
+        group = device.createBindGroup({ layout: p.airDepth, entries: [{ binding: 2, resource: depth }] })
+        this.air.set(depth, group)
+      }
       return group
     }
     const drawMotes = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
