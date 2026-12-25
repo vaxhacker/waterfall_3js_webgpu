@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { bassEdge, trebleEdge } from '../sim/music-bands'
 import { drumLanes } from '../sim/break-score'
+import { colorLanes } from '../sim/color-sweep'
 import { grainLanes } from '../sim/grain-score'
 import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
 import type { ChainLane, Parameter } from '../sim/settings'
@@ -29,12 +30,15 @@ class LaneSelector extends LitElement {
     lane: { type: Number },
     label: {},
     compact: { type: Boolean },
+    sound: { type: Boolean },
     detector: { type: Boolean },
   }
   declare field?: Parameter
   declare lane?: ChainLane | -1
   declare label: string
   declare compact: boolean
+  /** It moves a sound, so the colors of the picture may move it. */
+  declare sound: boolean
   declare detector: boolean
   private chain?: Sidechain
   private refresh = () => this.requestUpdate()
@@ -113,7 +117,10 @@ class LaneSelector extends LitElement {
         </optgroup>
         <optgroup label="Drum pattern">
           ${drumLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>` : nothing}
+        </optgroup>
+        ${this.sound ? html`<optgroup label="Synesthesia · color">
+          ${colorLanes.map(({ id, name }) => option(id, name))}
+        </optgroup>` : nothing}` : nothing}
       </select>
     </label>`
   }

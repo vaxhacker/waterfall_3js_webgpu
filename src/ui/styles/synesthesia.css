@@ -1,0 +1,90 @@
+/* A printed sheet: warm paper, black ink, and red, yellow and blue. */
+:host { display: block; min-width: 0; container: synesthesia / inline-size; }
+article {
+  --paper: #f2e8d3;
+  --ink: #191510;
+  --red: #d5301f;
+  --aqua: #b3261a;
+  --ui-muted: #594f41;
+  --ui-label: 13px;
+  --ui-detail: 12px;
+  --ui-hover: #e2d5b9;
+  --ui-stroke: 1px solid #19151055;
+  --desk-style: light;
+  --desk-font: Futura, 'Century Gothic', 'URW Gothic', 'Avant Garde', 'Avenir Next', system-ui, sans-serif;
+  --desk-field-bg: #faf3e2;
+  --desk-field-ink: #191510;
+  --desk-face: #191510;
+  --desk-corner: 0;
+  --desk-round: 0;
+  --desk-track: 4px;
+  --desk-thumb: 13px;
+  --desk-highlight: none;
+  color: var(--ink);
+  color-scheme: light;
+  font: 14px/1.3 var(--desk-font);
+  background: var(--paper);
+  overflow: clip;
+}
+header { display: flex; align-items: stretch; justify-content: space-between; gap: 18px; border-bottom: 5px solid var(--ink); }
+h2 { flex: 0 1 262px; margin: 0; color: var(--ink); padding: 11px 0 9px 16px; }
+h2 svg { display: block; color: var(--ink); width: 100%; height: auto; }
+h3 { margin: 0 0 7px; color: var(--ink); font: 700 15px/1.2 var(--desk-font); text-transform: lowercase; }
+small { color: var(--ui-muted); font-size: 12px; line-height: 1.35; }
+
+button {
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: none;
+  box-shadow: none;
+  font: 500 13px/1.15 var(--desk-font);
+  cursor: pointer;
+}
+button:hover { background: var(--ui-hover); }
+button[aria-pressed='true'] { color: #fff8e8; background: var(--ink); }
+
+/* The chosen instrument is a red block that hangs from the edge. */
+.players { display: flex; }
+.players button { padding: 0 14px; font-size: 14px; }
+.players button[aria-pressed='true'] { background: var(--red); }
+p[role='status'] { margin: 0; padding: 8px 16px; min-height: 18px; color: var(--ink); font-size: 13px; }
+
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr) 286px; border-block: 1px solid var(--ink); }
+.notes { display: grid; align-content: start; gap: 9px; padding: 13px 14px 12px; border-left: 1px solid var(--ink); }
+#wheel { width: 212px; height: 212px; margin: 2px auto 4px; }
+.wheels { display: grid; grid-template-columns: 1fr 1fr; }
+.wheels button { display: flex; align-items: center; gap: 6px; padding: 4px 6px; text-align: left; }
+.wheels note-wheel { flex: none; width: 21px; height: 21px; }
+
+.lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.lower section { min-width: 0; padding: 11px 16px 12px; }
+.sources { border-left: 1px solid var(--ink); }
+/* On paper the rail needs ink. */
+flow-slider::part(track) { --track: linear-gradient(90deg, var(--red) var(--fill), #19151030 var(--fill)); }
+.sweep { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 20px; }
+.sweep h3, .paths { grid-column: 1 / -1; }
+.paths { display: flex; margin: 0 0 8px -11px; }
+.source { display: grid; grid-template-columns: 66px minmax(0, 1fr) minmax(0, 1.15fr); gap: 11px; align-items: center; min-height: 28px; }
+.source b { font-weight: 600; }
+.bar { position: relative; display: flex; justify-content: space-between; padding-top: 9px; }
+.bar::before, .bar i { content: ''; position: absolute; inset: 0 0 auto; height: 7px; background: #1915101f; }
+.bar i { background: var(--ink); transform: scaleX(0); transform-origin: left; }
+.source:nth-of-type(1) i { background: #efb21a; }
+.source:nth-of-type(2) i { background: var(--red); }
+.source:nth-of-type(3) i { background: #234fa8; }
+.bar small { font-size: 11px; line-height: 1.2; }
+.moves { overflow: hidden; color: var(--ui-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+@container synesthesia (max-width: 640px) {
+  header { flex-direction: column; gap: 0; }
+  h2 { flex: none; width: 236px; }
+  .players { flex-wrap: wrap; }
+  .players button { flex: 1 0 auto; min-height: 44px; }
+  .sweep { grid-template-columns: minmax(0, 1fr); }
+  .sheet, .lower { grid-template-columns: minmax(0, 1fr); }
+  .notes, .sources { border-left: 0; border-top: 1px solid var(--ink); }
+  .paths button, .wheels button { min-height: 44px; }
+}

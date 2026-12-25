@@ -92,6 +92,7 @@ import { rippleDefaults, rippleControls } from './ripples'
 import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
+import type { ColorLane } from './color-sweep'
 import type { SceneLane } from './scene-signals'
 import { insertDefaults, insertControls } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
@@ -1065,7 +1066,7 @@ export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
-export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
+export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane | ColorLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {

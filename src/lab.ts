@@ -16,6 +16,8 @@ import { Sidechain } from './sim/sidechain'
 import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
+import { PictureReader } from './gpu/picture-reader'
+import { followsColor } from './sim/color-sweep'
 import { LoupeMonitor } from './gpu/loupe'
 import { PalmMonitor } from './gpu/palm-monitor'
 import { MossMonitor } from './gpu/moss-monitor'
@@ -435,6 +437,26 @@ export class Lab {
     return () => {
       if (this.glass === glass) delete this.glass
     }
+  }
+  private colors: PictureReader | undefined
+  private lastColors = -Infinity
+  /** Hands the finished picture to Synesthesia, about twelve times a second.
+   * Costs nothing in a scene where nothing listens to colors. */
+  private readColors(device: GPUDevice, output: GPUTexture, scene: Settings, now: number) {
+    const { picture } = this.chain, { arrivingSettings } = this.stage
+    if (!picture.watched && !followsColor(scene) && !(arrivingSettings && followsColor(arrivingSettings))) {
+      // The next listener must not hear the picture of long ago.
+      if (picture.seen) picture.clear()
+      return
+    }
+    picture.tick = this.audio.readTick() ?? this.sim.signalTime * this.settings.audioTempo / 15
+    picture.aspect = output.width / output.height
+    if (now - this.lastColors < 80) return
+    if (this.colors?.device !== device) {
+      this.colors?.destroy()
+      this.colors = new PictureReader(device)
+    }
+    if (this.colors.read(output, (pixels) => picture.receive(pixels, .35))) this.lastColors = now
   }
   private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
@@ -900,6 +922,7 @@ export class Lab {
     this.scrubTour()
     this.previewStage?.destroy()
     this.stills?.dispose()
+    this.colors?.destroy()
     this.spatial?.destroy()
     delete this.glass
     for (const monitor of this.videoMonitors) monitor.close()
@@ -1442,6 +1465,7 @@ export class Lab {
           else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
+        if (!this.capture) this.readColors(device, output, scene, now)
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
         if (this.poolMonitor && !this.capture && !this.obscured()) renderer.paintPool(this.poolMonitor, refreshMonitors)
         if (logging) {

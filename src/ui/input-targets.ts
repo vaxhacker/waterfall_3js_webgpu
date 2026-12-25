@@ -4,6 +4,7 @@ import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { assignable, editMapping } from '../sim/modulation'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
+import { hearsColor } from '../sim/color-sweep'
 import { scoreSource, sceneSensors, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
@@ -262,7 +263,7 @@ export class InputTargets extends SettingsPanel {
       <control-path link .field=${key}></control-path>
       <small>${active ? '' : 'Preview · '}${low}–${high} · Base ${display(key, this.base[key])} · Live ${display(key, this.settings[key])}</small>
       ${targets.length ? html`<small>Macro moves ${targets.map(k => targetLabel(this.base, k)).join(', ')}.</small>` : nothing}
-      <chain-lane .label=${label} .lane=${lane} @lane-change=${(e: CustomEvent<ChainLane | 0>) => this.edit({ lane: e.detail })}></chain-lane>
+      <chain-lane .label=${label} .sound=${hearsColor(key)} .lane=${lane} @lane-change=${(e: CustomEvent<ChainLane | 0>) => this.edit({ lane: e.detail })}></chain-lane>
       <small>${score ? score.tip : sensor ? sensor.tip + (isTrigger(lane) && key === 'audioSynth' && amount > 0 ? ' Each trigger can play a new note.' : '')
         : lane ? signalName(lane, 'File') + ' with audio · ' + signalName(lane, 'Water') + ' with Water.' : 'Follow the full selected input.'}
         ${!score && !sensor && !mode ? ' Waiting for input.' : ''}</small>

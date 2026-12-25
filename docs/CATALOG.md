@@ -95,6 +95,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Once Around the Power Station](https://thewaterfall.co/#t=16rshln) | 2 min 17 s | 8 | Below the Kick | Four Stacks |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
+| [Once Around the Color Wheel](https://thewaterfall.co/#t=1jexyhu) | 4 min 34 s | 12 | The Wrong Floor | The Red Sacrament |
 
 ## Scenes
 

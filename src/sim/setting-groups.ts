@@ -3,6 +3,7 @@
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { sweepSettings } from './color-sweep'
 import { iceSettings } from './ice-cone'
 import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
@@ -42,6 +43,7 @@ export const settingGroups = [
   iceSettings,
   redwoodSettings,
   xmasSettings,
+  sweepSettings,
 ] as const
 
 type Groups = typeof settingGroups

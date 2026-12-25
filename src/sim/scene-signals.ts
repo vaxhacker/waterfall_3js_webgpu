@@ -1,5 +1,6 @@
 import { drumLanes, drumSignal } from './break-score'
 import { grainLanes, grainSignal } from './grain-score'
+import { colorLanes, colorSignal } from './color-sweep'
 import { defineDials } from './dials'
 import type { Parameter, Settings } from './settings'
 
@@ -13,6 +14,7 @@ export * from './scene-detectors'
 const parts = [
   ...drumLanes.map((part) => ({ ...part, signal: drumSignal })),
   ...grainLanes.map((part) => ({ ...part, signal: grainSignal })),
+  ...colorLanes.map((part) => ({ ...part, signal: colorSignal })),
 ]
 const scores = new Map<number, (typeof parts)[number]>(parts.map((part) => [part.id, part]))
 export const scoreSource = (id: number) => scores.get(id)

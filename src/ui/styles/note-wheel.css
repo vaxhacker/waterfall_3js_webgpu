@@ -1,0 +1,9 @@
+:host { display: block; }
+svg { display: block; width: 100%; height: 100%; overflow: visible; }
+g path { stroke: #f2e8d3; stroke-width: 3; transition: transform .12s ease-out; }
+g[data-lit] path { transform: scale(1.07); }
+text { fill: #191510; font: 700 15px/1 var(--desk-font, system-ui); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+#needle { fill: #191510; opacity: 0; }
+#heart { fill: #19151026; }
+:host([small]) g path { stroke-width: 7; }
+@media (prefers-reduced-motion: reduce) { g path { transition: none; } }

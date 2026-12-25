@@ -1,5 +1,6 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { assignable, channels, type Channel } from '../sim/modulation'
+import { hearsColor } from '../sim/color-sweep'
 import { firstSceneLane, scoreSource } from '../sim/scene-signals'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
@@ -235,6 +236,7 @@ export class ParameterRoutes extends LitElement {
       ${bit === 16
         ? html`<chain-lane
             .label=${label}
+            .sound=${hearsColor(this.param)}
             .lane=${this.sources?.chainLanes[this.param]}
             @lane-change=${(e: CustomEvent<number>) =>
               emit(this, 'route-amount', { key: this.param, bit, amount: this.amounts?.[bit] ?? 1, lane: e.detail })}
