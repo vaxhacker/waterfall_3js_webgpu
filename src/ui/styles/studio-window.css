@@ -658,13 +658,6 @@ small {
 /* Too short for the whole viewer, so it scrolls. The bar keeps its place, or
    the viewer could flip between its wide and narrow layouts. */
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
-:host(#duplowelt) {
-  --window-width: min(720px, 100vw - 16px);
-  --window-height: calc(100dvh - 80px);
-  left: clamp(8px, 2vw, 32px);
-  top: min(54px, 6dvh);
-}
-:host(#duplowelt.instrument) #content { padding: 0; border-top: 0; }
 /* The standalone synth fits the faceplates. The mixer supplies the rack. */
 :host(#wf2080) {
   --window-width: 640px;

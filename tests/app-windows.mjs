@@ -72,7 +72,6 @@ export const apps = {
   rainmaker: 'rainmaker-studio',
   city: 'city-studio',
   wf2080: 'wf2080-studio',
-  duplowelt: 'duplowelt-studio',
   wf33: 'wf33-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',

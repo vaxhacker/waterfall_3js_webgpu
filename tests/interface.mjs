@@ -457,7 +457,6 @@ async function tension(browser) {
 const city = bench(async (page, browser) => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
-  await (await import('./duplowelt-device.mjs')).checkDuplowelt(page)
   await (await import('./wf33-device.mjs')).checkWf33(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)

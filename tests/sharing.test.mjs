@@ -373,15 +373,15 @@ test('a long tour of scenes that were taken out opens without a wait', () => {
 test('compact stops leave unused instrument strips on the preset and keep explicit edits', () => {
   const name = 'Ribbon Candy, Still Warm'
   const base = preset(presets.findIndex(p => p.name === name))
-  const edits = { audioDuploweltGateB: 140, audioMixDuploweltTapeA: -15, audioDuplowelt: 42, audioDuploweltPitchD: 0 }
+  const edits = { audioWf33X: 45, audioMixWf33TapeA: -15, audioWf33: 42, audioWf33Sound: 0 }
   const patch = readTourPatch({ $mix: 1, ...edits }, name)
   // Keep the old dye, but don't expand the defaults of the new instrument
   // into every stop. A file can still explicitly select a factory value.
   assert.equal(patch.dyeCurls, laterDefaults.dyeCurls)
-  assert.ok(!Object.hasOwn(patch, 'audioDuploweltSweep'))
+  assert.ok(!Object.hasOwn(patch, 'audioWf33Bright'))
   for (const [key, value] of Object.entries(edits)) assert.equal(patch[key], value)
   assert.deepEqual({ ...base, ...patch }, { ...base, ...laterDefaults, ...edits })
-  assert.throws(() => readTourPatch({ $mix: 1, audioDuploweltGateB: -2 }, name), /invalid number/)
+  assert.throws(() => readTourPatch({ $mix: 1, audioWf33X: -101 }, name), /invalid number/)
 })
 
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {

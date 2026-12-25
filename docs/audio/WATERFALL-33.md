@@ -26,7 +26,7 @@ Notes follow the root pitch and tempo in Орбита. The strip sends to Return
 
 Open **Sample card** and choose a single pitched note for each left corner. Try **Vapor**, set Size to zero, move the stick all the way left and drag up and down. **Bypass** compares the two new waves with the original pair. Move the stick right to hear Glass and Hollow on their own.
 
-From the [Legowelt Yamaha SY35 pack](https://www.legowelt.org/samples/), try `Synth-ArtVoice1.wav` in the upper left and `Synth-MysteryBell3hiAndLoud.wav` in the lower left. Set the recorded pitches near 262.7 and 262.1 Hz. Switch to Eight and raise Size to hear the waves pass into the two FM voices. See the [local WAV guide](DUPLOWELT.md#play-your-own-sounds) for import limits and permissions.
+From the [Legowelt Yamaha SY35 pack](https://www.legowelt.org/samples/), try `Synth-ArtVoice1.wav` in the upper left and `Synth-MysteryBell3hiAndLoud.wav` in the lower left. Set the recorded pitches near 262.7 and 262.1 Hz. Switch to Eight and raise Size to hear the waves pass into the two FM voices. See the [local WAV guide](SAMPLE-CARDS.md) for import limits and tuning.
 
 The synth finds a strong section about ten periods long and measures its harmonics. It draws one repeating cycle in several pitch bands. The sound keeps the program’s own pitch, envelope and motion. Loading another note during a chord fades between waves over 35 ms. Local sounds are shared across the three programs in this tab. Saved scenes carry the stick position and sound settings alone.
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkSampleCard } from './sample-card-device.mjs'
 
 /** Run the voice as the deck does and measure what it plays. */
 async function renderWf2080(page) {
@@ -64,6 +65,7 @@ export async function checkWf2080(page) {
     await rack.locator('canvas').waitFor()
     assert.deepEqual(await tuned(), [], 'opening changes nothing')
     assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
+    await checkSampleCard(page, rack, 'Wf2080')
     await button('Strings').click()
     const [strings] = await tuned()
     assert.equal(strings.audioWf2080Sound, 1)

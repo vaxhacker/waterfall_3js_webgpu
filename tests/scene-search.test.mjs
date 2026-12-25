@@ -437,8 +437,8 @@ test('Apps and scenes share exact hashtags, accent folding and multiword searche
 
 test('Everyday words find the Apps that do the job', () => {
   for (const [words, ids] of Object.entries({
-    music: 'drums infinity agate tekher synth steel didgeridoo bells rainmaker sankyoku chant choir drone brin carrier wf2080 panford duplowelt',
-    drums: 'drums infinity agate tekher duplowelt', beats: 'drums infinity tekher duplowelt', singing: 'chant choir', relax: 'drone brin falls',
+    music: 'drums infinity agate tekher synth steel didgeridoo bells rainmaker sankyoku chant choir drone brin carrier wf2080 panford',
+    drums: 'drums infinity agate tekher', beats: 'drums infinity tekher', singing: 'chant choir', relax: 'drone brin falls',
     'time of day': 'orrery suno', stars: 'orrery skybox', night: 'moonbeamz orrery', lights: 'suno moonbeamz beamz',
     wind: 'forecast', thunder: 'forecast', smoke: 'campfire dryft', volcano: 'caldera', trees: 'growroom', plants: 'growroom opium',
     building: 'wrlds hall', throw: 'splash skip drop', waterfall: 'designer whitewater', width: 'designer',

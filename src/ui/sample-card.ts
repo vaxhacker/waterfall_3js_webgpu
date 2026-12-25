@@ -68,7 +68,7 @@ export class SampleCardView extends LitElement {
         <b>${label}</b> <span title=${clip?.name ?? ''}>${clip?.name ?? 'Choose WAV…'}</span>
       </button>
       ${clip ? html`
-        ${i < this.card.tunedFrom ? nothing : html`<label title=${clip.estimated ? 'Estimated source pitch. Adjust by ear.' : 'Set the original pitch of this sound.'}>
+        <label title=${clip.estimated ? 'Estimated source pitch. Adjust by ear.' : 'Set the original pitch of this sound.'}>
           ${clip.estimated ? html`<span aria-label="Estimated pitch">≈</span>` : nothing}
           <input type="number" aria-description="Set the frequency of the recorded note before transposition." min="30" max="2000" step="0.1" aria-label=${`${label} source pitch in Hz`}
             .value=${String(clip.pitch)} @change=${(e: Event) => {
@@ -77,7 +77,7 @@ export class SampleCardView extends LitElement {
                 this.card.replace(i, { ...clip, pitch: box.valueAsNumber, estimated: false })
               else box.value = String(clip.pitch)
             }}/> Hz
-        </label>`}
+        </label>
         <button type="button" data-tip="Restore the built-in sound in this slot." aria-label=${`Remove ${label} sample`} @click=${() => this.card.replace(i)}>×</button>` : nothing}
     </div>`
   }

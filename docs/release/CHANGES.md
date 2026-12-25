@@ -11,7 +11,7 @@
 - Deer in HUSH turn, graze and plant their feet more naturally. The HUSH and TINSEL maps keep a drag inside the scene and help find room between neighbors.
 - The docked Explorer leaves room for the A/B crossfader, even on a phone. Open Mix settings above Explorer and press Escape to return to the mix.
 - Mix two views in TOASTER or choose a transition for each stop in Tour Editor. ON AIR has separate speaker and stream levels and can recover from a graphics interruption.
-- Play Duplowelt and WATERFALL-33 in their own windows. Load your own WAVs there or in WF-2080. Take the five-scene Synesthesia tour to hear how Sens0R uses the picture to move a control.
+- Play WATERFALL-33 with its vector stick. Load your own WAVs in WATERFALL-33 or WF-2080. Take the five-scene Synesthesia tour to hear how Sens0R uses the picture to move a control.
 - WaterfallLISP functions can return a mixer strip or a set of controls. Editing a function keeps its channel selection. Undo now treats a command that combines an immediate change with a gradual one as a single edit.
 - The opening scene sends less shader code to the graphics driver. Undo and Redo in Input stay in step with the toolbar. A full disk leaves older session histories intact, and shared links keep more of their original lighting.
 

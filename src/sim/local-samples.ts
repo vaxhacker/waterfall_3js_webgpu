@@ -15,7 +15,7 @@ export class SampleCard {
   private pending = 0
   private bypass = false
 
-  constructor(readonly labels: readonly string[], readonly tunedFrom = 0) {
+  constructor(readonly labels: readonly string[]) {
     this.slots = Array(labels.length).fill(undefined)
   }
 

@@ -55,12 +55,10 @@ export async function checkSampleCard(page, editor, id) {
     await card.getByText('2 low', { exact: true }).waitFor()
     assert.deepEqual(await card.locator('.pick span').allTextContents().then(a => a.slice(0, 2)), ['2 low', '10 high'])
     const number = card.locator('input[type=number]').first()
-    if (id !== 'Duplowelt') {
-      assert.ok(Math.abs(Number(await number.inputValue()) - 220) < 1)
-      await number.fill('221')
-      await number.press('Enter')
-      assert.equal(await card.evaluate(el => el.card.at(0).pitch), 221)
-    }
+    assert.ok(Math.abs(Number(await number.inputValue()) - 220) < 1)
+    await number.fill('221')
+    await number.press('Enter')
+    assert.equal(await card.evaluate(el => el.card.at(0).pitch), 221)
     const altered = await render(page, id)
     assert.ok(altered > 0.0001 && Math.abs(altered - ordinary) > 0.00001, [id, ordinary, altered])
     await pick([tone('1 valid.wav', 330), { name: '2 damaged.wav', mimeType: 'audio/wav', buffer: Buffer.from('RIFF') }])
@@ -74,56 +72,5 @@ export async function checkSampleCard(page, editor, id) {
   } finally {
     await card.getByText('Eject').click()
     await card.locator('summary').click()
-  }
-}
-
-export async function checkDuplowelt(page) {
-  await page.evaluate(async () => {
-    const view = document.createElement('instrument-view')
-    view.id = 'duplo-test'
-    view.style.cssText = 'position:fixed;left:0;top:0;width:720px;height:100vh;z-index:905;overflow:auto'
-    Object.assign(view, { app: 'duplowelt', standalone: true, settings: window.model.defaults, playing: true, audible: false })
-    view.addEventListener('tune', e => { view.settings = { ...view.settings, ...e.detail } })
-    view.addEventListener('wake-voice', e => { view.woken = e.detail; view.audible = true })
-    document.body.append(view)
-  })
-  const view = page.locator('#duplo-test'), unit = view.locator('duplowelt-studio')
-  const value = key => view.evaluate((el, name) => el.settings[`audioDuplowelt${name}`], key)
-  try {
-    await unit.locator('.power').click()
-    assert.equal(await view.evaluate(el => el.woken), 'Duplowelt')
-    const level = await value('')
-    assert.ok(level > 0)
-    await unit.getByText('Salt flats', { exact: true }).click()
-    assert.equal(await value('A'), 1025)
-    const step = unit.getByRole('button', { name: 'Track A, step 2', exact: true })
-    await step.click()
-    assert.equal(await value('A'), 1027)
-    await step.press('ArrowDown')
-    await page.keyboard.press('Space')
-    assert.equal((await value('B')) & 2, 2)
-    await unit.getByRole('button', { name: 'Reverse track B', exact: true }).click()
-    assert.equal(await value('Reverse'), 2)
-    await unit.getByLabel('Mute Track C', { exact: true }).click()
-    assert.equal(await value('Mute'), 4)
-    await unit.locator('.print').click()
-    assert.match(await unit.locator('.lcd strong').first().innerText(), /Print/)
-    await unit.getByText('Undo print').click()
-    assert.equal(await unit.locator('.lcd strong').first().innerText(), 'Fog bank')
-    await unit.locator('.power').click()
-    assert.equal(await value(''), 0)
-    await unit.locator('.power').click()
-    assert.equal(await value(''), level)
-    for (const w of [720, 610, 490, 390, 310]) {
-      await view.evaluate((el, w) => { el.style.width = w + 'px' }, w)
-      const layout = await unit.evaluate(el => [el.clientWidth, el.scrollWidth, el.shadowRoot.querySelectorAll('.step').length])
-      assert.equal(layout[2], 80)
-      assert.ok(layout[0] > 0 && layout[1] <= layout[0] + 1, [w, ...layout])
-    }
-    await checkSampleCard(page, unit, 'Duplowelt')
-    await view.evaluate(el => { el.app = 'wf2080' })
-    await checkSampleCard(page, view.locator('wf2080-studio'), 'Wf2080')
-  } finally {
-    await view.evaluate(el => el.remove())
   }
 }

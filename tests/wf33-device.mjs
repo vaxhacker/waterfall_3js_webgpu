@@ -1,6 +1,6 @@
 /** WATERFALL-33 in Chrome: its buttons, its stick and its paths. */
 import assert from 'node:assert/strict'
-import { checkSampleCard } from './duplowelt-device.mjs'
+import { checkSampleCard } from './sample-card-device.mjs'
 
 export async function checkWf33(page) {
   await page.evaluate(() => {

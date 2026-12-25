@@ -10,7 +10,6 @@ import { sceneryDefaults } from './scenery'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
-import { duplowelt } from './duplowelt-design'
 import { wf2080 } from './wf2080-design'
 import { wf33 } from './wf33-design'
 
@@ -35,8 +34,6 @@ export const laterDefaults = {
   ...wf33.defaults,
   ...dyeEddyDefaults,
   ...strip('Wf2080'),
-  ...duplowelt.defaults,
-  ...strip('Duplowelt'),
   ...strip('Wf33'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
