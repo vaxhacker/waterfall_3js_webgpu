@@ -20,9 +20,7 @@ export async function contrast(page, targets) {
       style.className = 'contrast-probe'
       style.textContent =
         '[data-measure-ink], [data-measure-ink] * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }' +
-        '[data-measure-ink] :is(svg, waterfall-orb) { visibility: hidden !important }' +
-        // Letters in a drawing take their color from fill.
-        'text[data-measure-ink] { fill: transparent !important }'
+        '[data-measure-ink] :is(svg, waterfall-orb) { visibility: hidden !important }'
       node.getRootNode().append(style)
       node.setAttribute('data-measure-ink', '')
     })

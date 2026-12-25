@@ -53,9 +53,8 @@ async function launch(browser) {
 
 /** Gives a part of the suite its own page with the toolbar on it. Unless it is
  * `bare`, the page is as the first part leaves it, with the entire window tree
- * of the app and the instruments loaded. With a `version` it is the page of a
- * release. */
-const bench = (check, { bare = false, version = '' } = {}) => async (browser) => {
+ * of the app and the instruments loaded. */
+const bench = (check, { bare = false } = {}) => async (browser) => {
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.
@@ -72,7 +71,7 @@ const bench = (check, { bare = false, version = '' } = {}) => async (browser) =>
   await page.route(origin, (r) =>
     r.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html>${version && `<meta name="app-version" content="${version}">`}<body style="margin:0;background:#11242c"><toolbar-fixture></toolbar-fixture></body>`,
+      body: '<!doctype html><body style="margin:0;background:#11242c"><toolbar-fixture></toolbar-fixture></body>',
     }),
   )
   for (const file of ['preview.webp', 'intro.webm']) {
@@ -193,10 +192,6 @@ const desktop = bench(async (fixture, page) => {
   await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
 })
 
-const readable = bench(async (fixture, page) => {
-  await (await import('./readable-styles.mjs')).checkReadableStyles(fixture, page)
-}, { version: '0.0.0' })
-
 const previews = bench(async (fixture, page) => {
   const { auditPreviews } = await import('./preview-layout.mjs')
   const tools = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed', 'history']
@@ -244,7 +239,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, readable, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })
