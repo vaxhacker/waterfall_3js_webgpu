@@ -1,26 +1,48 @@
 # Synesthesia
 
-Use a change in the picture to move a control. For example, a warm flash can briefly open up the echo of the waterfall.
+Use the picture as a sidechain. A bright waterfall can duck the low roar, a patch of orange can open the echo, or a flash can raise the mist. The signal comes from the rendered scene. It needs no microphone, screen sharing or audio input. It never plays notes, strikes instruments or advances a score.
 
-1. Open **Sens0R** and choose **Synesthesia**. Choose **Hue** and set the target hue to orange. A wider tolerance includes more neighboring colors.
-2. Use **Sample size** to narrow the view and **Sample X** and **Sample Y** to put it over the part of the picture to watch.
-3. Click **SC** on **Dotted echo**. Choose **Hue** as a trigger and set its amount. Check the quiet and peak values, then select **Connect**. Closing the panel before connecting discards the new route.
-4. Under **Level and trigger settings**, set the scene threshold just above the resting signal. Let the signal drop and bring the orange back. Adjust **Trigger decay** for a longer or shorter tail.
+## Duck the roar with light
 
-## What the signal measures
+1. Try **Hidden Sanctuary** with the simulation running. Open **Apps → Sens0R → Synesthesia**, or search Apps for **Synesthesia** and open **Sens0R**.
+2. Choose **Light** and **Level**. Watch the graph respond to the whole picture. Tap the white water in the small preview to follow just that area.
+3. Choose **Duck low roar**. Check the proposed **−40%** amount and the quiet and peak values. Choose **Add Low roar connection** to apply it. **Back to targets** or **Escape** cancels a new preview.
+4. Watch the linked row show the saved and live values. Drag the box from bright water to dark rock. The roar should recover in the shadows. Enable waterfall audio to hear it. You can also watch the values with sound off.
+
+Closing Sens0R leaves the sidechain running. Edit the linked row to change its amount or range. **Remove** disconnects that target and preserves any A–D modulation. Undo restores the edit on the same scene and A/B side.
+
+![Sens0R sampling a bright patch of water. Light at 72% ducks Low roar from 78% to 49%.](../studio/synesthesia-sidechain.webp)
+
+## Pick a color or area
+
+The outline shows the cells used by all five picture sources. When the whole picture is selected, tap the preview to start a box one quarter of the frame’s width and height. Drag to move it, use **Sample size** to resize it, or press **Full frame** to reset the area. Use **Sample X** and **Sample Y** for precise positioning.
+
+**Pick hue** holds the small preview while the scene and existing connections continue. Choose a colored point to set **Target hue** and select **Hue**. Gray has no hue, so you can try again. **Hue tolerance** widens or narrows the band around the chosen color. The eyedropper changes the color independently of the box.
+
+With the preview focused, use the arrow keys to move the box or the eyedropper. Hold Shift for larger steps. Enter picks a color and Escape cancels the eyedropper.
 
 | Source | What makes it rise |
 | --- | --- |
-| Light | A brighter picture |
-| Chroma | More color intensity |
+| Light | More brightness in the box |
+| Chroma | Stronger colors, with no response to black, white or gray |
 | Warmth | More red than blue |
-| Change | Increasing differences between consecutive samples |
-| Hue | More of the chosen hue, weighted by its intensity and distance from the target. Gray has no effect. |
+| Change | Larger differences between consecutive samples |
+| Hue | More of the selected color, weighted by its intensity and closeness to the target hue |
 
-**Level** follows the signal with the scene attack and release. **Trigger** sends one pulse when the signal rises through the threshold. The signal has to fall well below the threshold and the retrigger delay has to expire before another pulse can fire. A steady color can hold a level. It cannot keep triggering from the passage of time. The first sample after a gap or a change of region establishes a baseline.
+## Follow a level or catch a flash
 
-## Shared controls
+**Level** follows the signal continuously. For a slower response, open **Level and trigger settings** and increase **Follower attack** or **Follower release**.
 
-The SC panel, **Input** and **Sens0R** use the same fields for source, amount and range. A negative amount reverses the motion. Editing a connected route takes effect immediately. **Disconnect** removes its sidechain connection and leaves A–D alone. Scene timing, trim and depth are shared with the other scene sensors.
+**Trigger** emits one pulse on a rise through **Scene threshold**. Drag the dashed line just above the resting signal. For a burst of echo, choose **Hue → Trigger → Raise dotted echo**, then **Add Dotted echo connection**. Let the color fade before bringing it back. The signal must fall well below the line and the retrigger delay must expire before the next pulse. **Trigger decay** controls the tail.
 
-Picture sources can move visual controls and selected water sounds and effects. They do not create notes, strike instruments or advance a score. A visual change can affect the sampled picture on the next frame. Use a smaller amount or choose a different sample area if that feedback is too strong.
+A steady color cannot repeatedly fire. Starting, resuming and changing the sample area establish a baseline. Picking a different hue leaves the other sources running. Trim, timing and depth are shared with the other scene sensors.
+
+## Other ways to connect
+
+- Use **Map** for a different target. The quick suggestions only appear for free controls with room to move. A negative amount turns the destination down as the signal rises.
+- Open **SC** on a visual control, water sound or supported effect. Choose a **Synesthesia** level or trigger, check the range and press **Connect**. Editing a connected route takes effect immediately.
+- In the mixer, choose a **Synesthesia** source as the **Key** on an active **Glue** compressor. Glue reads the signal before scene depth. **Open Sens0R** takes you to that source. Switch the key back to **Self** to follow the strip again.
+
+A visual target can change the next picture. Reduce the amount or move the box if the feedback gets too strong. The detector stops reading the picture when there are no active picture routes, Glue keys or visible Synesthesia preview.
+
+[Sens0R](SENSOR.md) · [Input](INPUT.md) · [Guide](../GUIDE.md)
