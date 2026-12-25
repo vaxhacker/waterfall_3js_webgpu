@@ -19,16 +19,6 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     xmasTrees: '1qUpsYA', xmasKind: 'Norway spruce', xmasTheme: 'Jewels', xmasBulb: 1.9, xmasGlow: 1.7,
     frameRadius: 4.8, frameYaw: 27, framePitch: 12, frameX: 6.35, frameY: 2.4, frameZ: 6,
   },
-  // Until 1.11.0 these lighthouses stood in the cliff. Whoever moved one along a
-  // single axis still finds it there.
-  'Escape Key Observatory': { signalTower: 0.88, towerX: -5.21, towerZ: -4.33 },
-  'The Last Ferryman': { signalTower: 0.78, towerX: -5.21, towerZ: -4.33 },
-  'A Place for the Mist': { signalTower: 0.96, towerX: -5.21, towerZ: -4.33 },
-  'Tide at Daybreak': { signalTower: 0.98, towerX: -5.21, towerZ: -4.33 },
-  'The Pier Keeps Time': {
-    signalTower: 1, towerX: -6.2, towerZ: -1,
-    keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
-  },
   // Edited links used to omit these camera, lighting and flow values.
   'Camp at Blue Hour': { frameYaw: 18.4, frameX: -1.39, lensMm: 27, backdrop: 'Violet dusk', skyPower: 0.48 },
   'The Drowned Arcade': { sideJets: 1 },
@@ -49,4 +39,14 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     longitude: 26, latitude: 19.1, planet: 9.7,
   },
   'Havasu Falls': { zoneSheetSaturation: 0, efflorescence: 0.94, mineralHeight: 1.18, frameX: 0.61, frameYaw: -18 },
+  // Until 1.11.0 these lighthouses stood in the cliff. Whoever moved one along a
+  // single axis still finds it there.
+  'Escape Key Observatory': { signalTower: 0.88, towerX: -5.21, towerZ: -4.33 },
+  'The Last Ferryman': { signalTower: 0.78, towerX: -5.21, towerZ: -4.33 },
+  'A Place for the Mist': { signalTower: 0.96, towerX: -5.21, towerZ: -4.33 },
+  'Tide at Daybreak': { signalTower: 0.98, towerX: -5.21, towerZ: -4.33 },
+  'The Pier Keeps Time': {
+    signalTower: 1, towerX: -6.2, towerZ: -1,
+    keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
+  },
 }
