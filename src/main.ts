@@ -1673,7 +1673,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           isBlend(this.tour.exit.mode),
           this.tour.holdRemaining,
           elapsed,
-          this.lab.settings,
+          this.tour.exit.mode === 'Video transition' ? undefined : this.lab.settings,
           this.tour.exit.waterReveal,
         )
       return

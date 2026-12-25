@@ -162,8 +162,9 @@ export class Stage {
     if (!renderer) return false
     const known = this.asked?.target === target
     if (!known) this.asked = undefined
-    const blends = known || !blending ? [] : mode === 'Match' ? [target] : this.along(source, target, mode === 'Cascade morph')
-    this.prepare(target, blending, 0.31 + (this.asked?.steps ?? uploads) / 45, 1 / 60, source, waterReveal, blends)
+    const blends = known || !blending ? [] : mode === 'Match' || mode === 'Video transition' ? [target] : this.along(source, target, mode === 'Cascade morph')
+    this.prepare(target, blending, 0.31 + (this.asked?.steps ?? uploads) / 45, 1 / 60,
+      mode === 'Video transition' ? undefined : source, waterReveal, blends)
     this.asked ??= this.ask(target, blends, renderer)
     const { asked } = this
     if (this.incoming && asked.steps > 1) asked.steps--
@@ -307,7 +308,7 @@ export class Stage {
     if (frame.swap) {
       if (this.incoming?.renderer) {
         this.incoming.renderer.takeTargets(this.renderer)
-        if (isBlend(frame.mode)) this.incoming.renderer.takeVideoEffects(this.renderer)
+        if (isBlend(frame.mode) && !frame.switcher) this.incoming.renderer.takeVideoEffects(this.renderer)
         this.renderer.destroy()
         this.camera = this.incoming.camera
         this.sim = this.incoming.sim

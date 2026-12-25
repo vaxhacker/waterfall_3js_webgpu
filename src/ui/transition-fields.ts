@@ -50,7 +50,7 @@ export class TransitionFields extends LitElement {
     const keys = mode === 'Cut' ? [] : (['out', 'in'] as const)
     const kind = html`<label class="kind">
       ${this.heading ? html`<span>${this.heading}</span>` : nothing}
-      <select aria-label=${this.label} data-tip=${transitions[mode]}
+      <select aria-label=${this.label} data-tip=${mode === 'Video transition' ? 'Combine two finished scenes with a wipe or move.' : transitions[mode]}
         @change=${(e: Event) => this.change({ mode: (e.currentTarget as HTMLSelectElement).value as Transition })}>
         ${Object.keys(transitions).map((name) => html`<option .selected=${name === mode}>${name}</option>`)}
       </select>

@@ -18,6 +18,7 @@ import { stationWalk } from './station-walk'
 import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
+import { readVideoTransition } from './switcher'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 import { readIntro, type Intro } from './tour-intro'
 
@@ -834,8 +835,10 @@ export function parseTour(source: string): Tour {
   return readTourEntry(JSON.parse(source))
 }
 
-const validTransition = (c: Morph) =>
-  typeof c.mode === 'string' && Object.hasOwn(transitions, c.mode) &&
+const validTransition = (c: Morph, cue = false) =>
+  (cue && c.mode === 'Video transition'
+    ? c.video !== undefined
+    : typeof c.mode === 'string' && Object.hasOwn(transitions, c.mode) && c.video === undefined) &&
   [c.out, c.in].every((seconds) => Number.isFinite(seconds) && seconds >= 0 && seconds <= 10)
 export const readTransition = (c: Morph): Morph => ({ mode: c.mode, out: c.out, in: c.in, ...readShape(c) })
 function readAfter(data: unknown): AfterTour {
@@ -874,7 +877,7 @@ function validateTour(data: unknown, compact = false): Tour {
       typeof c !== 'object' ||
       (compact ? 'settings' in c : 'patch' in c) ||
       sceneIndex(c.scene) < 0 ||
-      !validTransition(c) ||
+      !validTransition(c, true) ||
       (c.wait !== undefined && typeof c.wait !== 'boolean') ||
       (c.keepVolume !== undefined && typeof c.keepVolume !== 'boolean') ||
       !Number.isFinite(c.hold) ||
@@ -891,6 +894,7 @@ function validateTour(data: unknown, compact = false): Tour {
       ...(c.wait !== undefined ? { wait: c.wait } : {}),
       ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
+      ...(c.mode === 'Video transition' && { video: readVideoTransition(c.video) }),
       ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop

@@ -165,3 +165,28 @@ test('a blocked worker falls back only for the current target and cannot replay 
   assert.equal(requests, 1)
   scrub.destroy()
 })
+
+test('a video exit scrubs in either direction with both unaltered worlds and no live stage changes', () => {
+  const { device, maps, output, s, renderer, sim } = setup()
+  const scrub = new m.TourScrub(new m.DeviceBudget(), s, false)
+  const edited = { ...tour, cues: tour.cues.map(cue =>
+    ({ ...cue, mode: 'Video transition', video: { name: 'Page peel' }, out: 1, in: 2 })) }
+  for (const [index, seconds, progress] of [[0, 8, .75], [0, 6.5, .25], [1, 7, .5]]) {
+    scrub.pending = { tour: edited, index, offset: seconds }
+    assert.ok(scrub.prepare())
+    const { base } = scrub.prepared.sample
+    const frame = scrub.draw(renderer, output, device)
+    assert.equal(frame.switcher.name, 'Page peel')
+    assert.equal(frame.progress, progress)
+    assert.equal(frame.settings, base)
+    assert.equal(frame.swap, false)
+    assert.equal(scrub.stage.arriving.sim.signalTime, seconds - 6)
+    assert.equal(device.log.draws.at(-1)[1], 'deskFS')
+    assert.equal(sim.signalTime, 0)
+  }
+  scrub.destroy()
+  renderer.destroy()
+  maps.destroy()
+  output.destroy()
+  assert.equal(device.log.live, 0)
+})
