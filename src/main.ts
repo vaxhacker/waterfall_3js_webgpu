@@ -1469,7 +1469,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (this.track.active) {
       const blend = this.lab.settle()
       // Undo goes on from here, and says itself how the scene started.
-      if (this.edits.paused) this.inputScene = { ...this.inputScene }
+      if (this.edits.paused) this.loadedScenes.forget(this.inputScene)
       else this.loadedScenes.set(this.inputScene, blend)
     }
     if (shared) this.inputScene.shared = true

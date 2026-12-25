@@ -1737,6 +1737,16 @@ test('Undo and Redo count only what a hand set, also while a scene goes over int
     assert.equal(it.most.changes, changes, name)
   }
 })
+test('Undo while a tour blends keeps the windows of the scene as they are', () => {
+  // Windows store what they remember by this owner.
+  const { shell, run, settle, change } = counting({ name: 'Two', loop: true, cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })) })
+  run(.5); change({ mist: 44 })
+  for (let i = 0; i < 900 && !shell.track.active; i++) { run(1 / 60); settle() }
+  run(1); settle()
+  const owner = shell.sceneOwner
+  shell.edits.undo(); settle()
+  assert.ok(owner && shell.sceneOwner === owner)
+})
 test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
   // One that was there before the mix stays given. Another scene on side A changes nothing.
   for (const [before, replaced] of [[false, false], [true, false], [false, true]]) {
