@@ -40,6 +40,7 @@ export const apps = {
   openwide: 'open-wide-studio',
   shroomz: 'shroomz-studio',
   mudd: 'mudd-studio',
+  toaster: 'toaster-studio',
   pelt: 'pelt-studio',
   toxic: 'toxic-studio',
   hush: 'hush-studio',

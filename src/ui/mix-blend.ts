@@ -32,7 +32,7 @@ export class MixBlend extends MixPiece {
     emit(this, 'capture-side', side)
   }
   protected reads(mix: Crossfader) {
-    return [mix.coverage, mix.mode, mix.shape, mix.glideMs, mix.flipped, mix.side, this.name(mix.side)]
+    return [mix.coverage, mix.switcher?.name, mix.mode, mix.shape, mix.glideMs, mix.flipped, mix.side, this.name(mix.side)]
   }
   protected override render() {
     const { mix } = this
@@ -43,6 +43,8 @@ export class MixBlend extends MixPiece {
           aria-label="Morph style"
           @change=${(e: Event) => {
             const value = (e.currentTarget as HTMLSelectElement).value
+            if (value === 'switcher') return
+            delete mix.switcher
             if (value === 'through' || value === 'zones') mix.coverage = value
             else {
               delete mix.coverage
@@ -51,9 +53,10 @@ export class MixBlend extends MixPiece {
             this.changed()
           }}
         >
-          ${['Soft morph', 'Cascade morph', 'Match'].map((mode) => html`<option .selected=${!mix.coverage && mix.mode === mode}>${mode}</option>`)}
+          ${['Soft morph', 'Cascade morph', 'Match'].map((mode) => html`<option .selected=${!mix.coverage && !mix.switcher && mix.mode === mode}>${mode}</option>`)}
           <option value="through" .selected=${mix.coverage === 'through'}>${blends.through}</option>
           <option value="zones" .selected=${mix.coverage === 'zones'}>${blends.zones}</option>
+          ${mix.switcher ? html`<option value="switcher" .selected=${true}>TOASTER · ${mix.switcher.name}</option>` : nothing}
         </select>
       </label>
       <div class="row">
@@ -73,13 +76,13 @@ export class MixBlend extends MixPiece {
         })}
       </div>
       ${mix.coverage ? html`<p>${mix.side} holds the camera. ${opposite(mix.side)} appears through the selected surfaces.</p>` : html`
-      <morph-controls .flipped=${mix.flipped} pair
+      ${mix.switcher ? html`<p>Set in Apps → TOASTER.</p>` : html`<morph-controls .flipped=${mix.flipped} pair
         .options=${{ ...defaultSlides, ...mix.shape, mode: mix.mode }}
         @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => {
           mix.shape = { ...mix.shape, ...e.detail }
           this.changed()
         }}
-      ></morph-controls>
+      ></morph-controls>`}
       <p>Editing ${mix.side} · ${this.name(mix.side)}</p>
       <div class="row">
         ${(['A', 'B'] as const).map(
