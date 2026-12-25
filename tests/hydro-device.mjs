@@ -162,6 +162,11 @@ export async function checkHydro(page) {
     await settled()
     assert.ok(await dial.evaluate(el => el.ring) > 1.2 * still)
     assert.match(await dial.locator('text').first().textContent(), /^1\.5 m$/)
+    // A pull goes on from the set value too.
+    await drag(dial.locator('drag-target.ring'), 14, 14)
+    near((await merged()).whirlRadius, 1 + 14 * Math.SQRT2 / await scale(), 1.5 * slack / await scale(), 'the hand moves what was set')
+    await host.evaluate(el => { el.base = window.model.applyPatch(el.base, { whirlRadius: 1 }); el.settings = { ...el.base, whirlRadius: 1.5 } })
+    await wait()
     const figure = button('Edit value · Core radius')
     assert.match(await figure.textContent(), /1\.50?\s*m/)
     await figure.click()

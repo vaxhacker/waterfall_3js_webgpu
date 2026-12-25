@@ -38,8 +38,11 @@ float noise(vec2 p) {
 float ripples(vec2 p) { return noise(p) * .57 + noise(p * 2.3 + 11.2) * .27 + .08; }
 vec2 wrinkles(vec2 q) { return vec2(ripples(q + places.xy), ripples(q.yx * 1.3 + places.zw)) - .5; }
 float fbm(vec2 p) { return .5 * noise(p) + .25 * noise(p * 2.03 + 7.) + .125 * noise(p * 4.1 + 3.) + .06; }
-/** A thin line where the height is zero, as wide on the page everywhere but on the flattest places. */
-float level(float h, float wide) { return 1. - smoothstep(wide - .6, wide + .6, abs(h) / max(.016 / view.w, fwidth(h)) / view.w); }
+/** A thin line where the height is zero, as wide on the page everywhere. It breaks off where the water is flat, or it would spread into a patch. */
+float level(float h, float wide) {
+  float steep = fwidth(h) * view.w;
+  return (1. - smoothstep(wide - .6, wide + .6, abs(h) / max(1e-4, steep))) * smoothstep(.012, .04, steep);
+}
 void main() {
   vec2 page = vec2(gl_FragCoord.x, height - gl_FragCoord.y) / view.w, p = view.xy + page * view.z;
   float near = exp(-max(0., p.y + 3.1) * .62);
@@ -67,7 +70,7 @@ void main() {
   vec2 q0 = p * 4. - orbit * (clock.x * 2. - 1.), q1 = p * 4. - orbit * (fract(clock.x + .5) * 2. - 1.);
   vec2 w = mix(wrinkles(q0), wrinkles(q1), abs(clock.x * 2. - 1.));
   c = mix(c, shoal, .38 * smoothstep(-.1, .34, w.x + .5 * w.y));
-  c = mix(c, foamy, .55 * level(w.x + .42 * w.y, .65));
+  c = mix(c, foamy, .7 * level(w.x + .42 * w.y, .65));
   // The funnel, a shade deeper at each line of its depth.
   float steps = hollow > .02 ? log2(hollow / .05) : -1.;
   c = mix(c, funnelInk, clamp(.11 * (max(0., floor(steps) + 1.)), 0., .74));

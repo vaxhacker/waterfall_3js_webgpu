@@ -39,7 +39,7 @@ export class FlowChart extends LitElement {
   declare private narrow: boolean
   declare private box: Box | undefined
   declare private view: PoolView | undefined
-  private held: { from: Settings, view: PoolView } | undefined
+  private held: { from: Settings, shown: Settings, view: PoolView } | undefined
   private frame = 0
   private last = 0
   private readonly resize = new ResizeObserver(([entry]) => {
@@ -95,17 +95,20 @@ export class FlowChart extends LitElement {
     if (changed.length) emit(this, 'tune', Object.fromEntries(changed))
   }
   private hold(on: boolean) {
-    this.held = on && this.view ? { from: this.settings, view: this.view } : undefined
+    this.held = on && this.view ? { from: this.settings, shown: this.live ?? this.settings, view: this.view } : undefined
     this.requestUpdate()
   }
   private readonly dial = ({ detail: { part, across, down, value } }: CustomEvent<DialPull>) => {
     const { held } = this
     if (!held) return
-    const { from, view: { scale } } = held
-    if (part === 'place') this.change(this.inWater(from.whirlX + across / scale, from.whirlZ + down / scale))
-    else if (part === 'ring') this.change({ whirlRadius: fit('whirlRadius', value / scale) })
-    else if (part === 'pull') this.change({ whirlDraw: fit('whirlDraw', value) })
-    else this.change({ whirlSpeed: fit('whirlSpeed', value) })
+    const { view: { scale } } = held
+    if (part === 'place') this.change(this.inWater(held.from.whirlX + across / scale, held.from.whirlZ + down / scale))
+    else if (part === 'ring') this.pull('whirlRadius', value / scale)
+    else this.pull(part === 'pull' ? 'whirlDraw' : 'whirlSpeed', value)
+  }
+  /** The handle stands where automation has it. The hand moves what was set by as much. */
+  private pull(key: 'whirlRadius' | 'whirlDraw' | 'whirlSpeed' | 'current', value: number) {
+    if (this.held) this.change({ [key]: fit(key, this.held.from[key] + value - this.held.shown[key]) })
   }
   /** The nearest place in the picture. */
   private inWater(x: number, z: number) {
@@ -146,7 +149,7 @@ export class FlowChart extends LitElement {
       ${this.streaming ? html`<stream-arrow style="left:${narrow ? 40 : 62}px;top:${(water.height * (narrow ? .42 : .47)).toFixed(0)}px"
         .value=${s.current} most=${controls.current[2]} .room=${Math.min(120, water.height * .19)} .text=${text('current')}
         @stream-held=${(event: CustomEvent<boolean>) => this.hold(event.detail)}
-        @stream=${(event: CustomEvent<number>) => this.change({ current: fit('current', event.detail) })}></stream-arrow>` : nothing}
+        @stream=${(event: CustomEvent<number>) => this.pull('current', event.detail)}></stream-arrow>` : nothing}
       ${this.whirling ? html`<whirl-dial style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px" .ring=${s.whirlRadius * view.scale} .speed=${s.whirlSpeed} .pull=${s.whirlDraw}
         ?mirrored=${x < water.width * .4} .texts=${{ ring: text('whirlRadius'), spin: text('whirlSpeed'), pull: text('whirlDraw') }}
         @dial-held=${(event: CustomEvent<DialPart | undefined>) => this.hold(!!event.detail)} @dial=${this.dial}></whirl-dial>`
