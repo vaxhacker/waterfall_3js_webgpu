@@ -890,36 +890,40 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       white=mix(white,billow*(1.+.19*pocket.y),lift);
       foam=max(foam,sat(opacity*lace));
     }
+    // The same sources feed the lace, which spreads them by age.
+    var torn=Lace(0.,0.,vec2f(0.),0.);
+    let boil=sat(1.5*v.roller.x);
+    if(wetFoam>0.&&g.fx.y>0.&&!stainedPool()){
+      let feed=min(1.7,g.bubbleFeed.x);
+      let fed=max(air*feed,v.foam.x)*clamp(1.14+.73*ridge,.74,1.58)+.5*islands*max(feed,sat(v.foam.x));
+      let supplied=max(fed*mix(1.,g.bubbleSkin.z,boil),.16*gathered)*min(2.,g.fx.y);
+      torn=foamLace(p.xz,v.foamVelocity,supplied,moisture,narrow);
+    }
     var fine=RaftDetail(1.,.94,0.,0.,0.);
-    if(wetFoam>0.&&g.fx.y>0.&&max(foam,deepBubbles)>.001){
-      let froth=foamDetail(p,view,n,micro,v.foamVelocity,pixel,1.-moisture,l,coverage,v.roller.x,breaking);
+    let wetTint=mix(vec3f(1.),.32+.78*tint,g.bubbleBody.y*sat(.89-.48*l+.33*(1.-moisture)));
+    if(wetFoam>0.&&g.fx.y>0.&&max(max(foam,deepBubbles),torn.cover)>.001){
+      fine=foamDetail(p,view,n,micro,v.foamVelocity,pixel,1.-moisture,l,coverage,v.roller.x,breaking);
       let near=sat(wetFoam*water);
-      let damp=1.-moisture;
       let under=deepBubbles*g.bubbleBody.x*sat(g.fx.y*2.)*(.27+.73*moisture)*near;
       let tintLight=mix(skyTint(),tint, .63)*(.19+.32*l);
       color=mix(color,tintLight,sat(under)*(.82-.47*fresnel));
-      let wetTint=mix(vec3f(1.),.32+.78*tint,g.bubbleBody.y*sat(.89-.48*l+.33*damp));
-      let shell=white*froth.scattering*wetTint*g.bubbleLight.z;
-      let specular=lightColor()*min(1.3,froth.gleam*1.8);
-      let rimLight=(skyTint()*.77+.14*lightColor()*l)*froth.rim;
+      let shell=white*fine.scattering*wetTint*g.bubbleLight.z;
+      let specular=lightColor()*min(1.3,fine.gleam*1.8);
+      let rimLight=(skyTint()*.77+.14*lightColor()*l)*fine.rim;
       white=mix(white,shell+rimLight+specular,near);
-      foam*=mix(1.,froth.cover,near);
-      fine=froth;
+      foam*=mix(1.,fine.cover,near);
     }
     if(wetFoam>0.&&g.fx.y>0.&&!stainedPool()){
-      let supplied=max(max(air*supply,v.foam.x),.16*gathered)*min(1.6,1.18*g.fx.y);
-      let lace=foamLace(p.xz,v.foamVelocity,supplied,narrow);
-      let near=smoothstep(0.,.6,wetFoam)*sat(g.fx.y*6.);
+      let near=smoothstep(0.,.74,wetFoam)*sat(g.fx.y*6.)*water;
       // Bubbles too fine to rise turn the water around fresh foam pale.
       let pale=mix(skyTint(),tint,.5)*(.3+.42*l);
-      color=mix(color,pale,near*lace.milk*sat(1.6*g.bubbleBody.x)*(.5+.4*turbulence)*(1.-.6*fresnel));
+      color=mix(color,pale,near*torn.milk*sat(1.6*g.bubbleBody.x)*(.5+.4*turbulence)*(1.-.6*fresnel));
       // The heaps under the jets keep their own lumps and hide the water.
-      let boil=sat(1.5*v.roller.x);
       let grit=mix(cells,.5+1.3*(churn.x-.5)+.9*(churn.y-.5)+.35*churn.z,boil);
-      let bubbles=mix(1.,.45+.6*fine.scattering,1.-.6*lace.thick);
+      let bubbles=mix(1.,.45+.6*fine.scattering,1.-.6*torn.thick);
       let sparkle=(skyTint()*.77+.14*lightColor()*l)*fine.rim+lightColor()*min(1.3,1.8*fine.gleam);
-      white=mix(white,laceLight(lace,n,l,sat(grit))*bubbles+sparkle,near);
-      let film=lace.cover*mix(mix(1.,fine.cover,.55),1.,lace.thick);
+      white=mix(white,laceLight(torn,n,l,sat(grit))*bubbles*wetTint+sparkle,near);
+      let film=torn.cover*mix(mix(1.,fine.cover,.55),1.,torn.thick)*mix(1.,sat(2.*g.bubbleSkin.z),boil);
       foam=mix(foam,max(film,sat(1.6*boil)*foam),near);
     }
   }
