@@ -1,3 +1,4 @@
+// Edit the range, response curve and scale for one slider assigned to a macro.
 import { ownerIcon } from '../../apps/app-activity'
 import { LitElement, html } from 'lit'
 import { controls } from '../../../simulation/settings/settings'
