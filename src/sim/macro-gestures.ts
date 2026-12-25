@@ -514,6 +514,11 @@ export const gestures = {
   stairs: ['Fill the stairs', ['flow', 8, 0.92], ['shoreFoam', 0.9, 1.08], ['foam', 15, 1.18]],
   tea: ['Steep the pool', ['stainTannin', 0.3, 0.94], ['zonePoolSaturation', 28, 1.08], ['zonePoolBrightness', -0.6, 1.18]],
 
+  // Count Until It Lands
+  taller: ['Raise the cliff', ['realHeight', 180, 0.94], ['realCoarsen', 0.6, 1.06], ['realPlume', 0.4, 1.14]],
+  trumpets: ['Open the trumpets', ['vineFruit', 0.6, 0.94], ['bloomHue', 22, 1.08], ['vineGlow', 0.7, 1.18]],
+  swifts: ['Call the swifts home', ['bats', 24, 0.94], ['batSpeed', 0.6, 1.08], ['batSize', -0.2, 1.18]],
+
   // Lost Property
   poolLamps: ['Pool lamps', ['resortLampHue', 74, 0.96], ['resortWaterHue', 58, 1.08], ['resortPower', 2.6, 1.18]],
   parasols: ['Repaint the parasols', ['resortAccent', -140, 0.96], ['resortTint', 42, 1.08], ['resortHue', 62, 1.18], ['resortPitch', 0.3, 1.31]],

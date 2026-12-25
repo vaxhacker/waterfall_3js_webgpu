@@ -2349,4 +2349,50 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['night', 'treelights', 'boughsnow', 'ice', 'trimming', 'flow', 'bulbs', 'cobalt'],
     'orbit', { night: 'drone', treelights: 'bells', ice: 'pluck', flow: 'scatter' },
   ),
+
+  // Count Until It Lands
+  'Trumpet Vine, Late Afternoon': cast(
+    ['trumpets', 'threads', 'vines', 'drift', 'lowsun', 'trails', 'moss', 'glow'],
+    'duet', { trumpets: 'birds', threads: 'surge', drift: 'bubbles', lowsun: 'hall' },
+  ),
+  'It Brings Its Own Light': cast(
+    ['lantern', 'threads', 'trails', 'riverrise', 'moss', 'mist', 'longlight', 'glow'],
+    'nocturne', { lantern: 'hall', threads: 'surge', trails: 'bubbles', mist: 'balance' },
+  ),
+  'Three Streams Before Dark': cast(
+    ['riverrise', 'threads', 'lowsun', 'dusksky', 'stripes', 'glasslake', 'kick', 'glow'],
+    'breath', { riverrise: 'surge', dusksky: 'hall', glasslake: 'bubbles', kick: 'balance' },
+  ),
+  'A Hole in the Dry Grass': cast(
+    ['taller', 'riverrise', 'sunhour', 'autumn', 'softplume', 'drift', 'stone', 'glow'],
+    'surge', { taller: 'distance', riverrise: 'surge', softplume: 'balance', drift: 'bubbles' },
+  ),
+  'The Sun Stays on the Rim': cast(
+    ['sunhour', 'autumn', 'riverrise', 'whiteair', 'stripes', 'softplume', 'longlight', 'glow'],
+    'duet', { sunhour: 'hall', riverrise: 'surge', softplume: 'balance', longlight: 'bubbles' },
+  ),
+  'Straight Down the Green Wall': cast(
+    ['taller', 'boulder', 'whiteair', 'softplume', 'moss', 'vines', 'sunhour', 'film'],
+    'surge', { taller: 'distance', boulder: 'balance', whiteair: 'bubbles', softplume: 'hall' },
+  ),
+  'The Cliff Is Still Warm': cast(
+    ['stairs', 'sunhour', 'stripes', 'polish', 'clearing', 'wind', 'autumn', 'glow'],
+    'duet', { stairs: 'surge', sunhour: 'hall', polish: 'bubbles', wind: 'birds' },
+  ),
+  'The Swifts Sleep Behind It': cast(
+    ['swifts', 'taller', 'rootbeer', 'riverrise', 'softplume', 'lowsun', 'stripes', 'glow'],
+    'orbit', { swifts: 'birds', taller: 'distance', riverrise: 'surge', softplume: 'hall' },
+  ),
+  'The Day It Rained on the Red Rock': cast(
+    ['rain', 'riverrise', 'clearing', 'polish', 'muddy', 'sunhour', 'haze', 'glow'],
+    'breath', { rain: 'bubbles', riverrise: 'surge', clearing: 'hall', muddy: 'balance' },
+  ),
+  'Three Leaps Down from Lake Quill': cast(
+    ['meltwater', 'lowsun', 'haze', 'polish', 'moss', 'horizon', 'wind', 'glow'],
+    'orbit', { meltwater: 'surge', lowsun: 'hall', haze: 'distance', wind: 'birds' },
+  ),
+  'The River Turns to Rain': cast(
+    ['taller', 'surges', 'whiteair', 'softplume', 'stripes', 'lowsun', 'haze', 'film'],
+    'breath', { taller: 'distance', surges: 'surge', softplume: 'hall', whiteair: 'balance' },
+  ),
 }

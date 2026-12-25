@@ -614,4 +614,17 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Train Is on Time': ['Express service', 1, 4, -6, 3, 2, 5, -7, 8],
   'Candles for the Ice': ['Every candle at once', 1, 2, -5, 3, 4, 6, -7, 8],
   'Nobody Lives Out Here': ['Brighter than the sky', 2, 1, -4, 3, 5, 6, -7, 8],
+
+  // Count Until It Lands
+  'Trumpet Vine, Late Afternoon': ['Water the neighbors', 1, 2, -5, 3, 4, 6, -7, 8],
+  'It Brings Its Own Light': ['Eyes get used to it', 1, 3, -2, 4, 6, -5, 7, 8],
+  'Three Streams Before Dark': ['Two more minutes of gold', -3, 4, 1, 2, 5, 6, -7, 8],
+  'A Hole in the Dry Grass': ['Mind the edge', 2, 1, 3, -4, 5, 6, 7, 8],
+  'The Sun Stays on the Rim': ['Shade by three o’clock', 1, 2, 3, -4, 6, 5, -7, 8],
+  'Straight Down the Green Wall': ['No stops on the way', 1, 3, 2, 4, -5, 6, -7, 8],
+  'The Cliff Is Still Warm': ['Every ledge gets some', 1, 2, 4, 3, -5, 6, -7, 8],
+  'The Swifts Sleep Behind It': ['All of them, before dark', 1, 4, 2, -6, 3, 5, -7, 8],
+  'The Day It Rained on the Red Rock': ['Dry again by evening', 2, 1, -3, 4, 5, 6, -7, 8],
+  'Three Leaps Down from Lake Quill': ['The lake lets go', 1, -2, 3, 4, 5, 6, -7, 8],
+  'The River Turns to Rain': ['Out of numbers', 1, 2, 3, 4, -6, 5, 7, 8],
 }
