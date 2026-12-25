@@ -7,7 +7,7 @@
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 43 | 43 |
-| [02 · Landmarks and expeditions](#group-02) | 56 | 56 |
+| [02 · Landmarks and expeditions](#group-02) | 55 | 55 |
 | [03 · Material studies](#group-03) | 39 | 39 |
 | [04 · Space and planetary light](#group-04) | 51 | 51 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
@@ -80,11 +80,11 @@
 
 ### The Weather Takes a Bow
 
-- [x] 486 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) — Redwall canyon · Flash flood. Checked from rendered stills and a measured mix, not by ear.
-- [x] 487 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) — Open highlands · Gust front. Checked from rendered stills and a measured mix, not by ear.
-- [x] 488 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) — Basalt needles · Forked lightning. Checked from rendered stills and a measured mix, not by ear.
-- [x] 489 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) — Sea arch · Double rainbow. Checked from rendered stills and a measured mix, not by ear.
-- [x] 490 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) — Ancient ruins · Wet terrace. Checked from rendered stills and a measured mix, not by ear.
+- [x] 485 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) — Redwall canyon · Flash flood. Checked from rendered stills and a measured mix, not by ear.
+- [x] 486 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) — Open highlands · Gust front. Checked from rendered stills and a measured mix, not by ear.
+- [x] 487 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) — Basalt needles · Forked lightning. Checked from rendered stills and a measured mix, not by ear.
+- [x] 488 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) — Sea arch · Double rainbow. Checked from rendered stills and a measured mix, not by ear.
+- [x] 489 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) — Ancient ruins · Wet terrace. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-02"></a>
 
@@ -145,27 +145,26 @@
 
 - [x] 460 · [The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) — The gate leaves the white spillway clear between two green pillars. The wide shot has room for the bird calls. Check the left stair before going closer.
 - [x] 461 · [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) — Keep the left stair and both brass scales in shot. A 21-second rise and fall now covers all fourteen intervals while bells and a low pulse mark time.
-- [x] 462 · [The Bronze Meridian](https://thewaterfall.co/#p=1j2p5bf) — Reserve the fixed compass for this night view. Its warm rim clears the blue curtain. A lower root and softer treble give the long voices more room.
 
 ### Everything Under the Boat
 
-- [x] 491 · [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) — Canyon shallows · Midday. Checked from rendered stills and a measured mix, not by ear.
-- [x] 492 · [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) — Flooded colonnade · Dusk. Checked from rendered stills and a measured mix, not by ear.
-- [x] 493 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) — Basalt deep · Midnight. Checked from rendered stills and a measured mix, not by ear.
-- [x] 494 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) — Jade cavern · Moon jellies. Checked from rendered stills and a measured mix, not by ear.
-- [x] 495 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) — Fjord jetty · Sunrise. Checked from rendered stills and a measured mix, not by ear.
+- [x] 490 · [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) — Canyon shallows · Midday. Checked from rendered stills and a measured mix, not by ear.
+- [x] 491 · [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) — Flooded colonnade · Dusk. Checked from rendered stills and a measured mix, not by ear.
+- [x] 492 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) — Basalt deep · Midnight. Checked from rendered stills and a measured mix, not by ear.
+- [x] 493 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) — Jade cavern · Moon jellies. Checked from rendered stills and a measured mix, not by ear.
+- [x] 494 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) — Fjord jetty · Sunrise. Checked from rendered stills and a measured mix, not by ear.
 
 ### The Long Way to Grand Marais
 
-- [x] 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) — Lake cliff · Evening sun behind the spray. Checked from rendered stills and a measured mix, not by ear.
-- [x] 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) — Lake cliff · A lamp behind the ice column. Checked from rendered stills and a measured mix, not by ear.
-- [x] 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) — Lake cliff · A thin fall before the morning sun. Checked from rendered stills and a measured mix, not by ear.
-- [x] 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) — Lake cliff · A river the color of the road. Checked from rendered stills and a measured mix, not by ear.
-- [x] 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) — Lake cliff · A white fan and its mirror image. Checked from rendered stills and a measured mix, not by ear.
-- [x] 549 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) — Lake cliff cove · Root beer over a wide lip. Checked from rendered stills and a measured mix, not by ear.
-- [x] 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) — Open highlands · Low steps in a sunlit wood. Checked from rendered stills and a measured mix, not by ear.
-- [x] 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) — Open highlands · Three steps and the last light. Checked from rendered stills and a measured mix, not by ear.
-- [x] 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) — Lake cliff · A long slide in the first sun. Checked from rendered stills and a measured mix, not by ear.
+- [x] 543 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) — Lake cliff · Evening sun behind the spray. Checked from rendered stills and a measured mix, not by ear.
+- [x] 544 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) — Lake cliff · A lamp behind the ice column. Checked from rendered stills and a measured mix, not by ear.
+- [x] 545 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) — Lake cliff · A thin fall before the morning sun. Checked from rendered stills and a measured mix, not by ear.
+- [x] 546 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) — Lake cliff · A river the color of the road. Checked from rendered stills and a measured mix, not by ear.
+- [x] 547 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) — Lake cliff · A white fan and its mirror image. Checked from rendered stills and a measured mix, not by ear.
+- [x] 548 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) — Lake cliff cove · Root beer over a wide lip. Checked from rendered stills and a measured mix, not by ear.
+- [x] 549 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) — Open highlands · Low steps in a sunlit wood. Checked from rendered stills and a measured mix, not by ear.
+- [x] 550 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) — Open highlands · Three steps and the last light. Checked from rendered stills and a measured mix, not by ear.
+- [x] 551 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) — Lake cliff · A long slide in the first sun. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-03"></a>
 
@@ -225,11 +224,11 @@
 
 ### One Heat
 
-- [x] 466 · [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) — Blue iron at first light · Drawn silver. Checked from rendered stills and a measured mix, not by ear.
-- [x] 467 · [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) — Oxidized temple · Molten copper. Checked from rendered stills and a measured mix, not by ear.
-- [x] 468 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) — Trip hammer · Black-and-white forge. Checked from rendered stills and a measured mix, not by ear.
-- [x] 469 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) — Violet dusk · Lava over two shelves. Checked from rendered stills and a measured mix, not by ear.
-- [x] 470 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) — Sulfur fields · Burning blue lava. Checked from rendered stills and a measured mix, not by ear.
+- [x] 465 · [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) — Blue iron at first light · Drawn silver. Checked from rendered stills and a measured mix, not by ear.
+- [x] 466 · [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) — Oxidized temple · Molten copper. Checked from rendered stills and a measured mix, not by ear.
+- [x] 467 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) — Trip hammer · Black-and-white forge. Checked from rendered stills and a measured mix, not by ear.
+- [x] 468 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) — Violet dusk · Lava over two shelves. Checked from rendered stills and a measured mix, not by ear.
+- [x] 469 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) — Sulfur fields · Burning blue lava. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-04"></a>
 
@@ -286,26 +285,26 @@
 
 ### A House Without a Roof
 
-- [x] 496 · [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) — Basalt columns · A ringed giant overhead. Checked from rendered stills and a measured mix, not by ear.
-- [x] 497 · [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) — Stone desert · Ice halo over three pyramids. Checked from rendered stills and a measured mix, not by ear.
-- [x] 498 · [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) — Ruined arch · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
-- [x] 499 · [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) — Still lake · A dark world’s bright rim. Checked from rendered stills and a measured mix, not by ear.
-- [x] 500 · [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) — Hanging stones · Aurora ribs. Checked from rendered stills and a measured mix, not by ear.
+- [x] 495 · [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) — Basalt columns · A ringed giant overhead. Checked from rendered stills and a measured mix, not by ear.
+- [x] 496 · [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) — Stone desert · Ice halo over three pyramids. Checked from rendered stills and a measured mix, not by ear.
+- [x] 497 · [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) — Ruined arch · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 498 · [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) — Still lake · A dark world’s bright rim. Checked from rendered stills and a measured mix, not by ear.
+- [x] 499 · [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) — Hanging stones · Aurora ribs. Checked from rendered stills and a measured mix, not by ear.
 
 ### Twelve Reels Home
 
-- [x] 520 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) — Cavern · The whole Earth over the falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 521 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) — Redwall canyon · The Moon fills the sky. Checked from rendered stills and a measured mix, not by ear.
-- [x] 522 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) — Redwall canyon · A green laser aimed home. Checked from rendered stills and a measured mix, not by ear.
-- [x] 523 · [Mind Your Head on the Hatch](https://thewaterfall.co/#p=1l7oj96) — Lunar surface · A docking ring around the falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 524 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) — Cavern · A coolant ring in the dark. Checked from rendered stills and a measured mix, not by ear.
-- [x] 525 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) — Open highlands · Five lamps on black water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 526 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) — Lunar surface · The Moon in the pool below. Checked from rendered stills and a measured mix, not by ear.
-- [x] 527 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) — Lunar surface · The Earth in a gold visor. Checked from rendered stills and a measured mix, not by ear.
-- [x] 528 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) — Basalt needles · Half sun, half cold shade. Checked from rendered stills and a measured mix, not by ear.
-- [x] 529 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) — Lunar surface · Black-and-white survey film. Checked from rendered stills and a measured mix, not by ear.
-- [x] 530 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) — Redwall canyon · Tomato soup. Checked from rendered stills and a measured mix, not by ear.
-- [x] 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) — Open highlands · A daytime Moon. Checked from rendered stills and a measured mix, not by ear.
+- [x] 519 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) — Cavern · The whole Earth over the falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 520 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) — Redwall canyon · The Moon fills the sky. Checked from rendered stills and a measured mix, not by ear.
+- [x] 521 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) — Redwall canyon · A green laser aimed home. Checked from rendered stills and a measured mix, not by ear.
+- [x] 522 · [Mind Your Head on the Hatch](https://thewaterfall.co/#p=1l7oj96) — Lunar surface · A docking ring around the falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 523 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) — Cavern · A coolant ring in the dark. Checked from rendered stills and a measured mix, not by ear.
+- [x] 524 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) — Open highlands · Five lamps on black water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 525 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) — Lunar surface · The Moon in the pool below. Checked from rendered stills and a measured mix, not by ear.
+- [x] 526 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) — Lunar surface · The Earth in a gold visor. Checked from rendered stills and a measured mix, not by ear.
+- [x] 527 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) — Basalt needles · Half sun, half cold shade. Checked from rendered stills and a measured mix, not by ear.
+- [x] 528 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) — Lunar surface · Black-and-white survey film. Checked from rendered stills and a measured mix, not by ear.
+- [x] 529 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) — Redwall canyon · Tomato soup. Checked from rendered stills and a measured mix, not by ear.
+- [x] 530 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) — Open highlands · A daytime Moon. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-05"></a>
 
@@ -424,19 +423,19 @@
 
 ### Please Stand By
 
-- [x] 471 · [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) — Flooded studio · Colour bars. Checked from rendered stills and a measured mix, not by ear.
-- [x] 472 · [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) — Pocket console · Windmill falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 473 · [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) — Bulletin board · Talking skull. Checked from rendered stills and a measured mix, not by ear.
-- [x] 474 · [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) — Sea arch · Three spot inks. Checked from rendered stills and a measured mix, not by ear.
-- [x] 475 · [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) — Virtual gazebo · Chrome sphere. Checked from rendered stills and a measured mix, not by ear.
+- [x] 470 · [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) — Flooded studio · Colour bars. Checked from rendered stills and a measured mix, not by ear.
+- [x] 471 · [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) — Pocket console · Windmill falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 472 · [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) — Bulletin board · Talking skull. Checked from rendered stills and a measured mix, not by ear.
+- [x] 473 · [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) — Sea arch · Three spot inks. Checked from rendered stills and a measured mix, not by ear.
+- [x] 474 · [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) — Virtual gazebo · Chrome sphere. Checked from rendered stills and a measured mix, not by ear.
 
 ### The Water Clocks In
 
-- [x] 501 · [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) — Red canyon · Timed sluice. Checked from rendered stills and a measured mix, not by ear.
-- [x] 502 · [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) — Highland pool · Five stones a bar. Checked from rendered stills and a measured mix, not by ear.
-- [x] 503 · [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) — Bamboo mill · Twelve-spoke clock. Checked from rendered stills and a measured mix, not by ear.
-- [x] 504 · [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) — Drowned colonnade · Violet dusk. Checked from rendered stills and a measured mix, not by ear.
-- [x] 505 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) — Power station · Night discharge. Checked from rendered stills and a measured mix, not by ear.
+- [x] 500 · [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) — Red canyon · Timed sluice. Checked from rendered stills and a measured mix, not by ear.
+- [x] 501 · [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) — Highland pool · Five stones a bar. Checked from rendered stills and a measured mix, not by ear.
+- [x] 502 · [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) — Bamboo mill · Twelve-spoke clock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 503 · [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) — Drowned colonnade · Violet dusk. Checked from rendered stills and a measured mix, not by ear.
+- [x] 504 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) — Power station · Night discharge. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-07"></a>
 
@@ -555,11 +554,11 @@
 
 ### Between Two Seconds
 
-- [x] 481 · [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) — Sea arch · One drop on one icicle. Checked from rendered stills and a measured mix, not by ear.
-- [x] 482 · [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) — White basin · One vermilion drop. Checked from rendered stills and a measured mix, not by ear.
-- [x] 483 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) — Black basalt · Water stopped in mid-air. Checked from rendered stills and a measured mix, not by ear.
-- [x] 484 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 485 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
+- [x] 480 · [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) — Sea arch · One drop on one icicle. Checked from rendered stills and a measured mix, not by ear.
+- [x] 481 · [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) — White basin · One vermilion drop. Checked from rendered stills and a measured mix, not by ear.
+- [x] 482 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) — Black basalt · Water stopped in mid-air. Checked from rendered stills and a measured mix, not by ear.
+- [x] 483 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 484 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-09"></a>
 
@@ -620,51 +619,51 @@
 
 ### A Wizard’s Palace
 
-- [x] 463 · [A Wizard’s Palace](https://thewaterfall.co/#p=1g421vt) — The halo hangs over open water between the lit towers. Purple felt separates the hat from the moonlit reflection. Wide bell strikes sit over the pad.
-- [x] 464 · [The Missing Astronomer](https://thewaterfall.co/#p=jch3mc) — The close shot leaves enough space for the drifting brim in portrait. Beads on the felt catch amber light. Sparse drops carry the foreground.
-- [x] 465 · [Winter Orrery](https://thewaterfall.co/#p=xtq3c9) — Remove the hat to leave the ice and spires against the rising sun. The 48 BPM pulse and quiet choir settle below the high frozen fall.
+- [x] 462 · [A Wizard’s Palace](https://thewaterfall.co/#p=1g421vt) — The halo hangs over open water between the lit towers. Purple felt separates the hat from the moonlit reflection. Wide bell strikes sit over the pad.
+- [x] 463 · [The Missing Astronomer](https://thewaterfall.co/#p=jch3mc) — The close shot leaves enough space for the drifting brim in portrait. Beads on the felt catch amber light. Sparse drops carry the foreground.
+- [x] 464 · [Winter Orrery](https://thewaterfall.co/#p=xtq3c9) — Remove the hat to leave the ice and spires against the rising sun. The 48 BPM pulse and quiet choir settle below the high frozen fall.
 
 ### Under New Management
 
-- [x] 476 · [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) — Municipal baths · Time-lapse growth. Checked from rendered stills and a measured mix, not by ear.
-- [x] 477 · [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) — Lily pond · Macro lens. Checked from rendered stills and a measured mix, not by ear.
-- [x] 478 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) — Ballcourt · Eye level with the flock. Checked from rendered stills and a measured mix, not by ear.
-- [x] 479 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) — Old forum · Leaf fall. Checked from rendered stills and a measured mix, not by ear.
-- [x] 480 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) — Power station · Blossom light. Checked from rendered stills and a measured mix, not by ear.
+- [x] 475 · [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) — Municipal baths · Time-lapse growth. Checked from rendered stills and a measured mix, not by ear.
+- [x] 476 · [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) — Lily pond · Macro lens. Checked from rendered stills and a measured mix, not by ear.
+- [x] 477 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) — Ballcourt · Eye level with the flock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 478 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) — Old forum · Leaf fall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 479 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) — Power station · Blossom light. Checked from rendered stills and a measured mix, not by ear.
 
 ### The Night the Sun Went Missing
 
-- [x] 514 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) — Desert canyon · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
-- [x] 515 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) — Black basalt · Straight down on a whirlpool. Checked from rendered stills and a measured mix, not by ear.
-- [x] 516 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) — Sea cave · A lamp behind frozen falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 517 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Hanging columns · The Earth below. Checked from rendered stills and a measured mix, not by ear.
-- [x] 518 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) — Tide pool · The sun afloat in it. Checked from rendered stills and a measured mix, not by ear.
-- [x] 519 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) — Poppy bank · A ringed planet overhead. Checked from rendered stills and a measured mix, not by ear.
+- [x] 513 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) — Desert canyon · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 514 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) — Black basalt · Straight down on a whirlpool. Checked from rendered stills and a measured mix, not by ear.
+- [x] 515 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) — Sea cave · A lamp behind frozen falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 516 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Hanging columns · The Earth below. Checked from rendered stills and a measured mix, not by ear.
+- [x] 517 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) — Tide pool · The sun afloat in it. Checked from rendered stills and a measured mix, not by ear.
+- [x] 518 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) — Poppy bank · A ringed planet overhead. Checked from rendered stills and a measured mix, not by ear.
 
 ### A Week in December
 
-- [x] 565 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) — Open highlands · One tree in moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
-- [x] 566 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) — Mud flats · Colored bulbs and a toy train. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
-- [x] 567 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) — Sea arch · Candle lights on ice. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
-- [x] 568 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) — Basalt needles · Five blue spruces under the aurora. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 564 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) — Open highlands · One tree in moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 565 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) — Mud flats · Colored bulbs and a toy train. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 566 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) — Sea arch · Candle lights on ice. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 567 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) — Basalt needles · Five blue spruces under the aurora. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 
 ### Two Thousand Rings
 
-- [x] 569 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) — Coast redwoods · A doe in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 570 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) — Coast redwoods · Evening sun in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 571 · [Small Lights, Old Trees](https://thewaterfall.co/#p=10js37r) — Coast redwoods · Fireflies by moonlight. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 572 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) — Giant sequoias · Falling snow. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 568 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) — Coast redwoods · A doe in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 569 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) — Coast redwoods · Evening sun in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 570 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) — Coast redwoods · Fireflies by moonlight. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 571 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) — Giant sequoias · Falling snow. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 
 ### Walk Softly
 
-- [x] 573 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) — Cedar ravine · A doe and her fawn at dawn. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 574 · [The Moss Moved In](https://thewaterfall.co/#p=1mqsx3g) — Ancient ruins · Sun through the old gate. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 575 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) — Sea arch · Hanging moss after rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 576 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 577 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 578 · [The Canyon Keeps One Green Room](https://thewaterfall.co/#p=1gz9kj8) — Redwall canyon · Fan palms in old fronds. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 579 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Cushion moss · Soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 580 · [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 572 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) — Cedar ravine · A doe and her fawn at dawn. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 573 · [The Moss Moved In](https://thewaterfall.co/#p=1mqsx3g) — Ancient ruins · Sun through the old gate. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 574 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) — Skylit cave · Hanging moss after rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 575 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 576 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 577 · [The Canyon Keeps One Green Room](https://thewaterfall.co/#p=1gz9kj8) — Redwall canyon · Fan palms at dusk. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 578 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Deep moss · A fallow buck in soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 579 · [He Was Here Before the Snow](https://thewaterfall.co/#p=4o1gsw) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 
 <a id="group-10"></a>
 
@@ -797,9 +796,9 @@
 
 ### Last Call at the Pier
 
-- [x] 511 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) — Drainage canal · Street lamps. Checked from rendered stills and a measured mix, not by ear.
-- [x] 512 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
-- [x] 513 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 510 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) — Drainage canal · Street lamps. Checked from rendered stills and a measured mix, not by ear.
+- [x] 511 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
+- [x] 512 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-12"></a>
 
@@ -872,11 +871,11 @@
 
 ### Colourfast
 
-- [x] 506 · [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) — Basalt needles · A running stitch. Checked from rendered stills and a measured mix, not by ear.
-- [x] 507 · [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) — Open highlands · Marbled river. Checked from rendered stills and a measured mix, not by ear.
-- [x] 508 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
-- [x] 509 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
-- [x] 510 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.
+- [x] 505 · [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) — Basalt needles · A running stitch. Checked from rendered stills and a measured mix, not by ear.
+- [x] 506 · [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) — Open highlands · Marbled river. Checked from rendered stills and a measured mix, not by ear.
+- [x] 507 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
+- [x] 508 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
+- [x] 509 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-13"></a>
 
@@ -884,18 +883,18 @@
 
 ### The Water Does Impressions
 
-- [x] 532 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) — Full moon · Gold water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 533 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) — White pool · One line of ink. Checked from rendered stills and a measured mix, not by ear.
-- [x] 534 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) — Cavern · Lamp behind torn water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 535 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) — Lake cliff · Low sun on striped stone. Checked from rendered stills and a measured mix, not by ear.
-- [x] 536 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) — Red water · One follow spot. Checked from rendered stills and a measured mix, not by ear.
-- [x] 537 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) — Whirlpool · Amber moon in dark water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 538 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) — Open highlands · Seven streams on black rock. Checked from rendered stills and a measured mix, not by ear.
-- [x] 539 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) — Cedar water · Foam for cream. Checked from rendered stills and a measured mix, not by ear.
-- [x] 540 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) — Open highlands · Dusk on white water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 541 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) — Cavern · Five white legs. Checked from rendered stills and a measured mix, not by ear.
-- [x] 542 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) — Redwall canyon · Noon at the bottom. Checked from rendered stills and a measured mix, not by ear.
-- [x] 543 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) — Lake cliff · Ice, snow and one flame. Checked from rendered stills and a measured mix, not by ear.
+- [x] 531 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) — Full moon · Gold water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 532 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) — White pool · One line of ink. Checked from rendered stills and a measured mix, not by ear.
+- [x] 533 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) — Cavern · Lamp behind torn water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 534 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) — Lake cliff · Low sun on striped stone. Checked from rendered stills and a measured mix, not by ear.
+- [x] 535 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) — Red water · One follow spot. Checked from rendered stills and a measured mix, not by ear.
+- [x] 536 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) — Whirlpool · Amber moon in dark water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 537 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) — Open highlands · Seven streams on black rock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 538 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) — Cedar water · Foam for cream. Checked from rendered stills and a measured mix, not by ear.
+- [x] 539 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) — Open highlands · Dusk on white water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 540 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) — Cavern · Five white legs. Checked from rendered stills and a measured mix, not by ear.
+- [x] 541 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) — Redwall canyon · Noon at the bottom. Checked from rendered stills and a measured mix, not by ear.
+- [x] 542 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) — Lake cliff · Ice, snow and one flame. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-14"></a>
 
@@ -903,15 +902,15 @@
 
 ### Lost Property
 
-- [x] 553 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) — Snow falls on a warm, lit hotel pool, seen from a seat under one red parasol. A steel pan plays over quiet water. Kept as the opening of the tour. Checked from rendered stills and a measured mix, not by ear.
-- [x] 554 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) — A wooden rowing boat rides a burning lake, its blue hull lit from below. Slowed the lava until its flashes passed on an upright phone. The tour pulls back from inside the boat. Checked from rendered stills and a measured mix, not by ear.
-- [x] 555 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) — The pool was flat turquoise and the flock left long gaps. Darkened the water and drew the birds into an even stream, so an upright phone nearly always holds a whole one. Checked from rendered stills and a measured mix, not by ear.
-- [x] 556 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) — A lit tower and the falls share one glass ball in the snow. Kept the view from the waterline. The tour comes down to it from above the globe. Checked from rendered stills and a measured mix, not by ear.
-- [x] 557 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) — Pads and flowers stand dark against the sun, with orange fish between them. Deepened the pond until its surface showed ripples toward the edges. Checked from rendered stills and a measured mix, not by ear.
-- [x] 558 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) — A second, smaller sun stood beside the large one. Hid it behind the disc and moved left, so the palm and the whole fall share an upright phone. Checked from rendered stills and a measured mix, not by ear.
-- [x] 559 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) — The flower stood beside the ice with a crowd behind it. Put one poppy in front of the whole frozen fall and left a few on the far bank. Checked from rendered stills and a measured mix, not by ear.
-- [x] 560 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) — Blue poppies alone did not say which way was up. A stag now stands on the edge of the cliff, upside down against the evening sky. Checked from rendered stills and a measured mix, not by ear.
-- [x] 561 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) — Thick ice hid the lava behind bars. Thinned it to pale needles, moved closer and raised the fire at the lip. Checked from rendered stills and a measured mix, not by ear.
-- [x] 562 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) — The view cut off the leaves, and a dark root stood in front. Stepped back until the whole mangrove and its reflection fit. The tour swings slowly into this view. Checked from rendered stills and a measured mix, not by ear.
-- [x] 563 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) — Froth covered most of the colored stones. Cut the spray and the foam until red, green and amber show, and let the mist carry a rainbow over them. Checked from rendered stills and a measured mix, not by ear.
-- [x] 564 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) — Four neat lines mark each poppy pod in the light of a warm lamp. Four ticks and a rest repeat the count. Checked from rendered stills and a measured mix, not by ear.
+- [x] 552 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) — Snow falls on a warm, lit hotel pool, seen from a seat under one red parasol. A steel pan plays over quiet water. Kept as the opening of the tour. Checked from rendered stills and a measured mix, not by ear.
+- [x] 553 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) — A wooden rowing boat rides a burning lake, its blue hull lit from below. Slowed the lava until its flashes passed on an upright phone. The tour pulls back from inside the boat. Checked from rendered stills and a measured mix, not by ear.
+- [x] 554 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) — The pool was flat turquoise and the flock left long gaps. Darkened the water and drew the birds into an even stream, so an upright phone nearly always holds a whole one. Checked from rendered stills and a measured mix, not by ear.
+- [x] 555 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) — A lit tower and the falls share one glass ball in the snow. Kept the view from the waterline. The tour comes down to it from above the globe. Checked from rendered stills and a measured mix, not by ear.
+- [x] 556 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) — Pads and flowers stand dark against the sun, with orange fish between them. Deepened the pond until its surface showed ripples toward the edges. Checked from rendered stills and a measured mix, not by ear.
+- [x] 557 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) — A second, smaller sun stood beside the large one. Hid it behind the disc and moved left, so the palm and the whole fall share an upright phone. Checked from rendered stills and a measured mix, not by ear.
+- [x] 558 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) — The flower stood beside the ice with a crowd behind it. Put one poppy in front of the whole frozen fall and left a few on the far bank. Checked from rendered stills and a measured mix, not by ear.
+- [x] 559 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) — Blue poppies alone did not say which way was up. A stag now stands on the edge of the cliff, upside down against the evening sky. Checked from rendered stills and a measured mix, not by ear.
+- [x] 560 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) — Thick ice hid the lava behind bars. Thinned it to pale needles, moved closer and raised the fire at the lip. Checked from rendered stills and a measured mix, not by ear.
+- [x] 561 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) — The view cut off the leaves, and a dark root stood in front. Stepped back until the whole mangrove and its reflection fit. The tour swings slowly into this view. Checked from rendered stills and a measured mix, not by ear.
+- [x] 562 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) — Froth covered most of the colored stones. Cut the spray and the foam until red, green and amber show, and let the mist carry a rainbow over them. Checked from rendered stills and a measured mix, not by ear.
+- [x] 563 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) — Four neat lines mark each poppy pod in the light of a warm lamp. Four ticks and a rest repeat the count. Checked from rendered stills and a measured mix, not by ear.

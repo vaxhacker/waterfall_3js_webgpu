@@ -1,15 +1,20 @@
 import { html, type PropertyDeclarations } from 'lit'
+import { macroKeys } from '../sim/macro-dials'
+import { macros } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
 import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
 import './preset-picker'
 
-const left: Partial<Record<Parameter, number>> = {}
 /** An instrument's own switch keeps the volume it turns off, for as long as it stays off. */
-export const keepVolume = (key: Parameter, volume: number) => { left[key] = volume }
-/** The volume its switch turned off, or the usual one if a drag did. */
-export const lastVolume = (key: Parameter, usual: number) => left[key] || usual
+const left: Partial<Record<Parameter, number>> = {}
+/** The instruments whose switch had to mute their strip as well. */
+const silenced = new Set<Parameter>()
+
+/** An LFO or another signal moves this setting, by itself or through a macro. */
+const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
+  macroKeys.some((macro, i) => s.routes[macro] && macros(s)[i]?.targets.some(target => target.key === key))
 
 /** The app supplies read-only transport and meter access. An instrument
  * cannot open an AudioContext or override the listener's mute switch. */
@@ -28,8 +33,34 @@ export abstract class InstrumentPanel extends SettingsPanel {
   private volume = 0
   /** Forget the kept volume once anything has turned the instrument on. */
   protected followVolume(key: Parameter, volume: number) {
-    if (volume && !this.volume) delete left[key]
+    if (volume && !this.volume) {
+      delete left[key]
+      silenced.delete(key)
+    }
     this.volume = volume
+  }
+  /** What an instrument's own switch sets to turn it off. A volume that an LFO
+   * moves does not stay at zero, so then the strip is muted as well. */
+  protected switchOff(key: Parameter, mute: Parameter): Partial<Settings> {
+    const { own } = this
+    left[key] = own[key]
+    if (!mapped(own, key)) return { [key]: 0 }
+    silenced.add(key)
+    return { [key]: 0, [mute]: 1 }
+  }
+  /** What brings a volume of zero back: the one its switch turned off, or the
+   * usual one if a drag did. A zero that an LFO lifts is a volume too, and stays. */
+  protected bringBack(key: Parameter, mute: Parameter, usual: number): Partial<Settings> {
+    const { own, settings: s } = this
+    if (own[key] || (mapped(own, key) && !s[mute] && s[key])) return {}
+    if (mapped(own, key) && s[mute] && left[key] === 0) return { [mute]: 0 }
+    return { [key]: left[key] || usual }
+  }
+  /** Raising the volume here turns it on again, whichever control does it.
+   * The scene itself tells after Redo or a reload, `silenced` once the LFO is gone. */
+  protected switchOn(patch: Partial<Settings>, key: Parameter, mute: Parameter) {
+    const { own } = this
+    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (silenced.has(key) || mapped(own, key))) this.tune({ [mute]: 0 })
   }
   /** One slider, with the value it has right now beside the one it was given,
    * or `inPlace` of it where a row has no room for both. `idle` says why the

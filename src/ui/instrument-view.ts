@@ -26,6 +26,7 @@ import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
 import type { MoteClocks } from '../sim/mote-clocks'
 import type { EditHistory } from '../sim/edit-history'
+import type { Settings } from '../sim/settings'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
@@ -132,6 +133,7 @@ export class InstrumentView extends AudioPanel {
     history: { attribute: false }, moving: {},
     owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
+    origin: { attribute: false },
     audio: { attribute: false },
     doused: { type: Boolean },
     playing: { type: Boolean },
@@ -161,6 +163,8 @@ export class InstrumentView extends AudioPanel {
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
   declare owner?: object
+  /** The scene as it was loaded. Only windows that compare with it get it. */
+  declare origin?: Settings | undefined
   declare sceneName?: string
   declare noHdr?: string | undefined
   declare readOpenApps?: () => ReadonlySet<AppId>
@@ -256,7 +260,7 @@ export class InstrumentView extends AudioPanel {
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
@@ -273,7 +277,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .scene=${this.owner} .settings=${this.base ?? this.settings}
+    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .scene=${this.owner} .origin=${this.origin} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}

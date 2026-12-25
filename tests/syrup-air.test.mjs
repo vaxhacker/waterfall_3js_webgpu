@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 // Integrate actual projected circles at small quantiles of the random
 // distribution. No polynomial expansion from the shader in this reference.
@@ -36,11 +36,9 @@ test('nested air populations increase optical coverage without saturating the st
 
 if (process.env.CASCADE_DAWN)
   test('the actual syrup lens shader hands continuous energy to the unresolved layer', async () => {
-    const source = await readFile('src/gpu/cataract.wgsl', 'utf8')
-    const coverage = source.slice(source.indexOf('fn airCoverage('), source.indexOf('fn trappedGas('))
     const inputs = cases.map((c) => 'vec3f(' + c.map((x) => x.toFixed(6)).join(',') + ')').join(',\n')
     const count = 1025
-    const code = coverage + `
+    const code = await withParts(`
       const controls = array<vec3f,${cases.length}>(${inputs});
       @group(0) @binding(0) var<storage,read_write> out:array<vec4f>;
       @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
@@ -49,7 +47,7 @@ if (process.env.CASCADE_DAWN)
           let px=f32(id.x)/${count - 1}.;
           out[id.y*${count}u+id.x]=vec4f(airCoverage(px,c.y,c.x,c.z));
         }
-      }`
+      }`, 'cataract')
     const values = await shaderProof(process.env.CASCADE_DAWN, code, count, cases.length)
     let worst = 0
     for (const [index, [bias, air, fine]] of cases.entries()) {

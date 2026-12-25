@@ -55,6 +55,9 @@ test('scenes keep the palms they had, but for those made for the new kinds', () 
   }
   assert.equal(palmGrove({ ...scene, palmOther: 'Date' }), false, 'a second kind needs a share')
   assert.equal(palmGrove({ ...scene, routes: { palmWind: 1 } }), true, 'wind that is automated through 0 changes no palm')
+  const macroMap = [{ label: 'Gale', targets: [{ key: 'palmWind', low: 0, high: 60, home: 0, at: 0 }] }]
+  assert.equal(palmGrove({ ...scene, macroMap, routes: { macro1: 1 } }), true, 'nor does an LFO on a macro that moves the wind')
+  assert.equal(palmGrove({ ...scene, macroMap }), false, 'a macro that nothing moves leaves them alone')
 })
 
 test('saved scenes keep their bytes, and older ones open with their palms', () => {
@@ -132,6 +135,11 @@ test('the plain palms stay up until the grove is compiled, and come back at once
   assert.deepEqual(w.frame({ palms: 0 }), { ...plain, plain: false })
   w.frame({ palms: 6 })
   assert.ok(grove && w.renderer.grove === grove, 'automated palms keep their mesh')
+  // The same through a macro.
+  const mapped = (key) => ({ routes: { macro1: 1 }, macroMap: [{ label: 'Sway', targets: [{ key, low: 0, high: 6, home: 0, at: 0 }] }] })
+  w.frame({ palms: 0, ...mapped('palms') })
+  assert.ok(w.renderer.grove === grove, 'palms on a macro keep it too')
+  assert.deepEqual(w.frame({ palms: 6, palmWind: 0, ...mapped('palmWind') }), { plain: false, grove: true, shade: false })
   assert.deepEqual(w.late, [], 'nothing is compiled inside a frame')
   w.end()
 })
