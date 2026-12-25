@@ -1,5 +1,11 @@
 import type { Terrain } from './terrain'
 
+/** Where the vertices of buildings start and end, eight numbers each and three to a triangle. */
+export interface BuildingParts {
+  parts: readonly (readonly [start: number, end: number])[]
+  /** Streets and decks over the whole land leave little room. */
+  city: boolean
+}
 /** Height is kept in 32 slices, one bit each, from under the water to over the tallest palm. */
 const lowest = -1.2, slice = .4
 const slices = (low: number, high: number) => {
@@ -13,16 +19,28 @@ const beyond = (a: number, b: number, c: number, low: number, high: number) => M
 
 /** What is built on a terrain, with everything overhead: for each of its cells the slices
  * of height with a wall, a step, a column, a beam or an arch in them. The heights leave
- * these out. `parts` are the vertices of the buildings, eight numbers each, three to a
- * triangle. Nothing on land without a building. */
-export function builtSpace(terrain: Terrain, vertices: Float32Array, parts: readonly (readonly [start: number, end: number])[]) {
+ * these out. Nothing on land without a building. */
+export function builtSpace(terrain: Terrain, vertices: Float32Array, { parts }: Pick<BuildingParts, 'parts'>) {
   const built = new Uint32Array(terrain.heights.length), step = .9 * terrain.spacing
   /** Points it takes along an edge to miss no cell and no slice. */
   const along = (x: number, y: number, z: number) => Math.max(Math.sqrt(x * x + z * z) / step, Math.abs(y) / (.9 * slice))
   let any = false
+  const fill = (x: number, y: number, z: number) => {
+    const cell = terrain.cell(x, z), up = Math.floor((y - lowest) / slice)
+    if (cell < 0 || up < 0 || up > 31) return
+    built[cell]! |= 1 << up
+    any = true
+  }
   /** Large faces are halved first, so that the part out of reach costs nothing. */
   const mark = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => {
     if (beyond(ax, bx, cx, -reach, reach) || beyond(az, bz, cz, -reach, reach) || beyond(ay, by, cy, lowest, lowest + 32 * slice)) return
+    const wide = Math.max(ax, bx, cx) - Math.min(ax, bx, cx), deep = Math.max(az, bz, cz) - Math.min(az, bz, cz)
+    // Most faces are smaller than a cell, and their corners say it all.
+    if (wide * wide + deep * deep < step * step && Math.max(ay, by, cy) - Math.min(ay, by, cy) < .9 * slice) {
+      fill(ax, ay, az)
+      fill(bx, by, bz)
+      return fill(cx, cy, cz)
+    }
     const ab = along(bx - ax, by - ay, bz - az), bc = along(cx - bx, cy - by, cz - bz), ca = along(ax - cx, ay - cy, az - cz)
     // Go by the two shorter edges.
     if (ab > bc || ca > bc) return mark(bx, by, bz, cx, cy, cz, ax, ay, az)
@@ -34,11 +52,8 @@ export function builtSpace(terrain: Terrain, vertices: Float32Array, parts: read
     }
     const m = Math.ceil(ab) || 1, n = Math.ceil(ca) || 1
     for (let j = 0; j <= m; j++) for (let k = 0; k <= n * (1 - j / m); k++) {
-      const u = j / m, v = k / n, cell = terrain.cell(ax + u * (bx - ax) + v * (cx - ax), az + u * (bz - az) + v * (cz - az))
-      if (cell < 0) continue
-      const height = ay + u * (by - ay) + v * (cy - ay)
-      built[cell]! |= slices(height, height)
-      any = true
+      const u = j / m, v = k / n
+      fill(ax + u * (bx - ax) + v * (cx - ax), ay + u * (by - ay) + v * (cy - ay), az + u * (bz - az) + v * (cz - az))
     }
   }
   for (const [start, end] of parts) for (let i = 8 * start; i < 8 * end; i += 24) {
@@ -50,9 +65,20 @@ export function builtSpace(terrain: Terrain, vertices: Float32Array, parts: read
   return any ? built : undefined
 }
 
+/** The same, worked out when somebody asks for it. Most scenes have no palm that would. */
+export class Buildings {
+  private cells: ReturnType<typeof builtSpace>
+  constructor(private find: (() => ReturnType<typeof builtSpace>) | undefined, readonly city = false) {}
+  get space() {
+    if (this.find) this.cells = this.find()
+    this.find = undefined
+    return this.cells
+  }
+}
+
 /** Whether no building reaches into this ball. */
 export function freeOfBuildings(terrain: Terrain, x: number, y: number, z: number, radius: number) {
-  const { built, spacing } = terrain, n = Math.ceil(radius / spacing)
+  const { spacing } = terrain, built = terrain.buildings?.space, n = Math.ceil(radius / spacing)
   if (!built) return true
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
     const up = radius ** 2 - (i ** 2 + j ** 2) * spacing ** 2, cell = up < 0 ? -1 : terrain.cell(x + i * spacing, z + j * spacing)

@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { BranchSite } from './branches'
+import type { Buildings } from './built-space'
 import type { PlacedRock } from './placed-rocks'
 import type { Trunks } from './trunks'
 
@@ -46,8 +47,8 @@ export class Terrain {
   readonly heights = new Float32Array(N * N)
   /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
   solid: Uint8Array<ArrayBuffer> | undefined
-  /** Where buildings stand and how high, see built-space.ts. */
-  built: Uint32Array<ArrayBuffer> | undefined
+  /** Where buildings stand and how high. */
+  buildings: Buildings | undefined
   /** Whatever grows in front of a deer can hide it. */
   plants: readonly PlantSpot[] | undefined
   private readonly dx: number
@@ -70,7 +71,7 @@ export class Terrain {
     next.heights.set(this.heights)
     next.branches = this.branches
     next.solid = this.solid
-    next.built = this.built
+    next.buildings = this.buildings
     next.plants = this.plants
     next.trunks = this.trunks
     return next

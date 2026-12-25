@@ -1,3 +1,4 @@
+import { Buildings, builtSpace } from '../sim/built-space'
 import { logger } from '../sim/event-log'
 import { takeTerrainWorker } from './first-device'
 import { materializeFrame } from '../sim/frames'
@@ -11,7 +12,8 @@ interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
   face: Terrain['face']
   solid: Terrain['solid']
-  built: Terrain['built']
+  /** What `buildings` take up, where that is known already. */
+  built: { cells: ReturnType<typeof builtSpace> } | undefined
   plants: Terrain['plants']
   branches: Terrain['branches']
   id: number
@@ -78,14 +80,16 @@ export class LandscapeWorker {
           terrain.heights.set(data.heights)
           terrain.face = data.face
           terrain.solid = data.solid
-          terrain.built = data.built
+          const { built, vertices, buildings } = data
+          terrain.buildings = new Buildings(() => built ? built.cells : builtSpace(terrain, vertices, buildings), buildings.city)
           terrain.plants = data.plants
           terrain.branches = data.branches
           this.pending = undefined
           resolve({
             terrain,
-            vertices: data.vertices,
+            vertices,
             architecture: data.architecture,
+            buildings,
             solidCount: data.solidCount,
             withoutHemp: data.withoutHemp,
             hemp: data.hemp,

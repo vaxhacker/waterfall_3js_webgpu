@@ -1,5 +1,5 @@
 import type { Settings } from '../sim/settings'
-import { builtSpace } from '../sim/built-space'
+import { Buildings, builtSpace } from '../sim/built-space'
 import { solidCells } from '../sim/solid-cells'
 import { Terrain } from '../sim/terrain'
 import { bankBounds } from './bank-visibility'
@@ -16,7 +16,6 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   terrain.branches = branches
   const field = populate(s, terrain)
   terrain.solid = solidCells(terrain, vertices, solidCount)
-  terrain.built = builtSpace(terrain, vertices, buildings)
   const planted = groundPlants(vertices, roots, terrain, s)
   terrain.plants = plantSpots(planted, roots, field)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at
@@ -33,10 +32,12 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
     // Every stem and blade of a fan shares this exact float32 material.
     hemp.push({ first, end, threshold: kind - 10 })
   }
+  // Plants come after the buildings, so those are where they were.
+  terrain.buildings = new Buildings(() => builtSpace(terrain, planted, buildings), buildings.city)
   const bounds = bankBounds(planted, architecture.start)
   return {
     vertices: planted, solidCount, withoutHemp, hemp: hemp.reverse(),
-    architecture: { ...architecture, bounds }, terrain, field,
+    architecture: { ...architecture, bounds }, buildings, terrain, field,
   }
 }
 export type LandscapeData = ReturnType<typeof prepare>

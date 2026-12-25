@@ -15,7 +15,7 @@ self.onmessage = ({
     self.postMessage({ key: data.key, skin }, { transfer: [skin.vertices, skin.indices.buffer as ArrayBuffer, ...(skin.hairs ? [skin.hairs] : [])] })
     return
   }
-  const { vertices, solidCount, withoutHemp, hemp, architecture, terrain, field } = prepare(
+  const { vertices, solidCount, withoutHemp, hemp, architecture, buildings, terrain, field } = prepare(
     data.settings,
     data.miniature,
     scratch,
@@ -25,10 +25,12 @@ self.onmessage = ({
   // mesh plus an upload copy doubles the peak on the very first frame.
   scratch = data.compact ? undefined : new Float32Array(vertices.buffer)
   const packed = data.compact ? vertices : vertices.slice()
+  // A phone does not keep the vertices, so there it is found now.
+  const built = data.compact || data.settings.palms >= 1 ? { cells: terrain.buildings?.space } : undefined
   self.postMessage(
     { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
-      heights: terrain.heights, face: terrain.face, solid: terrain.solid, built: terrain.built, plants: terrain.plants, branches: terrain.branches, field },
+      heights: terrain.heights, face: terrain.face, solid: terrain.solid, buildings, built, plants: terrain.plants, branches: terrain.branches, field },
     { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer,
-      ...[terrain.face, terrain.solid, terrain.built].flatMap((cells) => cells ? [cells.buffer] : [])] },
+      ...[terrain.face, terrain.solid, built?.cells].flatMap((cells) => cells ? [cells.buffer] : [])] },
   )
 }

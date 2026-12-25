@@ -27,6 +27,7 @@ import { buriedBank, fitBank, poolSite } from './pool-site'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
+import type { BuildingParts } from '../sim/built-space'
 import { gargoyle } from './mask'
 import { waterfront } from './waterfront'
 import { hasLakeCliff } from '../sim/lake-cliff'
@@ -413,6 +414,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   // The station feeds the new pool too. Keep it upstream of the cut,
   // and outside the opening transform, as for all rigid machinery.
+  const stationStart = cursor
   if (resort && !resort.indoor && !channel && s.region === 'Power station') station(s, tri)
   const bankStart = s.cityBasin > 0 ? 0 : cursor
   // Fractured ledges and the river shelf.
@@ -571,6 +573,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     outcrops(s, tri, preview)
     cavern(s, tri, preview)
   }
+  const archStart = cursor
   if (area === 3) {
     for (let i = 0; i < 95; i++) {
       const u = (i / 94) * Math.PI
@@ -588,6 +591,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       )
     }
   }
+  const archEnd = cursor
   // Outside the original channel extend the banks and close the far end.
   for (let z = 10.7; z < s.basin - 10; z += 1.36) {
     for (const side of [-1, 1]) {
@@ -758,9 +762,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     roots,
     branches,
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
-    /** Where the vertices of buildings start and end, without those of a city, which leaves no room
-     * between its walls. A cut bank has written over the first ones. */
-    buildings: [[rigidStart / 8, cutBank ? rigidStart / 8 : rigidEnd / 8], [cityEnd / 8, solidCount]] as const,
+    buildings: {
+      // A cut bank has written over the arch of the sea and what stood on the rocks.
+      parts: [[stationStart, bankStart], ...cutBank ? [] : [[archStart, archEnd], [rigidStart, rigidEnd]], [machineryStart, 8 * solidCount]]
+        .map(([from = 0, to = 0]) => [from / 8, to / 8] as const),
+      city: cityEnd > machineryStart,
+    } satisfies BuildingParts,
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
   // the same widened banks, architecture and solver bed when it is off.
