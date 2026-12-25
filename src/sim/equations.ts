@@ -29,7 +29,8 @@ import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { dyeDiffusion } from './dye-flow'
 import { lipDraft, stationVelocity } from './channel'
-import { airTime, askedTime, jetReach, jetSection, tallTime } from './nappe'
+import { airTime, askedTime, jetReach, jetSection, slopeSection, tallTime } from './nappe'
+import { slides } from './rock-slide'
 import {
   riverVelocity,
   riverFlow,
@@ -173,7 +174,8 @@ export function equations(
   waves('Foam cell travel at U', 'C = U Δt / Δx', (s.foamDrift * thaw * dt) / (syrupDrag(s) * dx), 'cells')
   const falls = section('Waterfall')
   // τ shapes the falls as drawn. Water that suggests a greater height takes t.
-  const slow = tallTime(s) > 1
+  // Water that runs down rock takes t too, and has nothing of a free fall.
+  const rock = slides(s), slow = rock || tallTime(s) > 1
   falls('Signed transport', slow ? 'v = d H / t' : 'v = d H / τ', (s.fallDirection * LIP) / airTime(s), 'm/s')
   falls('Flow smoothing', 'α = 1 − exp(−Δt/τ)', s.fallSmoothing ? -Math.expm1(-STEP / s.fallSmoothing) : 1)
   falls('Triangles per sheet', 'N = 2 M²', 2 * sheetGrid(s) ** 2)
@@ -195,13 +197,16 @@ export function equations(
   const foot = jetSection(s, 1)
   falls('Flow per metre', 'q = Q / B', issued.unitFlow, 'm²/s')
   falls('Critical speed', 'vᶜ = ∛(gq)', Math.cbrt(s.gravity * issued.unitFlow), 'm/s')
-  falls('Throw', 'L = v₀ τ', issued.distance, 'm')
-  falls('Lip core', 'b₀ = q / v₀', 1000 * issued.depth, 'mm')
-  falls('Impact speed', 'v = √(L² + 4H²) / τ', foot.speed, 'm/s')
-  falls('Impact core', 'b = q / v', 1000 * foot.depth, 'mm')
-  falls('Estimated air', 'α = 2ξ / (b + 2ξ)', 100 * foot.voidFraction, '%')
+  if (rock) falls('Speed at the pool', 'v dv/dl = g sin θ − f v³ / q', slopeSection(s)(0, 1).speed, 'm/s')
+  else {
+    falls('Throw', 'L = v₀ τ', issued.distance, 'm')
+    falls('Lip core', 'b₀ = q / v₀', 1000 * issued.depth, 'mm')
+    falls('Impact speed', 'v = √(L² + 4H²) / τ', foot.speed, 'm/s')
+    falls('Impact core', 'b = q / v', 1000 * foot.depth, 'mm')
+    falls('Estimated air', 'α = 2ξ / (b + 2ξ)', 100 * foot.voidFraction, '%')
+  }
   falls('Sheet Reynolds', 'Re = ρq / μ', foot.reynolds)
-  falls('Sheet Weber', 'We = ρvq / σ', foot.weber)
+  if (!rock) falls('Sheet Weber', 'We = ρvq / σ', foot.weber)
   if (hasMixture(s)) {
     const doses = s.mixDoseC || s.mixDoseD
     falls(doses ? 'Base B fraction' : 'B fraction', 'w = 2ᵇ x / (1 − x + 2ᵇ x)', 100 * fraction(s), '%')
@@ -225,23 +230,26 @@ export function equations(
     const reach =
       jetReach(s) * (1 - 0.48 * Math.sqrt(s.freeze / 100)) * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5))
     falls('Syrup drag', 'D = 1 + c √(μ / 8500) eᵏ', drag, '×')
-    falls('Thread radius at landing', 'R / R₀ = 1 + p (√(v₀ / v) − 1)', 100 * syrupDraw(s, reach), '%')
+    if (!rock) falls('Thread radius at landing', 'R / R₀ = 1 + p (√(v₀ / v) − 1)', 100 * syrupDraw(s, reach), '%')
     falls('Landing turns', slow ? 'f = d N / t' : 'f = d N / τ', (s.syrupCoils * s.fallDirection) / airTime(s), 'Hz')
     if (shareOf(s, 'Maple syrup')) falls('Maple transmission', 'T₅₆₀ at 10 mm', s.syrupTransmission, '%')
   }
-  falls('Flight time', drag > 1 ? 'τ = √(2H/g) VD / F' : 'τ = √(2H/g) V / F', fallTime(s), 's')
+  if (!rock) falls('Flight time', drag > 1 ? 'τ = √(2H/g) VD / F' : 'τ = √(2H/g) V / F', fallTime(s), 's')
   if (slow) {
-    const held = airTime(s) > askedTime(s)
-    falls(held ? 'Calm fall time' : 'True fall time', held ? 't = least time without flicker' : 't = τ (h / H)^(p / 2)', airTime(s), 's')
+    const held = airTime(s) > askedTime(s), taller = s.realPace > 0 && s.realHeight !== LIP
+    const formula = held ? 't = least time without flicker' : !rock ? 't = τ (h / H)^(p / 2)' : taller ? 't = (h / H)^(p / 2) ∫ dl / v' : 't = ∫ dl / v'
+    falls(rock ? 'Time down the rock' : held ? 'Calm fall time' : 'True fall time', formula, airTime(s), 's')
   }
-  falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
-  const returnSpeed = Math.min(
-    Math.sqrt(6.8 * s.gravity),
-    ((0.39 * 2 * LIP) / fallTime(s)) * s.toeLift * Math.sqrt(Math.sqrt(riverFlow(s) / 10.5)),
-  )
-  falls('Peak return velocity', 'u = min(√(6.8g), .39v L q¼)', returnSpeed, 'm/s')
-  falls('Spray apex above pool', 'y = u² / 2g', (returnSpeed * returnSpeed) / (2 * s.gravity), 'm')
-  falls('Return flight', 'τᵣ = 2u / g', (2 * returnSpeed) / s.gravity, 's')
+  if (!rock) {
+    falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
+    const returnSpeed = Math.min(
+      Math.sqrt(6.8 * s.gravity),
+      ((0.39 * 2 * LIP) / fallTime(s)) * s.toeLift * Math.sqrt(Math.sqrt(riverFlow(s) / 10.5)),
+    )
+    falls('Peak return velocity', 'u = min(√(6.8g), .39v L q¼)', returnSpeed, 'm/s')
+    falls('Spray apex above pool', 'y = u² / 2g', (returnSpeed * returnSpeed) / (2 * s.gravity), 'm')
+    falls('Return flight', 'τᵣ = 2u / g', (2 * returnSpeed) / s.gravity, 's')
+  }
   falls('Pulse period', 'P = attack + hold + decay', s.attack + s.hold + s.decay, 's')
   falls('Envelope', 'E = 1 − d (1 − smoothstep(u))', pulse)
   falls(

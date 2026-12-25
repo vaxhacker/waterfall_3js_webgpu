@@ -9,6 +9,7 @@ import { Ray, Vector3 } from 'three'
 import type { CameraRig } from '../sim/camera'
 import { balls, type Settings } from '../sim/settings'
 import type { Simulation } from '../sim/dynamics'
+import type { RockSlide } from './rock-slide'
 import type { WaveGrid } from './solver'
 import { pickRiver } from '../sim/channel'
 import { dyeSource } from '../sim/dye-flow'
@@ -267,6 +268,7 @@ export class PixelProbe {
     s: Settings,
     sim: Simulation,
     masks?: CoverageMaps,
+    slide?: RockSlide,
   ): Promise<Reading> {
     this.busy = true
     try {
@@ -385,7 +387,10 @@ export class PixelProbe {
         label = '≈ River'
         detail = riverVelocity(s).toFixed(2) + ' m/s · ' + s.liquid
       } else if ((alpha > 0 && alpha < 1) ||
-        (p.y > 0 && p.y < 6.55 && p.z > -3.42 && p.z < 0.9 && Math.abs(p.x + 0.72) < 2.1 * s.lip &&
+        // Water on a rock slope leaves the tag of the stone behind it.
+        (p.y > 0 && p.y < 6.55 &&
+          (slide ? slide.flow.covers(slide.levels.data, p)
+            : p.z > -3.42 && p.z < 0.9 && Math.abs(p.x + 0.72) < 2.1 * s.lip) &&
           (s.freeze > 0 || sim.transit.flowing(s, riverFlow(s))))) {
         zone = 'Sheet'
         label = '≈ ' + s.waterfallShape + ' falls'

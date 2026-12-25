@@ -4,7 +4,7 @@
  */
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
-import { rockLedges, rockNoise, type RockProfile, type RockStep } from './rock-profile'
+import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from './rock-profile'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
@@ -130,6 +130,12 @@ function unlike(p: RockProfile) {
     return { front, least: Math.min(...tilt.slice(1).map((v, i) => Math.abs(v - tilt[i]!))) }
   })
   return apart.reduce((a, b) => b.least > a.least ? b : a).front
+}
+/** Whether a place on the land lies inside this rock. */
+export function slideBuries(s: Settings) {
+  if (!slides(s)) return () => false
+  const p = slideFront(s)
+  return (x: number, y: number, z: number) => y < p.top && Math.abs(x - p.x) < p.half + p.fade && z < rockOut(p, x, y)
 }
 /** Changes whenever the rock has to be built again. */
 export const slideShape = (s: Settings) => slides(s)

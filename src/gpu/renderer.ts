@@ -1224,7 +1224,7 @@ export class Renderer {
   inspect(point: ProbeRequest, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
     if (!this.images || this.bindings?.rt !== this.images || !this.grid || this.probe?.busy) return
     this.probe ??= new PixelProbe(this.device)
-    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim, this.masks)
+    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim, this.masks, this.slideKey ? this.slide : undefined)
   }
   destroy() {
     this.masks?.destroy()

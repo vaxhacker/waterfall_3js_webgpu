@@ -14,6 +14,8 @@ const { outputFiles } = await build({
       export { randomScene } from './src/sim/config'
       export { poppyBank } from './src/ui/poppies'
       export { searchSettings } from './src/ui/catalog'
+      export { slideFront } from './src/sim/rock-slide'
+      export { rockOut } from './src/sim/rock-profile'
       export { settingLocations } from './src/ui/setting-locations'
     `,
     resolveDir: process.cwd(),
@@ -22,7 +24,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { poppies, poppyChoices, poppyKinds, poppyLife, stemStage, PoppyBed, poppyRoots, poppyStems, buildPoppies,
-  assignable, lockGroups, shuffleDefaults, randomScene, poppyBank, searchSettings, settingLocations } =
+  assignable, lockGroups, shuffleDefaults, randomScene, poppyBank, searchSettings, settingLocations, slideFront, rockOut } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...poppies.defaults, ...poppyChoices }
 const keys = Object.keys(off)
@@ -150,4 +152,25 @@ test('every level of the mesh fits the short indices that draw it', () => {
   const { vertices, levels } = buildPoppies()
   for (const [i, { base }] of levels.entries())
     assert.ok((levels[i + 1]?.base ?? vertices.length) - base <= 65536, 'level ' + i)
+})
+
+test('no poppy stands inside a rock slope, and the others stay where they are', () => {
+  const free = m.preset(m.presets.findIndex((p) => p.name === 'Someone Is Keeping Count')), { renderer, device } = setup(free)
+  const bed = new PoppyBed(device, {}), at = ({ x, y, z }) => [x, y, z].join()
+  const planted = (s) => {
+    bed.plant(s, renderer.land, '')
+    return bed.stems
+  }
+  const all = planted(free).map(at)
+  for (const slideRun of [3, 6, 8]) {
+    const s = { ...free, slideRun }, rock = slideFront(s), left = planted(s), places = left.map(at)
+    const inside = left.filter(({ x, y, z }) => y < rock.top && z < rockOut(rock, x, y))
+    assert.deepEqual(inside, [], `${slideRun} m`)
+    assert.ok(left.length > 300 && left.length <= all.length)
+    if (slideRun > 5) assert.ok(left.length < all.length)
+    assert.deepEqual(places, all.filter((place) => places.includes(place)))
+  }
+  assert.deepEqual(planted(free).map(at), all, 'they are back when the slope goes')
+  bed.destroy()
+  renderer.destroy()
 })

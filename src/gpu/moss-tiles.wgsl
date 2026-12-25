@@ -19,6 +19,9 @@ fn dice(cell:vec2i,n:vec2i,salt:f32)->vec4f{
   v+=v.yzxy*v.wxyz;
   return vec4f(v>>vec4u(8u))/16777216.;
 }
+// The number of a shoot that repeats after n of them, for the dice of its leaves.
+// A shoot on the edge of the tile has its leaves on both sides.
+fn again(shoot:i32,n:i32)->i32{return (shoot%n+n)%n;}
 fn soft(uv:vec2f,n:i32,salt:f32)->f32{
   let q=uv*f32(n);
   let c=vec2i(floor(q));
@@ -120,7 +123,7 @@ fn peatTile(uv:vec2f)->vec2f{
         // Outer branches are fewer, longer and lower.
         let arms=array(13.,11.,8.)[ring];
         let wave=(turn+.05*(r.x-.5)*e*TAU)*arms+.37*f32(ring);
-        let own=dice(vec2i(i32(floor(wave)),cell.x*13+cell.y*5+ring),vec2i(997),31.);
+        let own=dice(vec2i(i32(floor(wave)),again(cell.x,m)*13+again(cell.y,m)*5+ring),vec2i(997),31.);
         let reach=array(1.12,.86,.52)[ring]*(.82+.3*own.x);
         let u=e/reach;
         if(u>1.){continue;}
@@ -161,7 +164,7 @@ fn curtainTile(uv:vec2f)->vec2f{
         let y=uv.y*leaves+r.y;
         let row=floor(y)-f32(k);
         let u=(y-row)/2.7;
-        let own=dice(vec2i(strand,i32(row)),vec2i(997,i32(leaves)),53.);
+        let own=dice(vec2i(again(strand,n),i32(row)),vec2i(997,i32(leaves)),53.);
         let left=select(-1.,1.,(i32(row)&1)==0);
         let mid=left*(.004+.0165*u*(1.-.35*u)*(.7+.6*own.x));
         let half=.0072*pow(sat1(u*1.3),.45)*pow(sat1(1.02-u),.8);
@@ -194,7 +197,7 @@ fn starTile(uv:vec2f)->vec2f{
       let a=atan2(d.y,d.x)/TAU+r.x;
       for(var turn=0;turn<2;turn++){
         let wave=a*points+.5*f32(turn);
-        let own=dice(vec2i(i32(floor(wave)),cell.x*13+cell.y*5+turn),vec2i(997),67.);
+        let own=dice(vec2i(i32(floor(wave)),again(cell.x,m)*13+again(cell.y,m)*5+turn),vec2i(997),67.);
         let reach=select(.62,.86,turn==1)+.14*own.x;
         let off=abs(fract(wave)-.5+.16*(own.y-.5))*TAU/points*e;
         let u=e/reach;
@@ -279,7 +282,7 @@ fn beardTile(uv:vec2f)->vec2f{
       // Hairs leave the thread on both sides, each at its own height.
       let rows=54.;
       let y=uv.y*rows+r.y+.25*sign(d);
-      let own=dice(vec2i(strand*2+i32(d>0.),i32(floor(y))),vec2i(997,54),157.);
+      let own=dice(vec2i(again(strand,n)*2+i32(d>0.),i32(floor(y))),vec2i(997,54),157.);
       let reach=.008+.03*own.x*own.x;
       let off=(fract(y)-.5+.5*(own.y-.5)-abs(d)*22.*(own.z-.3))/rows;
       let hair=rounded(min(1.,abs(off)/.0016))*step(abs(d),reach);
