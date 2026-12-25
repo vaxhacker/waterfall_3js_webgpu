@@ -85,6 +85,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [KeepFocus](../keep-focus.ts) is for any panel whose controls come and go. If the one in use is removed, disabled or hidden, it calls you to put the keyboard somewhere that stays, so the next arrow key does not load another scene.
 - [SceneFolder.folders](../scene-folders.ts) holds the content of every folder of the scene. Add a control there.
 - [MixControls](../mix-controls.ts) is the A/B folder. It arranges the same [scene](../mix-scene.ts), [fader](../mix-fader.ts), [buttons](../mix-transport.ts), [loop](../mix-loop.ts) and [blend](../mix-blend.ts) as the [A/B panel](../crossfader.ts). Each is a [MixPart](../mix-part.ts) that edits the open `Crossfader` and lists what it draws in `reads`. Call `refreshMix()` after changing the mix. Parts in sight draw again if what they read is different.
+- [VideoTransitionPicker](../video-transition.ts) gives the A/B mix and tour cues the same transition editor. [Video controls](../video-transport.ts) drive the live mix from the A/B panel and TOASTER.
 
 ## Dress a panel
 

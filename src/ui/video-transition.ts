@@ -77,20 +77,22 @@ export class VideoTransitionPicker extends LitElement {
     const wide = window.visualViewport?.width ?? window.innerWidth
     const high = window.visualViewport?.height ?? window.innerHeight
     if (!frame || !this.start) return
-    const left = frame.left - 16, right = wide - frame.right - 16
+    // Prefer the edge of the whole A/B settings panel over its narrower
+    // select. Leave the live fader and Stop exposed when there is room.
+    const root = this.getRootNode()
+    const panel = root instanceof ShadowRoot ? root.host.closest('aside') : undefined
+    const anchor = panel?.getBoundingClientRect() ?? frame
+    const left = anchor.left - 16, right = wide - anchor.right - 16
     const beside = Math.max(left, right) >= 350
     const width = Math.min(526, beside ? Math.max(left, right) : wide - 12)
     const sheet = this.sheet
     sheet.style.width = width + 'px'
-    // Keep the live fader and Stop below the sheet when space allows.
-    const root = this.getRootNode()
-    const strip = root instanceof ShadowRoot && root.host.closest('aside')?.parentElement
-    const rail = strip ? strip.getBoundingClientRect() : undefined
+    const rail = panel?.parentElement?.getBoundingClientRect()
     const bottom = rail && rail.top > 245 ? rail.top-6 : high-6
-    const space = beside ? high - 16 : Math.min(bottom-6, Math.max(240, high*.62))
+    const space = beside ? bottom - 10 : Math.min(bottom-6, Math.max(240, high*.62))
     sheet.style.maxHeight = space + 'px'
-    sheet.style.left = (beside ? (left > right ? frame.left-width-8 : frame.right+8) : (wide-width)/2) + 'px'
-    const y = beside ? Math.min(frame.top-80, high-8-sheet.offsetHeight) : bottom-sheet.offsetHeight
+    sheet.style.left = (beside ? (left > right ? anchor.left-width-8 : anchor.right+8) : (wide-width)/2) + 'px'
+    const y = beside ? Math.min(frame.top-80, bottom-2-sheet.offsetHeight) : bottom-sheet.offsetHeight
     sheet.style.top = Math.max(6, y) + 'px'
   }
   override disconnectedCallback() {

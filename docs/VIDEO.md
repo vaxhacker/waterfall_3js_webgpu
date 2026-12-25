@@ -37,12 +37,15 @@ The T-bar and the joystick map directly to three continuous controls. The letter
 
 ## TOASTER
 
-A live video switcher for two scenes that both keep running, after the video computers and mixers of about 1990.
+**A/B mix** and **Apps → TOASTER** share two running scenes, one fader and one clock.
 
-1. Open **Apps → TOASTER** and press a wipe, for example **Zigzag**. The scene on screen becomes **A** and the next one in the library becomes **B**. Click either picture to choose another scene.
-2. Pull the **T-bar**. Stop halfway and both scenes go on running on their side of the edge. Below the grid you can soften the edge, give it a colored border or move the middle of a shape.
-3. Press **Take** for a cut, **Auto** for a move by itself and **Repeat** to go back and forth. Set **Length** in seconds or in beats. In beats, a move starts on the beat of the scene’s tempo.
-4. **Keep this scene** closes the mix on the scene in front. **Back to the start** returns to the scene you came from.
+1. Open **A/B mix → Settings → Blend → Video transition…**. Try **Zigzag**, scrub its illustration and adjust the border. **Cancel** or **Esc** discards the edit. **Use in A/B** changes the live picture at the current position. The two scenes stay put. **Edit…** opens the picker again.
+2. Choose **Open TOASTER** to work with the whole bank of live keys. Pressing one changes the output immediately. You can also start from **Apps → TOASTER**. Press a wipe to bring in a second scene, or choose **Stop tour and start live mix** if a tour is running. Click either scene to replace it.
+3. Pull the **T-bar** or move the A/B fader. Arrow keys move 1% and Shift with an arrow moves 10%. **Home** and **End** go to A and B. **Take to B** or **Take to A** cuts to the named scene. **Auto** goes there once. **Repeat** follows the A/B loop pattern and range.
+4. Choose **Length** in seconds or beats. A beat move waits for the next beat and uses the tempo when you pressed the key. **Stop** or moving the fader cancels a waiting move. Switching back to seconds restores your previous time.
+5. Closing the TOASTER window leaves the mix running. **Keep mix** holds the current position and hides the A/B strip. **End on** keeps the named scene alone. **Restore start** returns to the scene you started with.
+
+**Fade to Black** takes one second and affects the finished picture, including the live stream and recording. Sound continues. Press **Fade back up** to return, even halfway through the fade. The return button also appears outside the desk if you close it while the picture is black.
 
 | Bank | What it does |
 | --- | --- |
@@ -50,7 +53,9 @@ A live video switcher for two scenes that both keep running, after the video com
 | Moves | The pictures themselves move: **Push**, **Slide**, **Squeeze**, **Spin**, **Page peel**, **Tiles**, **Drips** and **Toast**. |
 | Layers | B lies over A and stays there. **Luma key** shows only its bright parts, **Chroma key** cuts one color out of it, **Inset** makes it a small picture. A keeps the camera. |
 
-The switch travels with the mix in files and links. An A/B mix without it blends as before.
+**Layers** have separate **Show layer** and **Hide layer** controls. **Hold base audio** keeps the sound of the base scene even at full overlay. Clear it to crossfade the sound too. New layers start with it on. Older saved layers keep their original sound.
+
+The switch travels with the mix in files and links. An A/B mix without it blends as before. The live blackout belongs to the show and stays out of saved scenes.
 
 **The effects below** belong to the scene and work without a second one. **Strobe** holds each picture for a moment. **Mosaic** and **Paint** flatten it into tiles or steps of light. **Feedback** points a camera at its own monitor, and its zoom, turn and color shape the copies. **Setup**, **Video level**, **Chroma** and **Video hue** are the four knobs of a time base corrector. They take LFOs and the sidechain like any setting. In a mix each scene keeps its own. A large photo has no strobe and no feedback, because it has no picture before it.
 
