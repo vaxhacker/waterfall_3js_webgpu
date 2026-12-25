@@ -37,6 +37,8 @@ const slope: Record<Species, number> = {
   bamboo: 0.93,
   poppy: 1.2,
 }
+/** The lowest ground a plant takes root in, just out of the water. */
+const shore = 0.054
 type Site = { x: number; y: number; z: number; dx: number; dz: number }
 const directions = [0, 1, 2, 3, 4, 5, 6, 7].map(
   (i) => [Math.cos(i * 0.25 * Math.PI), Math.sin(i * 0.25 * Math.PI)] as const,
@@ -75,7 +77,7 @@ export function plantSite(
     const px = x + u[0] * step,
       pz = z + u[1] * step
     const y = terrain.at(px, pz)
-    if (y < 0.054 || y > highest) continue
+    if (y < shore || y > highest) continue
     const foot = terrain.samplePosition(px, pz)
     if (bounds && foot.z > bounds.start - footprint && foot.z < bounds.end + footprint &&
         Math.abs(foot.x - poolAxis) < bounds.width + footprint) {
@@ -123,6 +125,43 @@ export function plantSite(
     }
   }
   return best
+}
+
+/** The spot for a stalk of hemp or bamboo, chosen on `places` and with the
+ * height of `terrain`, the land that is drawn. Both are one on a computer. */
+export function stalkSite(
+  terrain: Terrain, places: Terrain, x: number, z: number, species: 'hemp' | 'bamboo', s: Settings | undefined,
+  taken: Pick<Site, 'x' | 'z'>[], bounds: ReturnType<typeof poolSite> | undefined,
+) {
+  const site = plantSite(places, x, z, species, s, 25, taken, bounds)
+  if (!site || places === terrain) return site
+  const y = terrain.at(site.x, site.z)
+  if (y >= shore && Math.abs(y - site.y) < 0.2) return { ...site, y }
+  // The stone is smaller here and leaves the stalk in water or on another
+  // level. It looks for its footing around that place instead.
+  return plantSite(terrain, site.x, site.z, species, s, 25, taken, bounds)
+}
+
+/** The ground on which the stalks of a light land choose their places: its own,
+ * with the stones around them as a computer has them. It becomes the twin of
+ * `terrain`, which comes empty and takes in the whole land on the way. */
+export function stalkGround(
+  terrain: Terrain, vertices: Float32Array, solidCount: number,
+  stones: { light: { start: number; end: number }[]; makeFull: (add: (vertices: Float32Array, count: number) => void) => void },
+) {
+  const add = (start: number, end: number) => terrain.add(vertices.subarray(start, end), (end - start) / 8)
+  const places = terrain.copy()
+  for (const { start, end } of stones.light) add(start, end)
+  stones.makeFull((stone, count) => places.add(stone, count))
+  // All the rest is the same for both, also the scanned stones that follow.
+  terrain.twin = places
+  let from = 0
+  for (const { start, end } of stones.light) {
+    add(from, start)
+    from = end
+  }
+  add(from, 8 * solidCount)
+  return places
 }
 
 // Sample placement once for the whole tuft, never independently on leaf tips.
