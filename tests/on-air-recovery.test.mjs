@@ -619,6 +619,131 @@ test('a broken writer, an ended track and a hung stats call each get one fresh c
   assert.equal(page.timers.size, 0)
 })
 
+test('a stuck keyframe request cannot stop stats, audio repair or a healthy call', async t => {
+  const { air, page, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  const peer = page.peers[0], original = peer.audio.track, video = peer.video.track
+  const requests = []
+  let polls = 0, packets = 0
+  peer.video.setParameters = (_, options) => new Promise(resolve => {
+    requests.push({ resolve, options })
+  })
+  air.audio().streamPeak = () => .2
+  peer.getStats = async () => {
+    polls++
+    if (peer.audio.track !== original) packets++
+    return [
+      { type: 'outbound-rtp', kind: 'video', framesSent: video.sent },
+      { type: 'outbound-rtp', kind: 'audio', packetsSent: packets },
+    ]
+  }
+  // Two minutes of moving pictures. The optional encoder hint never resolves.
+  await tick(240)
+  t.diagnostic(`stats polls=${polls}, keyframe requests=${requests.length}, state=${air.state}, original audio=${original.readyState}`)
+  assert.equal(air.state, 'live', air.status)
+  assert.ok(air.onAir)
+  assert.equal(polls, 240)
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].options.encodingOptions[0].keyFrame, true)
+  assert.equal(original.readyState, 'ended')
+  assert.ok(packets > 200)
+  assert.equal(peer.video.track, video)
+  assert.equal(page.calls.length, 1)
+  requests[0].resolve()
+  await tick(6)
+  assert.equal(requests.length, 2, 'a completed request frees its slot')
+  air.stop()
+  requests[1].resolve()
+  await run
+})
+
+test('unsupported keyframe options never block the next hint or cause a retry storm', async t => {
+  const { air, page, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  const video = page.peers[0].video, attempts = []
+  video.setParameters = () => {
+    attempts.push(page.now)
+    if (attempts.length === 1) throw Error('Unsupported')
+    if (attempts.length === 2) return Promise.reject(Error('Busy'))
+    return Promise.resolve()
+  }
+  await tick(20)
+  assert.equal(attempts.length, 5)
+  assert.ok(attempts.slice(1).every((at, i) => at - attempts[i] === 2000))
+  assert.equal(page.calls.length, 1)
+  assert.ok(air.onAir)
+  air.stop()
+  await run
+})
+
+test('a late encoder response cannot clear a newer request or hide a real stats outage', async t => {
+  const { air, page, tick, retry } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  const requests = []
+  const block = () => new Promise(resolve => requests.push(resolve))
+  page.peers[0].video.setParameters = block
+  await tick(6)
+  assert.equal(requests.length, 1)
+  page.peers[0].close()
+  await tick()
+  await retry()
+  const peer = page.peers[1]
+  peer.video.setParameters = block
+  await tick(8)
+  assert.equal(requests.length, 2)
+  requests[0]()
+  await tick(16)
+  assert.equal(requests.length, 2, 'only one outstanding request on the new sender')
+  assert.ok(air.onAir)
+  peer.pending = new Promise(() => {})
+  const polls = peer.polls
+  await tick(30)
+  assert.equal(peer.polls, polls + 1, 'a genuinely stalled getStats must still time out')
+  assert.equal(air.state, 'retrying')
+  assert.match(air.status, /stopped reporting/)
+  requests[1]()
+  await retry()
+  await tick(6)
+  assert.ok(air.onAir)
+  assert.equal(page.calls.length, 3)
+  air.stop()
+  await run
+})
+
+test('a delayed disconnect timer rechecks the current connection before dropping live video', async t => {
+  const { air, page, tick, retry } = await setup(t)
+  const run = air.start('live_example')
+  await tick(6)
+  const peer = page.peers[0]
+  const disconnect = async recovered => {
+    peer.connectionState = 'disconnected'
+    peer.dispatchEvent(new Event('connectionstatechange'))
+    const [[expire, ms]] = page.limits
+    assert.equal(ms, 5000)
+    await tick(10)
+    // The page can run the timer before the queued connection event.
+    if (recovered) peer.connectionState = 'connected'
+    page.limits.delete(expire)
+    expire()
+    await tick()
+  }
+  await disconnect(true)
+  assert.equal(air.state, 'live', air.status)
+  peer.dispatchEvent(new Event('connectionstatechange'))
+  assert.equal(page.limits.size, 0)
+  await disconnect(false)
+  assert.equal(air.state, 'retrying')
+  await retry()
+  await tick(6)
+  assert.ok(air.onAir)
+  assert.equal(page.calls.length, 2)
+  air.stop()
+  await run
+})
+
 test('Stop and the setup timeout both close a hung offer, even during reconnect', async t => {
   const { air, page, tick, retry } = await setup(t)
   let late

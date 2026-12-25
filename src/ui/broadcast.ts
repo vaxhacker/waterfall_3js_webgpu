@@ -221,6 +221,7 @@ export class Broadcast extends EventTarget {
   private run: AbortController | undefined
   private uplink: Uplink | undefined
   private measuring: Uplink | undefined
+  private readonly requestingKeyFrame = new WeakSet<RTCRtpSender>()
   private video: MediaStreamTrack | undefined
   private context: AudioContext | undefined
   private silence: MediaStreamTrack | undefined
@@ -782,11 +783,23 @@ export class Broadcast extends EventTarget {
       if (this.health.stuck) return this.stall?.abort()
     } else this.counted = { ...was, keys, keyAt }
     // Viewers can join only at a key frame. Ask when the service has not.
-    if (now - keyAt > 1900) {
+    if (now - keyAt > 1900 && !this.requestingKeyFrame.has(uplink.video)) {
       this.counted.keyAt = now
-      const send = uplink.video.setParameters.bind(uplink.video) as (
+      void this.requestKeyFrame(uplink.video)
+    }
+  }
+  // An encoder hint may never settle. Keep measuring both tracks while
+  // it is pending, with at most one request on each sender.
+  private async requestKeyFrame(video: RTCRtpSender) {
+    this.requestingKeyFrame.add(video)
+    try {
+      const send = video.setParameters.bind(video) as (
         parameters: RTCRtpSendParameters, options: { encodingOptions: { keyFrame: boolean }[] }) => Promise<void>
-      await send(uplink.video.getParameters(), { encodingOptions: [{ keyFrame: true }] }).catch(() => {})
+      await send(video.getParameters(), { encodingOptions: [{ keyFrame: true }] })
+    } catch {
+      // The next keyframe can still come from the encoder itself.
+    } finally {
+      this.requestingKeyFrame.delete(video)
     }
   }
 }

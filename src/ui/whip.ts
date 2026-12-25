@@ -176,7 +176,10 @@ export function lost(peer: RTCPeerConnection, signal: AbortSignal, patience = 50
     const check = () => {
       clearTimeout(limit)
       if (peer.connectionState === 'failed' || peer.connectionState === 'closed') done()
-      else if (peer.connectionState !== 'connected') limit = setTimeout(done, patience)
+      else if (peer.connectionState !== 'connected') limit = setTimeout(() => {
+        // A busy page may run this timer before the queued recovery event.
+        if (peer.connectionState !== 'connected') done()
+      }, patience)
     }
     peer.addEventListener('connectionstatechange', check)
     signal.addEventListener('abort', done)
