@@ -16,7 +16,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Explorer. The Loupe controls affect only the inspection view.
 
-**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
+**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. **Follow action → Random → Morph settings** has the same panel for the change into the next tour, there and in **Tours**. [See the controls](reviews/MORPHEUS-31.md).
 
 ## What changes the scene?
 
@@ -85,6 +85,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Growroom](reviews/WATER-20.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
 | Apps → OPIUM | Plant poppies on both banks. Drag the strip from bud to dry pod and choose one of eight kinds. |
 | Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
+| Apps → SHROOMZ | Plant seven kinds of mushroom by the water, shape their caps and stems, and make them glow. |
 | Apps → Mr. MUDD | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → HUSH | Place up to nine deer by hand and choose their poses. Set their kind, antlers, coat and Watchfulness for all of them. |

@@ -197,7 +197,11 @@ export async function checkMoonbeamz(page) {
     // The states of the sky, drawn and named.
     const phase = () => app.locator('.phase').innerText(), notice = () => app.locator('.notice').innerText()
     assert.match(await phase(), /^Full moon 100\.0%$/)
-    const settled = () => page.waitForTimeout(700)
+    // The moon is drawn a little in each frame, at most twice a second.
+    const settled = async () => {
+      await page.waitForTimeout(700)
+      await app.locator('moon-projection').evaluate(el => el.settled)
+    }
     await settled()
     const full = await picture('.moon'), lit = await picture('.optics')
     for (const [patch, name] of [[{ moonPhase: 118 }, 'Waxing crescent'], [{ moonPhase: 180 }, 'New moon']]) {

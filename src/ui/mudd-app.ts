@@ -10,8 +10,9 @@ export const muddApp = defineApp({
   group: 'Water',
   heading: 'Water',
   element: 'mudd-studio',
+  opaque: true,
   keys: muddKeys,
-  needs: ['live', 'running', 'watchVideo', 'scene'],
+  needs: ['live', 'running', 'watchVideo', 'scene', 'origin'],
   active: (s) => (boilHeat(s) > 0 ? 'Boiling' : ''),
   words:
     'mr mister mud muds boil boiling bubble bubbles bubbling vent vents geothermal hot spring springs mudpot mud pot paint pot fumarole steam vapor heat temperature clay mineral minerals bath thermal',

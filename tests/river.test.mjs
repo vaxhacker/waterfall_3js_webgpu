@@ -400,7 +400,11 @@ test('sand grains lose rebound with moisture and come to rest after a few impact
 })
 
 test('large objects cannot touch a phantom extension of a Horseshoe bank', () => {
-  const s = preset(presets.findIndex((p) => p.name === 'The Last Chord'))
+  const s = {
+    ...scene, waterfallShape: 'Horseshoe', fallStrength: 96, lip: 1.08, flow: 16.2, opening: 2.38,
+    riverWidth: 5.8, riverLength: 18, riverDepth: 0.72, riverRiffles: 0.39, riverGrade: 0.042, meander: 1.7,
+  }
+  assert.ok(riverAt(s, -0.72, -6))
   for (const x of [-10, 10])
     for (const z of [-0.5, -2, -4, -6]) {
       assert.equal(riverAt(s, x, z), undefined)

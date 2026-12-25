@@ -1,0 +1,25 @@
+:host {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+/* As in the sheet above. */
+row-table::part(head) {
+  background: var(--desk-paper, color-mix(in srgb, var(--aqua) 7%, #121212));
+}
+/* One line each. The scenes that do not fit are cut off. */
+row-table::part(scenes) {
+  overflow: hidden;
+  max-width: 0;
+  color: var(--ui-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+row-table::part(steps) {
+  text-align: end;
+}
+@media (pointer: coarse) {
+  row-table::part(cell) {
+    padding-block: 8px;
+  }
+}

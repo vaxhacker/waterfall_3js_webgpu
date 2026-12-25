@@ -5,13 +5,14 @@ import { directionRecipes, envelope } from '../sim/cascade'
 import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
 import { nozzle, sputterValve } from '../sim/nozzle'
 import { draftFrame } from '../sim/frames'
-import { slideBlocked, slideHolds, slideIdles } from '../sim/rock-slide'
+import { slideHolds } from '../sim/rock-slide'
 import { controls, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
 import type { DesignTransit } from '../sim/designer-flow'
 import {
   designerBanks,
+  designerIdle,
   designerKeys,
   mainDials,
   nozzlePrograms,
@@ -70,24 +71,6 @@ const descriptions: Record<DesignerBank, string> = {
   Nozzle: 'Smooth the jet or break the feed into timed bursts.',
   Spray: 'Place and steer the spray cone.',
   Rock: 'Let the water run down rock in steps instead of falling free.',
-}
-
-function dependency(key: Dial, s: Settings, bands: number, gap: number) {
-  if (key.startsWith('slide')) {
-    if (slideBlocked(s)) return 'Not in this world'
-    if (key !== 'slideRun' && !s.slideRun) return 'Free fall'
-    return key === 'slideLedge' && s.slideSteps < 2 ? '1 step' : ''
-  }
-  if (slideIdles(key, s)) return 'On rock'
-  if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
-  if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift')
-    return !s.sputter ? 'Sputter 0%' : ''
-  if (key.startsWith('jet') && key !== 'jetSpray') return !s.jetSpray ? 'Spray 0%' : ''
-  if (key === 'attack' || key === 'hold' || key === 'decay') return !s.pulse ? 'Depth 0%' : ''
-  if (key === 'fallGap' && bands === 1) return '1 ribbon'
-  if (!gap && ['fallIrregularity', 'fallNotch', 'fallFray', 'fallTrickle'].includes(key)) return 'Gap closed'
-  if (key === 'fallNotch' && !s.fallIrregularity && !s.fallTrickle) return 'Even'
-  return ''
 }
 
 // The gold trace is the timing at full depth. Cyan is the actual valve
@@ -238,7 +221,7 @@ export class WaterfallDesigner extends SettingsPanel {
     const dial = (key: Dial, large = false) => html`<designer-dial ?large=${large}
       .param=${key} .value=${s[key]} .live=${built(key) ? s[key] : live[key]} .count=${count}
       .mapped=${!!s.routes[key]} .selected=${selected === key}
-      .inactive=${dependency(key, live, count, gap) || null}
+      .inactive=${designerIdle(key, live, count, gap) || null}
       @focusin=${() => {
         this.selected = key
       }}></designer-dial>`
@@ -277,7 +260,7 @@ export class WaterfallDesigner extends SettingsPanel {
       <footer>
         <div class="routing">
           <strong>${text}</strong>
-          <output aria-live="off">${dependency(selected, live, count, gap) || (built(selected) || s[selected] === live[selected] ? '' : '→ ') + dialText(selected, built(selected) ? s[selected] : live[selected])}</output>
+          <output aria-live="off">${designerIdle(selected, live, count, gap) || (built(selected) || s[selected] === live[selected] ? '' : '→ ') + dialText(selected, built(selected) ? s[selected] : live[selected])}</output>
           ${this.routing(selected, text)}
         </div>
         ${guard(

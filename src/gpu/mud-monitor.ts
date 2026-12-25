@@ -255,8 +255,8 @@ export class MudMonitor {
     kept?.look.destroy()
     this.kept = this.images = this.device = undefined
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
     this.clock = undefined

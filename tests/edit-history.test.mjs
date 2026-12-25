@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       export { controls, defaults, preset, presets } from './src/sim/settings'
       export { timeline } from './src/ui/timeline-layout'
       export { macroKeys } from './src/sim/macro-dials'
+      export { default as formerSettings } from './src/sim/removed-scenes.json'
       export { choices } from './src/ui/catalog'
     `,
     resolveDir: process.cwd(),
@@ -93,6 +94,17 @@ test('edits that belong together join, and one that ends where it began leaves n
   assert.equal(history.size, 3, 'an edit after going back starts a version')
   history.edit(line, at(3), { join: true })
   assert.deepEqual([history.size, line.at], [2, 1])
+})
+test('a run of arrow keys that passes its start never takes an older drag with it', () => {
+  const { history, now } = start()
+  const { line } = history
+  const at = (flow) => applyPatch(now, { flow })
+  history.edit(line, at(9))
+  // Up, down, up, up. The first key starts the run.
+  for (const [i, flow] of [9.1, 9, 9.1, 9.2].entries()) history.edit(line, at(flow), { join: i > 0 })
+  assert.deepEqual([history.size, history.step(1).after, history.step(line.at).before], [2, { flow: 9 }, { flow: 9 }])
+  history.edit(line, at(9), { join: true })
+  assert.deepEqual([history.size, line.at], [1, 1])
 })
 test('the display and the clock of the oscillators are not edits', () => {
   const { history, now } = start()
@@ -192,6 +204,8 @@ test('a history from version 1.6 keeps the falls and the view its scenes had the
   matches(kept('Jade Monsoon', { realSurges: .5 }).state(0, preset(0)), { ...preset(named('Jade Monsoon')), ...calm, realSurges: .5, surgeSize: 1 })
   const hemp = { frameRadius: 6.1, focus: 5.6, aperture: 20, hempForm: 'Classic fans', hempFlower: 72, ao: true }
   assert.deepEqual(some(kept('Hemp Garden').state(1, preset(0)), hemp), hemp)
+  const bronze = kept('The Bronze Meridian', { flow: 9 }).state(0, preset(0))
+  matches(bronze, { ...m.defaults, ...m.formerSettings['The Bronze Meridian'], flow: 9 }, 'a scene that was taken out')
 })
 
 test('both sides of a mix have their own undo', () => {
