@@ -82,6 +82,15 @@ export async function checkHydro(page) {
     await set({ whirlArms: 7 })
     assert.notEqual(await picture(), rest, 'and shows a new value at rest')
     await set({ whirlArms: 3 })
+    // It comes back after the graphics card has dropped it.
+    const whole = await picture()
+    await water.evaluate(async el => {
+      const old = el.shadowRoot.querySelector('canvas')
+      old.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
+      while (el.shadowRoot.querySelector('canvas') === old) await new Promise(requestAnimationFrame)
+    })
+    for (let i = 0; i < 20 && await picture() !== whole; i++);
+    assert.equal(await picture(), whole, 'a lost picture is drawn again')
 
     // Each part of the dial is a value of its own, in the metres of the chart.
     await settled()

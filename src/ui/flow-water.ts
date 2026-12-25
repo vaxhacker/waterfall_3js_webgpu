@@ -63,6 +63,8 @@ export class FlowWater extends LitElement {
   override disconnectedCallback() {
     this.resize.disconnect()
     this.renew()
+    // Opening the window again is a new try.
+    this.failed = false
     super.disconnectedCallback()
   }
   private page() {
