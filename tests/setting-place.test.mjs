@@ -87,6 +87,23 @@ test('a jump that waits for its window gives way to a later one', async () => {
   assert.deepEqual(done, ['quick lands', 'slow gives way', 'again lands'])
 })
 
+test('a window that is closed while it loads opens again at once', async () => {
+  const line = new m.JumpLine()
+  const done = []
+  let open
+  const slow = line.run('orrery', async (current) => {
+    await new Promise((ready) => { open = ready })
+    done.push(current())
+  })
+  line.leave('orrery')
+  const again = line.run('orrery', async () => { done.push('opens') })
+  const other = line.run('mixer', async () => { done.push('mixer') })
+  assert.deepEqual(done, ['opens', 'mixer'])
+  open()
+  await Promise.all([slow, again, other])
+  assert.deepEqual(done, ['opens', 'mixer', false], 'the first one gives way')
+})
+
 test('the button names the app that opens in this scene', () => {
   const crt = { ...m.defaults, filter: 'CRT', look: 'Ultra photorealistic' }
   assert.equal(m.pathFor('rasterLines'), 'Apps › Textures')

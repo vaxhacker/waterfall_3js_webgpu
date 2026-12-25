@@ -1,6 +1,7 @@
 import { legacyColorKey } from './material-edits'
 import { macros } from './macros'
 import { applyPatch, type EditableKey } from './recipe'
+import { linkMoves } from './river-link'
 import { defaults, type Settings } from './settings'
 
 // A route, its amount, range and lane are stored beside the setting they move.
@@ -53,6 +54,12 @@ export function structureChanges(from: Settings, to: Settings) {
   return changed
 }
 
+/** The link of the river moves these on the way to the scene, see unlinkRiver.
+ * It leaves alone what the edit names. */
+function nameLinkMoves(from: Settings, patch: Record<string, unknown>) {
+  for (const key of linkMoves) patch[key] = from[key]
+}
+
 /** The edit that puts one setting back. Theme, material, camera path and the
  * macros move other settings too, so those return to the scene as well. */
 export function resetSetting(from: Settings, to: Settings, key: EditableKey): Partial<Settings> {
@@ -61,6 +68,7 @@ export function resetSetting(from: Settings, to: Settings, key: EditableKey): Pa
   const away = applyPatch(from, { [key]: to[key] })
   for (const other of keys)
     if (back[other] !== to[other] || away[other] !== from[other]) patch[other] = from[other]
+  if (key === 'riverLinked' && (from.riverEnabled || to.riverEnabled)) nameLinkMoves(from, patch)
   for (const part of wiring) {
     const before = wire(from, part, key)
     if (same(before, wire(to, part, key))) continue
@@ -75,6 +83,7 @@ export function resetSetting(from: Settings, to: Settings, key: EditableKey): Pa
 /** The edit that puts the whole scene back. */
 export function resetScene(from: Settings, to: Settings): Partial<Settings> {
   const patch: Record<string, unknown> = {}
+  if (from.riverLinked !== to.riverLinked) nameLinkMoves(from, patch)
   // Restoring a selector can move a setting that had not changed. Look at
   // the result and name those settings too, until nothing is left over.
   for (let next = to, stray = true; stray; next = applyPatch(to, patch as Partial<Settings>)) {

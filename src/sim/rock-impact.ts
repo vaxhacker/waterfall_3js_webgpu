@@ -3,7 +3,7 @@ import { transportWeight } from './transit-tube'
 import { riverFlow } from './discharge'
 import { sheetWind } from './decompression'
 import { envelope, type CascadeTransit } from './cascade'
-import { designerUniforms } from './designer'
+import { designerUniforms, joinedSheet } from './designer'
 import { shareOf } from './liquid-mix'
 import { fallTime, jetReach, LIP } from './nappe'
 import type { Settings } from './settings'
@@ -104,8 +104,9 @@ export class RockImpact {
           const a = lane / (lanes - 1) - .5
           const phase = 2 * Math.PI * (a + .5) * shape[4]
           const fold = Math.sin(phase) * shape[5] * spread / (2 * Math.PI * shape[4])
-          const dx = x0 + .72 + a * span
-          const drift = (dx - (x0 + .72) * spread * shape[11] + span * fold) * scale
+          const away = (x0 + .72) * (1 - blend * shape[11])
+          const dx = away + a * span
+          const drift = (a + fold) * span * scale + away * mix(1, scale, joinedSheet(shape[11]))
           const bow = shape[9] * bend + width / 3.63 * shape[7] * spread * Math.cos(phase)
           const px = center + mix(dx, side + drift * Math.cos(turn), blend)
           const pz = z + blend * (bow + 1.36 * Math.tanh(.72 * drift * Math.sin(turn)))

@@ -146,6 +146,7 @@ export class DarkroomStudio extends InstrumentPanel {
       <section class="print" aria-label="Print" ?data-inactive=${off}>
         <h3>Print</h3>
         <div class="pair">${this.knob('contrast')}${this.knob('halation')}</div>
+        <div class="develop">${this.slider('localContrast')}</div>
         <small>Contrast ${contrast.toFixed(2)}× · Halo ${(live.halation * amount).toFixed(2)}</small>
       </section>
 

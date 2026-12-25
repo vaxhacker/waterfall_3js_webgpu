@@ -10,15 +10,20 @@ struct Ribbon {
   @location(5) ledge:vec2f, // extra travel time and local impact foam
   @location(6) tongue:f32, // moving impact lobe of the arriving parcel
 }
+// Side streams that gather leave the lip closer to the main sheet. Once they
+// fall, nothing can pull them sideways.
 fn stream(i:u32)->vec4f {
+  let gather=g.fallShape.x*g.fallPath.w;
   if(g.channel.x>0. || g.style.w==12.){
     // Keep all secondary jets inside the one outlet, even for a narrow lip.
     let lane=array<f32,5>(0.,-.405,.401,-.219,.178)[i];
     let width=array<f32,5>(1.,.17,.18,.2,.31)[i];
-    let x=BRINK.x+lane*3.9*g.cascade.y;
+    let x=BRINK.x+lane*3.9*g.cascade.y*(1.-gather);
     return vec4f(x,width*3.9,BRINK.y,sillZ(x,0.));
   }
-  return freeOutlet(i);
+  var jet=freeOutlet(i);
+  if(i>0u){jet.x=mix(jet.x,BRINK.x,gather);}
+  return jet;
 }
 fn corner(id:u32)->vec2f {
   return array<vec2f,6>(vec2f(0.,0.),vec2f(0.,1.),vec2f(1.,1.),vec2f(0.,0.),vec2f(1.,1.),vec2f(1.,0.))[id%6u];
@@ -102,15 +107,17 @@ fn sculptFall(p:vec3f,s:vec4f,x:f32,flight:f32,span:f32)->vec3f{
   let scale=1.+(g.fallShape.z-1.)*upper+(g.fallShape.y-g.fallShape.z)*lower;
   let envelope=4.*h*(1.-h);
   let spread=smoothstep(0.,.34,h);
-  let gather=spread*g.fallPath.w;
   let angle=2.*PI*g.fallRibbons.z*h;
   let phase=2.*PI*(x+.5)*g.fallRibbons.x;
   // Compress each pitch around its centre. This continuous map avoids
   // stretching triangles across discontinuous steps between adjacent jets.
   let fold=sin(phase)*g.fallRibbons.y*spread/(2.*PI*g.fallRibbons.x);
   let center=BRINK.x+(.19+.38*g.jetFlight.x)*h;
-  let offset=(s.x-BRINK.x)*gather;
-  let displacement=(p.x-center-offset+span*fold)*min(2.5,scale);
+  // A side stream by itself falls straight down. The waist and the flare of the
+  // main sheet would bend it in mid-air. One that has gathered spreads with it.
+  let away=select(s.x-BRINK.x,0.,g.channel.x>0.||g.style.w==12.);
+  let displacement=(p.x-center-away+span*fold)*min(2.5,scale)+
+    away*mix(1.,min(2.5,scale),smoothstep(0.,.4,g.fallPath.w));
   let side=g.fallPath.x*envelope+g.fallPath.z*sin(2.*PI*h);
   // Keep the slope of a pleat comparable across all outlets. Projecting
   // the full depth of the main folds on each narrow side stream turns
@@ -2493,10 +2500,10 @@ struct Solid {
  }
  // Drips have their own radius. A dry tip should leave no loose facets.
  if(ring>=16u){
-   let age=fract(g.eye.w*(.31+.63*c)*g.frost.z+seed);
+   let age=fract(weightTime()*(.31+.63*c)*g.frost.z+seed);
    let drip=select(.023*cover*(1.-g.ice.x),0.,g.frost.z==0.);
    let v=(uv.y-1.)*16.-1.;
-   p.y+=drip*1.74*v-.5*g.physics.x*age*age;
+   p.y+=drip*1.74*v-.5*9.81*age*age;
    radius=drip*(1.-abs(v));
  }
  p=warp(p+direction*radius);

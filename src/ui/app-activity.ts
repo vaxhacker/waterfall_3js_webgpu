@@ -129,7 +129,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'textures': return s.look
     case 'darkroom':
       if (s.filmBypass || !s.filmWet) return ''
-      if (s.grain || s.contrast !== 1 || (s.stock !== 'Neutral' && s.filmMix)) return 'Film'
+      if (s.grain || s.contrast !== 1 || s.localContrast || (s.stock !== 'Neutral' && s.filmMix)) return 'Film'
       return s.halation && zones.some(z => s[sendKey('halation', z)]) ? 'Halation' : ''
     case 'philter': return displayActive(s) ? s.filter : ''
     case 'demo':

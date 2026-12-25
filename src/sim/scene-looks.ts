@@ -166,7 +166,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Solar Disc': 'Ruins',
   'Dune Builder': 'Ruins',
   'Compass and Straightedge': 'Ruins',
-  'The Bronze Meridian': 'Ruins',
   'Sunken Keep': 'Ruins',
   'Tithe of Gold': 'Ruins',
   'Temple of the Glowing Orb': 'Ruins',

@@ -1,4 +1,5 @@
 import type { SavedHistory, SavedStep } from '../sim/edit-history'
+import type { Settings } from '../sim/settings'
 
 /** One tab's session, without its steps. */
 export interface Session extends SavedHistory {
@@ -9,11 +10,14 @@ export interface Session extends SavedHistory {
   /** The listener's own volume. */
   readonly ceiling: number | undefined
 }
+/** What recipes had set by a step, and nobody by hand. It is `null` if that is
+ * the same as by the step before. An earlier version did not say. */
+export type StoredStep = SavedStep & { readonly given?: Partial<Settings> | null }
 export interface Kept {
   readonly session: Session
-  readonly steps: readonly SavedStep[]
+  readonly steps: readonly StoredStep[]
 }
-type Row = SavedStep & { readonly session: string }
+type Row = StoredStep & { readonly session: string }
 
 const key = 'waterfall:history'
 const most = 5, days = 30
@@ -85,7 +89,7 @@ export class HistoryStore {
   }
 
   /** Save what is new. `whole` replaces everything there was. */
-  save(session: Omit<Session, 'id' | 'used'>, put: readonly SavedStep[], drop: readonly number[], whole = false) {
+  save(session: Omit<Session, 'id' | 'used'>, put: readonly StoredStep[], drop: readonly number[], whole = false) {
     return new Promise<void>((resolve, reject) => {
       const write = this.db.transaction(['sessions', 'steps'], 'readwrite')
       write.oncomplete = () => resolve()

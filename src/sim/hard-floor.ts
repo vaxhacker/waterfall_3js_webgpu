@@ -3,7 +3,7 @@ import { worksRunning } from './headworks-design'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { defineDials } from './dials'
-import { designerUniforms } from './designer'
+import { designerUniforms, joinedSheet } from './designer'
 import { outfallContacts } from './foundry'
 import { landingShape } from './whitewater'
 import { envelope, type CascadeTransit } from './cascade'
@@ -252,7 +252,7 @@ export class HardFloor {
       }
     }
     if (side) {
-      const scale = 1 + shape[0] * (Math.min(2.5, shape[1]) * (1 - shape[11]) - 1)
+      const scale = (1 - shape[0] * shape[11]) * (1 + shape[0] * joinedSheet(shape[11]) * (Math.min(2.5, shape[1]) - 1))
       // Distribute the side share among the four free outlets by width.
       for (const [offset, dz, size] of branches) {
         this.land(x + ax * offset * scale, z + az * offset * scale + dz,

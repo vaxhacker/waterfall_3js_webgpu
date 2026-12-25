@@ -6,6 +6,8 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const parts = {
+  // The page waits for this one before it can prepare any picture.
+  'src/first-pipelines.ts': 6000,
   'src/sim/dynamics.ts': 20000,
   'src/gpu/solver.ts': 20000,
   'src/gpu/reconstruction.ts': 200,

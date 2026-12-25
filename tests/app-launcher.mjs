@@ -101,6 +101,10 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await solar.locator('suno-mark .echo path').count(), 3)
   await preview.locator('suno-studio suno-mark[faceplate]').waitFor({ state: 'visible' })
   await search.clear()
+  // The mixer's picture is the desk alone. The chain belongs to the open window.
+  await dialog.locator('[data-app="mixer"]').hover()
+  await preview.locator('sound-mixer .console').waitFor({ state: 'visible' })
+  assert.equal(await preview.locator('sound-mixer :is(.rack, #devices)').count(), 0)
   await dialog.locator('[data-app="agate"]').hover()
   await preview.locator('rhythm-studio').waitFor({ state: 'visible' })
   assert.equal(await previewGlass.evaluate(e => e.inert), true)
@@ -131,6 +135,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await state(),before)
   await checkAppFavorites(root, page)
   await checkAppList(root, page)
+  await checkAppOrders(root, page)
   await search.fill('antikythera')
   await search.fill('eclipse')
   await search.fill('')
@@ -485,6 +490,109 @@ async function checkAppList(root, page) {
   console.log('Apps list with descriptions passed')
 }
 
+/** A category lights its apps and dims the others in place. The orders, the
+ * latest apps and the favorites beside the list belong to this browser. */
+async function checkAppOrders(root, page) {
+  const { host, dialog, search, trigger } = launcher(root)
+  const rows = dialog.getByRole('option')
+  const order = () => rows.evaluateAll((els) => els.map((el) => el.dataset.app))
+  const lit = () => rows.evaluateAll((els) => els.filter((el) => !el.closest('[data-dim]')).map((el) => el.dataset.app))
+  const places = () => rows.evaluateAll((els) => els.map((el) => { const { x, y } = el.getBoundingClientRect(); return [x, y] }))
+  const key = (name) => dialog.locator('choice-keys').getByRole('button', { name, exact: true })
+  const active = () => search.getAttribute('aria-activedescendant')
+  const ids = await order()
+
+  const before = await places()
+  await key('Tools').click()
+  const tools = await lit()
+  assert.ok(tools.includes('orbit') && tools.includes('timeline') && !tools.includes('boulder'))
+  assert.deepEqual(await order(), ids)
+  assert.deepEqual(await places(), before, 'Nothing moves while a category is lit')
+  assert.equal(await dialog.getByText(`${tools.length} apps`, { exact: true }).count(), 1)
+  assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
+  await search.press('ArrowDown')
+  assert.equal(await active(), 'app-' + tools[0])
+  await search.press('ArrowUp')
+  assert.equal(await active(), 'app-' + tools.at(-1))
+  await search.press('Escape')
+  assert.deepEqual(await lit(), ids, 'Escape lights everything again')
+
+  await key('A–Z').click()
+  const sorted = await order()
+  assert.notDeepEqual(sorted, ids)
+  assert.deepEqual([...sorted].sort(), [...ids].sort())
+  assert.equal(await dialog.locator('.directory h3').count(), 0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  await page.setViewportSize({ width: 1420, height: 810 })
+
+  await host.evaluate(async (el) => {
+    const open = el.open
+    el.open = new Set([...open, 'lens'])
+    await el.updateComplete
+    el.open = new Set([...open, 'boulder'])
+    await el.updateComplete
+    el.open = open
+    await el.updateComplete
+    el.widgetOpen = true
+    await el.updateComplete
+    el.widgetOpen = false
+    await el.updateComplete
+  })
+  await key('Recent first').click()
+  assert.deepEqual((await order()).slice(0, 3), ['widget', 'boulder', 'lens'])
+  assert.equal(await host.evaluate((el) => document.createElement(el.localName).order), 'Recent first')
+  await key('Groups').click()
+  assert.deepEqual(await order(), ids)
+
+  const shortcuts = dialog.locator('app-shortcuts')
+  await shortcuts.getByText('Click the star beside an app to keep it here.').waitFor()
+  const star = dialog.getByRole('button', { name: 'Favorite Agate', exact: true })
+  await star.click()
+  const shortcut = shortcuts.getByRole('button', { name: 'Open Agate', exact: true })
+  const caption = dialog.locator('app-caption')
+  await search.fill('volcano')
+  await caption.getByText('Caldera', { exact: true }).waitFor()
+  await shortcut.hover()
+  await caption.getByText('Agate', { exact: true }).waitFor()
+  await search.fill('')
+  await caption.getByText('Waterfall Designer', { exact: true }).waitFor()
+
+  // Taking a star away never leaves the cursor on a dimmed app.
+  const favorite = (name) => dialog.getByRole('button', { name: 'Favorite ' + name, exact: true })
+  for (const name of ['Orbit', 'Skip', 'Boulder']) await favorite(name).click()
+  await dialog.getByRole('button', { name: 'Favorites only' }).click()
+  await key('Tools').click()
+  await favorite('Skip').click()
+  assert.equal(await active(), 'app-orbit')
+  await favorite('Orbit').click()
+  assert.equal(await active(), null)
+  await dialog.getByRole('button', { name: 'Favorites only' }).click()
+  await key('All').click()
+  await favorite('Boulder').click()
+
+  await shortcut.hover()
+  await caption.getByText('Agate', { exact: true }).waitFor()
+  await root.evaluate((el) => {
+    el.openedFromShortcut = []
+    el.renderRoot.querySelector('.utilities instrument-menu').addEventListener('open-instrument', (event) => {
+      event.stopImmediatePropagation()
+      el.openedFromShortcut.push(event.detail)
+    }, { capture: true, once: true })
+  })
+  await shortcut.click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.deepEqual(await root.evaluate((el) => el.openedFromShortcut), ['agate'])
+  await trigger.click()
+  await key('Recent first').click()
+  assert.equal((await order())[0], 'agate', 'An app brought forward counts as recent')
+  await key('Groups').click()
+  await star.click()
+  assert.equal(await shortcuts.getByRole('button').count(), 0)
+  console.log('Apps categories, orders, latest apps and favorites beside the list passed')
+}
+
 export async function checkTouchLauncher(browser, script) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -516,6 +624,29 @@ export async function checkTouchLauncher(browser, script) {
     await saved.tap()
     await keyboardClosed()
     assert.equal(await dialog.getByRole('option').count(), 1)
+    // Lit apps far down the list come up, and the keyboard stays away.
+    await saved.tap()
+    await dialog.locator('choice-keys').getByRole('button', { name: 'Music', exact: true }).tap()
+    await keyboardClosed()
+    const inSight = async () => {
+      const [list, first] = await Promise.all([dialog.locator('.directory').boundingBox(), dialog.locator('[data-app="lfo"]').boundingBox()])
+      assert.ok(first.y >= list.y && first.y < list.y + 60, JSON.stringify({ list, first }))
+    }
+    await inSight()
+    await saved.tap()
+    await saved.tap()
+    await host.evaluate((el) => el.updateComplete)
+    await inSight()
+    await dialog.locator('choice-keys').getByRole('button', { name: 'All', exact: true }).tap()
+    // On a tablet the sorted list reads down each column in turn.
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await dialog.locator('choice-keys').getByRole('button', { name: 'A–Z', exact: true }).tap()
+    const spots = await dialog.getByRole('option').evaluateAll((els) => els.map((el) => { const { x, y } = el.getBoundingClientRect(); return [Math.round(x), y] }))
+    assert.equal(new Set(spots.map(([x]) => x)).size, 3)
+    assert.ok(spots.every(([x, y], i) => !i || x > spots[i - 1][0] || (x === spots[i - 1][0] && y > spots[i - 1][1])))
+    await dialog.locator('choice-keys').getByRole('button', { name: 'Groups', exact: true }).tap()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await saved.tap()
     for (const [width, height] of [[320, 680], [844, 390], [390, 844]]) {
       await page.setViewportSize({ width, height })
       await dialog.evaluate(async () => {

@@ -696,6 +696,9 @@ export async function checkColorWindow(page) {
   assert.ok(error / plain.length < 1, 'The clean copy included the zone inspection')
   console.log('Clean copy and paused mask restoration passed. Checking search')
   const search = panel.getByLabel('Search settings')
+  // Explorer may be closed. The button in the toolbar opens it.
+  const explorer = app.locator('.utilities studio-launch[kind=explorer] button')
+  if (!(await search.isVisible())) await explorer.click()
   await search.fill('band 6 hue shift')
   await panel
     .getByRole('button', { name: /Apps › K0LORS › Color EQ › Band 6/ })
@@ -713,7 +716,9 @@ export async function checkColorWindow(page) {
   await button('Sidechain · Hue shift').click()
   assert.equal((await values('routes'))[0].eq6Shift, undefined)
   console.log('Color search and signal routing passed')
-  await search.press('Escape')
+  await search.fill('')
+  await explorer.click()
+  await panel.waitFor({ state: 'hidden' })
   await pageButton('Palette').click()
   await meter.getByRole('img', { name: /Scene luminance/ }).waitFor()
   await win.screenshot({ path: '.cache/color-palette.png' })

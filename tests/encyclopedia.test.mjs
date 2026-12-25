@@ -2,8 +2,12 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
+  plugins: [litStyles],
+  // The pictures on the scale page ask whether the reader wants motion.
+  banner: { js: 'const matchMedia = () => ({ matches: true, addEventListener() {} })' },
   stdin: {
     contents: `
       export * from './src/encyclopedia/entry'
@@ -19,6 +23,8 @@ const { outputFiles } = await build({
       export { Trail } from './src/ui/reference/trail'
       export { spread } from './src/ui/reference/time-lanes'
       export { project, mapWidth, mapHeight } from './src/ui/reference/robinson'
+      export { ScalePage } from './src/ui/encascada/scale-page'
+      export { TrackBar } from './src/ui/reference/track-bar'
     `,
     resolveDir: process.cwd(),
   },
@@ -32,7 +38,7 @@ const {
   entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
   contents, topics, places, find, fold, letterOf, written, earth, coasts, workedFor, leapOf,
-  controls, presets, appDirectory, splitLinks, plainText, Trail, spread, project, mapWidth, mapHeight,
+  controls, presets, appDirectory, splitLinks, plainText, Trail, spread, project, mapWidth, mapHeight, ScalePage, TrackBar,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const sections = (entry) => [...entry.text, ...(entry.technical ?? [])]
@@ -60,6 +66,31 @@ test('every article is complete and has a name of its own', () => {
   }
   for (const subject of Object.keys(subjects)) assert.ok(entries.some((entry) => entry.subject === subject), subject)
   for (const name of formulaNames) assert.ok(entries.some((entry) => sections(entry).some(({ formula }) => formula === name)), `no article sets out ${name}`)
+})
+
+test('the formula above a sum is the one the sum uses', () => {
+  const freeFall = (meters) => Math.sqrt(2 * 9.81 * meters)
+  const steady = (millimeters) => 9.65 - 10.3 * Math.exp(-0.6 * millimeters)
+  for (const [id, title, formula, speed, said] of [
+    ['horizontal-falls', 'Four meters of sea', 'free-fall', freeFall(4), '8.9 m/s'],
+    ['venta', 'A jump of two meters', 'free-fall', freeFall(2), '6.3 m/s'],
+    ['lobe', 'A plunge pool that breathes', 'free-fall', freeFall(20), '71 km/h'],
+    ['takakkaw', 'Can water bounce that far?', 'free-fall', freeFall(27), '23 m/s'],
+    ['helmcken', 'The weight of a bus', 'free-fall', freeFall(60), '34 m/s'],
+    ['kegon', 'What one slab weighs', 'free-fall', freeFall(97), '157 km/h'],
+    ['bridalveil', 'How far a breeze carries it', 'drop-speed', steady(1), '4 m/s'],
+    // These two work with pushes and weights, and no formula in the book is about those.
+    ['cano-cristales', 'Glued on'],
+    ['svartifoss', 'A hanging column'],
+  ]) {
+    const section = sections(entryOf(id)).find((one) => one.title === title)
+    assert.equal(section?.formula, formula, `${id}: ${title}`)
+    if (!said) continue
+    const [figure, unit] = said.split(' ')
+    const digits = figure.split('.')[1]?.length ?? 0
+    assert.equal((unit === 'km/h' ? speed * 3.6 : speed).toFixed(digits), figure, id)
+    assert.ok(section.text.join(' ').includes(said), `${id}: ${said}`)
+  }
 })
 
 test('every link leads somewhere', () => {
@@ -196,6 +227,11 @@ test('dates on the timeline are told in their articles', () => {
   }
 })
 
+test('the timeline does not settle what the article leaves open', () => {
+  assert.match(paragraphs(entryOf('iguazu')).join(' '), /How long they took is not settled.*20,000 years.*about a million/)
+  assert.match(earth.find(({ entry }) => entry === 'iguazu').when, /20,000 or a million/)
+})
+
 test('search finds falls by any name, place or word', () => {
   const first = (query) => find(entries, query)[0]?.id
   for (const [query, id] of Object.entries({
@@ -203,7 +239,11 @@ test('search finds falls by any name, place or word', () => {
     stanley: 'boyoma', pohono: 'bridalveil', cholok: 'yosemite', wyam: 'celilo', iguacu: 'iguazu', 'Iguaçu': 'iguazu', skogafoss: 'skogafoss',
     'ban gioc': 'ban-gioc-detian', 'Bản Giốc': 'ban-gioc-detian', patshishetshuanau: 'churchill', 'kayik tuwak': 'kaieteur', 'plunge pool': 'plunge-pool',
     'horseshoe falls': 'niagara', voringsfossen: 'voringsfossen', 'spray bow': 'spray-bow',
+    hydropower: 'hydropower', discharge: 'discharge', freezing: 'freezing', retreat: 'retreat', seasons: 'seasons', measuring: 'measuring',
   })) assert.equal(first(query), id, query)
+  // The words of a link find the article it leads to.
+  for (const [query, id] of [['measuring a waterfall', 'measuring'], ['moonbow', 'spray-bow']])
+    assert.ok(find(entries, query).some((entry) => entry.id === id), query)
   // The rock and the kind of fall are facts of an article, too.
   assert.ok(find(entries, 'dolerite').some(({ id }) => id === 'high-force'))
   assert.ok(find(entries, 'granite').filter(isFall).length >= 5)
@@ -221,17 +261,53 @@ test('search finds falls by any name, place or word', () => {
   assert.deepEqual(letters, letters.toSorted(), 'the list and its letters are in one order')
 })
 
+test('two articles give the same account of the ledge at Kegon Falls', () => {
+  const told = (id) => paragraphs(entryOf(id)).map(plainText).join(' ')
+  for (const id of ['retreat', 'kegon']) assert.match(told(id), /Since then it has struck a ledge (about )?halfway down/, id)
+  assert.doesNotMatch(told('kegon'), /97 m in one/)
+})
+
 test('sums are worked for falls that drop, and only for them', () => {
   const text = (id) => workedFor(entryOf(id))?.text.join(' ')
   assert.match(text('niagara'), /51–54 m in 3\.2–3\.3 seconds and land at 32–33 m\/s/)
   assert.match(text('kaieteur'), /226 m in 6\.8 seconds and land at 67 m\/s/)
+  assert.match(text('shomyo'), /126 m in 5\.1 seconds and land at 50 m\/s, or 179 km\/h/)
+  assert.match(text('krimml'), /At 5\.6 m³\/s the water carries 7\.7 MW down/)
   for (const id of ['blood-falls', 'denmark-strait', 'dry-falls', 'boyoma', 'churchill', 'guaira']) assert.equal(text(id), undefined, id)
   for (const fall of falls) {
     const drop = leapOf(fall)
     if (drop !== undefined) assert.ok(high(drop) <= high(fall.height ?? drop), fall.id)
+    // Ten thousand kilowatts would mean that the two ends of a range are far apart.
+    assert.doesNotMatch(text(fall.id) ?? '', /\d\d,\d{3} kW/, fall.id)
   }
 })
 
+test('the slider of the scale chart is marked with the values it sets', () => {
+  /** What a page hands to the one element of a kind in its template. */
+  const handed = (template, tag) => {
+    const { strings, values } = template
+    if (!strings) return Array.isArray(template) ? template.map((one) => handed(one, tag)).find(Boolean) : undefined
+    const from = strings.findIndex((text) => text.includes(`<${tag}`))
+    if (from < 0) return values.map((value) => value && typeof value === 'object' ? handed(value, tag) : undefined).find(Boolean)
+    const names = strings.slice(from).map((text) => text.match(/[.@]?(\w+)=$/)?.[1])
+    return Object.fromEntries(names.slice(0, names.indexOf('adjust') + 1).map((name, i) => [name, values[from + i]]))
+  }
+  const page = new ScalePage()
+  for (const measure of ['height', 'width', 'flow']) {
+    page.stop = { screen: 'scale', measure }
+    const { adjust, ...given } = handed(page.render(), 'track-bar')
+    const bar = Object.assign(new TrackBar(), given)
+    assert.ok(bar.marks.length >= 3 && bar.marks[0].at === bar.min && bar.marks.at(-1).at === bar.max, `${measure}: from one end to the other`)
+    for (const { at, label } of bar.marks) {
+      // Put the slider on the mark and read what the chart is set to.
+      page.dispatchEvent = ({ detail }) => { page.stop = { ...page.stop, ...detail } }
+      adjust({ detail: at })
+      const set = handed(page.render(), 'track-bar').text
+      const value = (text) => Number(text.replaceAll(',', '').match(/^\d+/)[0])
+      assert.ok(Math.abs(value(label) / value(set) - 1) < 0.08, `${measure}: the mark ${label} sets ${set}`)
+    }
+  }
+})
 test('the way back remembers each stop', () => {
   const trail = new Trail({ screen: 'home' }, 3)
   assert.equal(trail.behind, undefined)

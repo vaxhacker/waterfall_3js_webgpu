@@ -22,6 +22,11 @@ export class JumpLine {
   private latest = 0
   private readonly busy = new Map<string, Promise<void>>()
 
+  /** The window with this id was closed. A jump that still waits in it must not
+   * hold up the next one, which opens it again. */
+  leave(place: string) {
+    this.busy.delete(place)
+  }
   /** Run a jump to the window with this id, or this element name. `current`
    * says if it is still the last one asked for. */
   async run(place: string, go: (current: () => boolean) => Promise<void>) {
@@ -39,7 +44,7 @@ export class JumpLine {
     try {
       await mine
     } finally {
-      if (this.busy.get(place) === mine) {
+      if ((this.busy.get(place) ?? mine) === mine) {
         this.busy.delete(place)
         passed.delete(place)
       }

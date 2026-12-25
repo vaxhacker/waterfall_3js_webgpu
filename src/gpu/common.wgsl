@@ -180,6 +180,7 @@ struct Globals {
   patterns:array<vec4f,8>, // how far each pattern of the sheet has come, and the size of the clumps
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
+  moteShifts:array<vec4f,4>, // see mote-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
@@ -301,6 +302,7 @@ struct Globals {
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
+  weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
   // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
   boilFeed:vec4f, // the river that made the fog, now and about two, five and nine seconds back
@@ -669,6 +671,15 @@ fn splashClock(by:f32)->Fallen{return Fallen(g.fallPace.y+by,1.,g.fallBlocks.w);
 fn splashFlight(lane:f32)->Fallen{return Fallen(lane-g.fallPace.y,1.,-g.fallBlocks.w);}
 // The time of the scene, which nothing slows or turns back.
 fn sceneSeconds(by:f32)->Fallen{return Fallen(g.metalBlocks.z+by,1.,g.metalBlocks.w);}
+// What falls keeps its path under any gravity and only takes longer or less long
+// over it, by the root. The speed at which falling water throws up a splash goes
+// with the root too. So splashes, drips and films are drawn as on Earth, by a clock
+// with this pace, and all of them land. At 9.81 it is the time of the scene.
+// Anything a wind or a flow moves meanwhile needs seconds of the scene: divide by
+// the pace. A speed in metres per second is the drawn one times the pace.
+fn weightPace()->f32{return g.weight.x;}
+fn weightTime()->f32{return g.weight.y;}
+fn weightSeconds(by:f32)->Fallen{return Fallen(g.weight.z+by,1.,g.weight.w);}
 fn fallNoise(p:FallCells)->f32{return noise(fallAt(p));}
 fn fallFbm(p:FallCells)->f32{
   return 0.51*fallNoise(p)+0.26*fallNoise(fallScaled(p,vec2f(2.07)))+0.14*fallNoise(fallScaled(p,vec2f(4.19)))

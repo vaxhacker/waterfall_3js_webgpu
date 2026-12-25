@@ -49,6 +49,7 @@ import './parameter-bank'
 import './pour'
 import './preset-picker'
 import './rock-formation-controls'
+import { iceFrontBank } from './ice-front'
 import { lakeCliffBank } from './lake-cliff'
 import './pressure'
 import './river'
@@ -162,6 +163,7 @@ export class SceneFolder extends SettingsPanel {
         <button class="replay" @click=${() => emit(p, 'open-instrument', 'dryft')}
           aria-description="Place fog and mist and mix ash, embers, pollen, fireflies and glitter.">Open DRYFT ↗</button>` },
       { title: 'Distant terrain', body: (p) => html`${p.control('horizonStyle')}${p.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}` },
+      { title: 'Ice front', body: (p) => p.bank(iceFrontBank) },
       { body: (p) => html`${p.control('bed')}${p.control('space')}` },
       { body: (p) => ['Gorge', 'Orbit'].includes(p.settings.space) ? nothing : p.sliders('warp') },
       { body: (p) => p.slider('gravity') },
@@ -234,7 +236,7 @@ export class SceneFolder extends SettingsPanel {
         <preset-picker .recipes=${lensRecipes} .settings=${p.settings} subject="lens flare"></preset-picker>
         <small>Frame the sun or a lamp in the shot. Rocks and branches can hide the source.</small>
         ${p.sliders('flare', 'flareSpread', 'flareSize', 'flareCount', 'flareFringe', 'flareStreak', 'flareWidth', 'flareLength', 'flareSpikes', 'flareAngle', 'flareVeil', 'flareRing', 'flareCoating', 'flareHue', 'flareIris')}` },
-      { title: 'Translucency & glow', body: (p) => p.sliders('leafTransmission', 'leafScatter', 'sprayLight', 'sprayThickness', 'waterfallFoam', 'bloomScatter', 'biolumeFalloff') },
+      { title: 'Translucency & glow', body: (p) => p.sliders('leafTransmission', 'leafScatter', 'sprayLight', 'sprayThickness', 'waterfallFoam', 'bloomScatter', 'bloomReach', 'biolumeFalloff') },
       { body: (p) => html`${p.control('hdr')}${p.settings.hdr ? p.sliders('highlights') : nothing}${p.control('size')}
         ${['8K', '16K'].includes(p.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : nothing}
         ${p.control('quality')}` },
