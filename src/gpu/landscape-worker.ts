@@ -11,6 +11,7 @@ import { buildingsAgain, type LandscapeData } from './preparation'
 interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
   face: Terrain['face']
+  footing: Terrain['footing']
   solid: Terrain['solid']
   /** What `buildings` take up, where that is known already. */
   built: { cells: ReturnType<typeof builtSpace> } | undefined
@@ -83,6 +84,7 @@ export class LandscapeWorker {
           const terrain = new Terrain(new Float32Array(), 0, settings.basin, settings.depth)
           terrain.heights.set(data.heights)
           terrain.face = data.face
+          terrain.footing = data.footing
           terrain.solid = data.solid
           const { built, vertices, buildings } = data
           terrain.buildings = built ? new Buildings(buildings, built) : compact ? buildingsAgain(land, miniature, terrain, buildings) : buildingsOf(terrain, vertices, buildings)
