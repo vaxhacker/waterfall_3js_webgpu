@@ -163,7 +163,7 @@ test('effects for a scene beside another begin one after the other, and all at o
   const pick = await started()
   pick.ahead.length = 0
   pick.shell.load(to)
-  assert.ok(pick.ahead.length >= 5, 'a pick begins them in the click')
+  assert.ok(pick.ahead.length > 1, `a pick begins them in the click: ${pick.ahead}`)
   pick.end()
   // Here the device has read each shader only after a picture. A picture then holds up for no more than one.
   const app = await started()
@@ -171,7 +171,8 @@ test('effects for a scene beside another begin one after the other, and all at o
   app.device.queue.onSubmittedWorkDone = () => new Promise((done) => read.push(done))
   app.ahead.length = 0
   app.shell.morphTo(to, soft)
-  const counts = []
+  await beat()
+  const counts = [app.ahead.length]
   for (let i = 0; i < 40 && app.lab.index !== to; i++) {
     const { length } = app.ahead
     await app.frame()

@@ -200,7 +200,7 @@ test('an edit during a wait does what it does during a transition', () => {
   touring.run(0.5, step)
   assert.deepEqual([touring.lab.index, touring.base.mist, touring.track.active], [0, 63, false])
   touring.run(3, step)
-  assert.deepEqual([touring.lab.index, touring.base.mist], [5, m.preset(5).mist])
+  assert.deepEqual([touring.lab.index, touring.base.mist], [5, touring.tour.current.settings.mist])
 })
 
 test('the volume, the quality and the size that someone sets during a wait last through it', () => {
@@ -213,7 +213,8 @@ test('the volume, the quality and the size that someone sets during a wait last 
     go(app)
     app.run(1, step)
     app.tune(change)
-    app.run(4, step)
+    // Another quality has effects of its own.
+    app.run(6, step)
     assert.deepEqual([app.lab.index, app.base[key]], [5, value], `${name}, ${way}`)
   }
 })
