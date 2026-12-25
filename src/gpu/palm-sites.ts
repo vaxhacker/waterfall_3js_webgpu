@@ -31,7 +31,7 @@ type Ground = { x: number; y: number; z: number }
 /** Ground for a palm, and which way it leans. */
 type Stand = Ground & { toward: Spot; /** No place clear of the falls was left for it. */ tight?: boolean }
 /** Where a palm would like to stand, and between which heights. */
-type Wish = { x: number; z: number; toward: Spot; low?: number; high?: number; /** Move as little as possible with the wish, among buildings. */ steady?: boolean }
+type Wish = { x: number; z: number; toward: Spot; low?: number; high?: number; /** Move as little as possible with the wish, among buildings. */ steady?: boolean; /** In the opening of an arch. */ arch?: boolean }
 /** What sets palm number `i` apart from the others. */
 const phaseOf = (i: number) => 13.71 * i + .7
 /** Its height before any setting changes it. */
@@ -84,6 +84,8 @@ function fallsPlan(s: Settings) {
   }
 }
 
+/** No palm of the banks stands higher. */
+const banksEnd = 3.6
 /** The land ends a little farther out. */
 const onLand = (at: number) => Math.max(-10.5, Math.min(10.5, at))
 /** Rings around a place, and on each first the way outward. */
@@ -98,11 +100,12 @@ function* rings(outward: number) {
 }
 /** Ways to step aside from a building: outward if that is not much farther, and rather to the
  * side than along the pool. So a palm goes around it once while a slider moves, and not to and fro. */
+const lattice = .4
 const asides = Array.from({ length: 41 * 51 }, (_, i) => {
-  const out = .4 * (i % 41 - 10), along = .4 * (Math.floor(i / 41) - 25)
+  const out = lattice * (i % 41 - 10), along = lattice * (Math.floor(i / 41) - 25)
   return { out, along, far: Math.hypot(out < 0 ? 2 * out : out, 2 * along) }
 }).sort((a, b) => a.far - b.far)
-/** In a city there is no going around, so a palm only takes the best place close by. */
+/** In a city and under a sea arch there is no going around, so a palm only takes the best place close by. */
 const nearby = asides.filter(({ out, along }) => Math.hypot(out, along) < 2.5).sort((a, b) => Math.hypot(a.out, a.along) - Math.hypot(b.out, b.along))
 
 /** The nearest free ground to where a palm would like to stand. If buildings leave none, the
@@ -116,9 +119,14 @@ function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free
     const inWay = crowd(site)
     if (inWay < (best?.crowd ?? most) && free(site, wish)) best = { ...site, crowd: inWay }
   }
-  if (steady) for (const { out, along } of terrain.buildings?.city ? nearby : asides) {
-    look(side * out, along)
-    if (best?.crowd === 0) break
+  if (steady) {
+    look(0, 0)
+    // From here on by places that do not move with the wish, or a palm would go to and fro.
+    const x0 = lattice * Math.round(x / lattice) - x, z0 = lattice * Math.round(z / lattice) - z
+    for (const { out, along } of terrain.buildings?.close ? nearby : asides) {
+      if (best?.crowd === 0) break
+      look(x0 + side * out, z0 + along)
+    }
   } else for (const [dx, dz] of rings(Math.atan2(0, x - middle))) {
     look(dx, dz)
     if (best?.crowd === 0) break
@@ -149,6 +157,10 @@ function wishes(s: Settings, terrain: Terrain, view: ReturnType<typeof openingVi
       case 'Along the banks': {
         const [x = 0, y = -99, z = 0, first = even] = roots.subarray(4 * i, 4 * i + 4)
         const kept = !palmSeed && y > -50, from = first < 0 ? -1 : 1, to = kept ? sided(i, from) : side
+        if (kept && y > banksEnd) {
+          const own = x < middle ? -1 : 1, far = Math.abs(x - middle) * palmSpread
+          return { x: middle + sided(i, own) * (palmDistance < 0 ? far * (1 + palmDistance) : far + 2 * palmDistance), z, toward: [-from, 0], low: 3.2, high: 10, arch: true }
+        }
         const at = kept ? bank(to, z, from * (x - shoreline(terrain, from, z)), 3) : bank(to, -1.4 + 8.4 * along, .4 + 2.4 * own, 3)
         return { x: at[0], z: at[1], toward: [-to, 0] }
       }
@@ -225,7 +237,7 @@ const plainPlaces = (roots: Float32Array) => Array.from({ length: 16 }, (_, i): 
  * out, so that no column is before or behind it as one looks over the pool. */
 const besideRuins = ({ x, z }: Ground): Wish => {
   const side = Math.sign(x - middle)
-  return { x: side * (7.4 + .6 * Math.max(0, 2.8 - z)) - .7, z, toward: [-side, 0], high: 3.6 }
+  return { x: side * (7.4 + .6 * Math.max(0, 2.8 - z)) - .7, z, toward: [-side, 0], high: banksEnd }
 }
 /** The shortest of the first four stands on the cliff, in the opening of the arch. An upright
  * picture shows no more than that and the falls. */
@@ -233,7 +245,7 @@ const behindArch = (s: Settings): Wish => ({ x: s.riverEnabled ? middle + river 
 /** Rooted places with those of palms clear of every building. The heights of a land know
  * nothing of what is built on it, so a palm whose place is in a column or under an arch gets the
  * nearest free one farther from the falls. If there is none it takes the best there is, or keeps
- * its old one. This goes by the land alone, like the places themselves. A city is left out. */
+ * its old one. This goes by the land alone, like the places themselves. */
 export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<ArrayBuffer>) {
   if (!terrain.buildings?.space || lakeLand(s)) return rooted
   const roots = rooted.slice()
@@ -242,10 +254,10 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
   const taken: Ground[] = places.filter((_, i) => kept[i])
   for (const [i, at] of places.entries()) {
     if (kept[i]) continue
-    const ruined = s.region === 'Ancient ruins', { city } = terrain.buildings, apart = (place: Ground) => taken.every(({ x, z }) => Math.hypot(place.x - x, place.z - z) > 2)
-    const crowd = (place: Ground) => crowding(terrain, i, place, at.toward, .2, city ? .1 : .3)
+    const ruined = s.region === 'Ancient ruins', { close } = terrain.buildings, apart = (place: Ground) => taken.every(({ x, z }) => Math.hypot(place.x - x, place.z - z) > 2)
+    const crowd = (place: Ground) => crowding(terrain, i, place, at.toward, .2, close ? .1 : .3)
     const site = ruined && i === 3 && settle(s, terrain, behindArch(s), taken, apart, crowd, 1) ||
-      settle(s, terrain, ruined ? besideRuins(at) : { ...at, steady: city }, taken, (place) => at.toward[0] * (place.x - at.x) <= (city ? .8 : 0) && apart(place), crowd, crowds[i])
+      settle(s, terrain, ruined ? besideRuins(at) : { ...at, steady: close }, taken, (place) => at.toward[0] * (place.x - at.x) <= (close ? .8 : 0) && apart(place), crowd, crowds[i])
     taken.push(site ?? at)
     if (site) roots.set([site.x, site.y - root, site.z], 4 * i)
   }
@@ -272,21 +284,27 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
     const clear = (site: Ground, wish: Wish) => !view.blocked(...crown(site, .5), true) && firm(site, wish) &&
       trunks.every((trunk) => open(terrain, site, trunk, .35))
     const beside = (site: Ground) => (site.x - middle) * (want.x - middle) > 0
-    const own = (site: Ground, wish: Wish) => beside(site) && clear(site, wish), ownFirm = (site: Ground, wish: Wish) => beside(site) && firm(site, wish)
+    const own = (site: Ground, wish: Wish) => beside(site) && clear(site, wish)
+    /** Good enough for the places palms always had, see asBefore. So the first step of a slider takes none away from there. */
+    const mild = (site: Ground, { low, arch }: Wish) => beside(site) && !wood(site.x, site.z, .35) &&
+      !((!arch || s.riverEnabled) && falls.near(site.x, site.z)) && !view.blocked(site.x, site.z) &&
+      !view.blocked(...crown(site, .5), true) && (!!low || !falls.under(...crown(site, .3), .2)) && open(terrain, site, plain, 0)
     /** On its own bank if it can, then on the other one. In a narrow place it may
      * stand before the falls, with room for a plain trunk only. */
-    const { x, z, toward } = want, crowd = (site: Ground) => Math.max(...[.1, .3].map((lean) => crowding(terrain, i, site, toward, lean, .1)))
+    const { x, z, toward } = want, above = terrain.buildings?.city ? deck : 0
+    const crowd = (site: Ground) => Math.max(...[.1, .3].map((lean) => crowding(terrain, i, site, toward, lean, .1))) ||
+      +(steady && !trunks.every((trunk) => trunk.every((at) => at.up < above || freeOfBuildings(terrain, site.x + at.x, site.y + at.up, site.z + at.z, .2))))
     const find = (wish: Wish): Stand | undefined => {
       let best: ReturnType<typeof settle>, tight = false
-      const look = (steady: boolean) => {
-        for (const free of steady ? [own, ownFirm, clear, firm] : [own, clear, firm]) {
+      const look = (steady: boolean, crowd: (site: Ground) => number) => {
+        for (const free of steady ? [mild, clear, firm] : [own, clear, firm]) {
           const site = settle(s, terrain, { ...wish, steady }, taken, free, crowd, best?.crowd)
-          if (site) { best = site; tight = free === firm || free === ownFirm }
+          if (site) { best = site; tight = free === firm }
           if (best?.crowd === 0) break
         }
       }
-      look(steady)
-      if (!best && steady) look(false)
+      if (steady) look(true, crowd)
+      if (!best) look(false, () => 0)
       if (!best) return undefined
       taken.push(best)
       return { x: best.x, y: best.y - root, z: best.z, toward, tight }
@@ -301,7 +319,7 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
   /** Only a palm that would stand in the falls, in a trunk or grow into rock gives up the place it had. */
   const asBefore = () => {
     const places = plainPlaces(roots)
-    const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) && !wood(at.x, at.z, .35) &&
+    const kept = places.map((at, i) => at.y > -50 && (at.y > banksEnd || !falls.under(at.x, at.z, 0)) && !wood(at.x, at.z, .35) &&
       open(terrain, { ...at, y: at.y + root }, trunkOf(i, at.toward, 'Coconut', .3), 0))
     taken.push(...places.filter((_, i) => kept[i]))
     return places.slice(0, count).map((at, i) => kept[i] ? at : at.y > -50 ? stand(at, i) : undefined)

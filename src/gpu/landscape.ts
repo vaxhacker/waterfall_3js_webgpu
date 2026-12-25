@@ -766,7 +766,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       // A cut bank has written over the arch of the sea and what stood on the rocks.
       parts: [[stationStart, bankStart], ...cutBank ? [] : [[archStart, archEnd], [rigidStart, rigidEnd]], [machineryStart, 8 * solidCount]]
         .map(([from = 0, to = 0]) => [from / 8, to / 8] as const),
-      city: cityEnd > machineryStart,
+      city: cityEnd > machineryStart, close: cityEnd > machineryStart || area === 3,
     } satisfies BuildingParts,
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep

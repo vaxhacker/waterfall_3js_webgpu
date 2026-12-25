@@ -3,8 +3,10 @@ import type { Terrain } from './terrain'
 /** Where the vertices of buildings start and end, eight numbers each and three to a triangle. */
 export interface BuildingParts {
   parts: readonly (readonly [start: number, end: number])[]
-  /** Streets and decks over the whole land leave little room. */
+  /** Walls and decks over the whole land. */
   city: boolean
+  /** A place far from everything would be out of the picture. */
+  close: boolean
 }
 /** Height is kept in 32 slices, one bit each, from under the water to over the tallest palm. */
 const lowest = -1.2, slice = .4
@@ -68,7 +70,13 @@ export function builtSpace(terrain: Terrain, vertices: Float32Array, { parts }: 
 /** The same, worked out when somebody asks for it. Most scenes have no palm that would. */
 export class Buildings {
   private cells: ReturnType<typeof builtSpace>
-  constructor(private find: (() => ReturnType<typeof builtSpace>) | undefined, readonly city = false) {}
+  constructor(private readonly parts: Pick<BuildingParts, 'city' | 'close'>, private find: (() => ReturnType<typeof builtSpace>) | undefined) {}
+  get city() {
+    return this.parts.city
+  }
+  get close() {
+    return this.parts.close
+  }
   get space() {
     if (this.find) this.cells = this.find()
     this.find = undefined
