@@ -61,19 +61,20 @@ fn foamLace(p:vec2f,velocity:vec2f,supply:f32,liquid:f32,pixel:f32)->Lace{
   // By now the last flecks are gone, and only a trace of pale water is left.
   if(fresh<.12){return Lace(0.,0.,vec2f(0.),fresh*fresh);}
   // Two copies ride the current and take turns starting again while unseen.
-  // Heights are mixed, not colours, so no edge is ever drawn twice. Each place
-  // has its own turn, or the whole pool would breathe as one.
-  let phase=fract(g.eye.w*.75+1.7*noise(p*.15+51.));
+  // Heights are mixed, not colours, so no edge is ever drawn twice. Both
+  // carry the same pattern and each place has its own turn, or the pool would
+  // swell and thin with every turn.
+  let phase=fract(g.eye.w+1.7*noise(p*.15+51.));
   let other=fract(phase+.5);
   let share=smoothstep(0.,1.,abs(2.*phase-1.));
   let span=g.bubbleRaft.y;
-  let a=laceWeb(p-velocity*(phase-.5)/.75,g.impactAxis.xy,span,fresh,pixel);
-  let b=laceWeb(p-velocity*(other-.5)/.75+vec2f(19.7,7.3),g.impactAxis.xy,span,fresh,pixel);
+  let a=laceWeb(p-velocity*(phase-.5),g.impactAxis.xy,span,fresh,pixel);
+  let b=laceWeb(p-velocity*(other-.5),g.impactAxis.xy,span,fresh,pixel);
   // The mean of two patterns is flatter than either. Undo that.
   let mean=vec3f(LACE_MEAN,0.,0.);
   let web=(mix(a,b,share)-mean)/sqrt(share*share+(1.-share)*(1.-share))+mean;
   // Holes open above this line. Lace openings raises it, and so does draining.
-  let line=mix(1.12,.3,pow(fresh,1.7))+.12*(g.bubbleRaft.x-.68)+.1*(.35-liquid);
+  let line=mix(1.07,.28,pow(fresh,1.7))+.12*(g.bubbleRaft.x-.68)+.1*(.35-liquid);
   // The boil is soft, old lace is cut sharp.
   let edge=.03+.1*fresh*fresh*fresh+.55*min(1.,pixel/span);
   let cover=smoothstep(line-edge,line+edge,web.x);
