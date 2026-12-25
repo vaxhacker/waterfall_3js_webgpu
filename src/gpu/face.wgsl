@@ -11,9 +11,9 @@ struct Face {
   view:mat4x4f,
   lamp:mat4x4f,
   film:mat4x4f,
-  // The eye, and how wide a pixel is one meter away.
-  eye:vec4f,
-  // To the lamp, and the seconds the water has fallen.
+  // Where the picture is seen from, and how wide a pixel is one meter away.
+  seat:vec4f,
+  // To the lamp, and the clock of the water.
   light:vec4f,
   // To the right of the picture, and the height of the water in the bowl.
   right:vec4f,
@@ -63,6 +63,11 @@ struct Corner {
 @vertex fn filmVS(@location(0) place:vec3f,@location(1) normal:vec3f,@location(2) finish:f32)->Corner{
   return Corner(g.film*vec4f(place,1.),place,normal,finish);
 }
+
+// Everything the water does it does by its weight, drawn as on Earth. Under another
+// gravity it keeps its path, and this clock goes faster or slower by the root, as
+// weightTime of common.wgsl does in the scene.
+fn weightTime()->f32{return g.light.w;}
 
 // The light of the lamp that reaches a place.
 fn lit(p:vec3f,n:vec3f)->f32{
@@ -120,7 +125,7 @@ fn seen(s:FoundrySurface,p:vec3f,flat:vec3f,v:vec3f)->vec3f{
 
 // Rings that run out from where the water lands.
 fn rings(p:vec2f)->vec2f{
-  let t=g.light.w;
+  let t=weightTime();
   var slope=vec2f(0.);
   for(var i=0;i<5;i++){
     let k=f32(i);
@@ -139,7 +144,7 @@ fn bowlFinish(c:Corner)->FoundrySurface{
   let p=c.place.xz-g.bowl.xy;
   let slope=rings(p);
   let r=length(p*vec2f(.78,1.35));
-  let t=g.light.w;
+  let t=weightTime();
   let q=p*5.+slope*2.;
   let churn=.55*noise(q+vec2f(0.,t*1.6))+.3*noise(q*2.1-vec2f(t*1.2,0.))+.15*noise(q*4.3+vec2f(t*2.4));
   let foam=smoothstep(.36,.62,churn+.62*exp(-1.6*r*r)-.13*r);
@@ -147,8 +152,8 @@ fn bowlFinish(c:Corner)->FoundrySurface{
   return FoundrySurface(mix(deep,vec3f(.93,.98,.96),foam),normalize(vec3f(-slope.x,1.,-slope.y)),mix(.05,.55,foam),0.,vec3f(0.));
 }
 @fragment fn faceFS(c:Corner)->@location(0) vec4f{
-  let v=normalize(g.eye.xyz-c.place);
-  let px=g.eye.w*distance(g.eye.xyz,c.place);
+  let v=normalize(g.seat.xyz-c.place);
+  let px=g.seat.w*distance(g.seat.xyz,c.place);
   if(c.finish<10.){
     return vec4f(printed(seen(bowlFinish(c),c.place,normalize(c.normal),v)),1.);
   }
@@ -170,7 +175,7 @@ struct Sheet {
 const across=22u;
 const down=44u;
 fn sheet(u:f32,age:f32)->vec3f{
-  let t=g.light.w-.85*age;
+  let t=weightTime()-.85*age;
   let sway=noise(vec2f(u*2.3+40.,t*3.1))-.5;
   let x=u*(1.1-.12*age+.1*age*age)*g.maskOrigin.w+.2*age*sway;
   let y=mix(.24,g.right.w,age*age);
@@ -187,10 +192,10 @@ fn sheet(u:f32,age:f32)->vec3f{
   return Sheet(g.view*vec4f(p,1.),p,vec2f(u,q.y));
 }
 @fragment fn waterFS(s:Sheet)->@location(0) vec4f{
-  let v=normalize(g.eye.xyz-s.place);
+  let v=normalize(g.seat.xyz-s.place);
   let u=s.at.x;
   let age=s.at.y;
-  let t=g.light.w-.85*age;
+  let t=weightTime()-.85*age;
   // A few broad folds hold together. Finer strands tear them into drops.
   let pull=u*(4.2+1.3*age);
   let fold=vec2f(pull+3.,t*3.1);
@@ -220,7 +225,7 @@ struct Bead {
 }
 @vertex fn beadVS(@builtin(vertex_index) i:u32,@builtin(instance_index) id:u32)->Bead{
   let q=vec2f(select(-1.,1.,i==1u||i==2u||i==4u),select(-1.,1.,i==2u||i==4u||i==5u));
-  let t=g.light.w;
+  let t=weightTime();
   var p=vec3f(0.);
   var size=vec2f(0.);
   var clear=1.;
