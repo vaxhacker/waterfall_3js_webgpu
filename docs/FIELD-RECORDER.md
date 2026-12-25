@@ -38,12 +38,14 @@ The importer accepts PCM at 16, 24 or 32 bits and 32-bit IEEE float, from 16 to 
 
 These Freesound descriptions identify four-channel originals and CC0 terms. Sign in to get the original WAV. Stereo previews cannot supply the rear channels. These downloads are optional and separate from the five included recordings.
 
-| Take | Recordist | Duration |
-| --- | --- | --- |
-| [Nightingales](https://freesound.org/people/BlueDelta/sounds/446387/) | BlueDelta | 1 min 46 s |
-| [Woodland raindrops](https://freesound.org/people/BlueDelta/sounds/367858/) | BlueDelta | 10 min |
-| [Rolling thunder](https://freesound.org/people/BlueDelta/sounds/367702/) | BlueDelta | 1 min |
-| [Patio rain](https://freesound.org/people/drewhalasz/sounds/434314/) | drewhalasz | 4 min 24 s |
-| [Garden at dawn near Warsaw](https://freesound.org/people/MaciekKubera/sounds/790889/) | MaciekKubera | 16 min 37 s |
+| Take | Recordist | Duration | Original WAV | Listed channel order |
+| --- | --- | --- | --- | --- |
+| [Rolling thunder](https://freesound.org/people/BlueDelta/sounds/367702/) | BlueDelta | 1 min | 30.4 MB | FL, FR, RL, RR |
+| [Nightingales](https://freesound.org/people/BlueDelta/sounds/446387/) | BlueDelta | 1 min 46 s | 53.7 MB | FL, FR, RL, RR |
+| [Patio rain](https://freesound.org/people/drewhalasz/sounds/434314/) | drewhalasz | 4 min 24 s | 146 MB | L, R, Ls, Rs |
+| [Woodland raindrops](https://freesound.org/people/BlueDelta/sounds/367858/) | BlueDelta | 10 min | 302.8 MB | FL, FR, RL, RR |
+| [Garden at dawn near Warsaw](https://freesound.org/people/MaciekKubera/sounds/790889/) | MaciekKubera | 16 min 37 s | 505.8 MB | L, R, Ls, Rs |
+
+**Rolling thunder** is the smallest original. To check direction, load **Full circle**, select **Long shotgun** on the occupied stand, turn down **Room mix** and compare an aim of −45° to −135°. Then try the **360° array** to rotate the entire field.
 
 If the browser cannot run the audio processor, playback continues through the original path. Quad originals are folded to stereo with left and right kept separate.

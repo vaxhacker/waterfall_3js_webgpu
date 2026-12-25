@@ -113,9 +113,13 @@ class FieldMicDesk extends InstrumentPanel {
   }
 
   private edit(patch: Partial<Settings>) {
-    // Editing after an Original comparison returns to the mics. A paused
-    // transport stays paused until an explicit audition.
-    this.editOwn({ audioFieldRigEnable: 1, ...patch })
+    // Audition an edit only if a mic will be present. After the last one
+    // comes off, preparing the next space must leave the original audible.
+    const occupied = stands.some(n => {
+      const key = micKey(n, 'Model')
+      return Math.round(patch[key] ?? this.own[key])
+    })
+    this.editOwn({ audioFieldRigEnable: occupied ? 1 : 0, ...patch })
   }
 
   private apply(e: CustomEvent<Partial<Settings>>) {
@@ -210,13 +214,13 @@ class FieldMicDesk extends InstrumentPanel {
     return 'Waiting for the recording'
   }
 
-  private range(key: keyof FieldMix, label: string, hint?: string) {
+  private range(key: keyof FieldMix, label: string, disabled = false) {
     const [name, min, max, step, unit] = controls[key]
     const v = this.settings[key]
     const read = key.endsWith('Level') && v <= -60 ? '−∞' : Math.round(v) + unit
-    return html`<label class="adjust" data-tip=${hint ?? fieldMics.advice[key]}>
+    return html`<label class="adjust" data-tip=${fieldMics.advice[key]}>
       <span>${label}</span>
-      <input type="range" data-setting=${key} aria-label=${name} aria-description=${hint ?? fieldMics.advice[key]}
+      <input type="range" ?disabled=${disabled} data-setting=${key} aria-label=${name} aria-description=${fieldMics.advice[key]}
         aria-valuetext=${read} min=${min} max=${max}
         step=${step} .value=${String(v)} style=${`--value:${(v - min) / (max - min) * 100}%`}
         @dblclick=${() => this.edit({ [key]: fieldMics.defaults[key] })}
@@ -287,14 +291,14 @@ class FieldMicDesk extends InstrumentPanel {
         <strong>0${n}</strong>${id ? html`<svg viewBox="0 0 44 84" aria-hidden="true">${micDrawing(id)}</svg>` : html`<span>+</span>`}
       </button>
       <div class="meter" aria-hidden="true"><i data-meter=${n}></i></div>
-      ${this.range(micKey(n, 'Level'), 'Level')}
+      ${this.range(micKey(n, 'Level'), 'Level', !id)}
       <div class="buttons">
-        <button type="button" data-setting=${key} aria-label=${`Mute mic ${n}`} class="mute" aria-pressed=${s[key] >= .5}
+        <button type="button" ?disabled=${!id} data-setting=${key} aria-label=${`Mute mic ${n}`} class="mute" aria-pressed=${s[key] >= .5}
           aria-description=${fieldMics.advice[key]}
           @click=${() => this.edit({ [key]: s[key] >= .5 ? 0 : 1, ...(solo ? { audioFieldRigListen: 0 } : {}) })}>M</button>
-        <button type="button" data-setting="audioFieldRigListen" aria-label=${`Solo mic ${n}`} class="solo" aria-pressed=${solo}
+        <button type="button" ?disabled=${!id} data-setting="audioFieldRigListen" aria-label=${`Solo mic ${n}`} class="solo" aria-pressed=${solo}
           aria-description=${fieldMics.advice.audioFieldRigListen}
-          @click=${() => id ? this.edit({ audioFieldRigListen: solo ? 0 : n }) : this.choose(n)}>S</button>
+          @click=${() => this.edit({ audioFieldRigListen: solo ? 0 : n })}>S</button>
       </div>
     </div>`
   }

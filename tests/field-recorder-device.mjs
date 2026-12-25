@@ -333,6 +333,24 @@ export async function checkFieldRecorder(page) {
       return bad
     })
     assert.deepEqual(problems, [])
+    await host.evaluate(el => {
+      el.style.width = '390px'
+      el.style.maxHeight = '100dvh'
+      el.running = false
+      el.settings = { ...window.model.defaults }
+    })
+    await host.getByRole('button', { name: 'Microphones', exact: true }).click()
+    const desk = host.locator('field-mic-desk')
+    const mic = desk.locator('.strip').first()
+    await desk.getByRole('button', { name: 'Remove mic 1' }).click()
+    assert.equal(await mic.locator(':disabled').count(), 3)
+    await desk.getByLabel('Recording space', { exact: true }).selectOption({ label: 'Gorge' })
+    assert.equal(await host.evaluate(el => el.settings.audioFieldRigEnable), 0, 'room edits on an empty stand leave the tape audible')
+    await mic.getByRole('button', { name: 'Add mic 1' }).click()
+    assert.equal(await desk.locator('.locker section button').count(), 12)
+    await desk.locator('.locker').getByRole('button', { name: /Long shotgun/ }).click()
+    assert.equal(await mic.locator(':disabled').count(), 0)
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioFieldRigEnable, el.settings.audioFieldMic1Model]), [1, 6])
     console.log('Field recorder waveform, dry meters, exact entry, routing, visibility and 245–940 px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())
