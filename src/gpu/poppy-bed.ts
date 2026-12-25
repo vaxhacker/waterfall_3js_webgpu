@@ -1,5 +1,6 @@
 import { Frustum, Sphere, Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
+import { slideBuries, slideShape } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { cliffSites, lakeLand } from './lake-cliff'
@@ -189,10 +190,12 @@ export class PoppyBed {
       this.grown = ''
     }
     const grown = [s.poppies, s.poppyKind, s.poppyOther, s.poppyShare, s.poppySide, s.poppyHeight, s.poppySize, s.poppyStage,
-      s.poppyAges, s.poppyCuts, s.poppyCutShare, s.poppyBeads, s.poppyFringe, s.poppyCrumple, s.poppySway, s.poppyNod].join()
+      s.poppyAges, s.poppyCuts, s.poppyCutShare, s.poppyBeads, s.poppyFringe, s.poppyCrumple, s.poppySway, s.poppyNod, slideShape(s)].join()
     if (this.grown !== grown) {
       this.grown = grown
-      this.stand(poppyStems(s, this.roots.banks))
+      // A rock slope swallows some of them. The others stay where they are. On a lake cliff they stand above it.
+      const buried = slideBuries(s), above = lakeLand(s)
+      this.stand(poppyStems(s, this.roots.banks).filter(({ x, y, z }) => above || !buried(x, y, z)))
     }
     this.dress(s)
   }
