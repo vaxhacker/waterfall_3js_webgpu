@@ -344,10 +344,16 @@ export const steady = (s: Settings): Settings =>
   Object.assign(Object.create(s) as Settings, { pulse: 0, sputter: 0, fallFlutter: 0, laminarRipple: 0 })
 
 /** How far past its free landing the water must slide to reach the pool, or
- * -1 if it ends on a shelf. The fine grid stops short of the front banks. */
+ * -1 if it ends on a shelf or in front of a higher rock, which it cannot climb.
+ * The fine grid stops short of the front banks. */
 function runoff(rock: Float32Array, terrain: Terrain, x: number, d: number, level: number) {
-  for (let run = 0; run <= 2.4; run += .05)
-    if (faceHeight(rock, x, d + run) <= level && terrain.at(x, d + run) <= level) return run
+  let low = Infinity
+  for (let run = 0; run <= 2.4; run += .05) {
+    const y = faceHeight(rock, x, d + run)
+    if (y <= level && terrain.at(x, d + run) <= level) return run
+    low = Math.min(low, y)
+    if (y > low + .15) return -1
+  }
   return -1
 }
 

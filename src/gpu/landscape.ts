@@ -733,6 +733,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   const machineryStart = cursor
   foundryArchitecture(s, tri, preview)
+  const cityEnd = cursor
   poolHall(s, tri, preview)
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
@@ -766,6 +767,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     roots,
     branches,
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
+    /** Where the vertices of buildings start and end, without those of a city, which leaves no room
+     * between its walls. A cut bank has written over the first ones. */
+    buildings: [[rigidStart / 8, cutBank ? rigidStart / 8 : rigidEnd / 8], [cityEnd / 8, solidCount]] as const,
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
   // the same widened banks, architecture and solver bed when it is off.

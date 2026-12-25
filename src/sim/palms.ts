@@ -1,6 +1,7 @@
 import { defineDials } from './dials'
 import { redwoodsGrow } from './redwoods'
 import { settingGroup } from './setting-group'
+import { automated } from './moss-growth'
 import type { Settings } from './settings'
 
 export const palmKinds = ['Coconut', 'Royal', 'Fan', 'Date', 'Clump', 'Jungle'] as const
@@ -59,7 +60,7 @@ export const palmsUnmoved = (s: Settings) => s.palmPlace === palmChoices.palmPla
  * automated counts as moved, or the palms would change whenever it passes 0.
  * Among redwoods they are in the grove too, because only there they step out of a trunk. */
 export const palmGrove = (s: Settings) => s.palms >= 1 &&
-  (redwoodsGrow(s) || s.palmKind !== palmChoices.palmKind || !palmsUnmoved(s) || newDials.some((key) => s[key] !== palmDials.defaults[key] || s.routes[key]))
+  (redwoodsGrow(s) || s.palmKind !== palmChoices.palmKind || !palmsUnmoved(s) || newDials.some((key) => s[key] !== palmDials.defaults[key] || automated(s, key)))
 
 /** Whether the shade of the crowns moves over the ground. */
 export const palmsMove = (s: Settings) => palmGrove(s) && s.palmShade > 0 && s.palmTempo > 0 && (s.palmWind > 0 || s.sway * s.palmSway > 0)
