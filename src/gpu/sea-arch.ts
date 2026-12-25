@@ -5,8 +5,8 @@ import { bankScale } from './planting'
 export interface Boulder { x: number, y: number, rx: number, ry: number, tilt: number }
 
 /** A span of bedded rock with the outline of the boulders it replaces, so
- * every terrain seed keeps its own opening. */
-export function seaArch(s: Settings, span: Boulder[], tri: Triangle, preview: boolean, compact: boolean) {
+ * every terrain seed keeps its own opening. `ground` is the bank it stands on. */
+export function seaArch(s: Settings, span: Boulder[], tri: Triangle, preview: boolean, compact: boolean, ground: Float32Array) {
   // Both feet stand in the bank.
   for (const side of [-1, 1]) span.push({ x: -.78 + 7 * side, y: 1, rx: 2, ry: 2, tilt: 0 })
   // Distance to the joined outline on a grid across the span.
@@ -59,23 +59,36 @@ export function seaArch(s: Settings, span: Boulder[], tri: Triangle, preview: bo
   const spread = (z: number) => bankScale(s.opening, s.bankStart, z)
   // Hard beds stand out over soft ones, so each throws a shadow on the next.
   const seed = Math.round(s.terrainSeed) * 7919 + 5, shelf = strata(seed)
+  // Each leg stands on one thick bed that spreads into the ground, 3 m high or
+  // a metre higher than the bank before it. An undercut just above the bank
+  // would make the leg seem to hang.
+  const tops = new Float32Array(28).fill(3), front = spread(2)
+  // One corner of each triangle is enough.
+  for (let o = 0; o < ground.length; o += 24) {
+    if (Math.abs(ground[o + 2]! - 2) > .8 || Math.abs(ground[o]!) > 12) continue
+    const n = Math.round(ground[o]!) + 13
+    for (let m = n - 1; m <= n + 1; m++) tops[m] = Math.max(tops[m]!, Math.min(4.6, ground[o + 1]! + 1))
+  }
+  const foot = (X: number, y: number) => {
+    if (y > 9) return -1
+    const at = Math.max(0, Math.min(26.9, X / front + 13)), n = Math.floor(at)
+    return tops[n]! + (tops[n + 1]! - tops[n]!) * (at - n) + .132 * (X - (X < 0 ? -6.5 : 6.5)) - y
+  }
+  const base = (X: number, y: number) => Math.max(0, Math.min(1, 4 * foot(X, y)))
   const body = (X: number, y: number, z: number) => {
     const x = X / spread(z), u = (x + .78) / 6.8, v = Math.max(0, y - 1.35) / 8, q = Math.sqrt(u * u + v * v)
     const level = y - .132 * X - .06 * z, bed = Math.floor(level / .8), jut = hash(bed, 31, seed)
     // Towards the pool each bed breaks off further from the opening, in steps
     // of its own, so the thickness of the roof shows as a broken stair. The
-    // feet stay whole.
+    // feet stay whole, and go straight down where the boulders curved under.
     const stair = Math.max(0, Math.ceil((z + .5 + 1.2 * jut) / 1.2)) * (.55 + .35 * hash(bed, 32, seed))
-    const flat = outline(x, y) + .05 + (q < 1 ? stair * Math.min(1, 5 - 5 * q, Math.max(0, y - 2) / 2.5) : 0)
+    const flat = outline(x, Math.max(1.3, y)) + .05 + (q < 1 ? stair * Math.min(1, 5 - 5 * q, Math.max(0, y - 2) / 2.5) : 0)
     // The face stands as far forward as the boulders did, or stones of the bank
     // would poke through. At the outer edge a shelf would stick out as a blade.
     const proud = q < 1 ? 1 : Math.max(0, Math.min(1, -flat / 2))
-    // Each leg stands on one thick bed, 3 m high and upright. An undercut just
-    // above the bank would make the leg seem to hang.
-    const rise = y - .132 * (X - (X < 0 ? -6.5 : 6.5)), stand = Math.max(0, Math.min(1, (3 - rise) / .25))
-    const out = shelf.out(level) * (1 - stand) + .5 * stand
-    const front = z - 1 - (.45 + out) * proud, back = -2.35 - z
-    const deep = Math.max(front, back)
+    const below = foot(X, y), stand = Math.max(0, Math.min(1, 4 * below)), out = shelf.out(level) * (1 - stand) + .5 * stand
+    const face = z - 1 - (.45 + out + .15 * Math.max(0, below)) * proud, back = -2.35 - z
+    const deep = Math.max(face, back)
     const p = Math.max(0, flat + .5), r = Math.max(0, deep + .5)
     return Math.sqrt(p * p + r * r) - .5 + Math.min(0, Math.max(flat, deep) + .5)
   }
@@ -84,5 +97,5 @@ export function seaArch(s: Settings, span: Boulder[], tri: Triangle, preview: bo
   const wide = spread(2.6)
   bedrock((a, b, c, material, shade, ...normals) => {
     tri(a, b, c, material, [tone(a, shade[0]), tone(b, shade[1]), tone(c, shade[2])], ...normals)
-  }, body, [-11 * wide, -.5, -3], [9.4 * wide, 12.6, 2.8], compact ? .3 : .22, preview ? 2 : 1, seed, 1.5, .1, 0, .75, .25, ([x, y, z]) => [x / spread(z), y, z])
+  }, body, [-11 * wide, -.5, -3], [9.4 * wide, 12.6, 2.8], compact ? .3 : .22, preview ? 2 : 1, seed, 1.5, .1, 0, .75, .25, ([x, y, z]) => [x / spread(z), y, z], base)
 }

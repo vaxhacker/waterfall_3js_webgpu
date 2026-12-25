@@ -594,7 +594,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
     }
     archStart = cursor
-    if (!loose && !cutBank) seaArch(s, span, tri, preview, compact)
+    if (!loose && !cutBank) seaArch(s, span, tri, preview, compact, data.subarray(bankStart, cursor))
     archEnd = cursor
   }
   // Outside the original channel extend the banks and close the far end.

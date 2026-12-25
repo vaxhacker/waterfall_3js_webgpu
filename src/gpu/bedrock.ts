@@ -49,10 +49,12 @@ export function strata(seed: number) {
  * deep elsewhere: a deep notch in a rim seen edge-on shows as a speck of sky.
  * `sky` is how much brighter a level top is than an upright face, and `soft`,
  * from 0 to 1, evens out the tones: a dark bed must not look like a hollow.
- * `place` moves a finished point, or drops it. */
+ * `place` moves a finished point, or drops it. `base` is how far a point belongs
+ * to the foot of the form, from 0 to 1. There no seam runs, and blocks break half
+ * as deep: just above the ground a hollow would be a black bar. */
 export function bedrock(
   tri: Triangle, body: Body, min: Point, max: Point, fine: number, grain: number, seed: number, wide: number, rim: number, out: number, sky: number, soft: number,
-  place: (p: Point) => Point | undefined = (p) => p,
+  place: (p: Point) => Point | undefined = (p) => p, base: (x: number, y: number) => number = () => 0,
 ) {
   // Coordinates in units: along one joint set, up the beds, along the other.
   const rock = (u: number, s: number, w: number): Point => {
@@ -133,9 +135,10 @@ export function bedrock(
       }
     }
     if (own < 0) return d
+    const X = x * C - z * S, foot = base(X, y + DX * X + DZ * (x * S + z * C))
     const flat = blocks[own + 3]! + blocks[own + 4]! * (x - blocks[own]!) + blocks[own + 5]! * (y - blocks[own + 1]!) +
-      blocks[own + 6]! * (z - blocks[own + 2]!) + beds[Math.floor(s) - floor]!.seam
-    const deep = rim + (cut - rim) * Math.max(0, blocks[own + 6]!) ** 4
+      blocks[own + 6]! * (z - blocks[own + 2]!) + beds[Math.floor(s) - floor]!.seam * (1 - foot)
+    const deep = (rim + (cut - rim) * Math.max(0, blocks[own + 6]!) ** 4) * (1 - .5 * foot)
     if (flat < d - out || flat > d + deep) return flat < d ? d - out : d + deep
     owner[at] = own + 1
     return flat
