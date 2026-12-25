@@ -119,18 +119,31 @@ function headAt(self: Self, looks: ReturnType<typeof looksNow>, time: number): H
 /** Jaws: a bite is a snap and a tug at the grass, a few of them make a row,
  * and the cud goes round evenly until something moves. */
 function jawsAt(time: number, seed: number) {
-  const at = time * (1.45 + .25 * seed) + 20 * seed, beat = at - floor(at), row = sin(.83 * time + 50 * seed) + .6 * sin(1.31 * time + 11 * seed)
-  const round = time * (1.18 + .16 * seed) + 9 * seed, turn = round - floor(round), cud = (time + 53 * seed) % 47
+  const row = sin(.83 * time + 50 * seed) + .6 * sin(1.31 * time + 11 * seed)
+  const at = time * (1.45 + .25 * seed) + 20 * seed + .13 * row, beat = at - floor(at)
+  const round = time * (1.18 + .16 * seed) + 9 * seed + .09 * sin(1.7 * time + 30 * seed), turn = round - floor(round)
+  const bolus = (time + 53 * seed) / 47, cud = 47 * (bolus - floor(bolus))
   return {
     bites: smooth(-.6, 0, row), opens: smooth(0, .22, beat) * (1 - smooth(.24, .42, beat)), tugs: smooth(.36, .5, beat) * (1 - smooth(.5, .95, beat)),
+    // The lower jaw comes across as the teeth meet. Work on one side
+    // until the next mouthful, changing sides only with the mouth still.
+    across: (floor(bolus) % 2 ? -1 : 1) * smooth(0, .64, turn) * (1 - smooth(.64, 1, turn)) * smooth(0, .6, cud) * smooth(43, 42.6, cud),
     // They open slowly and shut fast. After some fifty rounds it swallows, waits, and brings up the next.
     grinds: smooth(0, .45, turn) * (1 - smooth(.5, .8, turn)), cud: smooth(0, .6, cud) * (1 - smooth(42.6, 43, cud)), swallows: smooth(44.2, 44.5, cud) * (1 - smooth(44.6, 45.6, cud)),
   }
 }
 /** In quickly, out slowly, and a rest before the next breath. */
 function breathAt(time: number, seed: number) {
-  const at = time * (.29 + .07 * seed) + seed, t = at - floor(at)
+  const at = time * (.29 + .07 * seed) + seed + .09 * sin(.73 * time + 15 * seed), t = at - floor(at)
   return smooth(0, .36, t) * (1 - smooth(.42, .9, t))
+}
+
+/** Close promptly, meet for an instant, then take longer to open. */
+function blinkAt({ mind, does }: Self, time: number) {
+  return during(mind.blinks, time, (act, since) => {
+    const t = since / (act.to - act.from)
+    return does(act.need * .7) * smooth(0, .32, t) * smooth(1, .45, t)
+  })
 }
 
 /** What a deer does at a moment. It depends on its arguments alone, so that
@@ -141,7 +154,8 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
   const base = stances[stance], rig = rigOf(animal), tall = rig.at.bladeL[1] / .865, lies = stance === 'Lying down', eats = base.neck === undefined, drinks = stance === 'Drinking'
   const mind = mindOf(deer), { haste } = mind, walking = moves ? progress(deer, time) : midStep(deer)
   const body = stance === 'Walking' || lies ? walk(deer, walking.path, walking.gone) : shuffle(deer, mind, time, live), { nod, hips, shoulders, sway: [aside, along] } = body
-  const self: Self = { deer, mind, walking, eats, x: body.x, z: body.z, heading: body.heading, often: s.deerAlert, live, does: (need) => live * smooth(-.07, .07, 1.1 * busy - need) }
+  const curve = curveOf(walking, tall * size, strideOf(deer)), heading = body.heading + curve.turn
+  const self: Self = { deer, mind, walking, eats, x: body.x, z: body.z, heading, often: s.deerAlert, live, does: (need) => live * smooth(-.07, .07, 1.1 * busy - need) }
   const looks = moves ? looksNow(self, herd, time) : [], [eyes, skull, neck, breast] = [0, .05, .12, .3].map((late) => headAt(self, looks, time - late * haste)) as [Head, Head, Head, Head]
   const calm = 1 - clamp(1.5 * skull.alert), breath = breathAt(time, seed) * live, jaws = jawsAt(time, seed)
 
@@ -152,10 +166,10 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
   const reaches = stretch + .06 * roams * far, tuft = .5 * roams * side
   /** How far down the neck goes until the mouth is at the grass, or on the face of the water. */
   const toGrass = () => {
-    const way = body.heading + .5 * tuft, ahead = .78 * size * tall, grass = deer.ground(body.x + ahead * sin(way), body.z + ahead * cos(way)), water = poolStage(s, now) - .004
+    const way = heading + .5 * tuft, ahead = .78 * size * tall, grass = deer.ground(body.x + ahead * sin(way), body.z + ahead * cos(way)), water = poolStage(s, now) - .004
     return neckTo(rig, (max(grass + .02 * size, water) - body.y) / size, { rise: tall * low.rise + body.rise, pitch: body.pitch + low.pitch + .025 * roams * far, nose: noseLow, stretch: reaches })
   }
-  const neckLow = low.neck ?? (max(abs(1 - skull.lift), abs(1 - breast.lift)) > .001 ? toGrass() : 0)
+  const neckLow = low.neck ?? (skull.lift !== 1 || breast.lift !== 1 ? toGrass() : 0)
   // It lets the neck sink as it calms down, and stands tall when it does not.
   const neckHigh = high.neck! - .06 * seed - (lies ? .06 : .05 + .2 * mind.bearing.at(time)[0]!) * live * (1 - neck.alert) * (1 - .7 * walking.speed) + (lies ? .16 : .32) * neck.alert
   const neckUp = ({ lift }: Head) => neckHigh + (neckLow - neckHigh) * (1 - lift)
@@ -164,26 +178,33 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
   const share = (yaw: number) => yaw * (.56 + (flank.neck / flank.head - .56) * smooth(1, 2.4, abs(yaw)))
 
   // It leans into a walk before it starts, and back before it stands.
-  const push = walking.soon - walking.speed, curve = curveOf(walking, tall * size, strideOf(deer)), start = moves ? startled(self, time) : 0
+  const push = walking.soon - walking.speed, start = moves ? startled(self, time) : 0
   const rests = lies ? 0 : during(mind.rests, time, (act, since) => self.does(act.need) * act.side * flung(since, .8) * (1 - eased(time - act.to, .5))) * (1 - clamp(1.4 * breast.alert)) * walking.stays
   const shakes = live * calm * during(mind.shakes, time, (act, since) => self.does(act.need * 1.5) * sin(PI * clamp(since / (act.to - act.from))) ** .7 * sin(35 / haste * since))
-  const chews = live * jaws.grinds * (drinks ? .35 * feeds : calm * (1 - skull.licks) * (1 - walking.speed) * (eats ? .9 - .5 * feeds * (1 + jaws.bites) : .8 * jaws.cud))
+  const chewing = live * calm * (1 - skull.licks) * (1 - walking.speed) * ((eats ? .9 : .8 * jaws.cud) * (1 - feeds) + .4 * feeds * (1 - jaws.bites))
+  const chews = jaws.grinds * (drinks ? .35 * feeds : chewing)
   const licking = skull.licks * sin(2 * PI * 1.9 * time)
+  // The nose starts up before the shoulders follow. Let the deer reach
+  // forward into the lift and draw back as the chest catches up.
+  const reach = lies ? 0 : .055 * clamp(skull.lift - breast.lift)
+  const gazeUp = (eyes.lift - skull.lift) * .45 + eyes.nose - skull.nose - .2 * nod
   return {
-    x: body.x, y: body.y, z: body.z, heading: body.heading, roll: body.roll, pitch: pitch - .014 * push + .02 * start, bend: body.bend + curve.bend + (lies ? .1 : .16) * yawOf(breast),
+    x: body.x, y: body.y, z: body.z, heading, roll: body.roll - .055 * curve.bend * walking.speed ** 2,
+    pitch: pitch - .014 * push + .02 * start, bend: body.bend + curve.bend + (lies ? .1 : .16) * yawOf(breast),
     rise: body.rise + rise + .004 * breath - .022 * start - .012 * abs(rests),
     hips: hips - .13 * rests, shoulders: shoulders + .04 * rests, sway: [aside - .028 * tall * rests, along + tall * (.022 * push + .035 * roams * far * down - .012 * start)],
     feet: footwork(self, body.feet, rests, stampOf(self, time)),
-    neck: [neckUp(skull) + nod - .1 * push + .035 * bite * jaws.tugs + (eats ? 0 : .05 * live * calm * jaws.swallows), share(yawOf(neck)) + .5 * curve.soon, 1 + (reaches - 1) * (lies ? 0 : clamp(1 - neck.lift))],
+    neck: [neckUp(skull) + nod - .1 * push + .035 * bite * jaws.tugs + (eats ? 0 : .05 * live * calm * jaws.swallows), share(yawOf(neck)) + .5 * curve.soon, 1 + (reaches - 1) * (lies ? 0 : clamp(1 - neck.lift)) + reach],
     // The upper half of the neck comes after the lower.
     crook: .5 * (neckUp(breast) - neckUp(skull)),
     head: [
       noseLow + (high.nose - noseLow) * neck.lift + skull.nose * clamp(skull.lift) + .24 * skull.alert - .35 * nod + .06 * push + .07 * bite * jaws.tugs - .04 * chews - .09 * licking,
       yawOf(skull) + curve.soon + .12 * shakes, skull.tilt * clamp(skull.lift) + .3 * shakes + .12 * skull.licks * sign(skull.yaw),
     ],
-    jaw: .13 * bite * jaws.opens + .075 * chews, ears: earsOf(self, time, skull, shakes),
-    gaze: [0, clamp(eyes.yaw - skull.yaw, -.4, .4) * live],
-    blink: clamp(during(mind.blinks, time, (act, since) => self.does(act.need * .7) * sin(PI * clamp(since / (act.to - act.from)))) + (lies ? .85 * smooth(.5, .1, skull.lift) : 0) + .25 * skull.licks),
+    jaw: .13 * bite * jaws.opens + .075 * chews, grind: drinks ? 0 : .021 * chewing * jaws.across,
+    ears: earsOf(self, time, skull, shakes),
+    gaze: [live * clamp(gazeUp, -.15, .15), live * clamp(yawOf(eyes) - yawOf(skull), -.35, .35)],
+    blink: clamp(blinkAt(self, time) + (lies ? .85 * smooth(.5, .1, skull.lift) : 0) + .25 * skull.licks),
     tail: tailOf(self, time, skull, start), breath, folded: lies,
   }
 }
@@ -192,9 +213,21 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
  * the first, and the head goes before into the second. */
 function curveOf({ path, gone }: Progress, tall: number, stride: number) {
   const { length } = path
-  if (!length) return { bend: 0, soon: 0 }
+  if (!length) return { turn: 0, bend: 0, soon: 0 }
   const at = (metres: number) => path.at(clamp(metres, 0, length)).heading, ends = smooth(0, .5 * stride, gone) * smooth(0, .5 * stride, length - gone)
-  return { bend: ends * clamp(.7 * (at(gone + .3 * tall) - at(gone - .3 * tall)), -.42, .42), soon: ends * clamp(.75 * (at(gone + .6 * tall) - at(gone)), -.6, .6) }
+  // The path joins straight lanes to tight half circles. Average the turn
+  // over a little of the animal's length so the chest starts turning before
+  // the join and finishes after it. The prints and the route stay put.
+  const heading = at(gone)
+  const way = (distance: number) => {
+    const angle = at(gone + distance) - heading
+    return atan2(sin(angle), cos(angle))
+  }
+  const back = way(-.3 * tall), front = way(.3 * tall)
+  const turn = ends * ((front + back) / 16 + (way(-.15 * tall) + way(.15 * tall)) / 4)
+  const bend = ends * clamp(.7 * (front - back), -.42, .42)
+  const soon = ends * clamp(.75 * way(.6 * tall), -.6, .6) - turn
+  return { turn, bend, soon }
 }
 
 /** A loud crack: for a moment the whole animal ducks and braces. */
@@ -225,10 +258,14 @@ function footwork({ deer }: Self, feet: DeerPose['feet'], rests: number, stamps:
 /** Two ears with a will of their own: they turn to whatever makes a noise
  * before the head does, and get rid of a fly with a flick. */
 function earsOf({ mind, live, does, deer: { animal }, heading, x, z }: Self, time: number, { alert, yaw, lift }: Head, shakes: number): DeerPose['ears'] {
-  const sound = sounds.at(sounds.number(time)), way = atan2(sound.x - x, sound.z - z) - heading - yaw, since = time - sound.at - .12
-  const hears = live * flung(since, .16) * (1 - eased(since - 2.2, .6)), rest = live * (1 - .85 * alert) * (1 - .6 * hears)
+  const n = sounds.number(time), sound = sounds.at(n), way = atan2(sound.x - x, sound.z - z) - heading - yaw
+  const delay = .07 + .22 * mind.hears(n).late
   const ear = (i: 0 | 1) => {
     const [turn, laid] = mind.ears[i].at(time) as [number, number], front = cos(way), side = i ? -sin(way) : sin(way)
+    // The nearer ear picks up a sound first. The far one can keep scanning.
+    const since = time - sound.at - delay - .055 * (1 - side)
+    const hears = live * flung(since, .15 * mind.haste) * (1 - eased(since - 1.8 - .4 * side, .6))
+    const rest = live * (1 - .85 * alert) * (1 - .6 * hears)
     const flick = during(mind.flicks[i], time, (act, since) => { const lasts = act.to - act.from; return since > lasts ? 0 : does(act.need) * sin(PI * since / lasts) * (.5 - .5 * cos(2 * PI * since / .155)) })
     const back = (.16 + .2 * (1 - clamp(lift))) * (1 - alert) + .7 * rest * laid + hears * .3 * max(0, -front) + .45 * flick + .35 * abs(shakes)
     // Antlers stand right behind a male's ears and leave them little room.

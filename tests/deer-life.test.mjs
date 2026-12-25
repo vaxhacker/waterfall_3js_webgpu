@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       export { deerRoles, deerStances } from './src/sim/placed-deer'
       export { deerMotion } from './src/gpu/deer-motion'
       export { sounds } from './src/gpu/deer-mind'
-      export { strideOf, walk } from './src/gpu/deer-gait'
+      export { strideOf, walk, swinging } from './src/gpu/deer-gait'
       export { poseFloats, solvePose } from './src/gpu/deer-pose'
       export { rigOf } from './src/gpu/deer-rig'
     `,
@@ -35,6 +35,78 @@ function* film(deer, s, from, to, fps = 60, herd = [deer]) {
   for (let i = Math.round(from * fps); i <= to * fps; i++) yield { t: i / fps, ...r.deerMotion(deer, s, i / fps, herd) }
 }
 const down = ({ y, fold }) => y < 1e-9 && !fold
+
+test('the foreleg folds behind the shoulder and reaches low before it takes weight', () => {
+  const start = { x: 0, y: 0, z: 0 }, end = { ...start, z: 1 }
+  const at = t => r.swinging(start, end, t, false, 1, .1, () => 0, .32, .15)
+  const folded = at(.38), reaching = at(.82)
+  assert.ok(folded.y > .09 && folded.fold > .9 && folded.z < .32)
+  assert.ok(reaching.y < .025 && reaching.z > .94 && reaching.tip < 0)
+  assert.ok(reaching.fold > 0 && reaching.fold < .1)
+  assert.equal(at(1).tip, 0)
+  assert.equal(at(1).fold, 0)
+})
+
+test('a walk releases and catches the load smoothly, including the very first and last steps', () => {
+  const deer = flat('Walking'), stride = r.strideOf(deer)
+  for (const length of [.55 * stride, 4.2 * stride, 12 * stride]) {
+    const path = { length, at: z => ({ x: 0, z, heading: 0 }) }
+    const n = Math.ceil(600 * length / stride)
+    let before = r.walk(deer, path, 0).feet
+    for (let i = 1; i <= n; i++) {
+      const { feet } = r.walk(deer, path, i / n * length)
+      for (const [k, foot] of feet.entries()) {
+        assert.ok(abs(foot.load - before[k].load) < .05, `hoof ${k} at ${i}/${n} takes weight abruptly`)
+        assert.ok(abs(foot.tip - before[k].tip) < .065, `hoof ${k} at ${i}/${n} snaps upright`)
+      }
+      before = feet
+    }
+    // The inverse distance search can round the very last sample up to the end.
+    assert.ok(r.walk(deer, path, length * (1 - 1e-12)).feet.every(foot => Number.isFinite(foot.load)))
+  }
+})
+
+test('the weight crosses between the supporting legs while the head stays steadier than a full neck nod', () => {
+  const deer = flat('Walking'), stride = r.strideOf(deer), out = new Float32Array(r.poseFloats)
+  const path = { length: 9 * stride, at: z => ({ x: 0, z, heading: 0 }) }
+  const stand = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0)
+  const heights = [], shifts = []
+  for (let i = 0; i <= 240; i++) {
+    const step = r.walk(deer, path, (3 + i / 120) * stride)
+    const pose = { ...stand, ...step, neck: [stand.neck[0] + step.nod, 0], head: [stand.head[0] - .35 * step.nod, 0, 0] }
+    heights.push(r.solvePose(rig, pose, out).spot.head.y)
+    shifts.push(pose.sway[0])
+  }
+  const bounce = (max(...heights) - min(...heights)) / tall
+  assert.ok(bounce > .006 && bounce < .035, `head travels ${bounce} shoulder heights`)
+  assert.ok(min(...shifts) < -.008 && max(...shifts) > .008)
+})
+
+test('the lower jaw stays below the upper jaw, works to both sides and rests when drinking', () => {
+  const sides = new Set()
+  for (const stance of ['Standing', 'Grazing', 'Drinking']) {
+    for (const pose of film(flat(stance, .31), easy, 0, 96, 20)) {
+      assert.ok(pose.jaw >= 0 && pose.jaw < .21, `${stance} at ${pose.t} opens ${pose.jaw} radians`)
+      assert.ok(abs(pose.grind) < .023)
+      if (stance === 'Drinking') assert.equal(pose.grind, 0)
+      else if (abs(pose.grind) > .007) sides.add(Math.sign(pose.grind))
+    }
+  }
+  assert.equal(sides.size, 2)
+})
+
+test('a blink closes quickly, meets and opens more slowly while the eyes anticipate a lift', () => {
+  const frames = [...film(flat('Grazing', .31), most, 0, 16, 240)]
+  let first, shut, open, end
+  for (const { t, blink } of frames) {
+    if (blink > .01) first ??= t
+    if (blink > .99) { shut ??= t; open = t }
+    if (shut && blink < .01) { end = t; break }
+  }
+  assert.ok(open > shut && end - open > shut - first)
+  assert.ok(frames.some(({ gaze }) => abs(gaze[0]) > .02))
+  assert.ok(frames.every(({ gaze }) => abs(gaze[0]) <= .15 && abs(gaze[1]) <= .35))
+})
 
 test('a walk has four beats: left hind, left fore, right hind, right fore', () => {
   const deer = flat('Walking'), stride = r.strideOf(deer), path = { length: 12 * stride, at: (d) => ({ x: 0, z: d, heading: 0 }) }, landings = [], held = [0, 0, 0, 0], step = .005

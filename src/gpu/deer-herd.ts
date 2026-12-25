@@ -136,7 +136,7 @@ export class DeerHerd {
         .multiply(new Matrix4().makeTranslation(...atlas))
       const [up, left] = pose.gaze, [l, r] = pose.ears
       this.data.set(headUniforms(headForm(animal), frame.elements, {
-        gaze: [-left, up, left, up], ears: [...l, ...r], lids: [pose.blink, pose.blink], jaw: pose.jaw, breath: pose.breath,
+        gaze: [-left, up, left, up], ears: [...l, ...r], lids: [pose.blink, pose.blink], jaw: pose.jaw, grind: pose.grind ?? 0, breath: pose.breath,
         winter: s.deerWinter, chance: seed, pupils: pose.head[0], shine: 0,
       }), headsAt + headFloats * i)
       this.data.set(shadeUnder(deer, pose), groundsAt + groundFloats * i)
