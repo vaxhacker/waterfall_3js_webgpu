@@ -12,8 +12,14 @@ export interface DeerPose {
   x: number; y: number; z: number; heading: number
   /** The trunk: above its natural height, chest up, leaning to the left, bent to the left. */
   rise: number; pitch: number; roll: number; bend: number
+  /** The trunk over its hooves: to the left and ahead, in metres. */
+  sway?: readonly [left: number, ahead: number]
+  /** Hips and shoulders against the trunk between them, leaning to the left. */
+  hips?: number; shoulders?: number
   /** Neck up and to the left, from where it was modelled, and how much longer it reaches. */
   neck: readonly [up: number, left: number, stretch?: number]
+  /** How much farther up its upper half points, while it is still on its way. */
+  crook?: number
   /** The skull against the horizon: nose up, turned to the left of the body, tilted. */
   head: readonly [up: number, left: number, tilt: number]
   jaw: number
@@ -31,14 +37,27 @@ export interface DeerPose {
   folded?: boolean
 }
 
-export const feetOf = ({ at }: Rig) => (['hoofL', 'hoofR', 'clawL', 'clawR'] as const).map((name): Point3 => {
+/** What follows from a rig alone, worked out once. */
+const once = <T>(work: (rig: Rig) => T) => {
+  const known = new WeakMap<Rig, T>()
+  return (rig: Rig) => {
+    let own = known.get(rig)
+    if (own === undefined) {
+      own = work(rig)
+      known.set(rig, own)
+    }
+    return own
+  }
+}
+export const feetOf = once(({ at }) => (['hoofL', 'hoofR', 'clawL', 'clawR'] as const).map((name): Point3 => {
   const [x, , z] = at[name]
   return [x, 0, z + .4 * at[name][1]]
-})
+}))
 
 /** How much of the neck's bend each of its joints has taken. Raised, it bends
  * most in the middle; lowered, at the withers. */
-const bends = (up: number) => up > 0 ? [.4, .8, 1] as const : [.66, .92, 1] as const
+const raised = [.4, .8, 1] as const, lowered = [.66, .92, 1] as const
+const bends = (up: number) => up > 0 ? raised : lowered
 
 /** How far to lower the neck so that the mouth comes to a height, for a chest
  * that sank and tipped and a nose held at an angle. */
@@ -46,10 +65,14 @@ export function neckTo({ at, skull }: Rig, mouth: number, { rise, pitch, nose, s
   const chain = (['neck1', 'neck2', 'neck3', 'head'] as const).map((name) => at[name]), [, y, z] = chain[0]!, middle = at.loin[1]
   // Up is a turn from +Z to +Y, as for the pose.
   const lift = (dy: number, dz: number, up: number) => dy * Math.cos(up) + dz * Math.sin(up)
-  const base = middle + rise + lift(y - middle, z, pitch), chin = skull * lift(-.16, .86, nose)
+  const base = middle + rise + lift(y - middle, z, pitch) + skull * lift(-.16, .86, nose)
   // The last joint turns part of the way with the skull, as in solvePose.
   const turned = (up: number, i: number) => i < 2 ? pitch + up * bends(up)[i]! : .7 * (pitch + up) + .3 * nose
-  const height = (up: number) => chain.slice(1).reduce((sum, [, b, c], i) => sum + stretch * lift(b - chain[i]![1], c - chain[i]![2], turned(up, i)), base) + chin
+  const height = (up: number) => {
+    let sum = base
+    for (let i = 0; i < 3; i++) sum += stretch * lift(chain[i + 1]![1] - chain[i]![1], chain[i + 1]![2] - chain[i]![2], turned(up, i))
+    return sum
+  }
   let low = -2.7, high = 0
   for (let i = 0; i < 18; i++) {
     const half = (low + high) / 2
@@ -74,12 +97,17 @@ const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** The angle beside `b` in a triangle whose far side is `c`. */
 const corner = (a: number, b: number, c: number) => Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - c * c) / (2 * a * b))))
 
-/** How long a leg is when it is quite straight, down to the joint above its hoof. */
-const straight = ({ at }: Rig, fore: boolean) => {
+/** How long a foreleg and a hind leg are when they are quite straight, down to the joint above the hoof. */
+const straight = once(({ at }) => [true, false].map((fore) => {
   const [a, b, c, d] = (fore ? ['armL', 'forearmL', 'forearmL', 'pasternL'] as const : ['thighL', 'gaskinL', 'shankL', 'fetlockL'] as const).map((name) => at[name]) as [Point3, Point3, Point3, Point3]
   const long = ([, y, z]: Point3, [, v, w]: Point3) => Math.hypot(v - y, w - z)
   return fore ? long(a, b) + long(c, d) : Math.hypot(b[1] - a[1] + d[1] - c[1], b[2] - a[2] + d[2] - c[2]) + long(b, c)
-}
+}))
+
+/** Each joint where it was modelled, to calculate with and never to change. */
+const modelled = once(({ at }) => Object.fromEntries(joints.map((name) => [name, v(at[name])])) as Record<Joint, Vector3>)
+const solesOf = once((rig) => feetOf(rig).map(v))
+const scratch = new Vector3(), matrix = new Matrix4()
 
 /** Numbers for one animal in the shader: a 3 by 4 matrix for each joint. */
 export const poseFloats = joints.length * 12
@@ -88,61 +116,64 @@ export const poseFloats = joints.length * 12
  * far as the legs reach. Until its last step it works around the middle of
  * the body, at the size the animal was modelled. */
 export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0, size = 1) {
-  const { at } = rig, root = new Vector3(pose.x, pose.y, pose.z), spot = {} as Record<Joint, Vector3>, spin = {} as Record<Joint, Quaternion>
-  const set = (name: Joint, parent: Joint, q: Quaternion, hinge: Vector3 = v(at[name])) => {
+  const { at } = rig, rest = modelled(rig), root = new Vector3(pose.x, pose.y, pose.z), spot = {} as Record<Joint, Vector3>, spin = {} as Record<Joint, Quaternion>
+  const set = (name: Joint, parent: Joint, q: Quaternion, hinge?: Vector3) => {
     // `hinge` is the point of the parent that the joint swings about.
-    const p = hinge.clone().sub(v(at[parent])).applyQuaternion(spin[parent]).add(spot[parent])
-    spot[name] = p.add(v(at[name]).sub(hinge).applyQuaternion(q))
+    const p = (hinge ?? rest[name]).clone().sub(rest[parent]).applyQuaternion(spin[parent]).add(spot[parent])
+    spot[name] = hinge ? p.add(scratch.copy(rest[name]).sub(hinge).applyQuaternion(q)) : p
     spin[name] = q
   }
   const facing = turn(Y, pose.heading)
   const body = facing.clone().multiply(turn(X, -pose.pitch)).multiply(turn(Z, pose.roll))
   spin.loin = body
   const middle = new Vector3(0, at.loin[1], 0)
-  spot.loin = v(at.loin).sub(middle).applyQuaternion(body).add(middle)
+  spot.loin = rest.loin.clone().sub(middle).applyQuaternion(body).add(middle)
   spot.loin.y += pose.rise
-  const half = pose.bend / 2
-  set('pelvis', 'loin', body.clone().multiply(turn(Y, -half)), v(at.loin))
-  set('chest', 'loin', body.clone().multiply(turn(Y, half)), v(at.loin))
+  const half = pose.bend / 2, { sway: [aside, ahead] = [0, 0], hips = 0, shoulders = 0, crook = 0 } = pose
+  spot.loin.add(new Vector3(aside, 0, ahead).applyQuaternion(facing))
+  set('pelvis', 'loin', body.clone().multiply(turn(Y, -half)).multiply(turn(Z, hips)), rest.loin)
+  set('chest', 'loin', body.clone().multiply(turn(Y, half)).multiply(turn(Z, shoulders)), rest.loin)
   /** One leg down to the joint above its hoof: from where it hangs, and how far. */
   const leg = (foot: Foot, i: number, more = 0) => {
     const side = i % 2 ? 'R' as const : 'L' as const, fore = i < 2, parent = fore ? 'chest' as const : 'pelvis' as const
     const hoof = fore ? `hoof${side}` as const : `claw${side}` as const, joint = fore ? `pastern${side}` as const : `fetlock${side}` as const
-    const sole = v(feetOf(rig)[i]!), flat = facing.clone().multiply(turn(X, foot.tip))
+    const sole = solesOf(rig)[i]!, flat = facing.clone().multiply(turn(X, foot.tip))
     // It rolls over its toe, which keeps its place on the ground.
     const toe = new Vector3(0, 0, .77 * at[hoof][1]), h = new Vector3(foot.x, foot.y, foot.z).sub(root).divideScalar(size).add(toe.clone().applyQuaternion(flat))
     flat.multiply(turn(X, more))
-    h.add(v(at[hoof]).sub(sole).sub(toe).applyQuaternion(flat))
+    h.add(rest[hoof].clone().sub(sole).sub(toe).applyQuaternion(flat))
     // The fetlock sinks under weight and folds back behind a lifted hoof.
     const slack = facing.clone().multiply(turn(X, .55 * (foot.tip + more) - .22 * (foot.load - .5)))
-    const f = v(at[joint]).sub(v(at[hoof])).applyQuaternion(slack).add(h)
-    const goal = f.sub(spot[parent]).applyQuaternion(spin[parent].clone().invert()).add(v(at[parent]))
-    let slide = 0, from = v(at[`thigh${side}`])
+    const f = rest[joint].clone().sub(rest[hoof]).applyQuaternion(slack).add(h)
+    const goal = f.sub(spot[parent]).applyQuaternion(spin[parent].clone().invert()).add(rest[parent])
+    let slide = 0, from = rest[`thigh${side}`]
     if (fore) {
-      const top = v(at[`blade${side}`]), rest = v(at[joint]).sub(top), reach = goal.clone().sub(top)
-      slide = .3 * near(angle(reach.y, reach.z) - angle(rest.y, rest.z))
-      from = v(at[`arm${side}`]).sub(top).applyQuaternion(turn(X, slide)).add(top)
+      const top = rest[`blade${side}`], hangs = rest[joint].clone().sub(top), reach = goal.clone().sub(top)
+      slide = .3 * near(angle(reach.y, reach.z) - angle(hangs.y, hangs.z))
+      from = rest[`arm${side}`].clone().sub(top).applyQuaternion(turn(X, slide)).add(top)
     }
     const d = goal.sub(from), [lean, y] = lateral(d, at[joint][0] - at[fore ? `arm${side}` as const : `thigh${side}` as const][0])
-    return { side, fore, hoof, joint, flat, slack, slide, lean, y, z: d.z, short: Math.hypot(y, d.z) - .9995 * straight(rig, fore) }
+    return { side, fore, hoof, joint, flat, slack, slide, lean, y, z: d.z, short: Math.hypot(y, d.z) - .9995 * straight(rig)[fore ? 0 : 1]! }
   }
   /** The same leg. A hoof behind the body that it would lift off the ground too early rolls on over its toe instead, as far as it has to and no farther than a hoof does. */
   const roll = (foot: Foot, i: number) => {
-    let now = leg(foot, i)
-    if (now.short <= 0 || now.z > 0) return now
+    const flat = leg(foot, i)
+    if (flat.short <= 0 || flat.z > 0) return flat
     // In the air it lets go of that again as the knee folds.
-    let low = 0, high = .6 * Math.max(0, 1 - 1.5 * foot.fold)
-    for (let n = 0; n < 9; n++) {
-      const half = (low + high) / 2
-      now = leg(foot, i, half)
-      if (now.short > 0) low = half
-      else high = half
+    let low = 0, high = .6 * Math.max(0, 1 - 1.5 * foot.fold), under = flat.short, now = leg(foot, i, high), over = now.short
+    if (over >= 0) return now
+    for (let n = 0; n < 6 && Math.abs(now.short) > 1e-4; n++) {
+      const more = low + (high - low) * under / (under - over)
+      now = leg(foot, i, more)
+      // The end that stays counts half, so that both close in.
+      if (now.short > 0) { low = more; under = now.short; over /= 2 }
+      else { high = more; over = now.short; under /= 2 }
     }
     return now
   }
   // The neck shares its turn between three joints, most of it low down.
   const [up, left, stretch = 1] = pose.neck, [low, middling, top] = bends(up)
-  const lift = (share: number, turned: number) => spin.chest.clone().multiply(turn(Y, left * turned)).multiply(turn(X, -up * share))
+  const lift = (share: number, turned: number) => spin.chest.clone().multiply(turn(Y, left * turned)).multiply(turn(X, -up * share - crook * turned * turned))
   const longer = (name: Joint, from: Joint) => {
     const p = spot[name], q = spot[from]
     p.sub(q).multiplyScalar(stretch).add(q)
@@ -165,18 +196,18 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
       : [`thigh${side}`, `gaskin${side}`, `shank${side}`, `fetlock${side}`, `claw${side}`] as const
     if (part === 'fore') set(`blade${side}`, 'chest', spin.chest.clone())
     chain.forEach((name, k) => {
-      const next = chain[k + 1], rest = next ? v(at[next]).sub(v(at[name])) : new Vector3(0, -1, .3), [y, z] = folds[part][k]!
+      const next = chain[k + 1], hangs = next ? rest[next].clone().sub(rest[name]) : new Vector3(0, -1, .3), [y, z] = folds[part][k]!
       const out = part === 'fore' ? sign * [.1, .06, -.10, -.1, -.1][k]! : [.5, .42, .30, .3, .3][k]! * (side === 'L' ? 1 : .15)
       // The hips roll toward the left, so both hind legs come out on that side.
       set(name, k ? chain[k - 1]! : part === 'fore' ? `blade${side}` as const : parent,
-        spin[parent].clone().multiply(turn(Z, out)).multiply(turn(X, near(angle(y, z) - angle(rest.y, rest.z)))))
+        spin[parent].clone().multiply(turn(Z, out)).multiply(turn(X, near(angle(y, z) - angle(hangs.y, hangs.z)))))
     })
   } else for (const [i, foot] of pose.feet.entries()) {
     const { side, fore, hoof, joint, flat, slack, slide, lean, y, z } = roll(foot, i)
     if (fore) {
       const blade = `blade${side}` as const, arm = `arm${side}` as const, forearm = `forearm${side}` as const, cannon = `cannon${side}` as const
-      const a = v(at[forearm]).sub(v(at[arm])), c = v(at[cannon]).sub(v(at[forearm]))
-        .add(v(at[joint]).sub(v(at[cannon])).applyQuaternion(turn(X, foot.fold)))
+      const a = rest[forearm].clone().sub(rest[arm]), c = rest[cannon].clone().sub(rest[forearm])
+        .add(rest[joint].clone().sub(rest[cannon]).applyQuaternion(turn(X, foot.fold)))
       const la = Math.hypot(a.y, a.z), lc = Math.hypot(c.y, c.z), far = Math.min(Math.hypot(y, z), .9995 * (la + lc))
       const to = angle(y, z) + corner(la, far, lc), first = near(to - angle(a.y, a.z))
       const end = angle(y, z), ey = far * Math.cos(end) - la * Math.cos(to), ez = far * Math.sin(end) - la * Math.sin(to)
@@ -190,8 +221,8 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
       const thigh = `thigh${side}` as const, gaskin = `gaskin${side}` as const, shank = `shank${side}` as const
       // Tendons tie the hock to the stifle: thigh and shank swing as one, and
       // the gaskin between them closes the triangle.
-      const c = v(at[joint]).sub(v(at[shank])).applyQuaternion(turn(X, -foot.fold))
-      const m = v(at[gaskin]).sub(v(at[thigh])).add(c), b = v(at[shank]).sub(v(at[gaskin]))
+      const c = rest[joint].clone().sub(rest[shank]).applyQuaternion(turn(X, -foot.fold))
+      const m = rest[gaskin].clone().sub(rest[thigh]).add(c), b = rest[shank].clone().sub(rest[gaskin])
       const lm = Math.hypot(m.y, m.z), lb = Math.hypot(b.y, b.z), far = Math.min(Math.hypot(y, z), .9995 * (lm + lb))
       const end = angle(y, z), to = end - corner(lm, far, lb), first = near(to - angle(m.y, m.z))
       const ey = far * Math.cos(end) - lm * Math.cos(to), ez = far * Math.sin(end) - lm * Math.sin(to)
@@ -203,13 +234,13 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
     }
     set(hoof, joint, flat)
   }
-  const m = new Matrix4()
+  // From the modelled place of a point to the world.
   for (const name of joints) {
-    // From the modelled place of a point to the world.
-    m.makeRotationFromQuaternion(spin[name]).scale(new Vector3(size, size, size))
-    const p = spot[name].clone().sub(v(at[name]).applyQuaternion(spin[name])).multiplyScalar(size).add(root)
-    const e = m.elements, o = start + 12 * jointIndex[name]
-    out.set([e[0]!, e[4]!, e[8]!, p.x, e[1]!, e[5]!, e[9]!, p.y, e[2]!, e[6]!, e[10]!, p.z], o)
+    const e = matrix.makeRotationFromQuaternion(spin[name]).elements, { x, y, z } = scratch.copy(rest[name]).applyQuaternion(spin[name]).sub(spot[name]).multiplyScalar(-size).add(root), o = start + 12 * jointIndex[name]
+    for (let row = 0; row < 3; row++) for (let column = 0; column < 3; column++) out[o + 4 * row + column] = size * e[4 * column + row]!
+    out[o + 3] = x
+    out[o + 7] = y
+    out[o + 11] = z
   }
   return { spot, spin }
 }

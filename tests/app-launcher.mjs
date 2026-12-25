@@ -136,6 +136,7 @@ export async function checkLauncher(root, page, apps) {
   await checkAppFavorites(root, page)
   await checkAppList(root, page)
   await checkAppOrders(root, page)
+  await (await import('./app-ratings-device.mjs')).checkAppRatings(launcher(root), page)
   await search.fill('antikythera')
   await search.fill('eclipse')
   await search.fill('')
@@ -154,6 +155,7 @@ export async function checkLauncher(root, page, apps) {
     ['vegetation', 'growroom'],
     ['poppies', 'opium'],
     ['coconut', 'frondz'],
+    ['toadstool', 'shroomz'],
     ['lichen', 'pelt'],
     ['antlers', 'hush'],
     ['giant redwood', 'oldgrowth'],
@@ -324,6 +326,8 @@ async function checkPreviewPane(root, page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  const [picture, stars] = [await box(preview.locator('.hit')), await box(dialog.locator('rating-rows'))]
+  assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.
   const active = () => search.getAttribute('aria-activedescendant')
   const at = async () => box(dialog.locator('#' + await active()))
@@ -585,6 +589,14 @@ async function checkAppOrders(root, page) {
   await dialog.waitFor({ state: 'hidden' })
   assert.deepEqual(await root.evaluate((el) => el.openedFromShortcut), ['agate'])
   await trigger.click()
+  // A mouse has no way to swipe, so nothing hides beside a narrow menu.
+  for (const width of [680, 600, 500]) {
+    await page.setViewportSize({ width, height: 810 })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const [box, last] = await Promise.all([dialog.boundingBox(), key('Recent first').boundingBox()])
+    assert.ok(last.x >= box.x && last.x + last.width <= box.x + box.width, JSON.stringify({ width, box, last }))
+  }
+  await page.setViewportSize({ width: 1420, height: 810 })
   await key('Recent first').click()
   assert.equal((await order())[0], 'agate', 'An app brought forward counts as recent')
   await key('Groups').click()
@@ -618,6 +630,12 @@ export async function checkTouchLauncher(browser, script) {
     await trigger.tap()
     await dialog.waitFor()
     await keyboardClosed()
+    const gaps = await dialog.locator('.directory h3').evaluateAll((els) => els.slice(1).map((el) => {
+      const rows = [...el.getRootNode().querySelectorAll('.entry')]
+      const above = rows.filter((row) => row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)
+      return Math.round(el.getBoundingClientRect().top - above.getBoundingClientRect().bottom)
+    }))
+    assert.deepEqual([...new Set(gaps)], [10], 'Every heading keeps the same gap')
     await favorite.tap()
     await keyboardClosed()
     assert.equal(await favorite.getAttribute('aria-pressed'), 'true')

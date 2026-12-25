@@ -83,7 +83,7 @@ export class MusicResponse extends SettingsPanel {
       ${selected ? this.plan(selected) : nothing}
       ${!this.sensor ? html`<section>
         <strong>Music tour</strong>
-        <small>Loads eight scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
+        <small>Loads seven scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
         <button @click=${() => emit(this, 'play-tour', musicTour)}>Play ${musicTour.name}</button>
       </section>` : nothing}`
   }
