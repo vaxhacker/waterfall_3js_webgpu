@@ -288,7 +288,8 @@ i {
            style(--desk-chrome: metro) or style(--desk-chrome: fluent) {
   .directory [role='option'][aria-selected='true'],
   .directory:not(:has([aria-selected='true'])) [role='option']:hover,
-  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek] {
+  /* The last part outweighs the pale ground such a row has in the other styles. */
+  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek]:not([aria-selected='true']) {
     --peak: currentColor;
     background: var(--desk-list);
     color: var(--desk-list-ink);
