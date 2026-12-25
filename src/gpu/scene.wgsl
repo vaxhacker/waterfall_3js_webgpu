@@ -530,7 +530,14 @@ fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  switch i32(g.scene.x) {
    case 6:{base=vec3f(.24,.335,.37)+mineral*(.39+.4*grain);polish=.15;}
    case 7:{base=mix(vec3f(.57,.181,.055),vec3f(.046,.242,.191),smoothstep(.42,.62,node+.12*grain));polish=.22;}
-   case 8:{base=mix(vec3f(.63,.616,.57),vec3f(.055,.083,.12),sat(vein+.27*node));polish=.26;}
+   case 8:{
+     // Bends finer than a hand cut a vein into black dots. Below a pixel it widens and pales.
+     let bend=.62*noise(uv*1.1)+.3*noise(uv*2.6)+.08*noise(uv*6.3);
+     let width=.07+.42*smoothstep(.3,.9,noise(uv*1.7+31.));
+     let soft=width+min(.6,9.*footprint*g.style.z);
+     let seam=(1.-smoothstep(0.,soft,abs(sin(uv.y*3.2+bend*11.))))*width/soft*(.55+.45*smoothstep(.2,.7,noise(uv*2.9+77.)));
+     base=mix(vec3f(.63,.616,.57),vec3f(.055,.083,.12),sat(seam+.27*node));polish=.26;
+   }
    case 9:{base=mix(vec3f(.007,.078,.034),vec3f(.1,.42,.29),node*.92)+.085*vein;polish=.19;}
    case 10:{base=mix(vec3f(.27,.038,.47),vec3f(.83,.31,.039),smoothstep(.42,.64,node))*(.58+.47*floor(stripe*3.)/2.);polish=.14;}
    case 11:{base=vec3f(.047,.039,.036)*(.46+node)+vec3f(.89,.091,.003)*vein*grain;polish=.76;}
@@ -1290,7 +1297,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(glacier){
     lit=iceLight(color*mix(1.,v.kind.y,.43),n,view,l,rough,max(wet,film),snow);
   }else{
-    let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
+    // Obsidian mirrors the sky, but the sun on it glints as on glass, not on metal.
+    let spec=ggx(n,view,rough,select(mix(0.04,0.66,metallic),.043,g.scene.x==3.&&kind==0));
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
       // On the courses of a pyramid the finish is a place, not a tint.
@@ -1638,6 +1646,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   let uv=p.xz+p.y*vec2f(.41,.77);
   var wet=gradeRain(p.y);
   var albedo=pow(tex.rgb,vec3f(2.2))*v.data.z;
+  var relief=1.;
   let fine=fbm(uv*13.);
   let broad=fbm(uv*1.7+vec2f(v.data.w));
   var rough=mix(.76,.23,wet);
@@ -1682,7 +1691,12 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     albedo=mix(albedo*vec3f(.61,.73,.78),moss,carpet*.84);
     n=normalize(n+(.25*carpet*(g.carpet.w-.65))*bump);
     if(g.style.w>=7.&&g.style.w<=9.){albedo=vec3f(dot(albedo,vec3f(.6,.7,.35))+.05);}
-    if(g.scene.x>0.){albedo=mix(albedo,bedColor(),.78);}
+    // Another bed colors the scan and keeps its cracks and pale faces.
+    if(g.scene.x>0.){
+      relief=clamp(1.1*pow(13.*dot(pow(tex.rgb,vec3f(2.2)),vec3f(.3,.59,.11)),.6),.4,1.7)*
+        max(.3,.94+1.1*(broad-.5)+.7*(fine-.5));
+      albedo=mix(albedo,bedColor()*relief,.78);
+    }
     if(g.scene.x==3.||g.scene.x==4.){rough=.145;}
     albedo*=1.-wet*.36;
     if(g.style.x==4.||g.style.x==FANTASY){
@@ -1732,9 +1746,9 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
   }else if(!plant&&g.scene.x>=6.){
     let finish=stoneFinish(p,albedo,view,n,footprint);
-    albedo=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
+    albedo=finish.rgb*relief;rough=clamp(finish.a+g.finish.w,.06,1.);
   }
-  if(!plant&&g.style.w==13.){albedo=canyonStrata(p,albedo);}
+  if(!plant&&g.style.w==13.){albedo=canyonStrata(p,albedo)*mix(1.,relief,.6);}
   var film=0.;
   var flooded=vec3f(0.);
   if(!plant){
