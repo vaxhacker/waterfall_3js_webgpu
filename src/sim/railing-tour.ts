@@ -20,7 +20,7 @@ const eye = (frameX: number, frameY: number, frameZ: number, frameRadius: number
   ({ frameX, frameY, frameZ, frameRadius, frameYaw, framePitch })
 /** Black rock with few glints, so that the water is what moves and shines. */
 const rock = { region: 'Basalt needles', bed: 'Obsidian', wetness: 22, glintFilter: 1 } satisfies Partial<Settings>
-/** Sixty metres of white water that comes down in separate surges. */
+/** Sixty meters of white water that comes down in separate surges. */
 const surges = {
   ...rock, realHeight: 60, realLight: 1, realSurges: 1, surgeSize: 1.6, realPace: 0.6, timeScale: 0.5, flow: 14,
 } satisfies Partial<Settings>
