@@ -24,6 +24,8 @@ Use **+** and **−** to zoom. Select the magnification between them to reset th
 3. Choose **Vary** to change just this page. Drag **Blend** to keep as much of the change as you like. **Swap** takes you back to the previous look.
 4. Choose **Save look**, give the mix a name and find it under **My looks** in this browser. A warning appears if the browser can keep it only until you close the window.
 
+Select a saved look and open the **Look menu** beside the picker to rename or remove it. You can restore the last one you removed from that menu while the window stays open. These actions leave the scene alone.
+
 ## Three things to try
 
 | Start with | Try this |

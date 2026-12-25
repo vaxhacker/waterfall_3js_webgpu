@@ -2,6 +2,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
+import type { Action } from './action-menu'
 import type { FaceChoice } from './face-picker'
 import type { Field } from './fields'
 import { icon } from './icons'
@@ -25,6 +26,7 @@ import styles from './styles/shroomz.css'
 
 const looks: readonly FaceChoice<string>[] = Object.keys(shroomLooks).map(id => ({ id, label: id }))
 const personal = (name: string) => `mine/${name}`
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -47,6 +49,7 @@ export class ShroomzStudio extends InstrumentPanel {
   declare private saved: SavedShrooms[]
   declare private temporary: boolean
   private readonly last = new LastLook()
+  private removed: SavedShrooms | undefined
 
   constructor() {
     super()
@@ -105,24 +108,67 @@ export class ShroomzStudio extends InstrumentPanel {
     }
   }
 
+  private recipe(id: string) {
+    return this.saved.find(row => personal(row.name) === id)?.look ?? shroomLooks[id]
+  }
+
   private apply(id: string) {
-    const look = this.saved.find(row => personal(row.name) === id)?.look ?? shroomLooks[id]
-    if (look) this.change(look, id)
+    const look = this.recipe(id)
+    if (!look) return
+    if (!matchesRecipe(this.settings, look)) return this.change(look, id)
+    // A named copy can equal a stock look. Change the picker without
+    // tuning the scene or replacing either end of Blend.
+    this.last.apply(id, look, this.settings, this.origin)
+    this.requestUpdate()
+  }
+
+  private remember(rows: SavedShrooms[]) {
+    this.saved = rows
+    this.temporary = !storeShrooms(rows)
+    const removed = this.removed
+    if (removed && rows.some(row => sameName(row.name, removed.name))) this.removed = undefined
   }
 
   private async save() {
     const bar = this.renderRoot.querySelector<ProgramBar>('program-bar')
     if (!bar) return
     const scene = this.scene, look = shroomSnapshot(this.settings)
-    const taken = (name: string) => this.saved.some(row => row.name.toLowerCase() === name.toLowerCase())
+    const taken = (name: string) => this.saved.some(row => sameName(row.name, name))
     const name = await bar.ask({
       label: 'Look name', placeholder: 'Name this look', limit: nameLimit,
       check: draft => ({ action: taken(draft) ? 'Replace' : 'Save' }),
     })
     if (!name || this.scene !== scene || !this.isConnected) return
-    this.saved = [{ name, look }, ...this.saved.filter(row => row.name.toLowerCase() !== name.toLowerCase())]
-    this.temporary = !storeShrooms(this.saved)
+    this.remember([{ name, look }, ...this.saved.filter(row => !sameName(row.name, name))])
     this.last.apply(personal(name), look, this.settings, this.origin)
+  }
+
+  /** Managing a saved look never writes to the live scene. */
+  private async manage(event: CustomEvent<string>, selected: SavedShrooms | undefined) {
+    event.stopPropagation()
+    if (event.detail === 'restore' && this.removed) {
+      this.remember([this.removed, ...this.saved])
+      return
+    }
+    if (!selected) return
+    if (event.detail === 'remove') {
+      if (this.last.name === personal(selected.name)) this.last.follow(this.settings, true)
+      this.removed = selected
+      this.remember(this.saved.filter(row => row !== selected))
+    } else if (event.detail === 'rename') {
+      const scene = this.scene
+      const name = await this.renderRoot.querySelector<ProgramBar>('program-bar')?.ask({
+        label: 'Look name', value: selected.name, placeholder: selected.name, limit: nameLimit,
+        check: draft => ({
+          action: 'Rename',
+          problem: this.saved.some(row => row !== selected && sameName(row.name, draft))
+            ? 'Another look has this name.' : undefined,
+        }),
+      })
+      if (!name || this.scene !== scene || !this.isConnected || !this.saved.includes(selected)) return
+      this.remember(this.saved.map(row => row === selected ? { name, look: row.look } : row))
+      this.last.apply(personal(name), selected.look, this.settings, this.origin)
+    }
   }
 
   openSetting(key: Field) {
@@ -155,19 +201,38 @@ export class ShroomzStudio extends InstrumentPanel {
     this.renderRoot.querySelector('.groups flow-slider')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
   }
 
+  private lookPicker() {
+    const s = this.settings
+    const last = this.last.name
+    const chosen = last && this.recipe(last)
+    let matching = chosen && matchesRecipe(s, chosen) ? last : undefined
+    if (!matching) {
+      const mine = this.saved.find(row => matchesRecipe(s, row.look))
+      matching = mine ? personal(mine.name) : looks.find(({ id }) => matchesRecipe(s, shroomLooks[id] ?? {}))?.id
+    }
+    const value = matching ?? last
+    const selected = this.saved.find(row => personal(row.name) === value)
+    const actions: Action[] = []
+    if (selected) actions.push(
+      { id: 'rename', label: `Rename “${selected.name}”…` },
+      { id: 'remove', label: `Remove “${selected.name}”`, hint: 'Keep the scene. Restore the last removed look from this menu.' },
+    )
+    if (this.removed) actions.push({ id: 'restore', label: `Restore “${this.removed.name}”` })
+    const options = this.saved.length ? [...looks, ...this.saved.map(({ name }) => ({ id: personal(name), label: name, group: 'My looks' }))] : looks
+    return html`<program-bar label="Look" placeholder="Choose a look" .options=${options} .value=${value}
+      .actions=${actions} @act=${(event: CustomEvent<string>) => this.manage(event, selected)}
+      .note=${matching || !last ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>`
+  }
+
   private preview() {
     const s = this.settings
     const hint = this.dark && !(this.live ?? s).bioGlow && shroomsPlanted(s) ? 'Raise Glow in Grove' : this.inspect ? 'Drag to rotate' : ''
-    const mine = this.saved.find(row => matchesRecipe(s, row.look))
-    const matching = mine ? personal(mine.name) : looks.find(({ id }) => matchesRecipe(s, shroomLooks[id] ?? {}))?.id
-    const options = this.saved.length ? [...looks, ...this.saved.map(({ name }) => ({ id: personal(name), label: name, group: 'My looks' }))] : looks
     return html`<div class="picture">
         <shroom-glass ?inspect=${this.inspect} ?dark=${this.dark} .watchVideo=${this.watchVideo}
           @keydown=${this.leaveInspect} label=${`Live model of ${this.specimen}`}></shroom-glass>
         <header>
           <h2 aria-label="SHROOMZ">${shroomzMark}</h2>
-          <program-bar label="Look" placeholder="Choose a look" .options=${options} .value=${matching ?? this.last.name}
-            .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
+          ${this.lookPicker()}
         </header>
         <div class="legend">
           <div class="caption">

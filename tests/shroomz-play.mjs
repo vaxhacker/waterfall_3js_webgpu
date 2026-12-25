@@ -72,21 +72,71 @@ export async function checkShroomPlay() {
     check(current() === edited, 'a pad edit changes the right endpoint')
     await mix(61)
     const look = current(), n = view.writes.length
+    const nameLook = async name => {
+      const input = bar().querySelector('input')
+      input.value = name
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await frame()
+      bar().querySelector('button[type=submit]').click()
+      await frame()
+    }
+    const choose = async name => {
+      list().querySelector('button').click()
+      await frame()
+      list().querySelector(`[role=option][aria-label="${name}"]`).click()
+      await frame()
+    }
     await click('Save look')
-    const input = bar().querySelector('input')
-    input.value = 'Forest lights'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    await frame()
-    bar().querySelector('button[type=submit]').click()
-    await frame()
+    await nameLook('Forest lights')
     check(view.writes.length === n && list().querySelector('button').textContent.includes('Forest lights'), 'save without tuning')
     check(localStorage.getItem(storage)?.includes('Forest lights'), 'stored in this browser')
     await click('Shuffle')
-    list().querySelector('button').click()
-    await frame()
-    list().querySelector('[role=option][aria-label="Forest lights"]').click()
-    await frame()
+    await choose('Forest lights')
     check(current() === look && Object.keys(last()).every(k => keys.includes(k)), 'recall exactly one look')
+    // A named copy can have the same values as a built-in look. Always
+    // honor the choice, or Previous / Next can loop back to the copy.
+    await choose('Honeycomb')
+    await click('Save look')
+    await nameLook('Wild honey')
+    const writes = view.writes.length
+    await choose('Honeycomb')
+    const selected = () => bar().querySelector('face-picker').value
+    check(selected() === 'Honeycomb' && view.writes.length === writes, 'choose the original without a scene edit')
+    bar().querySelector('[aria-label="Next look"]').click()
+    await frame()
+    check(selected() === 'Forager’s basket', 'step forward from the original')
+    bar().querySelector('[aria-label="Previous look"]').click()
+    await frame()
+    check(selected() === 'Honeycomb', 'step back to the original')
+    await choose('Wild honey')
+    check(list().querySelector('button').textContent.includes('Wild honey'), 'choose a personal copy')
+    const act = async verb => {
+      const menu = bar().querySelector('action-menu').shadowRoot
+      menu.querySelector('button.key').click()
+      await frame()
+      const action = [...menu.querySelectorAll('[role=menuitem]')].find(el => el.textContent.trim().startsWith(verb))
+      check(action, verb)
+      action.click()
+      await frame()
+    }
+    const count = view.writes.length, honey = current()
+    await act('Rename')
+    await nameLook('FOREST LIGHTS')
+    check(bar().querySelector('button[type=submit]')?.disabled, 'duplicate personal names are blocked')
+    await nameLook('Candlelight')
+    check(list().querySelector('button').textContent.includes('Candlelight'), 'a renamed copy stays selected')
+    const saved = name => JSON.parse(localStorage.getItem(storage)).some(row => row.name === name)
+    check(saved('Candlelight') && !saved('Wild honey'), 'rename persists')
+    await act('Remove')
+    check(selected() === 'Honeycomb' && !saved('Candlelight'), 'removing a copy uncovers the original')
+    await act('Restore')
+    check(saved('Candlelight') && list().querySelector('button').textContent.includes('Candlelight'), 'restore a removed look')
+    await act('Remove')
+    await click('Save look')
+    await nameLook('CANDLELIGHT')
+    const menu = bar().querySelector('action-menu')
+    check(!menu.actions.some(action => action.id === 'restore'), 'reusing a name retires its old restore action')
+    check(view.writes.length === count && current() === honey, 'manage saved looks without tuning the scene')
     view.owner = {}
     await frame()
     check(button('Swap').disabled && !track(), 'a new scene forgets the previous look')
