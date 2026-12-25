@@ -2378,8 +2378,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { sayno: 'balance', longsecond: 'surge', bow: 'bubbles', mist: 'hall' },
   ),
   'A Penny for the River': cast(
-    ['boulder', 'tarnish', 'slow', 'lowsun', 'mist', 'froth', 'grade', 'glow'],
-    'syncopation', { boulder: 'pans', slow: 'surge', mist: 'bubbles', tarnish: 'hall' },
+    ['boulder', 'bow', 'slow', 'lowsun', 'mist', 'froth', 'grade', 'glow'],
+    'syncopation', { boulder: 'pans', slow: 'surge', mist: 'bubbles', bow: 'hall' },
   ),
   'Still Polishing': cast(
     ['polish', 'boulder', 'slow', 'bow', 'mist', 'froth', 'sun', 'glow'],
