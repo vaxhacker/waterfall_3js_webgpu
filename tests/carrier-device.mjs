@@ -134,7 +134,7 @@ export async function checkCarrier(page) {
     assert.match(await status.innerText(), /level at zero/i)
     await preset.focus()
     await preset.press('Escape')
-    assert.equal(await preset.inputValue(), 'Pure carrier')
+    assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     assert.equal(await host.locator('.partials i').count(), 0)
     const unison = await host.locator('carrier-scope .flower').first().getAttribute('transform')
     assert.equal(await count(), 0)
@@ -159,7 +159,6 @@ export async function checkCarrier(page) {
     assert.equal(await read('audioCarrierBlend'),0)
     const names = (await preset.locator('option').allTextContents()).slice(1)
     assert.equal(names.length, 7)
-    // The default tone already matches Pure carrier at level zero.
     await dial('Spread').press('ArrowLeft')
     for (const name of names) {
       const before = await count()
@@ -168,10 +167,11 @@ export async function checkCarrier(page) {
       assert.equal(await preset.inputValue(), name)
       assert.equal(await apply.count(),0)
       const patch = await host.evaluate(el => el.writes.at(-1))
-      assert.deepEqual(Object.keys(patch).sort(), fields.slice(1).sort())
-      assert.equal(await read('audioCarrier'), 0)
+      assert.deepEqual(Object.keys(patch).sort(), [...fields].sort())
+      assert.ok(await read('audioCarrier') > 0, 'a chosen sound can be heard')
       patches[name] = patch
     }
+    await host.evaluate(el => { el.settings = { ...el.settings, audioCarrier: 0 } })
     assert.deepEqual(await host.evaluate(el => el.reads), [])
     assert.equal(await read('audioLevel'), 31)
     assert.equal(await read('audioChant'), 72)

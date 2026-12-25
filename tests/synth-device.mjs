@@ -160,6 +160,7 @@ export async function checkSynth(page) {
     await checkLamps()
     await panel.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /Raise Synth level/)
+    assert.equal(await panel.evaluate(el => el.reads), 0)
     assert.match(await panel.locator('.instruction').innerText(), /Choose an Acid pattern/)
     for (const name of ['Tape chords', 'Slate dub', 'Acid · Pepper pip', 'Acid · Jellyfish', 'Acid · Starfruit', 'Acid · Frog hop']) {
       const before = await panel.evaluate(el => el.writes.length)
@@ -167,11 +168,10 @@ export async function checkSynth(page) {
       await preset.selectOption(name)
       assert.equal(await preset.inputValue(), name)
       assert.equal(await panel.evaluate(el => el.writes.length), before + 1)
-      assert.equal(await read(''), 0)
-      assert.equal(await panel.evaluate(el => Object.hasOwn(el.writes.at(-1), 'audioSynth')), false)
+      assert.ok(await read('') > 0, 'a chosen sound can be heard')
       assert.ok((await pattern.locator('option:checked').innerText()).includes(name))
     }
-    assert.equal(await panel.evaluate(el => el.reads), 0)
+    await write({ audioSynth: 0 })
     const tone = await read('Tone')
     await pattern.selectOption({ index: 20 })
     assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioSynthPattern: 20 })

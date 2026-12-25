@@ -25,6 +25,7 @@ import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
 import type { MoteClocks } from '../sim/mote-clocks'
+import type { PatternClocks } from '../sim/pace-clocks'
 import type { EditHistory } from '../sim/edit-history'
 import type { Settings } from '../sim/settings'
 import type { DesignTransit } from '../sim/designer-flow'
@@ -153,6 +154,7 @@ export class InstrumentView extends AudioPanel {
     readSails: { attribute: false },
     readQuench: { attribute: false },
     readMotes: { attribute: false },
+    readPaces: { attribute: false },
     watchSky: { attribute: false },
     watchPool: { attribute: false },
     watchVideo: { attribute: false },
@@ -198,6 +200,7 @@ export class InstrumentView extends AudioPanel {
   declare readSails?: () => number | undefined
   declare readQuench?: () => Quench
   declare readMotes?: () => MoteClocks
+  declare readPaces?: () => PatternClocks
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
@@ -301,7 +304,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
       .readQuench=${this.readQuench} .readMotes=${this.readMotes} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
+      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readPaces=${this.readPaces}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start

@@ -27,6 +27,9 @@ const wornAt=16u;
 const treeAt=25u;
 const onRoot=1u<<31u;
 fn sliding(face:u32)->bool{return face<onRoot&&(face&onSlide)!=0u;}
+// A bank that the water of a slide may run over, more of it or less as the flow
+// moves. Roots are never one.
+const besideSlide=1u<<30u;
 struct Item {
   root:vec4f, // foot, length
   face:vec4f, // normal of the stone, seed
@@ -131,7 +134,7 @@ fn stonePiece(triangle:u32)->Piece{
   let start=hash(f32(triangle)*.731+dot(a,vec3f(7.1,3.3,5.7)));
   let odd=vec3f(hash(start*97.),hash(start*97.+13.),hash(start*97.+26.));
   let facing=select(vec4f(n,0.),vec4f(n.xz/dot(abs(n),vec3f(1.)),0.,0.),(what&(worn|onRoot))==worn);
-  let face=select(pack4x8snorm(facing)|what,onSlide|(first/8u),survey.sort==3u);
+  let face=select(pack4x8snorm(facing)|what|select(0u,besideSlide,survey.beside!=0u),onSlide|(first/8u),survey.sort==3u);
   return Piece(a,b,c,n,start,min(vec3u(8u),vec3u(wanted+odd)),face,loss);
 }
 // A place on it, and the loss there.
@@ -160,17 +163,14 @@ fn siteStand(site:Site)->Stand{
   }
   return Stand(warp(p),share);
 }
-fn placeOpen(p:vec3f,face:u32)->bool{
-  if(p.y<.02){return false;}
-  if(survey.beside==0u){return true;}
-  if((face&riverside)!=0u){return slideWets(riverBank(p))<=0.;}
-  return slideWets(p)<=0.;
+fn placeOpen(p:vec3f)->bool{
+  return p.y>=.02;
 }
 @compute @workgroup_size(64) fn mossMeasure(@builtin(global_invocation_id) id:vec3u){
   let piece=stonePiece(id.x);
   for(var what=0u;what<3u;what++){
     for(var i=0u;i<piece.count[what];i++){
-      if(placeOpen(piecePoint(piece,what,i).xyz,piece.face)){atomicAdd(&tally[4u+what],1u);}
+      if(placeOpen(piecePoint(piece,what,i).xyz)){atomicAdd(&tally[4u+what],1u);}
     }
   }
 }
@@ -181,7 +181,7 @@ fn placeOpen(p:vec3f,face:u32)->bool{
     for(var i=0u;i<piece.count[what];i++){
       let point=piecePoint(piece,what,i);
       let p=point.xyz;
-      if(!placeOpen(p,piece.face)||hash(placeSeed(p)*211.+3.)>share){continue;}
+      if(!placeOpen(p)||hash(placeSeed(p)*211.+3.)>share){continue;}
       let slot=atomicAdd(&tally[what],1u);
       if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,piece.face|(u32(255.*point.w+.5)<<wornAt));}
     }
@@ -204,7 +204,13 @@ fn siteSeat(site:Site,p:vec3f)->Seat{
   if(!sliding(site.face)){
     let packed=unpack4x8snorm(site.face).xyz;
     let n=select(normalize(packed),shootNormal(.5*packed.xy+.5).xzy,(site.face&(worn|onRoot))==worn);
-    return Seat(n,mossScour(p),1.,1.,1e3);
+    var bare=mossScour(p);
+    if((site.face&(besideSlide|onRoot))==besideSlide){
+      // Before the picture bends it, as the water of the slide is known.
+      let bank=select(site.at,riverBank(site.at),(site.face&riverside)!=0u);
+      if(slideWets(bank)>0.){bare=0.;}
+    }
+    return Seat(n,bare,1.,1.,1e3);
   }
   let at=(site.face-onSlide)*8u;
   let n=vec3f(slideStone[at+3u],slideStone[at+4u],slideStone[at+5u]);

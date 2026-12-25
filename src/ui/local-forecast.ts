@@ -2,6 +2,7 @@ import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { forecastDials, forecastPatterns } from '../sim/forecast-cycle'
 import { forecastKeys, regionalWeather } from '../sim/regional-weather'
+import type { PatternClocks } from '../sim/pace-clocks'
 import type { Settings } from '../sim/settings'
 import { SettingsPanel } from './fields'
 import { matchesRecipe } from './preset-picker'
@@ -22,20 +23,21 @@ export class LocalForecast extends SettingsPanel {
     live: { attribute: false, hasChanged: changed },
     running: { type: Boolean },
     sceneName: {},
-    readTime: { attribute: false },
+    readTime: { attribute: false }, readPaces: { attribute: false },
   }
   static override styles = [...super.styles, styles]
   declare live?: Settings
   declare running?: boolean
   declare sceneName?: string
   declare readTime?: () => number
+  declare readPaces?: () => PatternClocks
 
   protected override render() {
     const s = this.settings
     const station = regionalWeather.find(recipe => matchesRecipe(s, recipe.patch))
     return html`<div class="station">
       <forecast-screen .settings=${this.live ?? s} .station=${station?.name} .running=${this.running}
-        .readTime=${this.readTime} .sceneName=${this.sceneName}>
+        .readTime=${this.readTime} .readPaces=${this.readPaces} .sceneName=${this.sceneName}>
         <forecast-timeline .settings=${s} .live=${this.live ?? s} .running=${this.running}
           .readTime=${this.readTime} .pins=${this.pins}></forecast-timeline>
       </forecast-screen>

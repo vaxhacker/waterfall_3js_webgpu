@@ -56,6 +56,8 @@ import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
+import vineShader from './vines.wgsl'
+import { leeLayout, vineLayout } from './branch-draw'
 import bambooShader from './bamboo.wgsl'
 import bambooEdgesShader from './bamboo-edges.wgsl'
 import hempShader from './hemp.wgsl'
@@ -382,6 +384,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     grove ??= shader('Palm grove', airjetShader, scene, groveShader)
     return grove
   }
+  let vines: ShaderSource | undefined
+  function vineModule() {
+    vines ??= shader('Vines', ...landscape, vineShader)
+    return vines
+  }
   let frozen: ShaderSource | undefined
   function frozenModule() {
     frozen ??= shader('Ice column', snowLight, iceConeShader)
@@ -458,7 +465,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
-      vertices?: GPUVertexBufferLayout
+      vertices?: GPUVertexBufferLayout | GPUVertexBufferLayout[]
       strip?: boolean
       rows?: number
       depth?: 'write' | 'read'
@@ -477,7 +484,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.vertices ? [opts.vertices] : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices ? [opts.vertices].flat() : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -680,6 +687,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       label: 'Palm grove sun shadow',
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
+    }),
+    vines: () => descriptor(vineModule(), 'vineVS', 'vineFS', { vertices: vineLayout, depth: 'write', extra: poppyFrame }),
+    vineLee: () => descriptor(vineModule(), 'vineLeeVS', 'vineLeeFS', { vertices: leeLayout, depth: 'read', transparent: true, extra: poppyFrame }),
+    vineShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Vine sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: vineModule().module('vineSun'), entryPoint: 'vineSun', buffers: vineLayout },
     }),
     mossBank: () => mossCoat('moss', 'Bank'),
     mossScan: () => mossCoat('moss', 'Scan'),
@@ -965,6 +980,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get grove() {
       return effect('grove')
+    },
+    get vines() {
+      return effect('vines')
+    },
+    get vineLee() {
+      return effect('vineLee')
+    },
+    get vineShadow() {
+      return effect('vineShadow')
     },
     get groveShadow() {
       return effect('groveShadow')

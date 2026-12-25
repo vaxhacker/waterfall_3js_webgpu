@@ -25,7 +25,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 | Open an article or drag a diagram in Encascada | Edits stay inside the book. **Load scene** or a named scene under **See it on the set** replaces the current scene. |
 | Reset one item in Explorer | Restores that setting and keeps the other edits. A macro, theme, material or camera path also moves other settings, so those return with it. |
 | Open Apps, select a strip or unfold an editor | Changes the view. Audio stays as you left it. |
-| Turn Source on or off | Restores or silences the generator levels on that strip. On a new silent channel, the first level starts at 20%. |
+| Turn Source on or off | Restores or silences the generator levels on that strip. On a new silent channel, the first level starts at one that fits the mix. |
 | Mute | Silences that strip and its sends. The source keeps its levels. |
 | Solo | Listen to an already active source. A silent or muted source stays silent. |
 | Set a device preset | Immediately recalls one device. The named owner and power state show where the change landed. |

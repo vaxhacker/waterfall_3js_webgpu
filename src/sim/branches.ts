@@ -28,8 +28,6 @@ export interface BranchSite {
   depth: number
   /** Mesh depth and water demand, then the number of joints in this fork. */
   forks: Uint16Array
-  /** Vertex offset from the start of the branch batch, after this site. */
-  end: number
 }
 
 export function hasBranches(s: Settings) {
@@ -177,8 +175,8 @@ export function branchMist(s: Settings) {
   return clamp((riverFlow(s) * s.spray) / 820) * (1 - s.freeze / 100) * landedShare(s)
 }
 
-export function branchDrying(s: Settings, time: number) {
-  return 0.09 * clamp(Math.abs(s.wind * gustAtOrigin(s, time)) / 4) + 0.07 * clamp(s.airTemp / 35)
+export function branchDrying(s: Settings, time: number, gusts?: number) {
+  return 0.09 * clamp(Math.abs(s.wind * gustAtOrigin(s, time, gusts)) / 4) + 0.07 * clamp(s.airTemp / 35)
 }
 
 // A saved wake is a finite pulse, with a short wetting front and a slower
@@ -200,7 +198,7 @@ function soak(site: BranchSite, s: Settings, time: number, rings: Float32Array) 
   return wet
 }
 
-type Clock = Pick<Simulation, 'time' | 'rings' | 'terrain'>
+type Clock = Pick<Simulation, 'time' | 'rings' | 'terrain'> & Partial<Pick<Simulation, 'paces'>>
 
 /** The sensor and all three rendering passes read the same two limits.
  * Joint j grows over [j, j+1]. A lateral must also clear its water demand.
@@ -217,7 +215,7 @@ export function branchFrame(s: Settings, sim: Clock, frame: Float32Array) {
   const sx = Math.sin(s.sun * degree) * Math.cos(el)
   const sy = Math.sin(el)
   const sz = -Math.cos(s.sun * degree) * Math.cos(el)
-  const dry = branchDrying(s, sim.time)
+  const dry = branchDrying(s, sim.time, sim.paces?.apart(s, sim.time).gusts)
   const mist = branchMist(s)
   const rain = rainSoak(s)
   const retained = forecastSample(s)?.moisture ?? 0
