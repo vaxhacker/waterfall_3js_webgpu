@@ -34,7 +34,7 @@ The three input lanes share the detector controls. Each keeps its own level, noi
 
 The looks use ordinary picture controls. Choosing a different look replaces the audition. **Undo** restores the previous detector and routes. A manually edited picture dial keeps its change. Editing a connection starts a new routing state. Shortcuts leave existing sidechain connections in place. Check those first if one of the suggested destinations is already busy.
 
-**Play Music in Three Colours** loads eight editable cues from the existing gallery. The tour keeps the listener’s volume and current input. Each cue has its own **Music intensity** on Macro 1. Zero stops the music response, and 100 gives the full range. Set individual cue intensities in the tour editor to keep them across loops. A saved tour contains the settings and connections. The listener chooses the music locally.
+**Play Music in Three Colours** loads seven editable cues from the existing gallery. The tour keeps the listener’s volume and current input. Each cue has its own **Music intensity** on Macro 1. Zero stops the music response, and 100 gives the full range. Set individual cue intensities in the tour editor to keep them across loops. A saved tour contains the settings and connections. The listener chooses the music locally.
 
 ## Scene levels and triggers
 

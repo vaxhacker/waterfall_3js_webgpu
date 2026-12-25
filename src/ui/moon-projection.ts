@@ -3,8 +3,9 @@ import type { MoonfallLight } from '../gpu/moonfall-monitor'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { moonBlocked, warmMoon, type MoonState } from '../sim/moonlight'
 import type { Settings } from '../sim/settings'
+import { Brushwork } from './brushwork'
 import { emit } from './events'
-import { discSurveyed, paintDisc, surveyDisc } from './lunar-disc'
+import { paintDisc } from './lunar-disc'
 import { exampleCrop, glassPlan, lookFor, paintOptics, paintSky, type GlassPlan, type Look } from './moon-optics'
 import './moonfall-glass'
 import styles from './styles/moon-projection.css'
@@ -14,7 +15,7 @@ import styles from './styles/moon-projection.css'
  * they light the scene. Without a moon in the sky the disc is gray and the
  * falls lie in the dark. It only shows.
  *
- * @fires printable once the falls are there for the prints */
+ * @fires printable once the falls are there for the prints, and once the moon is */
 export class MoonProjection extends LitElement {
   static override styles = styles
   static override properties = {
@@ -33,6 +34,9 @@ export class MoonProjection extends LitElement {
   private takenIn = ''
   private pending = 0
   private painted = -Infinity
+  /** What the moon on its way will show. */
+  private asked = ''
+  private readonly brush = new Brushwork(() => this.shine(), () => !this.drawn.moon, 11)
   private lit: { key: string, light: MoonfallLight } = { key: '', light: { color: [0, 0, 0], mist: 0, bow: 0, glint: 0 } }
 
   constructor() {
@@ -109,29 +113,47 @@ export class MoonProjection extends LitElement {
     })
     this.disc()
   }
-  /** The disc is the one costly drawing. It waits for the window to open the
-   * first time, and follows a fast Orrery clock at most twice a second. */
+  /** The disc is the one costly drawing. It is spread over several frames,
+   * and follows a fast Orrery clock at most twice a second. */
   private disc() {
-    const wait = discSurveyed() ? this.painted + 500 - performance.now() : 60, { settings: s, state } = this
-    if (wait > 0 && this.isConnected) {
+    if (this.face.key === this.asked) return
+    const wait = this.painted + 500 - performance.now()
+    if (wait > 0) {
       this.pending ||= window.setTimeout(() => {
         this.pending = 0
-        surveyDisc()
         this.painted = -Infinity
         this.requestUpdate()
       }, wait)
       return
     }
-    // A sky without a moon keeps its place with a plain full disc, grayed out.
-    const face = this.risen ? state : { sun: [0, 0, 1] as const, shadow: 0, star: 0, radius: 0 }
-    this.layer('moon', [...face.sun, face.shadow, face.star, face.radius, s.moonType], (_c, canvas) => {
-      paintDisc(canvas, face, warmMoon(s.moonType) ? [1, .86, .7] : [1, 1, 1])
-      this.painted = performance.now()
-    })
+    this.asked = this.face.key
+    this.painted = performance.now()
+    this.brush.request()
+  }
+  /** A sky without a moon keeps its place with a plain full disc, grayed out. */
+  private get face() {
+    const { moonType } = this.settings, face = this.risen ? this.state : { sun: [0, 0, 1] as const, shadow: 0, star: 0, radius: 0 }
+    return { ...face, moonType, key: [...face.sun, face.shadow, face.star, face.radius].map(v => v.toFixed(3)).join() + moonType }
+  }
+  /** Resolves once the moon that was asked for is there. */
+  get settled() { return this.brush.settled }
+  private *shine() {
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.moon'), { face } = this, first = !this.drawn.moon
+    if (!canvas) return
+    yield* paintDisc(canvas, face, warmMoon(face.moonType) ? [1, .86, .7] : [1, 1, 1])
+    this.drawn.moon = face.key
+    if (first) emit(this, 'printable', undefined)
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.hasUpdated) this.requestUpdate()
   }
   override disconnectedCallback() {
     clearTimeout(this.pending)
     this.pending = 0
+    this.brush.stop()
+    // A picture left unfinished is asked for again.
+    this.asked = this.drawn.moon ?? ''
     super.disconnectedCallback()
   }
   /** The numbers the falls are lit by. The same object while none of them

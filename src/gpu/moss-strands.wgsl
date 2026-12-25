@@ -380,7 +380,7 @@ fn dropPoint(item:Item,corner:vec2u)->Strand{
   let seed=item.face.w;
   let own=hash(seed*61.);
   let period=mix(11.,3.,moss.tone.w)*(.7+.6*own);
-  let clock=fract(g.eye.w/period+own*7.)*period;
+  let clock=fract(weightTime()/period+own*7.)*period;
   let gather=period*.72;
   let fall=max(0.,clock-gather);
   let speed=9.8*fall;
@@ -392,7 +392,7 @@ fn dropPoint(item:Item,corner:vec2u)->Strand{
   let side=normalize(cross(vec3f(0.,1.,0.),view));
   let up=cross(view,side);
   let at=2.*vec2f(corner)-1.;
-  p+=half*(side*at.x+up*at.y*(1.+min(5.,speed*.008/dropSize())));
+  p+=half*(side*at.x+up*at.y*(1.+min(5.,speed*weightPace()*.008/dropSize())));
   let make=vec4f(4.,0.,item.make.z,sat(round*round/(half*half+1e-9)));
   return Strand(clip(p),p,view,side,vec4f(at,0.,half),make,seed);
 }

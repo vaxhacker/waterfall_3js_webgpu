@@ -86,6 +86,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → OPIUM | Plant poppies on both banks. Drag the strip from bud to dry pod and choose one of eight kinds. |
 | Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
 | Apps → OPEN WIDE | Carve the giant face that the water falls from. Pull its brow, eyes, teeth and jaw, add ribs, and choose the shade and age of the stone. |
+| Apps → SHROOMZ | Plant seven kinds of mushroom by the water, shape their caps and stems, and make them glow. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → HUSH | Place up to nine deer by hand and choose their poses. Set their kind, antlers, coat and Watchfulness for all of them. |
 | Apps → OLD GROWTH | Grow giant redwoods around the falls. Drag the top of the tree for its height, shape bark, foot and crown, or choose one of eight looks. |

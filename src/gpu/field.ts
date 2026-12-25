@@ -23,6 +23,7 @@ import { waterfrontTerrain } from '../sim/waterfront'
 import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
 import { slideShape } from '../sim/rock-slide'
 import { cliffKey } from './lake-cliff'
+import { frontLand } from '../sim/ice-front'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -64,6 +65,7 @@ export const fieldKey = (s: Settings) =>
     s.opening,
     s.bankStart,
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
+    ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
 /** The land without its slide. It stays the same scene when one comes or goes. */
 export const plainKey = (s: Settings) => fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)

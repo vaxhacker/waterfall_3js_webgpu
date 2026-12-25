@@ -1,4 +1,5 @@
 import { html, LitElement } from 'lit'
+import { ifDefined } from 'lit/directives/if-defined.js'
 import { live } from 'lit/directives/live.js'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -11,8 +12,10 @@ import styles from './styles/star-rating.css'
  * @fires rate with the number of stars, 0 for none */
 export class StarRating extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { label: {}, value: { type: Number }, most: { type: Number }, disabled: { type: Boolean, reflect: true } }
+  static override properties = { label: {}, hint: {}, value: { type: Number }, most: { type: Number }, disabled: { type: Boolean, reflect: true } }
   declare label: string
+  /** What the name means, under the pointer and for screen readers. */
+  declare hint: string
   declare value: number
   declare most: number
   declare disabled: boolean
@@ -20,6 +23,7 @@ export class StarRating extends LitElement {
   constructor() {
     super()
     this.label = 'Rating'
+    this.hint = ''
     this.value = 0
     this.most = 5
     this.disabled = false
@@ -31,8 +35,9 @@ export class StarRating extends LitElement {
   }
   protected override render() {
     const { label, value, most, disabled } = this
-    return html`<fieldset ?disabled=${disabled}>
-      <legend>${label}</legend>
+    const hint = ifDefined(this.hint || undefined)
+    return html`<fieldset ?disabled=${disabled} aria-description=${hint}>
+      <legend title=${hint}>${label}</legend>
       <div>${Array.from({ length: most }, (_, i) => i + 1).map(stars => html`<label ?data-on=${stars <= value}>
         <input type="radio" name="stars" aria-label=${stars === 1 ? '1 star' : `${stars} stars`} .checked=${live(stars === value)}
           @click=${() => this.choose(stars)} />${icon('star', 18)}</label>`)}</div>

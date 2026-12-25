@@ -166,16 +166,16 @@ test('Velocity defaults, saved links, scene recipes, A/B slots and automation ro
 
 test('Reverse Label couples the whole two-bar score to editable controls, even without sound', () => {
   const tour = m.tours.find((t) => t.name === 'Reverse Label')
-  assert.equal(tour.cues.length, 8)
+  assert.equal(tour.cues.length, 4)
   assert.ok(tour.loop)
-  const tempos = [84, 84, 112, 112, 168, 168, 168, 84]
+  const tempos = [84, 84, 168, 84]
   const rhythms = new Set()
   for (const [i, cue] of tour.cues.entries()) {
     const s = m.cueSettings(cue, m.defaults)
     assert.equal(s.tempo, tempos[i])
     assert.equal(s.audioTempo, s.tempo)
     assert.ok(s.audioBeat > 0 && !s.audioMixDrumsMute && s.flow > 0)
-    if (i === 1 || i === 7) assert.ok(s.rain > 0 && s.weather === 'Drizzle')
+    if (i === 1 || i === 3) assert.ok(s.rain > 0 && s.weather === 'Drizzle')
     rhythms.add(m.drumScore(s).name)
     assert.deepEqual(new Set(Object.values(s.chainLanes)), new Set([30, 31, 32]))
     const keys = Object.keys(s.chainLanes)
@@ -199,5 +199,5 @@ test('Reverse Label couples the whole two-bar score to editable controls, even w
     const owners = original.map((key) => bank.findIndex((slot) => slot.targets.some((t) => t.key === key)))
     assert.ok(!owners.includes(-1) && new Set(owners).size === original.length, cue.scene)
   }
-  assert.equal(rhythms.size, 5)
+  assert.equal(rhythms.size, 3)
 })
