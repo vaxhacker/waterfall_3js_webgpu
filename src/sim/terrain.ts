@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { Vines } from '../gpu/vine-parts'
 import type { BranchSite } from './branches'
+import type { Buildings } from './built-space'
 import type { PlacedRock } from './placed-rocks'
 import type { Trunks } from './trunks'
 
@@ -48,8 +49,8 @@ export class Terrain {
   readonly heights = new Float32Array(N * N)
   /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
   solid: Uint8Array<ArrayBuffer> | undefined
-  /** Where buildings stand and how high, see built-space.ts. */
-  built: Uint32Array<ArrayBuffer> | undefined
+  /** Where buildings stand and how high. */
+  buildings: Buildings | undefined
   /** Another ground that takes in all that is added to this one. */
   twin: Terrain | undefined
   /** Whatever grows in front of a deer can hide it. */
@@ -75,7 +76,7 @@ export class Terrain {
     next.branches = this.branches
     next.vines = this.vines
     next.solid = this.solid
-    next.built = this.built
+    next.buildings = this.buildings
     next.plants = this.plants
     next.trunks = this.trunks
     return next
