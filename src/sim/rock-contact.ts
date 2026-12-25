@@ -1,3 +1,4 @@
+import { channelFor, leaveAt } from './boulder-runoff'
 import type { CascadeTransit } from './cascade'
 import { sheetWind } from './decompression'
 import { designerUniforms } from './designer'
@@ -17,15 +18,16 @@ const near = .5, rows = 46, from = .2, step = (1 - from) / rows
 export const outlet = { x: -.72, brink: 6.48, z: -3.26 } as const
 const lanesAt = 4, runsAt = lanesAt + contactLanes * 4, drapeAt = runsAt + contactLanes * 4, placedAt = drapeAt + FACE * FACE
 // Each placed rock, in fours: center and size; where the water strikes it and
-// its top; left, right, half depth and the drop onto it; how much it gets;
+// its top; left, right, half depth and the drop onto it; how much it gets
+// and the drift, spread and lip that shape its outflow;
 // what lands across it and its crown, in sixteenths; then the water that
 // leaves it, sixteen columns of start and sixteen of end. rock-water.wgsl
 // reads the same numbers.
 const bins = 16
 const wetAt = 16, crownAt = wetAt + bins, startAt = crownAt + bins, endAt = startAt + 4 * bins
 export const rockStride = endAt + 4 * bins
-// Water that leaves a shoulder clears it by this much.
-const clears = .07, beside = .16
+// Leave room for runoff beyond either shoulder.
+const beside = .16
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 
 const strikeCount = 8
@@ -204,6 +206,7 @@ export class RockContact {
       const rock = rocks[index]!, landed = arrivals[index]!, lower = order.slice(turn + 1)
       const block = this.placed.subarray(index * rockStride, (index + 1) * rockStride)
       const { left, right, crown, under } = rock, mid = .5 * (left + right), half = .5 * (right - left)
+      const channel = channelFor(rock.shape, rock.yaw)
       const below = (x: number, from: number) => {
         let next = -1, height = level
         for (const i of lower) {
@@ -225,10 +228,7 @@ export class RockContact {
           const far = Math.abs(left + (right - left) * i / (bins - 1) - at.x)
           block[wetAt + i] = Math.max(block[wetAt + i]!, at.w * smooth(.3, .1, far))
         }
-        // Water near a shoulder leaves by it. The rest runs over the front.
-        const side = at.x < mid ? -1 : 1
-        const shed = smooth(.3, .85, Math.abs(at.x - mid) / half)
-        const out = mix(mid + 1.06 * (at.x - mid), mid + side * (half + clears), shed)
+        const out = leaveAt(channel, at.x, left, right)
         const u = (out - low) / column, c = Math.min(bins - 2, Math.floor(u)), f = u - c, much = at.w * lane / column
         block[startAt + 4 * c + 2]! += much * (1 - f)
         block[startAt + 4 * c + 6]! += much * f
@@ -241,8 +241,9 @@ export class RockContact {
         const inside = cx > left && cx < right
         const top = edgeAt(rock, crown, cx), foot = edgeAt(rock, under, cx)
         // From the front face where it turns under, or off the shoulder.
-        const y = inside ? mix(foot, top, .1 + .3 * u * u) : mix(foot, top, .8)
-        const z = rock.z + rock.deep * (inside ? .3 + .55 * Math.sqrt(1 - u * u) : .3)
+        const y = mix(foot, top, inside ? mix(.1 + .3 * u * u, .84, channel.lip) : .8)
+        const front = mix(.3 + .55 * Math.sqrt(1 - u * u), 1.02 - .18 * u * u, channel.lip)
+        const z = rock.z + rock.deep * (inside ? front : .3)
         const { next, height } = below(cx, brim(cx))
         block.set([y, z], startAt + 4 * c)
         block.set([next < 0 ? 0 : height, next < 0 ? z + .12 * Math.sqrt(Math.max(0, y - level)) : rocks[next]!.z + .2 * rocks[next]!.deep, +(next >= 0), 0], endAt + 4 * c)
@@ -250,8 +251,25 @@ export class RockContact {
       block.set(crown, crownAt)
       x = sum ? x / sum : rock.x
       block.set([rock.x, rock.y, rock.z, rock.size, x, edgeAt(rock, crown, x), rock.z, rock.top,
-        left, right, rock.deep, sum ? drop / sum : 0, Math.min(1, sum * lane / (right - left)), 0, 0, 0])
+        left, right, rock.deep, sum ? drop / sum : 0, Math.min(1, sum * lane / (right - left)), channel.drift, channel.spread, channel.lip])
     })
+  }
+
+  /** The crown and outlets of one rock as the shader sees them. Copy on a
+   * meter tick only. The next frame can then reuse the entire GPU buffer. */
+  waterAt(i: number, strength: number) {
+    const base = i * rockStride
+    const crown = this.placed.slice(base + wetAt, base + wetAt + bins)
+    const outlets = new Float32Array(bins)
+    let left = 0, total = 0
+    for (let j = 0; j < bins; j++) {
+      crown[j]! *= strength
+      const flow = this.placed[base + startAt + j * 4 + 2]! * strength
+      outlets[j] = flow
+      if (j < bins / 2) left += flow
+      total += flow
+    }
+    return { crown, outlets, left: total ? left / total : undefined }
   }
 
   private land(free: readonly Free[]) {
@@ -363,7 +381,7 @@ function runoff(rock: Float32Array, terrain: Terrain, x: number, d: number, leve
  * of following the stone back underneath. A plumb line drops one cell a cell. */
 function smoothRock(face: Float32Array, out: Float32Array) {
   const n = FACE
-  let a = new Float32Array(face.length), b = new Float32Array(face.length)
+  const a = new Float32Array(face.length), b = new Float32Array(face.length)
   const pass = (from: Float32Array, to: Float32Array, stride: number, f: (l: number, c: number, r: number) => number) => {
     for (let i = 0; i < from.length; i++) {
       const at = stride === 1 ? i % n : Math.floor(i / n)

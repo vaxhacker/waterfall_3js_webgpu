@@ -81,7 +81,7 @@ void main(){
  o=vec4(sqrt(clamp(c,0.,1.)),glint);}`
 
 export const skyFS = head + `
-uniform sampler2D K,L;uniform vec4 feet[8],rings[4],shed[9],logoAt;uniform int count,sheds;out vec4 o;
+uniform sampler2D K,L;uniform vec4 feet[8],rings[4],shed[9],logoAt;uniform int count,sheds;uniform float rightFlow[9],flowing;out vec4 o;
 // Where a pixel of the drawing is, on the sheet of the falls or on the pool.
 void where(out vec2 px,out vec2 p,out float brink,out float pool,out float z,out float u){
  px=vec2(gl_FragCoord.x/V2.w,V.y-gl_FragCoord.y/V2.w);u=(px.x-V2.x)/V.z;float v=(V.w-px.y)/V.z-E.x,w=1.09;
@@ -115,12 +115,12 @@ void main(){
   for(int i=0;i<4;i++){float age=T-rings[i].w;if(age<0.||age>2.4)continue;float d=length((g-rings[i].xy)*vec2(1.,1.35)),r=.35+1.9*age;ringd+=rings[i].z*exp(-pow((d-r)*5.,2.))*exp(-age*2.)*1.5;}
   float smear=strands(g.x+.10*(wave-.5)*back,3.2+.5*back,pix*3.);
   vec3 deep=mix(vec3(.004,.030,.038),vec3(.018,.085,.095),smoothstep(.35,.65,wave));
-  c=deep*.55+vec3(.60,.76,.82)*pow(smoothstep(.25,.75,smear),1.5)*smoothstep(3.3,.6,abs(g.x))*(.60*exp(-back*.85)+.07)*(.5+1.*wave);
+  c=deep*.55+flowing*vec3(.60,.76,.82)*pow(smoothstep(.25,.75,smear),1.5)*smoothstep(3.3,.6,abs(g.x))*(.60*exp(-back*.85)+.07)*(.5+1.*wave);
   float froth=1.15*smoothstep(1.7,-.35,back+1.5*(wave-.5))*smoothstep(3.35,2.4,abs(g.x)+.5*(wave-.5));
   for(int i=0;i<8;i++){if(i>=count)break;vec4 f=feet[i];vec2 q2=(g-f.xy)/(f.zw+.02);float d=length(q2)+.22*(fine-.5)+.18*(wave-.5);
    froth=max(froth,smoothstep(1.42,1.02,d)*.95);froth=max(froth,.62*smoothstep(1.9,1.,d)*smoothstep(-.2,.6,q2.y));}
   float lace=smoothstep(.30,.62,.55*wave+.45*fine+.42*froth-.10);
-  c=mix(c,vec3(.58,.69,.74)*(.60+.55*fine),sat(froth*lace));
+  c=mix(c,vec3(.58,.69,.74)*(.60+.55*fine),sat(froth*lace)*flowing);
   c+=ringd*vec3(.62,.80,.86)*(.5+fine);
   c*=mix(1.,.55,smoothstep(1.2,3.4,z));
  }else{
@@ -128,15 +128,15 @@ void main(){
   c=wall;
   // The edge the river comes over is broken, and the water swells on it.
   float lip=V2.z+k*(5.*(n2(vec2(px.x*.045/k,3.))-.5)+1.6*(n2(vec2(px.x*.03/k,T*.9))-.5)),over=px.y-lip,edge_=brink-(lip-V2.z)/V.z*1.13;
-  if(over>0.){
+  if(over>0.&&flowing>0.){
    float whole;vec3 f=fallsColor(p.x,min(p.y,edge_),edge_,pix,whole);float st=strands(p.x,max(0.,edge_-p.y),pix);
    // What each boulder catches leaves by its shoulders.
    for(int i=0;i<9;i++){if(i>=sheds)break;vec4 s=shed[i];float y=p.y/max(.2,s.z);if(y>.95)continue;
-    float side=p.x>.5*(s.x+s.y)?s.y:s.x,fallen=.8-y,g=exp(-pow((p.x-side)/(.045+.05*sat(fallen)),2.))*smoothstep(.86,.62,y)*s.w*smoothstep(.34,.62,st+.12*n2(vec2(p.x*23.,p.y*2.+3.*T)));
+    bool right=p.x>.5*(s.x+s.y);float side=right?s.y:s.x,fallen=.8-y,g=exp(-pow((p.x-side)/(.045+.05*sat(fallen)),2.))*smoothstep(.86,.62,y)*(right?rightFlow[i]:s.w)*smoothstep(.34,.62,st+.12*n2(vec2(p.x*23.,p.y*2.+3.*T)));
     f=mix(f,vec3(.70,.80,.85),.75*g);whole=max(whole,.92*g);}
    vec3 behind=wall*.55+vec3(.012,.022,.028)*smoothstep(edge_+.02,edge_-.6,p.y);
    c=mix(behind,f,whole);
-  }else{
+  }else if(flowing>0.){
    // The river behind the edge, seen almost along its surface.
    float rise=-over/(14.*k),band=smoothstep(1.,.35,rise+.5*(n2(vec2(px.x*.05/k,5.))-.5))*smoothstep(2.86,2.50,abs(p.x)+.25*(n2(vec2(px.x*.11/k,8.))-.5));
    float run=n2(vec2(px.x*.09/k,rise*2.+1.3*T))*.55+n2(vec2(px.x*.31/k,rise*3.+2.2*T))*.45;
@@ -145,7 +145,7 @@ void main(){
   }
   // Mist off the foot of the falls.
   float mist=exp(-max(0.,p.y)*1.55)*smoothstep(3.7,1.2,abs(p.x))*(.55+.9*fb2(vec2(p.x*1.1,p.y*1.5-.55*T)));
-  c=mix(c,vec3(.46,.57,.63),sat(.42*mist));
+  c=mix(c,vec3(.46,.57,.63),sat(.42*mist)*flowing);
  }
  c*=1.-.35*pow(abs(px.x/V.x-.5)*2.,4.);
  vec3 shown=finish(c);
@@ -158,7 +158,7 @@ void main(){
    float feet_=logoAt.y+logoAt.w*(1.-.128),near_=0.;for(int i=-2;i<=2;i++)near_=max(near_,textureLod(L,vec2((px.x+float(i)*2.5*k-logoAt.x)/logoAt.z,1.-(feet_-5.*k-logoAt.y)/logoAt.w),0.).a*(1.-.16*abs(float(i))));
    float rise=(feet_-px.y)/k,boil=.55*grit(vec2(px.x*.19/k,px.y*.15/k-3.2*T))+.45*grit(vec2(px.x*.5/k,px.y*.38/k-4.8*T)),h=(3.+9.*n2(vec2(px.x*.10/k,1.2*T)))*near_;
    float foam=smoothstep(h+2.,h-5.,rise)*near_*smoothstep(-7.,-1.,rise+3.*boil)*smoothstep(.28,.62,boil+.12);
-   shown=mix(shown,vec3(.90,.95,.97)*(.80+.25*boil),sat(foam));
+   shown=mix(shown,vec3(.90,.95,.97)*(.80+.25*boil),sat(foam)*flowing);
   }
  }
  o=vec4(shown,1.);}`
@@ -175,7 +175,7 @@ void main(){
  gl_Position=project(q);}`
 
 export const rockFS = head + `
-in vec3 P,Nn,O,On;uniform vec3 at,by;uniform vec4 span,look,turn;uniform float wet[16],crown[16],hull,seed,fade;uniform vec4 ink;uniform int bed;uniform lowp sampler3D R;out vec4 o;
+in vec3 P,Nn,O,On;uniform vec3 at,by;uniform vec4 span,look,turn,route;uniform float wet[16],crown[16],outlets[16],hull,seed,fade;uniform vec4 ink;uniform int bed;uniform lowp sampler3D R;out vec4 o;
 float c16(float a[16],float x){float q=clamp((x-span.x)/(span.y-span.x),0.,1.)*15.;int i=int(min(q,14.));return mix(a[i],a[i+1],smoothstep(0.,1.,q-float(i)));}
 float scoop(vec3 p){vec3 i=floor(p),f=p-i;float a=9.;for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 g=vec3(x,y,z),c=i+g;vec3 r=vec3(n2(c.xy+c.z*17.+.5),n2(c.yz+c.x*13.+5.5),n2(c.zx+c.y*11.+9.5));vec3 q=g+r-f;a=min(a,dot(q,q));}return a;}
 // Each stone breaks in its own way: how deep its chips are, and what is laid over them.
@@ -213,23 +213,35 @@ void main(){
  // Water, after an earlier rock-water.wgsl: a plainer look for a small window.
  float coarse=n3(vec3(P.xy*3.1,P.z*2.3))-.5,grain=n3(vec3(P.xy*11.,P.z*9.))-.5;
  float here=c16(crown,P.x),fallen=max(0.,here-P.y);vec3 away=vec3(P.x-.5*(span.x+span.y),0.,P.z-(at.z-.45*size));
- float across=atan(away.x+.05*coarse,max(.05,away.z))*size,run=.55*length(away.xz)+fallen,far=sat(fallen/(1.45*size));
- float fed=c16(wet,mix(.5*(span.x+span.y),P.x,.86)+.06*coarse)*span.w,landed=c16(wet,P.x)*span.w;
+ // The same crown and exit channels that drive the scene's water.
+ float travel=smoothstep(.02,.72,fallen/size+.42*max(0.,face.z));
+ float shift=(route.x+route.y*clamp(away.x/size,-1.,1.))*travel*size;
+ float across=atan(away.x-shift+.05*coarse,max(.05,away.z))*size,run=.55*length(away.xz)+fallen,far=sat(fallen/(1.45*size));
+ float mid=.5*(span.x+span.y),width=span.y-span.x;
+ float drain=sat(c16(outlets,mid+(P.x-mid)*width/(width+.32)));
+ float source=c16(wet,mix(mid,P.x-shift,.82)+.06*coarse);
+ float fed=mix(source,drain,.94*travel)*span.w,landed=c16(wet,P.x)*span.w;
  float holds=smoothstep(-.42,-.08,face.y+.16*coarse)*smoothstep(-.75,-.1,face.z+.5*max(0.,face.y)+.3),film=holds*smoothstep(.02,.3,fed);
  float u=across+.17*(n2(vec2(across*1.9+9.,run*1.5))-.5)+.05*(n2(P.xy*5.7)-.5),slow=.30*T;
  float wide=1.-abs(2.*n2(vec2(u*9.7,run*1.3-slow))-1.),narrow=1.-abs(2.*n2(vec2(u*27.+4.,run*2.3-slow))-1.);
  float edge=sat(1.6-fwidth(across)*24.),channel=edge*sat(.6*smoothstep(.72,1.,wide)*smoothstep(.3,.65,n2(vec2(u*4.1+7.,run*3.1)))+.55*smoothstep(.7,1.,narrow)*smoothstep(.35,.7,n2(vec2(u*7.+2.,run*4.3))));
  float down=3.1*sqrt(run+.05)-4.2*T,du=max(pix,fwidth(across)),lump=mix(.5,n2(vec2(u*8.3,down*1.3)),sat(1.5-du*7.)),strand=mix(.5,n2(vec2(u*41.+3.,down*1.1)),sat(1.4-du*31.)),thread=mix(.5,n2(vec2(u*101.+7.,down*1.7)),sat(1.4-du*75.));
  float streak=.36*lump+.36*strand+.28*thread;
- float facing=smoothstep(.0,.6,dot(face,normalize(vec3(0.,1.,-.28)))+.25*grain),struck=facing*landed*(1.-smoothstep(.02,.30,fallen/size+.2*coarse));
+ float facing=smoothstep(.0,.6,dot(face,normalize(vec3(0.,1.,-.28)))+.25*grain),struck=facing*landed*(1.-smoothstep(.01,.24,fallen/size+.24*coarse));
  float churn=grit(vec2(P.x*8.+2.*coarse,P.z*8.-P.y*6.-5.5*T)),bubble=grit(vec2(P.x*27.,P.z*25.-P.y*20.-9.*T));
  float boil=struck*smoothstep(.24,.74,.55*churn+.35*bubble+.4*struck);
  float lip=smoothstep(.05,.34,n.y-face.y+.1*(lump-.5))*(1.-smoothstep(.25,.6,face.y)),patch_=n2(vec2(u*5.3+3.,run*2.6-2.1*T));
  float air=exp(-7.5*far)*(.6+.4*fed),torn=smoothstep(.42,.78,.62*streak+.52*patch_+.22*air-.06),veil=air*smoothstep(.26,.74,streak+.22*air+.25*(patch_-.5));
  float white=film*smoothstep(.10,.86,.92*veil+torn*(.10*air+.66*channel+.16*lip));
- float lap=P.y-.02-.11*n2(vec2(P.x*3.1,1.9*T))-.05*churn,seated=step(-1.,look.x);
+ float lap=P.y-route.w-.02-.11*n2(vec2(P.x*3.1,1.9*T))-.05*churn,seated=step(-1.,look.x);
  float froth=seated*(1.-smoothstep(-.06,.15,lap+.16*(bubble-.5)))*smoothstep(.22,.66,.55*bubble+.45*churn+.16);
- float foam=sat(max(max(.86*white,boil),.86*froth));
+ // The threads gather into the actual outlets as the water curls over the top.
+ // Keep a thinner film on the rounded rocks and a broad curtain at a flat lip.
+ float threads=smoothstep(.44,.76,streak+.11*channel+.08*(bubble-.5));
+ float fan=mix(1.,.34+1.14*smoothstep(.23,.90,abs(P.x-at.x)/size),smoothstep(.20,.54,route.y));
+ float ribbon=mix((.10+.60*threads)*fan,.20+.30*lump+.09*strand,route.z);
+ float sheet=drain*holds*travel*ribbon;
+ float foam=sat(max(max(.68*white,.78*boil),max(sheet,.72*froth*sat(2.*(fed+landed)))));
  // Light: the gap above, the white falls behind, and a dark gorge in front.
  vec3 view=normalize(vec3(0.,E.x,E.y)-P),key=normalize(vec3(-.42,.78,.46));
  float damp=max(look.w,.85*film),nl=max(0.,dot(n,key)),soft=.5+.5*dot(n,normalize(vec3(-.2,1.,.1)));
@@ -250,7 +262,11 @@ void main(){
  // Mist hangs between the rows and parts them.
  float veil2=seated*look.z*smoothstep(2.0,.1,P.y+.5*(fb(vec3(P.xy*1.3,T*.25))-.5));c=mix(c,vec3(.20,.275,.32),.42*veil2);
  c=mix(c,c*.45,look.y);
+ // Leave submerged stones visible for selection, behind the pool's surface.
+ float under=seated*smoothstep(-.025,.04,route.w-P.y+.035*(bubble-.5));
+ c=mix(c,c*vec3(.18,.44,.50)+vec3(.004,.052,.068)*(.7+.5*churn),under);
  float a=mix(1.,smoothstep(-.10,.0,P.y-.03+.05*(bubble-.5)),seated)*fade;
+ a*=mix(1.,.24+.12*churn,under);
  if(a<.01)discard;
  o=vec4(finish(c)*a,a);}`
 

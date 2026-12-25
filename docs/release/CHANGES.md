@@ -2,6 +2,12 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.10.2 · Water follows the shape of each boulder
+
+- Turn a Wedge to send water left or right. A Tooth splits the stream, a Dome spreads it and a Block makes a curtain. Boulder shows which rocks are dry or under water.
+- The Cliffs controls fold away to give you more room. The material picker tells you which stones will change.
+- When all eight places are full, Boulder tells you which stone a drop would replace. Release outside the picture and shelf to cancel the move.
+
 ## 1.10.1 · App previews keep their buttons in place
 
 - In the Apps menu, PAN•FORD shows all five control groups in two rows. Its six routing buttons sit below the knobs.
