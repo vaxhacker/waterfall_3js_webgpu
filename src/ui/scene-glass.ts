@@ -11,6 +11,7 @@ import type { PoppyShot } from '../gpu/poppy-monitor'
 import type { RedwoodShot } from '../gpu/redwood-monitor'
 import type { SceneView } from '../gpu/scene-monitor'
 import type { ShroomShot } from '../gpu/shroom-monitor'
+import type { TankShot } from '../gpu/tank-monitor'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { type SceneCrop, wholeScene } from '../sim/scene-crop'
 import { emit } from './events'
@@ -46,7 +47,7 @@ export class SceneGlass extends LitElement {
     this.size = { across: Math.round(box.width * density), down: Math.round(box.height * density) }
     if (across !== this.size.across || down !== this.size.down) this.view.refresh?.()
   })
-  protected readonly view: SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | MudShot | OutfallShot
+  protected readonly view: SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot
   constructor() {
     super()
     this.cut = wholeScene
@@ -56,7 +57,7 @@ export class SceneGlass extends LitElement {
     this.view = this.look()
   }
   /** What the scene draws behind this glass. */
-  protected look(): SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | MudShot | OutfallShot {
+  protected look(): SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot {
     const host = this
     return {
       cut: () => ({ ...(typeof host.cut === 'function' ? host.cut(host.size.across / (host.size.down || 1)) : host.cut), ...host.size }),

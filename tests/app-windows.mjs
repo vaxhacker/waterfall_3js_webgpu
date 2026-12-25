@@ -39,6 +39,7 @@ export const apps = {
   hydro: 'hydro-studio',
   openwide: 'open-wide-studio',
   shroomz: 'shroomz-studio',
+  fathomz: 'fathomz-studio',
   mudd: 'mudd-studio',
   pelt: 'pelt-studio',
   toxic: 'toxic-studio',
