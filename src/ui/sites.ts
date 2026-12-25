@@ -190,5 +190,6 @@ export function finish<T>(steps: Steps<T>): T {
   }
 }
 
-/** The first group of a look's own that fits the scene, or the first there is. */
-export const groupFor = ({ groups }: Offer<never>, ids: readonly string[] = []) => ids.map((id) => groups.find((group) => group.id === id)).find(Boolean) ?? groups[0]
+/** The first group of a look's own that fits the scene, or the first there is. On an
+ * upright phone only its very first counts: one large deer rather than a small group. */
+export const groupFor = ({ groups }: Offer<never>, ids: readonly string[] = [], screen = 1) => ids.slice(0, screen < 1 ? 1 : undefined).map((id) => groups.find((group) => group.id === id)).find(Boolean) ?? groups[0]

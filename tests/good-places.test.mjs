@@ -114,6 +114,7 @@ test('every look has an arrangement of its own, and a scene without it gets anot
   const groups = [{ id: 'Alone', text: 'a' }, { id: 'Family', text: 'b' }]
   assert.equal(h.groupFor({ groups }, ['Family']).text, 'b')
   assert.equal(h.groupFor({ groups }, ['Grazing', 'Family']).text, 'b')
+  assert.equal(h.groupFor({ groups }, ['Grazing', 'Family'], h.screens.phone).text, 'a')
   assert.equal(h.groupFor({ groups }, ['Resting']).text, 'a')
   assert.equal(h.groupFor({ groups: [] }, ['Resting']), undefined)
 })
