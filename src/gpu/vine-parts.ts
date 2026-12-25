@@ -111,7 +111,8 @@ export class VineParts {
       const { words, ends } = this.lists[key], from = new Uint32Array(words.buffer)
       spans[key] = Uint32Array.of(next, ...order.map((i) => {
         data.set(from.subarray(ends[i]! * pieceWords, ends[i + 1]! * pieceWords), next * pieceWords)
-        return next += ends[i + 1]! - ends[i]!
+        next += ends[i + 1]! - ends[i]!
+        return next
       }))
     }
     return { data: data.buffer, spans, clumps, bounds: Float32Array.from(spheres) }
