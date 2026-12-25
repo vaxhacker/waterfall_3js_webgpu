@@ -732,7 +732,8 @@ fn sillFilm(p:vec3f,broad:f32,fine:f32,pixel:f32)->vec2f {
     let side=sat(g.entrain.w)*(1.-smoothstep(.32,.87,g.fallShape.x*g.fallPath.w));
     for(var i=1u;i<=3u;i++){
       let slot=freeOutlet(i);
-      let gap=.5*slot.y*g.cascade.y*crackWidth(d)-abs(p.x-slot.x);
+      let arm=runArm(slot.x,d);
+      let gap=.5*slot.y*g.cascade.y*arm.y-abs(p.x-arm.x);
       shoulder=max(shoulder,side*smoothstep(-.15,.09,gap+edge));
     }
   }

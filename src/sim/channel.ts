@@ -95,7 +95,7 @@ export function lipDraft(s: Settings) {
  * or a machine has cut away have edges of their own. */
 export function lipRun(s: Settings) {
   return s.riverEnabled || s.region === 'Power station' || hasLakeCliff(s) || slides(s) ||
-    s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s) ? 0 : 3.3
+    s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s) || (!s.hallBypass && s.hallBays > 0) ? 0 : 3.3
 }
 
 function bedDraft(s: Settings, d: number, shoal: number, reach?: Reach) {

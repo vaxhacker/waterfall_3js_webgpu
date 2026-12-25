@@ -95,18 +95,26 @@ fn channelHead(u:f32)->vec3f {
   let dry=1.-smoothstep(0.,.35,g.fluid.x);
   return vec3f(x,BRINK.y-.22*dry,sillZ(x,0.))+siteCrest(u,0.);
 }
-// Falls without a river have a short run of their own. It comes down between
-// the stones of the rim and turns out of sight behind them. channel.x holds
-// its length in metres, below zero. Where a dam, a lake cliff or a rock slide
-// has an edge of its own it is zero. Here d is measured upstream too.
-fn runRise(d:f32)->f32 {return select(0.,.09*d+.075*d*d,g.channel.x<0.);}
+// Falls without a river have a short run of their own. It comes over a low
+// hump between the stones of the rim. channel.x holds its length in metres,
+// below zero. Where a dam, a lake cliff or a rock slide has an edge of its
+// own it is zero. Here d is measured upstream too.
+fn runRise(d:f32)->f32 {
+  let back=max(0.,d-2.3);
+  return select(0.,.09*d+.075*d*d-.75*back*back,g.channel.x<0.);
+}
 // The middle of the run, half its width and the height of the water.
 fn runSection(d:f32)->vec3f {
   let u=select(0.,min(1.,-d/min(-.1,g.channel.x)),g.channel.x<0.);
-  return vec3f(BRINK.x-.85*u*u,1.95*g.cascade.y*(1.-.55*smoothstep(0.,1.,u)),BRINK.y+runRise(d));
+  let half=1.95*g.cascade.y;
+  return vec3f(BRINK.x-1.2*u*u,half-min(.7*half,1.7)*smoothstep(0.,1.,u),BRINK.y+runRise(d));
 }
-// The side streams come out of cracks that close sooner.
-fn crackWidth(d:f32)->f32 {return select(1.,1.-.9*smoothstep(.2,1.9,d),g.channel.x<0.);}
+// The side streams are arms of the run that part from it behind a stone.
+// The middle of such an arm and its share of the width at the lip.
+fn runArm(x:f32,d:f32)->vec2f {
+  if(g.channel.x>=0.){return vec2f(x,1.);}
+  return vec2f(mix(x,runSection(d).x,.94*smoothstep(.15,2.4,d)),1.-.6*smoothstep(.2,2.2,d));
+}
 // Where a row of the sheet lies on it. Rows stand closer towards the bend.
 fn runBack(t:f32)->f32 {let u=sat(-t/.34);return -g.channel.x*u*mix(.3,1.,u);}
 // Lay the bed of the run into the stones of the rim and stand their crowns
@@ -115,24 +123,31 @@ fn rimStone(p:vec3f)->vec3f {
   let cap=smoothstep(5.72,6.3,p.y);
   if(cap<=0.||g.channel.x>=0.){return p;}
   let d=max(0.,BRINK.z-p.z);
+  let out=max(0.,p.z-BRINK.z);
   let water=runSection(d);
-  var off=abs(p.x-water.x)-water.y-siteCrest(.5,d).x;
+  // Metres from the water. The stone reaches into it, so no gap can show.
+  var off=abs(p.x-water.x)-water.y-siteCrest(.5,d).x+.26;
   if(g.plunging.z==0.&&g.entrain.w>0.){
     // A crack closes as its stream fades.
     let closed=.6*(1.-smoothstep(0.,.25,g.entrain.w));
     for(var i=1u;i<4u;i++){
       let jet=freeOutlet(i);
-      off=min(off,abs(p.x-jet.x)-.5*jet.y*g.cascade.y*crackWidth(d)+closed);
+      let arm=runArm(jet.x,d);
+      let side=abs(p.x-arm.x)-.5*jet.y*g.cascade.y*arm.y+.02+closed;
+      // No splinter of stone stays where two of them nearly touch.
+      let near=max(0.,1.-abs(off-side)/.45);
+      off=min(off,side)-.11*near*near;
     }
   }
-  // The stone reaches a little way into the water, so no gap can show.
-  off+=.13;
+  let hump=BRINK.y+runRise(min(d,2.5));
   let lump=.5+.5*sin(2.37*p.x+.9*p.z)*cos(1.71*p.z-1.13*p.x);
-  let crown=water.z+(.2+.42*lump)*smoothstep(0.,.42,off)*(1.-.45*smoothstep(.8,2.4,off));
+  let crown=hump+(.2+.42*lump)*smoothstep(0.,.42,off)*(1.-.45*smoothstep(.8,2.4,off));
   let bank=mix(p.y,max(p.y,crown),1.-smoothstep(1.3,3.1,off));
-  let y=mix(min(p.y,water.z-.24-.07*lump),bank,smoothstep(-.12,.22,off));
+  // Behind the hump the bed closes over the end of the water.
+  let bed=min(p.y,mix(water.z-.24-.07*lump-1.5*out*out,hump-.1,smoothstep(2.6,3.1,d)));
+  let y=mix(mix(bed,bank,smoothstep(-.12,.22,off)),p.y,smoothstep(3.1,3.7,d));
   // Stones at the edge lean out, and the water comes from between them.
-  let lean=.2*smoothstep(.02,.3,off)*(1.-smoothstep(.5,1.5,off))*(1.-smoothstep(0.,.8,d));
+  let lean=.34*smoothstep(.02,.3,off)*(1.-smoothstep(.5,1.5,off))*(1.-smoothstep(0.,.8,d));
   return vec3f(p.x,mix(p.y,y,cap),p.z+cap*lean);
 }
 fn bankRift(x:f32,z:f32)->f32 {
