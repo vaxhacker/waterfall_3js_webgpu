@@ -8,7 +8,7 @@ import { openFalls, seatRocks } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
-import { backdropOf, bare, coverOf, fallsIn, inPicture, lightOf, openingShot, screened, screens, type Frame, type Shot } from './herd-view'
+import { backdropOf, bare, coverOf, fallsIn, inPicture, lightOf, openingShot, screened, screens, type Cover, type Frame, type Shot } from './herd-view'
 import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 import { hides, isWhole, outline, type Body } from './trees-in-view'
 
@@ -50,19 +50,19 @@ class TreeView {
   readonly shot: Shot
   private readonly other: Shot
   private readonly frame: Frame
-  private readonly cover: ReturnType<typeof coverOf>
+  private readonly cover: Cover
   private readonly behind: ReturnType<typeof backdropOf>
   private readonly falls: readonly Point[]
   /** Deer and boulders, with the room they take. */
   private readonly taken: readonly (Place & { room: number })[]
   readonly slender: number
   private readonly level = new Map<string, boolean>()
-  constructor(readonly s: Settings, terrain: Terrain, screen: number, private readonly aside = false) {
-    this.land = landOf(s, terrain)
+  constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, private readonly aside = false) {
+    this.land = land
     this.shot = openingShot(s, terrain, screen)
     this.other = openingShot(s, terrain, screen < 1 ? screens.computer : screens.phone)
     this.frame = fallsIn(this.shot, this.land)
-    this.cover = coverOf(s, terrain, this.land)
+    this.cover = cover
     this.behind = backdropOf(this.shot, s, this.land, lightOf(s, this.land))
     const water = openFalls(s)
     this.falls = [.6, 2, 3.4, 4.8, 6.1].flatMap((y) => water(y).filter((_, i) => i % 4 === 2).map(({ x, z }): Point => [x, y, z]))
@@ -212,7 +212,9 @@ const runs = (s: Settings) => s.xmasTrain > 0 || !!s.routes.xmasTrain
 export const treesKey = (s: Settings, terrain: Terrain, screen: number) =>
   ['trees', s.xmasKind, s.xmasWidth, runs(s) && s.xmasGifts, s.deer, s.deerKind, s.deerSize, landKey(s, terrain), placesKey(s, terrain, screen)].join()
 function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean): Generator<Offer<ChristmasTree> | undefined, Offer<ChristmasTree>> {
-  const view = new TreeView(s, terrain, screen, aside), { land, middle, flaw } = view, sized = new Map<number, Tree[]>()
+  const ground = landOf(s, terrain)
+  yield
+  const view = new TreeView(s, terrain, screen, ground, yield* coverOf(s, terrain, ground), aside), { land, middle, flaw } = view, sized = new Map<number, Tree[]>()
   yield
   const usual = yield* spotsFor(view, .54)
   sized.set(.54, usual)

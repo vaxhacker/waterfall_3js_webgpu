@@ -115,6 +115,7 @@ const lightKeys = [
   'sky', 'sunlight', 'elevation', 'sun', 'fire', 'weather', 'snowCover', 'spray', 'liquid', 'liquidMix', 'temperature', 'freeze', 'iceGlaze',
   'mist', 'groundFog', 'fogOpacity', 'fogHeight', 'fogRadius', 'fogX', 'fogZ',
   'foliage', 'foreground', 'grass', 'shrubs', 'hemp', 'hempHeight', 'hempLeaf', 'pines', 'pineHeight', 'pineWidth', 'rocks',
+  'palmHeight', 'palmLean', 'palmKind', 'palmOther', 'palmShare',
 ] as const satisfies readonly (keyof Settings)[]
 const seen = new WeakMap<Settings, { terrain: Terrain, screen: number, key: string }>()
 /** Changes with whatever the places of a scene depend on: its land, its opening picture, its light and its plants. */
@@ -133,7 +134,7 @@ export function mirrored({ camera: { position: eye } }: Shot, { ground, water, w
 }
 
 /** How long a slice of a search may take, in milliseconds. */
-const slice = 3
+const slice = 2
 type Steps<T> = Generator<T | undefined, T>
 const idle = (work: () => void) => window.requestIdleCallback ? window.requestIdleCallback(work, { timeout: 60 }) : window.setTimeout(work, 12)
 const stop = (id: number) => { if (window.cancelIdleCallback) window.cancelIdleCallback(id); else clearTimeout(id) }

@@ -63,7 +63,7 @@ test('every look sets every deer setting but where they stand, and brings deer t
 /** The herd of a look on a screen, and what the opening picture shows of its first deer. */
 function shown(at, name, screen) {
   const { there, terrain, offer } = dressed(at, name, screen), { herd } = new h.Herding(there, terrain), land = h.landOf(there, terrain), shot = h.openingShot(there, terrain, screen), first = herd.find(({ slot }) => !slot)
-  return !first ? {} : { aside: offer.aside, there, herd, land, shot, first, high: h.heightIn(shot, first), share: h.seenIn(shot, first, land), clear: h.clearIn(shot, first, h.coverOf(there, terrain, land)) }
+  return !first ? {} : { aside: offer.aside, there, herd, land, shot, first, high: h.heightIn(shot, first), share: h.seenIn(shot, first, land), clear: h.clearIn(shot, first, h.finish(h.coverOf(there, terrain, land))) }
 }
 
 test('the first deer of every look is large and in plain sight on a computer', () => {

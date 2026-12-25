@@ -54,7 +54,7 @@ test('every deer of an arrangement stands where it was put, whole, clear of plan
     if (offer.aside) { assert.equal(device, 'phone'); continue }
     for (const { id, text } of offer.groups) {
       const said = `${id} in ${name} on a ${device}`, there = { ...s, deer: text }, wishes = h.readDeer(text).filter(Boolean), { herd } = new h.Herding(there, terrain)
-      const land = h.landOf(there, terrain), shot = h.openingShot(there, terrain, screen), cover = h.coverOf(there, terrain, land), falls = h.fallsIn(shot, land), middle = (falls.left + falls.right) / 2
+      const land = h.landOf(there, terrain), shot = h.openingShot(there, terrain, screen), cover = h.finish(h.coverOf(there, terrain, land)), falls = h.fallsIn(shot, land), middle = (falls.left + falls.right) / 2
       assert.equal(herd.length, wishes.length, `${said}: somebody is missing`)
       assert.ok(wishes.length >= h.herds.find((one) => one.id === id).core, said)
       for (const [i, deer] of herd.entries()) {

@@ -114,12 +114,12 @@ export const garlandOptions = options(xmasGarlands, (id) => picture('0 0 48 26',
 
 /** The trees of an arrangement in small, beside the falls or on both sides of them. */
 function groupPicture({ parts, across, where }: (typeof arrangements)[number]) {
-  const tall = [30, 27, 26, 25, 24, 23][parts.length - 1]!, falls = across ? 26 : 45, foot = where === 'edge' ? 29 : 38
-  const trees = parts.map(({ tall: size, inward, near }, i) => ({ high: tall * size, x: across ? i ? 41 : 11 : (parts.length > 3 ? 28 : 21) + .62 * tall * inward, y: foot + 5 * near })).sort((a, b) => a.y - b.y)
+  const tall = [30, 27, 26, 25, 24, 23][parts.length - 1]!, foot = where === 'edge' ? 31 : 38
+  const trees = parts.map(({ tall: size, inward, near }, i) => ({ high: tall * size, x: across ? i ? 42 : 10 : (parts.length > 3 ? 32 : 26) + .62 * tall * inward, y: foot + 5 * near })).sort((a, b) => a.y - b.y)
   const shape = (x: number, y: number, high: number) => svg`<path d=${`M${x} ${y - high}L${x + .34 * high} ${y}H${x - .34 * high}Z`} fill="#3f8157"/><path d=${`M${x} ${y - high}L${x + .34 * high} ${y}H${x}Z`} fill="#1d4a30"/>`
-  return picture('0 0 52 44', svg`<path d=${`M${falls - 3} 0H${falls + 3}V39H${falls - 3}Z`} fill="#f7ead3" opacity=".5"/>`,
-    where === 'edge' ? svg`<path d="M0 29H38V44H0Z" fill="#c9a08c" opacity=".3"/>` : nothingUnder,
-    where === 'water' ? svg`<path d="M6 41H36M13 43.4H30" stroke="#c9a08c" stroke-width="1.3" stroke-linecap="round"/>` : nothingUnder,
+  return picture('0 0 52 44', across ? svg`<path d="M23 2V39M26 0V41M29 3V38" stroke="#f7ead3" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>` : nothingUnder,
+    where === 'edge' ? svg`<path d="M4 31H42V44H4Z" fill="#c9a08c" opacity=".3"/>` : nothingUnder,
+    where === 'water' ? svg`<path d="M10 41H42M17 43.4H35" stroke="#c9a08c" stroke-width="1.3" stroke-linecap="round"/>` : nothingUnder,
     trees.map(({ x, y, high }) => svg`${shape(x, y, high)}<circle cx=${x} cy=${y - high - .6} r="1.9" fill="#fbe7ae"/>`))
 }
 const shortGroups: Readonly<Partial<Record<string, string>>> = { 'One tall tree': 'One', 'By the water': 'Water', 'Big and small': 'Two', 'Both sides': 'Sides', 'Forest edge': 'Forest', 'On the edge': 'Edge' }

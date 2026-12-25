@@ -6,7 +6,7 @@ import { seatRocks } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { Place } from './chosen'
-import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, tallOf, type Frame, type Shot, type Standing } from './herd-view'
+import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, tallOf, type Cover, type Frame, type Shot, type Standing } from './herd-view'
 import { apart, bankTop, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
@@ -75,16 +75,16 @@ class DeerView {
   readonly falls: Frame
   /** The other kind of picture. A scene is often sent from one to the other. */
   private readonly other: Shot
-  private readonly cover: ReturnType<typeof coverOf>
+  private readonly cover: Cover
   private readonly lit: ReturnType<typeof lightOf>
   /** Christmas trees and boulders, with the room they take. */
   private readonly taken: readonly (Place & { room: number })[]
-  constructor(readonly s: Settings, terrain: Terrain, screen: number, readonly needs = good, private readonly aside = false) {
-    this.land = landOf(s, terrain)
+  constructor(readonly s: Settings, terrain: Terrain, screen: number, land: Land, cover: Cover, readonly needs = good, private readonly aside = false) {
+    this.land = land
     this.shot = openingShot(s, terrain, screen)
     this.falls = fallsIn(this.shot, this.land)
     this.other = openingShot(s, terrain, screen < 1 ? screens.computer : screens.phone)
-    this.cover = coverOf(s, terrain, this.land)
+    this.cover = cover
     this.lit = lightOf(s, this.land)
     this.taken = [
       ...(s.xmasTrees ? treesOf(s, terrain).map(({ x, z, radius }) => ({ x, z, room: .8 * radius })) : []),
@@ -120,8 +120,9 @@ class DeerView {
     if (Math.abs(along(.42) - along(-.42)) > needs.steep * .84 * tall || needs.whole && !isWhole(shot, deer, land) || seenIn(shot, deer, land) < .8) return 0
     const clear = clearIn(shot, deer, this.cover)
     if (clear < needs.clear) return 0
-    // A deer that nobody makes out against its rock loses more than a well-framed one gains.
-    return plain + 40 * grade(contrastOf(shot, deer, s, land, this.lit), .1, .65) - 14 + 7 * clear + (isWhole(other, deer, land) ? 3 : 0)
+    // A deer that nobody makes out against its rock, or in the haze, loses more than a well-framed one gains.
+    const contrast = contrastOf(shot, deer, s, land, this.lit)
+    return plain + 40 * grade(contrast, .1, .65) - 14 - 25 * grade(contrast, .2, .08) + 7 * clear + (isWhole(other, deer, land) ? 3 : 0)
   }
   /** Whether the sky is behind its head. */
   against(deer: Standing) {
@@ -231,7 +232,9 @@ function* arrange(view: DeerView, { parts, core, high = false, here = parts.leng
 export const deerKey = (s: Settings, terrain: Terrain, screen: number) =>
   ['deer', s.deerKind, s.deerSize, s.xmasTrees, siteKey(s, terrain), placesKey(s, terrain, screen)].join()
 function* placesOn(s: Settings, terrain: Terrain, screen: number, aside: boolean, needs = good): Generator<Offer<Standing> | undefined, Offer<Standing>> {
-  const view = new DeerView(s, terrain, screen, needs, aside), { land, middle, flaw } = view
+  const ground = landOf(s, terrain)
+  yield
+  const view = new DeerView(s, terrain, screen, ground, yield* coverOf(s, terrain, ground), needs, aside), { land, middle, flaw } = view
   yield
   const spots = yield* spotsFor(view), tall = tallOf({ size: s.deerSize, animal: { kind: s.deerKind, role: 'female' } })
   const sites: Site[] = named(spread(spots, 1.5 * tall, 12, middle).map(({ x, y, z, count, placed: { heading } }) => ({ x, y, z, count, heading })), land)

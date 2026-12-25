@@ -50,14 +50,26 @@ export function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { gr
 }
 /** How far the spray drifts from the foot of the falls, in meters. */
 const drift = .9
-/** How high plants, spray and ground fog stand over each cell of the ground, in the amounts of now. */
-export function coverOf(s: Settings, terrain: Terrain, { ground, water, splash: { left, right, front } }: Land) {
+/** Whether something hangs or stands at a point. */
+export type Cover = (x: number, y: number, z: number) => boolean
+/** Where plants, spray, ground fog and the crowns of palms hide what is behind them, in the amounts of now. Plants are many, so it goes in steps. */
+export function* coverOf(s: Settings, terrain: Terrain, { ground, water, splash: { left, right, front } }: Land): Generator<undefined, Cover> {
   const tops = new Float32Array(terrain.heights.length).fill(-Infinity), { spacing } = terrain, spray = Math.min(1.5, s.spray / 60)
-  if (s.foliage) for (const { x, z, top, wide, kind, from } of terrain.plants ?? []) if (from < (kind === 'foreground' ? s.foreground : s[kind] / 100)) {
+  if (s.foliage) for (const [i, { x, z, top, wide, kind, from }] of (terrain.plants ?? []).entries()) if (from < (kind === 'foreground' ? s.foreground : s[kind] / 100)) {
+    if (i % 32 === 0) yield
     const hemp = kind === 'hemp', reach = .9 * wide * (hemp ? s.hempLeaf : 1), foot = terrain.at(x, z), height = (top - foot) * (hemp ? s.hempHeight : 1)
     for (let i = -reach; i <= reach; i += spacing) for (let j = -reach; j <= reach; j += spacing) if (i * i + j * j <= reach * reach) {
       const cell = terrain.cell(x + i, z + j)
       if (cell >= 0 && tops[cell]! < foot + height) tops[cell] = foot + height
+    }
+  }
+  // A crown hangs in the air: what stands under it shows.
+  const from = new Float32Array(tops.length).fill(Infinity), to = new Float32Array(tops.length).fill(-Infinity)
+  for (const { palm } of treeTrunks(s, terrain)) if (palm) {
+    const { x, y, z, height, lean: [across, along] } = palm, reach = 1.2
+    for (let i = -reach; i <= reach; i += spacing) for (let j = -reach; j <= reach; j += spacing) if (i * i + j * j <= reach * reach) {
+      const cell = terrain.cell(x + across * height + i, z + along * height + j)
+      if (cell >= 0) [from[cell], to[cell]] = [Math.min(from[cell]!, y + height - .6), Math.max(to[cell]!, y + height + .5)]
     }
   }
   const wide = .25 * s.pineHeight * s.pineWidth
@@ -69,9 +81,11 @@ export function coverOf(s: Settings, terrain: Terrain, { ground, water, splash: 
     }
   }
   const fog = s.groundFog * s.fogOpacity > 20 ? water + 2.2 * s.fogHeight : -Infinity
-  return (x: number, z: number) => Math.max(tops[terrain.cell(x, z)] ?? -Infinity,
-    x > left - drift && x < right + drift && z < front + drift ? spray : -Infinity,
-    fog > -Infinity && Math.hypot(x - s.fogX, z - s.fogZ) < .8 * s.fogRadius && ground(x, z) < water + .4 ? fog : -Infinity)
+  return (x, y, z) => {
+    const cell = terrain.cell(x, z)
+    return y < tops[cell]! || (y > from[cell]! && y < to[cell]!) || (y < spray && x > left - drift && x < right + drift && z < front + drift) ||
+      (y < fog && Math.hypot(x - s.fogX, z - s.fogZ) < .8 * s.fogRadius && ground(x, z) < water + .4)
+  }
 }
 
 /** Whether a building may stand before a thing, which is `wide` to each side. The
@@ -84,12 +98,12 @@ export const screened = ({ camera: { position: eye } }: Shot, { x, y, z }: Pick<
 })
 
 /** Whether no more than a leaf or a little spray is in front of a point. */
-export function bare({ camera: { position: eye } }: Shot, [x, y, z]: Point, cover: ReturnType<typeof coverOf>) {
+export function bare({ camera: { position: eye } }: Shot, [x, y, z]: Point, cover: Cover) {
   const far = Math.hypot(eye.x - x, eye.z - z), step = .1
   let hidden = 0
   for (let gone = .3; gone < far && hidden < .15; gone += step) {
     const t = gone / far
-    if (cover(x + (eye.x - x) * t, z + (eye.z - z) * t) > y + (eye.y - y) * t) hidden += step
+    if (cover(x + (eye.x - x) * t, y + (eye.y - y) * t, z + (eye.z - z) * t)) hidden += step
   }
   return hidden < .15
 }
@@ -122,7 +136,7 @@ export const seenIn = (shot: Shot, deer: Standing, land: Land) => shownOf(deer, 
 /** Whether a picture has all of a deer in it, from head to hoof. Water may cover its legs. */
 export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every(([x, y, z]) => inside(shot, [x, y, z]) && open(shot, [x, Math.max(.05, y), z], land))
 /** How much of its head, back and trunk is clear of leaves and spray, from 0 to 1. */
-export function clearIn(shot: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
+export function clearIn(shot: Shot, deer: Standing, cover: Cover) {
   const points = pointsOf(deer, [[.85, 1.35], [.6, topOf(deer)], [.35, .9], [0, .75], [-.4, .85]])
   return points.filter((point) => bare(shot, point, cover)).length / points.length
 }

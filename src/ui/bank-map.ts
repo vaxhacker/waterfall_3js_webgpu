@@ -255,7 +255,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected override render() {
     const { placing } = this, chosen = placing?.chosen(this.ring.slot) ?? -1
     return html`<div class="ground"><canvas aria-hidden="true"></canvas>${this.picture()}</div>
-      <div role="group" aria-label=${`${this.names.all} on the map`}>${this.spots(chosen)}${repeat(placing?.all ?? [], ({ slot }) => slot, (thing) => this.marks(thing, thing.slot === chosen))}</div>
+      <div class="pieces" role="group" aria-label=${`${this.names.all} on the map`}>${this.spots(chosen)}${repeat(placing?.all ?? [], ({ slot }) => slot, (thing) => this.marks(thing, thing.slot === chosen))}</div>
       <output class="why" aria-live="polite">${this.why ?? nothing}</output>`
   }
 }

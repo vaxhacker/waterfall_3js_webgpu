@@ -13,6 +13,8 @@
   border-radius: var(--map-corner, 14px);
   background: #a89474;
 }
+/* A ring at the edge ends there, as the land does. */
+.pieces { position: absolute; inset: 0; overflow: clip; border-radius: var(--map-corner, 14px); }
 canvas { display: block; width: 100%; height: 100%; }
 button { appearance: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 .turn, .off { position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; }
