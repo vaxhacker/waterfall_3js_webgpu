@@ -8,13 +8,24 @@ button { font-size: var(--ui-label); min-height: 36px; font-weight: 600; padding
   margin: 0;
   padding: 0;
   overflow: hidden;
-  color: var(--desk-text, #eef8ff);
-  background-color: var(--desk-panel-color, #0c1824fa);
+  /* The tour deck has dark ink on paper. A/B uses glass. Give this
+     top-layer surface its own paired ink and paper in either host. */
+  --aqua: #79eddc;
+  --ui-on-accent: #072a2a;
+  --ui-stroke: 1px solid #425466;
+  --desk-face: #fff;
+  --ui-radius: 5px;
+  color: #edf6ff;
+  color-scheme: dark;
+  background: #10202e;
+  border: 1px solid #556b7c;
+  border-radius: 10px;
+  box-shadow: 0 6px 30px #0006;
   font-size: var(--ui-label);
 }
 #sheet:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 header, footer, .banks { display: flex; gap: 6px; align-items: center; }
-header { padding: 9px 12px; border-bottom: var(--ui-stroke); }
+header { padding: 9px 12px; background: #1f3446; border-bottom: var(--ui-stroke); }
 h2 { flex: none; font-size: 15px; }
 header span { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .body { padding: 8px 12px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -54,7 +65,7 @@ input { width: 100%; accent-color: var(--aqua); margin: 0; min-width: 0; height:
 output { font-variant-numeric: tabular-nums; }
 footer { flex-wrap: wrap; justify-content: flex-end; padding: 7px 10px; border-top: var(--ui-stroke); }
 footer span { flex-basis: 100%; }
-.apply:enabled { color: var(--ui-on-accent); background: var(--aqua); }
+.apply:enabled, .apply:enabled:hover { color: var(--ui-on-accent); background: var(--aqua); }
 .apply:disabled { opacity: .5; }
 @media (pointer: coarse) {
   button { min-height: 42px; }

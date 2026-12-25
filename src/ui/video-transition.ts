@@ -181,7 +181,7 @@ export class VideoTransitionPicker extends LitElement {
   protected override render() {
     return html`${this.compact ? nothing : html`<button type="button" class="edit" aria-haspopup="dialog" aria-expanded=${!!this.start}
         @click=${() => this.open()}>${this.recipe ? html`${switchMark(this.recipe.name)}${this.recipe.name} · Edit` : 'Video transition…'}</button>`}
-      <div id="sheet" class="glass" popover="auto" role="dialog" aria-label=${'Video transition · ' + (this.label ?? '')}
+      <div id="sheet" popover="auto" role="dialog" aria-label=${'Video transition · ' + (this.label ?? '')}
         @keydown=${this.key} @beforetoggle=${(event: ToggleEvent) => { if (event.newState === 'closed') this.clean() }}>
         ${this.draft ? this.contents(this.draft) : nothing}
       </div>`
