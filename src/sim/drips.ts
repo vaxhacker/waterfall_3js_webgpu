@@ -70,8 +70,10 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
   const places = dripPlaces(s), rate = s.orbDrip, vary = s.orbDripVar, seed = s.orbSeed
   const end = dripMoment(s, event), life = Math.max(1e-3, (end - dripMoment(s, event - places)) / rate)
   const left = Math.min(life, Math.max(0, (end - phase) / rate)), since = life - left, share = since / life
-  const usual = Math.min(parent * 0.32, s.orbDripRadius)
-  const full = Math.min(parent * 0.32, s.orbDripRadius * (1 + (2 * beadNoise(seed + 1, event) - 1) * vary))
+  // Each place gets its own share of the water.
+  const fed = s.orbDripRadius * (1 + vary * (0.5 - 1.3 * beadNoise(seed + 6, (event - 1) % places)))
+  const usual = Math.min(parent * 0.32, fed)
+  const full = Math.min(parent * 0.32, fed * (1 + 0.6 * (2 * beadNoise(seed + 1, event) - 1) * vary))
   const thick = dripThickness(s), g = s.gravity * (1 - 0.8 * thick)
   const pace = Math.sqrt(usual / s.gravity)
   // A place that lets go every few moments never quite closes its neck.

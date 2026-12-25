@@ -219,26 +219,25 @@ fn dripThrough(p:vec3f,dir:vec3f,n:vec3f,eta:f32,d:Drip,coat:vec3f)->vec3f {
   return orbPixel(light,103.,p,found.x,point,v.clip.xy);
 }
 
-// The film on a form that drips. Beads of water run down it with a thin track
-// behind them, all of them towards the place where the drops leave.
+// The film on a form that drips. Water runs down it in threads of uneven
+// width, with lumps in them, towards the places where the drops leave.
 fn filmRun(turn:f32,down:f32,round:f32,lanes:f32,seed:f32,size:f32)->f32 {
   let x=turn*lanes/6.2831853;
   let lane=floor(x);
   let own=hash(lane*7.31+seed);
   let other=hash(lane*3.17+seed*2.3+5.);
-  let period=2.6+3.4*own;
-  let t=clockRounds(sceneSeconds(0.),period)+other;
+  let t=clockRounds(sceneSeconds(0.),2.3+2.9*own)+other;
   let run=t-floor(t);
-  // It hesitates, then runs.
-  let head=-.75+1.8*run*(.35+.65*run);
-  let bend=.18*sin(5.*down+6.28*own)+.09*sin(11.*down+9.*other);
-  let across=(x-lane-.5-.24*(other-.5)-bend)*6.2831853/lanes*round*size;
-  let past=(head-down)*size;
-  let bead=size*(.016+.022*own)*smoothstep(0.,.12,run)*(1.-smoothstep(.9,1.,run));
-  let from_=vec2f(across,past*select(.45,1.,past<0.));
-  let front=max(0.,1.-dot(from_,from_)/max(1e-9,bead*bead));
-  let track=max(0.,1.-across*across/max(1e-9,.2*bead*bead))*exp(-max(0.,past)/(9.*bead+1e-6))*step(0.,past);
-  return bead*(.5*front*front+.12*track*track);
+  // It hesitates, then runs, and dries up from behind.
+  let head=-.8+2.1*run*(.4+.6*run);
+  let past=head-down;
+  let bend=.14*sin(4.3*down+6.28*own)+.07*sin(9.7*down+9.*other)+.03*sin(21.*down+4.*own);
+  let across=(x-lane-.5-.26*(other-.5)-bend)*6.2831853/lanes*round*size;
+  let lump=1.+.3*sin(34.*down-19.*head+6.*own)+.22*sin(57.*down-27.*head);
+  let wide=size*(.007+.013*own*own)*lump*(1.+.5*exp(-30.*max(0.,past)));
+  let long=smoothstep(-.012,.02,past)*exp(-max(0.,past)*(2.2+4.*other))*smoothstep(0.,.1,run)*(1.-smoothstep(.88,1.,run));
+  let side=max(0.,1.-across*across/(wide*wide));
+  return .42*wide*long*side*side;
 }
 fn filmHeight(p:vec3f,a:Globule,index:u32)->f32 {
   let size=a.form.w;
@@ -255,20 +254,14 @@ fn filmHeight(p:vec3f,a:Globule,index:u32)->f32 {
     weight+=1.;
     fade*=smoothstep(2.2,4.4,sqrt(near)/max(1e-4,groupLens.drops[first+i].strike.x));
   }
+  // Straight down the surface, and on a sphere on to the middle of its drops.
   let to=(p-a.ball.xyz)/size;
-  var turn=0.;
-  var round=.75;
-  if(index<u32(groupLens.counts.z)){
-    let q=ribbonLocal((p-a.ball.xyz)/orbScale(a));
-    turn=atan2(q.z,q.x);
-  }else{
-    let from_=select(vec3f(0.),sink/max(1.,weight)-a.ball.xyz,weight>0.)/size;
-    let out=to.xz-from_.xz*(.5-.5*to.y);
-    turn=atan2(out.y,out.x);
-    round=length(out);
-  }
+  var out=to.xz;
+  if(index>=u32(groupLens.counts.z)&&weight>0.){out-=(sink/weight-a.ball.xyz).xz/size*(.5-.5*to.y);}
+  let turn=atan2(out.y,out.x);
+  let round=length(out);
   let swell=sin(clockAngle(sceneSeconds(0.),5.,-13.*to.y+3.*sin(2.*turn+a.form.z)));
-  return fade*(filmRun(turn,-to.y,round,13.,a.form.z,size)+filmRun(turn+2.,-to.y,round,8.,a.form.z+17.,size)
+  return fade*(filmRun(turn,-to.y,round,19.,a.form.z,size)+filmRun(turn+2.,-to.y,round,12.,a.form.z+17.,size)
     +.0011*size*swell*smoothstep(-.7,.6,-to.y));
 }
 fn filmed(p:vec3f,n:vec3f,index:u32,pixel:f32,strength:f32)->vec3f {

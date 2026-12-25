@@ -740,6 +740,7 @@ export class SuspendedField {
   ribbons = 0
   segments = 0
   sides = 0
+  private time = 0
   /** Rows of the table before the first drop. */
   forms = 0
   /** Drops that hang. Their rows come next. */
@@ -757,6 +758,7 @@ export class SuspendedField {
     travel = 0,
   ) {
     const primary = Math.max(0, Math.min(primaries, Math.round(s.orbCount)))
+    this.time = time
     this.shades.fill(0)
     this.ribbons = Math.max(0,Math.min(primary, Math.round(s.orbRibbons)))
     if (!primary) {
@@ -936,7 +938,9 @@ export class SuspendedField {
       const along = seats > 1 ? (2 * (seat + 0.5 + 0.7 * turn)) / seats - 1 : turn
       return this.attach(i, along * s.orbDripSpread, 0, point)
     }
-    this.attach(i, s.orbDripSpread * (seats > 1 ? 0.3 + 0.7 * near : 0.5 * near), (tau * (seat + 0.6 * turn)) / seats + tau * beadNoise(s.orbSeed + 5, i), point)
+    // One place at the bottom, the others round it.
+    const out = s.orbDripSpread * (seat ? 0.75 + 0.25 * near : 0.3 * near)
+    this.attach(i, out, (tau * (seat + 0.6 * turn)) / seats + tau * beadNoise(s.orbSeed + 5, i), point)
     const a = this.data
     for (let j = this.ribbons; j < forms; j++) {
       const k = headerLength + j * sphereStride
@@ -962,6 +966,14 @@ export class SuspendedField {
     this.hung = 0
     if (!next) return 0
     if (s.orbDrip > 0) {
+      // The small ones that float along are drops as well, and swing like them.
+      for (let i = Math.round(s.orbCount); i < this.forms; i++) {
+        const k = headerLength + i * sphereStride, r = a[k + 7]!
+        if (a[k + 8]) continue
+        const swing = Math.sin(0.4 * dripPace(s, r) * this.time + a[k + 6]!) * (1 - dripThickness(s))
+        a[k + 3]! /= Math.sqrt(1 + 0.15 * swing)
+        a[k + 4]! *= 1 + 0.15 * swing
+      }
       const places = dripPlaces(s), first = Math.floor(phase)
       for (let event = Math.max(1, first); event <= first + places + 1; event++) {
         if (dripMoment(s, event) <= phase || dripMoment(s, event - places) > phase || this.hung === maxDripPlaces) continue

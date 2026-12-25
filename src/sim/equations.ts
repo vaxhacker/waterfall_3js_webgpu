@@ -7,6 +7,7 @@ import { riverSupply } from './inflow'
 import { floodActive, floodLevel, floodLimit } from './flood-memory'
 import { companionAt, parhelionAzimuth } from './suns'
 import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
+import { dripPlaces } from './drips'
 import { capillaryHz, sphereOptics } from './suspended'
 import { branchBudget, branchDrying, branchMist, rainSoak } from './branches'
 import { growthAt } from './growth'
@@ -548,7 +549,7 @@ export function equations(
       optics('Twist in one circuit', 'Δφ = π · half turns', Math.PI * Math.round(s.orbHalfTurns), 'rad')
     }
     if (s.orbDrip > 0) {
-      optics('Drop interval per site', 'Δt = sites / rate', Math.round(s.orbDripSites)/s.orbDrip, 's')
+      optics('Drop interval per site', 'Δt = sites / rate', dripPlaces(s)/s.orbDrip, 's')
       optics('Nominal drip supply', 'Q = rate · 4πr³ / 3', s.orbDrip * 4000 * Math.PI * s.orbDripRadius**3 / 3, 'L/s')
     }
     optics('Capillary frequency', 'ν₂ = √(8σ / ρR³) / 2π', capillaryHz(s), 'Hz')
