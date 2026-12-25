@@ -23,7 +23,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Orbital drift](https://thewaterfall.co/#t=gmpbz1) | 1 min 28 s | 5 | Lunar Falls | The River Stops |
 | [Night shift](https://thewaterfall.co/#t=1a8jpzl) | 1 min 2 s | 6 | Four Stacks | C Drive |
 | [After dark](https://thewaterfall.co/#t=13q8gm3) | 1 min 22 s | 6 | The Belfry | Firefly Garden |
-| [Signal damage](https://thewaterfall.co/#t=tc85gq) | 41 s | 6 | Wish You Were Here | Last Raster |
+| [Signal damage](https://thewaterfall.co/#t=tc85gq) | 39 s | 6 | Wish You Were Here | Last Raster |
 | [Infinite mirrors](https://thewaterfall.co/#t=m6hl9x) | 1 min 4 s | 5 | Glass Harmonica | Gravity Rose |
 | [Beyond the glass](https://thewaterfall.co/#t=m1qttl) | 2 min | 8 | Hidden Sanctuary | Soft Reset |
 | [Life below the falls](https://thewaterfall.co/#t=muc29j) | 1 min 30 s | 6 | The Manta Garden | A Choir of Bells |
@@ -90,15 +90,17 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Long Way to Grand Marais](https://thewaterfall.co/#t=hdhzaj) | 2 min 30 s | 9 | Munising Falls · Winter | Sable Falls |
 | [Lost Property](https://thewaterfall.co/#t=1iuz8f0) | 4 min 44 s | 12 | Open All Winter | Someone Is Keeping Count |
 | [A Week in December](https://thewaterfall.co/#t=1adoium) | 1 min 15 s | 4 | The Lights Stay On Tonight | Nobody Lives Out Here |
+| [The Wrong Side of the Railing](https://thewaterfall.co/#t=1trr90y) | 3 min 35 s | 12 | Step Back, Please | Nothing Is Holding It Up |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
+| [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
 | [Once Around the Power Station](https://thewaterfall.co/#t=16rshln) | 2 min 17 s | 8 | Below the Kick | Four Stacks |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 552 scenes across 84 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 563 scenes across 85 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1071,3 +1073,19 @@ Use Find in your browser to search 552 scenes across 84 collections. Numbers mat
 | 550 | [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) | Water | Ultra photorealistic | It has gone around since breakfast. Nobody is allowed to open anything before it stops. |
 | 551 | [Candles for the Ice](https://thewaterfall.co/#p=ch182u) | Water | Ultra photorealistic | The falls stopped in November. Two trees keep the candles burning until they start again. |
 | 552 | [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) | Water | Ultra photorealistic | The nearest road is two valleys away. Five trees, every silver ball in its place, and not one footprint. |
+
+### The Wrong Side of the Railing
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 553 | [Step Back, Please](https://thewaterfall.co/#p=ji27g0) | Water | Ultra photorealistic | The railing was going to be put in on Monday. |
+| 554 | [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) | Water | Ultra photorealistic | The sun goes through every thread on its way down. The river does not charge for the gold. |
+| 555 | [Full of Holes](https://thewaterfall.co/#p=bqffpa) | Water | Ultra photorealistic | It left the edge in one piece. That was the last time. |
+| 556 | [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) | Water | Ultra photorealistic | Cold is on the left, hot is on the right. The plumber has been told. |
+| 557 | [Here It Comes](https://thewaterfall.co/#p=8oiz99) | Water | Ultra photorealistic | Lie down under sixty meters of falling water. The view is free and very short. |
+| 558 | [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) | Water | Ultra photorealistic | The river has been asking since the last ice age. The answer has not changed. |
+| 559 | [A Penny for the River](https://thewaterfall.co/#p=q71xas) | Water | Ultra photorealistic | Eight pennies, one wish. The river is still counting them. |
+| 560 | [Still Polishing](https://thewaterfall.co/#p=11qh4j2) | Water | Ultra photorealistic | The river started on these nine thousand years ago. It is still not happy with the one in front. |
+| 561 | [Soft Landing](https://thewaterfall.co/#p=iharum) | Liquid metal | Ultra photorealistic | Every drop of metal puts one foot down first, to check that the pool is there. |
+| 562 | [Do Not Look Up](https://thewaterfall.co/#p=pbore1) | Magma | Ultra photorealistic | You looked. |
+| 563 | [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) | Water | Ultra photorealistic | It let go of the edge a while ago and has not noticed yet. |
