@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { growthUniforms } from './src/sim/growth'
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
       export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
-      export { warmMossTiles } from './src/gpu/moss-tiles'
+      export { MossTiles, warmMossTiles } from './src/gpu/moss-tiles'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
       export { assignable } from './src/sim/destinations'
@@ -25,7 +25,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -537,5 +537,46 @@ test('what stands off the coat grows only where the coat does', { skip: !process
     for (const [key, value] of Object.entries(saved)) value === undefined ? delete globalThis[key] : Object.assign(globalThis, { [key]: value })
     device.destroy()
     ctx.renderer.destroy()
+  }
+})
+
+test('the close detail of every kind repeats without a cut at the edge of its tile', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const { gpu, globals } = nativeGpu([])
+  const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
+  Object.assign(globalThis, globals)
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals, side = 1024
+    const make = device.createTexture.bind(device)
+    let sheet
+    device.createTexture = (d) => {
+      const texture = make({ ...d, usage: d.usage | T.COPY_SRC })
+      if (d.label === 'Moss tiles') sheet = texture
+      return texture
+    }
+    const tiles = new MossTiles(device, side)
+    const kinds = ['cushion', 'feather', 'peat', 'curtain', 'star', 'map', 'leaf', 'sunburst', 'beard']
+    for (const [layer, name] of kinds.entries()) {
+      const cmd = device.createCommandEncoder(), pixels = device.createBuffer({ size: 4 * side * side, usage: B.MAP_READ | B.COPY_DST })
+      tiles.encode(cmd, [layer], true)
+      cmd.copyTextureToBuffer({ texture: sheet, origin: [0, 0, layer] }, { buffer: pixels, bytesPerRow: 4 * side }, [side, side])
+      device.queue.submit([cmd.finish()])
+      await pixels.mapAsync(GPUMapMode.READ)
+      const image = new Uint8Array(pixels.getMappedRange()), high = (x, y) => image[4 * (y * side + x)]
+      /** The mean step in height from one line of pixels to the next, all around the tile. */
+      const steps = (at) => Array.from({ length: side }, (_, i) => {
+        let sum = 0
+        for (let j = 0; j < side; j++) sum += Math.abs(at(i, j) - at((i + 1) % side, j))
+        return sum / side
+      })
+      for (const [way, line] of [['across', steps(high)], ['down', steps((i, j) => high(j, i))]]) {
+        const edge = line.pop(), most = Math.max(...line)
+        assert.ok(edge <= 1.15 * most, `${name} ${way}: ${edge.toFixed(1)} at the edge, ${most.toFixed(1)} at most inside`)
+      }
+      pixels.destroy()
+    }
+  } finally {
+    device.destroy()
+    Object.assign(globalThis, saved)
   }
 })
