@@ -999,7 +999,7 @@ test('both live morphs keep the full image visible until the arriving stage take
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 27 + reels.length)
+  assert.equal(tours.length, 28 + reels.length)
   assert.ok(tours.every((tour) => tour.name !== 'Showcase'))
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))

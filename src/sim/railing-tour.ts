@@ -327,7 +327,7 @@ export const scenes = [
   near(
     'Do Not Look Up',
     'Basalt needles · Lava comes over the edge',
-    'You looked.',
+    'You looked anyway.',
     'Drones',
     {
       ...under,
