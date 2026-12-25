@@ -366,7 +366,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'spheres') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+      .running=${this.playing} .rig=${this.rig} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

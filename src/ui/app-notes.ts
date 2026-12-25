@@ -46,7 +46,7 @@ export const appNotes = {
     'Freeze the falls from the banks inward, then lengthen and thicken the icicles.',
     'The key to the ice house has hung from the same icicle since March.'),
   spheres: note(['water', 'chrome', 'suspended'],
-    'Hang liquid orbs and ribbons in the air, then move, stretch and tether the group.',
+    'Pick a place for liquid orbs and ribbons. Set them in motion and shape the drops they shed.',
     'The pressing plant returned the sleeve. Nobody could get the drops to stay on it.'),
   liquid: note(['water', 'liquid', 'mix'],
     'Blend liquids and tune their viscosity, surface tension and sheen.',

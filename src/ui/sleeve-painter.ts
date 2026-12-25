@@ -1,12 +1,85 @@
 import type { Settings } from '../sim/settings'
-import { headerLength, sphereAnchor, sphereFloats, sphereStride, type SuspendedField } from '../sim/suspended'
+import { headerLength, neckStart, neckStride, sphereAnchor, sphereStride, type SuspendedField } from '../sim/suspended'
 import { copyFragment, formVertex, liquidFragment, paperFragment, shadowFragment, wholeVertex } from './sleeve-shaders'
 import type { Frame, Sleeve } from './spheres-layout'
 
-const rows = (sphereFloats - headerLength) / sphereStride
+const rows = (neckStart - headerLength) / sphereStride
+// Five vec4s: form, axes, contact or neck, timing, and two beads on the thread.
+const columns = 5, stride = columns * 4
 const near = 32
 const tau = 2 * Math.PI
 type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
+
+/** Build the texture rows independently of the graphics context. */
+export class SleeveForms {
+  readonly drops = new Float32Array(rows * stride)
+  readonly forms = new Float32Array(rows * 8)
+  readonly large = new Float32Array(near * 4)
+
+  /** Sort the cluster into forms that each fit one quad, farthest first. */
+  arrange(field: SuspendedField, s: Settings, travel: number, { x, y, scale }: Frame) {
+    const { drops, forms } = this, d = field.data, a = sphereAnchor(s, travel)
+    const total = field.count, solid = field.forms, hanging = solid + field.hung
+    const neck = (i: number) => neckStart + (i - solid) * neckStride
+    const seat = (i: number) => headerLength + i * sphereStride
+    const groups: { parts: number[]; soft: number[]; kind: number }[] = [], host = new Map<number, (typeof groups)[number]>()
+    for (let i = 0; i < solid; i++) {
+      const k = seat(i), mate = d[k + 8]!
+      if (mate < 0) continue
+      const group = { parts: [i], soft: [0], kind: i < field.ribbons ? 2 : 0 }
+      groups.push(group)
+      host.set(i, group)
+      if (mate > 0) {
+        group.parts.push(mate - 1)
+        group.soft.push(d[k + 9]! * scale)
+        host.set(mate - 1, group)
+      }
+    }
+    // The solver knows which surface fed the drop, including a ribbon or
+    // the other half of a merged pair. A falling bead has no such link.
+    for (let i = solid; i < total; i++) {
+      const group = i < hanging ? host.get(d[neck(i) + 7]!) : undefined
+      if (group) {
+        group.parts.push(i)
+        group.soft.push(d[seat(i) + 12]! * scale)
+      } else groups.push({ parts: [i], soft: [0], kind: 0 })
+    }
+    const depth = (group: (typeof groups)[number]) => d[seat(group.parts[0]!) + 2]!
+    groups.sort((p, q) => depth(p) - depth(q))
+    let row = 0
+    groups.forEach(({ parts, soft, kind }, n) => {
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+      const start = row, most = Math.max(...soft)
+      parts.forEach((i, j) => {
+        const k = seat(i), cx = x + (d[k]! - a.x) * scale, cy = y - (d[k + 1]! - a.y) * scale, r = d[k + 3]! * scale, h = d[k + 4]! * scale, pad = most * .3 + 1.5
+        left = Math.min(left, cx - r - pad)
+        right = Math.max(right, cx + r + pad)
+        top = Math.min(top, cy - h - pad)
+        bottom = Math.max(bottom, cy + h + pad)
+        const offset = row++ * stride
+        drops.set([cx, cy, (d[k + 2]! - a.z) * scale, r, h, d[k + 5]!, d[k + 6]!, soft[j]!], offset)
+        drops.fill(0, offset + 8, offset + stride)
+        drops[offset + 13] = d[k + 7]! * scale
+        if (i < solid) {
+          drops.set(d.subarray(k + 12, k + 16), offset + 8)
+          drops[offset + 12] = d[k + 10]!
+        } else if (i < hanging && j) {
+          const b = neck(i), reach = (d[b + 1]! - d[k + 1]!) * scale
+          drops.set([reach, d[b + 3]! * scale, d[b + 4]! * scale, d[b + 5]! * scale, d[b + 6]! * scale], offset + 8)
+          drops[offset + 14] = 1
+          drops.set([d[b + 8]!, d[b + 9]! * scale, d[b + 10]!, d[b + 11]! * scale], offset + 16)
+          top = Math.min(top, cy - reach - pad)
+        }
+      })
+      forms.set([left, top, right, bottom, start, parts.length, kind || (parts.length > 1 ? 1 : 0), 0], n * 8)
+    })
+    // The largest forms are the ones worth seeing in each other.
+    const order = Array.from({ length: row }, (_, i) => i).filter(i => drops[i * stride + 3]! > 2).sort((p, q) => drops[q * stride + 13]! - drops[p * stride + 13]!).slice(0, near)
+    this.large.fill(0)
+    order.forEach((i, n) => { this.large.set([drops[i * stride]!, drops[i * stride + 1]!, drops[i * stride + 2]!, drops[i * stride + 13]!], n * 4) })
+    return { drops: row, forms: groups.length, nearby: order.length }
+  }
+}
 
 /** Paints the orbs over the printed sleeve. The paper is drawn once for each
  * size, and a frame costs only the pixels the orbs and their shadows cover. */
@@ -21,9 +94,7 @@ export class SleevePainter {
   private readonly target: WebGLFramebuffer
   private readonly parallel: KHR_parallel_shader_compile | null
   private readonly waiting: Program[]
-  private readonly drops = new Float32Array(rows * 16)
-  private readonly forms = new Float32Array(rows * 8)
-  private readonly large = new Float32Array(near * 4)
+  private readonly cluster = new SleeveForms()
   private readonly shade = new Float32Array(24)
   private last = new Float32Array(0)
   private printed = ''
@@ -41,7 +112,7 @@ export class SleevePainter {
     this.liquid = this.build(formVertex, liquidFragment)
     this.waiting = [this.paperPaint, this.copy, this.shadow, this.liquid]
     this.paper = gl.createTexture()!
-    this.dropTable = this.table(4)
+    this.dropTable = this.table(columns)
     this.formTable = this.table(2)
     this.target = gl.createFramebuffer()!
     gl.bindVertexArray(gl.createVertexArray())
@@ -124,63 +195,8 @@ export class SleevePainter {
     gl.deleteTexture(letters)
   }
 
-  /** Sort the cluster into forms that each fit one quad, farthest first. */
-  private arrange(field: SuspendedField, flying: number, s: Settings, travel: number, { x, y, scale }: Frame) {
-    const { drops, forms } = this, d = field.data, a = sphereAnchor(s, travel)
-    const total = field.count, solid = Math.min(total, Math.round(s.orbCount) + Math.round(s.orbSatellites)), hanging = total - flying
-    const seat = (i: number) => headerLength + i * sphereStride
-    const groups: { parts: number[]; soft: number[]; kind: number }[] = [], host = new Map<number, (typeof groups)[number]>()
-    for (let i = 0; i < solid; i++) {
-      const k = seat(i), mate = d[k + 8]!
-      if (mate < 0) continue
-      const group = { parts: [i], soft: [0], kind: i < field.ribbons ? 2 : 0 }
-      groups.push(group)
-      host.set(i, group)
-      if (mate > 0) {
-        group.parts.push(mate - 1)
-        group.soft.push(d[k + 9]! * scale)
-        host.set(mate - 1, group)
-      }
-    }
-    // A bead on its neck is drawn out of the orb it hangs from.
-    for (let i = solid; i < total; i++) {
-      const k = seat(i)
-      let best = -1, least = Infinity
-      if (i < hanging) for (let n = field.ribbons; n < Math.round(s.orbCount); n++) {
-        const p = seat(n), gap = Math.hypot(d[p]! - d[k]!, d[p + 1]! - d[k + 1]!, d[p + 2]! - d[k + 2]!) - Math.max(d[p + 3]!, d[p + 4]!)
-        if (gap < least) { least = gap; best = n }
-      }
-      const group = host.get(best)
-      if (group && least < d[k + 4]! * 3) {
-        group.parts.push(i)
-        group.soft.push(Math.max(2, d[k + 3]! * scale * 1.1))
-      } else groups.push({ parts: [i], soft: [0], kind: 0 })
-    }
-    const depth = (group: (typeof groups)[number]) => d[seat(group.parts[0]!) + 2]!
-    groups.sort((p, q) => depth(p) - depth(q))
-    let row = 0
-    groups.forEach(({ parts, soft, kind }, n) => {
-      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-      const start = row, most = Math.max(...soft)
-      parts.forEach((i, j) => {
-        const k = seat(i), cx = x + (d[k]! - a.x) * scale, cy = y - (d[k + 1]! - a.y) * scale, r = d[k + 3]! * scale, h = d[k + 4]! * scale, pad = most * .3 + 1.5
-        left = Math.min(left, cx - r - pad)
-        right = Math.max(right, cx + r + pad)
-        top = Math.min(top, cy - h - pad)
-        bottom = Math.max(bottom, cy + h + pad)
-        drops.set([cx, cy, (d[k + 2]! - a.z) * scale, r, h, d[k + 5]!, d[k + 6]!, soft[j]!, ...(i < solid ? [d[k + 12]!, d[k + 13]!, d[k + 14]!, d[k + 15]!, d[k + 10]!] : [0, 0, 0, 0, 0]), d[k + 7]! * scale, 0, 0], row++ * 16)
-      })
-      forms.set([left, top, right, bottom, start, parts.length, kind || (parts.length > 1 ? 1 : 0), 0], n * 8)
-    })
-    // The largest forms are the ones worth seeing in each other.
-    const order = Array.from({ length: row }, (_, i) => i).filter(i => drops[i * 16 + 3]! > 2).sort((p, q) => drops[q * 16 + 13]! - drops[p * 16 + 13]!).slice(0, near)
-    this.large.fill(0)
-    order.forEach((i, n) => { this.large.set([drops[i * 16]!, drops[i * 16 + 1]!, drops[i * 16 + 2]!, drops[i * 16 + 13]!], n * 4) })
-    return { drops: row, forms: groups.length, nearby: order.length }
-  }
-
   /** Paint a frame, unless it would match the one on show. */
-  paint(field: SuspendedField, flying: number, s: Settings, time: number, travel: number, frame: Frame, at: Sleeve, density: number, font: string) {
+  paint(field: SuspendedField, s: Settings, time: number, travel: number, frame: Frame, at: Sleeve, density: number, font: string) {
     const { gl } = this, unit = at.side / 480 * .95, size = `${at.width} ${at.height} ${density}`
     if (this.printed !== size) {
       gl.canvas.width = Math.round(at.width * density)
@@ -191,17 +207,22 @@ export class SleevePainter {
       this.printed = size
       if (first) return false
     }
-    const count = this.arrange(field, flying, s, travel, frame), h = field.data
+    const { drops, forms, large } = this.cluster
+    const count = this.cluster.arrange(field, s, travel, frame), h = field.data
     this.shade.set([h[0]!, h[1]!, h[2]!, s.orbLocal, h[4]!, h[5]!, h[6]!, h[7]!, h[8]!, h[9]!, h[10]!, s.orbDispersion * 1.8, h[13]!, h[14]!, h[30]!, h[31]!,
       h[20]!, h[21]!, h[23]!, h[19]!, h[22]!, h[24]!, s.orbCaustic, s.orbRadius * frame.scale * .92 * Math.sqrt(s.orbRefraction / 4.2)])
     // Every wave below repeats after a whole number of turns at a tenth of its speed.
     const clock = s.orbRipple > 0 ? time % (tau * 10) : 0, glint = s.orbShimmer > 0 ? (time * s.orbShimmerHz * tau) % (tau * 10) : 0
-    const used = count.drops * 16, now = new Float32Array(used + 27)
-    now.set(this.drops.subarray(0, used))
+    const start = count.drops * stride, used = start + count.forms * 8, now = new Float32Array(used + 31)
+    now.set(drops.subarray(0, start))
+    now.set(forms.subarray(0, count.forms * 8), start)
+    now[used + 27] = count.forms
     now.set(this.shade, used)
     now[used + 24] = clock
     now[used + 25] = frame.scale
     now[used + 26] = glint
+    // A paused ribbon can turn without changing its bounding sphere.
+    if (field.ribbons) now.set(h.subarray(25, 28), used + 28)
     if (this.shown === size && now.length === this.last.length && now.every((value, i) => value === this.last[i])) return false
     this.last = now
     this.shown = size
@@ -216,7 +237,7 @@ export class SleevePainter {
     gl.uniform1f(this.copy.at('tall'), gl.canvas.height)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     if (!count.forms) return true
-    for (const [unit, texture, width, data, tall] of [[2, this.dropTable, 4, this.drops, count.drops], [3, this.formTable, 2, this.forms, count.forms]] as const) {
+    for (const [unit, texture, width, data, tall] of [[2, this.dropTable, columns, drops, count.drops], [3, this.formTable, 2, forms, count.forms]] as const) {
       gl.activeTexture(gl.TEXTURE0 + unit)
       gl.bindTexture(gl.TEXTURE_2D, texture)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, tall, gl.RGBA, gl.FLOAT, data)
@@ -236,7 +257,7 @@ export class SleevePainter {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         gl.uniform1i(u('paper'), 1)
         gl.uniform1i(u('nearby'), count.nearby)
-        gl.uniform4fv(u('near'), this.large)
+        gl.uniform4fv(u('near'), large)
         gl.uniform4f(u('liquid'), v[0]!, v[1]!, v[2]!, v[3]!)
         gl.uniform4f(u('hue'), v[4]!, v[5]!, v[6]!, v[7]!)
         gl.uniform4f(u('finish'), v[8]!, v[9]!, v[10]!, v[11]!)
