@@ -55,6 +55,7 @@ function drawn(land = {}) {
     return now
   }
   now.thin = (pond) => ice.thin(pond)
+  now.restart = () => ice.restart()
   now.ground = () => ice.ground
   /** Center and depth of the falls at the foot, and what has not melted. */
   now.foot = () => now.frame.slice(32 + 12 * 8, 32 + 12 * 8 + 5)
@@ -306,6 +307,14 @@ test('a drop from an icicle goes on from where it is when its pace moves, whatev
       before = seen
     }
   }
+})
+
+test('a scene that starts over hangs its drops as a new one does', () => {
+  const winter = { ...cold, freeze: 90 }, still = drawn().show({ ...winter, iceDrip: .9 }, 0).icicles, now = drawn()
+  for (let k = 0; k < 60; k++) now.show({ ...winter, iceDrip: .5 + .4 * k / 59 }, 5 + k / 60)
+  assert.notDeepEqual(now.icicles, still, 'moving the pace has moved the drops')
+  now.restart()
+  assert.deepEqual(now.show({ ...winter, iceDrip: .9 }, 0).icicles, still)
 })
 
 test('lava and liquid metal keep all ice away', () => {

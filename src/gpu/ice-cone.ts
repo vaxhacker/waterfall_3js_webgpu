@@ -114,6 +114,10 @@ export class IceConeDraw {
     return moved
   }
   /** `level` is how far the pool stands above its normal height. */
+  /** Another scene, or the same from its start: its drops hang as they always do. */
+  restart() {
+    this.dripped = { time: 0, by: new Map() }
+  }
   update(s: Settings, terrain: Terrain, level: number, quality: number, time: number) {
     // In a morph this is the scene the ice grew in, not the blend.
     const { ice, full, left } = iceNow(s)

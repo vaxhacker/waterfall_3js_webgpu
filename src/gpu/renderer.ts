@@ -1064,6 +1064,7 @@ export class Renderer {
   }
   clear() {
     this.reset = true
+    this.iceCone?.restart()
     this.looks.open()
   }
   private timer?: RenderTimer
