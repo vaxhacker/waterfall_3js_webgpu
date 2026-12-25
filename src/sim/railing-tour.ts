@@ -414,5 +414,6 @@ export const cues: ReelCue[] = [
   stop('Soft Landing', { push: 12, yaw: 14 }),
   // The eyes go up, after all.
   stop('Do Not Look Up', { tilt: -27, yaw: 8 }, { patch: { framePitch: -4 } }),
-  stop('Nothing Is Holding It Up', { push: 8, yaw: -12 }),
+  // As slow as the lava. If the clock sped up before the lava is gone, it would flicker.
+  stop('Nothing Is Holding It Up', { push: 8, yaw: -12 }, { patch: { timeScale: 0.09 } }),
 ]
