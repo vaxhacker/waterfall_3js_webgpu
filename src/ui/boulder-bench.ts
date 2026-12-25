@@ -22,6 +22,9 @@ interface Hand {
   touch: boolean
   /** Whether that boulder was the chosen one already. */
   again: boolean
+  /** The selection to restore if this drag is cancelled. */
+  prior: MovingBoulder | undefined
+  outside: boolean
   /** It has moved far enough to pick the boulder up. */
   carries: boolean
   /** The pointer now, where it went down, and its distance from the boulder's middle then. */
@@ -92,6 +95,13 @@ export class BoulderBench {
   get holding() { return !!this.hand?.carries }
   /** A pointer is down on a boulder, whether it has picked it up yet or not. */
   get touched() { return !!this.hand?.piece }
+  get cancelling() { return !!this.hand?.outside }
+  /** Only replacing a rock by dragging a new one into a full pile. */
+  get replacing() {
+    const { hand, pile } = this
+    if (hand?.shape && !hand.off && pile.hand?.before.every(Boolean)) return pile.hand.before[hand.place]?.shape
+    return undefined
+  }
   /** Off the falls with a boulder that was in them. */
   get returning() { return !!this.hand?.carries && this.hand.off && !this.hand.shape }
   /** Nothing moves, and nothing will until somebody touches it. */
@@ -171,7 +181,7 @@ export class BoulderBench {
   down(at: Point, touch: boolean, shape?: BoulderShape) {
     const piece = shape ? undefined : this.hit(at, touch ? 12 : 5)
     this.hand = {
-      piece, shape, touch, again: !!piece && piece === this.chosen, carries: false, now: at, start: at, held: at, grab: { x: 0, y: 0 },
+      piece, shape, touch, prior: this.chosen, outside: false, again: !!piece && piece === this.chosen, carries: false, now: at, start: at, held: at, grab: { x: 0, y: 0 },
       goals: undefined, scouted: 0, place: piece ? this.pile.place(piece) : -1, off: !piece, wait: 0, speed: 0, moved: 0, travel: 0, age: 0,
     }
     if (!piece) return
@@ -225,6 +235,14 @@ export class BoulderBench {
     // It slips into the middle of the hand, and on a touch screen above the finger.
     hand.held = { x: now.x - grab.x * (1 - k), y: now.y - grab.y * (1 - k) - (touch ? (hand.off ? 30 : 12) * k : 0) }
     if (this.slipped(hand)) return
+    // Only the picture and its ledge accept a drop. Passing across the
+    // controls can never drop a stone or return one to the shelf.
+    const outside = now.x < 0 || now.x > 2 * this.view.across || now.y < 0 || now.y > this.layout.names
+    if (outside !== hand.outside) {
+      hand.outside = outside
+      this.hooks.said()
+    }
+    if (outside) return
     if (now.y > this.view.floor + (hand.off ? -4 : 12)) {
       if (hand.off) return
       this.pile.away()
@@ -284,7 +302,7 @@ export class BoulderBench {
     if (hand.carries && !(this.slipped(hand) && hand.age < .3)) {
       this.scout(hand, rockLimit)
       this.steer(hand, 0, true)
-      this.release()
+      this.release(hand.outside)
       return
     }
     this.hand = undefined
@@ -310,7 +328,7 @@ export class BoulderBench {
     this.hand = undefined
   }
   private release(back = false) {
-    const piece = this.hand!.piece!
+    const piece = this.hand!.piece!, prior = this.hand!.prior
     this.hand = undefined
     if (back) this.pile.cancel()
     else this.pile.drop()
@@ -324,6 +342,7 @@ export class BoulderBench {
     }
     this.settle()
     for (const q of this.leaving) this.sendBack(q)
+    if (back) this.choose(prior)
     this.hooks.changed()
   }
   private sendBack(piece: MovingBoulder) {
@@ -511,9 +530,12 @@ export class BoulderBench {
 
   /** What to draw. An empty shelf is for scenes that take no boulders. */
   picture(empty = false): Omit<Picture, 'cliffs'> {
-    const rocks = [...this.everyone].map((b): Drawn => {
+    // everyone starts with the standing pile, followed by pieces on their way out.
+    const count = this.count
+    const rocks = [...this.everyone].map((b, i): Drawn => {
       const dry = b.at[2] > 1.4
       return {
+        ...(i < count ? { standing: i } : {}),
         shape: b.shape, material: b.material, at: b.at, by: b.by, yaw: b.yaw, cut: b.cut, lean: b.lean, fade: b.fade, dry, away: b.at[2] > .75,
         chosen: b === this.chosen ? 2.4 : 0, back: clamp(-.79 - b.at[2]), damp: dry ? .3 : .55,
       }

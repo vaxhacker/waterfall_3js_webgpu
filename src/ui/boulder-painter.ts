@@ -1,4 +1,6 @@
 import { boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
+import { channelFor, leaveAt } from '../sim/boulder-runoff'
+import type { StoneWater } from '../sim/rock-view'
 import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
 import { rockMesh } from '../sim/rock-shapes'
 import { dropFS, dropVS, plainVS, rockFS, rockVS, skyFS, stillFS } from './boulder-shaders'
@@ -20,6 +22,8 @@ export interface Drawn extends Pose {
   lean?: number
   fade?: number
   seed?: number
+  /** Order among occupied places, before sorting for depth. */
+  standing?: number
   /** Width of the line around it, in pixels, or 0. */
   chosen?: number
   /** Out of the water: on the ledge, or on its way there. */
@@ -30,7 +34,10 @@ export interface Drawn extends Pose {
   back?: number
   damp?: number
 }
-interface Reach { left: number; right: number; top: number; deep: number; crown: Float32Array; wet: Float32Array; got: number }
+interface Reach {
+  left: number; right: number; top: number; deep: number; crown: Float32Array
+  wet: Float32Array; outlets: Float32Array; level: number; got: number
+}
 type Seated = Drawn & Reach
 /** A splash: across, out, strength and when. */
 export type Ring = Vec4
@@ -42,6 +49,9 @@ export interface CliffLook {
 }
 export interface Picture {
   rocks: readonly Drawn[]
+  /** With a scene, use its actual contacts. A standalone drawing has none. */
+  water?: readonly StoneWater[] | undefined
+  flowing?: boolean | undefined
   /** Free places, shown as the boulder in the hand would stand there. */
   ghosts: readonly Drawn[]
   rings: readonly Ring[]
@@ -100,8 +110,11 @@ function route(rocks: readonly Seated[], wide = 2.72, lanes = 56) {
       if (!next) break
       next.got++
       for (let b = 0; b < bins; b++) next.wet[b] = Math.max(next.wet[b]!, smooth(.3, .08, Math.abs(mix(next.left, next.right, b / (bins - 1)) - x)))
-      const mid = (next.left + next.right) / 2, half = (next.right - next.left) / 2, shed = smooth(.35, .9, Math.abs(x - mid) / half)
-      x = mix(mid + 1.05 * (x - mid), mid + Math.sign(x - mid || 1) * (half + .06), shed)
+      x = leaveAt(channelFor(next.shape, next.yaw), x, next.left, next.right)
+      const step = (next.right - next.left + .32) / (bins - 1)
+      const q = (x - next.left + .16) / step, a = Math.floor(q), f = q - a, flow = 2 * wide / lanes / step
+      next.outlets[a]! += flow * (1 - f)
+      next.outlets[a + 1]! += flow * f
       y = top
     }
   }
@@ -255,8 +268,13 @@ export class BoulderPainter {
     gl.uniform1f(at.hull!, grow)
     gl.uniform4f(at.ink!, ...ink)
     gl.uniform4f(at.span!, r.left ?? 0, r.right ?? 1, r.top ?? 0, r.dry ? 0 : 1)
-    gl.uniform1fv(at.wet!, r.wet ?? zero)
-    gl.uniform1fv(at.crown!, r.crown ?? zero)
+    if (!grow) {
+      gl.uniform1fv(at.wet!, r.wet ?? zero)
+      gl.uniform1fv(at.crown!, r.crown ?? zero)
+      gl.uniform1fv(at.outlets!, r.outlets ?? zero)
+      const { drift, spread, lip } = channelFor(r.shape, r.yaw)
+      gl.uniform4f(at.route!, drift, spread, lip, r.level ?? 0)
+    }
     gl.uniform4f(at.look!, r.away || r.dry ? -99 : 0, 0, r.back ?? 0, r.damp ?? .55)
     gl.uniform1f(at.fade!, r.fade ?? 1)
     gl.bindVertexArray(vao)
@@ -283,43 +301,54 @@ export class BoulderPainter {
   }
 
   /** How far each boulder in the water reaches, and how much lands on it. */
-  private measure(rocks: readonly Drawn[]) {
+  private measure(rocks: readonly Drawn[], water?: readonly StoneWater[]) {
     const seated = rocks.filter(r => !r.dry).map((r): Seated => {
       const o = outline(r.shape, r.cut > .5, r.yaw), { at: [x, y], by: [wide, high, thick] } = r
+      const actual = !r.away && r.standing !== undefined ? water?.[r.standing] : undefined
+      const top = y + high * o.Y[1]
       return {
         ...r,
-        left: x + wide * o.X[0], right: x + wide * o.X[1], top: y + high * o.Y[1], deep: thick * (o.Z[1] - o.Z[0]) / 2,
-        crown: o.crown.map(v => y + high * v), wet: new Float32Array(bins), got: 0,
+        left: x + wide * o.X[0], right: x + wide * o.X[1], top, deep: thick * (o.Z[1] - o.Z[0]) / 2,
+        crown: o.crown.map(v => y + high * v), level: (actual?.level ?? 0) * top,
+        wet: actual?.crown ?? new Float32Array(bins), outlets: actual?.outlets ?? new Float32Array(bins), got: actual?.left === undefined ? 0 : 1,
       }
     })
-    route(seated)
+    if (!water) route(seated)
     return seated
   }
 
-  draw(t: number, { rocks, rings, cliffs, ghosts, still }: Picture) {
-    const { gl } = this, seated = this.measure(rocks)
+  draw(t: number, { rocks, rings, cliffs, ghosts, still, water, flowing = true }: Picture) {
+    const { gl } = this, seated = this.measure(rocks, flowing ? water : [])
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
     for (const k of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE]) gl.disable(k)
     this.keep(cliffs)
     const splash = new Float32Array(16).fill(-9)
     for (const [i, ring] of rings.slice(-4).entries()) splash.set(ring, 4 * i)
-    this.water(t, seated, splash)
+    this.water(t, seated, splash, flowing)
     this.stones(t, [...rocks.filter(r => r.dry), ...seated].sort((a, b) => a.at[2] - b.at[2]), ghosts)
     if (seated.length) this.drops(t, seated.slice(0, 9), splash, still)
     gl.bindVertexArray(null)
   }
-  private water(t: number, seated: readonly Seated[], splash: Float32Array) {
+  private water(t: number, seated: readonly Seated[], splash: Float32Array, flowing: boolean) {
     const { gl } = this, { program, at } = this.sky
     gl.useProgram(program)
     this.common(this.sky, t)
     gl.uniform1i(at.K!, 2)
     gl.uniform1i(at.L!, 3)
     gl.uniform4f(at.logoAt!, ...this.wordAt)
-    const shed = new Float32Array(36), sheds = seated.filter(r => r.got && r.top > .2).slice(0, 9)
-    for (const [i, r] of sheds.entries()) shed.set([r.left - .03, r.right + .03, r.top, Math.min(1, .35 + (r.wet[0]! + r.wet[bins - 1]!) / 2)], 4 * i)
+    gl.uniform1f(at.flowing!, +flowing)
+    // Give each shoulder its own spill. A Wedge can leave one completely bare.
+    const right = new Float32Array(9), shed = new Float32Array(36), sheds = seated.filter(r => r.got && r.top > .2).slice(0, 9)
+    for (const [i, r] of sheds.entries()) {
+      const q = r.outlets
+      const edge = (j: number, d: number) => Math.min(1, q[j]! + q[j + d]! + .35 * q[j + d * 2]!)
+      shed.set([r.left - .03, r.right + .03, r.top, edge(0, 1)], 4 * i)
+      right[i] = edge(15, -1)
+    }
+    gl.uniform1fv(at.rightFlow!, right)
     gl.uniform4fv(at.shed!, shed)
     gl.uniform1i(at.sheds!, sheds.length)
-    const feet = new Float32Array(32), pool = seated.filter(r => !r.away && r.at[1] - r.by[1] < .1).slice(0, 8)
+    const feet = new Float32Array(32), pool = seated.filter(r => r.got && r.top > r.level && !r.away && r.at[1] - r.by[1] < .1).slice(0, 8)
     for (const [i, r] of pool.entries()) feet.set([(r.left + r.right) / 2, r.at[2], (r.right - r.left) / 2, r.deep], 4 * i)
     gl.uniform4fv(at.feet!, feet)
     gl.uniform1i(at.count!, pool.length)
@@ -345,7 +374,7 @@ export class BoulderPainter {
     gl.clear(gl.STENCIL_BUFFER_BIT)
     for (const r of order) {
       // A soft shade on the boulders behind it, and on nothing else.
-      if (!r.dry) {
+      if (!r.dry && (r.level ?? 0) < (r.top ?? 1)) {
         gl.stencilFunc(gl.EQUAL, 1, 1)
         gl.stencilMask(0)
         gl.disable(gl.DEPTH_TEST)

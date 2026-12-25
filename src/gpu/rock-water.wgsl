@@ -25,6 +25,15 @@ fn across16(rock:u32,i:u32,x:f32)->f32 {
 fn placedWater(rock:u32,x:f32)->f32 {return across16(rock,4u,x);}
 fn placedCrown(rock:u32,x:f32)->f32 {return across16(rock,8u,x);}
 
+// The same sixteen outlets feed the film, the sheet below it and the pool.
+// They reach 16 cm past each shoulder, unlike the samples on the crown.
+fn placedDrain(rock:u32,x:f32)->f32 {
+  let side=placedRock(rock,2u);
+  let u=sat((x-side.x+.16)/(side.y-side.x+.32))*15.;
+  let a=min(u32(u),14u);
+  return sat(mix(placedRock(rock,12u+a).z,placedRock(rock,13u+a).z,u-f32(a)));
+}
+
 // Wet, stone is darker and its own color deeper. In the order of the beds.
 fn wetInk(bed:f32)->vec3f {
   switch i32(bed) {
@@ -70,14 +79,18 @@ fn breaking(sun:f32)->vec3f {
   let coarse=noise(p.xy*3.1+p.z*2.3)-.5;
   let grain=noise(p.xy*11.+p.z*9.)-.5;
 
-  // Streams spread from a line behind the crown, then fall plumb. Follow one
-  // back up to find how much water feeds it.
-  let away=p-vec3f(top.x,top.y,top.z-.45*size);
-  let across=atan2(away.x+.05*coarse,max(.05,away.z))*size;
+  // Follow the sloping top into the channels that actually leave this rock.
+  let route=placedRock(id_,3u);
   let fallen=max(0.,top.y-p.y);
+  let travel=smoothstep(.02,.72,fallen/size+.42*max(0.,face.z));
+  let shift=(route.y+route.z*clamp((p.x-rock.x)/size,-1.,1.))*travel*size;
+  let away=p-vec3f(top.x,top.y,top.z-.45*size);
+  let across=atan2(away.x-shift+.05*coarse,max(.05,away.z))*size;
   let run=.55*length(away.xz)+fallen;
   let far=sat(fallen/(1.45*size));
-  let fed=placedWater(id_,top.x+.72*(p.x-top.x)+.06*coarse)*power;
+  let source=placedWater(id_,mix(top.x,p.x-shift,.82)+.06*coarse);
+  let drain=placedDrain(id_,p.x);
+  let fed=mix(source,drain,.94*travel)*power;
   // Overhangs stay dry. Water leaves the stone where it turns under.
   let holds=smoothstep(-.42,-.08,face.y+.16*coarse)*smoothstep(-.75,-.1,face.z+.5*max(0.,face.y)+.3);
   let film=holds*smoothstep(.02,.3,fed);
@@ -107,7 +120,7 @@ fn breaking(sun:f32)->vec3f {
   // Where the falls land the water boils white. It clears on the way down.
   let facing=smoothstep(.0,.6,dot(face,normalize(vec3f(0.,1.,-.28)))+.25*grain);
   let landed=placedWater(id_,p.x)*power;
-  let struck=facing*landed*(1.-smoothstep(.02,.34,fallen/size+.2*coarse));
+  let struck=facing*landed*(1.-smoothstep(.01,.24,fallen/size+.24*coarse));
   let churn=noise(vec2f(p.x*9.+2.*coarse,clockCells(falling,-6.6,p.z*9.-p.y*7.)));
   let bubble=noise(vec2f(p.x*31.,clockCells(falling,-11.,p.z*29.-p.y*23.)));
   // It lands in gusts, and is dragged outward with the water it falls on. Holes
@@ -141,7 +154,12 @@ fn breaking(sun:f32)->vec3f {
   // Froth climbs the foot of the rock as the pool slaps it.
   let lap=p.y-poolStage()-.02-.12*noise(vec2f(across*3.1,clockCells(seconds,1.9,0.)))-.05*churn;
   let froth=(1.-smoothstep(-.10,.13,lap+.16*(bubble-.5)))*smoothstep(.28,.72,.55*bubble+.45*churn+.12*fed)*power;
-  let foam=sat(max(max(.84*white,boil),.8*froth))*amount;
+  // A thin, broken crown leaves the colour and facets of wet stone visible.
+  let threads=smoothstep(.44,.76,streak+.11*channel+.08*(bubble-.5));
+  let fan=mix(1.,.34+1.14*smoothstep(.23,.90,abs(p.x-rock.x)/size),smoothstep(.20,.54,route.z));
+  let strands=mix((.10+.60*threads)*fan,.20+.30*lump+.09*strand,route.w);
+  let flowing=drain*power*holds*travel*strands;
+  let foam=sat(max(max(.68*white,.78*boil),max(flowing,.72*froth)))*amount;
 
   // Spray keeps all of the stone wet and bare except far to the sides.
   let splash=smoothstep(.0,.35,max(placedWater(id_,p.x),max(placedWater(id_,p.x-.3*size),placedWater(id_,p.x+.3*size)))+.25*coarse);
@@ -274,7 +292,8 @@ fn thrown(k:f32,round:f32)->vec4f {
     // The stone takes the plunge out of it. The rest goes outward, low, with
     // now and then one that shoots up. The smallest drops are the fastest.
     let out=clamp((x-top.x)/size,-1.,1.);
-    let around=1.35*out+1.2*(all_.y-.5)+.7*(r.x-.5);
+    let route=placedRock(at,3u);
+    let around=(1.1+route.z-.62*route.w)*out+1.3*route.y+1.2*(all_.y-.5)+.7*(r.x-.5);
     let rise=mix(.10,1.05,all_.z*all_.z)+.45*(r.y-.5);
     let fast=speed*(.15+.18*all_.w*all_.w+.26*r.z*r.z*r.z)*select(1.,.8,shoulder);
     let slope=(placedCrown(at,x+.08)-placedCrown(at,x-.08))/.16;
@@ -415,7 +434,9 @@ struct Sheet {
   let low=select(poolStage()-.05,to.x-.04,to.z>0.);
   let length_=max(0.,begin.x-low);
   let x=mix(side.x-.16,side.y+.16,(f32(c)+corner.x)/15.);
-  let p=vec3f(x+.05*sign(x-placedRock(rock,0u).x)*sqrt(down*length_),begin.x-down*length_,mix(begin.y,to.y,sqrt(down)));
+  let route=placedRock(rock,3u);
+  let lateral=.10*route.y+(.035+.08*route.z)*(1.-route.w)*sign(x-placedRock(rock,0u).x);
+  let p=vec3f(x+lateral*sqrt(down*length_)*(1.-down),begin.x-down*length_,mix(begin.y,to.y,sqrt(down)));
   return Sheet(clip(warp(p)),p,vec2f(x,down*length_),select(0.,begin.z,length_>.06),vec2f(down,min(x-side.x,side.y-x)+.16));
 }
 @fragment fn rockSheetFS(v:Sheet)->ZonePixel {

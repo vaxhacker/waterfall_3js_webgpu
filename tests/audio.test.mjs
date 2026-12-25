@@ -750,7 +750,7 @@ async function testMixer(page, context) {
     bundle: true,
     write: false,
     target: 'es2022',
-    loader: { '.bin': 'binary', '.webp': 'dataurl' },
+    loader: { '.bin': 'binary', '.webp': 'dataurl', '.wgsl': 'text' },
     plugins: [litStyles],
   })
   page.setDefaultTimeout(5000)

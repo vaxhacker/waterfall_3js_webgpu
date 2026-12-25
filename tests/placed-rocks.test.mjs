@@ -101,6 +101,70 @@ test('Rock spray sets how much water a rock sends off', () => {
   assert.ok(Math.abs(taken(contact) - taken(contacts(s)) / 2) < 1e-6)
 })
 
+test('outlets distinguish all five cuts and turning a Wedge steers the water', () => {
+  const flows = new Set()
+  for (const shape of r.boulderShapes) {
+    const fractions = []
+    for (let turn = 0; turn < 4; turn++) {
+      const s = withRocks({ 4: rock(shape, turn) }), contact = contacts(s)
+      const { outlets, left } = contact.waterAt(0, 1)
+      assert.ok(outlets.every(n => Number.isFinite(n) && n >= 0))
+      assert.ok(left >= 0 && left <= 1)
+      fractions.push(left)
+      // One strand in, one strand out, including both halves of the split.
+      const { left: lo, right: hi } = placed(s).terrain.rocks[0]
+      const input = contact.lanes.reduce((sum, w, i) => sum + (i % 4 === 1 && contact.runs[i + 2] ? w : 0), 0)
+      const output = outlets.reduce((sum, n) => sum + n, 0) * (hi - lo + .32) / 15
+      assert.ok(Math.abs(input * s.lip * .11 - output) < 1e-5, shape + ' conserves runoff')
+      if (!turn) {
+        flows.add(Array.from(outlets, n => n.toFixed(2)).join())
+        if (shape === 'Tooth') assert.ok(outlets.slice(6, 10).every(n => !n) && left > .1 && left < .9)
+        if (shape === 'Block') assert.ok(outlets.slice(6, 10).every(n => n > 0))
+      }
+    }
+    if (shape === 'Wedge') assert.ok(Math.min(...fractions) < .4 && Math.max(...fractions) > .6)
+  }
+  assert.equal(flows.size, 5)
+})
+
+test('even a Wedge at the edge of the falls can send most water to either side', () => {
+  for (let slot = 0; slot < 8; slot++) {
+    const left = [0, 1, 2, 3].map(turn => contacts(withRocks({ [slot]: rock('Wedge', turn) })).waterAt(0, 1).left)
+    assert.ok(Math.min(...left) < .45 && Math.max(...left) > .55, `place ${slot}: ${left}`)
+  }
+})
+
+test('the drawing uses the rendered pool level, outlets and wet columns for the current pile', () => {
+  const s = withRocks({ 0: rock('Dome') }), { terrain } = placed(s), viewer = new r.RockViewer()
+  globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 }
+  const gpu = new r.RockSpray({ createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } })
+  try {
+    gpu.update(s, terrain, falling, 0)
+    const view = viewer.read(s, terrain, falling)
+    assert.ok(view.water[0].left !== undefined)
+    assert.deepEqual(view.water[0].crown, gpu.contact.placed.slice(16, 32))
+    assert.deepEqual([...view.water[0].outlets], Array.from({ length: 16 }, (_, i) => gpu.contact.placed[50 + 4 * i]))
+    assert.equal(viewer.read(s, terrain, falling), view)
+    assert.equal(viewer.read(withRocks({ 0: rock('Tooth') }), terrain, falling).water.length, 0, 'same count, different pile')
+    // The level supplied by the renderer can differ from the authored setting.
+    gpu.update(s, terrain, falling, 1.4)
+    const flooded = viewer.read(s, terrain, falling)
+    assert.ok(flooded.water[0].level > 1)
+    assert.equal(flooded.water[0].left, undefined)
+    assert.ok(flooded.water[0].crown.every(n => n === 0))
+    assert.ok(view.water[0].crown.some(n => n > 0), 'previous snapshot was left alone')
+    gpu.update(s, terrain, falling, 0)
+    const off = { ...s, rockSpray: 0 }
+    gpu.update(off, terrain, falling, 0)
+    assert.ok(viewer.read(off, terrain, falling).water[0].outlets.every(n => !n))
+    const on = { ...s, rockSpray: .5 }
+    gpu.update(on, terrain, falling, 0)
+    assert.deepEqual(viewer.read(on, terrain, falling).water[0].outlets, view.water[0].outlets.map(n => .5 * n))
+  } finally {
+    gpu.destroy()
+  }
+})
+
 test('water off the back boulder lands on the one that touches it', () => {
   const alone = contacts(withRocks({ 6: rock('Tooth') })), both = contacts(withRocks({ 0: rock(), 6: rock('Tooth') }))
   // Each column of a boulder ends on the pool or on another boulder.
