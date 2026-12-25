@@ -3,6 +3,7 @@ import type { Settings } from '../settings'
 export const bank09 = {
   // Nightfall
   'Black Mass': {
+    frameYaw: 0, framePitch: -9,
     frameY: 4.21, fov: 54, skyPower: 0.42, planet: 4.1, planetPhase: -87, batSize: 1.54,
     ash: 119, ashSize: 12, ashLight: 0.55, groundFog: 27, fallFray: 24, fallIrregularity: 31,
     audioChoir: 56, audioVowel: 19, audioPad: 27, audioDrift: 24, audioDetune: 9,
