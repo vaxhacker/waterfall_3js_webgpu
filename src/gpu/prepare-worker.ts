@@ -2,17 +2,27 @@ import { makeSkin, type SkinJob } from './deer-mesh'
 import { useScans, type Scans } from './field'
 import { prepare } from './preparation'
 import type { Settings } from '../sim/settings'
+import { paintSheet, type Drawing } from '../ui/redwood-sheets'
 
 let scratch: Float32Array | undefined
 self.onmessage = ({
   data,
 }: {
-  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans } | { deer: SkinJob; key: string }
+  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans } | { deer: SkinJob; key: string } | { drawing: Drawing } | { leave: true }
 }) => {
+  if ('leave' in data) return self.close()
   if ('scans' in data) return useScans(data.scans)
   if ('deer' in data) {
     const skin = makeSkin(data.deer)
     self.postMessage({ key: data.key, skin }, { transfer: [skin.vertices, skin.indices.buffer as ArrayBuffer, ...(skin.hairs ? [skin.hairs] : [])] })
+    return
+  }
+  if ('drawing' in data) {
+    const steps = paintSheet(data.drawing)
+    let step = steps.next()
+    while (!step.done) step = steps.next()
+    const sheet = step.value.transferToImageBitmap()
+    self.postMessage(sheet, { transfer: [sheet] })
     return
   }
   const { vertices, solidCount, withoutHemp, hemp, architecture, buildings, terrain, field } = prepare(

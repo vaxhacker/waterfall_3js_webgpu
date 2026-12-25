@@ -77,7 +77,7 @@ test('a call at the end of a function goes on for as long as it likes', () => {
   assert.throws(() => value('(defun sum (n) (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 5000)'), /too many times/)
 })
 test('every setting has a name of its own', () => {
-  const commands = ['scene', 'scenes', 'find', 'forget', 'open', 'close', 'events', 'history', 'undo', 'redo', 'help', 'bye']
+  const commands = ['scene', 'scenes', 'find', 'describe', 'forget', 'open', 'close', 'events', 'history', 'undo', 'redo', 'help', 'bye']
   assert.ok(!commands.some((name) => m.words.includes(name)))
   const keys = Object.keys(m.defaults).filter((key) => m.known(key) && !m.isText(key))
   assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
@@ -144,7 +144,7 @@ test('what a setting refuses is said, and nothing changes', () => {
 })
 test('a variable with a setting\u2019s name leaves the setting alone', () => {
   const lisp = new m.SceneLisp()
-  lisp.run('(setq flow 3)', m.defaults)
+  lisp.run('(defvar flow 3)', m.defaults)
   assert.deepEqual(lisp.run('flow 18', m.defaults).patch, { flow: 18 })
   assert.equal(first(lisp.run('flow', m.defaults)), '3')
 })
@@ -180,8 +180,8 @@ test('a list of functions works after a reload', () => {
   assert.equal(run('(car (cdr fs))', again), run('(car (cdr fs))'))
   // Sixty doublings of one list still end quickly.
   run('(defvar big (list (lambda () 1)))')
-  run('(dotimes (i 60) (setq big (list big big)))')
-  assert.ok(!lisp.sources.has('setq big'))
+  assert.match(run('(dotimes (i 60) (setq big (list big big)))'), /too long to write out/)
+  assert.equal(run('(length big)'), '1')
 })
 test('globals stay, and locals go with their scene', () => {
   const lisp = new m.SceneLisp()
@@ -192,7 +192,7 @@ test('globals stay, and locals go with their scene', () => {
   run('(defun calmer () (setq calm (1+ calm)))')
   assert.equal(run('(calmer)'), '5')
   assert.equal(run('(list calm x)'), '(5 2)')
-  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text }) => text), ['Yours in every scene: (rush) (calmer) calm', 'Only in this scene: x names'])
+  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text, picks }) => [text, ...picks.map((pick) => pick.text)].join(' ')), ['Yours in every scene: (rush) (calmer) calm', 'In this scene or tour: x names'])
   lisp.leave()
   assert.equal(run('calm'), '5')
   assert.deepEqual(lisp.run('(rush 3)', m.defaults).patch, { flow: 15 })
@@ -230,8 +230,10 @@ test('a function remembers the (let) around it, also after a reload', () => {
   const again = new m.SceneLisp()
   again.restore(lisp.sources.values())
   assert.deepEqual([run('(five)', again), run('(next)', again)], ['5', '3'])
-  assert.match(run('(let ((me nil)) (setq me (lambda (n) (me n))) (defun around () (me 1)))'), /can’t be saved/)
-  assert.ok(!lisp.sources.has('defun around'))
+  // It can even remember itself.
+  assert.equal(run('(let ((me nil)) (setq me (lambda (n) (if (= n 0) "done" (me (- n 1))))) (defun around () (me 3)))'), 'AROUND')
+  again.restore([lisp.sources.get('defun around')])
+  assert.equal(run('(around)', again), '"done"')
 })
 test('a line that fails puts back what functions in a list or in another function remember', () => {
   const lisp = new m.SceneLisp()
