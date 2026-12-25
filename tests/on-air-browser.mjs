@@ -559,7 +559,28 @@ async function liveStream() {
   console.log('ON AIR · another server passed')
 
   // The scene arrives in its own colors, 16:9, H.264, with silence for sound.
-  await page.evaluate(() => { fake.refuse = 0; fake.calls.length = 0 })
+  await page.evaluate(() => {
+    fake.refuse = 0
+    fake.calls.length = 0
+    // The status clears when a new call connects. Keep the first interruptions
+    // so a later assertion can identify the failing phase without logging keys.
+    const air = fake.broadcast, start = performance.now()
+    let previous = air.state
+    fake.gaps = []
+    air.addEventListener('change', () => {
+      if (previous !== air.state && air.state === 'retrying' && fake.gaps.length < 4) {
+        fake.gaps.push({
+          ms: Math.round(performance.now() - start), view: air.view, hidden: document.hidden,
+          cause: air.health.stuck ?? (air.picture.broken ? 'writer' : air.video?.readyState === 'ended' ? 'ended track' : 'connection'),
+        })
+      }
+      previous = air.state
+    })
+  })
+  const uninterrupted = async phase => {
+    const { calls, gaps } = await page.evaluate(() => ({ calls: fake.calls.length, gaps: fake.gaps }))
+    assert.ok(calls === 1 && !gaps.length, `${phase} had ${calls} calls and interruptions ${JSON.stringify(gaps)}`)
+  }
   await stream.click()
   await state('live')
   assert.deepEqual(await page.evaluate(() => fake.calls), ['Bearer live_good'])
@@ -596,7 +617,8 @@ async function liveStream() {
   assert.ok((await page.evaluate(() => fake.levels()))[0] > .1)
   await page.evaluate(() => fake.broadcast.sceneRecovering(false))
   await page.waitForFunction(() => fake.pixel()[0] > 120 && fake.pixel()[1] < 90, null, { polling: 100 })
-  assert.deepEqual(await page.evaluate(() => [fake.calls.length, fake.broadcast.since]), [1, held.since])
+  await uninterrupted('graphics restart')
+  assert.equal(await page.evaluate(() => fake.broadcast.since), held.since)
   await page.evaluate(() => { fake.color = '#00c000'; fake.hide(false) })
   await color(green, 'the scene did not return after the graphics restart')
   await page.screenshot({ path: '.cache/on-air-restored.png' })
@@ -619,18 +641,23 @@ async function liveStream() {
   // Headless Chrome never hides a page, so this one only says that it is
   // hidden and stops its frames. The stream goes on as fast as before.
   const rate = async () => {
+    const sample = () => page.evaluate(async () => ({
+      decoded: (await fake.received()).frames, made: fake.broadcast.picture.made, at: performance.now(),
+    }))
     await page.waitForTimeout(700)
-    const from = await page.evaluate(async () => [(await fake.received()).frames, performance.now()])
+    const from = await sample()
     await page.waitForTimeout(3000)
-    const to = await page.evaluate(async () => [(await fake.received()).frames, performance.now()])
-    return (to[0] - from[0]) / (to[1] - from[1]) * 1000
+    const to = await sample()
+    const ms = to.at - from.at, decoded = to.decoded - from.decoded
+    return { ms, made: to.made - from.made, decoded, fps: decoded * 1000 / ms }
   }
   const shown = await rate()
   await page.evaluate(() => fake.hide(true))
   const hiddenRate = await rate()
-  assert.ok(hiddenRate > shown * .75, `hidden page sent ${hiddenRate} fps, visible ${shown}`)
   await page.evaluate(() => fake.hide(false))
-  console.log(`ON AIR · hidden page keeps sending (${hiddenRate.toFixed(0)} fps, visible ${shown.toFixed(0)})`)
+  await uninterrupted('hidden frame rate')
+  assert.ok(shown.fps > 0 && hiddenRate.fps > shown.fps * .75, JSON.stringify({ visible: shown, hidden: hiddenRate }))
+  console.log(`ON AIR · hidden page keeps sending (${hiddenRate.fps.toFixed(0)} fps, visible ${shown.fps.toFixed(0)})`)
 
   // The title of a tour is in the picture that viewers get.
   // It looks by a timer, because a hidden page has no frames to look with.
@@ -678,6 +705,7 @@ async function liveStream() {
     fake.hide(false)
     fake.running = true
   })
+  await uninterrupted('titles')
   console.log('ON AIR · titles over a running, a paused and a hidden scene passed')
 
   // The other mode shows the page itself, then goes back, on the same call.
@@ -706,7 +734,7 @@ async function liveStream() {
   await page.evaluate(() => fake.tour())
   await app.getByRole('radio', { name: /Scene only/ }).check()
   await color(green, 'the scene did not come back')
-  assert.equal(await page.evaluate(() => fake.calls.length), 1)
+  await uninterrupted('view switch')
   console.log('ON AIR · both views on one call passed')
 
   // Twitch goes away. The app calls again by itself with the same key.
