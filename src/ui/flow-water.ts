@@ -7,7 +7,7 @@ import { whirlField } from '../sim/whirlpool'
 import type { Shore } from './chart-land'
 import { eachFrame } from './each-frame'
 import { FlowLines, type PoolView } from './flow-lines'
-import { flowPainter } from './flow-painter'
+import { FlowPainter } from './flow-painter'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/flow-water.css'
 
@@ -31,6 +31,8 @@ export class FlowWater extends LitElement {
   declare readTransit?: (() => CascadeTransit) | undefined
   declare private failed: boolean
   private readonly lines = new FlowLines()
+  private canvas = this.page()
+  private painter: FlowPainter | undefined
   private box = { width: 0, height: 0 }
   private last = 0
   /** Seconds of the picture, which has a clock of its own. */
@@ -60,7 +62,23 @@ export class FlowWater extends LitElement {
   }
   override disconnectedCallback() {
     this.resize.disconnect()
+    this.renew()
     super.disconnectedCallback()
+  }
+  private page() {
+    const canvas = document.createElement('canvas')
+    canvas.ariaHidden = 'true'
+    canvas.addEventListener('webglcontextlost', () => { if (canvas === this.canvas) this.renew() })
+    return canvas
+  }
+  /** Takes a new canvas, as a lost or returned context leaves the old one useless. */
+  private renew() {
+    const { painter } = this
+    this.canvas = this.page()
+    this.painter = undefined
+    painter?.release()
+    this.requestUpdate()
+    this.stale = true
   }
   private transit(s: Settings) {
     const live = this.readTransit?.()
@@ -80,10 +98,10 @@ export class FlowWater extends LitElement {
   }
   /** Whether there is a picture now. */
   private paint(seconds: number) {
-    const { settings: s, view, box, lines, places } = this, canvas = this.renderRoot.querySelector('canvas')
-    if (!s || !view || !canvas || !box.width) return false
+    const { settings: s, view, box, lines, places } = this
+    if (!s || !view || !box.width) return false
     try {
-      const painter = flowPainter()
+      const painter = this.painter ??= new FlowPainter(this.canvas)
       if (!painter.ready) return false
       this.time += seconds
       wrinkleRates(s).forEach((rate, i) => { places[i]! += rate * seconds })
@@ -91,13 +109,11 @@ export class FlowWater extends LitElement {
       lines.trace(flow.velocity, view, box, seconds)
       lines.thread(s, flow, view, this.time)
       const { speed, depth, draw } = whirlField(s), half = fallsHalf(s)
-      const picture = painter.paint(lines, view, box, this.shore, {
+      painter.paint(lines, view, box, this.shore, {
         whirl: [s.whirlX, s.whirlZ, s.whirlRadius, speed], funnel: [depth, draw, s.whirlFoam, s.whirlArms],
         places, time: this.time, foot: [from.x, from.z, to.x, to.z], landing: Math.min(1, riverFlow(s) / 4) * (1 - s.freeze / 100),
         lip: [lip.x, lip.z, half(0), half(1)],
       })
-      if (canvas.width !== picture.width || canvas.height !== picture.height) Object.assign(canvas, { width: picture.width, height: picture.height })
-      canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(picture)
     } catch (error) {
       console.warn('Hydrodynamics cannot draw its picture', error)
       this.failed = true
@@ -108,7 +124,7 @@ export class FlowWater extends LitElement {
     if (changes.size) this.stale = true
   }
   protected override render() {
-    return this.failed ? html`<p>The picture needs WebGL 2.</p>` : html`<canvas aria-hidden="true"></canvas>`
+    return this.failed ? html`<p>The picture needs WebGL 2.</p>` : html`${this.canvas}`
   }
 }
 customElements.define('flow-water', FlowWater)

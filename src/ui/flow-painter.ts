@@ -22,10 +22,9 @@ export function namePlace({ width, height }: Box, shore?: Shore) {
   return { left: (room - wide) / 2, foot: height - bottom - edge, wide, tall: 100 * wide / nameWidth }
 }
 
-/** Paints the water and the lines on it. One context serves every picture, and
- * hands each of them over as a finished bitmap. */
-class FlowPainter {
-  private readonly canvas = new OffscreenCanvas(1, 1)
+/** Paints the water and the lines on it, straight onto a canvas of the page. A
+ * bitmap handed over from a shared one held up the scene at every picture. */
+export class FlowPainter {
   private readonly gl: WebGL2RenderingContext
   private readonly water: WebGLProgram
   private readonly line: WebGLProgram
@@ -34,10 +33,13 @@ class FlowPainter {
   private checked = false
   private lettered = ''
 
-  constructor() {
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })
     if (!gl) throw new Error('WebGL 2 is unavailable')
     this.gl = gl
+    // Plain water until the shaders are there.
+    gl.clearColor(.79, .89, .93, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
     this.parallel = gl.getExtension('KHR_parallel_shader_compile')
     this.water = this.program(waterVertex, waterFragment)
     this.line = this.program(lineVertex, lineFragment)
@@ -47,7 +49,8 @@ class FlowPainter {
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   }
-  get lost() { return this.gl.isContextLost() }
+  /** A page may only have so many contexts at once. */
+  release() { this.gl.getExtension('WEBGL_lose_context')?.loseContext() }
   private texture(unit: number) {
     const { gl } = this
     gl.activeTexture(gl.TEXTURE0 + unit)
@@ -127,12 +130,5 @@ class FlowPainter {
       gl.uniform4f(this.at(line, 'box'), box.width, box.height, sharp, wide)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * linePoints, lines.count)
     }
-    return canvas.transferToImageBitmap()
   }
-}
-let painter: FlowPainter | undefined
-/** The one painter, made for the first picture and again after a lost context. */
-export function flowPainter() {
-  if (!painter || painter.lost) painter = new FlowPainter()
-  return painter
 }

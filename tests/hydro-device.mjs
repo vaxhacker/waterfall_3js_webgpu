@@ -70,7 +70,7 @@ export async function checkHydro(page) {
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 11)
 
     // The water runs with the scene, holds still with it, and still shows what is set.
-    const water = chart.locator('flow-water'), picture = async () => { await page.waitForTimeout(160); return water.evaluate(el => el.shadowRoot.querySelector('canvas').toDataURL()) }
+    const water = chart.locator('flow-water'), picture = async () => { await page.waitForTimeout(160); return (await water.screenshot()).toString('base64') }
     const paused = await picture()
     assert.ok(paused.length > 20000, 'there is a picture')
     assert.equal(await picture(), paused, 'a paused scene has a still picture')

@@ -10,9 +10,7 @@ import { landingShape } from './whitewater'
  * where the falls land in it. It is the current of the dye and the foam. How
  * readily foam drifts and holds together belongs to the foam, so both are 1. */
 export function poolFlow(s: Settings, transit: CascadeTransit, time: number) {
-  // A copy of all the settings would cost more than the whole picture.
-  const bare: Settings = Object.assign(Object.create(s), { foamDrift: 1, foamFilm: 1 })
-  const { velocity, land } = dyeCurrent(bare, transit, time)
+  const { velocity, land } = dyeCurrent(s, transit, time, { foamDrift: 1, foamFilm: 1 })
   return { velocity, land }
 }
 export type PoolFlow = ReturnType<typeof poolFlow>
