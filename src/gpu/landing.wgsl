@@ -94,7 +94,7 @@ fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32,land:array<vec4f,
   let p=q*vec2f(radius,axis.z);
   if(strength<=0.||abs(p.y)>3.2||abs(p.x)>10.+radius){return vec3f(0.);}
   let source=freeOutlet(0u);
-  let position=mix(1.,min(2.5,jets.z)*(1.-jets.w),jets.y);
+  let position=(1.-jets.y*jets.w)*mix(1.,min(2.5,jets.z),jets.y*smoothstep(0.,.4,jets.w));
   let axes=mat2x2f(axis.xy,vec2f(-axis.y,axis.x));
   var sum=vec3f(0.);
   for(var i=1u;i<5u;i++){

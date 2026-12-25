@@ -2467,7 +2467,7 @@ export class Renderer {
         s.meander,
         s.lip,
         // Cracks in the rim for the side streams, see rimStone in channel.wgsl.
-        lipRun(s) && Math.min(25, Math.round(s.sideJets * 100)),
+        lipRun(s) && [Math.min(25, Math.round(s.sideJets * 100)), Math.round(s.fallGather)].join(),
         s.waterfallShape,
         s.fallStrength,
         single,

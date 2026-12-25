@@ -156,7 +156,7 @@ export const rainCamera: ReelScene[] = [
       tintPlantsAmount: 35,
       waterfallShape: 'Veil',
       fallBands: 7,
-      fallGap: -27,
+      fallGap: -42,
       fallPleat: 0.12,
       fallFlare: 0.87,
       flow: 12.9,

@@ -129,10 +129,11 @@ fn rimStone(p:vec3f)->vec3f {
   var off=abs(p.x-water.x)-water.y-siteCrest(.5,d).x+.26;
   if(g.plunging.z==0.&&g.entrain.w>0.){
     // A crack closes as its stream fades.
-    let closed=.6*(1.-smoothstep(0.,.25,g.entrain.w));
+    let gather=g.fallShape.x*g.fallPath.w;
+    let closed=.6*(1.-smoothstep(0.,.25,g.entrain.w)*(1.-smoothstep(.32,.87,gather)));
     for(var i=1u;i<4u;i++){
       let jet=freeOutlet(i);
-      let arm=runArm(jet.x,d);
+      let arm=runArm(mix(jet.x,BRINK.x,gather),d);
       let side=abs(p.x-arm.x)-.5*jet.y*g.cascade.y*arm.y+.02+closed;
       // No splinter of stone stays where two of them nearly touch.
       let near=max(0.,1.-abs(off-side)/.45);
