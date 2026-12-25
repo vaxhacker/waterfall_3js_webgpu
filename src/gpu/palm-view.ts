@@ -2,7 +2,7 @@ import { bendSpace, type Point } from '../sim/bent-space'
 import { CameraRig } from '../sim/camera'
 import { designerUniforms } from '../sim/designer'
 import { inPicture } from '../sim/scene-crop'
-import type { Settings } from '../sim/settings'
+import { authoredSettings, draftFrame, type Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
 import { palmForms } from './palm-kinds'
 import type { Palm } from './palm-sites'
@@ -16,10 +16,26 @@ const unit = (x: number, z: number): Spot => {
 /** Only a grove that frames the picture follows the lens, and not one that breathes. */
 export const palmLens = (s: Settings) => s.palmPlace === 'Framing the falls' && !s.routes.fov ? s.fov : 50
 const wide = 16 / 9, upright = 9 / 19.5
+/** What the automatic starting view follows and the ground doesn't tell. No LFO
+ * or morph moves a palm, so all of it is taken from the scene itself. */
+function follows(s: Settings) {
+  const { path, fish, rays, jellies, fire, hemp, grass } = authoredSettings(s)
+  return { path, fish, rays, jellies, fire, hemp, grass }
+}
+/** Two scenes on the same ground with the same key open with the same automatic view. */
+export function viewKey(s: Settings) {
+  if (s.frameRadius > 0) return ''
+  const { path, fish, rays, jellies, fire, hemp, grass } = follows(s)
+  return [path, fish + rays + jellies > 0, jellies > 0, fire, hemp >= 95 && grass < 30].join()
+}
+function framed(s: Settings) {
+  const rig = new CameraRig()
+  rig.frame(Object.assign(draftFrame(s), follows(s)))
+  return rig
+}
 /** The picture a scene opens with, seen from above. */
 export function openingView(s: Settings) {
-  const rig = new CameraRig()
-  rig.frame(s)
+  const rig = framed(s)
   const { target, radius, yaw, pitch } = rig
   const x = target.x + radius * Math.cos(pitch) * Math.sin(yaw), z = target.z + radius * Math.cos(pitch) * Math.cos(yaw)
   const [ax, az] = unit(target.x - x, target.z - z), across = Math.tan((palmLens(s) * Math.PI) / 360) * wide
@@ -81,9 +97,8 @@ const nothing = { points: [] as readonly number[], amid: false }
 /** The falls as a scene opens, in a wide picture and in an upright one. Each tells
  * which points of the water a palm hides, and whether its crown is amid them. */
 export function fallsInView(s: Settings, water: Settings) {
-  const rig = new CameraRig(), { camera } = rig, lens = palmLens(s), zoom = 1 / Math.tan((lens * Math.PI) / 360)
+  const rig = framed(s), { camera } = rig, lens = palmLens(s), zoom = 1 / Math.tan((lens * Math.PI) / 360)
   const bend = (place: Point) => bendSpace(water, place), falls = fallsPoints(water).map(bend)
-  rig.frame(s)
   return [wide, upright].map((aspect) => {
     rig.update(aspect, lens, 0)
     camera.updateMatrixWorld()

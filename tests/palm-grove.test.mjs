@@ -246,6 +246,36 @@ test('a palm that would hide the falls goes, and nothing else changes for it', (
   for (const look of ['Still lagoon', 'Beach at noon']) assert.equal(wide.all(palmLooks[look]).length - wide.stand(palmLooks[look]).length, 1, look)
 })
 
+test('a scene opens with its palms where they stood when it was saved', () => {
+  const at = ({ palms }) => palms.map(({ x, y, z }) => [x, y, z].join())
+  for (const [name, patch, changes] of [
+    ['Emerald Falls', { palms: 10, palmPlace: 'Framing the falls' }, [{ fish: 5 }, { jellies: 3 }]],
+    ['Emerald Falls', { palms: 12, palmPlace: 'In groves' }, [{ fish: 5 }, { rays: 2 }]],
+    ['The Kingfisher Road', { palms: 10, palmPlace: 'Framing the falls', path: 'Manual' }, [{ path: 'Upstream' }]],
+  ]) {
+    const { s, terrain, roots } = land(name, patch), { device } = setup(s), grove = new PalmGrove(device, {})
+    grove.plant(s, terrain, '', roots)
+    const before = at(grove)
+    for (const change of changes) {
+      const next = { ...s, ...change }, opened = new PalmGrove(device, {})
+      grove.plant(next, terrain, '', roots)
+      opened.plant(next, terrain, '', roots)
+      assert.notDeepEqual(at(opened), before, 'the opening view is another one')
+      assert.deepEqual(at(grove), at(opened), `${name} ${JSON.stringify(change)}`)
+      opened.destroy()
+    }
+    // Fish that an LFO brings move nothing.
+    grove.plant(s, terrain, '', roots)
+    grove.plant(Object.assign(m.draftFrame(s), { fish: 8, jellies: 2 }), terrain, '', roots)
+    assert.deepEqual(at(grove), before)
+    const swimming = new PalmGrove(device, {})
+    swimming.plant(Object.assign(m.draftFrame(s), { fish: 8, jellies: 2 }), terrain, '', roots)
+    assert.deepEqual(at(swimming), before)
+    grove.destroy()
+    swimming.destroy()
+  }
+})
+
 test('trunks that grow with an LFO stay on the ground that was found once', () => {
   const { s, terrain, roots } = land('Palm Spring', { palmPlace: 'In groves', palmUnder: 60 }), { device } = setup(s)
   let asked = 0
