@@ -93,7 +93,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → Mr. MUDD | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → TOXIC | Pour sewage or toxic waste into the water. Set its scum and sludge, and how it glows and pulses. |
-| Apps → HUSH | Place up to nine deer by hand and choose their poses. Set their kind, antlers, coat and Watchfulness for all of them. |
+| Apps → HUSH | Place up to nine deer on the map or use Herd layouts. Choose each pose separately. Looks & movement controls the whole herd. |
 | Apps → OLD GROWTH | Grow giant redwoods around the falls. Drag the top of the tree for its height, shape bark, foot and crown, or choose one of eight looks. |
 | Apps → TINSEL | Put up to seven Christmas trees on the banks by hand. Choose the tree, its lights, baubles, garland and topper, and what lies under it. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
