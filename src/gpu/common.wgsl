@@ -564,15 +564,19 @@ fn lampVector(id:u32,p:vec3f)->vec3f{
  let axis=g.lampAxis[id].xyz;
  return center-axis*clamp(dot(center,axis)/max(1e-8,dot(axis,axis)),-1.,1.);
 }
+// The plain opening has none of these additional light sources.
+fn otherLights()->bool{return true;}
 fn rig(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  var light=c*vec3f(.41,.57,1.)*g.ambient.w*(.6+.4*n.y);
  light+=satelliteLight(g.moon,moonTint(),g.bounce.x,g.moonAir.w,n,v,c,rough)+satelliteLight(g.planet,satelliteTint(g.planet),g.bounce.y,1.,n,v,c,rough);
- light+=shardSpill(p,n,v,c,rough);
- light+=foundrySpill(p,n,v,c,rough);
- light+=hallSpill(p,n,v,c,rough);
- light+=companionSpill(n,v,c,rough);
- light+=machineSpill(p,n,v,c,rough);
- if(g.forgeBase.w>0.){light+=forgeSpill(p,n,v,c,rough);}
+ if(otherLights()){
+   light+=shardSpill(p,n,v,c,rough);
+   light+=foundrySpill(p,n,v,c,rough);
+   light+=hallSpill(p,n,v,c,rough);
+   light+=companionSpill(n,v,c,rough);
+   light+=machineSpill(p,n,v,c,rough);
+   if(g.forgeBase.w>0.){light+=forgeSpill(p,n,v,c,rough);}
+ }
  if(g.lamps[0].w+g.lamps[3].w+g.lamps[6].w<=0.){return light;}
  for(var j=0u;j<3u;j++){
    let src=g.lamps[j*3u];
@@ -778,8 +782,9 @@ fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   return sum/(1.+.16*max(0.,solarColor().g*g.droplet.w-1.3));
 }
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
-  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return hearthLight(p,n,view,albedo,rough);}
-  return hearthLight(p,n,view,albedo,rough)+treeLight(p,n,view,albedo,rough);
+  let glow=hearthLight(p,n,view,albedo,rough);
+  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return glow;}
+  return glow+treeLight(p,n,view,albedo,rough);
 }
 fn hearthLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(g.fire.x==0. && g.stick.w<.01){return vec3f(0.);}
@@ -1192,6 +1197,7 @@ struct Quad {
 
 // The optical layers share the flow solver. Keep A/B-only frames on the
 // original interpolation path, including pure and identical endpoints.
+fn otherLiquids()->bool{return true;}
 fn dosed()->bool {
  return g.dose.z+g.dose.w>0.;
 }

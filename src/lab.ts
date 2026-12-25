@@ -709,7 +709,8 @@ export class Lab {
       first = false
     }
     // A phone or tablet keeps one step after another, to stay within its memory.
-    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, await takePipelines())
+    const initial = this.budget.render(this.settings)
+    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, await takePipelines(), initial)
     const [maps, opening, createRenderer] = await Promise.all([
       loadRock(device, () => this.invalidate(), textureSize).then((atlas) => {
         waitingFor('Loading terrain')
@@ -721,7 +722,7 @@ export class Lab {
       }),
       // Software adapters serialize pipeline compilation and texture uploads.
       // Put the initial atlas first so its copies cannot block on compilation.
-      this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format),
+      this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format, false, initial),
     ])
     this.maps = maps
     if (this.disposed || this.failed) return
@@ -735,10 +736,10 @@ export class Lab {
       await device.queue.onSubmittedWorkDone()
       if (this.disposed || this.failed) return
       this.onLoading(5, 'Preparing shaders')
-      create = await Renderer.prepare(device, format, true)
+      create = await Renderer.prepare(device, format, true, initial)
       if (this.disposed || this.failed) return
     }
-    create ??= Renderer.begin(device, format)
+    create ??= Renderer.begin(device, format, initial)
     const renderer = await create(maps, this.budget.render(this.settings))
     if (this.disposed || this.failed) return renderer.destroy()
     this.stage.attach(renderer)

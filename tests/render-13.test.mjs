@@ -628,6 +628,87 @@ test('a plain visit compiles exactly what the first scene uses, before the app a
   assert.deepEqual(await compiled(m.openingEffects), await compiled([]))
 })
 
+test('late startup and the eager page use the same programs for a plain visit', async () => {
+  const programs = async (eager) => {
+    const device = deviceForAudit()
+    const shaders = new Map(), create = device.createRenderPipelineAsync
+    device.createRenderPipelineAsync = (spec) => {
+      const key = [spec.label, spec.depthStencil?.depthWriteEnabled, JSON.stringify(spec.fragment?.constants)].join()
+      shaders.set(key, spec.vertex.module.code)
+      return create(spec)
+    }
+    const s = m.preset(0), maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const plan = eager ? m.startPlan(device, 'bgra8unorm', m.openingEffects) : undefined
+    const renderer = await m.Renderer.overlap(device, 'bgra8unorm', plan, s)(maps, s)
+    renderer.destroy()
+    maps.destroy()
+    return shaders
+  }
+  const first = await programs(true), late = await programs(false)
+  assert.ok(first.size >= 10)
+  assert.equal(first.size, late.size)
+  for (const [key, code] of first) assert.ok(code === late.get(key), key)
+})
+
+test('a plain visit can switch materials, lights and sky and return without compiling during a draw', async () => {
+  const device = deviceForAudit()
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+  const initial = m.preset(0), rig = new m.CameraRig(), sim = new m.Simulation()
+  const plan = m.startPlan(device, output.format, m.openingEffects)
+  const renderer = await m.Renderer.overlap(device, output.format, plan)(maps, initial)
+  const used = new Map(), late = []
+  const compile = device.createRenderPipeline, encoder = device.createCommandEncoder
+  device.createRenderPipeline = (spec) => {
+    late.push(spec.label)
+    return compile(spec)
+  }
+  device.createCommandEncoder = () => {
+    const cmd = encoder(), begin = cmd.beginRenderPass
+    cmd.beginRenderPass = () => {
+      const pass = begin(), set = pass.setPipeline
+      pass.setPipeline = (pipeline) => {
+        if (pipeline.fragment) used.set(pipeline.fragment.entryPoint, pipeline)
+        set(pipeline)
+      }
+      return pass
+    }
+    return cmd
+  }
+  rig.frame(initial)
+  sim.terrain = renderer.terrain
+  const draw = async (patch, full) => {
+    const s = { ...initial, ...patch }
+    await renderer.compileScene(s)
+    rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+    used.clear()
+    renderer.render(output, rig, sim, s, 0)
+    const name = JSON.stringify(patch)
+    for (const key of ['poolFS', 'fallsFS', 'particleFS', 'rockFS', 'atmosphere']) {
+      assert.ok(used.has(key), `${key} absent ${name}`)
+      assert.equal(used.get(key).label.includes('complete'), full.includes(key), `${key} ${name}`)
+    }
+    assert.deepEqual(late, [], name)
+  }
+  try {
+    const water = ['poolFS', 'fallsFS', 'particleFS']
+    await draw({}, [])
+    const opening = new Map(used)
+    await draw({ moon: 6 }, ['atmosphere'])
+    await draw({ jetSpray: 40 }, ['particleFS'])
+    await draw({ pondScum: 30 }, ['poolFS'])
+    await draw({ mixDoseC: 12 }, water)
+    await draw({ liquidMix: 35 }, water)
+    await draw({ sunBPower: 1, gradeFloor: 1, maskBloom: 75 }, [...water, 'rockFS'])
+    assert.equal(used.get('poolFS').fragment.targets.length, 4)
+    await draw({}, [])
+    for (const key of ['poolFS', 'fallsFS', 'particleFS', 'rockFS', 'atmosphere'])
+      assert.equal(used.get(key), opening.get(key), key)
+  } finally {
+    close({ renderer, maps, output, device })
+  }
+})
+
 test('opening retries only rejected passes and supports devices without asynchronous compilation', async () => {
   for (const available of [true, false]) {
     const device = deviceForAudit()

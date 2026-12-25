@@ -516,6 +516,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   return analyzer;
 }
 
+// A pool without a film, an icy crust, a dive or submerged plants.
+fn poolExtras()->bool{return true;}
 @fragment fn poolFS(v:Pool)->ZonePixel {
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
@@ -636,7 +638,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   var ring=vec4f(0.);
   if(g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.){ring=drainRing(p.xz,pixel);}
   var pads=vec4f(0.);
-  if(g.pondLife.x+g.pondLife.y+g.pondLife.z>0.){pads=pondContact(p.xz,pixel);}
+  if(poolExtras()&&g.pondLife.x+g.pondLife.y+g.pondLife.z>0.){pads=pondContact(p.xz,pixel);}
   let hXZ=p.xz-g.hat.xy;
   let byHat=g.hat.z>0. && dot(hXZ,hXZ)<9.*g.hat.z*g.hat.z;
   if(byHat){
@@ -651,7 +653,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let stream=sqrt(discharge/10.5);
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
   var silver=vec2f(0.);
-  if(ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
+  if(otherLiquids()&&ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
   var open=vec3f(0.);
   if(atLake()){
     open=lakeWaves(p.xz,pixel)*vec3f(vec2f(scale),scale*scale);
@@ -666,7 +668,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   if(!hard && g.checkArc.w>0.){board=checkerBoard(p.xz);}
   // Enter through the bottom of the same sheet. The smooth surface
   // controls sidedness so high frequency capillary normals cannot flip it.
-  if(g.dive.x>0.&&!hard&&g.dive.z>-.09&&dot(v.normal,view)<0.){
+  if(poolExtras()&&g.dive.x>0.&&!hard&&g.dive.z>-.09&&dot(v.normal,view)<0.){
     return belowSurface(v,n,view,pixel);
   }
   let dir=refract(-view,n,1./g.fluid.w);
@@ -790,7 +792,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   var skyShare=1.;
   if(stainedPool()){skyShare-=.88*stainPool();}
   color+=skyShare*skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact)*analyzer;
-  if(metal>0.){
+  if(otherLiquids()&&metal>0.){
     let sheen=sqrt(g.quicksilver.y*g.quicksilver.y+.023*contact+.029*smoothstep(.003,.048,pixel));
     let sky=environment(reflectedDir,sheen);
     let tilted=smoothstep(.025,.19,length(silver));
@@ -967,107 +969,111 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let materialID=materialPhase.w;
     let pigment=materialPhase.rgb;
     color=baseColor;
-    if(syrupPhase(materialID)>0.){
-      let ribbon=noise(onCurrent(q,WRINKLES)*.36+micro*.21);
-      let hue=syrupPigment(materialID,pigment);
-      let absorption=syrupTransmission(materialID,dist*3.4/g.surface.y);
-      let body=hue*(.035+.12*l+.039*ribbon)*(.56+.78*turbulence);
-      // At contact the depth texture sees the submerged strand. In the
-      // zero-path limit its radiance must pass through without an added rim.
-      let edgeLight=absorption*(1.-absorption)*g.sugar.x*(.08+.32*l)*vec3f(.9,.47,.062);
-      let glaze=mix(body,bed,absorption)+edgeLight;
-      let pocket=foamPockets(onCurrent(q,WRINKLES)*4.7+ribbon*.81,pixel*8.);
-      let bubbles=g.sugar.y*smoothstep(.42,.76,ribbon)*(1.-smoothstep(.008,.047,pixel));
-      let airLight=bubbles*(pocket.y*(.08+.34*l)-pocket.x*.23*glaze);
-      let mirror=sat((.081+.93*fresnel)*g.coiling.w*g.waves.w*g.surface.w);
-      let skyLight=environment(reflectedDir,.096);
-      let round=smoothstep(.032,.37,length(v.normal.xz));
-      color=mix(glaze+airLight,reflected+(.11+.42*round)*skyLight,mirror);
-      color+=min(vec3f(2.),lightColor()*spec)*g.coiling.w*g.surface.w+foam*hue*g.sugar.z;
-      color+=fireLight(p,n,view,glaze,.12)+strike(p,n,view,glaze);
-    }
-    if(materialID==3.){
-      let drift=g.eye.w*g.slick.y;
-      let tile=p.xz*g.slick.x*.51+vec2f(sin(drift*.31),-drift*.15);
-      let vortex=vec2f(fbm(tile+drift*.043),fbm(tile*1.41-drift*.034+13.))-.5;
-      // Disturb the skin at submerged ledges, wakes and the impact basin.
-      let shear=.045+.22*air+.11*sat(v.foam.x);
-      let region=tile+g.slick.z*(vortex+shear*micro+.13*bank);
-      let body=fbm(region*1.2+1.2*fbm(region*1.74));
-      let edge=sat(exp(-abs(body-g.slick.w)*31.)+.58*shore+.35*length(bank));
-      let mask=smoothstep(g.slick.w-.06,g.slick.w+.046,body);
-      let film=max(.06,1.+(body-.46)*1.59*g.oilSkin.y-.12*edge*g.oilSkin.x);
-      let slick=slickFilm(g.resin.x*film,mu);
-      let baseOil=mix(vec3f(.014,.006,.002),vec3f(.21,.062,.004),exp(-dist*g.tint.w));
-      let illumination=.24+.34*skyTint()+.2*l+.19*min(reflected,vec3f(1.5));
-      let rainbow=slick*g.resin.y*mask*(.048+.13*fresnel+.135*edge*g.oilSkin.x)*illumination;
-      let mirror=sat((.12+fresnel)*g.waves.w*g.oilSkin.w);
-      let highlight=ggx(n,view,g.oilSkin.z,f0)*l;
-      let lamps=fixtureReflection(p,reflectedDir,g.oilSkin.z);
-      color=mix(baseOil*(.52+.65*l)+rainbow,reflected+lamps,mirror)+lightColor()*highlight*.72+foam*.024;
-      color+=fireLight(p,n,view,baseOil+rainbow,g.oilSkin.z)+strike(p,n,view,baseOil+rainbow);
-    }
-    if(materialID==6.){
-      let curd=smoothstep(.47,.81,cells*.48+turbulence*.75);
-      let beads=smoothstep(.74,.77,noise(onCurrent(q,WRINKLES)*3.+cells*4.))*curd;
-      let cream=pigment*(.37+.24*l+.24*curd+.22*beads);
-      color=mix(cream,reflected,sat(fresnel+.08)*g.waves.w)+lightColor()*spec*.54+foam*.12;
-    }
-    if(materialID==5.){
-      // Fresh lava breaks the cooling crust at the actual second plunge.
-      // Use the delayed rock impulse, independently of water-only foam.
-      var renewal=exp(-.48*dot(delta,delta))*lane.y;
-      if(g.rockLand[0].w+g.rockLand[1].w+g.rockLand[2].w>0.){
-        let jets=vec4f(g.entrain.w,g.fallShape.xy,g.fallPath.w);
-        let pressure=rockPressure(p.xz,g.impactAxis,jets,g.eye.w,g.rockLand).x;
-        renewal=max(renewal,sat(4.*pressure));
+    if(otherLiquids()){
+      if(syrupPhase(materialID)>0.){
+        let ribbon=noise(onCurrent(q,WRINKLES)*.36+micro*.21);
+        let hue=syrupPigment(materialID,pigment);
+        let absorption=syrupTransmission(materialID,dist*3.4/g.surface.y);
+        let body=hue*(.035+.12*l+.039*ribbon)*(.56+.78*turbulence);
+        // At contact the depth texture sees the submerged strand. In the
+        // zero-path limit its radiance must pass through without an added rim.
+        let edgeLight=absorption*(1.-absorption)*g.sugar.x*(.08+.32*l)*vec3f(.9,.47,.062);
+        let glaze=mix(body,bed,absorption)+edgeLight;
+        let pocket=foamPockets(onCurrent(q,WRINKLES)*4.7+ribbon*.81,pixel*8.);
+        let bubbles=g.sugar.y*smoothstep(.42,.76,ribbon)*(1.-smoothstep(.008,.047,pixel));
+        let airLight=bubbles*(pocket.y*(.08+.34*l)-pocket.x*.23*glaze);
+        let mirror=sat((.081+.93*fresnel)*g.coiling.w*g.waves.w*g.surface.w);
+        let skyLight=environment(reflectedDir,.096);
+        let round=smoothstep(.032,.37,length(v.normal.xz));
+        color=mix(glaze+airLight,reflected+(.11+.42*round)*skyLight,mirror);
+        color+=min(vec3f(2.),lightColor()*spec)*g.coiling.w*g.surface.w+foam*hue*g.sugar.z;
+        color+=fireLight(p,n,view,glaze,.12)+strike(p,n,view,glaze);
       }
-      let age=1.-.78*renewal;
-      let rock=(p.xz-lavaDrift(0.))*1.45+micro*.31;
-      color=lavaSkin(rock,age,pixel*1.45)+reflected*.056;
-    }
-    if(materialID==7.){color*=vec3f(1.1,.56,.67);}
-    if(materialID==8.){
-      let clay=mix(vec3f(.19,.107,.07),vec3f(.41,.31,.25),g.air.x);
-      let scum=smoothstep(.51,.81,turbulence*.68+cells*.47+shore*.31)*g.celestial.w;
-      color=mix(color,clay*(.44+.4*l+.22*micro.x)+scum*vec3f(.25,.19,.1),.92);
-      color+=reflected*fresnel*.47+lightColor()*spec*.45;
-    }
-    if(materialID==12.){
-      let grit=noise(p.xz*168./g.sand.x);
-      let dust=fbm(p.xz*9.1/g.sand.x+micro*.071);
-      let sun=sat(dot(n,g.sun.xyz));
-      let facet=pow(sat(grit*1.12),16.)*(1.-smoothstep(.009,.057,pixel/g.sand.x));
-      let grains=mix(pigment,vec3f(.42,.173,.051),g.sand.y)*(.52+.39*dust+.47*grit);
-      color=grains*(skyTint()*.45+lightColor()*.18*l*sun);
-      color+=g.sand.z*lightColor()*facet*l*.19+reflected*(.021+.28*g.sand.y)*fresnel;
+      if(materialID==3.){
+        let drift=g.eye.w*g.slick.y;
+        let tile=p.xz*g.slick.x*.51+vec2f(sin(drift*.31),-drift*.15);
+        let vortex=vec2f(fbm(tile+drift*.043),fbm(tile*1.41-drift*.034+13.))-.5;
+        // Disturb the skin at submerged ledges, wakes and the impact basin.
+        let shear=.045+.22*air+.11*sat(v.foam.x);
+        let region=tile+g.slick.z*(vortex+shear*micro+.13*bank);
+        let body=fbm(region*1.2+1.2*fbm(region*1.74));
+        let edge=sat(exp(-abs(body-g.slick.w)*31.)+.58*shore+.35*length(bank));
+        let mask=smoothstep(g.slick.w-.06,g.slick.w+.046,body);
+        let film=max(.06,1.+(body-.46)*1.59*g.oilSkin.y-.12*edge*g.oilSkin.x);
+        let slick=slickFilm(g.resin.x*film,mu);
+        let baseOil=mix(vec3f(.014,.006,.002),vec3f(.21,.062,.004),exp(-dist*g.tint.w));
+        let illumination=.24+.34*skyTint()+.2*l+.19*min(reflected,vec3f(1.5));
+        let rainbow=slick*g.resin.y*mask*(.048+.13*fresnel+.135*edge*g.oilSkin.x)*illumination;
+        let mirror=sat((.12+fresnel)*g.waves.w*g.oilSkin.w);
+        let highlight=ggx(n,view,g.oilSkin.z,f0)*l;
+        let lamps=fixtureReflection(p,reflectedDir,g.oilSkin.z);
+        color=mix(baseOil*(.52+.65*l)+rainbow,reflected+lamps,mirror)+lightColor()*highlight*.72+foam*.024;
+        color+=fireLight(p,n,view,baseOil+rainbow,g.oilSkin.z)+strike(p,n,view,baseOil+rainbow);
+      }
+      if(materialID==6.){
+        let curd=smoothstep(.47,.81,cells*.48+turbulence*.75);
+        let beads=smoothstep(.74,.77,noise(onCurrent(q,WRINKLES)*3.+cells*4.))*curd;
+        let cream=pigment*(.37+.24*l+.24*curd+.22*beads);
+        color=mix(cream,reflected,sat(fresnel+.08)*g.waves.w)+lightColor()*spec*.54+foam*.12;
+      }
+      if(materialID==5.){
+        // Fresh lava breaks the cooling crust at the actual second plunge.
+        // Use the delayed rock impulse, independently of water-only foam.
+        var renewal=exp(-.48*dot(delta,delta))*lane.y;
+        if(g.rockLand[0].w+g.rockLand[1].w+g.rockLand[2].w>0.){
+          let jets=vec4f(g.entrain.w,g.fallShape.xy,g.fallPath.w);
+          let pressure=rockPressure(p.xz,g.impactAxis,jets,g.eye.w,g.rockLand).x;
+          renewal=max(renewal,sat(4.*pressure));
+        }
+        let age=1.-.78*renewal;
+        let rock=(p.xz-lavaDrift(0.))*1.45+micro*.31;
+        color=lavaSkin(rock,age,pixel*1.45)+reflected*.056;
+      }
+      if(materialID==7.){color*=vec3f(1.1,.56,.67);}
+      if(materialID==8.){
+        let clay=mix(vec3f(.19,.107,.07),vec3f(.41,.31,.25),g.air.x);
+        let scum=smoothstep(.51,.81,turbulence*.68+cells*.47+shore*.31)*g.celestial.w;
+        color=mix(color,clay*(.44+.4*l+.22*micro.x)+scum*vec3f(.25,.19,.1),.92);
+        color+=reflected*fresnel*.47+lightColor()*spec*.45;
+      }
+      if(materialID==12.){
+        let grit=noise(p.xz*168./g.sand.x);
+        let dust=fbm(p.xz*9.1/g.sand.x+micro*.071);
+        let sun=sat(dot(n,g.sun.xyz));
+        let facet=pow(sat(grit*1.12),16.)*(1.-smoothstep(.009,.057,pixel/g.sand.x));
+        let grains=mix(pigment,vec3f(.42,.173,.051),g.sand.y)*(.52+.39*dust+.47*grit);
+        color=grains*(skyTint()*.45+lightColor()*.18*l*sun);
+        color+=g.sand.z*lightColor()*facet*l*.19+reflected*(.021+.28*g.sand.y)*fresnel;
+      }
     }
     if(g.post.z==1.){color=n*0.5+0.5;}
     if(g.post.z==2.){color=mix(vec3f(0.03,0.13,0.38),vec3f(1.,0.55,0.07),sat(v.foam.y*5.+0.5));}
     if(g.post.z==3.){color=vec3f(dist*0.19);}
-    if(materialID==13.||materialID==14.){
-      let lane=(p.xz+vec2f(.061*sin(g.eye.w*.14),-g.eye.w*.37*g.sludge.z))/g.sludge.y;
-      let raft=fbm(lane*2.18+micro*.15);
-      let broken=noise(lane*26.8+raft*3.88);
-      let slick=smoothstep(.57,.73,raft+.16*broken+.29*foam);
-      let mud=contaminated(materialID,pigment,color,raft,broken,slick*(.32+.68*broken));
-      if(g.cityBuild.w>0.){
-        // A steep concrete bank shades the suspended sediment. Keep the
-        // specular skin independent of the light emitted by the waste.
-        let wallShade=smoothstep(.17,2.63,g.cityPlan.w-abs(p.x+.72));
-        let light=(.47+.42*wallShade)*(1.-.46*ring.w);
-        let surface=sat((.134+.74*fresnel)*g.waves.w*g.surface.w);
-        color=mix(mud*light,reflected,surface)+lightColor()*spec*.27;
-      }else{
-        color=mix(mud,reflected,fresnel*.80)+lightColor()*spec*.27;
+    if(otherLiquids()){
+      if(materialID==13.||materialID==14.){
+        let lane=(p.xz+vec2f(.061*sin(g.eye.w*.14),-g.eye.w*.37*g.sludge.z))/g.sludge.y;
+        let raft=fbm(lane*2.18+micro*.15);
+        let broken=noise(lane*26.8+raft*3.88);
+        let slick=smoothstep(.57,.73,raft+.16*broken+.29*foam);
+        let mud=contaminated(materialID,pigment,color,raft,broken,slick*(.32+.68*broken));
+        if(g.cityBuild.w>0.){
+          // A steep concrete bank shades the suspended sediment. Keep the
+          // specular skin independent of the light emitted by the waste.
+          let wallShade=smoothstep(.17,2.63,g.cityPlan.w-abs(p.x+.72));
+          let light=(.47+.42*wallShade)*(1.-.46*ring.w);
+          let surface=sat((.134+.74*fresnel)*g.waves.w*g.surface.w);
+          color=mix(mud*light,reflected,surface)+lightColor()*spec*.27;
+        }else{
+          color=mix(mud,reflected,fresnel*.80)+lightColor()*spec*.27;
+        }
       }
-    }
-    if(materialID==11.){
-      let solids=fbm(p.xz*8.+micro+g.eye.w*.05);
-      color=pigment*(.25+.69*solids+.27*turbulence)*(.56+.51*l)+.08*reflected*fresnel+lightColor()*.062*spec;
-    }
-    if(materialID==10.){
-      color=mix(vec3f(.12,.001,.003)*(.21+.69*turbulence+.41*foam),reflected,fresnel*.79)+lightColor()*spec*.44;
+      if(materialID==11.){
+        let solids=fbm(p.xz*8.+micro+g.eye.w*.05);
+        color=pigment*(.25+.69*solids+.27*turbulence)*(.56+.51*l)+.08*reflected*fresnel+lightColor()*.062*spec;
+      }
+      if(materialID==10.){
+        color=mix(vec3f(.12,.001,.003)*(.21+.69*turbulence+.41*foam),reflected,fresnel*.79)+lightColor()*spec*.44;
+      }
     }
     sum+=color*part;
   }
@@ -1146,7 +1152,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     }
   }
   if(!hard && g.checkBall.w>0.){color*=checkerShadow(p.xz);}
-  if(g.ice.x*g.crystal.w>0.){
+  if(poolExtras()&&g.ice.x*g.crystal.w>0.){
     // Stationary fracture network in pool space. The waterfall keeps an
     // open lead below the impact while shallows and sheltered banks glaze.
     let st=p.xz/g.crystal.x;
@@ -1208,7 +1214,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   if(hard){result=mix(textureLoad(opaque,vec2i(v.pos.xy),0).rgb,result,smoothstep(.0001,.0017,v.film));}
   var sample=zonePixel(vec4f(result,select(waterTag,seen,seen>=44.&&seen<64.)),Z_POOL);
   sample.matte.r=postGate(p.y,1.,surfaceSpeed);
-  if(g.pondFilm.x+g.pondFilm.y>0.){
+  if(poolExtras()&&g.pondFilm.x+g.pondFilm.y>0.){
     let calm=(1.-smoothstep(.07,.52,foam+v.roller.x+.57*abs(v.riseSpeed)))*(1.-.19*pads.w);
     sample=pondLayer(sample,p,n,pixel,calm,l,surfaceSpeed,v.pos.xy);
   }

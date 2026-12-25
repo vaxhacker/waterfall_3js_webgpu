@@ -52,7 +52,7 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { clearFalls, pipelinePlan, startPlan, type LandPass, type Rock } from './pipelines'
+import { clearFalls, pipelinePlan, startPlan, type LandPass, type OpeningDetails, type Rock } from './pipelines'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 import { mushroomProp, PropPass, sceneProps, seaProp, type SceneProp, sporeProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -131,7 +131,7 @@ import { DyeAtlas, dyeUniforms, warmDye } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
 import { bareBranches, BranchDraw } from './branch-draw'
 import { whirlUniforms } from '../sim/whirlpool'
-import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
+import { hasMixture, mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
 import { metalPace, metalUniforms } from '../sim/calm-metal'
@@ -148,7 +148,7 @@ import { resortUniforms } from '../sim/resort'
 import { backwater } from '../sim/headworks'
 import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
 import { palaceUniforms } from '../sim/palace'
-import { machinesUniforms } from '../sim/machines'
+import { machinePresent, machinesUniforms } from '../sim/machines'
 import { sunsUniforms } from '../sim/suns'
 import { drawingLooks } from '../sim/drawing'
 import { printmakingUniforms } from '../sim/printmaking'
@@ -222,6 +222,32 @@ function randomTexture(device: GPUDevice) {
 }
 function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
   return pipelinePlan(device, format).now()
+}
+
+/** Only the first visit to the plain URL predicts the scene. Recheck the
+ * actual settings for every view, including a preview, automation or a cut.
+ * Any other material uses the same full program as a direct link. */
+function openingDetails(s: Settings): OpeningDetails {
+  const captureSky = s.orreryEnabled || !!(s.planet || s.moon || s.lunarRadius || s.veilDensity ||
+    s.cityTowers || s.cityWorks || s.citySigns || s.cityClouds)
+  const sky = captureSky || hasLakeCliff(s)
+  // The bank shader also handles the console texture filter. Keep all
+  // the lighting of the sun, the sky, lamps, lightning and fires live.
+  const lighting = s.look === 'N64' || s.space !== 'Gorge' || s.pattern !== 'None' ||
+    !!(s.shardCount || s.lunarRadius || s.sunBPower || s.sunCPower || s.hallBays ||
+      s.cityWorks || s.citySluice || s.citySigns || s.outfallCount || s.barrelCount || s.oreForge) ||
+    machinePresent(s)
+  const water = lighting || s.liquid !== 'Water' || hasMixture(s) || s.dyeEnabled
+  const pool = water || s.diveEnabled || s.freeze > 0 || pondActive(s)
+  const spray = water || !photographic(s) || s.diveEnabled || s.jetSpray > 0 || s.maskScale > 0
+  return { sky, captureSky, rocks: lighting, scanned: lighting,
+    pool, curtain: water, glisten: water, realCurtain: water, realGlisten: water, spray }
+}
+
+// A cached app can reach Lab before the eager pipeline module. Use the
+// same programs in either order so a reload hits the driver's cache.
+function plainOpening(settings?: Settings) {
+  return !!settings && !Object.values(openingDetails(settings)).some(Boolean)
 }
 
 function photographic(s: Settings) {
@@ -537,15 +563,15 @@ export class Renderer {
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
-  static async prepare(device: GPUDevice, format: GPUTextureFormat, serial = false) {
-    const pipelines = await pipelinePlan(device, format).prepare(serial)
+  static async prepare(device: GPUDevice, format: GPUTextureFormat, serial = false, settings?: Settings) {
+    const pipelines = await pipelinePlan(device, format, plainOpening(settings)).prepare(serial)
     return (maps: GPUTexture, settings: Settings) =>
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
   // With memory to spare, build the scene and compile the effects only it uses
   // while the shared passes compile. The first frame then has nothing to wait for.
-  static overlap(device: GPUDevice, format: GPUTextureFormat, plan = startPlan(device, format)) {
-    const { library, shared } = plan
+  static overlap(device: GPUDevice, format: GPUTextureFormat, plan?: ReturnType<typeof startPlan>, initial?: Settings) {
+    const { library, shared } = plan ?? startPlan(device, format, undefined, plainOpening(initial))
     return async (maps: GPUTexture, settings: Settings) => {
       const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, library))
       // Zone masks are variants of the finished passes.
@@ -556,8 +582,8 @@ export class Renderer {
       return renderer
     }
   }
-  static begin(device: GPUDevice, format: GPUTextureFormat) {
-    const pipelines = makePipelines(device, format)
+  static begin(device: GPUDevice, format: GPUTextureFormat, initial?: Settings) {
+    const pipelines = pipelinePlan(device, format, plainOpening(initial)).now()
     return (maps: GPUTexture, settings: Settings) =>
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
@@ -946,6 +972,19 @@ export class Renderer {
     if (boil) p.warmBoiling(looks, rock, photographic(s) && shareOf(s, 'Water') > 0, stain, shaped)
     // A scene that opens with a stain or with boiling falls has no use for the passes without.
     const sheets = staged && (stain || boil) ? new Set<FallsLook>() : looks
+    const glisten = falling && photographic(s) && shareOf(s, 'Water') > 0
+    if (p.plain) {
+      // A stained surface or a different bank already has its own full
+      // program. Warm only the opening passes this scene can still draw.
+      const details = openingDetails(s)
+      details.rocks &&= plain
+      details.pool &&= !lake && !(staged && stain)
+      details.curtain &&= sheets.has('')
+      details.glisten &&= sheets.has('') && glisten
+      details.realCurtain &&= sheets.has('Real')
+      details.realGlisten &&= sheets.has('Real') && glisten
+      p.warmDetails(details, shaped)
+    }
     for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
     if (rock !== 'clear') {
       for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
@@ -958,7 +997,7 @@ export class Renderer {
       p.warm(`${rock}Spray`, shaped)
     }
     if (photographic(s)) {
-      if (falling && shareOf(s, 'Water') > 0) for (const sheet of sheets) {
+      if (glisten) for (const sheet of sheets) {
         p.warm(sheet === '' ? 'glisten' : `${clearFalls[sheet]}Glisten`, shaped)
         if (rock !== 'clear') p.warm(`${rock}${sheet}Glisten`, shaped)
       }
@@ -1707,8 +1746,12 @@ export class Renderer {
     const run = slides(s)
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any} ${run} ${this.own}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
-    const lipStones = s.lipRocks && !lipBlocked(s) ? this.lipStones ??= new LipStones(device) : undefined
-    lipStones?.update(s)
+    let lipStones: LipStones | undefined
+    if (s.lipRocks && !lipBlocked(s)) {
+      this.lipStones ??= new LipStones(device)
+      lipStones = this.lipStones
+      lipStones.update(s)
+    }
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
     // Its rock keeps the pass of a flood until the dry one is there.
@@ -2859,7 +2902,9 @@ export class Renderer {
       }
       return colors
     }
-    const primary=masks?.matte ? p.shaped : masks ? p.masked : ordinary
+    const details = p.plain ? openingDetails(s) : undefined
+    const base = p.forView(details)
+    const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
     const crown =
       s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
     const sampleTime = layer?.source ? undefined : this.gpuSample
@@ -2886,7 +2931,7 @@ export class Renderer {
           colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
         })
         pass.setBindGroup(0, bindings.skyInputs[level]!)
-        pass.setPipeline(level === 0 ? p.captureSky : p.filterSky)
+        pass.setPipeline(level === 0 ? base(p.captureSky) : p.filterSky)
         pass.draw(3)
         pass.end()
       }
@@ -3042,9 +3087,10 @@ export class Renderer {
         const slot = 2 + face
         this.banks[slot] ??= new BankView(true)
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
-        this.drawBanks(pass, count, density, false, ordinary, hidden)
-        this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
-        lipStones?.draw(pass, scanned)
+        this.drawBanks(pass, count, density, false, base, hidden)
+        const scanPass = base(scanned)
+        this.field.draw(pass, scanPass, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        lipStones?.draw(pass, scanPass)
         if (this.stones?.any) this.stones.draw(pass, stone())
         drawSlide(pass, ordinary)
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
@@ -3068,14 +3114,14 @@ export class Renderer {
         redwoods?.draw(pass, 'around', (key) => p.redwood(key))
         christmas?.all('around', 0)
         christmas?.draw(pass, 'around', (key) => p.xmas(key))
-        pass.setPipeline(p.sky)
+        pass.setPipeline(base(p.sky))
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
         else if (spheres?.capture && falls){
-          pass.setPipeline(p.falls('Curtain', rock, look, stain, boil))
+          pass.setPipeline(base(p.falls('Curtain', rock, look, stain, boil)))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -3126,7 +3172,7 @@ export class Renderer {
     forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
-      const variant = i ? ordinary : primary
+      const variant = i ? base : primary
       let pass = cmd.beginRenderPass({
         // A cached sky leaves this as the first measured render pass.
         ...(timer && !captureSky && i === Number(mirrorPass) ? timer.start() : {}),
@@ -3159,8 +3205,9 @@ export class Renderer {
         pass.drawIndexed(grid.n * grid.n * 6)
       }
       const projected = this.field.project(s, vp, !!i)
-      this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
-      lipStones?.draw(pass, variant(scanned))
+      const scanPass = variant(scanned)
+      this.field.draw(pass, scanPass, s.foliage, projected, i ? mirrorScans : 'all')
+      lipStones?.draw(pass, scanPass)
       if (this.stones?.any) {
         this.stones.draw(pass, variant(stone()))
         if (parted) this.stones.draw(pass, variant(p.rockWater))
