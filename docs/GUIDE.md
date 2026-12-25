@@ -67,7 +67,7 @@ Shore life grows on natural rock, not on this scene’s stonework. Open [Havasu 
 
 **High water** holds a steady level. **Drawdown** lowers it without wiping the wet line. **Still pool** switches the feature off. A hard floor collects its own volume of runoff. Switch it off in **Pool & shoreline** to raise the entire pond.
 
-**Explorer → World** holds the [city and palace controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
+Open **Explorer → World** for the [city and observatory controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **Observatory** to build towers and arches over the falls.
 
 ## World falls
 

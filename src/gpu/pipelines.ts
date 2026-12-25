@@ -82,7 +82,6 @@ import foundryShader from './foundry.wgsl'
 import skycityShader from './skycity.wgsl'
 import resortShader from './resort.wgsl'
 import palaceShader from './palace.wgsl'
-import hatShader from './wizard-hat.wgsl'
 import liminalShader from './liminal.wgsl'
 import machinesShader from './machines.wgsl'
 import sunsShader from './suns.wgsl'
@@ -375,7 +374,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let pond: ShaderSource | undefined
   function pondModule() {
-    pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
+    pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader)
     return pond
   }
   let poppies: ShaderSource | undefined

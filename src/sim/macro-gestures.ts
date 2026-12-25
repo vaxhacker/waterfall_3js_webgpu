@@ -9,8 +9,6 @@ export type Gesture = readonly [name: string, first: Stroke, second: Stroke, ...
 
 export const gestures = {
   lancets: ['Light the palace', ['palaceLight', 1.19], ['palacePatina', .39, 1.08], ['palaceIvory', .27, .93]],
-  hat: ['Ride the eddy', ['wizardHatYaw', 29, .91], ['wizardHatDrift', .33, 1.07]],
-  brooch: ['Moonstone', ['wizardHatGem', .67, 1.19], ['wizardHatHue', 59, .92]],
 
   burnish: ['Polish bronze', ['relicPatina', -47, 1.16], ['relicGilding', 49, 0.93]],
   inlay: ['Light the glass', ['relicBlue', 0.96, 1.12], ['relicAmber', 1.27, 0.86]],

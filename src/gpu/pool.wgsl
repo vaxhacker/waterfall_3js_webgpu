@@ -1,16 +1,3 @@
-// Water contact uses the same centre and size as the floating mesh.
-fn hatContact(xz:vec2f,pixel:f32)->vec4f{
-  let d=xz-g.hat.xy;
-  let r=g.hat.z;
-  let lengthD=max(.0001,length(d));
-  let k=lengthD/r;
-  let edge=(k-1.)*r;
-  let fade=1.-smoothstep(.025,.092,pixel);
-  let slope=.058*exp(-abs(edge)*20.)-.021*sin(38.*edge-4.*g.eye.w)*exp(-abs(edge)*3.);
-  let contact=.76*(1.-smoothstep(.6,1.12,k))+.085*exp(-abs(edge)*12.);
-  return vec4f(d/lengthD*slope*fade*sat(g.waves.x*3.),contact,sat(contact*2.));
-}
-
 /** Around every leg of a deer in the water the surface rises a little, and a
  * small ring runs out from it. */
 fn wadersContact(p:vec2f,pixel:f32)->vec3f{
@@ -637,12 +624,6 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   if(g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.){ring=drainRing(p.xz,pixel);}
   var pads=vec4f(0.);
   if(g.pondLife.x+g.pondLife.y+g.pondLife.z>0.){pads=pondContact(p.xz,pixel);}
-  let hXZ=p.xz-g.hat.xy;
-  let byHat=g.hat.z>0. && dot(hXZ,hXZ)<9.*g.hat.z*g.hat.z;
-  if(byHat){
-    let h=hatContact(p.xz,pixel);
-    pads=vec4f(pads.xy+h.xy,max(pads.zw,h.zw));
-  }
   if(any(g.waders[0]!=vec4f(0.))){
     let legs=wadersContact(p.xz,pixel);
     pads=vec4f(pads.xy+legs.xy,max(pads.z,legs.z),pads.w);
@@ -1213,11 +1194,6 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     sample=pondLayer(sample,p,n,pixel,calm,l,surfaceSpeed,v.pos.xy);
   }
   sample.color=vec4f(sample.color.rgb*(1.-pads.z),sample.color.a);
-  if(byHat && g.hatFelt.y>0.){
-    let d=(p.xz-g.hat.xy)/g.hat.z-vec2f(sin(g.hat.w),cos(g.hat.w))*.54;
-    let spill=.009*g.hatFelt.y*(1.-smoothstep(1.,4.,dot(d,d)))/(.16+dot(d,d));
-    sample.color+=vec4f(vec3f(.145,.92,.87)*spill,0.);
-  }
   return sample;
 }
 

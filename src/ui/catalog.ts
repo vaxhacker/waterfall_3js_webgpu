@@ -322,8 +322,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
   ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
   signalTower: 'waterfront lighthouse beacon',
-  ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, key.startsWith('wizardHat')
-    ? 'wizard floating hat felt brim palace magic' : 'wizard palace towers gates castle observatory stone spire'])),
+  ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, 'palace towers gates castle observatory stone spire'])),
   tideWheel: 'waterfront waterwheel water wheel mill',
   skiff: 'waterfront boat rowboat dinghy ferry',
   ...Object.fromEntries(
@@ -415,8 +414,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   orbitPlane: ['mandelbrot'],
   orbitFold: ['burning ship'],
 
-  palaceHeight: ['a wizard’s palace', 'wizard palace', 'palace', 'castle', 'wizard towers'],
-  wizardHat: ['wizard hat', 'wizard’s hat', 'floating hat', 'felt hat'],
+  palaceHeight: ['observatory', 'palace', 'castle', 'towers'],
   relicGate: ['flooded city', 'sunken meridian', 'ibis gate', 'archaeology'],
   relicGauge: ['flood gauges', 'flood gauge', 'waterline ruler'],
   look: ['textures', 'texture', 'material finish', 'drawing style'],

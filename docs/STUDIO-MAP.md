@@ -67,7 +67,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Explorer → This scene | Edit the current scene’s most relevant parameters. The same values drive their full editors. |
 | Explorer → Fluid → [Flood memory](reviews/FLOOD-22.md) | Raise the waterline by hand or run a cycle and watch the stone dry. |
 | Explorer → World → [Flooded city](reviews/FLOOD-22.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
-| Explorer → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
+| Explorer → World → [Observatory](reviews/FLOOD-22.md#observatory) | Build towers and arches over the falls, shape the roofs and light the windows. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |

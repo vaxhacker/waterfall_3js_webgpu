@@ -2551,7 +2551,7 @@ export class Renderer {
         flightUniforms(s,fallTime(s)),
         s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine,
         habitat,
-        palaceUniforms(s, sim.time + exposureStep, this.terrain),
+        palaceUniforms(s),
         resortUniforms(s),
         floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
         +floodActive(s),

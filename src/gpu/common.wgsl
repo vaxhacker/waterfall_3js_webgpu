@@ -245,8 +245,6 @@ struct Globals {
   pondSites:array<vec4f,58>, // xz, radius, individual seed
   pondLeaps:array<vec4f,6>, // position, azimuth, signed height, landing pulse
   palace:vec4f, // patina, lancet glow, ivory, tower height
-  hat:vec4f, // eddy centre xz, brim radius, turn
-  hatFelt:vec4f, // cloth hue, moonstone light, drift, reserved
   resort:vec4f, // half width (zero when off), shallow end Z, deep depth, floor rise
   resortTile:vec4f, // pitch, grout, polish, concrete
   resortGlaze:vec4f, // ceramic RGB, iron stains

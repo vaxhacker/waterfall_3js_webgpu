@@ -211,6 +211,9 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
 
 test('links and saved tours with a scene that was taken out open the one that took its place', async () => {
   const gone = [
+    ['A Wizard’s Palace', '1g421vt', 'The Ibis Gate'],
+    ['The Missing Astronomer', 'jch3mc', 'The Fourteenth Mark'],
+    ['Winter Orrery', 'xtq3c9', 'Ice Cathedral'],
     ['The Bronze Meridian', '1j2p5bf', 'The Fourteenth Mark'],
     ['The Orchard Is Weightless', 'e86c46', 'Catchment'],
     ['Two Bodies, One Shadow', 'ul9tef', 'Nickel Orchard'],
@@ -239,6 +242,37 @@ test('links and saved tours with a scene that was taken out open the one that to
   }
   // Its ratings were for its own picture, so no other scene gets them.
   assert.ok(gone.every(([old]) => previousTitles.has(old) && !renamedScenes.has(old)))
+})
+
+test('old observatory saves drop the prop and its routes without losing edits or live targets', async () => {
+  assert.equal((await readTour('#t=1g421vt')).name, 'The Sunken Meridian')
+  const old = 'The Missing Astronomer'
+  const target = key => ({ key, low: 0, high: 2, home: 1, at: 50, curve: 1 })
+  const patch = {
+    $mix: 1, flow: 8.25, palaceLight: 2,
+    wizardHat: 2.49, wizardHatX: .11, wizardHatZ: 3.32, wizardHatYaw: -12,
+    wizardHatDrift: .16, wizardHatHue: 238, wizardHatGem: .49,
+    routes: { wizardHatDrift: 1, flow: 2 }, chainLanes: { wizardHatGem: 1 },
+    routeRanges: { wizardHatYaw: { 1: { min: -10, max: 10, scale: 20, curve: 1 } } },
+    routeAmounts: { wizardHatDrift: { 1: .5 } },
+    macroMap: Array.from({ length: 8 }, (_, i) => ({
+      label: 'Slot ' + i, targets: i ? [] : [target('wizardHat'), target('flow')],
+    })),
+  }
+  const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
+  const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, false])))
+  assert.equal(linked.preset, 'The Fourteenth Mark')
+  const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
+  const tour = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] })).tours[0]
+  for (const settings of [linked.settings, tour.cues[0].settings, validateSettings({ ...defaults, ...formerSettings[old], ...patch })]) {
+    assert.doesNotMatch(JSON.stringify(settings), /wizardHat/)
+    assert.equal(settings.flow, 8.25)
+    assert.equal(settings.palaceLight, 2)
+    assert.equal(settings.frameRadius, 8.4)
+    assert.deepEqual(settings.routes, { flow: 2 })
+    assert.deepEqual(settings.macroMap[0].targets, [target('flow')])
+  }
+  await assert.rejects(readShare(wire('scene', [old, { ...patch, wizardHatTypo: 1 }, camera, 0, 0, 0, false])))
 })
 
 test('a title from before leads straight to a scene, and one that was taken out kept its settings', () => {
