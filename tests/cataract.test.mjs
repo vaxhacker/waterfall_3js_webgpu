@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { Vector3 } from 'three'
+import { Frustum, Matrix4, Vector3 } from 'three'
 
 const { outputFiles } = await build({
   stdin: {
@@ -412,9 +412,39 @@ test('the upper channel receives checker impacts locally, and ripple zero mutes 
   }
 })
 
+test('After the Test Card keeps the entire checkerball in a portrait frame for a full sideways cycle', () => {
+  const s = preset(m.sceneIndex('After the Test Card'))
+  const rig = new CameraRig(), sim = new Simulation(), keys = new Set()
+  const clip = new Matrix4(), frustum = new Frustum(), center = new Vector3()
+  const dt = 1 / 30
+  sim.terrain = m.prepare(s).terrain
+  rig.frame(s)
+  const ball = sim.syncChecker(s)
+  assert.ok(ball && s.checkerRate > 0)
+  const frames = Math.ceil(1 / (s.checkerRate * dt))
+  for (let frame = 1; frame <= frames; frame++) {
+    rig.advance(dt, s, keys)
+    m.advanceLive(sim, dt, s)
+    rig.update(390 / 844, s.fov, 0, s, sim.terrain, sim)
+    const { projectionMatrix, matrixWorldInverse, coordinateSystem } = rig.camera
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(projectionMatrix, matrixWorldInverse), coordinateSystem)
+    // checker.wgsl spreads the ball sideways as it compresses against the floor.
+    const data = m.checkerUniforms(s, ball, sim.remainder)
+    center.fromArray(data)
+    const squash = data[8], spread = 1 / Math.sqrt(squash)
+    for (const plane of frustum.planes) {
+      const { x, y, z } = plane.normal
+      const extent = ball.radius * Math.hypot(x * spread, y * squash, z * spread)
+      assert.ok(plane.distanceToPoint(center) >= extent, `checkerball cropped at frame ${frame}`)
+    }
+  }
+})
+
 test('the Amiga shot keeps one body across thirty seconds, pause, edits and a mid-contact file or link', async () => {
   const index = m.sceneIndex('After the Test Card')
-  const s = preset(index),
+  // The published ball bounces slowly. This is the quick one it had before, with Earth gravity and a high launch.
+  const quick = { gravity: 9.81, checkerHeight: 2.37, checkerX: 1.2, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3 }
+  const s = { ...preset(index), ...quick },
     sim = new Simulation(),
     rig = new CameraRig()
   sim.terrain = m.prepare(s).terrain

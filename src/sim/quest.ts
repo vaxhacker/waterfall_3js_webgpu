@@ -396,6 +396,7 @@ export const questScenes: QuestScene[] = [
       look: 'Pulse',
       theme: 'Volcanic glass',
       waterfallShape: 'Corkscrew',
+      fallBands: 2,
       fallGap: 3,
       pulseSpin: 1,
       pulseRate: 0.25,
