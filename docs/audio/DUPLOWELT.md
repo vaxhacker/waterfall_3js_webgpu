@@ -2,6 +2,8 @@
 
 Open **Apps → Rhythm → Duplowelt** and press **Play**. The four tracks join the scene clock on their own mixer strip. Opening a window or loading a file leaves audio off.
 
+For a smaller offline player with just the three instruments, [build Night shift](NIGHT-SHIFT.md).
+
 ## Make a loop
 
 1. Try **Night bus**, **Salt flats** or **Switchyard**. A pattern changes the steps, accents, sweep, wear and echo. It keeps your sounds, mutes and track edits.

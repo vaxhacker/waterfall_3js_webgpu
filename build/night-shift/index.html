@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1a1c20">
+<link rel="icon" href="data:image/svg+xml;base64,{{icon}}">
+<title>Night shift · {{brand.name}} · {{session}}</title>
+{{styles}}
+</head>
+<body>
+<main>
+<header>
+<div class="brand">
+<svg viewBox="0 0 44 40" class="mark" aria-hidden="true"><path d="M1 1h12L4 39H0V24zm16 0h9l-9 38H8zm13 0h9l-9 38h-9zM43 5v34H34z"/></svg>
+<div><div class="kicker">{{brand.name}}</div><h1>Night shift</h1></div>
+</div>
+<div><span class="tag">{{session}}</span><a href="{{brand.repository}}" target="_blank" rel="noopener">Source ↗</a></div>
+</header>
+<div class="wrap">
+<aside>
+<nav aria-label="Instrument">
+<button type="button" aria-pressed="true"><b class="index">01</b><span class="name">Duplowelt<small>Four-track sampler</small></span></button>
+<button type="button" aria-pressed="false"><b class="index">02</b><span class="name">WF-2080<small>Layered strings</small></span></button>
+<button type="button" aria-pressed="false"><b class="index">03</b><span class="name">WF-33<small>Vector synth</small></span></button>
+</nav>
+<div class="unit">
+<div class="line"><span class="caption">Output</span><b id="clock">01 / 16</b></div>
+<canvas id="meter" height="100" width="512" aria-label="Output spectrum"></canvas>
+<button type="button" id="transport" disabled>Loading…</button>
+</div>
+<div class="cardarea">
+<div class="line"><span class="caption">Sound card</span><button type="button" id="restore" hidden title="Restore the files embedded for this instrument">Reload kit</button></div>
+<fieldset class="ab" aria-label="Sound source"><button type="button" id="factory">Factory</button><button type="button" id="local">Local</button></fieldset>
+<ul id="clips"></ul>
+<div role="status" id="notice">Reading local WAVs…</div>
+</div>
+<div class="knobs unit">
+<label><span>BPM <output>120</output></span><input data-param="audioTempo" type="range" min="40" max="200" value="120"></label>
+<label><span>Swing <output>16%</output></span><input data-param="audioSwing" type="range" min="0" max="50" value="16"></label>
+<label><span>Root <output>110 Hz</output></span><input data-param="audioRoot" type="range" min="55" max="330" value="110"></label>
+<label><span>Master <output>55%</output></span><input data-param="audioLevel" type="range" min="0" max="100" value="55"></label>
+</div>
+</aside>
+<section><div id="rack"></div><p id="guide"></p></section>
+</div>
+<footer>
+  <span>{{session}} · Edits reset on reload</span>
+  <span>
+    <a href="data:text/plain;base64,{{license}}" download="LICENSE.txt">AGPL</a>
+    <a href="data:text/plain;base64,{{notices}}" download="THIRD-PARTY-NOTICES.txt">Credits</a>
+  </span>
+</footer>
+</main>
+{{scripts}}
+</body>
+</html>
