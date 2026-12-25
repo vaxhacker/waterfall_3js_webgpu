@@ -78,7 +78,8 @@ preset-picker::part(select) {
 }
 
 .plate { position: relative; margin: 0; height: clamp(332px, 73.2cqw, 520px); container-type: inline-size; overflow: clip; }
-river-block { width: 100%; height: 100%; }
+river-block, river-cutaway, .cutaway { display: block; width: 100%; height: 100%; }
+[data-dry] .cutaway { opacity: .57; }
 maker-mark {
   position: absolute;
   left: 4.2%;
