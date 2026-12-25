@@ -66,6 +66,25 @@ export async function checkWf33(page) {
     await view.evaluate((el) => { el.audible = false })
     await key('Vapor').click()
     assert.deepEqual(await view.evaluate((el) => el.woken), ['Wf33'])
+
+    const issues = await synth.evaluate(async (el) => {
+      const problems = []
+      const pad = el.shadowRoot.querySelector('vector-field')
+      for (const width of [320, 390, 599, 600, 640, 768, 900]) {
+        el.style.width = width + 'px'
+        await el.updateComplete
+        await pad.updateComplete
+        if (el.scrollWidth > el.clientWidth + 1) problems.push([width, 'overflow'])
+        const box = pad.getBoundingClientRect()
+        for (const label of pad.shadowRoot.querySelectorAll('figcaption')) {
+          const r = label.getBoundingClientRect()
+          if (r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom)
+            problems.push([width, label.textContent])
+        }
+      }
+      return problems
+    })
+    assert.deepEqual(issues, [])
   } finally {
     await view.evaluate((el) => el.remove())
   }

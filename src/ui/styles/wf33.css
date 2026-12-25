@@ -20,7 +20,7 @@ article {
   --desk-field-ink: var(--ink);
   --desk-highlight: linear-gradient(90deg, var(--aqua) var(--fill), #b4b4c6 var(--fill));
   display: grid;
-  grid-template: auto auto 1fr / minmax(0, 390px) minmax(0, 1fr);
+  grid-template: auto auto 1fr / minmax(0, min(50%, 390px)) minmax(0, 1fr);
   grid-template-areas: 'head head' 'sounds sounds' 'motion controls';
   gap: 16px 24px;
   padding: 18px 22px 20px;
