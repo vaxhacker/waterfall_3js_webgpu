@@ -6,7 +6,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export { deerHead, headUniforms, restingHead } from './src/gpu/deer-head'
       export { curve, headForm } from './src/gpu/deer-head-forms'
-      export { antlers } from './src/gpu/deer-antlers'
+      export { antlers, antlerPoints } from './src/gpu/deer-antlers'
+      export { limbsOf, rackOf, wholeRack } from './src/gpu/deer-antler-limbs'
+      export { antlersOf } from './src/gpu/deer-antler-kinds'
+      export { defaults } from './src/sim/settings'
       export { DeerMesh, deerStride, Form } from './src/gpu/deer-form'
       export { bodyForms } from './src/gpu/deer-body'
       export { rigOf } from './src/gpu/deer-rig'
@@ -137,9 +140,9 @@ test('a resting head has open eyes, a shut mouth and finite numbers', () => {
   }
 })
 
-const grow = (animal, age, seed = 0.3, level = 1) => {
+const grow = (animal, age, seed = 0.3, level = 1, rack = {}) => {
   const mesh = new m.DeerMesh()
-  m.antlers(animal, age, seed, level, mesh)
+  m.antlers(animal, { ...m.wholeRack, age, ...rack }, seed, level, mesh)
   return read(mesh.done(), m.deerStride)
 }
 const reachOf = ({ count, at }, pick) => Array.from({ length: count }, (_, i) => pick(at(i))).reduce((a, b) => Math.max(a, b), -Infinity)
@@ -175,3 +178,51 @@ for (const kind of m.deerKinds)
       assert.ok(ears.length && gap > 0.003, `${gap} m at age ${age}`)
     }
   })
+
+/** The shape sliders at both ends, and mixtures of them. */
+const shapes = [
+  { points: 0 }, { points: 2 }, { spread: .5 }, { spread: 1.6 }, { thick: .5 }, { thick: 1.6 }, { long: .3 }, { long: 1.8 }, { curve: 0 }, { curve: 1.4 }, { uneven: 0 }, { uneven: 4 },
+  { points: 2, spread: .5, thick: 1.6, long: 1.8, curve: 1.4, uneven: 4 }, { points: 2, spread: 1.6, thick: 1.6, long: 1.8, curve: 0, uneven: 4, velvet: 1 }, { spread: .5, long: 1.8, curve: 1.4 }, { spread: .5, long: 1.8, uneven: 4 },
+]
+for (const kind of m.deerKinds)
+  test(`antlers of every shape stay off the head and each other: ${kind}`, () => {
+    const stag = { kind, role: 'male' }, atlas = m.rigOf(stag).at.head, head = read(m.deerHead(m.headForm(stag), 0), 48)
+    const skin = Array.from({ length: head.count }, (_, i) => ({ p: head.at(i), n: head.normal(i) }))
+    for (const shape of shapes) for (const age of [.35, 1]) {
+      const horn = grow(stag, age, .3, 3, shape), name = `${JSON.stringify(shape)} at age ${age}`
+      for (const side of [1, -1]) for (const [x] of m.antlerPoints(stag, { ...m.wholeRack, ...shape, age }, .3, side).all) assert.ok(x * side > .004, `${name}: ${(1000 * x).toFixed()} mm on side ${side}`)
+      for (let i = 0; i < horn.count; i++) {
+        // Down at its burr an antler stands in the hair.
+        const own = horn.view.getFloat32(m.deerStride * i + 36, true), p = minus(horn.at(i), atlas)
+        assert.ok(p.every(Number.isFinite), name)
+        if (own < .07) continue
+        let far = .03, near
+        for (const q of skin) if (Math.abs(p[1] - q.p[1]) < far) {
+          const d = Math.hypot(...minus(p, q.p))
+          if (d < far) [far, near] = [d, q]
+        }
+        if (near) assert.ok(dot(minus(p, near.p), near.n) > 0, `${name}: ${(1000 * far).toFixed()} mm in the head at ${p.map((x) => (100 * x).toFixed(1))}, ${(100 * own).toFixed()} cm from the burr`)
+      }
+    }
+  })
+
+test('no antler jumps while a slider moves', () => {
+  const ends = { age: [.02, 1], points: [0, 2], spread: [.5, 1.6], thick: [.5, 1.6], long: [.3, 1.8], curve: [0, 1.4], uneven: [0, 4], velvet: [0, 1] }
+  for (const kind of m.deerKinds) for (const [key, [low, high]] of Object.entries(ends)) {
+    const last = new Map()
+    for (let i = 0; i <= 250; i++) {
+      const value = low + (high - low) * i / 250
+      for (const limb of m.limbsOf(m.antlersOf[kind], { ...m.wholeRack, [key]: value }, .3, 1, 1.1, 1.1)) {
+        const end = limb.middle.at(-1), was = last.get(limb.key)
+        // Centimetres. A new point starts inside its beam.
+        const moved = was ? Math.hypot(...minus(end, was)) : i && limb.s.at(-1)
+        assert.ok(moved < 3, `${kind}: limb ${limb.key} moves ${moved.toFixed(2)} cm at ${key} ${value.toFixed(3)}`)
+        last.set(limb.key, end)
+      }
+    }
+  }
+})
+
+test('the sliders at rest give the natural antlers of a kind', () => {
+  assert.deepEqual(m.rackOf({ ...m.defaults, deerAntlers: 1, deerVelvet: 0 }), m.wholeRack)
+})

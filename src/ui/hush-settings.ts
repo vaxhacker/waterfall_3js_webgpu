@@ -2,19 +2,24 @@ import { deer, deerKinds, type DeerKind } from '../sim/deer'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 
-export const watching = ['deerAlert', 'deerMovement'] as const
-export const antlers = ['deerAntlers', 'deerVelvet'] as const
-export const coat = ['deerSize', 'deerWinter', 'deerColor', 'deerSpots', 'deerFur', 'deerWet'] as const
-export const hushKeys = ['deer', 'deerKind', ...watching, ...antlers, ...coat] as const satisfies readonly Field[]
+export const living = ['deerAlert', 'deerMovement', 'deerSize'] as const
+export const antlers = ['deerAntlers', 'deerVelvet', 'deerPoints', 'deerSpread', 'deerThickness', 'deerPointLength', 'deerCurve', 'deerUneven', 'deerStain'] as const
+export const coat = ['deerWinter', 'deerColor', 'deerSpots', 'deerFur', 'deerWet'] as const
+export const hushKeys = ['deer', 'deerKind', ...living, ...antlers, ...coat] as const satisfies readonly Field[]
 
 export const kindNames: Record<DeerKind, string> = { 'White-tailed deer': 'White-tailed', 'Red deer': 'Red', 'Fallow deer': 'Fallow' }
 export { deerKinds }
+/** Under the word Antlers they need not say it again. */
+export const antlerNames: Partial<Record<Field, string>> = {
+  deerPoints: 'Points', deerSpread: 'Spread', deerThickness: 'Thickness', deerCurve: 'Curve', deerUneven: 'Unevenness', deerStain: 'Color',
+}
 
 /** Why a slider would change nothing right now. Automation can bring a
  * setting back from zero, so it counts as raised. */
 export function hushIdle(key: Field, s: Settings) {
   if (key === 'deerAlert' && !s.deerMovement && !s.routes.deerMovement) return 'Raise Movement first. At 0 they stand completely still.'
-  if (key === 'deerVelvet' && !s.deerAntlers && !s.routes.deerAntlers) return 'Raise Antler age first.'
+  if (key !== 'deerAntlers' && antlers.some((other) => other === key) && !s.deerAntlers && !s.routes.deerAntlers) return 'Raise Antler age first.'
+  if (key === 'deerStain' && s.deerVelvet === 1 && !s.routes.deerVelvet) return 'Lower Velvet first. It covers the bone.'
 }
 
 /** Ready-made looks. Each sets everything but where the deer stand, so none leaves traces of the one before. */

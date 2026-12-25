@@ -4,6 +4,7 @@ import { deerLimit, deerRoles } from '../sim/placed-deer'
 import { redwoodGround } from '../sim/redwoods'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+import { rackOf, wholeRack, type Rack } from './deer-antler-limbs'
 import { headUniforms } from './deer-head'
 import { headForm } from './deer-head-forms'
 import { deerLevels, type SkinJob } from './deer-mesh'
@@ -35,12 +36,9 @@ function shadeUnder({ ground, size, animal, stance }: Deer, { feet, x, z }: Deer
  * shade on the ground. */
 export interface DeerPipes { body: GPURenderPipeline; head: GPURenderPipeline; hair?: GPURenderPipeline; fur?: GPURenderPipeline; ground?: GPURenderPipeline }
 /** The skins without which a deer is never shown. Every view can make do with this level until its own is built. */
-const pieces = (deer: readonly Deer[], age: number) => deer.flatMap(({ animal, seed }): SkinJob[] => [
-  { part: 'body', animal, level: 2 }, { part: 'head', animal, level: 2 }, ...animal.role === 'male' && age > 0 ? [{ part: 'antlers', animal, level: 2, age, seed } as const] : [],
+const pieces = (deer: readonly Deer[], rack?: Rack) => deer.flatMap(({ animal, seed }): SkinJob[] => [
+  { part: 'body', animal, level: 2 }, { part: 'head', animal, level: 2 }, ...animal.role === 'male' && rack?.age ? [{ part: 'antlers', animal, level: 2, rack, seed } as const] : [],
 ])
-/** Antlers are built for each twentieth of their growth. */
-const ageOf = (s: Settings) => Math.round(20 * s.deerAntlers) / 20
-const nameOf = ({ animal, seed }: Pick<Deer, 'animal' | 'seed'>) => `${animal.kind} ${seed}`
 
 /** Deer on one patch of ground. Herds share nothing but the skins, so a
  * window can draw one deer of its own beside the pool. */
@@ -49,7 +47,7 @@ export class DeerHerd {
   /** Whoever stands there now. */
   deer: readonly Deer[] = []
   /** Whoever takes their place as soon as every one of them has a skin. */
-  private coming: { deer: readonly Deer[]; size: number; age: number } | undefined
+  private coming: { deer: readonly Deer[]; size: number; rack: Rack } | undefined
   /** Deer size when they were placed. An LFO makes them larger and smaller from there. */
   private size: number | undefined
   /** The settings of the last picture. */
@@ -61,9 +59,7 @@ export class DeerHerd {
   private readonly skins: DeerSkins
   private key = ''
   private terrain: Terrain | undefined
-  private antlers = 0
-  /** The antlers each male wore in the last picture. */
-  private readonly worn = new Map<string, Drawn>()
+  private rack = wholeRack
   /** The moment of the last picture, and the antlers that the sun's map can have. */
   private time: number | undefined
   private horns: readonly (Drawn | undefined)[] = []
@@ -81,7 +77,7 @@ export class DeerHerd {
   gather(s: Settings, terrain: Terrain, place: string, wait: boolean) {
     const size = authoredSettings(s).deerSize, key = [place, s.deer, s.deerKind, size, s.opening, redwoodGround(s), siteKey(s, terrain)].join()
     if (this.key !== key || this.terrain !== terrain) {
-      this.coming = { deer: herdOf(s, terrain), size, age: ageOf(s) }
+      this.coming = { deer: herdOf(s, terrain), size, rack: rackOf(s) }
       // Nobody waits on ground that is gone.
       if (this.terrain !== terrain) this.deer = []
       this.key = key
@@ -89,11 +85,7 @@ export class DeerHerd {
       this.revision++
     }
     const { coming } = this
-    if (!coming || (!wait && this.skins.ready(pieces(coming.deer, coming.age)))) return
-    for (const { animal, seed } of coming.deer) {
-      const horns = animal.role === 'male' && coming.age > 0 && this.skins.get({ part: 'antlers', animal, level: 2, age: coming.age, seed }, wait)
-      if (horns) this.worn.set(nameOf({ animal, seed }), horns)
-    }
+    if (!coming || (!wait && this.skins.ready(pieces(coming.deer, coming.rack)))) return
     this.coming = undefined
     this.deer = coming.deer
     this.size = coming.size
@@ -115,7 +107,9 @@ export class DeerHerd {
     // Whoever is about to leave does not put on the coat of the next.
     const s = this.coming && this.last || now, grown = this.size ? s.deerSize / this.size : 1
     this.last = s
-    this.antlers = ageOf(s)
+    this.rack = rackOf(s)
+    // Another number for another shape, so that a still picture is drawn again.
+    const shape = Object.values(this.rack).reduce((sum, x, i) => sum + x * (i + 1.7) ** 3, 0)
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
       const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer), { animal, seed, size } = deer, rig = rigOf(animal)
@@ -124,11 +118,11 @@ export class DeerHerd {
       this.data.set([
         deerKinds.indexOf(animal.kind), deerRoles.indexOf(animal.role), seed, size,
         s.deerWinter, s.deerColor, s.deerSpots, s.deerFur,
-        s.deerWet, s.deerVelvet, this.antlers, pose.blink,
+        s.deerWet, s.deerVelvet, this.rack.age, pose.blink,
         pose.breath, pose.x, pose.y, pose.z,
         ...atlas, skull / .3,
         ...axis, middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2],
-        rig.at.bladeL[1], skull, Math.sin(pose.heading), Math.cos(pose.heading),
+        rig.at.bladeL[1], skull, Math.sin(pose.heading), Math.cos(pose.heading), s.deerStain, shape,
       ], looksAt + lookFloats * i)
       // The head is modelled about its atlas, so its frame is the joint and the way there.
       const m = this.data.subarray(i * poseFloats + 12 * jointIndex.head)
@@ -142,8 +136,8 @@ export class DeerHerd {
       this.data.set(shadeUnder(deer, pose), groundsAt + groundFloats * i)
     }
     // The deer of a scene cast a shadow, which has to follow a setting in a paused scene too, and once more when a new pair of antlers is built.
-    const males = this.size && this.antlers > 0 ? this.deer.filter(({ animal }) => animal.role === 'male') : []
-    const horns = males.map(({ animal, seed }) => this.skins.get({ part: 'antlers', animal, level: 2, age: this.antlers, seed }, false))
+    const males = this.size && this.rack.age ? this.deer.filter(({ animal }) => animal.role === 'male') : []
+    const horns = males.map(({ animal, seed }) => this.skins.get({ part: 'antlers', animal, level: 2, rack: this.rack, seed }, false))
     const posed = time === this.time && this.data.subarray(0, looksAt).some((value, i) => value !== this.sent[i])
     if (posed || horns.length !== this.horns.length || horns.some((pair, i) => pair !== this.horns[i])) this.revision++
     this.time = time
@@ -168,7 +162,7 @@ export class DeerHerd {
   }
   /** Settles when a first skin of every deer is there. */
   dress() {
-    return this.skins.ready(pieces(this.deer, 0))
+    return this.skins.ready(pieces(this.deer))
   }
   /** Settles when the skins have become as fine as the last picture asked, and
    * whoever is on the way has some. */
@@ -186,7 +180,7 @@ export class DeerHerd {
   draw(pass: GPURenderPassEncoder, pipes: DeerPipes, wait: boolean, level: (deer: Deer) => number) {
     if (!this.deer.length) return
     pass.setBindGroup(1, this.group)
-    const { skins, antlers: age } = this
+    const { skins, rack } = this
     const herd = this.deer.map(({ animal, seed }, id) => ({ id, animal, seed, level: Math.min(deerLevels - 1, Math.max(0, level(this.deer[id]!))) }))
     const skin = (part: Drawn | undefined, id: number) => {
       if (!part) return
@@ -208,11 +202,8 @@ export class DeerHerd {
     const bodies = herd.map(({ animal, level }) => skins.get({ part: 'body', animal, level }, wait))
     for (const { id, animal, seed, level } of herd) {
       skin(bodies[id], id)
-      if (animal.role !== 'male' || age <= 0) continue
-      // While they grow under a slider, the last pair stays until the next is built.
-      const who = nameOf({ animal, seed }), horns = skins.get({ part: 'antlers', animal, level, age, seed }, wait) ?? this.worn.get(who)
-      if (horns) this.worn.set(who, horns)
-      skin(horns, id)
+      if (animal.role !== 'male' || !rack.age) continue
+      skin(skins.get({ part: 'antlers', animal, level, rack, seed }, wait), id)
     }
     pass.setPipeline(pipes.head)
     const heads = herd.map(({ animal, level }) => skins.get({ part: 'head', animal, level }, wait))

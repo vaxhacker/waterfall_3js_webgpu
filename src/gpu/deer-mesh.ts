@@ -1,3 +1,4 @@
+import type { Rack } from './deer-antler-limbs'
 import { antlers } from './deer-antlers'
 import { bodyForms, pastRing } from './deer-body'
 import { DeerMesh, drawSkin, Form, type Mesh } from './deer-form'
@@ -42,17 +43,17 @@ function body(animal: Animal, level: number): Mesh {
 }
 
 /** One piece of an animal. `level` runs from 0, the finest, to deerLevels - 1.
- * Only antlers have an age and a number of their own. */
-export interface SkinJob { part: 'body' | 'head' | 'antlers'; animal: Animal; level: number; age?: number; seed?: number }
+ * Only antlers have a shape and a number of their own. */
+export interface SkinJob { part: 'body' | 'head' | 'antlers'; animal: Animal; level: number; rack?: Rack; seed?: number }
 export interface Skin extends Mesh { hairs?: ArrayBuffer }
 
-export function makeSkin({ part, animal, level, age = 0, seed = 0 }: SkinJob): Skin {
+export function makeSkin({ part, animal, level, rack, seed = 0 }: SkinJob): Skin {
   if (part === 'body') {
     const skin = body(animal, level), { hairs } = levels[level]!
     return hairs ? { ...skin, hairs: furOn(skin, hairs) } : skin
   }
   if (part === 'head') return deerHead(headForm(animal), levels[level]!.head)
   const mesh = new DeerMesh()
-  antlers(animal, age, seed, level, mesh)
+  if (rack) antlers(animal, rack, seed, level, mesh)
   return mesh.done()
 }

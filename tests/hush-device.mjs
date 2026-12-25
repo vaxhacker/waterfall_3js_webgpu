@@ -105,14 +105,33 @@ async function open(browser, { width, height, phone = false }) {
 }
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not ${b}`)
 
+// Project both handles into a known part of the portrait without needing WebGPU.
+// The portrait ignores pointers over the artwork, but the prints must accept them.
+async function pullAntlers({ studio, middle, drag, rest }) {
+  await studio.locator('deer-portrait deer-glass').evaluate(el => el.follow((_, joint, [x]) => ({ x: .5 + Math.sign(x) * .12, y: .45 })))
+  await rest()
+  const grips = studio.locator('deer-portrait drag-target'), age = () => studio.evaluate(el => el.settings.deerAntlers)
+  assert.equal(await grips.count(), 2)
+  const before = await age(), [x, y] = await middle(grips.first())
+  await drag([x, y], [x, y + 20])
+  const shorter = await age()
+  assert.ok(shorter < before, 'pull down to shorten')
+  const [u, v] = await middle(grips.last())
+  await drag([u, v], [u, v - 20])
+  assert.ok(await age() > shorter, 'pull the other antler up to grow both')
+}
+
 async function desktop(browser) {
   const t = await open(browser, { width: 1600, height: 1000 }), { page, studio, asked, herd, button, choice, slider, middle, drag, rest } = t
   const place = studio.locator('deer-map .place'), arrangement = studio.locator('.herds button'), deer = studio.locator('.deer'), chosen = studio.locator('.deer[aria-pressed=true]'), map = studio.locator('deer-map')
   assert.deepEqual(await asked(), [], 'opening changes nothing')
   assert.equal(await studio.locator('.count output').textContent(), '0 of 9')
 
+  await pullAntlers(t)
+  await asked()
   // With no deer yet, the choices are about the first one.
   await choice('Doe').click()
+  assert.equal(await studio.locator('deer-portrait drag-target').count(), 0)
   await choice('Grazing').click()
   assert.deepEqual(await asked(), [])
   await button('Add a deer').click()
@@ -299,7 +318,24 @@ async function desktop(browser) {
   assert.ok(await studio.getByText('How often they lift their heads, prick their ears and look around.').isVisible())
   await slider('Watchfulness').press('ArrowRight')
   assert.equal(Object.keys((await asked())[0]).join(), 'deerAlert')
-  assert.equal(await studio.locator('flow-slider').count(), 10)
+  assert.equal(await studio.locator('flow-slider').count(), 17)
+  const shape = {
+    Points: 'deerPoints', Spread: 'deerSpread', Thickness: 'deerThickness', 'Point length': 'deerPointLength',
+    Curve: 'deerCurve', Unevenness: 'deerUneven', Color: 'deerStain',
+  }
+  for (const [name, key] of Object.entries(shape)) {
+    await slider(name).press('ArrowRight')
+    assert.deepEqual(await asked(), [{ [key]: looks[names[1]][key] + .01 }], name)
+  }
+  await slider('Antler age').press('Home')
+  assert.equal(await studio.locator('.antlers').getByRole('slider', { disabled: true }).count(), 8)
+  await slider('Antler age').press('ArrowRight')
+  assert.equal(await studio.locator('.antlers').getByRole('slider', { disabled: true }).count(), 0)
+  await slider('Velvet').press('End')
+  assert.equal(await slider('Color').isDisabled(), true, 'velvet covers the bone')
+  await slider('Velvet').press('Home')
+  assert.equal(await slider('Color').isDisabled(), false)
+  await asked()
   await button('Map LFO · Spots').click()
   await button('LFO A · Spots').click()
   await button('Map LFO · Spots').click()
@@ -349,6 +385,10 @@ async function desktop(browser) {
     const wide = await studio.evaluate((el) => [el, ...el.shadowRoot.querySelectorAll('article, section, .count, .level, flow-slider, picture-choice, look-pill, deer-map')]
       .filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.param ?? n.localName))
     assert.deepEqual(wide, [], `${width} px`)
+    const poses = await studio.locator('.poses button span').evaluateAll(labels => labels.map(label => label.getBoundingClientRect()))
+    for (const [i, box] of poses.entries()) if (i && Math.abs(box.y - poses[i - 1].y) < 1) {
+      assert.ok(box.left > poses[i - 1].right, `pose labels touch at ${width} px`)
+    }
   }
   assert.deepEqual(t.errors, [])
   await t.context.close()
@@ -356,6 +396,7 @@ async function desktop(browser) {
 
 async function phone(browser) {
   const t = await open(browser, { width: 390, height: 844, phone: true }), { page, studio, herd, middle, drag, rest } = t
+  await pullAntlers(t)
   await page.evaluate(() => window.start(window.hushLooks['Fallow herd']))
   await page.evaluate(() => window.places())
   const arrangement = studio.locator('.herds button')
@@ -392,5 +433,5 @@ async function phone(browser) {
 export async function checkHush(browser) {
   await desktop(browser)
   await phone(browser)
-  console.log('HUSH · 12 settings, map, places, arrangements, looks, phone')
+  console.log('HUSH · 19 settings, map, places, arrangements, looks, phone')
 }

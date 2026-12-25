@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import { antlerTip } from '../gpu/deer-antlers'
+import { wholeRack } from '../gpu/deer-antler-limbs'
+import { antlerPoints } from '../gpu/deer-antlers'
 import type { DeerFinder } from '../gpu/deer-monitor'
 import { rigOf, type Animal } from '../gpu/deer-rig'
 import { seedOf, type Deer } from '../gpu/deer-sites'
@@ -12,13 +13,12 @@ const nod = .42
 /** What a picture of a head has to hold, in meters above the hooves, and how
  * far the head is in front of them. */
 export interface HeadFrame { low: number, high: number, wide: number, z: number }
-/** From the neck to the tips of a full head of antlers, and as wide as they are. */
-export function headFrame(animal: Animal, seed: number): HeadFrame {
+/** From the neck to the tips of a full head of antlers, and as wide as they
+ * are. Those of `rack` get more room if they need it. */
+export function headFrame(animal: Animal, seed: number, rack = wholeRack): HeadFrame {
   const { at: { head: [, y, z] }, skull } = rigOf(animal)
-  const tips = animal.role === 'male' ? antlerSides.map((side) => {
-    const [tx, ty, tz] = antlerTip(animal, 1, seed, side)
-    return { x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) }
-  }) : []
+  const tips = animal.role === 'male' ? [wholeRack, rack].flatMap((one) => antlerSides.flatMap((side) => antlerPoints(animal, one, seed, side).all)).map(([tx, ty, tz]) =>
+    ({ x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) })) : []
   return {
     low: y - .84 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.1 * tip.y)),
     wide: Math.max(1.7 * skull, ...tips.map((tip) => 2 * tip.x + .28)), z: z + .3 * skull,
@@ -32,7 +32,7 @@ export class FaceCamera {
   /** Meters that the picture shows from top to bottom, and how far the head is below its place at rest. */
   private tall = 1
   private sunk = 0
-  constructor(private readonly animal: Animal, seed: number, readonly frame = headFrame(animal, seed)) {}
+  constructor(private readonly animal: Animal, seed: number, public frame = headFrame(animal, seed)) {}
 
   /** `shape` is width over height. */
   readonly aim = (shape: number) => {

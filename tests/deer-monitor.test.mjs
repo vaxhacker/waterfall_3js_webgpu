@@ -7,9 +7,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { DeerMonitor } from './src/gpu/deer-monitor'
-      export { antlerTip } from './src/gpu/deer-antlers'
+      export { antlerPoints, antlerTip } from './src/gpu/deer-antlers'
+      export { rackOf, wholeRack } from './src/gpu/deer-antler-limbs'
       export { seedOf } from './src/gpu/deer-sites'
-      export { exampleDeer, FaceCamera } from './src/ui/deer-frame'
+      export { exampleDeer, FaceCamera, headFrame } from './src/ui/deer-frame'
       export { deerKinds } from './src/sim/deer'
       export { deerRoles } from './src/sim/placed-deer'
       export { makeSkin } from './src/gpu/deer-mesh'
@@ -25,10 +26,10 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene without deer, and the head of one in the HUSH window beside it. */
-async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s) {
-  const scene = setup({ deer: '', deerAntlers: .8 }), { device, output, rig, sim, renderer } = scene
+async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s, shape = {}) {
+  const scene = setup({ deer: '', deerAntlers: .8, ...shape }), { device, output, rig, sim, renderer } = scene
   const screen = { configure(options) { this.alphaMode = options.alphaMode }, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [600, 560], format: 'bgra8unorm' }) }
-  const face = new r.FaceCamera(animal, r.seedOf(0))
+  const face = new r.FaceCamera(animal, r.seedOf(0), r.headFrame(animal, r.seedOf(0), r.rackOf(scene.s)))
   let herd = [r.exampleDeer(animal, 0)], s = scene.s, drawn = 0
   const found = {}, monitor = new r.DeerMonitor({ width: 0, height: 0, getContext: () => screen }, {
     herd: () => herd, camera: face.aim, level, rate, size: () => ({ across: 600, down: 560, density: 1 }),
@@ -41,7 +42,7 @@ async function window(animal = { kind: 'White-tailed deer', role: 'male' }, leve
     const encoder = createCommandEncoder(spec), { beginRenderPass } = encoder
     return { ...encoder, beginRenderPass: (pass) => ({ setViewport() {}, ...beginRenderPass(pass) }) }
   }
-  return { ...scene, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false, held = false) {
+  return { ...scene, scene: s, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false, held = false) {
     drawn = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, live(s), 0)
@@ -89,10 +90,23 @@ test('both antlers and the whole face are in the picture of every head', async (
     const nose = find(0, 'head', [0, 0, 0])
     assert.ok(Number.isFinite(nose.x) && Number.isFinite(nose.y), `${kind} ${role}`)
     if (role === 'male') for (const side of [1, -1]) {
-      const low = find(0, 'head', r.antlerTip(animal, .1, r.seedOf(0), side)), tip = find(0, 'head', r.antlerTip(animal, 1, r.seedOf(0), side))
+      const low = find(0, 'head', r.antlerTip(animal, { ...r.wholeRack, age: .1 }, r.seedOf(0), side)), tip = find(0, 'head', r.antlerTip(animal, r.wholeRack, r.seedOf(0), side))
       assert.ok(inside(tip), `${kind}: a tip at ${tip.x.toFixed(2)}, ${tip.y.toFixed(2)}`)
       assert.ok(low.y - tip.y > .12, `${kind}: pulling up makes them ${(low.y - tip.y).toFixed(2)} longer`)
       assert.equal(Math.sign(tip.x - .5), side, `${kind}: side ${side} is on its own side`)
+    }
+    w.end()
+  }
+})
+
+test('antlers of every shape are whole in the picture', async () => {
+  for (const kind of r.deerKinds) for (const shape of [{ deerSpread: 1.6 }, { deerPointLength: 1.8, deerCurve: 0 }, { deerSpread: 1.6, deerThickness: 1.6, deerPointLength: 1.8, deerPoints: 2, deerUneven: 1 }]) {
+    const animal = { kind, role: 'male' }, full = { deerAntlers: 1, ...shape }, w = await window(animal, 2, undefined, undefined, full)
+    await w.first()
+    await w.pictures(4, true)
+    for (const side of [1, -1]) for (const point of r.antlerPoints(animal, r.rackOf(w.scene), r.seedOf(0), side).all) {
+      const { x, y } = w.found.find(0, 'head', point)
+      assert.ok(x > .005 && x < .995 && y > .005, `${kind}, ${JSON.stringify(shape)}: a point at ${x.toFixed(2)}, ${y.toFixed(2)}`)
     }
     w.end()
   }

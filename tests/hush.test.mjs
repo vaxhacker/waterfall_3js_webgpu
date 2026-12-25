@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { Herding, herdingOf } from './src/ui/herding'
       export { deerPlaces } from './src/ui/deer-places'
       export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './src/ui/herd-view'
-      export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
+      export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, living } from './src/ui/hush-settings'
       export { apart, finish, groupFor } from './src/ui/sites'
       export { otherLocations } from './src/ui/setting-locations'
     `,
@@ -271,7 +271,7 @@ test('a slider that does nothing says why', () => {
   assert.match(h.hushIdle('deerAlert', still), /Raise Movement/)
   assert.match(h.hushIdle('deerVelvet', still), /Raise Antler age/)
   assert.equal(h.hushIdle('deerAlert', { ...still, routes: { deerMovement: 1 } }), undefined)
-  for (const key of [...h.watching, ...h.antlers, ...h.coat]) assert.equal(h.hushIdle(key, { ...still, deerMovement: .4, deerAntlers: .5 }), undefined)
+  for (const key of [...h.living, ...h.antlers, ...h.coat]) assert.equal(h.hushIdle(key, { ...still, deerMovement: .4, deerAntlers: .5 }), undefined)
 })
 
 test('the pictures of the heads and poses stay small', async () => {
