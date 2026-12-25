@@ -5,6 +5,9 @@ import type { Settings } from './settings'
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
+  // Old Sanctuary edits omitted spray at 129. The Real falls dials already
+  // have their original values in laterDefaults.
+  'Hidden Sanctuary': { spray: 129 },
   // Until 1.6.1 it was seen from six metres.
   'Hemp Garden': {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,
