@@ -231,7 +231,7 @@ export async function checkLiquids(page, browser, code) {
       if (width === 390) await illustrated(choice('Liquid A'), 'phone', 17)
     }
     await sheet('love', 900)
-    // Mix travel is a pace. A paused picture stays where it is when that changes.
+    // Mix travel and Film drift are paces. A paused picture stays where it is when they change.
     await feedback({
       liquidMix: 70, mixBias: 1.3, viscosity: 1000, density: 5600, tension: 250, ior: 1.85, absorption: 3.2,
       fluidity: 1.7, mixDrag: 2.5, mixSurface: .75, mixPattern: .51, mixScale: 2.5, mixSwirl: 1.76,
@@ -264,7 +264,7 @@ export async function checkLiquids(page, browser, code) {
     await sheet('prism', 270)
     await sheet('prism', 900)
     await feedback({
-      filmNm: 800, oilShine: .3, slickScale: 2, slickRate: -1, slickCurl: 2, slickBreak: .7, slickEdge: 2,
+      filmNm: 800, oilShine: .3, slickScale: 2, slickCurl: 2, slickBreak: .7, slickEdge: 2,
       slickBands: .45, slickMirror: .1, slickRough: .72,
     })
     await picker.selectOption('Amber current')
