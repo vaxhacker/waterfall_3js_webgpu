@@ -175,6 +175,12 @@ test('nobody looks for buildings before a palm is there', () => {
   assert.equal(asked, 1)
 })
 
+test('a phone knows the buildings without keeping the vertices', () => {
+  const s = m.preset(m.presets.findIndex(({ name }) => name === '300% Electronica')), { terrain, vertices } = m.prepare(s, false, undefined, true)
+  vertices.fill(0)
+  assert.ok(terrain.buildings.space)
+})
+
 test('a palm that was clear already keeps its place', () => {
   const rooted = new Float32Array(128), places = (roots, s) => [...roots.subarray(0, 4 * s.palms)]
   for (const { name, s } of scenes) if (!['Ancient ruins', 'Sea arch'].includes(s.region) && !/Ibis|Mark/.test(name)) {

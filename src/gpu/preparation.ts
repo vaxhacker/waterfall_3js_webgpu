@@ -33,7 +33,8 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
     hemp.push({ first, end, threshold: kind - 10 })
   }
   // Plants come after the buildings, so those are where they were.
-  terrain.buildings = new Buildings(buildings, () => builtSpace(terrain, planted, buildings))
+  const built = () => builtSpace(terrain, planted, buildings)
+  terrain.buildings = new Buildings(buildings, compact ? { cells: built() } : built)
   const bounds = bankBounds(planted, architecture.start)
   return {
     vertices: planted, solidCount, withoutHemp, hemp: hemp.reverse(),

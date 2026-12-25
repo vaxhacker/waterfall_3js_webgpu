@@ -81,7 +81,7 @@ export class LandscapeWorker {
           terrain.face = data.face
           terrain.solid = data.solid
           const { built, vertices, buildings } = data
-          terrain.buildings = new Buildings(buildings, () => built ? built.cells : builtSpace(terrain, vertices, buildings))
+          terrain.buildings = new Buildings(buildings, built ?? (() => builtSpace(terrain, vertices, buildings)))
           terrain.plants = data.plants
           terrain.branches = data.branches
           this.pending = undefined

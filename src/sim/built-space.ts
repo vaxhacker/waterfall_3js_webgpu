@@ -67,10 +67,11 @@ export function builtSpace(terrain: Terrain, vertices: Float32Array, { parts }: 
   return any ? built : undefined
 }
 
-/** The same, worked out when somebody asks for it. Most scenes have no palm that would. */
+type Cells = { cells: ReturnType<typeof builtSpace> }
+/** The same, worked out when somebody asks for it. Most scenes have no palm that would.
+ * Until then it holds on to the vertices, so a phone gives the cells right away. */
 export class Buildings {
-  private cells: ReturnType<typeof builtSpace>
-  constructor(private readonly parts: Pick<BuildingParts, 'city' | 'close'>, private find: (() => ReturnType<typeof builtSpace>) | undefined) {}
+  constructor(private readonly parts: Pick<BuildingParts, 'city' | 'close'>, private known: Cells | (() => Cells['cells'])) {}
   get city() {
     return this.parts.city
   }
@@ -78,9 +79,8 @@ export class Buildings {
     return this.parts.close
   }
   get space() {
-    if (this.find) this.cells = this.find()
-    this.find = undefined
-    return this.cells
+    if (typeof this.known === 'function') this.known = { cells: this.known() }
+    return this.known.cells
   }
 }
 
