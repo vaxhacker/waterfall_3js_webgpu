@@ -723,3 +723,34 @@ test('read_boulders reports placed stones and clearing', async () => {
   await use('place_boulders', { boulders: [] })
   assert.deepEqual((await use('read_boulders')).boulders, [])
 })
+
+test('search covers every matching result with a stable offset and validates whole page sizes', async () => {
+  const { use } = shell()
+  for (const [name, query] of [
+    ['find_apps', {}], ['find_scenes', {}], ['find_tours', {}], ['find_articles', {}],
+    ['find_articles', {order:'highest'}], ['find_music_responses', {}], ['find_settings',{query:'gain'}],
+  ]) {
+    const read = async limit => {
+      let offset = 0, result = [], count
+      do {
+        const page = await use(name, { ...query, offset, limit })
+        assert.equal(page.error, undefined, name)
+        if (count === undefined) count = page.found
+        assert.equal(page.found, count)
+        assert.ok(page.results.length <= limit)
+        result.push(...page.results)
+        offset = page.nextOffset
+        assert.equal(offset, result.length < count ? result.length : undefined)
+      } while (offset !== undefined)
+      assert.equal(result.length, count)
+      assert.ok(count > 10, name)
+      return result
+    }
+    const result = await read(50)
+    assert.deepEqual(await read(17),result)
+    assert.equal(new Set(result.map(r => JSON.stringify(r))).size, result.length)
+    assert.deepEqual((await use(name,{ ...query,offset:result.length })).results, [])
+    for (const where of [{ offset: -1 }, { offset: .5 }, { limit: 2.5 }])
+      assert.ok((await use(name,{...query,...where})).error, name)
+  }
+})

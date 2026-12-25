@@ -11,7 +11,7 @@ import { hears } from './automation'
 import { automationTools } from './automation-tools'
 import { bookTools } from './book-tools'
 import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from './host'
-import { describe, editable, limit, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from './input'
+import { describe, editable, pagination, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from './input'
 import { logTools } from './log-tools'
 import { macroTools } from './macro-tools'
 import { mixTools } from './mix-tools'
@@ -59,7 +59,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_settings',
     title: 'Search settings',
     description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its place in the app, what it does, its value and its range or options, for change_settings. If the first ones don’t fit, raise limit.',
-    inputSchema: object({ query: query('A name, place or option, for example “flow rate”, “moon” or “reverb”.'), limit }, ['query']),
+    inputSchema: object({ query: query('A name, place or option, for example “flow rate”, “moon” or “reverb”.'), ...pagination }, ['query']),
     annotations: readsShared,
     run: findSettings,
   },
@@ -119,7 +119,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_scenes',
     title: 'Search scenes',
     description: 'Search the library of ready-made scenes, for load_scene.',
-    inputSchema: object({ query: query('A name, words from the description or a #tag. Leave it out to list from the start.'), limit }),
+    inputSchema: object({ query: query('A name, words from the description or a #tag. Leave it out to list from the start.'), ...pagination }),
     annotations: reads,
     run: (_host, args) => page(searchScenes(text(args, 'query')), args, ({ name, description, group }) => ({ name, description, group })),
   },
@@ -160,7 +160,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_tours',
     title: 'Search tours',
     description: 'Search the built-in tours, which play several scenes in a row, for play_tour.',
-    inputSchema: object({ query: query('A name, or words about a scene in the tour. Leave it out to list from the start.'), limit }),
+    inputSchema: object({ query: query('A name, or words about a scene in the tour. Leave it out to list from the start.'), ...pagination }),
     annotations: reads,
     run: (_host, args) => page(searchTours(tours, text(args, 'query')), args, (tour) =>
       ({ name: tour.name, scenes: tour.cues.length, length: tourDuration(tour) })),
@@ -200,7 +200,7 @@ export const agentTools: readonly AgentTool[] = [
     name: 'find_apps',
     title: 'Search apps',
     description: 'Search the app windows of WaterfallSim, for set_app. Each has its own controls and drawings for one subject.',
-    inputSchema: object({ query: query('A name, a subject such as “fire” or “synth”, or a #tag. Leave it out to list from the start.'), limit }),
+    inputSchema: object({ query: query('A name, a subject such as “fire” or “synth”, or a #tag. Leave it out to list from the start.'), ...pagination }),
     annotations: reads,
     run: (host, args) => page(findApps(text(args, 'query')).ids, args, (id) =>
       ({ id, title: appDirectory[id].title, use: appNotes[id].use, open: host.apps.has(id) })),
