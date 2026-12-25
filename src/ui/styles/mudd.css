@@ -1,0 +1,154 @@
+/* A kitchen of 1974: harvest gold, chocolate and burnt orange, in flat color.
+   The basin takes whatever height the controls leave. */
+:host {
+  display: block;
+  min-width: 0;
+  container: mudd / inline-size;
+}
+article {
+  --ink: #2a130a;
+  --gold: #dfa336;
+  --cream: #f8ead0;
+  --orange: #e2571e;
+  --rust: #8d2f12;
+  --aqua: var(--ink);
+  --desk-field-bg: var(--cream);
+  --desk-field-ink: var(--ink);
+  --desk-font: Inter, system-ui, sans-serif;
+  --desk-track: 6px;
+  --desk-thumb: 16px;
+  --desk-thumb-height: 16px;
+  --thumb-shadow: none;
+  --thumb-border: 0;
+  --thumb-lit: var(--rust);
+  --desk-mid: var(--rust);
+  --side: 22px;
+  /* The three stripes together, and how far the button stands above them. */
+  --band: 27px;
+  --above: 121px;
+  display: grid;
+  grid-template: "picture" minmax(var(--picture, 260px), 1fr) "console" auto / minmax(0, 1fr);
+  min-height: 100%;
+  overflow: clip;
+  color: var(--ink);
+  color-scheme: light;
+  background: var(--gold);
+  font: 12.5px/1.3 var(--desk-font);
+}
+
+.picture { grid-area: picture; position: relative; }
+mud-glass { position: absolute; inset: 0; }
+header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 0 20px;
+  pointer-events: none;
+}
+h2 { flex: none; margin: 0; }
+h2 svg { display: block; height: 52px; fill: var(--gold); }
+program-bar {
+  --bar: 34px;
+  --panel-cut: transparent;
+  --panel-corner: 17px;
+  --panel-key: #2a130ad9;
+  --panel-key-ink: var(--cream);
+  --panel-edge: none;
+  --panel-slot-edge: none;
+  --panel-slot: #2a130ad9;
+  --panel-slot-ink: var(--cream);
+  --panel-type: var(--desk-font);
+  flex: 0 1 270px;
+  pointer-events: auto;
+}
+.hint {
+  position: absolute;
+  right: 20px;
+  bottom: 12px;
+  color: var(--cream);
+  font-weight: 600;
+  text-shadow: 0 1px 3px #000c;
+  pointer-events: none;
+}
+
+.console {
+  grid-area: console;
+  position: relative;
+  display: grid;
+  grid-template: "outcome heat" auto "groups groups" auto "maker maker" auto / 218px minmax(0, 1fr);
+  gap: 0 26px;
+  padding: calc(var(--band) + 14px) var(--side) 12px calc(var(--band) + 14px);
+  background:
+    linear-gradient(90deg, var(--cream) 0 9px, var(--orange) 0 18px, var(--rust) 0 27px, #0000 0) no-repeat 0 100% / var(--band) calc(100% - 20px),
+    linear-gradient(var(--cream) 0 9px, var(--orange) 0 18px, var(--rust) 0 27px, #0000 0) no-repeat 100% 0 / calc(100% - 200px) var(--band),
+    var(--gold);
+}
+.loops { position: absolute; top: calc(var(--above) * -1); left: 0; width: 262px; height: 160px; fill: none; stroke-width: 9; pointer-events: none; }
+.inside { fill: var(--gold); }
+.cream { stroke: var(--cream); }
+.orange { stroke: var(--orange); }
+.rust { stroke: var(--rust); }
+boil-button { position: absolute; top: calc(35px - var(--above)); left: 35px; }
+
+.outcome {
+  grid-area: outcome;
+  align-self: end;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1px 8px;
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+dt { font-weight: 500; }
+dd { margin: 0; font-weight: 750; white-space: nowrap; }
+small { font-size: 12px; font-weight: 500; }
+
+flow-slider { font-size: 12.5px; }
+flow-slider::part(track) { --track: linear-gradient(90deg, var(--ink) var(--fill), #a8731c var(--fill)); }
+flow-slider::part(label) { font-weight: 550; }
+/* Both temperatures stand on one scale. The part where it boils is orange. */
+.heat { grid-area: heat; }
+.heat flow-slider { --desk-track: 10px; }
+.heat [data-param=temperature] flow-slider::part(track) {
+  --track: linear-gradient(90deg, var(--ink) var(--fill), #0000 0), linear-gradient(90deg, #a8731c var(--boils), var(--orange) 0);
+}
+.heat [data-param=boilingPoint] flow-slider::part(track) { width: calc(100% * 390 / 420); margin-left: calc(100% * 10 / 420); }
+
+.groups {
+  grid-area: groups;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 28px;
+  margin-top: 14px;
+}
+h3 { margin: 0 0 3px; color: var(--rust); font: 800 15px/1.2 var(--desk-font); letter-spacing: -.01em; }
+.level + .level { margin-top: 2px; }
+[data-idle] { opacity: .55; }
+
+maker-mark {
+  grid-area: maker;
+  justify-self: end;
+  margin-top: 4px;
+  --maker-ink: #6b3a14;
+  --maker-weight: 600;
+  --maker-spacing: 0;
+}
+
+@container mudd (width < 700px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+}
+@container mudd (width < 560px) {
+  article { --picture: 380px; --side: 14px; font-size: 14px; }
+  header { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
+  h2 svg { height: 44px; }
+  program-bar { --bar: 44px; --panel-corner: 22px; flex: none; }
+  .hint { font-size: 14px; }
+  .console { grid-template: "outcome" auto "heat" auto "groups" auto "maker" auto / minmax(0, 1fr); gap: 12px 0; }
+  .outcome { margin-top: 34px; font-size: 15px; }
+  .groups { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
+  flow-slider { font-size: 14px; }
+  .level + .level { margin-top: 6px; }
+}
