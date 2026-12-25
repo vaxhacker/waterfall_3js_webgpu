@@ -69,7 +69,9 @@ export function createGrains(
     const g = grainShape(s, sample.duration, Math.random(), Math.random(), reverse, interval)
     let hz = 0
     if (pad || (s.audioResonance > 0 && Math.random() * 100 < s.audioResonance)) {
-      hz = interval === undefined ? moodPitch(s, grainPitch(s.audioRoot, g.rate, Math.random())) : 4 * s.audioRoot * g.rate
+      const written = interval === undefined ? grainPitch(s.audioRoot, g.rate, Math.random()) : 4 * s.audioRoot * g.rate
+      // A pad under a hand keeps its own note.
+      hz = pad ? written : moodPitch(s, written)
     }
     // White noise loses 3 dB each time Q doubles. Replace that loss,
     // and bring individual pitched answers forward over the direct falls.

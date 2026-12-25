@@ -426,12 +426,13 @@ export function createStudio(
     })
   }
 
-  // PUREMOODS: a splash is heard at once. Its bell waits for the next eighth
-  // note, and then rests, so heavy rain can't ring all the time.
+  // PUREMOODS: a bell answers a splash on an eighth note. Then it rests and
+  // lets splashes go by, so heavy rain can't ring all the time.
   const splash = strikeReader('audioMoodStrike', edge)
   const reply = { strength: 0, count: 0, next: 0 }
   function answer(s: AudioDesign, step: number, time: number) {
-    if (!reply.strength || step % 2 || time < reply.next) return
+    if (time < reply.next) reply.strength = 0
+    if (!reply.strength || step % 2) return
     const hz = moodReply(s, reply.count), m = moodOf(s)
     if (hz && m) {
       const loud = 0.09 + 0.09 * Math.min(1, reply.strength / 100), side = Math.sin(reply.count * 2.4) * 0.5
@@ -495,6 +496,7 @@ export function createStudio(
   function silence() {
     // Stop the notes and close the output before anything that can fail.
     const playing = timer !== undefined
+    reply.strength = 0
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
     clearInterval(timer)
     timer = undefined

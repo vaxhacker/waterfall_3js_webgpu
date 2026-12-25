@@ -11,11 +11,14 @@ const knob = 0.67
 export class MoodDial extends LitElement {
   static override styles = styles
   static override properties = {
-    stops: { attribute: false }, value: { type: Number }, label: {}, tip: {}, setting: {},
+    stops: { attribute: false }, value: { type: Number }, live: { type: Number }, label: {}, tip: {}, setting: {},
   }
   /** The first stop stands at the bottom. The others follow clockwise. */
   declare stops: readonly string[]
+  /** Where the hand has put it. */
   declare value: number
+  /** The stop in use right now, which an LFO may have moved. */
+  declare live?: number
   declare label: string
   declare tip: string
   /** The setting it shows, so that a jump from Explorer can find it. */
@@ -24,7 +27,7 @@ export class MoodDial extends LitElement {
 
   private get gap() { return 360 / this.stops.length }
   /** Degrees clockwise from the bottom, where the first stop is. */
-  private angle(event: PointerEvent) {
+  private angle(event: MouseEvent) {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const x = event.clientX - box.left - box.width / 2, y = event.clientY - box.top - box.height / 2
     return { degrees: (Math.atan2(-x, y) * 180 / Math.PI + 360) % 360, reach: 2 * Math.hypot(x, y) / box.width }
@@ -59,22 +62,30 @@ export class MoodDial extends LitElement {
     this.grab = undefined
   }
 
+  // Chrome moves a range to the finger on touchstart, whatever pointerdown said.
+  private readonly hold = (event: TouchEvent) => event.preventDefault()
+  private readonly reset = (event: MouseEvent) => { if (this.angle(event).reach < knob) this.choose(0) }
+  override disconnectedCallback() {
+    this.grab = undefined
+    super.disconnectedCallback()
+  }
+
   protected override render() {
-    const { stops, value } = this
+    const { stops, value, live = value } = this
     return html`<div class="dial" style=${`--turn:${value * this.gap}deg`}>
       ${stops.map((name, i) => {
         const a = i * this.gap * Math.PI / 180
-        return html`<span class="name" ?data-on=${i === value} aria-hidden="true"
+        return html`<span class="name" ?data-on=${i === live} aria-hidden="true"
           style=${`left:${50 - 45 * Math.sin(a)}%;top:${50 + 45 * Math.cos(a)}%`}>${name}</span>
-          <i class="lamp" ?data-on=${i === value} style=${`left:${50 - 37 * Math.sin(a)}%;top:${50 + 37 * Math.cos(a)}%`}></i>`
+          <i class="lamp" ?data-on=${i === live} style=${`left:${50 - 37 * Math.sin(a)}%;top:${50 + 37 * Math.cos(a)}%`}></i>`
       })}
       <div class="skirt"><div class="cap"><b></b></div></div>
       <input type="range" min="0" max=${stops.length - 1} step="1" .value=${String(value)}
-        data-setting=${this.setting} aria-label=${this.label} aria-valuetext=${stops[value] ?? ''}
+        data-setting=${this.setting} aria-label=${this.label} aria-valuetext=${(stops[value] ?? '') + (live === value ? '' : ` · Live ${stops[live] ?? ''}`)}
         aria-description=${this.tip} data-tip=${this.tip}
         @input=${(e: Event) => this.choose((e.currentTarget as HTMLInputElement).valueAsNumber)}
         @pointerdown=${this.press} @pointermove=${this.turn} @pointerup=${this.letGo} @pointercancel=${this.letGo}
-        @dblclick=${() => this.choose(0)}>
+        @lostpointercapture=${this.letGo} @touchstart=${this.hold} @dblclick=${this.reset}>
     </div>`
   }
 }

@@ -1,4 +1,4 @@
-import { moodPitch } from './mood-design'
+import { type Mood, moodOf, moodPitch } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
@@ -185,6 +185,9 @@ export function createSoundscape(
   root.offset.value = 110
   root.start()
   let entrance = 0
+  /** Sounding voices, so that a new mood can bring them along. */
+  const singing = new Set<{ ratio: GainNode; interval: number }>()
+  const tuned = (s: AudioDesign, interval: number) => moodPitch(s, s.audioRoot * interval) / s.audioRoot
   function sing(s: AudioDesign, time: number, length: number, detune: number) {
     const n = entrance++
     const o = ctx.createOscillator()
@@ -192,9 +195,14 @@ export function createSoundscape(
     o.frequency.value = 0
     // Retune already sounding notes during a morph. Only this per-note
     // connection retains the short-lived nodes from a permanent source.
-    const ratio = gain(moodPitch(s, s.audioRoot * intervals[n % intervals.length]!) / s.audioRoot)
+    const interval = intervals[n % intervals.length]!
+    const ratio = gain(tuned(s, interval)), singer = { ratio, interval }
+    singing.add(singer)
     root.connect(ratio).connect(o.frequency)
-    o.onended = () => root.disconnect(ratio)
+    o.onended = () => {
+      singing.delete(singer)
+      root.disconnect(ratio)
+    }
     const side = (n % 2 ? -1 : 1) * (0.32 + Math.random() * 0.5)
     const position = pan(side)
     position.pan.setValueAtTime(side, time)
@@ -257,12 +265,17 @@ export function createSoundscape(
   }
 
   let vowel = -1
+  let mood: Mood | undefined
   function update(s: SoundScene, sceneTime = 0) {
     flyby(s, sceneTime)
     set(choir.gain, s.audioChoir * 0.0041, 0.12)
     set(birds.gain, s.audioCalls * 0.0015)
     set(percussion.gain, s.audioPulse * 0.0037)
     set(root.offset, s.audioRoot, 0.12)
+    if (mood !== moodOf(s)) {
+      mood = moodOf(s)
+      for (const { ratio, interval } of singing) set(ratio.gain, tuned(s, interval), 0.12)
+    }
     set(motion.frequency, 1.4 / s.audioDrift)
     if (vowel !== s.audioVowel) {
       vowel = s.audioVowel

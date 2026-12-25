@@ -44,7 +44,7 @@ export const mood = defineDials({
   ],
   audioMoodStrike: [
     0, 'Splashes play along', 0, 100, 0.1, '%',
-    `Map A–D or SC. One bell in the mood’s notes as the signal rises to ${strikeHigh}%, on the next eighth note. Return to ${strikeLow}% to rearm. Needs a mood.`,
+    `Map A–D or SC. One bell in the mood’s notes as the signal rises to ${strikeHigh}%, in time with the music. Return to ${strikeLow}% to rearm. Needs a mood.`,
   ],
 })
 
@@ -96,12 +96,18 @@ const within = (value: number, low: number, high: number) => Math.min(high, Math
 export const overlay = <S extends object>(s: S, patch: Partial<S>): S =>
   Object.create(s, Object.getOwnPropertyDescriptors(patch))
 
+/** The root as the scene has it, before a mood moved it. An instrument that
+ * folds the root into its own range has to choose its octave by this one, or
+ * a small step of the key could throw it up by most of an octave. */
+export const writtenRoot = (s: { audioRoot: number; writtenRoot?: number }) => s.writtenRoot ?? s.audioRoot
+
 /** The settings as the instruments should hear them. It reads through to the
  * scene, which is never written, and costs nothing without a mood. */
 export function inMood<S extends AudioDesign>(s: S): S {
   const m = moodOf(s)
   if (!m) return s
-  const patch: Partial<AudioDesign> = {
+  const patch: Partial<AudioDesign> & { writtenRoot: number } = {
+    writtenRoot: writtenRoot(s),
     audioRoot: s.audioRoot * 2 ** (m.key / 12),
     audioSynthTone: within(s.audioSynthTone * m.light, 200, 8800),
     audioBrinLight: within(s.audioBrinLight + 23 * Math.log2(m.light), 0, 100),

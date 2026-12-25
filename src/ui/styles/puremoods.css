@@ -30,8 +30,8 @@ article {
 [data-mood='Dark'] { --high: #0b0d1c; --low: #41305c; --glow: #a06bff; }
 [data-mood='Tense'] { --high: #2b0d14; --low: #99301f; --glow: #ff4b33; }
 
+header { justify-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 maker-mark {
-  justify-self: start;
   --maker-size: 15px;
   --maker-font: var(--mood-font);
   --maker-ink: #fff;

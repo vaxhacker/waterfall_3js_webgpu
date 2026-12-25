@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['mood-design', 'audio-design', 'brin-score', 'strike-input']
+    contents: ['mood-design', 'audio-design', 'brin-score', 'strike-input', 'didgeridoo-design', 'pan-ford-score', 'wf2080-score', 'wf2080-design']
       .map((name) => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.wgsl': 'text' },
@@ -83,4 +83,23 @@ test('one splash asks for one bell', () => {
   sensor = Object.assign(sensor, { count: 5, age: 0.01 })
   assert.equal(read(s, false), 100)
   assert.equal(read(s, false), undefined)
+})
+
+test('turning the dial moves an instrument by the key and never by most of an octave', () => {
+  const moved = (a, b) => 12 * Math.log2(b / a)
+  for (let root = 55; root <= 330; root++) for (const [i, { key, name }] of m.moods.entries()) {
+    const s = scene({ audioRoot: root }), heard = m.inMood({ ...s, audioMood: i + 1 }), at = `${name} at ${root} Hz`
+    const drone = moved(m.dronePitch(root, 0), m.dronePitch(heard.audioRoot, 0, m.writtenRoot(heard)))
+    assert.ok(Math.abs(drone - key) < 1e-9, `didgeridoo, ${at}: ${drone}`)
+    const bass = moved(m.fordRoot(root), m.fordRoot(heard.audioRoot, m.writtenRoot(heard)))
+    assert.ok(Math.abs(bass - key) < 1e-9, `PAN•FORD, ${at}: ${bass}`)
+    assert.equal(m.wfFold(m.writtenRoot(heard)), m.wfFold(root))
+  }
+})
+
+test('PAN•FORD plays its phrase in the mood', () => {
+  for (const [i, { notes, name }] of m.moods.entries()) for (let own = -12; own <= 12; own++) for (let step = -12; step <= 12; step++) {
+    const s = m.inMood(scene({ audioMood: i + 1, audioPanFordRoot: own }))
+    assert.ok(notes.includes(pitchClass(m.fordPitch(s, step), s.audioRoot)), `${name} ${own} ${step}`)
+  }
 })

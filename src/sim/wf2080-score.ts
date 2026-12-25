@@ -1,3 +1,4 @@
+import { writtenRoot } from './mood-design'
 import { draw } from './note'
 import { barsOf, type WfPart, type WfSound, type Wf2080Settings } from './wf2080-design'
 
@@ -37,6 +38,6 @@ export function wfSteps(sound: WfSound, s: Wf2080Settings, bar: number): number[
 
 /** The same notes in Hz. */
 export function wfNotes(sound: WfSound, s: Wf2080Settings, bar: number) {
-  const low = s.audioRoot * 2 ** -wfFold(s.audioRoot)
+  const low = s.audioRoot * 2 ** -wfFold(writtenRoot(s))
   return wfSteps(sound, s, bar).map(part => part.map(step => low * 2 ** (step / 12)))
 }

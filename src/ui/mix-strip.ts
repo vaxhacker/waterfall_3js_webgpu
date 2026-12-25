@@ -148,7 +148,7 @@ export class MixStrip extends SettingsPanel {
       return returnStatus(s,id) || 'Wet only'
     }
     if(s[mixKey(id,'Mute')]>=.5)return 'Muted'
-    if(!this.strip?.sources.some(k=>s[k]>0))return 'Source off'
+    if(!this.strip?.sources.some(k=>s[k]>0))return id==='Bells'&&s.audioMood&&(s.routes.audioMoodStrike||s.audioMoodStrike)?'Splash bells':'Source off'
     if(!busAudible(s,id))return 'Other solo'
     if(id==='Birds'&&!s.audioBirdsong&&!s.audioCalls&&!s.birds)return 'No macaws'
     if(Math.max(s.audioTapeASolo,s.audioTapeBSolo)>=.5)return 'Return solo'

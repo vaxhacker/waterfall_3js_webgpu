@@ -175,7 +175,9 @@ export function createChant(
       const link = s.audioChantLegato / 100
       const turn = s.audioChantTurn / 100
       const glide = Math.min(0.009 + 0.058 * link, duration * 0.11)
-      const ratio = transpose(moodStep(s, steps))
+      // Fit the notes as they sound, above the scene's root and not the chant's own.
+      const register = s.audioChantRegister, sung = moodStep(s, steps + register)
+      const ratio = transpose(sung - register)
       const end = at + duration
       const articulation = first ? 0.045 : 0.015
       const accent = first ? 0.97 : pause ? 0.72 : 0.83
@@ -184,7 +186,7 @@ export function createChant(
       gate.gain.setTargetAtTime(pause ? 0 : 0.66 * link, end - fall, fall * 0.26)
 
       // Approach the centre from below, turn around it, relax at a cadence.
-      companion.gain.setTargetAtTime(transpose(harmony), at, 0.018)
+      companion.gain.setTargetAtTime(transpose(moodStep(s, sung + harmony) - sung), at, 0.018)
       pitch.gain.setTargetAtTime(ratio * cents(-92 * turn), at, glide)
       pitch.gain.setTargetAtTime(ratio, at + duration * 0.14, glide * 0.62)
       pitch.gain.setTargetAtTime(ratio * cents((reply ? -54 : 68) * turn), at + duration * 0.64, glide)
