@@ -2,6 +2,7 @@
  * What SHROOMZ sets: the groups of its sliders, when a slider would change
  * nothing, and the ready-made looks.
  */
+import { automated } from '../sim/moss-growth'
 import type { Parameter, Settings } from '../sim/settings'
 import type { Field } from './fields'
 
@@ -19,7 +20,7 @@ export const shroomzKeys: readonly Field[] = [
 ]
 
 /** Automation can bring an amount up from zero, so it counts as raised. */
-const raised = (s: Settings, key: Parameter) => !!s[key] || !!s.routes[key]
+const raised = (s: Settings, key: Parameter) => !!s[key] || automated(s, key)
 export const shroomsPlanted = (s: Settings) => raised(s, 'fungi')
 
 const onCaps: readonly Field[] = ['capWidth', 'capFleck', 'capWave', 'gillCount', 'stemHeight']
@@ -29,7 +30,12 @@ export function shroomzIdle(key: Field, s: Settings) {
   if (onCaps.includes(key) && !planted) return 'Plant mushrooms first.'
   if ((key === 'fungusSize' || key === 'capGlow') && !growing) return 'Plant mushrooms or tendrils first.'
   if ((key === 'bioGlow' || key === 'alienHue') && !growing && !raised(s, 'spores')) return 'Plant mushrooms first.'
-  if (key === 'capGlow' && !raised(s, 'bioGlow')) return 'Raise Glow first.'
+  if (raised(s, 'bioGlow')) return
+  // Without a glow only these show the spots and the color of the settings.
+  const spotted = s.mushroom === 'Fly agaric' || s.mushroom === 'Mixed grove', tinted = raised(s, 'tendrils') || (planted && s.mushroom === 'Prism')
+  if (key === 'capGlow' || (key === 'capFleck' && !spotted) || (key === 'alienHue' && !tinted)) return 'Raise Glow first.'
+  // Spores that are already there can still be taken away.
+  if (key === 'spores' && !raised(s, 'spores')) return 'Raise Glow first.'
 }
 
 type LookPatch = Partial<Settings>

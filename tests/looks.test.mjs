@@ -346,6 +346,21 @@ test('the OPIUM window waits for the poppies, and the scene does not', async () 
   scene.end()
 })
 
+test('the SHROOMZ window waits for the mushrooms', async () => {
+  const scene = await running(), { renderer } = scene
+  scene.frame()
+  let painted = 0
+  const screen = { deferred: false, paint: () => { painted++ } }
+  const paint = () => scene.during(() => renderer.paintShrooms(screen, true))
+  paint()
+  assert.deepEqual([painted, screen.deferred], [0, true])
+  await renderer.looks.pending
+  paint()
+  assert.deepEqual([painted, screen.deferred], [1, false])
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
 test('the FATHOMZ window waits for the animals', async () => {
   const scene = await running(), { renderer } = scene
   scene.frame()

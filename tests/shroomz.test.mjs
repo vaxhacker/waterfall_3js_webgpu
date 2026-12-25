@@ -49,7 +49,14 @@ test('a slider rests while it would change nothing', () => {
   const caps = ['capFleck', 'capWave', 'capWidth', 'gillCount', 'stemHeight']
   assert.deepEqual(idle({}), [...caps, 'alienHue', 'bioGlow', 'capGlow', 'fungusSize'].sort())
   assert.deepEqual(idle({ fungi: 1, bioGlow: 1 }), [])
-  assert.deepEqual(idle({ fungi: 1, bioGlow: 0 }), ['capGlow'])
+  // Without a glow, spots show on two choices and the color on Prism or tendrils.
+  const dull = (mushroom, more) => idle({ fungi: 1, bioGlow: 0, mushroom, ...more })
+  assert.deepEqual(dull('Prism'), ['capFleck', 'capGlow', 'spores'])
+  assert.deepEqual(dull('Fly agaric'), ['alienHue', 'capGlow', 'spores'])
+  assert.deepEqual(dull('Mixed grove'), ['alienHue', 'capGlow', 'spores'])
+  assert.deepEqual(dull('Chanterelle'), ['alienHue', 'capFleck', 'capGlow', 'spores'])
+  assert.deepEqual(dull('Chanterelle', { tendrils: 1 }), ['capFleck', 'capGlow', 'spores'])
+  assert.deepEqual(dull('Fly agaric', { spores: 1 }), ['alienHue', 'capGlow'], 'spores can be taken away again')
   assert.deepEqual(idle({ tendrils: 1, bioGlow: 1 }), caps)
   assert.deepEqual(idle({ spores: 1, bioGlow: 1 }), [...caps, 'capGlow', 'fungusSize'].sort())
   // Automation can bring them up from zero.

@@ -25,7 +25,7 @@ export class ShroomRow extends LitElement {
   }
   protected override render() {
     return html`<div role="radiogroup" aria-label="Kind of mushroom" @keydown=${this.keys}>${mushrooms.map((name) => html`<button type="button"
-      role="radio" aria-checked=${name === this.kind} tabindex=${name === this.kind ? 0 : -1} aria-label=${name}
+      role="radio" aria-checked=${name === this.kind} tabindex=${name === this.kind ? 0 : -1} ?data-entry=${name === this.kind} aria-label=${name}
       aria-description=${name === this.kind ? advice.mushroom : nothing} @click=${() => emit(this, 'choose', name)}>
       <svg viewBox="-52 -118 104 120" preserveAspectRatio="xMidYMax" aria-hidden="true">${shroomDrawings(name).map(({ cap, stem, x, size, kind }) =>
         svg`<g data-kind=${kind} transform="translate(${x} 0) scale(${size})"><path class="stem" d=${stem}/><path class="cap" d=${cap}/></g>`)}</svg>
