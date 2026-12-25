@@ -177,6 +177,12 @@ flow-slider::part(track):focus-visible::-moz-range-thumb { background: var(--ink
     shade-guide { margin-bottom: -5px; }
   }
 }
+@media (height < 750px) {
+  @container openwide (width >= 940px) {
+    .open, .wide { height: 60px; margin-top: 2px; }
+    .cabinet > section { padding: 5px 11px 2px; }
+  }
+}
 @container openwide (width < 940px) {
   article {
     grid-template: "open wide" auto "patient patient" 470px "mouth sight" auto "tray tray" auto / minmax(0, 1fr) minmax(0, 1fr);
