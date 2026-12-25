@@ -19,6 +19,8 @@ export type AppNeed =
   | 'scene'
   | 'sceneName'
   | 'watchVideo'
+  | 'mix'
+  | 'readBeat'
 
 /** An app, all in one place. Add it to apps.ts, and import its element in
  * instrument-studios.ts. The catalog, the menu, search, the notes, the light

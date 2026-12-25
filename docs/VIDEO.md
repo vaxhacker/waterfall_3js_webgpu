@@ -35,6 +35,25 @@ Open **Apps → Darkroom** for stills and film. The center monitor follows the s
 
 The T-bar and the joystick map directly to three continuous controls. The letters under each axis assign modulation. **Data corruption by material** limits the distortion to selected materials. If you set all the levels to zero, the monitor tells you why the stage is clean.
 
+## TOASTER
+
+A live video switcher for two scenes that both keep running, after the video computers and mixers of about 1990.
+
+1. Open **Apps → TOASTER** and press a wipe, for example **Zigzag**. The scene on screen becomes **A** and the next one in the library becomes **B**. Click either picture to choose another scene.
+2. Pull the **T-bar**. Stop halfway and both scenes go on running on their side of the edge. Below the grid you can soften the edge, give it a colored border or move the middle of a shape.
+3. Press **Take** for a cut, **Auto** for a move by itself and **Repeat** to go back and forth. Set **Length** in seconds or in beats. In beats, a move starts on the beat of the scene’s tempo.
+4. **Keep this scene** closes the mix on the scene in front. **Back to the start** returns to the scene you came from.
+
+| Bank | What it does |
+| --- | --- |
+| Wipes | An edge crosses the picture: 14 kinds from **Dissolve** and **Across** to **Star**, **Heart** and **Clock**. |
+| Moves | The pictures themselves move: **Push**, **Slide**, **Squeeze**, **Spin**, **Page peel**, **Tiles**, **Drips** and **Toast**. |
+| Layers | B lies over A and stays there. **Luma key** shows only its bright parts, **Chroma key** cuts one color out of it, **Inset** makes it a small picture. A keeps the camera. |
+
+The switch travels with the mix in files and links. An A/B mix without it blends as before.
+
+**The effects below** belong to the scene and work without a second one. **Strobe** holds each picture for a moment. **Mosaic** and **Paint** flatten it into tiles or steps of light. **Feedback** points a camera at its own monitor, and its zoom, turn and color shape the copies. **Setup**, **Video level**, **Chroma** and **Video hue** are the four knobs of a time base corrector. They take LFOs and the sidechain like any setting. In a mix each scene keeps its own. A large photo has no strobe and no feedback, because it has no picture before it.
+
 ## PHiLTER
 
 Use **Apps → PHiLTER → Display format** to see all ten examples with the same framing. Hovering inspects a picture. Selecting changes the stage. The [device guide](PHILTER.md) describes which controls also affect the texture or distortion pass.

@@ -168,6 +168,17 @@ export function photoProjection(p: PhotoPlan, offset: FilmOffset) {
   }
 }
 
+/** The same map for a pass over a finished picture: scale and shift from the
+ * uv of one tile to that of the whole photo. On screen both are the same. */
+export function photoWindow(film?: { plan: PhotoPlan; offset: FilmOffset }) {
+  if (!film) return [1, 1, 0, 0]
+  const { plan: p, offset } = film
+  return [
+    (p.passWidth * p.stride) / p.width, (p.passHeight * p.stride) / p.height,
+    offset.x / p.width, offset.y / p.height,
+  ]
+}
+
 export type PhotoProgress = {
   phase: 'Preparing' | 'Rendering' | 'Encoding'
   done: number

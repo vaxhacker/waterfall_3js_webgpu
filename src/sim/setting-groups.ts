@@ -22,6 +22,7 @@ import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
 import { repeatSettings } from './surge-pattern'
 import { treeRootSettings } from './tree-roots'
+import { videoEffectSettings } from './video-effects'
 import { stainSettings } from './water-stain'
 
 /** Groups of settings that came after scenes were being shared. Add a new one
@@ -46,6 +47,7 @@ export const settingGroups = [
   xmasSettings,
   frontSettings,
   boilSettings,
+  videoEffectSettings,
 ] as const
 
 type Groups = typeof settingGroups

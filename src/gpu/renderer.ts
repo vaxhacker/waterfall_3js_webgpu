@@ -10,6 +10,8 @@ import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
 import { Relief } from './relief'
+import { VideoEffects } from './video-effects'
+import { videoEffectsActive } from '../sim/video-effects'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
@@ -531,6 +533,7 @@ export class Renderer {
   private boil = false
   private readonly looks: Looks
   private relief?: Relief
+  private videoEffects: VideoEffects | undefined
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -559,7 +562,7 @@ export class Renderer {
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
   constructor(
-    private readonly device: GPUDevice,
+    readonly device: GPUDevice,
     format: GPUTextureFormat,
     private readonly maps: GPUTexture,
     settings: Settings,
@@ -973,10 +976,10 @@ export class Renderer {
     }
     if (s.shutter) p.warm('shutter')
     if (s.patternMix) p.warmOwn('wet patterns', (inTurn) => warmPatterns(this.device, inTurn))
-    const filtered = displayActive(s)
-    if (filtered) p.warm(morph ? 'displayHDR' : 'display')
-    if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(morph || filtered ? FLOAT : p.format)
-    else if (morph || filtered) p.warm('extended')
+    const filtered = displayActive(s), passedOn = morph || videoEffectsActive(s)
+    if (filtered) p.warm(passedOn ? 'displayHDR' : 'display')
+    if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(passedOn || filtered ? FLOAT : p.format)
+    else if (passedOn || filtered) p.warm('extended')
   }
   /** What stands in the way of a scene's falls. Land that is still being built tells later. */
   private rockIn(s: Settings, falling: boolean): Rock {
@@ -1191,6 +1194,7 @@ export class Renderer {
   clear() {
     this.reset = true
     this.iceCone?.restart()
+    this.videoEffects?.forget()
     this.looks.open()
   }
   private timer?: RenderTimer
@@ -1394,6 +1398,7 @@ export class Renderer {
     this.grid?.destroy()
     this.patterns?.destroy()
     this.relief?.destroy()
+    this.videoEffects?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     this.dropComing()
@@ -1411,6 +1416,7 @@ export class Renderer {
   }
   releaseTargets() {
     this.relief?.release()
+    this.videoEffects?.rest()
     this.releaseFixedShadow()
     this.dyeAtlas?.destroy()
     delete this.dyeAtlas
@@ -1427,6 +1433,13 @@ export class Renderer {
   // The retiring partner drew at display size. Reuse those transient
   // attachments for the first full frame. History, waves and shadows stay
   // with their own scene. setup still checks size and quality on every draw.
+  /** The picture that a strobe holds and the copies of a feedback go on through
+   * a blend, whichever of its two worlds draws them. */
+  takeVideoEffects(previous: Renderer) {
+    if (this.videoEffects?.busy || !previous.videoEffects?.busy) return
+    ;[this.videoEffects, previous.videoEffects] = [previous.videoEffects, this.videoEffects]
+    this.videoEffects.resume()
+  }
   takeTargets(previous: Renderer) {
     if (!previous.images || previous.width * previous.height <= this.width * this.height) return
     for (const texture of Object.values(this.images ?? {})) texture.destroy()
@@ -3489,14 +3502,20 @@ export class Renderer {
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
     }
     if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
-    const target = filtered ? rt.opaque : output
+    // The mixer's effects come last, over a finished picture of their own.
+    const effects = !maskPreview && videoEffectsActive(s) ? (this.videoEffects ?? new VideoEffects(device)) : undefined
+    if (effects) this.videoEffects = effects
+    else this.videoEffects?.rest()
+    const finished = effects?.input(output) ?? output
+    const target = filtered ? rt.opaque : finished
     const finalPass = drawingLooks.some((mode) => mode === s.look)
       ? p.drawingOutput(target.format)
       : target.format === FLOAT
         ? p.extended
         : p.output
     postPass(target, finalPass, bindings.finish)
-    if (filtered) postPass(output, output.format === FLOAT ? p.displayHDR : p.display, bindings.display)
+    if (filtered) postPass(finished, finished.format === FLOAT ? p.displayHDR : p.display, bindings.display)
+    effects?.draw(cmd, output, s, film ? undefined : sim.signalTime, sim.paused, { film, ends: timer && !display ? timer.end() : {} })
     display?.encode(cmd, timer)
     timer?.encode(cmd)
     device.queue.submit([cmd.finish()])

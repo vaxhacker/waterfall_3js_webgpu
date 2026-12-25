@@ -16,6 +16,7 @@ import { positionShot } from './sim/tour-scrub'
 import { Crossfader, opposite, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import { refreshMix } from './ui/mix-part'
+import type { Switch } from './sim/switcher'
 import './ui/studio-glass'
 import type { VoiceId } from './sim/voice'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
@@ -1174,13 +1175,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** The A/B mix shows something of both its scenes. */
   private get blended() {
     const mix = this.lab.crossfader
-    return !!mix && (!!mix.coverage || (mix.position > 0 && mix.position < 1))
+    return !!mix && (mix.layered || (mix.position > 0 && mix.position < 1))
   }
   private get loadedScene() {
     // A morph moves every setting by itself. Compare again once it arrives.
     return this.track.active ? this.editable : this.loadedScenes.of(this.sceneOwner, this.editable)
   }
-  private openMix(target?: number) {
+  private openMix(target?: number, name?: Switch) {
     const { lab } = this
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
@@ -1193,12 +1194,22 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
     this.dismissHint(keptMixHint)
-    this.mixCollapsed = false
+    this.mixCollapsed = !!name
+    if (name) lab.crossfader!.switchTo({ name })
     this.stopLoupe()
     lab.keys.clear()
     this.menu(null)
     this.syncMix()
+    if (name) return this.requestUpdate()
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
+  }
+  /** The TOASTER opens a mix without the A/B strip, since its window has a fader. */
+  private startSwitcher = ({ detail: name }: CustomEvent<Switch>) => {
+    this.openMix(undefined, name)
+  }
+  private readBeat = () => {
+    const { audio, sim, live } = this.lab
+    return { tick: audio.readTick() ?? (sim.signalTime * live.audioTempo) / 15, tempo: live.audioTempo }
   }
   private finishMix(action: MixAction) {
     const { lab, originalScene, originalGiven } = this
@@ -1261,7 +1272,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** The mix ends and its blend goes on as a scene of its own. Not for a morph
    * or a tour: those start from the picture that is on screen. */
   private keepMix() {
-    const { blended, lab } = this, covered = !!lab.crossfader?.coverage
+    const { blended, lab } = this, covered = !!lab.crossfader?.layered || !!lab.crossfader?.switcher
     this.resetTrack()
     if (blended && !covered) lab.settle()
   }
@@ -1431,7 +1442,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
-    const { lab: { crossfader: mix }, blended } = this
+    const { lab: { crossfader: mix } } = this
+    // The TOASTER shows two whole scenes, and the one in front goes on as it was.
+    const blended = this.blended && !mix?.switcher
     // Stopping between two scenes keeps the blend, with what is shared in it.
     const shared = (mix ? blended : this.track.active) && this.fromOthers
     if (mix) {
@@ -3831,6 +3844,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
+                      .mix=${id === 'toaster' ? lab.crossfader : undefined} .readBeat=${this.readBeat}
+                      @start-switcher=${this.startSwitcher} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
+                      @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .sessions=${id === 'history' ? this.edits.sessions : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}

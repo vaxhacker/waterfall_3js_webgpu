@@ -24,7 +24,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
   target: 'es2022',
-  loader: { '.bin': 'binary' },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
 })
 const {
   Crossfader,
