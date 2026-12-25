@@ -22,7 +22,7 @@ import type { SpaceLibrary } from './reverb-insert'
 import { hasMacroRoute } from './macro-dials'
 import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
-import type { SlideFrame } from './slides'
+import { isBlend, type SlideFrame } from './slides'
 import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
 import { eqProbe } from './insert-path'
@@ -385,7 +385,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       p.complete = frame.complete
     } else if (frame.complete) this.jump(from, frame.target)
     else this.begin(from, frame.target, 'tour', frame.progress, false)
-    if (this.passage) this.passage.entered = frame.mode === 'Match' || frame.mode.endsWith('morph') ? frame.complete : frame.incoming
+    if (this.passage) this.passage.entered = isBlend(frame.mode) ? frame.complete : frame.incoming
   }
   /** Someone changed a setting on the way. The crossfade goes on. */
   retarget(from: Settings, to: Settings) {

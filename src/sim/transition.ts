@@ -178,6 +178,7 @@ export const morphRecipes = {
   'Prism rush': { waterReveal: 61, edgeLight: 91, prism: 80, feather: 26, warp: 53, swirl: 28, waveScale: 1.25, waveRate: 1.5 },
 } satisfies Record<string, Partial<TransitionShape>>
 export const modeFields: Record<Transition, readonly TransitionKey[]> = {
+  'Video transition': [],
   Match: [
     'matchFrom',
     'matchFromLane',

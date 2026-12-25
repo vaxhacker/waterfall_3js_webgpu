@@ -2662,6 +2662,35 @@ test('a tour returns at its saved cue and hold time after a crash, on or off the
   }
 })
 
+test('restoring a video tour respects its fades, second lap and final black frame', t => {
+  const kept = keepSession(t)
+  // A one-second hold on each scene and a one-second exit between scenes.
+  for (const [loop, seconds, expected, ended] of [
+    [true, 0.25, 0.5, false],
+    [true, 4.25, 0, false],
+    [false, 2.75, 0.5, false],
+    [false, 3.25, 1, true],
+  ]) {
+    const tour = { ...briefly('Two scenes', 0, 2, loop), fadeIn: 0.5, fadeOut: 0.5 }
+    tour.cues[0].mode = 'Video transition'
+    tour.cues[0].video = { name: 'Page peel' }
+    const made = watching(tour)
+    made.run(seconds)
+    assert.ok(Math.abs(made.lab.stage.blackout - expected) < 1e-6, 'before reload at ' + seconds)
+    made.shell.keepScene()
+    assert.equal(kept.size, 1)
+    const again = watching()
+    again.lab.ready = false
+    assert.ok(again.shell.resumeScene())
+    again.lab.ready = true
+    assert.equal(again.shell.tour.ended, ended)
+    assert.equal(again.shell.tour.tour.cues[0].video.name, 'Page peel')
+    again.shell.advanceTour(0)
+    assert.ok(Math.abs(again.lab.stage.blackout - expected) < 1e-6, 'after reload at ' + seconds)
+    assert.equal(kept.size, 0)
+  }
+})
+
 test('a held tour stays held after a crash, and leaving a tour clears the checkpoint', t => {
   keepSession(t)
   const made = watching(short)

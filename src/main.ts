@@ -870,6 +870,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false
   private readonly shotPath = new ShotPath()
+  private readonly liveSwitch = () => this.lab.crossfader?.switcher
   private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined
   private presenting = false
   private cueTour = (e: CustomEvent<Tour>) => {
@@ -888,7 +889,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private startFromLibrary = (e: CustomEvent<Tour>) => {
     const player = this.tour
-    if (!player || !sameTour(player.tour, e.detail)) return this.playTour(e.detail)
+    if (!player || player.ended || !sameTour(player.tour, e.detail)) return this.playTour(e.detail)
     // The first stop is already on screen. Resume it without reconstructing
     // the simulation, restarting held notes or losing an orbit adjustment.
     if (player.held) player.toggleHold()
@@ -938,7 +939,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab, tour: player } = this
     if (!player) return
     this.limitVolume()
-    if (!restored && (!lab.ready || lab.sim.paused)) this.jumpToCue(0)
+    if (!restored && (!lab.ready || lab.sim.paused || (player.tour.fadeIn && !player.cued))) this.jumpToCue(0)
     else {
       player.enter(joinTours(lab.settings, this.planned(player.current), this.calm.matches))
       // After an update, the scene on screen is still to be built. It goes first.
@@ -1136,6 +1137,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.waitingForMorph = this.waitFor(this.planned(player.next!), player.exit)
   }
   private holdTour = () => {
+    if (this.tour?.ended) return this.playTour(this.tour.tour)
     this.tour?.toggleHold()
     this.requestUpdate()
   }
@@ -1456,6 +1458,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
+    if (this.lab.stage.blackout) {
+      this.lab.stage.blackout = 0
+      this.lab.invalidate()
+    }
     const { lab: { crossfader: mix } } = this
     // The TOASTER shows two whole scenes, and the one in front goes on as it was.
     const blended = this.blended && !mix?.switcher
@@ -1608,6 +1614,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private stopTour = () => {
+    // The decks are still independent during a video transition. Stop on the
+    // dominant deck, like the audio mixer, keeping B's running camera and water.
+    const next = this.tour?.next
+    if (next && this.tour?.exit.mode === 'Video transition' && (this.lab.stage.progress ?? 0) > .5) {
+      const foreground = this.lab.stage.keepForeground()
+      if (foreground) {
+        this.lab.settings = foreground
+        this.lab.index = sceneIndex(next.scene)
+        this.newScene()
+      }
+    }
     this.resetTrack()
     this.menu(null)
     this.updateLayout()
@@ -1620,6 +1637,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** A sweep that an agent asked for, from a place the mix has yet to reach. */
   private lateSweep: { mix: Crossfader; position: number; seconds: number } | undefined
   private advanceTour = (dt: number, seeking = false) => {
+    const frame = this.stepTour(dt, seeking)
+    // Also sample after a paused seek. Output, recording and Program share this pass.
+    this.lab.stage.blackout = this.tour?.blackout ?? 0
+    return frame
+  }
+  private stepTour = (dt: number, seeking = false) => {
     const mix = this.lab.crossfader
     const late = this.lateSweep
     if (late && !this.lab.stage.waitingForPartner) {
@@ -1689,14 +1712,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
           isBlend(this.tour.exit.mode),
           this.tour.holdRemaining,
           elapsed,
-          this.lab.settings,
+          this.tour.exit.mode === 'Video transition' ? undefined : this.lab.settings,
           this.tour.exit.waterReveal,
         )
       return
     }
     if (this.tour && !next) {
       this.achievements.did('tour-end')
-      this.resetTrack()
+      if (!this.tour.ended) this.resetTrack()
       this.requestUpdate()
       return
     }
@@ -1913,6 +1936,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       elapsed: arrived ? 0 : this.shown?.elapsed ?? tour?.elapsedHold,
       manual: tour?.manual,
       held: arrived ? undefined : tour?.held,
+      fadeState: arrived && tour.wrapping ? 'opened' : tour?.fadeState,
       cued: tour?.cued,
       randomTours: this.randomTours,
       atRandom: tour?.atRandom,
@@ -1972,6 +1996,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         const player = new TourPlayer(tour, !!state.manual)
         if (!state.entering && (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index))
           throw Error('Unavailable cue')
+        player.restoreFadeState(state.fadeState)
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         player.cued = !!state.cued
         // It goes on where it was. One that still waits to start has its title.
@@ -3737,7 +3762,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${cover}
           @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
-          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
+          <tour-editor .liveSwitch=${lab.crossfader ? this.liveSwitch : undefined} .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
             @show-intro=${this.showIntro}

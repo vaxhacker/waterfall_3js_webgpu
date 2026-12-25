@@ -25,6 +25,7 @@ async function soundPage(t) {
     stdin: {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
+        export { SlideTrack } from './src/sim/slides'
         export { rooms as reverbRooms } from './src/sim/reverb-design'
         export { eventLog } from './src/sim/event-log'
         export { liveSettings } from './src/sim/modulation'
@@ -277,3 +278,37 @@ async function renderPair({ source, names, rate, half }) {
   })
   return { levels, bad, holes: holes.slice(0, 5), started, endless, running: running.size }
 }
+
+test('a video transition keeps both listeners on their own stages until B takes over', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const trace = await page.evaluate(async (source) => {
+    const { SoundMixer, SlideTrack, defaults } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const a = { ...defaults, audioLevel: 75, audioCarrier: 100, audioCarrierHz: 110, audioMixCarrierSolo: 1 }
+    const b = { ...a, audioCarrierHz: 165 }
+    const ctx = new OfflineAudioContext(2, 48000, 48000)
+    const visits = []
+    const mixer = new SoundMixer(ctx, (s, other) => { visits.push([s.audioCarrierHz, other]) })
+    const track = new SlideTrack()
+    const exit = { mode: 'Video transition', video: { name: 'Page peel' }, hold: 0, out: .125, in: .375 }
+    mixer.update(0, 6, a, 0)
+    await mixer.ready
+    const updates = [0, .125, .25, .375, .5].map((offset, i) => ctx.suspend(.2 + offset).then(async () => {
+      const frame = track.advance(i ? .125 : 0, 0, a, exit, 1, b)
+      mixer.transition(a, frame)
+      mixer.update(0, 6, frame.settings, .2 + offset)
+      await mixer.ready
+      return ctx.resume()
+    }))
+    const [pcm] = await Promise.all([ctx.startRendering(), ...updates])
+    mixer.close()
+    const signal = pcm.getChannelData(0)
+    const peaks = Array.from({ length: 8 }, (_, i) =>
+      signal.slice((i + 2) * 4800, (i + 3) * 4800).reduce((peak, v) => Math.max(peak, Math.abs(v)), 0))
+    return { visits, peaks }
+  }, source)
+  const pair = [[110, false], [165, true]]
+  assert.deepEqual(trace.visits, [...pair, ...pair, ...pair, ...pair, [165, false]])
+  assert.ok(trace.peaks.every(peak => peak > .001), JSON.stringify(trace.peaks))
+})
