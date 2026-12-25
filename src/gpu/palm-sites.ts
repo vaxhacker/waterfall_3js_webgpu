@@ -213,10 +213,11 @@ export function palmRoots(s: Settings, terrain: Terrain, rooted: Float32Array<Ar
   const { bare } = terrain
   if (bare) {
     // The rock of a slope covers some. Those alone move, and look as they always did.
+    // All places are looked at, because a hand can add palms while the land stands.
     const own = palmRoots(s, bare, rooted), covered = (i: number) => own[4 * i + 1]! > -50 && terrain.at(own[4 * i]!, own[4 * i + 2]!) > bare.at(own[4 * i]!, own[4 * i + 2]!) + .05
-    const inRock = Array.from({ length: Math.min(16, Math.floor(s.palms)) }, (_, i) => i).filter(covered)
+    const inRock = Array.from({ length: 16 }, (_, i) => i).filter(covered)
     if (!inRock.length) return own
-    const roots = own.slice(), stands = findGround(s, terrain, own)
+    const roots = own.slice(), stands = findGround(Object.assign(draftFrame(s), { palms: 16 }), terrain, own)
     for (const i of inRock) roots.set(stands[i] ? [stands[i].x, stands[i].y, stands[i].z] : [0, -99, 0], 4 * i)
     return roots
   }
