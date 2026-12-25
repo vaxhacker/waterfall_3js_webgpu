@@ -292,7 +292,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   let frozen=g.ice.x;
   let speedLane=fbm(vec2f(9.2*(s.x+x*s.y),layer*3.21+5.));
   // Rows of the run lie closer together towards the bend.
-  let run=g.channel.x<0.;
+  let run=hasRun(slot);
   let along=sat(-t/.34);
   let approach=select(along*2.49,runBack(t),run);
   var laneTime=t;
@@ -566,7 +566,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   let uFree=select(.34*distance/max(1.,f32(lipRow)),1.07*distance/f32(m-lipRow),row>=lipRow);
   var t=mix(uFree,mix(uFree,sqrt(max(0.,uFree)),.52),ingredientShare(0.)*smoothstep(.002,.28,uFree));
   // Only the first layer of each stream lies on the run.
-  let run=g.channel.x<0.;
+  let run=hasRun(instance%5u);
   let bed=run&&instance<5u;
   if(run&&!bed){t=max(0.,t);}
   let sheet=sheetPoint(instance,x,t,0.,0.);
@@ -889,6 +889,8 @@ fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
   if(!feeder&&r.layer>.5){body.alpha*=skinLeft(r,faceNormal);}
   return zonePixel(vec4f(stained,body.alpha),zone);
 }
+// The last side stream springs from a ledge far below the rim.
+fn hasRun(slot:u32)->bool {return g.channel.x<0.&&slot<4u;}
 // Syrup, metal, plasma and oil keep their own look on the run.
 fn wetRun()->bool {
   if(g.channel.x>=0.){return false;}
@@ -926,7 +928,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   // At its full width the rock would cut it off along a straight line.
   var brim=abs(r.coords.x);
   // Beside a run it has a notch as wide as itself, see runArm.
-  if(r.source.x>.5 && t<.46 && g.channel.x==0. && g.style.w!=12.){
+  if(r.source.x>.5 && t<.46 && (g.channel.x==0.||g.channel.x<0.&&r.source.x>3.5) && g.style.w!=12.){
     brim/=mix(.5,1.,smoothstep(-.06,.4,t+.2*(front-.5)+.12*(strands-.5)));
   }
   let edge=(1.-smoothstep(0.39,0.5,brim));
@@ -1025,7 +1027,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     let mass=mix(.55*strands+.45*clump,clump,g.sand.y)+.65*(streamers-.52);
     alpha=mix(alpha,open*edge*min(1.,pulse*3.)*smoothstep(.29,.58,mass-.042*r.layer),gritWeight);
   }
-  let run=wetRun();
+  let run=wetRun()&&r.source.x<3.5;
   var neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x>0.);
   let early=run&&t<.7;
   var visibility=1.;
