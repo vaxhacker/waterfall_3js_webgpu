@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { globalSpan, globalsLength, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
+
+const quiet = { bloom: 0, halation: 0, shafts: 0, moonShafts: 0, lampMist: 0, filmBypass: false }
+const glow = ['highlightsFS', 'horizontalGlowFS', 'bloomFS']
+
+test('only bloom and halation need highlight filtering, shafts use the shared depth pass', () => {
+  const { renderer, device, maps, output, rig, sim, s } = setup(quiet)
+  const draw = patch => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return device.log.draws.map(([, shader]) => shader).filter(shader => glow.includes(shader))
+  }
+  try {
+    assert.deepEqual(draw({}), [])
+    assert.deepEqual(draw({ shafts: 40 }), ['bloomFS'])
+    assert.equal(renderer.images.horizontalGlow, undefined)
+    assert.deepEqual(draw({ bloom: 33 }), glow)
+    const scratch = renderer.images.horizontalGlow
+    assert.equal(scratch.width, Math.ceil(output.width / 4))
+    assert.equal(scratch.height, Math.ceil(output.height / 4))
+    assert.deepEqual(draw({ halation: .6 }), glow)
+    assert.deepEqual(draw({ bloom: 33, halation: .6, shafts: 40 }), glow)
+    assert.deepEqual(draw({ shafts: 40 }), ['bloomFS'])
+    assert.deepEqual(draw({ halation: .6, filmBypass: true }), [])
+    assert.equal(renderer.images.horizontalGlow, scratch)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+// Place a single HDR glint at each of the 16 possible offsets in a 4 × 4 tile.
+// The gold satellites used to leave detached copies when they crossed the sky.
+test('tiny highlights light every position evenly and fade without secondary peaks',
+  { skip: !process.env.CASCADE_DAWN }, async () => {
+    const { gpu, globals } = nativeGpu()
+    const { GPUTextureUsage: T, GPUBufferUsage: B, GPUMapMode } = globals
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const { renderer, maps, output } = setup(quiet)
+    const n = 128, size = [n, n]
+    const texture = (side, format = 'rgba16float') => device.createTexture({
+      size: [side, side], format, usage: T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT | T.COPY_SRC,
+    })
+    try {
+      const image = texture(n * 4), a = texture(n), b = texture(n)
+      const blank = texture(1, 'rgba8unorm').createView()
+      const depth = texture(1, 'depth32float').createView()
+      const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
+      const uniforms = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
+      const read = device.createBuffer({ size: n * n * 8, usage: B.MAP_READ | B.COPY_DST })
+      const values = new Float32Array(globalsLength)
+      globalSpan(values, 'screen').set([n * 4, n * 4])
+      globalSpan(values, 'photoUV').set([1, 1])
+      globalSpan(values, 'whitewater')[3] = 1
+      globalSpan(values, 'optics')[1] = 1
+      const pixels = new Uint16Array(n * n * 64)
+      const centres = [16, 48, 80, 112]
+      for (const [j, y] of centres.entries()) for (const [i, x] of centres.entries()) {
+        pixels[4 * ((4 * y + j) * 4 * n + 4 * x + i)] = 0x5000 // 32 in binary16
+      }
+      device.queue.writeTexture({ texture: image }, pixels, { bytesPerRow: 32 * n }, [4 * n, 4 * n])
+      const passes = await Promise.all(glow.map(async (entryPoint, index) => {
+        const { code } = [renderer.p.highlights, renderer.p.horizontalGlow, renderer.p.bloom][index].fragment.module
+        const module = device.createShaderModule({ code })
+        const pipeline = await device.createRenderPipelineAsync({
+          layout: 'auto', vertex: { module, entryPoint: 'quad' },
+          fragment: { module, entryPoint, targets: [{ format: a.format }] },
+        })
+        const group = (slot, resources) => device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(slot),
+          entries: Object.entries(resources).map(([binding, resource]) => ({ binding: Number(binding), resource })),
+        })
+        const frame = group(0, { 0: { buffer: uniforms }, 2: sampler, ...(index === 2 && { 1: blank }) })
+        const inputs = group(1, { 0: [image, a, b][index].createView(),
+          ...(index === 0 && { 5: blank, 6: blank, 7: blank }), ...(index === 2 && { 1: depth }) })
+        const view = [a, b, a][index].createView()
+        return cmd => {
+          const pass = cmd.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] })
+          pass.setPipeline(pipeline)
+          pass.setBindGroup(0, frame)
+          pass.setBindGroup(1, inputs)
+          pass.draw(3)
+          pass.end()
+        }
+      }))
+      const measure = async () => {
+        device.queue.writeBuffer(uniforms, 0, values)
+        const cmd = device.createCommandEncoder()
+        for (const draw of passes) draw(cmd)
+        cmd.copyTextureToBuffer({ texture: a }, { buffer: read, bytesPerRow: n * 8 }, size)
+        device.queue.submit([cmd.finish()])
+        await read.mapAsync(GPUMapMode.READ)
+        const result = new Uint16Array(read.getMappedRange()).slice()
+        read.unmap()
+        return result
+      }
+      // Positive finite half floats sort in the same order as their bit patterns.
+      const halo = await measure(), red = (x, y) => halo[4 * (y * n + x)]
+      const peak = red(16, 16)
+      assert.ok(peak > 0 && peak < 0x7c00)
+      for (const y of centres) for (const x of centres) {
+        assert.ok(Math.abs(red(x, y) - peak) <= 2)
+        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+          let last = peak
+          for (let k = 1; k <= 12; k++) {
+            const next = red(x + dx * k, y + dy * k)
+            assert.ok(next <= last)
+            if (k < 4) assert.ok(next > 0)
+            last = next
+          }
+          assert.equal(last, 0)
+        }
+      }
+      globalSpan(values, 'coverage')[0] = 1 // No material sends bloom.
+      assert.ok((await measure()).every(value => value === 0))
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
+      device.destroy()
+    }
+  })
