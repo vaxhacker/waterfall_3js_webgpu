@@ -281,6 +281,19 @@ test('a resting doe needs room at the bottom of the frame for her folded legs', 
   assert.ok(h.fitsFrame(shot, now.at(1)))
 })
 
+test('a downhill hoof stays in the picture when adding a grazing doe', () => {
+  const ui = studio(hush, 'Weathering Yard'), shot = h.openingShot(ui.settings, ui.land, computer)
+  const old = new h.Herding({ ...ui.settings, deer: '1axi0MgaxaYNpcNk-uJmBa2sJYdaqOppfeKtJY5mGLJ' }, ui.land)
+  assert.equal(h.fitsFrame(shot, old.at(6)), false)
+  ui.offer = h.finish(h.deerPlaces(ui.settings, ui.land, computer))
+  for (let i = 0; i < 9; i++) {
+    ui.add()
+    assert.equal(ui.herding.count, i + 1)
+    assert.ok(h.fitsFrame(shot, ui.herding.at(i)))
+  }
+  assert.equal(ui.herding.at(6).stance, 'Grazing')
+})
+
 test('a local drag respects the space reserved by the other app', () => {
   for (const [app, deer, xmasTrees] of [[hush, '1lFmktg', '1n5jwoA'], [tinsel, '1aTZ6OA', '1Y5bySA']]) {
     const { settings, land } = scene('Paper Canyon', { deer, xmasTrees, xmasWidth: 1.5 })

@@ -8,7 +8,7 @@ import type { Liquid } from '../sim/liquids'
 import { slides } from '../sim/rock-slide'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { holdAt, settleOver, squareOf } from './deer-footing'
+import { holdAt, settleOver, squareOf, type Hold } from './deer-footing'
 import { walk, type Path } from './deer-gait'
 import { rigOf, type Animal } from './deer-rig'
 import { trunkGround } from './redwoods/sites'
@@ -27,6 +27,8 @@ export interface Deer {
   placed?: number
   /** `y` is the height its hooves stand at, on average. */
   x: number; y: number; z: number
+  /** Individual footholds of a placed animal, before it moves. */
+  footing?: readonly Hold[]
   /** Radians. 0 faces +Z, a left turn is positive. */
   heading: number
   /** Height of the ground, between the samples of the terrain. */
@@ -309,8 +311,8 @@ const bodyOf = (s: Settings, { role }: PlacedDeer, slot: number): Body => {
 const wishOf = ({ x, z, heading }: PlacedDeer): Spot => ({ x, z, heading: heading * Math.PI / 180 })
 function standing({ ground }: Land, slot: number, body: Body, spot: Spot, stance: DeerStance, route: readonly Path[] = []): Deer {
   const tall = girth(body.animal, body.size) * .865
-  const heights = squareOf(body).map(([side, fore]) => holdAt(ground, ...ahead(spot, fore, side), tall).y)
-  return { slot, ...body, stance, ...spot, y: heights.reduce((sum, y) => sum + y) / heights.length, ground, route }
+  const footing = squareOf(body).map(([side, fore]) => holdAt(ground, ...ahead(spot, fore, side), tall))
+  return { slot, ...body, stance, ...spot, y: footing.reduce((sum, foot) => sum + foot.y, 0) / footing.length, footing, ground, route }
 }
 /** One deer where it was put, or on the nearest ground that carries it, clear
  * of the others. */

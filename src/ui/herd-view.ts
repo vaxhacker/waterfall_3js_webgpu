@@ -115,7 +115,7 @@ export function bare({ camera: { position: eye } }: Shot, [x, y, z]: Point, cove
 /** Where something is in a picture, from -1 to 1 across and up. */
 export interface Frame { left: number; right: number; bottom: number; top: number }
 
-export type Standing = Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading' | 'stance'>
+export type Standing = Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading' | 'stance' | 'footing'>
 /** How high the back of a deer is over its feet, in meters. */
 export const tallOf = ({ size, animal }: Pick<Deer, 'size' | 'animal'>) => size * rigOf(animal).at.bladeL[1]
 /** As in deerRide: the whole animal rides the ground under its middle.
@@ -136,14 +136,20 @@ function ride(shot: Shot, deer: Standing) {
 export function fitsFrame(shot: Shot, deer: Standing) {
   const { x, y, z, heading, animal: { kind, role }, stance } = deer
   const tall = tallOf(deer), across = tall * Math.cos(heading), along = tall * Math.sin(heading), inView = ride(shot, deer)
+  const fits = (at: Point, limit = .99) => {
+    const point = inView(at)
+    return point.ahead && Math.abs(point.x) <= limit && Math.abs(point.y) <= limit
+  }
   const both = (fore: number, up: number, wide: number) => {
     for (const side of [-wide, wide]) {
-      const point = inView([x + fore * along + side * across, y + up * tall, z + fore * across - side * along])
-      if (!point.ahead || Math.abs(point.x) > .99 || Math.abs(point.y) > .99) return false
+      if (!fits([x + fore * along + side * across, y + up * tall, z + fore * across - side * along])) return false
     }
     return true
   }
   const low = stance === 'Lying down', down = stance === 'Drinking' || stance === 'Grazing'
+  // On a slope a hoof can be well below the average height of the four.
+  // Leave a little room beyond each hold for the tip of the hoof as it shifts.
+  if (!low && deer.footing?.some(foot => !fits([foot.x, Math.max(0, foot.y), foot.z], .98))) return false
   if (low && (!both(-.5, 0, .22) || !both(.5, 0, .22))) return false
   if (!both(-.65, low ? .4 : .85, .16) || !both(low ? 1 : 1.2, down ? .15 : low ? .7 : 1, .1)) return false
   if (role !== 'male') return both(.85, topOf(deer), .24)
