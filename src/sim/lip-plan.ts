@@ -89,8 +89,8 @@ export function readLipPlan(text: unknown): readonly LipRock[] {
 
 export const lipDesignSettings = settingGroup({
   lock: 'Falls & river',
-  words: 'lip designer rapids whitewater rocks chute shelf',
-  texts: { lipPlan: ['', 'Arrange the six rocks at the brink in Waterfall Designer. Drag to move a rock or use the arrow keys.', readLipPlan] },
+  words: 'lip designer rapids whitewater rocks chute shelf scattered stones smart placement',
+  texts: { lipPlan: ['', 'Open Rapids in Waterfall Designer. Choose a layout or use Smart placement to fit the channel. Drag individual rocks to fine-tune the flow.', readLipPlan] },
   dials: defineDials({
     lipFoam: [100, 'Lip foam', 0, 200, 1, '%',
       'Change only the whitewater that breaks around lip rocks. The river and the pool keep their foam.'],

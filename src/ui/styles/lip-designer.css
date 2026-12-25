@@ -34,7 +34,7 @@ select, button {
   background: linear-gradient(#31424a, #192730);
 }
 select { background: #091923; color: var(--trim); }
-header select { margin-right: auto; }
+header span { margin-right: auto; color: #edf9ff; font-weight: 600; }
 button:hover, select:hover { color: white; background: #1f5260; }
 .done { color: #cffff9; background: #165152; border-color: #58a7a6; }
 .plot {
@@ -169,7 +169,6 @@ input {
 }
 @container (width < 510px) {
   strong, small { display: none; }
-  header select { flex: 1; }
   header, .status, footer { gap: 5px; }
   select, button { padding-inline: 4px; font-size: 11px; }
   section { padding-inline: 3px; }

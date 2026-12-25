@@ -43,7 +43,7 @@ export const editable = (key: string): key is keyof Settings =>
 /** Settings that hold more than one value, and the tool that writes them. The
  * person places deer and trees on the map of their app. */
 const writers: Record<keyof typeof textSettings, string> = {
-  lipPlan: 'Edit lip in Waterfall Designer. Open it with set_app and let the person place the rocks.',
+  lipPlan: 'Open Waterfall Designer with set_app and let the person choose a layout or Smart placement on the Rapids tab.',
   rocks: 'place_boulders', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
 }
 /** Settings that are a choice, so they can’t be blended. */

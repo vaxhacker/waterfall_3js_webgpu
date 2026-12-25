@@ -99,25 +99,7 @@ header company-seal {
     box-shadow: 0 1px #dafaff1c;
   }
 }
-.edit-lip {
-  position: absolute;
-  grid-area: 1 / 2 / 3 / 3;
-  bottom: 11px;
-  left: 13px;
-  z-index: 2;
-  padding: 0 10px;
-  height: 28px;
-  font: 650 12px system-ui, sans-serif;
-  color: var(--trim);
-  border-radius: 4px;
-  border: 1px solid #4da8a171;
-  background: linear-gradient(#113f48, #0b242f);
-}
-.edit-lip:hover {
-  color: white;
-  background: #125363;
-}
-.main.editing > :not(lip-designer) {
+.rapids .main > :not(lip-designer) {
   visibility: hidden;
 }
 lip-designer {
@@ -133,7 +115,7 @@ designer-screen {
 }
 nav {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   align-items: stretch;
   padding-inline: 1%;
   background: linear-gradient(#0a1115, #18252b);
@@ -167,9 +149,19 @@ nav button:where(:enabled):hover {
   color: white;
   background: linear-gradient(#39464e, #304249);
 }
-@container (width < 550px) {
+@container (width < 756px) {
   nav svg {
     display: none;
+  }
+  nav button {
+    padding-inline: 1px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
+@container (width < 505px) {
+  nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 nav button[aria-selected='true'],
@@ -347,8 +339,7 @@ parameter-routes {
     gap: 5px 0;
     --diameter: clamp(44px, 13.4cqi, 56px);
   }
-  designer-screen,
-  .edit-lip {
+  designer-screen {
     grid-area: 1 / 1 / 2 / -1;
   }
   nav button {
@@ -419,9 +410,6 @@ parameter-routes {
   }
 }
 @container (width < 282px) {
-  nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
   #bank {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: repeat(3, 1fr);
@@ -447,4 +435,86 @@ parameter-routes {
     border: 0;
     box-shadow: none;
   }
+}
+
+/* The same two master dials accompany every rock layout. */
+.rapids #bank:has(.layouts) {
+  grid-template-columns: minmax(0, 1fr) repeat(2, 12.5%);
+  grid-template-rows: auto;
+  align-items: center;
+}
+.layouts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing);
+  padding-inline: 2px var(--spacing);
+}
+.layouts button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+  height: clamp(74px, 11cqi, 106px);
+  padding: 5px 5px 7px;
+  justify-items: center;
+  white-space: normal;
+  border: 1px solid #53656d;
+  border-radius: 5px;
+  background: linear-gradient(#34444c, #18242c);
+  color: #dfedf2;
+  box-shadow: inset 0 1px #ffffff12, 0 2px 3px #0007;
+  font: 600 clamp(11px, 1.46cqi, 13px) / 1.2 system-ui, sans-serif;
+}
+.layouts svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  background: radial-gradient(ellipse at bottom, #16485c, #061826);
+  box-shadow: inset 0 1px 5px #000b, 0 1px #c6f5ff38;
+}
+.layouts path, .layouts polygon {
+  vector-effect: non-scaling-stroke;
+}
+.layouts path {
+  stroke: #79d0d9aa;
+  stroke-dasharray: 4 3;
+  fill: none;
+}
+.layouts .brink { stroke: var(--trim); stroke-dasharray: 3 2; }
+.layouts polygon { fill: #61808c; stroke: #bedde1; }
+.layouts button:hover { border-color: #93c6ce; background: #28404c; color: white; }
+.layouts button[aria-pressed='true'] {
+  color: var(--trim);
+  border-color: var(--trim);
+  background: #133b42;
+  box-shadow: inset 0 -2px var(--trim), 0 0 10px #5cf4ed29;
+}
+.layouts button[aria-pressed='true'] polygon { fill: #ba8652; stroke: #ffda9f; }
+@container (width < 610px) {
+  .rapids header,
+  .rapids .main > :not(lip-designer) {
+    display: none;
+  }
+  .rapids .main {
+    display: block;
+    height: clamp(220px, 27dvh, 265px);
+    margin-top: 0;
+  }
+  .rapids #bank:has(.layouts) {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 19%);
+  }
+  .layouts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .layouts button {
+    height: 60px;
+    gap: 3px;
+    padding: 3px 3px 5px;
+  }
+}
+@container (width < 350px) {
+  .rapids #bank:has(.layouts) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .layouts { grid-column: 1 / -1; }
+  .layouts button { height: 50px; }
 }

@@ -103,9 +103,11 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
 
-In a natural gorge, choose **Waterfall → Rocky rapids** and open **Edit lip**. To keep the current waterfall design, open **Edit lip** directly and choose **Raise rocks** if the brink is clear. The plan looks down on the last 1.7 m of water. The dashed line marks the drop.
+In a natural gorge, open **Waterfall Designer → Rapids**. Choose **Left shelf**, **Split chute** or **Scattered stones** to place six rocks at the brink. **Smart placement** fits them to the channel width, bend and flow. The positions stay where you put them as the water changes. Choose Smart placement again to fit a changed channel.
 
-Drag a numbered rock or select it and use the arrow keys. Hold Shift for bigger steps. Escape cancels a drag. If two rocks overlap, pick one by number in the menu. Try turning the wide rock in **Left shelf** and watch its wake change sides. Set **Height** to zero to hide one rock. **Lip rocks** raises the whole group, and **Lip foam** adjusts the whitewater around it. **Done** keeps your edits. **Reset** in the lip editor clears the brink and restores the default layout and lip foam.
+Opening the tab leaves the scene alone. Picking a layout raises the rocks to 92% if the brink is clear. Otherwise it keeps the current height. **Lip rocks** raises the group, and **Lip foam** adjusts the whitewater around it. To start with a complete waterfall preset, choose **Waterfall → Rocky rapids** on Shape.
+
+The plan looks down on the last 1.7 m of water. The dashed line marks the drop. Drag a numbered rock or select it and use the arrow keys. Hold Shift for bigger steps. Escape cancels a drag. If two rocks overlap, pick one by number in the menu. Try turning the wide rock in **Left shelf** and watch its wake change sides. Set **Height** to zero to hide one rock. **Done** keeps your edits and returns to Shape. **Reset** clears the brink and restores the default layout and lip foam.
 
 Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
 

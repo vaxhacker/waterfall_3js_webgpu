@@ -12,7 +12,8 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 // touch controls on this instrument. A nozzle can only change its own jets.
 export const mainDials = ['flow', 'fallDirection', 'reach', 'breakup'] as const
 export const designerBanks = {
-  Shape: ['lip', 'lipRocks', 'lipFoam', 'fallWaist', 'fallFocus', 'fallFlare', 'fallSpread', 'fallStrength'],
+  Shape: ['lip', 'fallWaist', 'fallFocus', 'fallFlare', 'fallSpread', 'fallStrength'],
+  Rapids: ['lipRocks', 'lipFoam'],
   Ribbons: [
     'fallBands',
     'fallGap',

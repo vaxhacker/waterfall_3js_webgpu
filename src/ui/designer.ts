@@ -22,7 +22,7 @@ import {
 } from './designer-programs'
 import './company-seal'
 import './designer-screen'
-import './lip-designer'
+import { layoutButtons } from './lip-designer'
 import { SettingsPanel, emit, type Field } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
@@ -34,6 +34,7 @@ export { designerKeys }
 const banks = Object.keys(designerBanks) as DesignerBank[]
 const symbols: Record<DesignerBank, string> = {
   Shape: 'M2 3H22M4 3Q10 12 3 21H21Q14 12 20 3M9 3Q12 12 9 21M15 3Q12 12 15 21',
+  Rapids: 'M2 14Q5 11 8 14T14 14T22 14M2 19Q5 16 8 19T14 19T22 19M4 12L7 5L12 4L16 12M13 7L18 6L21 12',
   Ribbons: 'M1.5 3H22.5M1.5 21Q6 12 4 3H8Q10 12 6 21ZM10 21V3H14V21ZM22.5 21Q18 12 20 3H16Q14 12 18 21Z',
   Path: 'M2 3H14C30 3 23 10 13 12S-3 21 10 21H22M8 3Q23 4 12 8Q-2 13 7 20M2 3Q18 4 9 7Q-3 11 4 20',
   Pulse: 'M1 12H5L8 3L12 21L16 7L18 12H23',
@@ -65,7 +66,8 @@ const profiles = waterfallShapes.map((waterfallShape) => [waterfallShape, { wate
 const shapeHint =
   'Choose the starting profile of the sheet. Keeps the current width, twist and other adjustments.'
 const descriptions: Record<DesignerBank, string> = {
-  Shape: 'Set the width at the lip, waist and landing, and raise rocks at the brink.',
+  Shape: 'Set the width at the lip, waist and landing.',
+  Rapids: 'Choose a rock layout at the brink, move individual stones and adjust the whitewater.',
   Ribbons: 'Split the sheet and sculpt the spaces between the streams.',
   Path: 'Bend, bow or twist the sheet in flight.',
   Pulse: 'Shape each surge with attack, sustain and decay.',
@@ -112,7 +114,6 @@ export class WaterfallDesigner extends SettingsPanel {
     readTime: { attribute: false },
     readTransit: { attribute: false },
     bank: { state: true },
-    editingLip: { state: true },
     selected: { state: true },
     preview: { state: true },
   }
@@ -122,13 +123,11 @@ export class WaterfallDesigner extends SettingsPanel {
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit | undefined
   declare private bank: DesignerBank
-  declare private editingLip: boolean
   declare private selected: Dial
   declare private preview: DesignPreview | undefined
 
   constructor() {
     super()
-    this.editingLip = false
     this.bank = 'Shape'
     this.selected = 'flow'
   }
@@ -137,9 +136,9 @@ export class WaterfallDesigner extends SettingsPanel {
   async reveal(key: string) {
     if (!designerKeys.some((id) => id === key)) return false
     const bank = banks.find((name) => designerBanks[name].some((field) => field === key))
-    this.editingLip = false
-    if (key === 'lipPlan') this.bank = 'Shape'
-    if (bank) this.bank = bank
+    if (key === 'lipPlan') this.choose('Rapids')
+    else if (bank) this.choose(bank)
+    else if (this.bank === 'Rapids') this.choose('Shape')
     await this.updateComplete
     return revealSetting(this, key as Field)
   }
@@ -193,13 +192,12 @@ export class WaterfallDesigner extends SettingsPanel {
   }
 
   private async closeLip() {
-    this.editingLip = false
+    this.choose('Shape')
     await this.updateComplete
-    this.renderRoot.querySelector<HTMLButtonElement>('.edit-lip')?.focus({ preventScroll: true })
+    this.renderRoot.querySelector<HTMLButtonElement>('#bank-Shape')?.focus({ preventScroll: true })
   }
 
   private choose(bank: DesignerBank) {
-    this.editingLip = false
     if (this.bank === bank) return
     this.bank = bank
     this.selected = designerBanks[bank][0]
@@ -239,28 +237,25 @@ export class WaterfallDesigner extends SettingsPanel {
         this.selected = key
       }}></designer-dial>`
     const keys = designerBanks[this.bank]
-    return html`<article aria-label="Waterfall designer">
+    const rapids = this.bank === 'Rapids'
+    // A settings jump can land directly on Rapids before the first render.
+    const holdScreen = rapids && this.hasUpdated
+    return html`<article aria-label="Waterfall designer" class=${rapids ? 'rapids' : nothing}>
       <header>
         <company-seal></company-seal>
         ${guard([s], () => [this.preset('Waterfall'), this.preset('Profile'), this.preset('Ribbons'), this.preset('Nozzle')])}
       </header>
-      <section class=${this.editingLip ? 'main editing' : 'main'} aria-label="Waterfall">
+      <section class="main" aria-label="Waterfall">
         ${dial(mainDials[0], true)}${dial(mainDials[1], true)}
-        <designer-screen .bank=${this.bank} .settings=${this.editingLip ? noChange : s}
-          .live=${this.editingLip ? noChange : live} .running=${this.running && !this.editingLip}
-          ?inert=${this.editingLip}
+        <designer-screen .bank=${this.bank} .settings=${holdScreen ? noChange : s}
+          .live=${holdScreen ? noChange : live} .running=${this.running && !rapids}
+          ?inert=${rapids}
           .preview=${this.preview} .readTime=${this.readTime} .readTransit=${this.readTransit}
           @design-focus=${(event: CustomEvent<Dial>) => {
             this.selected = event.detail
           }}></designer-screen>
         ${dial(mainDials[2], true)}${dial(mainDials[3], true)}
-        <button type="button" class="edit-lip" data-setting="lipPlan" aria-label="Edit lip"
-          aria-description="Arrange rocks and shape the whitewater at the brink."
-          @click=${() => {
-            this.choose('Shape')
-            this.editingLip = true
-          }}>Edit lip</button>
-        ${this.editingLip ? html`<lip-designer .settings=${s} .running=${this.running}
+        ${rapids ? html`<lip-designer .settings=${s} .running=${this.running}
           @lip-done=${this.closeLip}></lip-designer>` : nothing}
       </section>
       <nav role="tablist" aria-label="Waterfall controls" @keydown=${this.turn}>
@@ -274,6 +269,7 @@ export class WaterfallDesigner extends SettingsPanel {
         )}
       </nav>
       <section id="bank" role="tabpanel" aria-labelledby=${`bank-${this.bank}`} style=${`--count:${keys.length}`}>
+        ${rapids ? guard([s], () => layoutButtons(s, (patch) => this.tune(patch))) : nothing}
         ${repeat(
           keys,
           (key) => key,

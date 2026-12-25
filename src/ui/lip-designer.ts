@@ -1,6 +1,7 @@
-import { html, LitElement, nothing, svg } from 'lit'
+import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { lipCut } from '../sim/lip-cut'
+import { smartLipPlan } from '../sim/lip-placement'
 import { adjustLip, lipName, lipPresets, readLipPlan, type LipRock } from '../sim/lip-plan'
 import { lipBlocked, lipSite } from '../sim/lip-rapids'
 import type { Settings } from '../sim/settings'
@@ -14,6 +15,61 @@ const x = (rock: LipRock) => 500 + .9 * rock.across
 const y = (rock: LipRock) => 210 - rock.back
 const help = 'Drag or use arrow keys. Hold Shift for a larger step. Escape cancels a drag.'
 type Drag = { id: number; x: number; y: number; sx: number; sy: number; rock: LipRock; start: string }
+
+const raised = 92
+const smart = 'Smart placement'
+
+// The layout buttons and the editable plan share the same view of the cut.
+function footprints(s: Settings, plan: readonly LipRock[]) {
+  return plan.map((r, i) => {
+    const site = lipSite(s, r, i)
+    const { rim, peak, skew } = lipCut(site)
+    const w = site.lane * 900, h = site.deep * 100
+    return { r, i, site, rim, peak, skew, w, h, cx: x(r), cy: y(r) }
+  })
+}
+
+function trace(slots: ReturnType<typeof footprints>, a: number, step = 5) {
+  let line = ''
+  for (let b = 0; b <= 250; b += step) {
+    let shift = 0
+    for (const { cx, cy, w, h } of slots) {
+      if (!w) continue
+      const dx = (a - cx) / w, dz = (b - cy) / h
+      shift += (dx < 0 ? -1 : 1) * w * Math.exp(-.88 * dx * dx - .53 * dz * dz)
+    }
+    line += (b ? 'L' : 'M') + Math.min(949, Math.max(51, Math.round(a + shift))) + ' ' + b
+  }
+  return line
+}
+
+export function layoutButtons(s: Settings, tune: (patch: Partial<Settings>) => void) {
+  const preview = { ...s, lipRocks: raised }
+  const raise = !s.lipRocks && !lipBlocked(s)
+  const choices = [...lipPresets, { name: smart, text: smartLipPlan(s) }]
+  return html`<div class="layouts" role="group" aria-label="Lip layout" data-setting="lipPlan">
+    ${choices.map(({ name, text }) => {
+      const slots = footprints(preview, readLipPlan(text))
+      const active = s.lipPlan === text
+      const tip = (name === smart
+        ? 'Fit six rocks to the channel width, bend and flow. They stay put until you edit or refit them.'
+        : `Arrange the rocks as ${name.toLowerCase()}.`) + (raise ? ` Raises Lip rocks to ${raised}%.` : '')
+      return html`<button type="button" aria-label=${name} aria-pressed=${active} aria-description=${tip} data-tip=${tip}
+        @click=${() => {
+          if (raise) tune({ lipPlan: text, lipRocks: raised })
+          else if (!active) tune({ lipPlan: text })
+        }}>
+        ${svg`<svg aria-hidden="true" viewBox="0 0 1000 250" preserveAspectRatio="none">
+          ${Array.from({ length: 10 }, (_, k) => svg`<path d=${trace(slots, 95 + k * 90, 10)}/>`)}
+          <path class="brink" d="M0 210H1000"/>
+          ${slots.map(({ cx, cy, w, h, rim }) => svg`<polygon points=${rim.join(' ')}
+            transform=${`translate(${cx} ${cy}) scale(${w} ${h})`}/>`)}
+        </svg>`}
+        <span>${name}</span>
+      </button>`
+    })}
+  </div>`
+}
 
 class LipDesigner extends LitElement {
   static override properties = {
@@ -33,8 +89,8 @@ class LipDesigner extends LitElement {
     super()
     this.selected = 0
   }
-  protected override firstUpdated() {
-    this.renderRoot.querySelector<HTMLButtonElement>('.pin')?.focus({ preventScroll: true })
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('settings') && changes.get('settings')?.lipPlan !== this.settings.lipPlan) this.limited = false
   }
   private tune(patch: Partial<Settings>) {
     this.limited = false
@@ -84,35 +140,17 @@ class LipDesigner extends LitElement {
   }
   private plot(plan: readonly LipRock[], preview: boolean) {
     const s = this.settings
-    const slots = plan.map((r, i) => {
-      const site = lipSite(preview ? { ...s, lipRocks: 92 } : s, r, i)
-      const { rim, peak, skew } = lipCut(site)
-      const w = site.lane * 900, h = site.deep * 100
-      return { r, i, site, rim, peak, skew, w, h, cx: x(r), cy: y(r) }
-    })
+    const slots = footprints(preview ? { ...s, lipRocks: raised } : s, plan)
     const { speed, still, foam: source } = lipStream(s)
     const reverse = speed < 0
     const moving = this.running && !preview && !still
     const dir = reverse ? -1 : 1
-    const trace = (a: number) => {
-      let line = ''
-      for (let b = 0; b <= 250; b += 5) {
-        let shift = 0
-        for (const { cx, cy, w, h } of slots) {
-          if (!w) continue
-          const dx = (a - cx) / w, dz = (b - cy) / h
-          shift += (dx < 0 ? -1 : 1) * w * Math.exp(-.88 * dx * dx - .53 * dz * dz)
-        }
-        line += (b ? 'L' : 'M') + Math.min(949, Math.max(51, Math.round(a + shift))) + ' ' + b
-      }
-      return line
-    }
     return html`<div role="group" aria-label="Lip plan" class="plot" ?data-preview=${preview}>
       ${svg`<svg aria-hidden="true" viewBox="0 0 1000 250" preserveAspectRatio="none">
         <path fill="#112538" d="M0 0H50V250H0ZM950 0H1000V250H950Z"/>
         <path stroke="#7299aa" d="M50 0V250M950 0V250"/>
         <g class="stream" ?data-moving=${!!moving} ?data-reverse=${reverse}>
-          ${Array.from({ length: 23 }, (_, k) => svg`<path d=${trace(60 + 40 * k)}/>`)}
+          ${Array.from({ length: 23 }, (_, k) => svg`<path d=${trace(slots, 60 + 40 * k)}/>`)}
         </g>
         <path fill="none" stroke="#8ecacb" stroke-width="1.5" d="M25 87v75m-11-11 11 11 11-11M975 87v75m-11-11 11 11 11-11"
           transform=${reverse ? 'rotate(180 500 125)' : ''}/>
@@ -144,7 +182,8 @@ class LipDesigner extends LitElement {
   }
   protected override render() {
     const s = this.settings
-    const plan = readLipPlan(s.lipPlan), name = lipName(s.lipPlan)
+    const plan = readLipPlan(s.lipPlan)
+    const name = s.lipPlan === smartLipPlan(s) ? smart : lipName(s.lipPlan)
     const rock = plan[this.selected]!
     const blocked = lipBlocked(s)
     const slider = (key: 'height' | 'width' | 'yaw', label: string, low: number, high: number) => {
@@ -164,19 +203,15 @@ class LipDesigner extends LitElement {
     return html`<section aria-label="Lip Designer" @keydown=${this.keys}>
       <header>
         <strong>Lip Designer</strong>
-        <select aria-label="Lip layout" aria-description="Place all six rocks while keeping the current exposure and foam."
-          @change=${(e: Event) => this.tune({ lipPlan: (e.target as HTMLSelectElement).value })}>
-          <option disabled hidden .selected=${name === 'Custom'}>Custom</option>
-          ${lipPresets.map(p => html`<option value=${p.text} .selected=${p.name === name}>${p.name}</option>`)}
-        </select>
+        <span aria-live="polite">${name}</span>
         <button type="button" aria-label="Reset lip" aria-description="Restore the left shelf, lower all rocks and reset lip foam."
           @click=${() => this.tune({ lipPlan: '', lipRocks: 0, lipFoam: 100 })}>Reset</button>
-        <button type="button" class="done" aria-description="Keep these changes and return to the waterfall view." @click=${() => emit(this, 'lip-done', null)}>Done</button>
+        <button type="button" class="done" aria-description="Keep these changes and return to Shape." @click=${() => emit(this, 'lip-done', null)}>Done</button>
       </header>
       ${this.plot(plan, !!blocked || !s.lipRocks)}
       <div class="status" role="status">
         ${this.limited ? 'Keep 11% of the brink clear' : blocked || (!s.lipRocks
-          ? html`<button type="button" aria-description="Set Lip rocks to 92% to show the layout in the water." @click=${() => this.tune({ lipRocks: 92 })}>Raise rocks</button>`
+          ? html`<button type="button" aria-description="Set Lip rocks to 92% to show the layout in the water." @click=${() => this.tune({ lipRocks: raised })}>Raise rocks</button>`
           : html`<span>Brink</span>`)}
         ${this.limited ? nothing : html`<span>${(rock.across + 500) / 10}% from left · ${rock.back} cm up</span>`}
         <small>Drag or use arrow keys</small>
