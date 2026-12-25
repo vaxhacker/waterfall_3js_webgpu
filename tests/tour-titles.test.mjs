@@ -515,3 +515,45 @@ test('styles have their own names, places and pace', () => {
     assert.ok(enter > 0 && enter < 4 && leave > 0 && leave < 2, name)
   }
 })
+
+
+test('a live blackout takes stream titles down and keeps the last paused frame in each direction', () => {
+  const page = fakePage()
+  let now = 2000, titles = 0
+  const { now: real } = performance
+  performance.now = () => now
+  try {
+    const picture = new m.StreamPicture()
+    const layer = { stamp: 1, paint() { titles++ } }
+    picture.layer = layer
+    const draw = amount => {
+      picture.blackout = amount
+      picture.draw({}, { width: 1280, height: 720 })
+    }
+    draw(0)
+    now++
+    draw(.9)
+    assert.equal(titles, 2)
+    now++
+    draw(1)
+    assert.equal(picture.made, 3, 'last black frame, even inside the throttle interval')
+    assert.equal(titles, 2)
+    layer.stamp++
+    now += 1000
+    picture.hold()
+    assert.equal(titles, 2, 'a new title cannot relight the held stream')
+    draw(.3)
+    now++
+    draw(.1)
+    const before = picture.made
+    now++
+    draw(0)
+    assert.equal(picture.made, before + 1, 'last frame back up')
+    assert.equal(titles, 5)
+    draw(0)
+    assert.equal(picture.made, before + 1, 'ordinary pacing resumes')
+  } finally {
+    performance.now = real
+    page.close()
+  }
+})
