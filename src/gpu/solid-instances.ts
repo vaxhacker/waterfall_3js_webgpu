@@ -43,6 +43,8 @@ export function packBodies(
     data[i + 7] = b.age
     data[i + 8] = b.kind === 'drop' ? 0 : b.kind === 'stone' ? 1 : 2 + balls.indexOf(b.kind)
     data[i + 9] = b.angle
+    // The camera's exposure, in seconds of the scene.
+    if (b.kind === 'drop') data[i + 10] = Math.min(1, s.timeScale) / 75
     if (b.kind === 'Rubber duck') {
       data[i + 10] = (b.pitch ?? 0) + dt * (b.pitchRate ?? 0)
     }

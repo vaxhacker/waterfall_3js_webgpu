@@ -234,42 +234,38 @@ fn filmRun(turn:f32,down:f32,round:f32,lanes:f32,seed:f32,size:f32)->f32 {
   let bend=.14*sin(4.3*down+6.28*own)+.07*sin(9.7*down+9.*other)+.03*sin(21.*down+4.*own);
   let across=(x-lane-.5-.26*(other-.5)-bend)*6.2831853/lanes*round*size;
   let lump=1.+.3*sin(34.*down-19.*head+6.*own)+.22*sin(57.*down-27.*head);
-  let wide=size*(.007+.013*own*own)*lump*(1.+.5*exp(-30.*max(0.,past)));
-  let long=smoothstep(-.012,.02,past)*exp(-max(0.,past)*(2.2+4.*other))*smoothstep(0.,.1,run)*(1.-smoothstep(.88,1.,run));
+  let wide=size*(.02+.03*own*own)*lump*(1.+.4*exp(-22.*max(0.,past)));
+  let long=smoothstep(-.03,.05,past)*exp(-max(0.,past)*(2.2+4.*other))*smoothstep(0.,.1,run)*(1.-smoothstep(.88,1.,run));
   let side=max(0.,1.-across*across/(wide*wide));
-  return .42*wide*long*side*side;
+  return .15*wide*long*side*side;
 }
-fn filmHeight(p:vec3f,a:Globule,index:u32)->f32 {
-  let size=a.form.w;
-  var fade=1.;
+// Straight down the surface, and on a sphere on to the middle of its drops.
+fn filmHeight(p:vec3f,a:Globule,sink:vec2f)->f32 {
+  let to=(p-a.ball.xyz)/a.form.w;
+  let out=to.xz-sink*(.5-.5*to.y);
+  let turn=atan2(out.y,out.x);
+  let round=length(out);
+  let swell=sin(clockAngle(sceneSeconds(0.),5.,-13.*to.y+3.*sin(2.*turn+a.form.z)));
+  return filmRun(turn,-to.y,round,13.,a.form.z,a.form.w)+filmRun(turn+2.,-to.y,round,9.,a.form.z+17.,a.form.w)
+    +.0011*a.form.w*swell*smoothstep(-.7,.6,-to.y);
+}
+fn filmed(p:vec3f,n:vec3f,index:u32,pixel:f32,strength:f32)->vec3f {
+  let a=groupLens.drops[index];
+  var fade=strength*(1.-smoothstep(.012,.05,pixel/a.form.w));
   var sink=vec3f(0.);
-  var weight=0.;
   let first=u32(groupLens.glints.z);
   for(var i=0u;i<u32(groupLens.glints.y);i++){
     let neck=groupLens.necks[i];
     if(u32(neck.line.w)!=index){continue;}
-    let to=neck.place.xyz-p;
-    let near=dot(to,to);
-    sink+=neck.place.xyz;
-    weight+=1.;
-    fade*=smoothstep(2.2,4.4,sqrt(near)/max(1e-4,groupLens.drops[first+i].strike.x));
+    sink+=vec3f(neck.place.xz,1.);
+    fade*=smoothstep(2.2,4.4,distance(neck.place.xyz,p)/max(1e-4,groupLens.drops[first+i].strike.x));
   }
-  // Straight down the surface, and on a sphere on to the middle of its drops.
-  let to=(p-a.ball.xyz)/size;
-  var out=to.xz;
-  if(index>=u32(groupLens.counts.z)&&weight>0.){out-=(sink/weight-a.ball.xyz).xz/size*(.5-.5*to.y);}
-  let turn=atan2(out.y,out.x);
-  let round=length(out);
-  let swell=sin(clockAngle(sceneSeconds(0.),5.,-13.*to.y+3.*sin(2.*turn+a.form.z)));
-  return fade*(filmRun(turn,-to.y,round,19.,a.form.z,size)+filmRun(turn+2.,-to.y,round,12.,a.form.z+17.,size)
-    +.0011*size*swell*smoothstep(-.7,.6,-to.y));
-}
-fn filmed(p:vec3f,n:vec3f,index:u32,pixel:f32,strength:f32)->vec3f {
-  let a=groupLens.drops[index];
+  if(fade<=0.){return n;}
+  let middle=select((sink.xy/max(1.,sink.z)-a.ball.xz)/a.form.w,vec2f(0.),sink.z==0.||index<u32(groupLens.counts.z));
   let side=normalize(cross(n,select(vec3f(1.,0.,0.),vec3f(0.,1.,0.),abs(n.y)<.9)));
   let up=cross(n,side);
   let by=max(.004*a.form.w,.7*pixel);
-  let here=filmHeight(p,a,index);
-  let slope=vec2f(filmHeight(p+side*by,a,index)-here,filmHeight(p+up*by,a,index)-here)/by;
-  return normalize(n-(side*slope.x+up*slope.y)*strength*(1.-smoothstep(.012,.05,pixel/a.form.w)));
+  let here=filmHeight(p,a,middle);
+  let slope=vec2f(filmHeight(p+side*by,a,middle)-here,filmHeight(p+up*by,a,middle)-here)/by;
+  return normalize(n-(side*slope.x+up*slope.y)*fade);
 }
