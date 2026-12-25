@@ -34,9 +34,9 @@ img {
   overflow-wrap: anywhere;
 }
 button:is(:hover, :focus-visible, [aria-checked=true]) img { opacity: 1; }
+[aria-checked=true] .label { color: var(--mint); font-weight: 750; }
 button:is(:hover, :focus-visible) .label { color: #fff; }
 button:focus-visible .label { text-decoration: underline; text-underline-offset: 4px; }
-[aria-checked=true] .label { color: var(--mint); font-weight: 750; }
 [aria-checked=true] .frames { box-shadow: 0 3px var(--mint); }
 
 @media (prefers-reduced-motion: no-preference) {

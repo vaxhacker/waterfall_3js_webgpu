@@ -4,27 +4,45 @@ import amethystSmall from '../materials/shroomz/amethyst-small.webp'
 import amethyst from '../materials/shroomz/amethyst.webp'
 import chanterelleSmall from '../materials/shroomz/chanterelle-small.webp'
 import chanterelle from '../materials/shroomz/chanterelle.webp'
+import cubensisClusterSmall from '../materials/shroomz/cubensis-cluster-small.webp'
 import cubensisCluster from '../materials/shroomz/cubensis-cluster.webp'
+import cubensisDuskSmall from '../materials/shroomz/cubensis-dusk-small.webp'
 import cubensisDusk from '../materials/shroomz/cubensis-dusk.webp'
+import cubensisGillsSmall from '../materials/shroomz/cubensis-gills-small.webp'
 import cubensisGills from '../materials/shroomz/cubensis-gills.webp'
+import cubensisGoldSmall from '../materials/shroomz/cubensis-gold-small.webp'
 import cubensisGold from '../materials/shroomz/cubensis-gold.webp'
+import cubensisGroupSmall from '../materials/shroomz/cubensis-group-small.webp'
 import cubensisGroup from '../materials/shroomz/cubensis-group.webp'
 import cubensisSmall from '../materials/shroomz/cubensis-small.webp'
+import cubensisTopSmall from '../materials/shroomz/cubensis-top-small.webp'
 import cubensisTop from '../materials/shroomz/cubensis-top.webp'
 import cubensis from '../materials/shroomz/cubensis.webp'
 import agaricSmall from '../materials/shroomz/fly-agaric-small.webp'
 import agaric from '../materials/shroomz/fly-agaric.webp'
 import inkcapSmall from '../materials/shroomz/inkcap-small.webp'
 import inkcap from '../materials/shroomz/inkcap.webp'
+import libertyCapDewSmall from '../materials/shroomz/liberty-cap-dew-small.webp'
 import libertyCapDew from '../materials/shroomz/liberty-cap-dew.webp'
+import libertyCapLawnSmall from '../materials/shroomz/liberty-cap-lawn-small.webp'
 import libertyCapLawn from '../materials/shroomz/liberty-cap-lawn.webp'
+import libertyCapMossSmall from '../materials/shroomz/liberty-cap-moss-small.webp'
 import libertyCapMoss from '../materials/shroomz/liberty-cap-moss.webp'
+import libertyCapPairSmall from '../materials/shroomz/liberty-cap-pair-small.webp'
 import libertyCapPair from '../materials/shroomz/liberty-cap-pair.webp'
+import libertyCapPaleSmall from '../materials/shroomz/liberty-cap-pale-small.webp'
 import libertyCapPale from '../materials/shroomz/liberty-cap-pale.webp'
 import libertySmall from '../materials/shroomz/liberty-cap-small.webp'
+import libertyCapSunSmall from '../materials/shroomz/liberty-cap-sun-small.webp'
 import libertyCapSun from '../materials/shroomz/liberty-cap-sun.webp'
 import liberty from '../materials/shroomz/liberty-cap.webp'
+import morelPaleSmall from '../materials/shroomz/morel-pale-small.webp'
+import morelPale from '../materials/shroomz/morel-pale.webp'
+import morelSingleSmall from '../materials/shroomz/morel-single-small.webp'
+import morelSingle from '../materials/shroomz/morel-single.webp'
 import morelSmall from '../materials/shroomz/morel-small.webp'
+import morelWoodSmall from '../materials/shroomz/morel-wood-small.webp'
+import morelWood from '../materials/shroomz/morel-wood.webp'
 import morel from '../materials/shroomz/morel.webp'
 import parasolSmall from '../materials/shroomz/parasol-small.webp'
 import parasol from '../materials/shroomz/parasol.webp'
@@ -34,6 +52,9 @@ export type MushroomKind = Settings['mushroom']
 export type Specimen = Exclude<MushroomKind, 'Mixed grove'>
 
 export interface Photograph {
+  readonly full: string
+  /** Position the cap within the wide cover and square picker. */
+  readonly position: string
   readonly small: string
   readonly alt: string
   readonly by: string
@@ -45,9 +66,6 @@ export interface Photograph {
 }
 
 interface FieldPhoto extends Photograph {
-  readonly full: string
-  /** Keep the cap in the frame on both a wide laptop and an upright phone. */
-  readonly position: string
   readonly species: string
 }
 
@@ -125,31 +143,57 @@ export const specimensFor = (kind: MushroomKind): readonly Specimen[] => kind ==
 /** Alternate angles of the same species, grouped without adding scene settings. */
 export const morePhotos: Partial<Record<Specimen, readonly Photograph[]>> = {
   Cubensis: [
-    { small: cubensisGroup, alt: 'Several pale caps and dark gills among the grass',
+    { full: cubensisGroup, small: cubensisGroupSmall, position: '52% 53%',
+      alt: 'Several pale caps and dark gills among the grass',
       by: 'Alan Rockefeller', file: 'Cubensis_Xalapa.jpg', license: 'by-sa/4.0', folder: '7/7f', size: '10,640 × 7,093' },
-    { small: cubensisGills, alt: 'Dark gills radiating from the stem',
+    { full: cubensisGills, small: cubensisGillsSmall, position: '54% 46%',
+      alt: 'Dark gills radiating from the stem',
       by: 'Alex Abair', file: 'Psilocybe_cubensis_348326265.jpg', license: 'by/4.0', folder: 'a/a5', size: '2,048 × 1,536' },
-    { small: cubensisCluster, alt: 'A cluster of small brown and gold caps in tall grass',
+    { full: cubensisCluster, small: cubensisClusterSmall, position: '54% 44%',
+      alt: 'A cluster of small brown and gold caps in tall grass',
       by: 'Alan Rockefeller', file: 'Cubensis_Xalapa_2.jpg', license: 'by-sa/4.0', folder: '8/83', size: '5,520 × 3,680' },
-    { small: cubensisGold, alt: 'Two golden caps beside a pair of overturned mushrooms',
+    { full: cubensisGold, small: cubensisGoldSmall, position: '51% 29%',
+      alt: 'Two golden caps beside dark gills and a cut stem',
       by: 'Alan Rockefeller', file: 'Cubensis.natural.habitat-2.jpg', license: 'by-sa/3.0', folder: 'e/e7', size: '3,456 × 2,304' },
-    { small: cubensisTop, alt: 'A moist gold cap seen from above',
+    { full: cubensisTop, small: cubensisTopSmall, position: '50% 39%',
+      alt: 'A moist gold cap seen from above',
       by: 'Alex Abair', file: 'Psilocybe_cubensis_348326219.jpg', license: 'by/4.0', folder: 'b/bd', size: '2,048 × 1,536' },
-    { small: cubensisDusk, alt: 'A low view of a tawny cap against the evening sky',
+    { full: cubensisDusk, small: cubensisDuskSmall, position: '45% 52%',
+      alt: 'Two tawny caps poking through grass against a dusky sky',
       by: 'Rohan523', file: 'Psilocybe_Cubensis.JPG', license: 'by-sa/3.0', folder: '6/62', size: '2,816 × 2,112' },
   ],
   'Liberty cap': [
-    { small: libertyCapPair, alt: 'Two slender caps against a soft green meadow',
+    { full: libertyCapPair, small: libertyCapPairSmall, position: '37% 18%',
+      alt: 'Two slender caps against a soft green meadow',
       by: 'Lukas Large', file: 'Psilocybe_semilanceata_(50500670812).jpg', license: 'by-sa/2.0', folder: '9/9c', size: '6,000 × 4,000' },
-    { small: libertyCapSun, alt: 'A warm brown cap with light shining through one side',
+    { full: libertyCapSun, small: libertyCapSunSmall, position: '73% 6%',
+      alt: 'A warm brown cap with light shining through one side',
       by: 'Dr. Hans-Günter Wagner', file: 'Psilocybe_semilanceata_(50545355941).jpg', license: 'by-sa/2.0', folder: '3/3f', size: '6,000 × 4,000' },
-    { small: libertyCapPale, alt: 'A pale pair of caps at ground level',
+    { full: libertyCapPale, small: libertyCapPaleSmall, position: '51% 18%',
+      alt: 'A pale pair of caps at ground level',
       by: 'Dr. Hans-Günter Wagner', file: 'Psilocybe_semilanceata_(31226613891).jpg', license: 'by-sa/2.0', folder: '2/25', size: '6,000 × 4,000' },
-    { small: libertyCapMoss, alt: 'A cream cap surrounded by moss',
+    { full: libertyCapMoss, small: libertyCapMossSmall, position: '64% 40%',
+      alt: 'A cream cap surrounded by moss',
       by: 'Dr. Hans-Günter Wagner', file: 'Psilocybe_semilanceata_(29843677836).jpg', license: 'by-sa/2.0', folder: '2/21', size: '6,000 × 4,000' },
-    { small: libertyCapDew, alt: 'Light sparkling on the grass behind a small brown cap',
+    { full: libertyCapDew, small: libertyCapDewSmall, position: '49% 26%',
+      alt: 'Light sparkling on the grass behind a small brown cap',
       by: 'Lukas Large', file: 'Psilocybe_semilanceata_(49153346451).jpg', license: 'by-sa/2.0', folder: '6/6d', size: '6,000 × 4,000' },
-    { small: libertyCapLawn, alt: 'A single cap in a dewy lawn with a church in the distance',
+    { full: libertyCapLawn, small: libertyCapLawnSmall, position: '52% 55%',
+      alt: 'A single cap in a dewy lawn with a church in the distance',
       by: 'Lukas Large', file: 'Lukas_Large_-_Psilocybe_semilanceata_(54274631486).jpg', license: 'by-sa/2.0', folder: 'e/ec', size: '7,952 × 5,304' },
   ],
+  Morel: [
+    { full: morelWood, small: morelWoodSmall, position: '51% 26%',
+      alt: 'A pair of golden morels on short ivory stems',
+      by: 'Andreas Kunze', file: '2011-04-30_Morchella_esculenta.jpg', license: 'by-sa/3.0', folder: '4/4a', size: '2,250 × 1,750' },
+    { full: morelSingle, small: morelSingleSmall, position: '58% 38%',
+      alt: 'A grey-brown morel standing alone on mossy soil',
+      by: 'Holger Krisp', file: 'Speise_Morchel_Morchella_esculenta.jpg', license: 'by/3.0', folder: '0/0e', size: '3,000 × 2,210' },
+    { full: morelPale, small: morelPaleSmall, position: '50% 38%',
+      alt: 'A pale, deeply folded morel emerging between fallen twigs',
+      by: 'Mars 2002', file: 'Morchella-esculenta-1987.jpg', license: 'by-sa/3.0', folder: '1/1c', size: '2,832 × 2,128' },
+  ],
 }
+
+/** The cover comes first in each set, including in the offline edition. */
+export const photosFor = (kind: Specimen): readonly Photograph[] => [fieldPhotos[kind], ...(morePhotos[kind] ?? [])]

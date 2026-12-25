@@ -41,7 +41,7 @@ article.album { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 }
 .photos, shroom-glass { position: absolute; inset: 0; background: var(--flock); }
 .photos { display: flex; gap: 2px; }
-.photos button {
+.photos > button {
   position: relative;
   min-width: 0;
   flex: 1;
@@ -52,12 +52,34 @@ article.album { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   cursor: zoom-in;
 }
 .photos img { width: 100%; height: 100%; object-fit: cover; object-position: var(--focus); pointer-events: none; }
-.photos button:focus-visible::after {
+.photos > button:focus-visible::after {
   content: '';
   position: absolute;
   inset: 0;
   box-shadow: inset 0 0 46px #9e62ff;
 }
+.turn {
+  position: absolute;
+  inset: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.turn button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff47;
+  border-radius: 50%;
+  color: white;
+  background: #0d0816a6;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.turn button:where(:hover, :focus-visible) { background: var(--mint); color: var(--flock); }
 header, .legend {
   position: relative;
   display: flex;
@@ -107,6 +129,15 @@ program-bar {
   letter-spacing: -.03em;
 }
 .caption svg { color: #e0d6ee; }
+.caption small {
+  padding: 3px 7px;
+  border-radius: 12px;
+  background: #0d0816a6;
+  color: #fff;
+  font: 600 13px/1 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
 .caption span { display: block; margin-top: 3px; font-size: 13px; color: #f1e9ff; }
 .legend button {
   min-height: 36px;
@@ -136,11 +167,11 @@ button.plant {
   background: #130d20e8;
   color: var(--ink);
 }
+.legend button:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
 .views button:disabled { opacity: .55; cursor: default; }
 .views button:enabled:is(:hover, :focus-visible) { background: #493562; color: white; }
 .views [aria-pressed=true] { color: #110b20; background: var(--mint); }
 .views .lamp[aria-pressed=true] { color: #fff; background: #6a2bff; }
-.legend button:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
 
 .kinds { grid-area: kinds; position: relative; padding: 0 10px 4px; background: var(--flock); }
 .mark { position: absolute; top: 5px; left: 13px; border-radius: 50%; background: #0d0816be; }
@@ -187,6 +218,8 @@ maker-mark {
   .legend { flex-wrap: wrap; padding-bottom: 12px; }
   .caption { flex: 1; }
   .caption span { font-size: 12px; }
+  .caption strong { gap: 5px; }
+  .turn { inset: 0 6px 30px; }
   .views { width: 100%; border-radius: 26px; }
   .views button { flex: 1 0 auto; min-height: 44px; border-radius: 22px; }
   .views svg { display: block; }

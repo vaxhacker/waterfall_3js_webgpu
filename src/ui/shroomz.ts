@@ -10,7 +10,7 @@ import { InstrumentPanel } from './instrument-panel'
 import { LastLook } from './last-look'
 import { matchesRecipe } from './preset-picker'
 import { fieldPicture } from './shroom-album'
-import { fieldPhotos, morePhotos, type MushroomKind, type Specimen, specimensFor } from './shroom-photos'
+import { fieldPhotos, morePhotos, type MushroomKind, type Photograph, photosFor, type Specimen, specimensFor } from './shroom-photos'
 import { shroomzMark } from './shroomz-mark'
 import { type ShroomGroup, shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys } from './shroomz-settings'
 import './maker-mark'
@@ -27,7 +27,7 @@ export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
-    view: { state: true }, album: { state: true },
+    view: { state: true }, album: { state: true }, covers: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
@@ -37,11 +37,13 @@ export class ShroomzStudio extends InstrumentPanel {
   declare origin?: Settings | undefined
   declare private view: View
   declare private album: Specimen | undefined
+  declare private covers: Partial<Record<Specimen, Photograph>>
   private readonly last = new LastLook()
 
   constructor() {
     super()
     this.view = 'photo'
+    this.covers = {}
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
@@ -85,17 +87,34 @@ export class ShroomzStudio extends InstrumentPanel {
     if (origin) focusWindow(origin)
   }
 
+  /** A local choice per species. Turning a print never edits a scene. */
+  private turn(kind: Specimen, by: number) {
+    const set = photosFor(kind), current = this.covers[kind] ?? fieldPhotos[kind]
+    const next = set[(set.indexOf(current) + by + set.length) % set.length]
+    if (next) this.covers = { ...this.covers, [kind]: next }
+  }
+
   private photos(kind: MushroomKind) {
     return html`<div class="photos">${specimensFor(kind).map(name => html`
       <button type="button" data-kind=${name} aria-label=${`View full photo of ${fieldPhotos[name].species}`}
-        @click=${() => { this.album = name }}>${fieldPicture(name)}</button>`)}</div>`
+        @click=${() => { this.album = name }}>${fieldPicture(this.covers[name] ?? fieldPhotos[name])}</button>`)}
+      ${kind !== 'Mixed grove' && morePhotos[kind] ? html`<div class="turn">
+        <button type="button" aria-label=${`Previous ${kind} photo`} @click=${() => this.turn(kind, -1)}>${icon('left', 20)}</button>
+        <button type="button" aria-label=${`Next ${kind} photo`} @click=${() => this.turn(kind, 1)}>${icon('right', 20)}</button>
+      </div>` : nothing}
+    </div>`
+  }
+
+  private count(kind: MushroomKind) {
+    if (kind === 'Mixed grove' || !morePhotos[kind]) return nothing
+    const set = photosFor(kind), index = set.indexOf(this.covers[kind] ?? fieldPhotos[kind])
+    return html`<small role="status">${index + 1}/${set.length}</small>`
   }
 
   private caption(kind: MushroomKind) {
     if (this.view !== 'photo') return this.view === 'dark' ? 'Under black light' : 'Live model'
     if (kind === 'Mixed grove') return specimensFor(kind).join(' · ')
-    const extra = morePhotos[kind]
-    return html`${kind === 'Prism' ? 'Inspired by ' : nothing}<i>${fieldPhotos[kind].species}</i>${extra ? html` · ${extra.length + 1} photos` : nothing}`
+    return html`${kind === 'Prism' ? 'Inspired by ' : nothing}<i>${fieldPhotos[kind].species}</i>`
   }
 
   private views() {
@@ -130,7 +149,7 @@ export class ShroomzStudio extends InstrumentPanel {
         </header>
         <div class="legend">
           <div class="caption">
-            <strong>${s.mushroom} ${photo ? icon('expand', 16) : nothing}</strong>
+            <strong>${s.mushroom} ${photo ? html`${icon('expand', 16)}${this.count(s.mushroom)}` : nothing}</strong>
             <span>${this.caption(s.mushroom)}</span>
           </div>
           ${shroomsPlanted(s) ? nothing : html`<button type="button" class="plant" aria-label="Plant mushrooms" @click=${this.plant}>Plant<span> mushrooms</span></button>`}
@@ -141,7 +160,7 @@ export class ShroomzStudio extends InstrumentPanel {
 
   protected override render() {
     if (this.album) return html`<article class="album" aria-label="SHROOMZ photos">
-      <shroom-album .kind=${this.album} @leave-album=${this.leaveAlbum}></shroom-album>
+      <shroom-album .kind=${this.album} .selected=${this.covers[this.album]} @leave-album=${this.leaveAlbum}></shroom-album>
     </article>`
     return html`<article aria-label="SHROOMZ">
       ${this.preview()}

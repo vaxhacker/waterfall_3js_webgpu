@@ -74,11 +74,12 @@ test('each species has a local print, thumbnail and matching photo credit', asyn
   const grove = specimensFor('Mixed grove')
   assert.equal(new Set(grove).size, 3)
   assert.ok(grove.every(kind => specimens.includes(kind)))
+  const counts = { Cubensis: 6, 'Liberty cap': 6, Morel: 3 }
   const pictures = new Set(), originals = new Set()
   for (const kind of specimens) {
     const extras = morePhotos[kind] ?? []
     assert.deepEqual(specimensFor(kind), [kind])
-    assert.equal(extras.length, kind === 'Cubensis' || kind === 'Liberty cap' ? 6 : 0)
+    assert.equal(extras.length, counts[kind] ?? 0)
     for (const photo of [fieldPhotos[kind], ...extras]) {
       const { full, small, alt, by, file, license, size } = photo
       assert.ok(alt.trim(), kind)
@@ -89,14 +90,14 @@ test('each species has a local print, thumbnail and matching photo credit', asyn
       assert.equal(originalPhoto(photo), `https://upload.wikimedia.org/wikipedia/commons/${prefix[0]}/${prefix}/${file}`)
       assert.match(size, /^\d{1,2},\d{3} × \d{1,2},\d{3}$/)
       originals.add(file)
-      for (const name of full ? [full, small] : [small]) {
+      for (const name of [full, small]) {
         assert.ok(outputFiles.some(asset => asset.path.endsWith(name.slice(1)) && asset.path.endsWith('.webp')), name)
         pictures.add(name)
       }
     }
   }
-  assert.equal(originals.size, specimens.length + 12)
-  assert.equal(pictures.size, specimens.length * 2 + 12)
+  assert.equal(originals.size, 23)
+  assert.equal(pictures.size, originals.size * 2)
 })
 
 test('the example changes the numbers of the shader that it means to', async () => {
