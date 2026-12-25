@@ -60,6 +60,7 @@ import { SpatialDisplay } from './gpu/reconstruction'
 import { Renderer } from './gpu/renderer'
 import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
+import { ProgramFade } from './sim/program-fade'
 import { TourScrub } from './gpu/tour-scrub'
 import type { TourPosition } from './sim/tour-scrub'
 import { SceneStills, warmSkipPreview } from './gpu/scene-stills'
@@ -100,6 +101,7 @@ export class Lab {
   readonly stats = new FrameLog()
   readonly budget = new DeviceBudget()
   readonly stage = new Stage(this.budget)
+  readonly programFade = new ProgramFade()
   limitsSaved = true
   reflectionsSaved = true
   liteStart = false
@@ -1582,6 +1584,12 @@ export class Lab {
       if (this.stats.enabled) this.stats.suspend()
       return
     }
+    // A live fade continues on a paused picture. It does not advance the
+    // camera, the transport or sound, and it never belongs to a saved scene.
+    if (this.programFade.advance(now)) {
+      this.stage.liveBlackout = this.programFade.opacity
+      this.invalidate()
+    }
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
     const waiting = !!this.waitingForScene?.()
@@ -1627,7 +1635,7 @@ export class Lab {
           const output = context.getCurrentTexture()
           this.spatial ??= new SpatialDisplay(device)
           const display = this.spatial.prepare(output, this.budget.limits, this.compact ? 640 : 896)
-          const frame = this.scrub.draw(renderer, output, device, display)
+          const frame = this.scrub.draw(renderer, output, device, display, this.stage.liveBlackout)
           present(canvas, frame)
           if (this.scrub.screen) present(this.scrub.screen, frame)
           this.submitted(device, now)

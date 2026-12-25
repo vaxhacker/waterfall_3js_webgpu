@@ -85,7 +85,7 @@ export class SceneCrossfader extends MixPart {
     }
   }
   protected reads(mix: Crossfader) {
-    return [mix.coverage, mix.coverage && mix.active.settings]
+    return [mix.coverage, mix.coverage && mix.active.settings, mix.switcher, mix.side, mix.slot(mix.side)]
   }
   private choosing() {
     this.expanded = false
@@ -112,9 +112,9 @@ export class SceneCrossfader extends MixPart {
         : html`<button
         class="apply"
         @click=${() => emit(this, 'finish-mix', 'apply')}
-        title="Use the blended settings on the nearer landscape and close the crossfader."
+        title=${mix.switcher ? 'End the mix and keep this scene alone.' : 'Use the blended settings on the nearer landscape and close the crossfader.'}
       >
-        Apply as one scene
+        ${mix.switcher ? `End on ${mix.side} · ${this.name(mix.side)}` : 'Apply as one scene'}
       </button>`}
     </aside>`
   }
@@ -140,12 +140,12 @@ export class SceneCrossfader extends MixPart {
           @click=${() => emit(this, 'finish-mix', 'cancel')}
           title="Return to the scene you started with (Esc)."
         >
-          Cancel
+          ${mix.switcher ? 'Restore start' : 'Cancel'}
         </button>
         <button
           class="keep"
           @click=${() => emit(this, 'finish-mix', 'keep')}
-          title="Keep both scenes live and bring back the tools. Reopen with A/B."
+          title="Stop the fader, keep both scenes and bring back the tools. Reopen with A/B."
         >
           Keep mix
         </button>

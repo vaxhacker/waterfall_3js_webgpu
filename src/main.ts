@@ -16,6 +16,7 @@ import { positionShot } from './sim/tour-scrub'
 import { Crossfader, opposite, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import { refreshMix } from './ui/mix-part'
+import type { Switch } from './sim/switcher'
 import './ui/studio-glass'
 import type { VoiceId } from './sim/voice'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
@@ -872,6 +873,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false
   private readonly shotPath = new ShotPath()
+  private readonly liveSwitch = () => this.lab.crossfader?.switcher
   private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined
   private presenting = false
   private cueTour = (e: CustomEvent<Tour>) => {
@@ -890,7 +892,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private startFromLibrary = (e: CustomEvent<Tour>) => {
     const player = this.tour
-    if (!player || !sameTour(player.tour, e.detail)) return this.playTour(e.detail)
+    if (!player || player.ended || !sameTour(player.tour, e.detail)) return this.playTour(e.detail)
     // The first stop is already on screen. Resume it without reconstructing
     // the simulation, restarting held notes or losing an orbit adjustment.
     if (player.held) player.toggleHold()
@@ -940,7 +942,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab, tour: player } = this
     if (!player) return
     this.limitVolume()
-    if (!restored && (!lab.ready || lab.sim.paused)) this.jumpToCue(0)
+    if (!restored && (!lab.ready || lab.sim.paused || (player.tour.fadeIn && !player.cued))) this.jumpToCue(0)
     else {
       player.enter(joinTours(lab.settings, this.planned(player.current), this.calm.matches))
       // After an update, the scene on screen is still to be built. It goes first.
@@ -1138,6 +1140,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.waitingForMorph = this.waitFor(this.planned(player.next!), player.exit)
   }
   private holdTour = () => {
+    if (this.tour?.ended) return this.playTour(this.tour.tour)
     this.tour?.toggleHold()
     this.requestUpdate()
   }
@@ -1185,13 +1188,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** The A/B mix shows something of both its scenes. */
   private get blended() {
     const mix = this.lab.crossfader
-    return !!mix && (!!mix.coverage || (mix.position > 0 && mix.position < 1))
+    return !!mix && (mix.layered || (mix.position > 0 && mix.position < 1))
   }
   private get loadedScene() {
     // A morph moves every setting by itself. Compare again once it arrives.
     return this.track.active ? this.editable : this.loadedScenes.of(this.sceneOwner, this.editable)
   }
-  private openMix(target?: number) {
+  private openMix(target?: number, name?: Switch) {
     const { lab } = this
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
@@ -1204,12 +1207,27 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
     this.dismissHint(keptMixHint)
-    this.mixCollapsed = false
+    this.mixCollapsed = !!name
+    if (name) lab.crossfader!.switchTo({ name })
     this.stopLoupe()
     lab.keys.clear()
     this.menu(null)
     this.syncMix()
+    if (name) return this.requestUpdate()
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
+  }
+  /** The TOASTER opens a mix without the A/B strip, since its window has a fader. */
+  private startSwitcher = ({ detail: name }: CustomEvent<Switch>) => {
+    if (!this.tour) this.openMix(undefined, name)
+  }
+  private readonly fadeProgram = () => {
+    this.lab.programFade.toggle(performance.now())
+    this.lab.invalidate()
+    this.requestUpdate()
+  }
+  private readBeat = () => {
+    const { audio, sim, live } = this.lab
+    return { tick: audio.readTick() ?? (sim.signalTime * live.audioTempo) / 15, tempo: live.audioTempo }
   }
   private finishMix(action: MixAction) {
     const { lab, originalScene, originalGiven } = this
@@ -1272,7 +1290,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** The mix ends and its blend goes on as a scene of its own. Not for a morph
    * or a tour: those start from the picture that is on screen. */
   private keepMix() {
-    const { blended, lab } = this, covered = !!lab.crossfader?.coverage
+    const { blended, lab } = this, covered = !!lab.crossfader?.layered || !!lab.crossfader?.switcher
     this.resetTrack()
     if (blended && !covered) lab.settle()
   }
@@ -1335,6 +1353,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab } = this
     const mix = lab.crossfader
     if (!mix) return
+    mix.readBeat = this.readBeat
     lab.holdVolume()
     let frame = mix.frame()
     if (lab.ready && lab.switching && !lab.stage.scrubbing) {
@@ -1442,7 +1461,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
-    const { lab: { crossfader: mix }, blended } = this
+    if (this.lab.stage.blackout) {
+      this.lab.stage.blackout = 0
+      this.lab.invalidate()
+    }
+    const { lab: { crossfader: mix } } = this
+    // The TOASTER shows two whole scenes, and the one in front goes on as it was.
+    const blended = this.blended && !mix?.switcher
     // Stopping between two scenes keeps the blend, with what is shared in it.
     const shared = (mix ? blended : this.track.active) && this.fromOthers
     if (mix) {
@@ -1452,6 +1477,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (blended) scene.edited = true
       this.inputScene = scene
       this.lab.stage.cancel()
+      mix.stop()
       this.lab.crossfader = undefined
       this.originalScene = undefined
       this.mixPicker = this.mixSide = undefined
@@ -1591,6 +1617,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private stopTour = () => {
+    // The decks are still independent during a video transition. Stop on the
+    // dominant deck, like the audio mixer, keeping B's running camera and water.
+    const next = this.tour?.next
+    if (next && this.tour?.exit.mode === 'Video transition' && (this.lab.stage.progress ?? 0) > .5) {
+      const foreground = this.lab.stage.keepForeground()
+      if (foreground) {
+        this.lab.settings = foreground
+        this.lab.index = sceneIndex(next.scene)
+        this.newScene()
+      }
+    }
     this.resetTrack()
     this.menu(null)
     this.updateLayout()
@@ -1603,6 +1640,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** A sweep that an agent asked for, from a place the mix has yet to reach. */
   private lateSweep: { mix: Crossfader; position: number; seconds: number } | undefined
   private advanceTour = (dt: number, seeking = false) => {
+    const frame = this.stepTour(dt, seeking)
+    // Also sample after a paused seek. Output, recording and Program share this pass.
+    this.lab.stage.blackout = this.tour?.blackout ?? 0
+    return frame
+  }
+  private stepTour = (dt: number, seeking = false) => {
     const mix = this.lab.crossfader
     const late = this.lateSweep
     if (late && !this.lab.stage.waitingForPartner) {
@@ -1672,14 +1715,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
           isBlend(this.tour.exit.mode),
           this.tour.holdRemaining,
           elapsed,
-          this.lab.settings,
+          this.tour.exit.mode === 'Video transition' ? undefined : this.lab.settings,
           this.tour.exit.waterReveal,
         )
       return
     }
     if (this.tour && !next) {
       this.achievements.did('tour-end')
-      this.resetTrack()
+      if (!this.tour.ended) this.resetTrack()
       this.requestUpdate()
       return
     }
@@ -1896,6 +1939,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       elapsed: arrived ? 0 : this.shown?.elapsed ?? tour?.elapsedHold,
       manual: tour?.manual,
       held: arrived ? undefined : tour?.held,
+      fadeState: arrived && tour.wrapping ? 'opened' : tour?.fadeState,
       cued: tour?.cued,
       randomTours: this.randomTours,
       atRandom: tour?.atRandom,
@@ -1955,6 +1999,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         const player = new TourPlayer(tour, !!state.manual)
         if (!state.entering && (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index))
           throw Error('Unavailable cue')
+        player.restoreFadeState(state.fadeState)
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         player.cued = !!state.cued
         // It goes on where it was. One that still waits to start has its title.
@@ -2000,6 +2045,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A route editor in any window should name the connected input's lanes.
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
+    this.addEventListener('open-toaster', () => void this.openInstrument('toaster'))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
     this.addEventListener('pointerdown', (e) => {
@@ -2024,7 +2070,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
     const resumed = this.resumeScene()
-    this.lab.onDrawn = this.broadcast.drawScene
+    let lastFade = 0
+    this.lab.onDrawn = canvas => {
+      const fade = Math.max(this.lab.stage.blackout, this.lab.stage.liveBlackout)
+      if (fade !== lastFade) {
+        const titles = this.renderRoot.querySelector<HTMLElement>('title-overlay')
+        if (titles) titles.style.opacity = String(1 - fade)
+        lastFade = fade
+      }
+      if (this.broadcast.active || this.broadcast.previewing) this.broadcast.picture.blackout = fade
+      this.broadcast.drawScene(canvas)
+    }
     this.broadcast.refresh = () => this.lab.invalidate()
     streamTitles(this.titles, this.broadcast)
     this.broadcast.drawHidden = this.lab.drawHidden
@@ -3357,6 +3413,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         </div>
       </div>
       ${tour && this.presenting ? html`<div class="next-tour"><span role="status">${this.message}</span></div>` : nothing}
+      ${this.lab.programFade.black && !this.apps.has('toaster') ?
+        html`<button class="bring-back" @click=${this.fadeProgram}>Fade back up</button>` : nothing}
       <div class="glass utilities">
         <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
@@ -3719,7 +3777,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${cover}
           @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
-          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
+          <tour-editor .liveSwitch=${lab.crossfader ? this.liveSwitch : undefined} .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
             @show-intro=${this.showIntro}
@@ -3874,6 +3932,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
+                      .mix=${id === 'toaster' ? lab.crossfader : undefined}
+                      .black=${id === 'toaster' && lab.programFade.black} .touring=${id === 'toaster' && !!this.tour}
+                      @program-fade=${this.fadeProgram} @take-over-tour=${() => this.openMix(undefined, 'Across')}
+                      @start-switcher=${this.startSwitcher} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
+                      @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .sessions=${id === 'history' ? this.edits.sessions : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}

@@ -80,3 +80,4 @@ aside.glass {
     z-index: 3;
   }
 }
+aside .apply { white-space: normal; overflow-wrap: anywhere; }

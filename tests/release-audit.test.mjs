@@ -703,6 +703,41 @@ test('an interrupted stream restores its last working scene once, never the broa
   assert.equal(kept.size, 0)
 })
 
+test('a stream checkpoint restores both decks and the video look without going live or holding black', t => {
+  const kept = keepSession(t)
+  for (const name of ['Zigzag', 'Page peel', 'Chroma key', 'Inset']) {
+    for (const position of [0.18, 0.81]) {
+      const { shell, lab } = controller()
+      lab.settings = { ...m.preset(0), flow: 6.789 }
+      lab.sim.paused = true
+      shell.originalScene = lab.json()
+      const mix = new m.Crossfader({ index: 0, settings: lab.settings }, 4)
+      lab.crossfader = mix
+      mix.switchTo({ name, border: 22, keyHue: 103 })
+      mix.seek(position)
+      const frame = mix.frame()
+      lab.settings = frame.settings
+      lab.index = frame.index
+      lab.stage.liveBlackout = 1
+      shell.broadcast.state = 'live'
+      shell.broadcast.health.flowing = true
+      shell.keepScene()
+      assert.equal(kept.size, 1)
+      const again = controller()
+      again.lab.ready = false
+      assert.ok(again.shell.resumeScene())
+      assert.equal(again.lab.stage.liveBlackout, 0)
+      assert.deepEqual([again.shell.broadcast.active, again.shell.broadcast.failed], [false, true])
+      const restored = again.lab.crossfader
+      assert.equal(restored.position, position)
+      assert.deepEqual(restored.switcher, mix.switcher)
+      for (const side of ['A', 'B']) assert.equal(restored.slot(side).index, mix.slot(side).index)
+      assert.equal(restored.slot('A').settings.flow, 6.789)
+      assert.equal(kept.size, 0)
+    }
+  }
+})
+
 test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
   keepSession(t)
   const open = (preview = false) => {
@@ -2627,6 +2662,35 @@ test('a tour returns at its saved cue and hold time after a crash, on or off the
   }
 })
 
+test('restoring a video tour respects its fades, second lap and final black frame', t => {
+  const kept = keepSession(t)
+  // A one-second hold on each scene and a one-second exit between scenes.
+  for (const [loop, seconds, expected, ended] of [
+    [true, 0.25, 0.5, false],
+    [true, 4.25, 0, false],
+    [false, 2.75, 0.5, false],
+    [false, 3.25, 1, true],
+  ]) {
+    const tour = { ...briefly('Two scenes', 0, 2, loop), fadeIn: 0.5, fadeOut: 0.5 }
+    tour.cues[0].mode = 'Video transition'
+    tour.cues[0].video = { name: 'Page peel' }
+    const made = watching(tour)
+    made.run(seconds)
+    assert.ok(Math.abs(made.lab.stage.blackout - expected) < 1e-6, 'before reload at ' + seconds)
+    made.shell.keepScene()
+    assert.equal(kept.size, 1)
+    const again = watching()
+    again.lab.ready = false
+    assert.ok(again.shell.resumeScene())
+    again.lab.ready = true
+    assert.equal(again.shell.tour.ended, ended)
+    assert.equal(again.shell.tour.tour.cues[0].video.name, 'Page peel')
+    again.shell.advanceTour(0)
+    assert.ok(Math.abs(again.lab.stage.blackout - expected) < 1e-6, 'after reload at ' + seconds)
+    assert.equal(kept.size, 0)
+  }
+})
+
 test('a held tour stays held after a crash, and leaving a tour clears the checkpoint', t => {
   keepSession(t)
   const made = watching(short)
@@ -3843,7 +3907,11 @@ test('a scene from a file waits like a pick', async () => {
 test('the puddle of RiPPLEZ reads the water on screen after a blend and across an A/B mix', () => {
   const { lab } = controller()
   const { stage } = lab, screen = {}
-  const world = (depth) => ({ terrain: { at: () => depth }, takeTargets() {}, destroy() {}, matches: () => true, partner: () => world(-depth) })
+  const world = (depth) => ({
+    terrain: { at: () => depth }, matches: () => true, partner: () => world(-depth),
+    takeTargets() {}, destroy() {},
+    takeVideoEffects(previous) { this.videoFrom = previous },
+  })
   Object.assign(stage.renderer, { paintPool() {}, takeTargets() {}, destroy() {} })
   lab.watchPool(screen)
   const reads = (sim) => {
@@ -3856,9 +3924,11 @@ test('the puddle of RiPPLEZ reads the water on screen after a blend and across a
   const frame = { settings: m.preset(12), target: m.preset(12), index: 12, visibility: 1, mode: 'Soft morph' }
   for (const depth of [-1, 1]) {
     const next = new stage.constructor(lab.budget)
+    const previous = stage.renderer
     next.attach(world(depth))
     stage.incoming = next
     stage.transition({ ...frame, progress: 1, complete: true, swap: true, incoming: true })
+    assert.equal(stage.renderer.videoFrom, previous, 'the blend hands off its video history')
     reads(next.sim)
   }
   const cross = (incoming) => stage.scrub({ ...frame, progress: 0.5, complete: false, swap: false, incoming })
