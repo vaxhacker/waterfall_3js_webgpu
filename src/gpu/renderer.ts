@@ -1647,7 +1647,8 @@ export class Renderer {
     }, sim.transit.coilLead(s))
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
-    if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
+    // A small picture is not worth the shaders of struck rock.
+    if (!this.rockSpray && canStrikeRock(s) && (this.miniature ? this.terrain.rocks : this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }

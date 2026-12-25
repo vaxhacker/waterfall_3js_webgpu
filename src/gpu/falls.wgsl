@@ -117,8 +117,11 @@ fn sculptFall(p:vec3f,s:vec4f,x:f32,flight:f32,span:f32)->vec3f{
   // main sheet would bend it in mid-air. One that has gathered spreads with it.
   let away=select(s.x-BRINK.x,0.,g.channel.x>0.||g.style.w==12.);
   let displacement=(p.x-center-away+span*fold)*min(2.5,scale)+
-    away*mix(1.,min(2.5,scale),smoothstep(0.,.4,g.fallPath.w));
-  let side=g.fallPath.x*envelope+g.fallPath.z*sin(2.*PI*h);
+    away*besideScale(min(2.5,scale),g.fallPath.w,g.fallShape.x);
+  // The low spring has less than half the height of the sheet. With the whole
+  // swing in it, that stream would snake across its neighbours.
+  let height=select(1.,s.z/BRINK.y,s.z<.5*BRINK.y);
+  let side=height*height*(g.fallPath.x*envelope+g.fallPath.z*sin(2.*PI*h));
   // Keep the slope of a pleat comparable across all outlets. Projecting
   // the full depth of the main folds on each narrow side stream turns
   // them edge-on, exposing a stack of overlapping strips.
@@ -858,7 +861,13 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     strands=marks.x; fine=marks.y; clump=marks.z;
   }
   let foam=sat((swirl*0.22+strands*0.52+fine*0.26-0.335)*2.8+t*0.22);
-  let edge=(1.-smoothstep(0.39,0.5,abs(r.coords.x)));
+  // A side stream leaves through a notch in the rim and fills out below it.
+  // At its full width the rock would cut it off along a straight line.
+  var brim=abs(r.coords.x);
+  if(r.source.x>.5 && t<.46 && g.channel.x<=0. && g.style.w!=12.){
+    brim/=mix(.5,1.,smoothstep(-.06,.4,t+.2*(front-.5)+.12*(strands-.5)));
+  }
+  let edge=(1.-smoothstep(0.39,0.5,brim));
   let streak=smoothstep(0.25,0.61,flowNoise(vec2f(track*3.1+t*0.23+.46*front,8.5)));
   let liquidAlpha=sat((clump*0.48+strands*0.52-0.29-r.layer*0.097)*4.9)*edge*(0.33+streak*0.67);
   let ice=g.ice.x;
@@ -936,7 +945,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
         // The solid core still transmits the scenery through refraction.
         // Alpha represents its projected coverage, so a dark trough is
         // not a hole in the water. Break the aerated skin at the margins.
-        let seam=1.-smoothstep(.44,.5,abs(r.coords.x)+
+        let seam=1.-smoothstep(.44,.5,brim+
           (.019*(swirl-.5)+.042*(strands-.5))*t*g.jetEdge.z);
         let core=sat(.85+.39*mass-.17*entrained+.145*g.scatterBody.x*volume);
         let continuous=volume*core*seam*(1.-bank*entrained*.49);
