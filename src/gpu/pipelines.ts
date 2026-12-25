@@ -754,6 +754,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lavaStrands: () => descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', transparent: true }),
     plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
+    rainContacts: () => descriptor(drops, 'rainContactVS', 'rainContactFS', { rows: 1, depth: 'read', transparent: true }),
     floor: () => descriptor(env, 'floorVS', 'rockFS', { without: everyPart, depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     floodRocks: () =>
@@ -1206,6 +1207,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get weather() {
       return effect('weather')
+    },
+    get rainContacts() {
+      return effect('rainContacts')
     },
     get built() {
       return effect('built')

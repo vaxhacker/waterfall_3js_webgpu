@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { stormCover } from '../sim/weather-input'
 
 // Only camera-independent panoramas in scene.wgsl:skyRadiance. Treat
 // new backdrops as animated until their shader inputs have been checked.
@@ -22,6 +23,7 @@ const panoramas = new Set<Settings['backdrop']>([
 export function staticSkyKey(s: Settings, height: number, mask: number, flash: number) {
   if (
     !panoramas.has(s.backdrop) ||
+    stormCover(s) ||
     s.orreryEnabled ||
     s.skyDrift ||
     s.neonRidge ||
