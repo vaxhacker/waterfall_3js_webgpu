@@ -207,18 +207,16 @@ test('the volume, the quality and the size that someone sets during a wait last 
   }
 })
 
-test('a blend waits for what it draws halfway, and for land that neither end has', () => {
-  // Vines grow in a blend from a scene without any, so the rock is cut for them on the way.
-  const bare = m.presets.findIndex((_, i) => i && m.preset(i).foliage === false), app = launch(m, { slow: 0.5 })
+test('a blend asks for what it draws on the way, and a cut or a fade does not', () => {
+  const app = launch(m, { effects: () => 0 }), { flow } = app.base, to = m.preset(5).flow
   app.shell.morphTo(5, soft)
-  while (!app.track.active) app.frame(step)
-  assert.ok(app.compiled.length === 0)
-  const { landscapes } = m, asked = []
-  const other = launch(m, { effects: (s) => { asked.push(s); return 0 } })
-  const { effects } = landscapes
-  let blends
-  landscapes.effects = (s, on) => { blends = on; return effects(s, on) }
-  other.shell.morphTo(5, soft)
-  assert.equal(blends.length, 4, 'the scene itself and three places on the way')
-  assert.ok(bare > 0)
+  const [end, ...way] = app.blends[0].map((s) => (s.flow - flow) / (to - flow))
+  assert.equal(end, 1, 'the scene itself')
+  assert.ok(way.length === 3 && way.every((x, i) => x > (way[i - 1] ?? 0) && x < 1), `three places on the way: ${way}`)
+  for (const mode of ['Fade', 'Cut']) {
+    const other = launch(m, { tour: trial(m, { ...stops, mode }) })
+    other.shell.stepCue(1)
+    other.run(4, step)
+    assert.deepEqual([other.lab.index, other.blends.length], [5, 0], mode)
+  }
 })

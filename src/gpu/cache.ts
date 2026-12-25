@@ -25,10 +25,6 @@ export class LandscapeCache {
   /** Compiles what only this land is drawn with, and gives nothing once it is
    * there. Whoever waits for a land waits for that too. Set with the device. */
   shaders: (s: Settings) => Promise<unknown> | undefined = () => undefined
-  /** Compiles what a scene draws, and what a blend draws on the way to it. Gives
-   * nothing once all is there, and `true` in the end if some of it failed. Set
-   * with the device. */
-  effects: (s: Settings, blends: readonly Settings[]) => Promise<unknown> | undefined = () => undefined
   constructor(private readonly limit = 160 * 1024 * 1024, readonly compact = false) {}
   /** The land can be shown. */
   has(s: Settings) {
@@ -76,29 +72,38 @@ export class LandscapeCache {
     if (!compiling && (!this.current || this.cache.has(key))) return
     return () => this.current?.key === key || this.next?.key === key || !!this.shaders(settings)
   }
-  /** The same for a scene that comes beside another in a mix, with its effects.
-   * Between the two, each land also takes the flood, the stain and the zones of
-   * the other. */
+  /** The same for a scene that comes beside another in a mix. Between the two,
+   * each land also takes the flood, the stain and the zones of the other. */
   requestBeside(settings: Settings, other: Settings) {
-    const pair = pairedMorph(other, settings), own = [fieldKey(settings), fieldKey(other)]
-    const between = (this.compact ? [0.5] : halfway).flatMap((at) => pair.at(at, false, 0))
-    return this.requestScene(settings, { blends: [settings, ...between], lands: between.filter((s) => !own.includes(fieldKey(s))) })
+    const between = pairedMorph(other, settings).at(0.5, false, 0)
+    let land = this.request(settings), again = true
+    const waiting = () => {
+      // The land of the other deck took its place in the line. Ask once more.
+      if (land && !land() && !this.cache.has(fieldKey(settings))) {
+        if (this.current) return true
+        if (again) land = this.request(settings)
+        again = false
+      }
+      return between.map((s) => !!this.shaders(s)).includes(true) || !!land?.()
+    }
+    return waiting() ? waiting : undefined
   }
   /** Ask for all that a scene is drawn with, while another one plays on. Gives
-   * nothing if it is there. `blends` are the pictures of a blend on the way to
-   * it, and `lands` those that need other land than either end. An effect that
-   * fails gets a second try. After that the wait is over, and `failed` hears of
-   * it. A phone compiles one effect after another and would first finish those
-   * of every scene passed by, so there only the land counts. */
-  requestScene(settings: Settings, { blends = [], lands = [], failed }: {
+   * nothing if it is there. `lands` are those that a blend stands on between the
+   * two, and `blends` its pictures there. `effects` compiles what is missing. It
+   * gives nothing once all is there, and `true` in the end if some of it failed.
+   * That gets a second try, and then `failed` hears of it. A phone compiles one
+   * effect after another and would first finish those of every scene passed by,
+   * so there only the land counts. */
+  requestScene(settings: Settings, { effects, failed, blends = [], lands = [] }: {
+    effects?: () => Promise<unknown> | undefined
+    failed?: () => void
     blends?: readonly Settings[]
     lands?: readonly Settings[]
-    failed?: () => void
   } = {}) {
-    const wanted = this.compact ? [settings] : [settings, ...lands]
     let compiling = false
     const compile = (tries: number) => {
-      const job = this.compact ? undefined : this.effects(settings, blends)
+      const job = this.compact ? undefined : effects?.()
       compiling = !!job
       void job?.then((broken) => {
         if (broken === true && tries > 1) return compile(tries - 1)
@@ -107,6 +112,7 @@ export class LandscapeCache {
       }, () => { compiling = false })
     }
     compile(2)
+    const wanted = this.compact ? [settings] : [settings, ...lands]
     let at = 0, again = true, land = this.request(settings)
     /** The worker builds one land at a time, so each is asked for once the one before is there. */
     const building = () => {
@@ -164,7 +170,7 @@ export class LandscapeCache {
     })
   }
   dispose() {
-    this.shaders = this.effects = () => undefined
+    this.shaders = () => undefined
     this.worker.release()
     this.current = undefined
     this.next = undefined

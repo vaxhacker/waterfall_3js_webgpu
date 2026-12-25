@@ -160,6 +160,7 @@ export class Stage {
     const asked: NonNullable<typeof this.asked> = { target, missing: undefined, steps: 9, failed: false }
     asked.missing = landscapes.requestScene(target, {
       blends,
+      effects: () => renderer.prefetch(this.budget.render(target), true, blends.map((s) => this.budget.render(s))),
       lands: blends.filter((s) => !renderer.matches(s) && fieldKey(s) !== fieldKey(target)),
       failed: () => { asked.failed = true },
     })
@@ -261,9 +262,8 @@ export class Stage {
     }
     if (!this.incoming && endpoint) {
       // Opening the strip never blocks on building a hidden landscape.
-      const same = this.blend?.target === frame.target && this.blend.settings === frame.settings
       this.blend = frame
-      if (!same || !this.pendingPartner?.()) this.pendingPartner = landscapes.requestBeside(frame.target, frame.settings)
+      this.pendingPartner = landscapes.requestBeside(frame.target, frame.settings)
       this.renderer.prefetch(this.budget.render(frame.target))
     } else this.transition(frame)
   }

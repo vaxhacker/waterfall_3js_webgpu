@@ -125,10 +125,10 @@ function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 
 /** The effects of scenes, compiled in the time that `seconds` gives for each, or in none if it gives nothing.
  * One that is `broken` ends without a result. Each scene is compiled only once. */
 function compiler(seconds, broken = () => false) {
-  const known = new Map(), asked = []
+  const known = new Map(), asked = [], pictures = []
   let time = 0
   return {
-    asked,
+    asked, pictures,
     tick(dt) {
       time += dt
       for (const job of known.values()) if (!job.over && time >= job.at - 1e-9) {
@@ -136,7 +136,8 @@ function compiler(seconds, broken = () => false) {
         for (const f of job.told.splice(0)) f(job.fails)
       }
     },
-    effects(settings) {
+    effects(settings, blends) {
+      if (blends.length) pictures.push(blends)
       const key = JSON.stringify(settings), old = known.get(key)
       let job = old
       if (!job || (job.over && job.fails)) {
@@ -165,8 +166,6 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
     request(s) { prefetch(s); return has(s) ? undefined : () => !has(s) },
   })
   const shaders = compiler(effects ?? (() => 0), broken)
-  // Older versions do not ask for them.
-  if ('effects' in landscapes) landscapes.effects = shaders.effects
   /** Landscapes that nobody had built when they were drawn. The page stands still for each. */
   const page = [], real = worker && queue(m, page, worker)
   if (!worker) delete landscapes.worker.build
@@ -182,7 +181,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
       sync(s) { if (has(s) || landscapes.has(s)) stand(s) },
       show: stand,
       partner(s) { real?.read(s); return card(s, terrain) },
-      clear() {}, prefetch() {}, compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
+      clear() {}, prefetch: (s, _compile, blends) => blends && shaders.effects(s, blends), compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
     }
   }
   const shell = new m.CascadeLab()
@@ -203,6 +202,8 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
     m, shell, lab, sliders, page,
     /** The scenes whose effects were asked for. */
     compiled: shaders.asked,
+    /** What the blends on the way to a scene draw. */
+    blends: shaders.pictures,
     get history() { return shell.edits.history },
     get base() { return shell.editable },
     get live() { return lab.live },

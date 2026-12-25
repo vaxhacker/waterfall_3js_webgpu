@@ -620,10 +620,14 @@ export class Renderer {
       this.compileScene(s)
       if (!blends) return
       for (const one of blends) this.compileScene(one, true)
-      // Drops and stones come in any scene, and no setting names them.
-      const [zones, masked] = coverageUniforms(s)
-      for (const key of ['bodies', 'crown', 'glass'] as const) this.p.warm(key, zones ? !!masked : undefined)
+      // These scenes throw stones or drops by themselves, soon after they come.
+      if (s.autoSkip || s.checkerBall || s.fire || s.orbCount >= 0.5 || boiling(s).heat) this.warmSplash(s)
     }, !!blends)
+  }
+  /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
+  private warmSplash(s: Settings) {
+    const [zones, masked] = coverageUniforms(s)
+    for (const key of ['bodies', 'crown', 'glass'] as const) this.p.warm(key, zones ? !!masked : undefined)
   }
   /** Effects compile beside the pictures. */
   get compiling() {
@@ -637,7 +641,10 @@ export class Renderer {
   /** Compile one effect that a scene lacks, while another plays. Gives nothing
    * once the scene has them all. */
   compileAhead(s: Settings) {
-    return this.p.lookAhead(() => this.hint(s, false))
+    return this.p.lookAhead(() => {
+      this.hint(s, false)
+      this.warmSplash(s)
+    })
   }
   // Compile the active geometry's optional attachments without requesting
   // assets, allocating maps, changing settings or waiting for the GPU.

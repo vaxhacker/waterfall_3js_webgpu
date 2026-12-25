@@ -94,7 +94,7 @@ async function started(from = plain) {
   void lab.start(shell.canvas)
   while (!lab.renderer) { for (const job of jobs.splice(0)) job(); await beat() }
   const app = {
-    shell, lab, late, ahead, jobs, broken, said,
+    shell, lab, device, late, ahead, jobs, broken, said,
     /** One picture, and some of the effects that wait. */
     async frame(done = Infinity) {
       now += 17
@@ -107,7 +107,7 @@ async function started(from = plain) {
       for (let i = 0; i < frames; i++) { if (done()) return i; await app.frame() }
       assert.fail(`${about} never came`)
     },
-    end() { lab.stage.destroy(); landscapes.effects = landscapes.shaders = () => undefined; delete globalThis.effects },
+    end() { lab.stage.destroy(); landscapes.shaders = () => undefined; delete globalThis.effects },
   }
   for (let i = 0; i < 6; i++) await app.frame()
   assert.ok(lab.ready)
@@ -147,9 +147,9 @@ for (const [name, go] of Object.entries(ways)) test(`${name} compiles nothing in
   }
 })
 
-test('the patterns that water leaves on stone and the drops on the lens are compiled beside the pictures too', async () => {
+test('the patterns that water leaves on stone, and stones that skip by themselves, are compiled beside the pictures too', async () => {
   const app = await started(), { shell, lab } = app
-  const settings = { ...preset(plain), patternMix: 80, wetness: 1, patternStone: 100, dyeEnabled: true, riverEnabled: true, dyeOpacity: 1, dyeMask: true }
+  const settings = { ...preset(plain), patternMix: 80, wetness: 1, patternStone: 100, dyeEnabled: true, riverEnabled: true, dyeOpacity: 1, dyeMask: true, autoSkip: true }
   shell.morphInto({ index: 5, settings, loaded: settings, shared: false, edited: false, given: undefined }, soft)
   await app.until(() => lab.index === 5 && !shell.track.active, 'the scene')
   for (let i = 0; i < 20; i++) { lab.sim.touchPool(0, 2, lab.live); await app.frame() }
@@ -159,18 +159,28 @@ test('the patterns that water leaves on stone and the drops on the lens are comp
 })
 
 test('effects for a scene beside another begin one after the other, and all at once for a pick', async () => {
-  const begun = async (go) => {
-    const app = await started(), counts = []
-    go(app)
-    for (let i = 0; i < 4; i++) { const { length } = app.ahead; await app.frame(0); counts.push(app.ahead.length - length) }
-    app.end()
-    return counts
-  }
   const to = scene('Ember Grotto')
-  const [atOnce] = await begun((app) => { app.ahead.length = 0; app.shell.load(to) })
-  assert.equal(atOnce, 0, 'a pick begins them in the click')
-  const morph = await begun((app) => { app.ahead.length = 0; app.shell.morphTo(to, soft) })
-  assert.ok(morph.every((n) => n <= 3), `${morph} in a picture`)
+  const pick = await started()
+  pick.ahead.length = 0
+  pick.shell.load(to)
+  assert.ok(pick.ahead.length >= 5, 'a pick begins them in the click')
+  pick.end()
+  // Here the device has read each shader only after a picture. A picture then holds up for no more than one.
+  const app = await started()
+  const read = []
+  app.device.queue.onSubmittedWorkDone = () => new Promise((done) => read.push(done))
+  app.ahead.length = 0
+  app.shell.morphTo(to, soft)
+  const counts = []
+  for (let i = 0; i < 40 && app.lab.index !== to; i++) {
+    const { length } = app.ahead
+    await app.frame()
+    for (const done of read.splice(0)) done()
+    await beat()
+    counts.push(app.ahead.length - length)
+  }
+  assert.ok(Math.max(...counts) <= 1 && counts.filter(Boolean).length >= 5, `${counts}`)
+  app.end()
 })
 
 test('an effect that fails twice leaves the scene and the graphics alone', async () => {

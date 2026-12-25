@@ -711,7 +711,6 @@ export class Lab {
     if (this.disposed || this.failed) return renderer.destroy()
     this.stage.attach(renderer)
     landscapes.shaders = (s) => this.renderer?.prepareLand(this.budget.render(s))
-    landscapes.effects = (s, blends) => this.renderer?.prefetch(this.budget.render(s), true, blends.map((one) => this.budget.render(one)))
     // The plain passes are there. A land with its own would compile them in its first frame.
     await landscapes.shaders(this.settings)
     if (this.disposed || this.failed) return
