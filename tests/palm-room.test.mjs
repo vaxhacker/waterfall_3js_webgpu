@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { Vector3 } from 'three'
 import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
       export { palmKinds, palmPlaces } from './src/sim/palms'
-      export { findGround, growPalms } from './src/gpu/palm-sites'
+      export { findGround, growPalms, palmRoots, standPalms } from './src/gpu/palm-sites'
+      export { palmLooks } from './src/ui/frondz-settings'
       export { alongTrunk } from './src/gpu/palm-view'
       export { rootedPatches } from './src/gpu/planting'
       export { hash } from './src/gpu/tree-roots'
@@ -19,7 +21,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { palmKinds, palmPlaces, findGround, growPalms, alongTrunk, rootedPatches, hash, Terrain, builtSpace, freeOfBuildings } =
+const { palmKinds, palmPlaces, findGround, growPalms, palmRoots, standPalms, palmLooks, alongTrunk, rootedPatches, hash, Terrain, builtSpace, freeOfBuildings } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** The faces of the buildings on a land, in columns of a meter by a meter. */
@@ -91,6 +93,34 @@ test('no palm of a scene grows into a column, a step or an arch', () => {
   }
 })
 
+test('an upright picture of the ruins has a palm in it', () => {
+  for (const { name, s } of scenes.filter(({ s }) => s.region === 'Ancient ruins')) {
+    const renderer = drawn(s), rig = new m.CameraRig()
+    rig.frame(s)
+    rig.update(390 / 844, s.fov, 0, s)
+    rig.camera.updateMatrixWorld()
+    const crowns = [0, 1, 2, 3].map((i) => new Vector3(...plainPalm(s, renderer.roots.subarray(4 * i, 4 * i + 4), i)[0].at(-1)).project(rig.camera))
+    assert.ok(crowns.some(({ x, y, z }) => Math.abs(x) < .8 && Math.abs(y) < .9 && z < 1), name)
+    renderer.destroy()
+  }
+})
+
+test('whoever asks for palms in a city gets them, and fewer in its walls', () => {
+  for (const name of ['Caustic Violet', 'Last Watch']) {
+    const s = { ...m.preset(m.presets.findIndex((scene) => scene.name === name)), palms: 12 }, land = m.landscapes.read(s), faces = facesOf(land), rooted = new Float32Array(128)
+    rootedPatches(s, land.terrain, rooted)
+    const roots = palmRoots(s, land.terrain, rooted), numbers = [...Array(12).keys()].filter((i) => rooted[4 * i + 1] > -50)
+    assert.ok(numbers.every((i) => roots[4 * i + 1] > -50), name)
+    /** How many trunks go through a wall. */
+    const walled = (all) => numbers.filter((i) => plainPalm(s, all.subarray(4 * i, 4 * i + 4), i).slice(0, 4).some((line) => strikes(line, faces))).length
+    assert.ok(walled(roots) < walled(rooted), `${name}: ${walled(roots)} trunks in walls, ${walled(rooted)} before`)
+    for (const [look, patch] of Object.entries(palmLooks)) {
+      const palms = standPalms({ ...s, ...patch }, land.terrain, roots).filter(Boolean).length
+      assert.ok(palms > .6 * patch.palms, `${name} · ${look}: ${palms} of ${patch.palms} palms`)
+    }
+  }
+})
+
 test('a palm that was clear already keeps its place', () => {
   const rooted = new Float32Array(128), places = (roots, s) => [...roots.subarray(0, 4 * s.palms)]
   for (const { name, s } of scenes) if (s.region !== 'Ancient ruins' && !/Ibis|Mark|Meridian/.test(name)) {
@@ -121,4 +151,8 @@ test('space is free beside a wall, above it and under a beam', () => {
   terrain.built = builtSpace(terrain, vertices, [[0, 12]])
   assert.deepEqual([free(0, 1, 3, .5), free(0, 1, 4, 1.2), free(0, 1, 4, .7), free(0, 4.4, 3, .9), free(0, 4.4, 3, 1.8), free(3, 1, 3, .8)], [false, false, true, true, false, true])
   assert.deepEqual([free(0, 2, 6.5, 2), free(0, 4.5, 6.5, .8)], [true, false])
+  const started = performance.now(), far = quad([-9000, -50, 3], [9000, -50, 3], [9000, 900, 3], [-9000, 900, 3], 6)
+  terrain.built = builtSpace(terrain, new Float32Array(far), [[0, 6]])
+  assert.ok(performance.now() - started < 200, 'a tower costs no more than the part of it near the pool')
+  assert.deepEqual([free(9, 9, 3, .5), free(9, 9, 4, .5)], [false, true])
 })
