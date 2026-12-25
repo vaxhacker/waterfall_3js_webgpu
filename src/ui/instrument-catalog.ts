@@ -306,7 +306,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     if (gate) return gate
   }
   if (instrumentFor(key) === 'altar' && darkInscription(s, key))
-    return { focus: 'sigil', hint: 'Raise Altar glow to show the engraving and edge light.' }
+    return { focus: 'sigil', hint: 'Raise Altar glow to adjust the colour, edge light and pulse.' }
   const sky = skyboxEntry(key, s) ?? moonEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {

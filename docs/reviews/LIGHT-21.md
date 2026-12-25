@@ -27,9 +27,13 @@ In reading order the pairs are unlit and Window light, Blue hour and Night swim,
 
 ![A malachite Moon arch and gold leaf with a glowing lotus cut into the tablet](../studio/altar-21.webp)
 
-Pick the form, finish and engraving separately. Try Malachite, Lotus and full Gold leaf. **Turn preview** rotates the model in the editor. It leaves the world camera and the altar’s position alone. The switch at the top places or removes the structure. A different form changes its geometry. Color, stone, gold and illumination changes leave the mesh in place.
+Open **Design** and browse the seven examples. Pick **Sun forge** for a bronze gate with a solar wheel, or **Moonwell** for a crescent and star above a dark obsidian tablet. Choosing a design changes the stonework and lighting together in one edit. The **Stone altar** switch and modulation routes stay as you set them. Keep the switch off to work in preview, then turn it on to place the altar in the shallows.
 
-The four forms share a foundation and tablet. The seven engravings use the same strokes for the picker and the renderer. The original upright star stays available, along with Solar wheel, Three moons, Lotus, Compass rose, Mountain and Tides.
+Drag the model or use the arrow keys to see the carving from either side. Hold Shift for larger turns. **Centre** or Enter faces the altar toward you. **Inspect** brings the seal closer. Press it again to see the whole structure. These controls leave the scene camera alone.
+
+For the finish above, choose **Moon arch**, **Malachite** and **Lotus**, raise **Gold leaf** to 100% and turn **Glow hue** to 179°. The design reads **Custom** as you make your own combination. Only the form changes the mesh.
+
+Lower **Altar glow** to zero to see the grooves in the stone. You can still change the sigil, its size and its line width. **Light sigil** restores the glow to 1×. Try the six colour swatches, then fine-tune the hue, edge light and pulse. A pulse depth of zero keeps the light steady.
 
 ## SCENE.EXE
 

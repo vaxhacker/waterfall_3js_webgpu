@@ -43,7 +43,7 @@ export async function checkAltar(page) {
     requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))))
   const picture = async name => {
     await wait()
-    await shell.screenshot({path:'.cache/altar-' + name + '.png'})
+    await shell.screenshot({path:`.cache/altar-${name}.png`})
   }
   const browse = async (name,count,value) => {
     const target = selector(name)
@@ -52,7 +52,7 @@ export async function checkAltar(page) {
     assert.equal(await panel.locator('[role=option] svg').count(),count)
     const option = role('option',value)
     await option.hover()
-    if (name === 'Sigil') {
+    if (name === 'Sigil' && value === 'Lotus') {
       await wait()
       await page.screenshot({path:'.cache/altar-marks.png'})
     }
@@ -64,6 +64,8 @@ export async function checkAltar(page) {
     assert.equal(await power.getAttribute('aria-checked'),'false')
     assert.equal(await panel.locator('flow-slider').count(),7)
     const turn = slider('Turn preview')
+    const resolution = () => study.evaluate(el => el.shadowRoot.querySelector('.stone').width)
+    const full = await resolution()
     const hit = await turn.boundingBox()
     await page.mouse.move(hit.x + hit.width/2,hit.y + hit.height/2)
     await page.mouse.down()
@@ -76,10 +78,12 @@ export async function checkAltar(page) {
     await page.mouse.move(hit.x + hit.width*.79, hit.y + hit.height/2)
     await wait()
     assert.notEqual(await turn.getAttribute('aria-valuenow'),'48')
+    assert.ok((await resolution()) < full)
     await page.keyboard.press('Escape')
     await page.mouse.up()
     await wait()
     assert.equal(await turn.getAttribute('aria-valuenow'),'48')
+    assert.equal(await resolution(),full)
     await turn.press('Enter')
     await wait()
     assert.equal(await turn.getAttribute('aria-valuenow'),'0')
@@ -134,8 +138,30 @@ export async function checkAltar(page) {
     assert.deepEqual(missing,[])
     await slider('Altar glow').press('Home')
     await wait()
-    assert.equal(await panel.locator('.level[aria-disabled=true]').count(),5)
-    assert.equal(await host.evaluate(el => window.model.instrumentEntry('altarMark',el.base).focus),'sigil')
+    assert.equal(await panel.locator('.level[aria-disabled=true]').count(),3)
+    assert.equal(await host.evaluate(el => window.model.instrumentEntry('altarMark',el.base).focus),'altarMark')
+    assert.equal(await host.evaluate(el => window.model.instrumentEntry('altarHue',el.base).focus),'sigil')
+    await browse('Sigil',7,'Tides')
+    await slider('Line width').press('ArrowRight')
+    assert.deepEqual((await writes()).slice(-2),[{altarMark:'Tides'},{altarStroke:1.01}])
+    assert.equal(await host.evaluate(el => el.base.sigil),0)
+    const local = await writes()
+    const inspect = button('Inspect engraving')
+    await inspect.click()
+    await button('Centre preview').click()
+    await picture('carving')
+    assert.equal(await inspect.getAttribute('aria-pressed'),'true')
+    assert.equal(await turn.getAttribute('aria-valuenow'),'0')
+    const layers = await study.evaluate(el => ['.cut','.lamp'].map(name => {
+      const canvas = el.shadowRoot.querySelector(name)
+      return canvas.checkVisibility() && canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height)
+        .data.some((v,i) => i%4 === 3 && v > 0)
+    }))
+    assert.deepEqual(layers,[true,false])
+    await inspect.click()
+    assert.deepEqual(await writes(),local)
+    await browse('Sigil',7,'Lotus')
+    await slider('Line width').press('ArrowLeft')
     await host.evaluate(el => {el.settings=el.base={...el.base,routes:{sigil:1}}})
     await wait()
     assert.equal(await panel.locator('.level[aria-disabled=true]').count(),0)
@@ -152,15 +178,16 @@ export async function checkAltar(page) {
       await wait()
       const errors = await panel.evaluate(el => {
         const nodes = [el,...el.shadowRoot.querySelectorAll(
-          'article,header,section,.model,.desk,.level,flow-slider,face-picker,device-power',
+          'article,header,section,.design,.palette,.model,.desk,.level,flow-slider,face-picker,device-power',
         )]
         for (const node of [...nodes]) {
           const row = node.shadowRoot?.querySelector('.row,button[role=combobox],button[role=switch]')
           if (row) nodes.push(row)
         }
+        nodes.push(el.shadowRoot.querySelector('.model altar-study').shadowRoot.querySelector('.tools'))
         return nodes.filter(n => n.scrollWidth > n.clientWidth+1).map(n => n.param ?? n.localName)
       })
-      assert.deepEqual(errors,[],width + ' px')
+      assert.deepEqual(errors,[],`${width} px`)
       if (width === 698) {
         await shell.evaluate(el => window.model.updateWindowStyle(el.style,
           {...window.model.defaults,...window.model.palette('Aero glass')}))
@@ -183,7 +210,43 @@ export async function checkAltar(page) {
       el.getRootNode().querySelector('#picker').getBoundingClientRect().toJSON())
     assert.ok(popup.left >= 0 && popup.right <= 256 && popup.top >= 0 && popup.bottom <= 815)
     await selector('Sigil').press('Escape')
-    console.log('ALT4R · four forms, five finishes, seven engravings, eleven field jumps')
+    await size(1210)
+    await power.click()
+    await slider('Altar glow').press('Home')
+    await button('Light sigil').click()
+    await wait()
+    assert.deepEqual((await writes()).at(-1),{sigil:1})
+    assert.ok(await selector('Sigil').evaluate(el => el.matches(':focus')))
+
+    // Browsing is local. Applying one whole design makes a single edit
+    // and leaves the user's power switch and modulation routes alone.
+    await host.evaluate(el => { el.settings = el.base = {...el.settings,routes:{altarHue:1}} })
+    const designs = selector('Altar design')
+    const before = (await writes()).length
+    await designs.press('End')
+    await designs.press('Escape')
+    assert.equal((await writes()).length,before)
+    await browse('Altar design',7,'Sun forge')
+    await wait()
+    const edits = await writes()
+    assert.equal(edits.length,before+1)
+    const patch = edits.at(-1)
+    assert.equal(patch.altarForm,'Sun gate')
+    assert.equal(patch.altarStone,'Bronze')
+    assert.equal(patch.altarMark,'Solar wheel')
+    assert.equal(patch.altarHue,35)
+    assert.ok(!('routes' in patch || 'altar' in patch))
+    assert.equal(await host.evaluate(el => el.base.routes.altarHue),1)
+    assert.equal(await power.getAttribute('aria-checked'),'false')
+    assert.equal((await designs.textContent()).trim(),'Sun forge')
+    await picture('forge')
+    await browse('Altar design',7,'Sun forge')
+    assert.deepEqual(await writes(),edits,'choosing the same design adds no undo step')
+    await button('Sapphire glow').click()
+    assert.deepEqual((await writes()).at(-1),{altarHue:-144})
+    assert.equal(await button('Sapphire glow').getAttribute('aria-pressed'),'true')
+    assert.equal((await designs.textContent()).trim(),'Custom')
+    console.log('ALT4R · seven designs, four forms, five finishes, seven engravings, eleven field jumps')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

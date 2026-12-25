@@ -103,6 +103,35 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
   }
 })
 
+test('carved relief frames a flat, unobstructed inscription on every form', () => {
+  for (const altarForm of m.altarForms) {
+    const sides = new Set()
+    let tablet = 0, clearance = Infinity
+    m.altarMesh({...m.defaults,altarForm},(a,b,c) => {
+      const points = [a,b,c]
+      if (points.every(p => Math.abs(p[2]-3.74)<1e-6)) {
+        const area = (b[0]-a[0])*(c[1]-a[1]) - (c[0]-a[0])*(b[1]-a[1])
+        if (area>0) tablet += area/2
+      }
+      // Only consider the friezes beside the seal. The coping above it
+      // and foundation below it extend across the whole width.
+      if (points.some(p => p[1]>0.41 && p[1]<1.33) && points.some(p => p[2]>3.75)) {
+        const side = Math.sign(a[0]+0.52)
+        sides.add(side)
+        for (const [x,,z] of points) {
+          // At either limit of the turntable, project the relief back
+          // along the viewer's line of sight onto the inscription plane.
+          const reach = Math.max(0,z-3.74)*Math.tan(48*Math.PI/180)
+          clearance = Math.min(clearance,side*(x+0.52)-reach)
+        }
+      }
+    })
+    assert.equal(sides.size,2,altarForm)
+    assert.ok(clearance>m.outerRadius,altarForm)
+    assert.ok(tablet >= (2*m.outerRadius)**2,altarForm)
+  }
+})
+
 test('ALT4R changes only the intended uniform vectors, leaving the camera tail and pulse phase intact', () => {
   const { s,device,output,maps,renderer,rig,sim } = setup({...alternate,reflection:100})
   try {

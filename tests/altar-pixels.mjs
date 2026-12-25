@@ -40,5 +40,31 @@ export async function compareAltar(m, capture, width, height) {
     assert.ok(changed > 20,key)
     counts[key] = changed
   }
-  return { north,south,counts }
+  // Back up far enough to see the crowns. With the lamp off, the
+  // different tops must still read clearly against the same background.
+  const wide = {...s, frameRadius:6, framePitch:9, frameYaw:13, frameY:1.48, frameZ:3.14,
+    focus:6, sigil:0, altarStone:'Alabaster', altarGilt:65, fire:false}
+  const stepped = await capture(wide,'stepped')
+  const recut = await capture({...wide,altarMark:'Lotus'},'unlit-lotus')
+  let engraving = 0
+  for (let i=0; i<stepped.length; i+=4) {
+    if (Math.abs(stepped[i]-recut[i])+Math.abs(stepped[i+1]-recut[i+1])+Math.abs(stepped[i+2]-recut[i+2])>12)
+      engraving++
+  }
+  assert.ok(engraving>width*height*.0004,'An unlit tablet still shows its carving')
+  const crowns = {}
+  for (const altarForm of ['Moon arch','Sun gate','Twin spires']) {
+    const image = await capture({...wide,altarForm},altarForm.toLowerCase().replace(' ','-'))
+    let contrast = 0
+    for (let y=0; y<height*.35; y++) {
+      for (let x=Math.floor(width*.25); x<width*.75; x++) {
+        const i = (y*width+x)*4
+        if (Math.abs(image[i]-stepped[i])+Math.abs(image[i+1]-stepped[i+1])+Math.abs(image[i+2]-stepped[i+2])>36)
+          contrast++
+      }
+    }
+    assert.ok(contrast>width*height*.003,`${altarForm} must have a distinct unlit crown`)
+    crowns[altarForm] = contrast
+  }
+  return { north,south,counts,crowns,engraving }
 }

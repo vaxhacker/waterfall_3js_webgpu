@@ -141,7 +141,7 @@ test('the plain stone goes without nothing but the objects', async () => {
     '!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.', 'atStation', 'atStation&&finish==11&&g.roofShift.x>0.', 'g.style.w==12.',
     'v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.',
     // The altar.
-    'shrine', 'shrine&&(g.altarFinish.w>0.||g.altarFinish.z>0.)', 'shrine&&all(g.altarCut==vec4f(0.,1.,1.,.12))&&all(g.altarFinish.xy==vec2f(0.,1.))',
+    'shrine', 'shrine',
   ].sort())
 })
 

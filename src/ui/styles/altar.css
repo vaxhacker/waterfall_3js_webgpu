@@ -13,6 +13,7 @@ article {
   --desk-corner: 12px;
   --desk-track: 6px;
   --desk-thumb: 15px;
+  --desk-thumb-height: 15px;
   --control-chrome: altar;
   --desk-control: radial-gradient(ellipse at 34% 24%,#fff8be 3%,#efbe76 35%,#925225 70%,#f3ca84);
   --desk-field: inset 0 1px 2px #06020b, 0 1px #e7bc8638;
@@ -35,11 +36,14 @@ article {
   font: 13px/1.35 system-ui, sans-serif;
   overflow: clip;
 }
-header, .power, h4, h3, .model p, .flourish {
+.power, h4, h3, .model p, .design {
   display: flex;
   align-items: center;
 }
 header {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto auto minmax(0,1fr) auto;
   margin: 4px 4px 0;
   gap: 10px;
   padding: 8px 13px;
@@ -54,20 +58,20 @@ h2 {
   text-shadow: 0 1px #ae633e, 0 3px #0e0817;
   font: 500 37px/1 Georgia, 'Liberation Serif', serif;
 }
-.crest { width: 82px; filter: drop-shadow(0 2px 1px #04040c); }
-.flourish { flex: 1; justify-content: center; gap: 9px; }
-.flourish svg { width: min(38%,136px); }
-.flourish svg:last-child { transform: scaleX(-1); }
-.flourish i {
-  width: 14px;
-  aspect-ratio: 1;
-  transform: rotate(45deg);
-  border: 2px solid #edc383;
-  outline: 1px solid #b87b51;
-  outline-offset: 3px;
-  background: radial-gradient(ellipse at 24% 20%,#fff9dd,#d993ec 20%,#51276a 62%,#ea9cec);
+.crest {
+  width: 76px;
+  color: var(--seal);
+  filter: drop-shadow(0 2px 1px #04040c);
 }
-.power { gap: 5px; margin-left: auto; }
+.design { grid-area: 1 / 3; gap: 9px; justify-content: center; }
+.design > svg { flex: 1; min-width: 0; max-width: 136px; }
+.design > svg:last-child { transform: scaleX(-1); }
+.design > span {
+  color: #ffe19d;
+  letter-spacing: .04em;
+  font: 500 small-caps 18px/1 Georgia, 'Liberation Serif', serif;
+}
+.power { grid-area: 1 / 4; gap: 5px; margin-left: auto; }
 device-power {
   --desk-pick: linear-gradient(#ffecb5,#e7a861);
   --desk-pick-text: #251426;
@@ -114,7 +118,20 @@ face-picker::part(trigger) {
   box-shadow: inset 1px 2px 4px #0009, inset 0 0 0 2px #130e1d, 0 1px #fff1;
   font-size: 13px;
 }
-face-picker::part(trigger):hover { border-color: #ffe19e; }
+face-picker::part(trigger):is(:hover,:focus-visible) {
+  background: linear-gradient(130deg,#3e2948,#573d59);
+}
+.design face-picker { flex: 0 1 178px; margin: 0; }
+.design face-picker::part(trigger) { min-height: 46px; }
+.ignite {
+  min-height: 32px;
+  padding: 0 10px;
+  color: #271529;
+  background: linear-gradient(#fff0b9,#e6a459);
+  border: 1px solid #ffe3a5;
+  box-shadow: inset 0 -2px #925532, 0 2px 4px #0005;
+}
+.ignite:is(:hover,:focus-visible) { color: #271529; background: #fff6dc; }
 .level { min-width: 0; position: relative; }
 .light {
   --aqua: #ffce96;
@@ -132,7 +149,34 @@ flow-slider::part(track) {
     linear-gradient(90deg,#ad6941,var(--aqua) var(--fill),#756275 var(--fill));
 }
 [data-param=altarHue] flow-slider::part(track) {
+  --desk-control: radial-gradient(circle at 35% 24%,#fff 4%,var(--seal) 35%,#221831 104%);
   --track: linear-gradient(90deg,#57dacf,#4568f7,#e75ddf,#ff4734,#ffd754,#78ce61,#57dacf);
+}
+.palette {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0,1fr));
+  align-items: center;
+}
+.palette button {
+  height: 32px;
+  color: hsl(var(--hue) 95% 67%);
+  background: transparent;
+}
+.palette button::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 24%,white, currentColor 26%, hsl(var(--hue) 85% 26%) 63%,currentColor 80%);
+  box-shadow: 0 0 0 1px #0b0715,0 0 0 2px #bf915f,inset 0 0 3px #05010c;
+}
+.palette button:is(:hover,:focus-visible)::before {
+  filter: brightness(1.5);
+  transform: scale(1.2);
+}
+.palette button[aria-pressed=true]::before {
+  outline: 2px solid #ffe5ae;
+  outline-offset: 4px;
 }
 .engraving {
   display: grid;
@@ -192,9 +236,13 @@ output {
   height: 7px;
   background: #75667a;
 }
-p[data-active] i { background: #ffd18c; box-shadow: 0 0 9px orange; }
+p[data-active] i { background: var(--seal); box-shadow: 0 0 9px var(--seal); }
 altar-study { min-height: 334px; }
-h4 small { color: #ffde97; font: 600 12px/1.2 system-ui, sans-serif; }
+@container altar (width < 820px) {
+  .design > svg { display: none; }
+  h2 { font-size: 30px; letter-spacing: .1em; }
+  .crest { width: 62px; }
+}
 @container altar (width < 700px) {
   .desk { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .model {
@@ -206,15 +254,15 @@ h4 small { color: #ffde97; font: 600 12px/1.2 system-ui, sans-serif; }
   .model p { padding-block: 6px 0; }
   altar-study { min-height: 0; height: 277px; }
   .light { border-left: 1px solid var(--rim); }
-  .flourish svg { width: min(35%,90px); }
-  h2 { font-size: 30px; letter-spacing: .1em; }
-  .crest { width: 62px; }
 }
-@container altar (width < 556px) {
-  .flourish { display: none; }
+@container altar (width < 664px) {
+  header { gap: 6px; padding: 8px; grid-template-columns: auto 1fr auto; }
+  .power { grid-area: 1 / 3; }
+  .design { grid-area: 2 / 1 / 3 / -1; }
+  .design > svg { display: block; }
+  .design face-picker { flex-basis: 206px; }
 }
 @container altar (width < 468px) {
-  header { gap: 6px; padding: 8px; }
   h2 { font-size: 25px; }
   .crest { width: 47px; }
   .desk { grid-template-columns: minmax(0,1fr); }
@@ -224,10 +272,16 @@ h4 small { color: #ffde97; font: 600 12px/1.2 system-ui, sans-serif; }
   section { padding: 12px; }
   h3 { font-size: 20px; margin-bottom: 8px; }
   face-picker { margin-bottom: 8px; }
+  .palette button { height: 40px; }
 }
 @container altar (width < 360px) {
-  header { flex-wrap: wrap; justify-content: center; }
-  .power { width: 100%; }
+  header { grid-template-columns: 1fr auto auto 1fr; }
+  .crest { grid-column: 2; }
+  h2 { grid-column: 3; }
+  .power { grid-area: 2 / 1 / 3 / -1; width: 100%; }
+  .design { grid-area: 3 / 1 / 4 / -1; }
+  .design > svg { display: none; }
+  .design face-picker::part(trigger) { font-size: 12px; }
   device-power { flex: 1; }
 }
 @media (max-height: 660px) {
@@ -235,4 +289,5 @@ h4 small { color: #ffde97; font: 600 12px/1.2 system-ui, sans-serif; }
 }
 @media (forced-colors: active) {
   article, section, .model { border-color: CanvasText; }
+  .palette button::before { forced-color-adjust: none; }
 }
