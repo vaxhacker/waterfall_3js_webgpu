@@ -773,6 +773,11 @@ fn lavaFireLight(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
  let spec=pow(sat(dot(n,normalize(la+view))),mix(70.,6.,rough))*(1.-rough)/(1.+.4*da);
  return vec3f(1.,.33,.055)*waver*g.lavaFire.x*sqrt(max(.05,g.lavaFire.y))*g.river.z*((base+.018)*flood*4.+spec*.5);
 }
+// Stone wetted by plasma glows. The wet ground stops about eight metres out, so
+// the glow has to thin out on the way there.
+fn plasmaGlow(p:vec3f,wet:f32)->vec3f{
+  return finishTint()*.48*wet*finishShare(4.)*(1.-smoothstep(3.5,8.,length(p.xz)));
+}
 // Broaden a narrow wet reflection where a grazing footprint crosses
 // many small normal variations. Preserve face-on detail and dry stone.
 fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
@@ -1297,7 +1302,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       lit*=1.-.17*cap.y*g.post.y;
       lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
       if(flooding&&g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
-      if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
+      if(finishShare(4.)>0.){lit+=plasmaGlow(p,wet);}
     }
     if(atLake()&&cliff&&g.ice.z>0.){lit=mix(lit+color*snowFill(n),iceSnow(skyOn(n),lightColor()*l,dot(n,g.sun.xyz)),snow);}
   }
@@ -1471,7 +1476,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
     let reflectedDir=reflect(-view,n);
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
     if(flooding&&g.flood.w>0.){lit+=glisten*(.3+.7*l)*(1.-snow);}
-    if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
+    if(finishShare(4.)>0.){lit+=plasmaGlow(p,wet);}
   }
 
   if(g.style.w==12.){lit+=sluiceLight(p,n,view,color,rough,false);}
