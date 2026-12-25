@@ -138,9 +138,10 @@ export function lighthouse(s: Settings, tri: Mesh, light: boolean, land: Float32
   const wet = Math.ceil((base + lift / size) / 0.46) + 1, even = wet > courses - 3 ? 0 : wet
   const high = Math.max(0.46, (plinth + deep + 0.2 - 0.46 * even) / (courses - even))
   const level = (j: number) => base - 0.46 * Math.min(j, even) - high * Math.max(0, j - even)
-  // In the pool the core goes down to the bed. On land it ends inside the pier.
+  // In the pool the core goes down to the bed. On land it ends inside the pier
+  // and widens with the courses, so no joint under water opens into the dark.
   const bed = foot ? level(courses) : (-s.depth - 0.28 - lift) / size
-  lathe(solid, [[bed, wide + (foot ? 0.05 : 0.3)], [foot + core, wide + 0.1], [foot + core + 0.001, 0]], footing, 16)
+  lathe(solid, [[bed, wide + (foot ? 0.05 * courses + 0.1 : 0.3)], [foot + core, wide + 0.1], [foot + core + 0.001, 0]], footing, 16)
   for (let j = 0; j < courses; j++) {
     const top = level(j), many = 12
     for (let i = 0; i < many; i++) {
