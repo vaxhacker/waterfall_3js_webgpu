@@ -47,7 +47,7 @@ for (const n of stands) for (const part of parts) {
 }
 
 export const fieldMics = defineDials({
-  audioFieldRigEnable: [0, 'Mic rack', 0, 1, 1, '', 'Switch Field Recorder between the original loop and the microphones.'],
+  audioFieldRigEnable: [0, 'Mic rack enabled', 0, 1, 1, '', 'Switch Field Recorder between the original loop and the microphones.'],
   audioFieldRigListen: [0, 'Listen to mic', 0, 8, 1, '', 'Hear one mic, or choose zero to hear the mix.'],
   audioFieldRigMix: [100, 'Mic blend', 0, 100, 1, '%', 'Blend the processed perspective with the original take.'],
   audioFieldRigSpace: [0, 'Recording space', 0, 4, 1, '', 'Follow the landscape or choose a fixed acoustic space.'],

@@ -23,6 +23,9 @@ button, input {
 }
 button:hover { color: #ffc999; }
 input { min-height: 24px; width: 6em; cursor: text; background: #121d20; }
-button:focus-visible, input:focus-visible { outline: 2px solid #ffb676; outline-offset: -2px; }
 button:disabled { opacity: .65; cursor: progress; }
 [role="alert"] { color: #ffb993; }
+button:focus-visible, input:focus-visible { background: #a3f5e6; color: #0f2926; text-shadow: none; }
+@media (forced-colors: active) {
+  button:focus-visible, input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
