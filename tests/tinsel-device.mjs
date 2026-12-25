@@ -26,12 +26,19 @@ const { outputFiles } = await build({
       camera.update(innerWidth / innerHeight, scene.fov, 0, scene, terrain)
       Object.assign(studio, { readTerrain: () => terrain, readLand: () => terrain, running: true, pins: [] })
       // The same scene as one deep lake.
-      const lake = Object.assign(Object.create(terrain), { at: () => -9 })
+      const lake = Object.create(terrain, { heights: { value: terrain.heights.map(() => -9) } })
       window.sink = (deep) => {
         studio.readLand = () => deep ? lake : terrain
         studio.requestUpdate()
         return studio.updateComplete
       }
+      window.visit = (name) => {
+        const next = name ? preset(presets.findIndex(p => p.name === name)) : scene, there = landscapes.read(next).terrain
+        Object.assign(studio, { readTerrain: () => there, readLand: () => there, settings: next, live: next })
+        return studio.updateComplete
+      }
+      // The search for places runs between the frames.
+      window.places = async (what = 'done') => { while (!studio.offer?.[what]) await new Promise((next) => setTimeout(next, 20)); await studio.updateComplete }
       window.start = (patch = {}) => {
         window.sent = []
         studio.settings = studio.live = { ...scene, ...patch }
@@ -44,7 +51,7 @@ const { outputFiles } = await build({
       studio.addEventListener('tune', take)
       window.signals = []
       for (const name of ['map-lfo', 'pin-setting']) studio.addEventListener(name, ({ detail }) => window.signals.push([name, detail]))
-      Object.assign(window, { studio, tinselKeys, tinselLooks, reveal: (key) => revealSetting(studio, key), trees: () => readTrees(studio.settings.xmasTrees).filter(Boolean),
+      Object.assign(window, { studio, tinselKeys, tinselLooks, reveal: (key) => revealSetting(studio, key), trees: () => readTrees(studio.settings.xmasTrees).filter(Boolean), read: (text) => readTrees(text).filter(Boolean),
         inScene: (x, y, z) => { const p = inPicture(camera.camera, x, y, z); return [p.x * innerWidth, p.y * innerHeight] },
         stands: () => plantingOf(studio.settings, terrain).all.map(({ slot, x, y, z, height }) => ({ slot, x, y, z, height })) })
       updateWindowStyle(shell.style, scene)
@@ -82,6 +89,7 @@ async function open(browser, { width, height, phone = false }) {
   }
   const up = async () => { await (phone ? touch('touchEnd') : page.mouse.up()); await rest() }
   await studio.locator('tree-map .ground > canvas').first().waitFor()
+  await page.evaluate(() => window.places())
   await rest()
   return {
     page, context, errors, studio, rest, down, move, up,
@@ -98,7 +106,7 @@ const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}
 
 async function desktop(browser) {
   const t = await open(browser, { width: 1600, height: 1000 }), { page, studio, asked, trees, button, choice, slider, middle, drag, rest } = t
-  const tree = studio.locator('.thing'), chosen = studio.locator('.thing[aria-pressed=true]'), map = studio.locator('tree-map'), count = studio.locator('.count output')
+  const place = studio.locator('tree-map .place'), arrangement = studio.locator('.places button'), tree = studio.locator('.thing'), chosen = studio.locator('.thing[aria-pressed=true]'), map = studio.locator('tree-map'), count = studio.locator('.count output')
   assert.deepEqual(await asked(), [], 'opening changes nothing')
   assert.equal(await count.textContent(), '0 of 7')
 
@@ -124,18 +132,20 @@ async function desktop(browser) {
 
   // Drag, take back, and turn.
   const before = await trees(), at = await middle(chosen), { width, ...corner } = await map.boundingBox(), meter = width / 15.4
-  await drag(at, [at[0] + .6 * meter, at[1] + 1.6 * meter])
+  const mark = await middle(place.first())
+  await drag(at, mark)
   const moved = await trees()
-  assert.ok(Math.hypot(moved[1].x - before[1].x, moved[1].z - before[1].z) > .5, 'the tree went along')
+  near(moved[1].x, (mark[0] - corner.x) / meter - 8, .8, 'it goes to the free place it is pulled to')
   assert.deepEqual(moved[0], before[0], 'the other stays')
   const again = await middle(chosen)
   await t.down(again)
   await t.move(again, [corner.x + 7.3 * meter, corner.y + 2.4 * meter])
-  assert.equal(await studio.locator('.hand').count(), 1, 'under the falls the map marks where the hand is')
+  assert.equal(await studio.locator('.why').textContent(), 'The falls come down here', 'it stays behind the hand and says why')
   await page.keyboard.press('Escape')
   await t.up()
   assert.deepEqual(await trees(), moved, 'Escape puts it back')
-  assert.equal(await page.locator('.hand').count(), 0)
+  await page.waitForTimeout(550)
+  assert.equal(await studio.locator('.why').textContent(), '')
   const turn = studio.locator('drag-target.turn'), ring = await middle(chosen)
   await drag(await middle(turn), [ring[0] + 90, ring[1]])
   near((await trees())[1].turn, 270, 12, 'a quarter turn')
@@ -144,10 +154,12 @@ async function desktop(browser) {
   await asked()
   await chosen.focus()
   const [, start] = await trees()
-  await chosen.press('ArrowLeft')
-  await chosen.press('Shift+ArrowLeft')
+  for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) await chosen.press(key)
   const [, walked] = await trees()
-  assert.ok(Math.hypot(walked.x - start.x, walked.z - start.z) > .1, 'arrows move it')
+  assert.notDeepEqual([walked.x, walked.z], [start.x, start.z], 'arrows take it a step')
+  for (const key of ['Shift+ArrowLeft', 'Shift+ArrowRight']) await chosen.press(key)
+  const [, hopped] = await trees()
+  assert.ok(Math.hypot(hopped.x - walked.x, hopped.z - walked.z) > .8, 'with Shift to another place')
   await turn.locator('[role=slider]').press('ArrowRight')
   assert.notEqual((await trees())[1].turn, walked.turn)
   await chosen.press('Delete')
@@ -170,58 +182,71 @@ async function desktop(browser) {
   await drag(await middle(tree), [passed[0] + .5 * meter, passed[1]])
   assert.equal((await trees()).length, 1, 'and the next drag is a new one')
 
-  // A free spot takes another, and the cross sends it away.
-  const box = await map.boundingBox()
-  await page.mouse.click(box.x + .9 * box.width, box.y + .7 * box.height)
-  assert.equal((await trees()).length, 2)
-  near((await trees())[1].x, -8 + .9 * 15.4, 1.6, 'it stands where the map was pressed')
+  // A press on a free place sends the chosen one there, and nothing else on the map adds one.
+  const goal = await middle(place.last()), [stood] = await trees()
+  await page.mouse.click(...goal)
+  assert.equal((await trees()).length, 1)
+  assert.notDeepEqual((await trees())[0], stood)
+  near((await trees())[0].x, (goal[0] - corner.x) / meter - 8, .8, 'it stands where the place was')
+  const box = await map.boundingBox(), all = await trees()
+  await page.mouse.click(box.x + .5 * box.width, box.y + .95 * box.height)
+  assert.deepEqual(await trees(), all, 'the open water takes no tree')
+  await button('Add a tree').click()
   await studio.locator('.off').click()
   assert.equal((await trees()).length, 1)
   await button('Clear').click()
   assert.deepEqual(await trees(), [])
   assert.equal(await button('Clear').isDisabled(), true)
-  for (let i = 0; i < 7; i++) await button('Add a tree').click()
-  assert.equal(await count.textContent(), '7 of 7')
-  assert.equal(await button('Add a tree').isDisabled(), true)
+  const full = studio.getByText('There is no other good place here.', { exact: true })
+  for (let i = 0; i < 7 && !await full.count(); i++) await button('Add a tree').click()
+  const many = (await trees()).length
+  assert.ok(many >= 3 && (many === 7 || await full.isVisible()), `${many} trees have a place`)
+
+  // A picture puts a whole arrangement in their place.
+  await asked()
+  assert.ok(await arrangement.count() >= 2, 'there is a choice of arrangements')
+  await arrangement.last().click()
+  assert.equal(await arrangement.last().getAttribute('aria-checked'), 'true')
+  const [{ xmasTrees: arranged }, ...others] = await asked()
+  assert.deepEqual([others.length, await trees()], [0, await page.evaluate((text) => window.read(text), arranged)], 'one step to take back')
 
   // Where no ground carries a tree it says so, until there is one.
-  const told = studio.getByText('There is no ground for a tree here.', { exact: true })
-  await page.evaluate(() => window.start(window.tinselLooks['Town square']))
-  await page.evaluate(() => window.sink(true))
+  const told = studio.getByText('There is no good place for a tree here.', { exact: true })
+  await page.evaluate(() => window.start())
+  await page.evaluate(() => window.sink(true).then(() => window.places()))
   assert.equal(await told.count(), 0)
   await button('Put up this tree').click()
   assert.ok(await told.isVisible())
-  await page.evaluate(() => window.sink(false))
+  await page.evaluate(() => window.sink(false).then(() => window.places()))
   assert.equal(await told.count(), 0, 'other land, another chance')
 
-  // Looks set everything and bring their trees, until somebody has placed one.
+  // The first look brings trees, the next ones leave them where they are.
   await page.evaluate(() => window.start())
   await button('Next ready-made look').click()
-  const looks = await page.evaluate(() => window.tinselLooks), names = Object.keys(looks), pill = studio.locator('look-pill'), many = (text) => (text.length - 1) / 6
+  await page.evaluate(() => window.places())
+  await page.waitForFunction(() => window.trees().length > 0)
+  assert.deepEqual((await asked()).map((patch) => Object.keys(patch).length > 1 ? 'look' : Object.keys(patch)[0]), ['look', 'xmasTrees'])
+  const looks = await page.evaluate(() => window.tinselLooks), names = Object.keys(looks), pill = studio.locator('look-pill'), placed = await trees()
   const named = async (name) => assert.match(await pill.locator('[part~=trigger]').first().textContent(), new RegExp(name))
-  const picked = async (name, kept) => {
-    const [{ xmasTrees, ...rest }, more] = await asked(), { xmasTrees: own, ...look } = looks[name]
+  const picked = async (name) => {
+    const [patch, more] = await asked()
     assert.equal(more, undefined)
-    assert.deepEqual(rest, look, name)
-    if (kept) assert.equal(xmasTrees, kept, `${name} leaves the trees where they are`)
-    else assert.equal(many(xmasTrees), many(own), `${name} brings its trees`)
+    assert.deepEqual(patch, looks[name], name)
+    assert.deepEqual(await trees(), placed, `${name} leaves the trees where they are`)
     await named(name)
   }
-  await picked(names[0])
+  await named(names[0])
   await button('Next ready-made look').click()
   await picked(names[1])
   await button('Previous ready-made look').click()
   await picked(names[0])
-  await studio.locator('.thing').first().press('ArrowLeft')
-  await asked()
-  const placed = await page.evaluate(() => window.studio.settings.xmasTrees)
   await button('Previous ready-made look').click()
-  await picked(names.at(-1), placed)
+  await picked(names.at(-1))
   await choice('Topper', 'Bow').click()
   assert.deepEqual(await asked(), [{ xmasTopper: 'Bow' }])
   await named('Your own')
   await button('Next ready-made look').click()
-  await picked(names[0], placed)
+  await picked(names[0])
 
   // Every setting is there once, with its LFO and pin buttons.
   for (const [group, name, patch] of [
@@ -252,6 +277,31 @@ async function desktop(browser) {
   await page.evaluate(() => window.start({ ...window.tinselLooks['Town square'], xmasLights: 0 }))
   assert.equal(await studio.getByRole('slider', { name: 'Brightness', disabled: true }).count(), 1)
 
+  // Undo or another scene during the search: the trees of the look stay away. The mist asks for a new search.
+  const left = await page.evaluate(async () => {
+    const leave = async (patch, away) => {
+      await window.start(patch)
+      const before = window.studio.settings
+      window.studio.renderRoot.querySelector('look-pill').renderRoot.querySelectorAll('button')[1].click()
+      await window.studio.updateComplete
+      const searching = !window.studio.offer?.done
+      await away(before)
+      await window.places()
+      return [searching, window.sent.length, window.studio.settings.xmasTrees]
+    }
+    return {
+      undo: await leave({ mist: 31 }, (before) => { window.studio.settings = window.studio.live = before }),
+      scene: await leave({ mist: 32 }, () => window.visit('First Snow')),
+    }
+  })
+  assert.deepEqual(left, { undo: [true, 1, ''], scene: [true, 1, ''] }, 'searching, edits asked for, trees')
+  // Where nothing finds a place a look says so.
+  await page.evaluate(() => window.visit().then(() => window.sink(true)).then(() => window.start()))
+  await button('Next ready-made look').click()
+  await page.evaluate(() => window.places())
+  await studio.getByText('There is no good place for a tree here.', { exact: true }).waitFor()
+  await page.evaluate(() => window.sink(false).then(() => window.start()))
+
 
   for (const width of [960, 768, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 815 })
@@ -267,6 +317,10 @@ async function desktop(browser) {
 async function phone(browser) {
   const t = await open(browser, { width: 390, height: 844, phone: true }), { page, studio, trees, middle, drag, rest } = t
   await page.evaluate(() => window.start(window.tinselLooks['Candy shop']))
+  await page.evaluate(() => window.places())
+  const arrangement = studio.locator('.places button')
+  assert.ok(await arrangement.count() >= 1, 'an upright phone has an arrangement of its own')
+  await arrangement.first().click()
   const shell = await page.locator('#tinsel').boundingBox()
   assert.ok(shell.y > .38 * 844, 'the falls and the tree stay in view above the window')
   assert.ok(shell.height > 430, 'the picture in its frame is all there')
@@ -275,15 +329,15 @@ async function phone(browser) {
   const map = await studio.locator('tree-map').boundingBox()
   assert.ok(map.width >= 340 && map.height >= 240, `the map is wide enough for a thumb, ${map.width} × ${map.height}`)
   const scrolled = () => page.evaluate(() => document.querySelector('#tinsel').shadowRoot.querySelector('#content').scrollTop)
-  const top = await scrolled(), before = await trees(), third = studio.locator('.thing[data-slot="2"]'), at = await middle(third)
-  await drag(at, [at[0] + 20, at[1] + 50])
+  const top = await scrolled(), before = await trees(), last = String(before.length - 1), third = studio.locator(`.thing[data-slot="${last}"]`), at = await middle(third)
+  await drag(at, [at[0] + 14, at[1] + 12])
   assert.equal(await scrolled(), top, 'a finger on a tree does not scroll')
-  assert.notDeepEqual((await trees())[2], before[2])
-  assert.equal(await studio.locator('.thing[aria-pressed=true]').getAttribute('data-slot'), '2')
+  assert.notDeepEqual((await trees())[last], before[last])
+  assert.equal(await studio.locator('.thing[aria-pressed=true]').getAttribute('data-slot'), last)
   // Beside the trees the page scrolls, and nothing is added.
   await drag([map.x + 175, map.y + 200], [map.x + 175, map.y + 60])
   assert.ok(await scrolled() > top + 40)
-  assert.equal((await trees()).length, 3)
+  assert.equal((await trees()).length, before.length)
   assert.deepEqual(t.errors, [])
   await t.context.close()
 }
@@ -291,5 +345,5 @@ async function phone(browser) {
 export async function checkTinsel(browser) {
   await desktop(browser)
   await phone(browser)
-  console.log('TINSEL · 24 settings, map, handles in the scene, looks, phone')
+  console.log('TINSEL · 24 settings, map, places, arrangements, looks, phone')
 }

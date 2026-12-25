@@ -34,7 +34,7 @@ Still by name: hues and very wide ranges in [slides.ts](../../src/sim/slides.ts)
 
 ### 2. One definition per app: begun
 
-[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. OPIUM and FRONDZ use it, and a new app takes its element, its definition and two lines. The other apps can move one at a time. Those with a branch of their own in [instrument-view.ts](../../src/ui/instrument-view.ts) first need their extra properties added to `needs`.
+[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. OPIUM, FRONDZ, OPEN WIDE and SHROOMZ use it, and a new app takes its element, its definition and two lines. The other apps can move one at a time. Those with a branch of their own in [instrument-view.ts](../../src/ui/instrument-view.ts) first need their extra properties added to `needs`.
 
 ### 3. One table for the shader numbers
 

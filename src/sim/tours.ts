@@ -332,7 +332,6 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       'Missing Macaws',
       'Hotline 2400',
       'Tunnel Vision',
-      'The Mirror Gives Way',
       'Motor Oil Mirage',
       'Last Raster',
       // The copper bars flash if they blend into the tunnel.
@@ -891,7 +890,7 @@ function validateTour(data: unknown, compact = false): Tour {
       ...readShape(c),
       ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
-    return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, sceneIndex(c.scene)), false) : stop
+    return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })
   const intro = 'intro' in data ? readIntro(data.intro) : undefined
   return { name: data.name.trim(), ...readFollow(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }

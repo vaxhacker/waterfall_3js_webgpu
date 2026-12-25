@@ -1,32 +1,20 @@
 import { chipFS, plainVS } from './boulder-shaders'
+import { askProgram } from './gl-build'
 
 export interface GlProgram {
   program: WebGLProgram
   /** Every uniform by name. An array goes by its plain name. */
   at: Partial<Record<string, WebGLUniformLocation>>
 }
-export function glProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): GlProgram {
-  const program = gl.createProgram()
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-    const shader = gl.createShader(type)
-    // A lost context makes nothing. It is all made again once it is back.
-    if (!shader) throw Error('The graphics context is lost.')
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    gl.attachShader(program, shader)
-    gl.deleteShader(shader)
-  }
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const logs = (gl.getAttachedShaders(program) ?? []).map(s => gl.getShaderInfoLog(s))
-    throw Error([gl.getProgramInfoLog(program), ...logs].filter(Boolean).join('\n') || 'A shader did not link.')
-  }
-  const at: GlProgram['at'] = {}, count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number
+/** Only asks for the program. Its uniforms are known after `readUniforms`. */
+export const glProgram = (gl: WebGL2RenderingContext, vertex: string, fragment: string): GlProgram => ({ program: askProgram(gl, vertex, fragment), at: {} })
+/** Finds the uniforms of a program that is built. */
+export function readUniforms(gl: WebGL2RenderingContext, { program, at }: GlProgram) {
+  const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number
   for (let i = 0; i < count; i++) {
     const name = gl.getActiveUniform(program, i)?.name.replace('[0]', '')
     if (name) at[name] = gl.getUniformLocation(program, name) ?? undefined
   }
-  return { program, at }
 }
 
 /** One triangle that covers the whole picture, at attribute 0. */
@@ -61,10 +49,11 @@ export function noiseTexture(gl: WebGL2RenderingContext, unit: number) {
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)
 }
 
+export const chipProgram = (gl: WebGL2RenderingContext) => glProgram(gl, plainVS, chipFS)
 /** A block of chipped stone, worked out once on the graphics card and only
- * looked up after that. */
-export function chippedStone(gl: WebGL2RenderingContext, unit: number, quad: WebGLVertexArrayObject, levels = 1) {
-  const n = 96, { program, at } = glProgram(gl, plainVS, chipFS), frame = gl.createFramebuffer(), block = gl.createTexture()
+ * looked up after that. The program that cuts it is not needed again. */
+export function chippedStone(gl: WebGL2RenderingContext, { program, at }: GlProgram, unit: number, quad: WebGLVertexArrayObject, levels = 1) {
+  const n = 96, frame = gl.createFramebuffer(), block = gl.createTexture()
   gl.activeTexture(unit)
   gl.bindTexture(gl.TEXTURE_3D, block)
   gl.texStorage3D(gl.TEXTURE_3D, levels, gl.RGBA8, n, n, n)

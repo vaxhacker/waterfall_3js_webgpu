@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -41,23 +41,19 @@ export function verifyRolls(stocks) {
 }
 
 export async function compareRolls(stocks, binding) {
-  const source = await readFile('src/gpu/post.wgsl', 'utf8')
   const samples = [...filmPatches]
   for (const r of [0, 0.18, 0.5, 1])
     for (const g of [0, 0.18, 0.5, 1]) for (const b of [0, 0.18, 0.5, 1]) samples.push([r, g, b])
   const inputs = samples.map((p) => 'vec3f(' + p.map((x) => x.toFixed(6)).join(',') + ')').join(',\n')
   const count = samples.length
-  const code =
-    source.slice(source.indexOf('fn luma('), source.indexOf('}', source.indexOf('fn luma(')) + 1) +
-    source.slice(source.indexOf('fn dyePrint('), source.indexOf('fn printFilm(')) +
-    `
+  const code = await withParts(`
       const inputSamples=array<vec3f,${count}>(${inputs});
       @group(0) @binding(0) var<storage,read_write> out:array<vec4f>;
       @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u){
         if (id.x < ${count}u) {
           out[id.y*${count}u+id.x]=vec4f(stockColor(inputSamples[id.x], f32(id.y)),1.);
         }
-      }`
+      }`, 'post')
   const values = await shaderProof(binding, code, count, stocks.length)
   let maximum = 0
   for (const [i, stock] of stocks.entries())

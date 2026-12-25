@@ -21,8 +21,10 @@ import { PalmMonitor } from './gpu/palm-monitor'
 import { MossMonitor } from './gpu/moss-monitor'
 import { MoonfallMonitor } from './gpu/moonfall-monitor'
 import { DeerMonitor } from './gpu/deer-monitor'
+import type { FaceMonitor } from './gpu/face-monitor'
 import { TreeMonitor } from './gpu/christmas/monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
+import { ShroomMonitor } from './gpu/shroom-monitor'
 import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
@@ -157,7 +159,7 @@ export class Lab {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
+    const settings = renderSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
     return {
       settings,
       time: sim.time,
@@ -186,6 +188,11 @@ export class Lab {
   }
   get live() {
     return liveSettings(this.rock.view(this.settings), this.sim, this.chain)
+  }
+  /** The same values for reading only: a view, whose own keys are just its
+   * changes. To spread, list, keep or send them, ask for `live`. */
+  get glance() {
+    return renderSettings(this.rock.view(this.settings), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -267,7 +274,7 @@ export class Lab {
    * look like a missed click. Called again when it ends. */
   onWait = (_waiting: boolean) => {}
   beforeRender = (_elapsed: number) => {}
-  /** A paused tour keeps the camera where it is as well. */
+  /** A pause keeps the camera where it is as well. Asked before every picture. */
   holdsCamera = () => false
   needsLiveReadout = () => false
   /** A line over the picture. With a problem it is about something that failed. */
@@ -436,13 +443,13 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
     const scene = view && !('view' in view) ? view : undefined
     const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
-      : 'cut' in view ? new SceneMonitor(canvas, view)
+      : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
@@ -454,7 +461,7 @@ export class Lab {
         if (scene) scene.refresh = () => { this.dirty = true }
       } else {
         if (attached && !this.disposed && monitor instanceof LoupeMonitor) monitor.suspend()
-        else monitor.close()
+        else monitor.close(attached && !this.disposed)
         this.videoMonitors.delete(monitor)
         if (scene) delete scene.refresh
       }
@@ -588,7 +595,7 @@ export class Lab {
     this.pacer.measure(ms)
   }
   private get pointerTool() {
-    return this.tool === 'Drop' && this.live.ball === 'Stick' ? 'Stick' : this.tool
+    return this.tool === 'Drop' && this.glance.ball === 'Stick' ? 'Stick' : this.tool
   }
   private drag?: { x: number; y: number; action: Tool | 'Stick' | 'pan'; point: Vector3; lens:boolean }
   private pointers = new Map<number, Vector3>()
@@ -757,7 +764,7 @@ export class Lab {
     stage.camera.frame(base)
     stage.camera.reducedMotion = this.camera.reducedMotion
     stage.camera.arrival = 6
-    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : index === 98 ? 0.05 : 3.17
+    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : presets[index]?.name === 'Scarlet in Profile' ? 0.05 : 3.17
     const thumbnail = canvas.hasAttribute('data-tile')
     if (!thumbnail) landscapes.prefetch(opening ?? preset(targetIndex ?? index))
     const pace = this.previewPacer
@@ -1146,9 +1153,13 @@ export class Lab {
     mixed: boolean
     from: number
   } | undefined
-  /** An effect compiled during this report, behind a scene that held its pace until then. */
+  /** A look of the scene, or of a window that has just opened, compiled during this report. */
+  private lookCompiled = false
+  /** An effect compiled during this report, behind a scene that held its pace until then.
+   * Whatever slow frames that brought say nothing about the size the device can hold. */
   private get besideEffect() {
-    return !!this.ahead?.mixed && this.ahead.from === this.index
+    // Compiling alone does not hold a picture this slow for long. The scene is too heavy, and a first visit compiles for half a minute.
+    return (this.lookCompiled && this.fps >= 20) || (!!this.ahead?.mixed && this.ahead.from === this.index)
   }
   /** While a scene plays, compile the effects of all the others, one at a time.
    * Some take seconds, and picking their scene would hold the last picture that
@@ -1310,7 +1321,7 @@ export class Lab {
       const previousIndex = this.index
       if (this.chain.mode && this.chain.mode !== 'Water') {
         if (this.sim.paused) this.chain.pause()
-        else this.chain.tick(this.live, Math.min(0.5, (now - this.before) / 1000))
+        else this.chain.tick(this.glance, Math.min(0.5, (now - this.before) / 1000))
       }
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
       this.stage.warmHidden()
@@ -1342,7 +1353,7 @@ export class Lab {
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.holdsCamera())
+      const moving = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1431,9 +1442,10 @@ export class Lab {
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
+          else if (monitor instanceof ShroomMonitor) renderer.paintShrooms(monitor, refreshMonitors)
           else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
           else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
-          else if (monitor instanceof MoonfallMonitor) monitor.paint(device, refreshMonitors, this.sim.paused)
+          else if (monitor instanceof MoonfallMonitor || 'face' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused)
           else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
           else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
@@ -1464,6 +1476,7 @@ export class Lab {
         }
         this.frames++
         this.gpuIdle = this.pacer.idle(this.governor.target)
+        this.lookCompiled ||= renderer.compiling
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
         if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
@@ -1533,6 +1546,7 @@ export class Lab {
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job
         else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
@@ -1548,7 +1562,7 @@ export class Lab {
   private position(e: PointerEvent) {
     const rect = this.canvas!.getBoundingClientRect()
     const tool = this.drag?.action ?? this.pointerTool
-    const s = this.live
+    const s = this.glance
     let lens=false
     const point=this.camera.pick(
       (e.clientX - rect.left) / rect.width,
@@ -1591,8 +1605,8 @@ export class Lab {
       this.camera.auto = false
     }
     if (action === 'Pour') {
-      this.sim.beginPour(point, this.live)
-      this.onPlay('pour', this.live)
+      this.sim.beginPour(point, this.glance)
+      this.onPlay('pour', this.glance)
     }
     if (action === 'Stick' && this.sim.hearth.state !== 'Ready') this.sim.hearth.lift()
     this.invalidate()
@@ -1661,36 +1675,36 @@ export class Lab {
     const target = this.position(e).point
     const dir = target.clone().sub(point).normalize()
     if (action === 'Drop') {
-      this.sim.float(point, this.live, clicked ? new Vector3() : dir)
-      this.onPlay('drop', this.live)
+      this.sim.float(point, this.glance, clicked ? new Vector3() : dir)
+      this.onPlay('drop', this.glance)
     }
-    if (action === 'Stick') this.sim.hearth.release(this.live, target)
+    if (action === 'Stick') this.sim.hearth.release(this.glance, target)
     if (action === 'Splash') {
       this.sim.splash(
         point,
-        this.live,
+        this.glance,
         1,
         clicked ? new Vector3() : dir,
-        !clicked && target.y > 0 && target.y > this.sim.poolLevel(this.live, target.x, target.z) + 0.01
+        !clicked && target.y > 0 && target.y > this.sim.poolLevel(this.glance, target.x, target.z) + 0.01
           ? target : undefined,
       )
-      this.onPlay('splash', this.live)
+      this.onPlay('splash', this.glance)
     }
     if (action === 'Skip') {
       const next = this.sim.bodies.length
-      if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.live)
+      if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.glance)
       else if (clicked && point.y > 5) {
         // Aim a tap down the current. Dragging still sets a custom heading.
-        this.sim.skip(point, new Vector3(0, 0, 1), this.live)
+        this.sim.skip(point, new Vector3(0, 0, 1), this.glance)
       } else if (clicked) {
         const start = this.camera.camera.position.clone().lerp(point, 0.54)
-        start.y = this.sim.poolLevel(this.live, start.x, start.z)
-        this.sim.skip(start, point.sub(start), this.live)
-      } else this.sim.skip(point, dir, this.live)
+        start.y = this.sim.poolLevel(this.glance, start.x, start.z)
+        this.sim.skip(start, point.sub(start), this.glance)
+      } else this.sim.skip(point, dir, this.glance)
       // A full pool or a rejected lens shot cannot claim the previous
       // stone, which could even belong to an automatic throw.
       const body = this.sim.bodies[next]
-      if (body?.kind === 'stone') this.onPlay('skip', this.live, body)
+      if (body?.kind === 'stone') this.onPlay('skip', this.glance, body)
     }
     this.invalidate()
     this.onStats()

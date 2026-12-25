@@ -226,9 +226,9 @@ fn surgeLayer(k:SurgeLook,under:Surge,p:SurgePoint,size:vec4f,beat:vec2f,seed:f3
   let at=p.along/size.x-beat.y;
   let local=fract(at)*size.x;
   let first=floor(at)-beat.x;
-  // One more can reach up here from below, with a soft front or the shadow under
-  // it. Left out, it would end in a level line across the falls.
-  let last=select(-1,-2,surgeKinds&&local<.5*size.x);
+  // One more can reach down here from above, with a soft front or the shadow
+  // under it. Left out, it would end in a level line across the falls.
+  let last=select(-1,-2,local<.5*size.x);
   // Large ones hang and trail across more of their neighbours.
   for(var i=i32(ceil(k.need.z*max(1.,grow)));i>=last;i--){
     // Two sets of lanes overlap by half and take turns, so that each front
@@ -245,9 +245,9 @@ fn surgeLayer(k:SurgeLook,under:Surge,p:SurgePoint,size:vec4f,beat:vec2f,seed:f3
     let rare=.85*fract(dot(own,vec4f(7.1,3.7,9.3,5.9)));
     var strong=smoothstep(least,least+.24,mass)*smoothstep(start,start+.3,p.age)*smoothstep(rare,rare+.15,share);
     if(surgeKinds){strong*=1.-smoothstep(k.life.y-.35,k.life.y,p.age);}
-    // Some hang over the side of their lane. A straight cut would show in the
-    // round ones.
-    if(surgeKinds&&k.kind.x>0.){let within=across+odd-lane; strong*=smoothstep(0.,.12,min(within,1.-within));}
+    // Some hang over the side of their lane, which would cut them straight.
+    let within=across+odd-lane;
+    strong*=smoothstep(0.,.12,min(within,1.-within));
     if(strong<=0.){continue;}
     // The tip hangs off centre, so one side is steeper than the other.
     let wide=.3+.2*own.x;

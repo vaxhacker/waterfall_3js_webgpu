@@ -34,7 +34,7 @@ export class BoulderStudio extends SettingsPanel {
     live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean },
     readTerrain: { attribute: false }, readTransit: { attribute: false },
     layout: { state: true }, status: { state: true },
-    full: { state: true }, cleared: { state: true }, view: { state: true }, pictures: { state: true },
+    full: { state: true }, cleared: { state: true }, view: { state: true }, pictures: { state: true }, drawn: { state: true },
   }
   declare live?: Settings
   declare sceneName?: string | undefined
@@ -50,6 +50,8 @@ export class BoulderStudio extends SettingsPanel {
   declare private cleared: string
   declare private view: RockView | undefined
   declare private pictures: ReadonlyMap<RockMaterial, HTMLCanvasElement> | undefined
+  /** The window's own falls are complete, or somebody already reaches for a boulder. */
+  declare private drawn: boolean
   private readonly viewer = new RockViewer()
   /** Looks at the water to skip, until the scene has caught up with the pile. */
   private stale = 0
@@ -62,7 +64,7 @@ export class BoulderStudio extends SettingsPanel {
     super()
     this.layout = boulderLayout(640, innerWidth, innerHeight)
     this.status = { count: 0, material: 'Slate', returning: false }
-    this.full = false
+    this.full = this.drawn = false
     this.cleared = ''
     new VisibleMeter(this, 250, () => !this.preview, () => this.look())
   }
@@ -113,6 +115,7 @@ export class BoulderStudio extends SettingsPanel {
     this.stale = 2
     if (rocks !== this.settings.rocks) this.tune(patch)
   }
+  private readonly go = () => { this.drawn = true }
   private readonly told = ({ detail }: CustomEvent<BoulderStatus>) => { this.status = detail }
   private readonly add = (event: CustomEvent<BoulderShape>) => {
     if (this.falls?.add(event.detail) !== false) return
@@ -148,7 +151,8 @@ export class BoulderStudio extends SettingsPanel {
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
     // Another scene can need other shaders, and one without boulders none.
-    const ready = this.preview || rockProblem(this.live ?? this.settings) ? undefined : this.sceneName ?? ''
+    // The graphics process builds one thing after another, so the window's own drawing goes first.
+    const ready = this.preview || !this.drawn || rockProblem(this.live ?? this.settings) ? undefined : this.sceneName ?? ''
     if (ready !== undefined && ready !== this.ready) emit(this, 'prepare-rocks', undefined)
     this.ready = ready
   }
@@ -200,9 +204,9 @@ export class BoulderStudio extends SettingsPanel {
       style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px">
       <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .closed=${!!problem}
         .running=${!!this.running} .preview=${!!this.preview} @rocks-change=${this.change} @shape-tap=${this.add} @boulder-status=${this.told}
-        @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
+        @falls-drawn=${this.go} @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
       ${problem ? html`<p class="why">${problem}${s.rocks ? ' Your boulders are kept, but not shown.' : ''}</p>`
-        : html`<boulder-shelf .layout=${layout} @shape-tap=${this.add}
+        : html`<boulder-shelf .layout=${layout} @pointerover=${this.go} @focusin=${this.go} @shape-tap=${this.add}
           @shape-grab=${({ detail: { event, shape } }: CustomEvent<ShapeGrab>) => this.falls?.fetch(event, shape)}></boulder-shelf>
         <div class="lower">${this.bouldersLine()}</div>`}
     </section>
