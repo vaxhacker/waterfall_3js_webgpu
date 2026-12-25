@@ -620,14 +620,16 @@ export class Renderer {
       this.compileScene(s)
       if (!blends) return
       for (const one of blends) this.compileScene(one, true)
-      // These scenes throw stones or drops by themselves, soon after they come.
-      if (s.autoSkip || s.checkerBall || s.fire || s.orbCount >= 0.5 || boiling(s).heat) this.warmSplash(s)
+      // These scenes have stones or drops by themselves, soon after they come.
+      if (s.autoSkip) this.warmSplash(s)
+      else if (boiling(s).heat) this.warmSplash(s, ['glass'])
+      else if (s.checkerBall) this.warmSplash(s, ['bodies'])
     }, !!blends)
   }
   /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
-  private warmSplash(s: Settings) {
+  private warmSplash(s: Settings, parts: readonly ('bodies' | 'crown' | 'glass')[] = ['bodies', 'crown', 'glass']) {
     const [zones, masked] = coverageUniforms(s)
-    for (const key of ['bodies', 'crown', 'glass'] as const) this.p.warm(key, zones ? !!masked : undefined)
+    for (const key of parts) this.p.warm(key, zones ? !!masked : undefined)
   }
   /** Effects compile beside the pictures. */
   get compiling() {
