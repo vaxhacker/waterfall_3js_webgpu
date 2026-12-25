@@ -62,9 +62,31 @@ function step(first: number, gone: number, strides: number) {
   return { bears, along: gone >= lands ? to : from, swing: 0, stance: clamp((gone - begins) / (ends - begins)), reach: 0 }
 }
 
+/** The toe goes up with rising ground. */
+export function slopeUnder(ground: Deer['ground'], heading: number) {
+  const sin = .06 * Math.sin(heading), cos = .06 * Math.cos(heading)
+  return ({ x, z }: Pick<Hold, 'x' | 'z'>) => -.8 * Math.atan((ground(x + sin, z + cos) - ground(x - sin, z - cos)) / .12)
+}
+type Place = Pick<Hold, 'x' | 'y' | 'z'>
+/** A hoof on its way from one print to the next. `reach` is 1 for a whole
+ * step, and `high` how far it is lifted then. */
+export function swinging(from: Place, to: Place, swing: number, hind: boolean, reach: number, high: number, slope: (at: Place) => number): Foot {
+  const t = swing - Math.sin(2 * Math.PI * swing) / (2 * Math.PI), arc = Math.sin(Math.PI * swing) ** 1.2 * reach
+  return {
+    x: from.x + t * (to.x - from.x), z: from.z + t * (to.z - from.z),
+    y: from.y + t * (to.y - from.y) + high * arc + .5 * Math.abs(to.y - from.y) * arc,
+    // The toe leaves last, trails through the swing and is level again before it lands.
+    tip: (1 - t) * slope(from) + t * slope(to) + reach * (.35 * (1 - smooth(clamp(swing / .2))) + (hind ? .7 : 1.05) * Math.sin(Math.PI * clamp(swing / .85)) ** 1.5),
+    fold: reach * (hind ? .25 : 1) * Math.sin(Math.PI * clamp(swing / .9)) ** 1.4, load: .15,
+  }
+}
+
+/** How a deer stands or goes, before it does anything with its head: `nod` is what the neck has of its steps. */
+export type Stand = Pick<DeerPose, 'x' | 'y' | 'z' | 'heading' | 'rise' | 'pitch' | 'roll' | 'bend' | 'feet'> & { sway: readonly [left: number, ahead: number]; hips: number; shoulders: number; nod: number }
+
 /** The deer after some way along its path: hooves, trunk and head of a walk.
  * With nothing gone it stands square. */
-export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' | 'y' | 'z' | 'heading' | 'rise' | 'pitch' | 'roll' | 'bend' | 'feet'> & { nod: number } {
+export function walk(deer: Deer, path: Path, gone: number): Stand {
   const { ground, size, placed = size, stance: pose } = deer, withers = rigOf(deer.animal).at.bladeL[1], stride = strideOf(deer), square = squareOf({ ...deer, size: placed }), tall = size * withers, grown = size / placed
   const { strides, metres, count } = measure(path.length, stride), walks = gone > 0 && gone < path.length, phase = walks ? count(gone) : 0
   const { x, z, heading } = path.at(gone)
@@ -76,11 +98,7 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
     const x = p.x + grown * (at.x - p.x), z = p.z + grown * (at.z - p.z)
     return { x, y: ground(x, z), z }
   }
-  /** The toe goes up with rising ground. */
-  const slope = ({ x, z }: Pick<Hold, 'x' | 'z'>) => {
-    const sin = .06 * Math.sin(heading), cos = .06 * Math.cos(heading)
-    return -.8 * Math.atan((ground(x + sin, z + cos) - ground(x - sin, z - cos)) / .12)
-  }
+  const slope = slopeUnder(ground, heading)
   const heights: number[] = [], feet = square.map((rest, i): Foot => {
     if (!walks) {
       const at = hold(gone > 0 ? path.length : 0, rest)
@@ -90,21 +108,15 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
     const { bears, along, to, swing, stance, reach } = step(firsts[i]!, phase, strides), from = hold(metres(along), rest)
     heights.push((1 - bears.share) * hold(metres(bears.from), rest).y + bears.share * hold(metres(bears.to), rest).y)
     if (to === undefined) return { x: from.x, y: from.y, z: from.z, tip: slope(from) + .35 * smooth(clamp((stance - .82) / .18)), fold: 0, load: .5 + .35 * Math.sin(Math.PI * stance) }
-    const goal = hold(metres(to), rest), t = swing - Math.sin(2 * Math.PI * swing) / (2 * Math.PI), y = from.y + t * (goal.y - from.y)
-    const arc = Math.sin(Math.PI * swing) ** 1.2 * reach, hind = i > 1
-    return {
-      x: from.x + t * (goal.x - from.x), z: from.z + t * (goal.z - from.z),
-      y: y + stride * arc * (hind ? .067 : .095) + .5 * Math.abs(goal.y - from.y) * arc,
-      // The toe leaves last, trails through the swing and is level again before it lands.
-      tip: (1 - t) * slope(from) + t * slope(goal) + reach * (.35 * (1 - smooth(clamp(swing / .2))) + (hind ? .7 : 1.05) * Math.sin(Math.PI * clamp(swing / .85)) ** 1.5),
-      fold: reach * (hind ? .25 : 1) * Math.sin(Math.PI * clamp(swing / .9)) ** 1.4, load: .15,
-    }
+    return swinging(from, hold(metres(to), rest), swing, i > 1, reach, stride * (i > 1 ? .067 : .095), slope)
   }) as unknown as DeerPose['feet']
   const { y, pitch, roll } = settleOver(heights, tall, pose === 'Lying down')
   const pace = walks ? clamp(Math.min(phase, strides - phase) / .4) : 0, turn = 2 * Math.PI * (phase - .235)
   return {
-    x, y, z, heading, feet,
-    rise: stride / size * (-.013 + pace * .008 * Math.cos(2 * turn)), pitch: pitch + pace * .012 * Math.sin(2 * turn),
-    roll: roll + pace * .02 * Math.sin(turn), bend: pace * .05 * Math.sin(turn + .6), nod: pace * .045 * Math.sin(2 * turn - .9),
+    x, y, z, heading, feet, sway: [0, 0],
+    rise: stride / size * (-.013 + pace * .013 * Math.cos(2 * turn)), pitch: pitch + pace * .012 * Math.sin(2 * turn),
+    roll: roll + pace * .02 * Math.sin(turn), bend: pace * .07 * Math.sin(turn + .6), nod: pace * .075 * Math.sin(2 * turn - .9),
+    // Hip and shoulder sink on the side whose hoof is in the air. The shoulder is a quarter of a stride late.
+    hips: pace * .06 * Math.sin(turn), shoulders: -pace * .04 * Math.cos(turn),
   }
 }

@@ -3,7 +3,9 @@
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { boilSettings } from './boil-away'
 import { iceSettings } from './ice-cone'
+import { frontSettings } from './ice-front'
 import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
 import { mossSettings } from './moss'
@@ -43,6 +45,8 @@ export const settingGroups = [
   iceSettings,
   redwoodSettings,
   xmasSettings,
+  frontSettings,
+  boilSettings,
   videoEffectSettings,
 ] as const
 

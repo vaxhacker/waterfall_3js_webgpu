@@ -18,8 +18,6 @@ For 1.1 the contact review included all 41 shots from The Singing Spine through 
 | [Mœbius (Jean Giraud)](https://www.fondationcartier.com/programme/exposition/moebius-transe-forme) | The Apricot Sea | Reduce **Interior lines** until a thin blue outline separates the apricot mesas from the open sky. Search `Jean Giraud` for this scene alone. | ✓ |
 | [Jim Woodring](https://www.rawckus.com/jim-woodring-talks-about-frank/) | A Quiet Appetite | Raise **Follow contours** to bend parallel pen strokes around the stems. Leave white around both pupils. | ✓ |
 | [Spain Rodriguez](https://www.edlingallery.com/exhibitions/hard-ass-friday-nite-the-art-of-spain-rodriguez) | The Night Crew | Use **Shadow fill** to join the dark factory walls. Keep the gantry distinct above the red channel. | ✓ |
-| [Jesse Jacobs](https://www.jessejacobsart.com/comics-1/crawlspace) | Inside the Petal | Vary **Plate count** and **Julia zoom**. Follow a band of flat [screen print color](https://www.lospaziobianco.it/en/colors-shapes-and-the-spirit-interview-with-jesse-jacobs/) as it curls over the lip. | ✓ |
-| [Will Sweeney](https://www.itsnicethat.com/articles/will-sweeney-illustration-021017) | Soft Circuit | Raise **Wrist height** above the foliage. Keep **Plate offset** small enough to see each gripper against the vines. | ✓ |
 
 ## The Black Index
 
@@ -29,7 +27,6 @@ For 1.1 the contact review included all 41 shots from The Singing Spine through 
 | [Daniel Martin Diaz](https://www.danielmartindiaz.com/pages/about) | A Measure of Rain | Keep the fine lines of rain and the jetty legible between the columns. | ✓ |
 | [Takato Yamamoto](https://gallerykogure.com/artists/takato-yamamoto/) | The Lacquer Garden | Raise **Accent threshold** until vermilion picks out fine plant edges and the stone behind the water stays dark. | ✓ |
 | [Thomas Ott](https://cartoonmuseum.ch/en/ausstellungen/thomas-ott) | The White Cut | Start with **Scratchboard**. Adjust **Cut spacing** until narrow white scratches describe the pillars above a black floor. | ✓ |
-| [Tetsunori Tawaraya](https://tetsunori.com/selected-publication/) | Neon Mycelium | Try **Fluorescent ink** in place of the silver on black in *Grayworld*. Leave dark gaps between the ribs and the caps. | ✓ |
 
 ## Machine Garden
 

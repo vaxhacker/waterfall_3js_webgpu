@@ -1,5 +1,6 @@
 import { figures, tails } from '../sim/pan-ford-design'
 import { controls, type Parameter, type Settings } from '../sim/settings'
+import type { Field } from './fields'
 
 /** An amount. The ones reached for first are big. */
 interface KnobCell { kind: 'knob'; key: Parameter; big?: boolean; hint?: string }
@@ -67,4 +68,10 @@ export function applies(key: Parameter, s: Settings) {
     case 'audioPanFordTime': return spring && !beats
     default: return true
   }
+}
+
+/** Why PAN•FORD dims a part of its echo, if it does. */
+export function echoIdle(key: Field, s?: Settings) {
+  if (!s || applies(key as Parameter, s)) return
+  return s.audioPanFordTail < .5 ? `Echo type is ${tails[0]}` : `Echo repeat timing is ${s.audioPanFordSync < .5 ? 'Seconds' : 'Beats'}`
 }

@@ -79,12 +79,18 @@ fn wipeOrder(kind:u32,uv:vec2f)->f32{
   }
 }
 
+// Half the width of a clean edge, in picture heights.
+const FINE=.0015;
+
 // A slice of bread, negative inside: a square with two round shoulders.
 fn slice(p:vec2f)->f32{
   let box=abs(p-vec2f(0.,.12))-vec2f(.36,.38);
   let crumb=length(max(box,vec2f(0.)))+min(max(box.x,box.y),0.)-.05;
-  let shoulders=length(vec2f(abs(p.x)-.23,p.y+.27))-.24;
-  return min(crumb,min(shoulders,length(max(abs(p-vec2f(0.,-.3))-vec2f(.23,.18),vec2f(0.)))));
+  let shoulders=length(vec2f(abs(p.x)-.2,p.y+.27))-.26;
+  // Fills most of the dip between the shoulders.
+  let top=abs(p-vec2f(0.,-.2))-vec2f(.2,.27);
+  let filling=length(max(top,vec2f(0.)))+min(max(top.x,top.y),0.);
+  return min(crumb,min(shoulders,filling));
 }
 
 fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
@@ -110,9 +116,10 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       let s=sin(turn);
       let d=(uv-.5)*wide;
       let q=vec2f(c*d.x+s*d.y,c*d.y-s*d.x)/(wide*max(ease,1e-4))+.5;
-      if(inside(q)){return second(q);}
       let gap=length(max(abs(q-.5)-.5,vec2f(0.)))*ease;
-      return first(uv)*(1.-.5*shade*exp(-24.*gap));
+      let below=first(uv)*(1.-.5*shade*exp(-24.*gap));
+      let rim=(.5-abs(q-.5))*wide*ease;
+      return blend(below,second(clamp(q,vec2f(0.),vec2f(1.))),smoothstep(-FINE,FINE,min(rim.x,rim.y)));
     }
     case 18u { // Page peel, from the lower right corner around a roll
       let away=normalize(vec2f(-1.,-1.));
@@ -130,14 +137,15 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
         front=fold-radius*lift;
       }else{back=fold-.5*TAU*radius-(at-fold);}
       let behind=uv+away*(back-at)/wide;
+      let below=second(uv)*(1.-.5*shade*exp(-9.*max(reach-radius,0.)));
       if(back>=0.&&inside(behind)){
         let round=sat(reach/radius);
         let shine=.72+.28*sqrt(1.-round*round);
-        return blend(first(behind),vec3f(.93),.72)*shine;
+        return blend(below,blend(first(behind),vec3f(.93),.72)*shine,sat((radius-reach)/(2.*FINE)));
       }
       let page=uv+away*(front-at)/wide;
       if(front>=0.&&inside(page)){return first(page)*(1.-.35*shade*exp(-18.*max(-reach,0.)));}
-      return second(uv)*(1.-.5*shade*exp(-9.*max(reach-radius,0.)));
+      return below;
     }
     case 19u { // Tiles, turning over one after the other
       let grid=vec2f(max(2.,round(5.*wide.x)),5.);
@@ -158,8 +166,8 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       let d=slice((uv-place)*wide/scale);
       if(d<-.045){return second(uv);}
       let crust=mix(vec3f(.86,.6,.29),vec3f(.42,.21,.08),sat((d+.045)/.045));
-      if(d<0.){return crust;}
-      return first(uv)*(1.-.5*shade*exp(-26.*d*scale));
+      let below=first(uv)*(1.-.5*shade*exp(-26.*max(d,0.)*scale));
+      return blend(crust,below,smoothstep(-FINE,FINE,d*scale));
     }
   }
 }
@@ -204,7 +212,7 @@ fn keyed(kind:u32,color:vec3f)->f32{
     return vec4f(select(first(uv),desk.border.rgb,on),1.);
   }
   if(kind>=14u&&kind!=20u){return vec4f(moved(kind,uv,p),1.);}
-  let soft=.0015+.25*desk.way.z*desk.way.z;
+  let soft=FINE+.25*desk.way.z*desk.way.z;
   let line=.06*desk.border.w;
   // The edge starts and ends outside the picture, with its border.
   let edge=mix(-soft-line,1.+soft+line,p);

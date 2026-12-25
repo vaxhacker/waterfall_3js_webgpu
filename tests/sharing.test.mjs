@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
       export { formerScene, previousTitles, renamedScenes, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
-      export { readShare, readTour, shareURL, tourURL } from './src/sim/share'
+      export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
       export { assignable } from './src/sim/destinations'
@@ -37,7 +37,7 @@ const { outputFiles } = await build({
 })
 const {
   pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
-  restoreScene, shareURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
+  restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -209,13 +209,36 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
   assert.equal(saved.name, 'Local test')
 })
 
-test('links and saved tours with a scene that was taken out open the one before it', async () => {
-  const old = 'The Bronze Meridian', instead = 'The Fourteenth Mark'
-  assert.equal(JSON.parse(await readShare('#p=1j2p5bf')).preset, instead)
+test('links and saved tours with a scene that was taken out open the one that took its place', async () => {
+  const gone = [
+    ['The Bronze Meridian', '1j2p5bf', 'The Fourteenth Mark'],
+    ['The Orchard Is Weightless', 'e86c46', 'Catchment'],
+    ['Two Bodies, One Shadow', 'ul9tef', 'Nickel Orchard'],
+    ['A Ribbon with One Side', 'g2t6df', 'Nickel Orchard'],
+    ['Rain Made of Mirrors', 'di1xsl', 'Catchment'],
+    ['Spare Parts for the Sun', '12qdcs0', 'Twelve Places at Midnight'],
+    ['Static in the Fruit Bowl', 'u1tii5', 'Twelve Places at Midnight'],
+    ['Capacitor Beach', '1u5qac8', 'Radio at the Narrows'],
+    ['Pocket Archipelago', 'h4aoae', 'Two Signals West'],
+    ['Runout Groove', 'utwzy4', 'Black on Chrome'],
+    ['Salt on the Needle', '1v92or8', 'Black on Chrome'],
+    ['The Mirror Gives Way', '1mwwbny', 'Motor Oil Mirage'],
+    ['The Last Chord', '161t57q', 'Dial-Up Paradise'],
+    ['Inside the Petal', '18cn33i', 'The Apricot Sea'],
+    ['Soft Circuit', '1sqmbe6', 'The Night Crew'],
+    ['Neon Mycelium', 'e6ghhg', 'The Lacquer Garden'],
+  ]
   const saved = await readTour(wire('tour', {
-    name: 'Local test', loop: false, cues: [{ scene: old, hold: 6, mode: 'Cut', in: 0, out: 0 }],
+    name: 'Local test', loop: false, cues: gone.map(([scene]) => ({ scene, hold: 6, mode: 'Cut', in: 0, out: 0 })),
   }))
-  assert.equal(saved.cues[0].scene, instead)
+  for (const [i, [old, code, instead]] of gone.entries()) {
+    assert.ok(presets.every(({ name }) => name !== old), old)
+    assert.ok(presets.some(({ name }) => name === instead), instead)
+    assert.equal(JSON.parse(await readShare('#p=' + code)).preset, instead, old)
+    assert.equal(saved.cues[i].scene, instead, old)
+  }
+  // Its ratings were for its own picture, so no other scene gets them.
+  assert.ok(gone.every(([old]) => previousTitles.has(old) && !renamedScenes.has(old)))
 })
 
 test('a title from before leads straight to a scene, and one that was taken out kept its settings', () => {
@@ -227,22 +250,25 @@ test('a title from before leads straight to a scene, and one that was taken out 
 })
 
 test('an edited copy of a scene that was taken out looks as it did', async () => {
-  const old = 'The Bronze Meridian', patch = { $mix: 1, flow: 7.25 }
-  const was = validateSettings({ ...defaults, ...formerSettings[old], flow: 7.25 })
   const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
-  const side = { preset: old, patch }
-  const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
-  const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
-  assert.deepEqual(validateSettings(linked.settings), was)
-  assert.deepEqual(Crossfader.restore(linked.crossfader).slot('B').settings, was)
-  const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
-  const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [stop] }))
-  assert.deepEqual(tour.cues[0].settings, was)
-  const { tours: [stored] } = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] }))
-  assert.deepEqual(stored.cues[0].settings, was)
-  // It keeps its macros too, by the names people know.
-  assert.deepEqual(macros(was).slice(0, 3).map(({ label }) => label), ['Draw wire', 'Broken ledge', 'Stretch the light'])
-  assert.equal(macroPresets(was)[0].name, 'Ring of hours')
+  for (const [old, former] of Object.entries(formerSettings)) {
+    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...former, flow: 7.25 })
+    const side = { preset: old, patch }
+    const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+    const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
+    assert.deepEqual(validateSettings(linked.settings), was, old)
+    assert.deepEqual(Crossfader.restore(linked.crossfader).slot('B').settings, was, old)
+    const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
+    const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [stop] }))
+    assert.deepEqual(tour.cues[0].settings, was, old)
+    const { tours: [stored] } = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] }))
+    assert.deepEqual(stored.cues[0].settings, was, old)
+  }
+  // It keeps its macros too, by the names people know, and what their panel wears.
+  const dial = { ...defaults, ...formerSettings['The Bronze Meridian'] }
+  assert.deepEqual(macros(dial).slice(0, 3).map(({ label }) => label), ['Draw wire', 'Broken ledge', 'Stretch the light'])
+  assert.equal(macroPresets(dial)[0].name, 'Ring of hours')
+  assert.equal(formerScene('The Last Chord').macroLook.wallpaper, 'Neon')
 })
 
 test('a long tour of scenes that were taken out opens without a wait', () => {
@@ -320,6 +346,31 @@ test('Ribbon Candy links and tours made before the landing eddies keep their smo
   const url = await shareURL(sceneJSON(now, new CameraRig(), new Simulation(), 0), 'https://example.com/')
   const opened = restoreScene(await readShare(new URL(url).hash), new CameraRig(), new Simulation()).settings
   for (const key of eddies) assert.equal(opened[key], now[key], key)
+})
+
+test('a lighthouse that somebody moved stands where they put it, in links from before and after the scenes moved theirs', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8')), site = 'https://example.com/'
+  const place = ({ signalTower, towerX, towerZ, keyX, keyY, keyZ, fillX, fillY, fillZ }) => ({ signalTower, towerX, towerZ, keyX, keyY, keyZ, fillX, fillY, fillZ })
+  const open = async (hash) => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const cliff = { towerX: -5.21, towerZ: -4.33 }
+  for (const [name, old] of Object.entries({
+    'Escape Key Observatory': { signalTower: 0.88, ...cliff }, 'The Last Ferryman': { signalTower: 0.78, ...cliff },
+    'A Place for the Mist': { signalTower: 0.96, ...cliff }, 'Tide at Daybreak': { signalTower: 0.98, ...cliff },
+    'The Pier Keeps Time': { signalTower: 1, towerX: -6.2, towerZ: -1, keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1 },
+  })) {
+    const index = presets.findIndex(p => p.name === name), now = preset(index)
+    assert.notEqual(now.towerZ, old.towerZ, name)
+    // A link holds only what differs from the scene. Moved along X alone, the rest is as it was then.
+    for (const moved of [{}, { towerX: 3.2 }, { towerZ: 2.5 }, { signalTower: 1.3 }, { towerX: 3.2, towerZ: 2.5, signalTower: 1.3 }])
+      assert.deepEqual(place(await open(wire('scene', [name, { $mix: 1, bloom: 41, ...moved }, camera, 7, 6, 12, true]))), place({ ...now, ...old, ...moved }), name)
+    // One sent today, also with the tower put back into the cliff. Files hold every value.
+    for (const moved of [{}, { towerX: 3.2 }, old]) {
+      const s = { ...now, ...moved }, json = sceneJSON(s, new CameraRig(), new Simulation(), index)
+      assert.deepEqual(place(await open(new URL(await shareURL(json, site)).hash)), place(s), name)
+      assert.deepEqual(place(restoreScene(json, new CameraRig(), new Simulation()).settings), place(s), name)
+    }
+    assert.deepEqual(place(await open(new URL(presetURL(index, site)).hash)), place(now), name)
+  }
 })
 
 test('links, tours and A/B slots of Hemp Garden from before its close-up open as they were sent', async () => {

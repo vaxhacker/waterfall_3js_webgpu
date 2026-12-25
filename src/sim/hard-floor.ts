@@ -1,8 +1,9 @@
+import { landedShare } from './boil-away'
 import { worksRunning } from './headworks-design'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { defineDials } from './dials'
-import { designerUniforms, joinedSheet } from './designer'
+import { besideScale, designerUniforms } from './designer'
 import { outfallContacts } from './foundry'
 import { landingShape } from './whitewater'
 import { envelope, type CascadeTransit } from './cascade'
@@ -220,7 +221,7 @@ export class HardFloor {
   private feed(s: Settings, transit: CascadeTransit, dt: number, arrival?: number) {
     const tap = riverFlow(s)
     const flight = fallTime(s)
-    const flow = arrival ?? (tap + (transit.profile[15]! - tap) * transportWeight(s)) * envelope(transit.seconds - flight * transit.stretch, s)
+    const flow = landedShare(s) * (arrival ?? (tap + (transit.profile[15]! - tap) * transportWeight(s)) * envelope(transit.seconds - flight * transit.stretch, s))
     if (flow <= 0 || s.fallDirection === 0) return
     const shape = designerUniforms(s)
     const [span, arc, broad, site, ax, az, width, reach] = landingShape(s, shape)
@@ -251,7 +252,7 @@ export class HardFloor {
       }
     }
     if (side) {
-      const scale = (1 - shape[0] * shape[11]) * (1 + shape[0] * joinedSheet(shape[11]) * (Math.min(2.5, shape[1]) - 1))
+      const scale = (1 - shape[0] * shape[11]) * (1 + shape[0] * (besideScale(Math.min(2.5, shape[1]), shape[11], shape[0]) - 1))
       // Distribute the side share among the four free outlets by width.
       for (const [offset, dz, size] of branches) {
         this.land(x + ax * offset * scale, z + az * offset * scale + dz,

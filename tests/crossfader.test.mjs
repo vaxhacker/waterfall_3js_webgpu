@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -75,6 +77,24 @@ test('scrubbing backward is absolute, preserves edits and never completes a slid
   assert.equal(mix.slot('A').settings.flow, 3)
   assert.equal(mix.slot('B').settings.flow, 13)
   assert.equal(mix.slot('B').settings.quality, 'High')
+})
+
+test('a long tour of morphs lets go of the scenes it has left', async () => {
+  // The edit history keeps the scene from before the tour.
+  const first = preset(0), left = []
+  for (let i = 1, from = first; i <= 40; i++) {
+    const to = preset(i % 5)
+    morph(from, to, .3, false)
+    morph(from, to, .6, true)
+    left.push(new WeakRef(to))
+    from = to
+  }
+  setFlagsFromString('--expose-gc')
+  for (let i = 0; i < 3; i++) {
+    await new Promise(setImmediate)
+    runInNewContext('gc')()
+  }
+  assert.ok(first && left.filter((scene) => scene.deref()).length <= 2)
 })
 
 test('Breakup scale stays with its own scene until the change is over, whichever way it runs', () => {

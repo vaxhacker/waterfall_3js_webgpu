@@ -7,12 +7,12 @@ import { CameraRig } from '../sim/camera'
 import { Simulation } from '../sim/dynamics'
 import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
 import { alignShots, cleanMix } from '../sim/match-cut'
-import { morph, isBlend, type SlideFrame } from '../sim/slides'
+import { morph, isBlend, type SlideFrame, type Transition } from '../sim/slides'
 import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
 import { videoEffectDials, videoEffectsActive, videoEffectsBetween } from '../sim/video-effects'
 import { stainActive } from '../sim/water-stain'
-import { landscapes } from './cache'
+import { halfway, landscapes } from './cache'
 import { fieldKey } from './field'
 import type { Renderer } from './renderer'
 import { SwitcherPass } from './switcher'
@@ -20,6 +20,8 @@ import { isLayer } from '../sim/switcher'
 import type { LandscapeData } from './preparation'
 
 const stationary = new Set<string>()
+/** A mesh that someone waits for goes up in so many pictures, each a few milliseconds longer. */
+const uploads = 3
 
 /** The second scene stays inside or over the first at the far end of the fader. */
 const layered = ({ coverage, switcher }: SlideFrame) => coverage !== undefined || (!!switcher && isLayer(switcher.name))
@@ -50,6 +52,10 @@ export class Stage {
   get preparing() {
     return !!this.planned
   }
+  /** The next scene is ready, and the one on screen goes on alone until then. */
+  get staged() {
+    return this.preparing && !this.blend && !!this.incoming && !this.incoming.renderer?.uploading
+  }
   private image: GPUTexture | null = null
   /** The other finished picture and the pass that joins the two, for the TOASTER. */
   private near: GPUTexture | undefined
@@ -77,6 +83,10 @@ export class Stage {
   get scrubbing() {
     return this.reversed !== undefined
   }
+  /** Nothing but one scene is on screen. */
+  get single() {
+    return !this.blending && !this.effect
+  }
   get blending() {
     return this.blend !== null && (!this.scrubbing || (this.blend.progress > 0 && (layered(this.blend) || this.blend.progress < 1)))
   }
@@ -99,7 +109,8 @@ export class Stage {
     for (const at of [.25, .75]) void this.renderer?.compileScene(this.budget.render(morph(source, target, at, false)), true)
   }
   // Prepare the next cue in advance without starting its physics or camera.
-  prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings, waterReveal = 0) {
+  prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings, waterReveal = 0,
+    blends = blending && source && this.planned !== target ? this.along(source, target) : []) {
     if (!this.renderer || this.blend) return
     if (this.planned !== target) {
       this.cancel()
@@ -107,7 +118,7 @@ export class Stage {
       this.meets = blending
       // The next stop of a tour is chosen, not guessed. Phones build it too.
       landscapes.prefetch(target, true)
-      this.renderer.prefetch(this.budget.render(target))
+      this.renderer.prefetch(this.budget.render(target), true, (landscapes.compact ? [] : blends).map((s) => this.budget.render(s)))
       if (blending && source) this.compileBetween(source, target)
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
@@ -129,6 +140,49 @@ export class Stage {
   private prefetchMidway(source: Settings, target: Settings) {
     const midway = morph(source, target, 0.5, false)
     if (!this.renderer!.matches(midway)) landscapes.prefetch(midway)
+  }
+  /** The pictures of a blend on the way to a scene. Its own settings stay there,
+   * and only those of the scene that leaves change. */
+  private along(source: Settings, target: Settings, cascade = false) {
+    return [target, ...halfway.map((at) => morph(source, target, at, cascade))]
+  }
+  /** What the scene that someone waits for still lacks. */
+  private asked: { target: Settings; missing: (() => boolean) | undefined; steps: number; failed: boolean } | undefined
+  /** Someone waited in this frame, so it says little about the speed of the scene. */
+  awaited = false
+  /** An effect of the scene that was waited for does not compile, tried twice. */
+  get refused() {
+    return !!this.asked?.failed
+  }
+  /** Whether the scene on screen has to play on before it can go over into this
+   * one. Its land, its effects and what a blend draws on the way are asked for
+   * once. Then its mesh goes up, a little in each frame. */
+  awaits(target: Settings, mode: Transition, source: Settings, waterReveal = 0) {
+    const { renderer } = this, blending = isBlend(mode)
+    if (!renderer) return false
+    const known = this.asked?.target === target
+    if (!known) this.asked = undefined
+    const blends = known || !blending ? [] : mode === 'Match' ? [target] : this.along(source, target, mode === 'Cascade morph')
+    this.prepare(target, blending, 0.31 + (this.asked?.steps ?? uploads) / 45, 1 / 60, source, waterReveal, blends)
+    this.asked ??= this.ask(target, blends, renderer)
+    const { asked } = this
+    if (this.incoming && asked.steps > 1) asked.steps--
+    this.awaited = !!asked.missing?.() || !!this.incoming?.renderer?.uploading
+    return this.awaited
+  }
+  private ask(target: Settings, blends: readonly Settings[], renderer: Renderer) {
+    const asked: NonNullable<typeof this.asked> = { target, missing: undefined, steps: uploads, failed: false }
+    // A next scene that stands already is not asked for again. A phone has room
+    // for one land at a time, and that place belongs to the way there.
+    const between = landscapes.compact ? [] : blends.filter((s) => !renderer.matches(s) && fieldKey(s) !== fieldKey(target))
+    asked.missing = landscapes.requestScene(target, {
+      blends,
+      effects: () => renderer.prefetch(this.budget.render(target), true, blends.map((s) => this.budget.render(s))),
+      lands: this.incoming?.renderer?.matches(target) ? between : [target, ...between],
+      stands: (s) => !!this.incoming?.renderer?.matches(s),
+      failed: () => { asked.failed = true },
+    })
+    return asked
   }
   /** An edit of the rock on screen is built first, and can take the place of
    * the next scene in the queue or in memory. Ask for that one again after it.
@@ -160,6 +214,7 @@ export class Stage {
    * With its first branches it needs other land, and is drawn as it was until
    * that is built. */
   retarget(target: Settings) {
+    if (this.asked && this.asked.target === this.planned) this.asked.target = target
     if (this.planned) this.planned = target
     if (!this.blend) return
     if (this.outgrown(target) && !landscapes.has(target)) landscapes.prefetch(target)
@@ -170,6 +225,7 @@ export class Stage {
     return this.incoming?.renderer?.matches(target) === false
   }
   cancel() {
+    this.asked = undefined
     this.planned = undefined
     this.pendingPartner = undefined
     if (this.reversed && this.incoming?.renderer) this.renderer?.takeTargets(this.incoming.renderer)
@@ -238,6 +294,7 @@ export class Stage {
   }
   transition(frame: SlideFrame, prepared?: LandscapeData) {
     if (!this.renderer) return
+    this.asked = undefined
     if (this.planned && this.planned !== frame.target) this.cancel()
     const effect =
       !frame.complete &&

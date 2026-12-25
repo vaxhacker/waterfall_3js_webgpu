@@ -10,7 +10,7 @@ import { deerLevels, type SkinJob } from './deer-mesh'
 import { deerMotion } from './deer-motion'
 import { poseFloats, solvePose, type DeerPose } from './deer-pose'
 import { jointIndex, rigOf, type Joint, type Point3 } from './deer-rig'
-import { herdOf, type Deer } from './deer-sites'
+import { herdOf, siteKey, type Deer } from './deer-sites'
 import { DeerSkins, type Drawn } from './deer-skins'
 
 /** Numbers of the shader's DeerLook and of its DeerPose. */
@@ -64,7 +64,10 @@ export class DeerHerd {
   private antlers = 0
   /** The antlers each male wore in the last picture. */
   private readonly worn = new Map<string, Drawn>()
-  /** Changes whenever their shadows would. */
+  /** The moment of the last picture, and the antlers that the sun's map can have. */
+  private time: number | undefined
+  private horns: readonly (Drawn | undefined)[] = []
+  /** Changes whenever their shadows would, other than by the time going on. */
   revision = 0
 
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
@@ -76,7 +79,7 @@ export class DeerHerd {
   /** Bring the deer of a scene. `place` names its ground. The old ones stay
    * until the new have their skins, unless a photo waits for them. */
   gather(s: Settings, terrain: Terrain, place: string, wait: boolean) {
-    const size = authoredSettings(s).deerSize, key = [place, s.deer, s.deerKind, size, s.opening, redwoodGround(s)].join()
+    const size = authoredSettings(s).deerSize, key = [place, s.deer, s.deerKind, size, s.opening, redwoodGround(s), siteKey(s, terrain)].join()
     if (this.key !== key || this.terrain !== terrain) {
       this.coming = { deer: herdOf(s, terrain), size, age: ageOf(s) }
       // Nobody waits on ground that is gone.
@@ -115,7 +118,7 @@ export class DeerHerd {
     this.antlers = ageOf(s)
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
-      const pose = poses?.[i] ?? deerMotion(deer, s, time), { animal, seed, size } = deer, rig = rigOf(animal)
+      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer), { animal, seed, size } = deer, rig = rigOf(animal)
       solvePose(rig, pose, this.data, i * poseFloats, size)
       const { at: { head: atlas }, ring: { middle, axis }, skull } = rig
       this.data.set([
@@ -138,19 +141,26 @@ export class DeerHerd {
       }), headsAt + headFloats * i)
       this.data.set(shadeUnder(deer, pose), groundsAt + groundFloats * i)
     }
+    // The deer of a scene cast a shadow, which has to follow a setting in a paused scene too, and once more when a new pair of antlers is built.
+    const males = this.size && this.antlers > 0 ? this.deer.filter(({ animal }) => animal.role === 'male') : []
+    const horns = males.map(({ animal, seed }) => this.skins.get({ part: 'antlers', animal, level: 2, age: this.antlers, seed }, false))
+    const posed = time === this.time && this.data.subarray(0, looksAt).some((value, i) => value !== this.sent[i])
+    if (posed || horns.length !== this.horns.length || horns.some((pair, i) => pair !== this.horns[i])) this.revision++
+    this.time = time
+    this.horns = horns
     if (this.data.every((value, i) => value === this.sent[i])) return false
     this.sent.set(this.data)
     this.device.queue.writeBuffer(this.buffer, 0, this.data)
     return true
   }
   /** Where legs stand in the pool, as `waders` in common.wgsl has them. The
-   * water is this high now. */
+   * water is this high now, and nobody makes rings from under it. */
   legsInWater(level: number) {
     const legs = new Float32Array(4 * deerLimit)
     let count = 0
     for (const [i, { stance, size, animal, ground }] of this.deer.entries()) {
       const look = this.data.subarray(looksAt + lookFloats * i), x = look[13]!, z = look[15]!
-      if (stance === 'Lying down' || ground(x, z) > level) continue
+      if (stance === 'Lying down' || ground(x, z) > level || look[14]! + size * rigOf(animal).at.bladeL[1] < level) continue
       const reach = .365 * size * rigOf(animal).at.bladeL[1], ahead = reach * look[26]!, along = reach * look[27]!
       legs.set([x + ahead, z + along, x - ahead, z - along], 4 * count++)
     }
