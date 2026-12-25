@@ -28,6 +28,8 @@ export class BoneFilm extends LitElement {
     super()
     this.resting = false
   }
+  /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */
+  drop() { this.pull.drop() }
   private set(key: 'maskRibs' | 'maskRibSpan', value: number) {
     const [, min, max, step] = controls[key], next = snap(value, min, max, step)
     if (next !== this.settings[key]) emit(this, 'tune', { [key]: next })

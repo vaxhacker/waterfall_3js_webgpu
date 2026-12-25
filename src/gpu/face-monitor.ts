@@ -18,6 +18,8 @@ export interface FaceShot {
   /** The canvas in device pixels. Nothing is drawn without a size. */
   size(): { across: number, down: number }
   failed(): void
+  /** Makes the picture. The window brings this code along, so the start of the page never loads it. */
+  open(canvas: HTMLCanvasElement): FaceMonitor
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
 }
@@ -160,6 +162,8 @@ function reach({ corners, face }: FaceMesh) {
  * water from its mouth, or on film. It uses the mesh and the stone of the
  * scene, never the scene. It stops with its canvas and never reads a picture back. */
 export class FaceMonitor {
+  /** How lab.ts tells it from the other pictures. */
+  readonly face = true
   private held: ReturnType<typeof connect> | undefined
   private mesh: Mesh | undefined
   private images: { color: GPUTexture, depth: GPUTexture | undefined, views: [GPUTextureView, GPUTextureView | undefined] } | undefined
@@ -331,19 +335,20 @@ export class FaceMonitor {
     this.close()
     this.shot.failed()
   }
-  private release() {
+  private release(keep = false) {
     const { held, mesh, images } = this
     held?.numbers.destroy()
     held?.shade.destroy()
     held?.bowl.destroy()
-    held?.context.unconfigure()
+    if (!keep) held?.context.unconfigure()
     mesh?.buffer.destroy()
     images?.color.destroy()
     images?.depth?.destroy()
     this.held = this.mesh = this.images = this.passes = this.device = this.turned = undefined
   }
-  close() {
-    this.release()
+  /** A window that is only covered or folded keeps its last picture. */
+  close(keep = false) {
+    this.release(keep)
     this.last = -Infinity
     this.deferred = false
   }

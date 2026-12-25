@@ -50,11 +50,12 @@ export function leversOf({ part, moves }: Handle, s: Settings, look: FaceLook, w
 export function pulled(levers: readonly Lever[], across: number, down: number): number[] {
   const [a, b] = levers
   if (!a) return []
-  const along = (lever: Lever) => (across * lever[0] + down * lever[1]) / (lever[0] ** 2 + lever[1] ** 2)
+  const along = (lever: Lever) => (across * lever[0] + down * lever[1]) / (lever[0] ** 2 + lever[1] ** 2 || 1)
   if (!b) return [along(a)]
   const turn = a[0] * b[1] - a[1] * b[0]
   // Two that point the same way can't be told apart, so each takes its share.
-  if (Math.abs(turn) < .3 * Math.hypot(...a) * Math.hypot(...b)) return [along(a), along(b)]
+  // One that moves nothing right now stays where it is.
+  if (Math.abs(turn) <= .3 * Math.hypot(...a) * Math.hypot(...b)) return [along(a), along(b)]
   return [(across * b[1] - down * b[0]) / turn, (a[0] * down - a[1] * across) / turn]
 }
 

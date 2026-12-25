@@ -34,6 +34,8 @@ export class ToothChart extends LitElement {
     super()
     this.resting = false
   }
+  /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */
+  drop() { this.pull.drop() }
   private set(key: 'maskFangs' | 'maskBite' | 'maskTusks', value: number) {
     const [, min, max, step] = controls[key], next = snap(value, min, max, step)
     if (next !== this.settings[key]) emit(this, 'tune', { [key]: next })
@@ -48,7 +50,7 @@ export class ToothChart extends LitElement {
       move: (across, down) => {
         if (below) return this.set('maskTusks', maskTusks - down * scale / 1.1)
         const travel = way(across, down)
-        side ??= Math.abs(across) >= Math.abs(down)
+        if (across || down) side ??= Math.abs(across) >= Math.abs(down)
         if (side) this.set('maskFangs', maskFangs + travel / perTooth)
         else this.set('maskBite', maskBite - travel * scale / .8)
       },

@@ -1,5 +1,5 @@
 import type { PropertyDeclarations } from 'lit'
-import type { FaceShot } from '../gpu/face-monitor'
+import { FaceMonitor, type FaceShot } from '../gpu/face-monitor'
 import type { FaceLook } from '../gpu/face-view'
 import type { Settings } from '../sim/settings'
 import { SceneGlass } from './scene-glass'
@@ -15,14 +15,16 @@ export class FaceGlass extends SceneGlass {
   declare film: boolean
   protected override look(): FaceShot {
     const host = this
-    return {
+    const shot: FaceShot = {
       // Asked again with every picture, because this runs before the attributes are read.
       get face() { return host.film ? 'film' : 'lamp' },
       settings: () => this.settings,
       look: () => this.facing,
       size: () => this.size,
       failed: () => { this.failed = true },
+      open: (canvas) => new FaceMonitor(canvas, shot),
     }
+    return shot
   }
   protected override updated(changed: Map<PropertyKey, unknown>) {
     super.updated(changed)

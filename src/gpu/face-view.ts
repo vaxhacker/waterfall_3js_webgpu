@@ -55,14 +55,16 @@ export type FacePart = 'crown' | 'cheek' | 'socket' | 'gaze' | 'tooth' | 'jaw'
 export function faceParts(s: Settings): Record<FacePart, Point> {
   const own = faceAlone(s), point = carving(own), at = (x: number, y: number, z: number) => point(x, y, z).p
   const right = orbit(s, 1), left = orbit(s, -1), size = 0.93 * left.rx * Math.min(1, 1.68 * s.maskPop)
-  const tips = fangUniforms(Object.create(own, { maskDrips: { value: 1 } }) as Settings, { at: () => 0 })
+  const tips = fangUniforms(Object.create(own, { maskDrips: { value: 1 } }) as Settings, { at: () => 1 })
+  // Short rows have fewer places for beads. An unused one is all zeros.
+  const canine = [12, 4, 0].find((i) => tips[i + 3]) ?? 12
   return {
     crown: at(0, 4.6, 0.1),
     cheek: at(-(2.17 + 0.16 * (s.maskCheeks - 0.45)), 1.3, 0.4),
     socket: at(right.x + right.rx * 0.8, right.y + right.ry * 0.72, 1.1),
     gaze: at(-left.x - 0.364 * s.maskLook * size, left.y - 0.18 * size, 0.46 + 0.568 * s.maskPop + 0.9 * size),
     // The outer canine on the right, or the smooth edge where there are no teeth.
-    tooth: Math.round(s.maskFangs) ? [tips[12]!, tips[13]!, tips[14]!] : at(0.62, 0.18, 1.1),
+    tooth: Math.round(s.maskFangs) ? [tips[canine]!, tips[canine + 1]!, tips[canine + 2]!] : at(0.62, 0.18, 1.1),
     jaw: at(1.52, 0.1 - 1.86 * s.maskJaw, 0.62),
   }
 }

@@ -95,6 +95,25 @@ export async function checkOpenWide(page) {
     await page.mouse.up()
     assert.equal((await asked()).maskJaw, 1, 'a drag the browser takes away is put back')
 
+    // A drag ends with its scene. Neither the rest of the way nor Escape writes the old values into the next one.
+    for (const [part, place] of [['.grip[data-part=jaw]', [.5, .5]], ['tooth-chart', [.5, .4]], ['bone-film', [.7, .5]], ['gaze-lamps', [.75, .5]], ['shade-guide', [.5, .3]]]) {
+      await set({ maskJaw: 1, maskWidth: 1, maskFangs: 9, maskRibs: 2, maskHue: 180, maskTint: .5 })
+      await wait()
+      const box = await panel.locator(part).boundingBox(), x = box.x + place[0] * box.width, y = box.y + place[1] * box.height
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 12, y + 20, { steps: 4 })
+      assert.notDeepEqual(await asked(), {}, `${part} moves`)
+      await host.evaluate(el => {
+        el.owner = {}
+        el.settings = el.base = { ...el.base, maskJaw: .4, maskWidth: 1.2, maskFangs: 14, maskRibs: 4, maskHue: 40, maskTint: .9 }
+      })
+      await wait()
+      await page.mouse.move(x + 25, y + 34, { steps: 3 })
+      await page.mouse.up()
+      assert.deepEqual(await asked(), {}, `${part} lets go in another scene`)
+    }
+
     // A look says when it was changed, and is forgotten in another scene.
     await picker.click()
     await panel.getByRole('option', { name: 'Neon fossil', exact: true }).click()

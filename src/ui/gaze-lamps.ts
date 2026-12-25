@@ -26,6 +26,8 @@ export class GazeLamps extends LitElement {
     super()
     this.resting = false
   }
+  /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */
+  drop() { this.pull.drop() }
   private set(key: 'maskLook' | 'maskPop', value: number) {
     const [, min, max, step] = controls[key], next = snap(value, min, max, step)
     if (next !== this.settings[key]) emit(this, 'tune', { [key]: next })
@@ -39,7 +41,7 @@ export class GazeLamps extends LitElement {
     this.pull.start(event, {
       move: (across, down) => {
         const far = way(across, down)
-        flat ??= Math.abs(across) >= Math.abs(down)
+        if (across || down) flat ??= Math.abs(across) >= Math.abs(down)
         if (flat) this.set('maskLook', maskLook + side * far * 2 / travel)
         else this.set('maskPop', maskPop - far * 1.4 / travel)
       },

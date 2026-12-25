@@ -90,6 +90,8 @@ export class PatientView extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
+    // The handle leaves before it hears the pointer come up.
+    if (this.resting) this.drop()
     if (!changes.has('settings')) return
     const wanted = faceTop(this.settings)
     if (!this.top) this.top = wanted
@@ -137,6 +139,12 @@ export class PatientView extends LitElement {
       move: (across, down) => set(pullHandle(handle, start, levers, across, down)),
       undo: () => set(Object.fromEntries(Object.keys(handle.moves).map((key) => [key, start[key as Parameter]]))),
     })
+  }
+  /** Lets go of a handle and puts nothing back. For a scene that is no longer the same. */
+  drop() {
+    if (!this.held) return
+    this.pull.drop()
+    this.held = undefined
   }
   private readonly release = (event: PointerEvent) => {
     if (event.type === 'pointercancel') this.pull.cancel(event)

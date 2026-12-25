@@ -36,6 +36,12 @@ export class OpenWideStudio extends InstrumentPanel {
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
+    if (changes.has('scene') || !faceCarved(this.settings)) this.letGo()
+  }
+  /** A drag starts from the values of its scene, and those don't belong in another one. */
+  private letGo() {
+    const parts = 'patient-view, tooth-chart, bone-film, gaze-lamps, shade-guide'
+    for (const part of this.renderRoot.querySelectorAll<HTMLElement & { drop(): void }>(parts)) part.drop()
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -65,8 +71,8 @@ export class OpenWideStudio extends InstrumentPanel {
     const matching = looks.find(({ id }) => matchesRecipe(s, faceLooks[id] ?? {}))?.id
     return html`<article aria-label="OPEN WIDE">
       <h2 aria-label="OPEN WIDE">${openWideMark}</h2>
-      <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
-        .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
+      <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${resting ? undefined : matching ?? this.last.name}
+        .note=${resting || matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="patient">
         <patient-view .watchVideo=${this.watchVideo} .settings=${s} .live=${now} ?resting=${resting}></patient-view>
         ${resting ? html`<button class="carve" @click=${this.carve}>Carve a face</button>` : nothing}

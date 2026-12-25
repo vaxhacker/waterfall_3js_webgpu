@@ -26,9 +26,14 @@ export interface FaceMesh {
 let room = new Float32Array(20_000 * 3 * faceStride)
 const flat: Point = [0, 1, 0]
 
+let last: { shape: string, made: FaceMesh } | undefined
+
 /** The triangles of the scene's own carving, for a window. They stay valid
  * until the next call. */
 export function faceMesh(s: Settings): FaceMesh {
+  // The lamp and the film ask for the same face one after the other.
+  const shape = faceShape.map((key) => s[key]).join()
+  if (last?.shape === shape) return last.made
   const own = faceAlone(s)
   let used = 0
   const corner = (place: Point, normal: Point, finish: number) => {
@@ -52,5 +57,6 @@ export function faceMesh(s: Settings): FaceMesh {
   gargoyle(Object.create(own, { maskRibs: { value: 0 } }) as Settings, tri, true)
   const face = used / faceStride
   for (const side of [-1, 1]) ribs(own, tri, carving(own), side, true)
-  return { corners: room.subarray(0, used), face, ribs: used / faceStride - face }
+  last = { shape, made: { corners: room.subarray(0, used), face, ribs: used / faceStride - face } }
+  return last.made
 }

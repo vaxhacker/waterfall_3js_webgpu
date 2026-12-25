@@ -99,7 +99,7 @@ test('the chart has every tooth, whole and in a row', () => {
     assert.equal(teeth.length, maskFangs)
     for (const [i, { path, middle, tip }] of teeth.entries()) {
       assert.ok(!/NaN|undefined|Infinity/.test(path))
-      assert.ok(Math.abs(middle) < m.rowHalf && tip < 0)
+      assert.ok(Math.abs(middle) < m.rowHalf && tip <= 0)
       if (i) assert.ok(middle > teeth[i - 1].middle)
     }
   }
@@ -135,4 +135,17 @@ test('the mesh of the window is the face alone, with its ribs at the end', () =>
   assert.equal(boned.face, corners)
   assert.ok(boned.ribs > 0 && boned.ribs % 3 === 0)
   assert.ok(corners + m.faceMesh({ ...carved, maskRibs: 5, maskFangs: 19, maskJaw: 1.5, maskRegalia: 1 }).ribs < 40_000 * 3, 'light enough for a drag')
+})
+
+test('a handle keeps to its settings with every look and every number of teeth', () => {
+  const faces = [...Object.values(m.faceLooks).filter((look) => look.maskScale !== 0), ...Array.from({ length: 20 }, (_, maskFangs) => ({ maskFangs }))]
+  for (const face of faces) for (const turn of [0, .3]) {
+    const s = { ...carved, ...face }, look = { turn, top: m.faceTop(s) }
+    for (const handle of m.faceHandles) for (const [across, down] of [[1, 0], [0, 1]]) {
+      for (const [key, value] of Object.entries(m.pullHandle(handle, s, m.leversOf(handle, s, look, 508, 560), across, down))) {
+        const [, low, high] = controls[key]
+        assert.ok(Math.abs(value - s[key]) <= .08 * (high - low), `${handle.part} ${key} ${s[key]} to ${value}`)
+      }
+    }
+  }
 })

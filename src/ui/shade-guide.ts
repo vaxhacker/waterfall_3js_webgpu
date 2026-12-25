@@ -39,6 +39,8 @@ export class ShadeGuide extends LitElement {
     this.hue = this.saturation = 0
     this.resting = false
   }
+  /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */
+  drop() { this.pull.drop() }
   private set({ hue, saturation }: Shade) {
     if (hue !== this.hue || saturation !== this.saturation) emit<Shade>(this, 'shade', { hue, saturation })
   }
