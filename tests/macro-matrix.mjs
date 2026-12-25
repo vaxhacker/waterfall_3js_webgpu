@@ -58,7 +58,7 @@ export function macroMatrix(m) {
           const end = p < 50 ? low : high
           const amount = (Math.abs(p - 50) / 50) ** curve
           const expected =
-            ['viscosity', 'magmaViscosity', 'gasPressure', 'skinDepth', 'orreryYear', 'orreryMoonPeriod', 'orreryPlanetPeriod',
+            ['viscosity', 'magmaViscosity', 'gasPressure', 'skinDepth', 'orreryYear', 'orreryMoonPeriod', 'orreryPlanetPeriod', 'frontDistance',
               'audioWf2080Attack', 'audioWf2080Release', 'audioWf2080Speed'].includes(key)
               ? Math.exp(Math.log(home) * (1 - amount) + Math.log(end) * amount)
               : home * (1 - amount) + end * amount

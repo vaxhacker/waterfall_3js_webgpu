@@ -26,12 +26,19 @@ const { outputFiles } = await build({
       camera.update(innerWidth / innerHeight, scene.fov, 0, scene, terrain)
       Object.assign(studio, { readTerrain: () => terrain, readLand: () => terrain, running: true, pins: [] })
       // The same scene as one deep lake.
-      const lake = Object.assign(Object.create(terrain), { at: () => -9 })
+      const lake = Object.create(terrain, { heights: { value: terrain.heights.map(() => -9) } })
       window.sink = (deep) => {
         studio.readLand = () => deep ? lake : terrain
         studio.requestUpdate()
         return studio.updateComplete
       }
+      window.visit = (name) => {
+        const next = name ? preset(presets.findIndex(p => p.name === name)) : scene, there = landscapes.read(next).terrain
+        Object.assign(studio, { readTerrain: () => there, readLand: () => there, settings: next, live: next })
+        return studio.updateComplete
+      }
+      // The search for places runs between the frames.
+      window.places = async (what = 'done') => { while (!studio.offer?.[what]) await new Promise((next) => setTimeout(next, 20)); await studio.updateComplete }
       window.start = (patch = {}) => {
         window.sent = []
         studio.settings = studio.live = { ...scene, ...patch }
@@ -44,7 +51,7 @@ const { outputFiles } = await build({
       studio.addEventListener('tune', take)
       window.signals = []
       for (const name of ['map-lfo', 'pin-setting']) studio.addEventListener(name, ({ detail }) => window.signals.push([name, detail]))
-      Object.assign(window, { studio, hushKeys, hushLooks, reveal: (key) => revealSetting(studio, key), herd: () => readDeer(studio.settings.deer).filter(Boolean),
+      Object.assign(window, { studio, hushKeys, hushLooks, reveal: (key) => revealSetting(studio, key), herd: () => readDeer(studio.settings.deer).filter(Boolean), read: (text) => readDeer(text).filter(Boolean),
         inScene: (x, y, z) => { const p = inPicture(camera.camera, x, y, z); return [p.x * innerWidth, p.y * innerHeight] },
         stands: () => herdingOf(studio.settings, terrain).herd.map(({ slot, x, y, z }) => ({ slot, x, y, z })) })
       updateWindowStyle(shell.style, scene)
@@ -82,6 +89,7 @@ async function open(browser, { width, height, phone = false }) {
   }
   const up = async () => { await (phone ? touch('touchEnd') : page.mouse.up()); await rest() }
   await studio.locator('deer-map .ground > canvas').waitFor()
+  await page.evaluate(() => window.places())
   await rest()
   return {
     page, context, errors, studio, rest, down, move, up,
@@ -90,7 +98,8 @@ async function open(browser, { width, height, phone = false }) {
     asked: async () => { await rest(); return page.evaluate(() => window.sent.splice(0)) },
     herd: () => page.evaluate(() => window.herd()),
     button: (name) => studio.getByRole('button', { name, exact: true }),
-    choice: (name) => studio.getByRole('radio', { name, exact: true }),
+    // A pose can have the name of a whole group under the map.
+    choice: (name) => studio.locator('.this, .all').getByRole('radio', { name, exact: true }),
     slider: (name) => studio.getByRole('slider', { name, exact: true }),
   }
 }
@@ -98,7 +107,7 @@ const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}
 
 async function desktop(browser) {
   const t = await open(browser, { width: 1600, height: 1000 }), { page, studio, asked, herd, button, choice, slider, middle, drag, rest } = t
-  const deer = studio.locator('.deer'), chosen = studio.locator('.deer[aria-pressed=true]'), map = studio.locator('deer-map')
+  const place = studio.locator('deer-map .place'), arrangement = studio.locator('.herds button'), deer = studio.locator('.deer'), chosen = studio.locator('.deer[aria-pressed=true]'), map = studio.locator('deer-map')
   assert.deepEqual(await asked(), [], 'opening changes nothing')
   assert.equal(await studio.locator('.count output').textContent(), '0 of 9')
 
@@ -117,18 +126,21 @@ async function desktop(browser) {
 
   // Drag, take back, and turn.
   const before = await herd(), at = await middle(chosen), { width, ...corner } = await map.boundingBox(), meter = width / 15.4
-  await drag(at, [at[0] + 1.2 * meter + 5, at[1] + .6 * meter])
+  const mark = await middle(place.first())
+  await drag(at, mark)
   const moved = await herd()
-  assert.ok(Math.hypot(moved[1].x - before[1].x, moved[1].z - before[1].z) > .5, 'the deer went along')
+  near(moved[1].x, (mark[0] - corner.x) / meter - 8, .8, 'it goes to the free place it is pulled to')
   assert.deepEqual(moved[0], before[0], 'the other stays')
   const again = await middle(chosen)
   await t.down(again)
   await t.move(again, [corner.x + 7.3 * meter, corner.y + 2.4 * meter])
-  assert.equal(await studio.locator('.hand').count(), 1, 'under the falls the map marks where the hand is')
+  assert.equal(await studio.locator('.why').textContent(), 'The falls come down here', 'it stays behind the hand and says why')
+  assert.ok(await place.count() > 0, 'the free places stay on the map')
   await page.keyboard.press('Escape')
   await t.up()
   assert.deepEqual(await herd(), moved, 'Escape puts it back')
-  assert.equal(await page.locator('.hand').count(), 0)
+  await page.waitForTimeout(550)
+  assert.equal(await studio.locator('.why').textContent(), '')
   const turn = studio.locator('drag-target.turn'), handle = await middle(turn), ring = await middle(chosen)
   await drag(handle, [ring[0] + 90, ring[1]])
   near((await herd())[1].heading, 90, 12, 'it faces right')
@@ -136,11 +148,17 @@ async function desktop(browser) {
   // The keyboard does the same.
   await asked()
   await chosen.focus()
-  const [, start] = await herd()
-  await chosen.press('ArrowUp')
-  await chosen.press('Shift+ArrowUp')
-  const [, walked] = await herd()
-  assert.ok(walked.z < start.z - .5, `arrows take it toward the falls, from ${start.z} to ${walked.z}`)
+  let [, walked] = await herd(), steps = 0
+  for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
+    await chosen.press(key)
+    const [, now] = await herd()
+    steps += +(Math.hypot(now.x - walked.x, now.z - walked.z) > .05)
+    walked = now
+  }
+  assert.ok(steps >= 3, `arrows took it ${steps} of 4 steps`)
+  for (const key of ['Shift+ArrowLeft', 'Shift+ArrowRight']) await chosen.press(key)
+  const [, hopped] = await herd()
+  assert.ok(Math.hypot(hopped.x - walked.x, hopped.z - walked.z) > .8, 'with Shift to another place')
   await turn.locator('[role=slider]').press('ArrowRight')
   assert.notEqual((await herd())[1].heading, walked.heading)
   await chosen.press('Delete')
@@ -163,29 +181,63 @@ async function desktop(browser) {
   await drag(await middle(deer), [passed[0] + .5 * meter, passed[1]])
   assert.equal((await herd()).length, 1, 'and the next drag is a new one')
 
-  // A free spot takes another, and the cross sends it away.
-  const box = await map.boundingBox()
-  await page.mouse.click(box.x + .2 * box.width, box.y + .62 * box.height)
-  assert.equal((await herd()).length, 2)
-  near((await herd())[1].x, -8 + .2 * 15.4, 1.6, 'it stands where the map was pressed')
+  // A press on a free place sends the chosen one there, and nothing else on the map adds one.
+  const goal = await middle(place.last()), [stood] = await herd()
+  await page.mouse.click(...goal)
+  assert.equal((await herd()).length, 1)
+  assert.notDeepEqual((await herd())[0], stood)
+  near((await herd())[0].x, (goal[0] - corner.x) / meter - 8, .8, 'it stands where the place was')
+  const box = await map.boundingBox(), all = await herd()
+  await page.mouse.click(box.x + .5 * box.width, box.y + .95 * box.height)
+  assert.deepEqual(await herd(), all, 'the open water takes nobody')
+  await button('Add a deer').click()
   await studio.locator('.off').click()
   assert.equal((await herd()).length, 1)
   await button('Clear').click()
   assert.deepEqual(await herd(), [])
   assert.equal(await button('Clear').isDisabled(), true)
-  for (let i = 0; i < 9; i++) await button('Add a deer').click()
-  assert.equal(await studio.locator('.count output').textContent(), '9 of 9')
-  assert.equal(await button('Add a deer').isDisabled(), true)
+  // Without deer a press on a place puts one there.
+  await place.first().click()
+  assert.equal((await herd()).length, 1)
+  await button('Clear').click()
+  const full = studio.getByText('There is no other good place here.', { exact: true })
+  for (let i = 0; i < 9 && !await full.count(); i++) await button('Add a deer').click()
+  const many = (await herd()).length
+  assert.ok(many >= 3 && (many === 9 || await full.isVisible()), `${many} deer have a place`)
+
+  // A picture puts a whole arrangement in their place. This takes the last one with more than one deer.
+  let last = await arrangement.count()
+  assert.ok(last >= 2, 'there is a choice of arrangements')
+  do {
+    assert.ok(last, 'an arrangement has more than one deer')
+    await asked()
+    await arrangement.nth(--last).click()
+  } while ((await herd()).length < 2)
+  assert.equal(await arrangement.nth(last).getAttribute('aria-checked'), 'true')
+  for (const one of await deer.all()) {
+    await one.press('Enter')
+    const [x, y] = await middle(studio.locator('.off'))
+    for (const other of await studio.locator('.deer[aria-pressed=false]').all()) {
+      const [left, top] = await middle(other)
+      assert.ok(Math.hypot(x - left, y - top) > 28, 'the button that takes a deer away covers no other one')
+    }
+  }
+  const [{ deer: arranged }, ...others] = await asked()
+  assert.deepEqual([others.length, await herd()], [0, await page.evaluate((text) => window.read(text), arranged)], 'one step to take back')
+  const together = (await herd()).length
+  await chosen.press('Delete')
+  assert.equal((await herd()).length, together - 1, 'one deer leaves, the others stay')
+  assert.equal(await studio.locator('.herds [aria-checked=true]').count(), 0, 'and it is nobody\'s arrangement any more')
 
   // Where no ground carries a deer it says so, until there is one.
-  const told = studio.getByText('There is no ground for a deer here.', { exact: true })
+  const told = studio.getByText('There is no good place for a deer here.', { exact: true })
   await button('Clear').click()
-  await page.evaluate(() => window.sink(true))
+  await page.evaluate(() => window.sink(true).then(() => window.places()))
   assert.equal(await told.count(), 0)
   await button('Add a deer').click()
   assert.ok(await told.isVisible())
   assert.deepEqual(await herd(), [])
-  await page.evaluate(() => window.sink(false))
+  await page.evaluate(() => window.sink(false).then(() => window.places()))
   assert.equal(await told.count(), 0, 'other land, another chance')
   await button('Add a deer').click()
   assert.equal(await studio.locator('.count output').textContent(), '1 of 9')
@@ -194,12 +246,13 @@ async function desktop(browser) {
   await asked()
   await button('Next ready-made look').click()
   const looks = await page.evaluate(() => window.hushLooks), names = Object.keys(looks), pill = studio.locator('look-pill')
-  /** Everything a look sets, with as many deer. Where they stand depends on the scene. */
+  /** A look sets everything but where the deer stand. */
   const picked = async (name) => {
-    const [{ deer, ...rest }, more] = await asked(), { deer: herd, ...look } = looks[name]
+    const [patch, more] = await asked()
     assert.equal(more, undefined)
-    assert.deepEqual([rest, deer.length], [look, herd.length], name)
+    assert.deepEqual(patch, looks[name], name)
   }
+  const placed = await herd()
   await picked(names[0])
   assert.match(await pill.locator('[part~=trigger]').first().textContent(), new RegExp(names[0]))
   await button('Previous ready-made look').click()
@@ -210,6 +263,14 @@ async function desktop(browser) {
   assert.match(await pill.locator('[part~=trigger]').first().textContent(), /Your own/)
   await button('Next ready-made look').click()
   await picked(names[0]) // The next one follows the last one.
+  assert.deepEqual(await herd(), placed, 'and all of them left the deer where they were')
+  // To a scene without deer a look brings some.
+  await button('Clear').click()
+  await asked()
+  await button('Next ready-made look').click()
+  await page.evaluate(() => window.places())
+  await page.waitForFunction(() => window.herd().length > 0)
+  assert.deepEqual((await asked()).map((patch) => Object.keys(patch).length > 1 ? 'look' : Object.keys(patch)[0]), ['look', 'deer'])
 
   // Every setting is there once, with its LFO and pin buttons.
   assert.ok(await studio.getByText('How often they lift their heads, prick their ears and look around.').isVisible())
@@ -233,6 +294,31 @@ async function desktop(browser) {
   await page.evaluate(() => window.start({ ...window.hushLooks['Buck in the mist'], deerMovement: 0 }))
   assert.equal(await studio.getByRole('slider', { name: 'Watchfulness', disabled: true }).count(), 1)
 
+  // Undo or another scene during the search: the deer of the look stay away. The mist asks for a new search.
+  const left = await page.evaluate(async () => {
+    const leave = async (patch, away) => {
+      await window.start(patch)
+      const before = window.studio.settings
+      window.studio.renderRoot.querySelector('look-pill').renderRoot.querySelectorAll('button')[1].click()
+      await window.studio.updateComplete
+      const searching = !window.studio.offer?.done
+      await away(before)
+      await window.places()
+      return [searching, window.sent.length, window.studio.settings.deer]
+    }
+    return {
+      undo: await leave({ mist: 31 }, (before) => { window.studio.settings = window.studio.live = before }),
+      scene: await leave({ mist: 32 }, () => window.visit('First Snow')),
+    }
+  })
+  assert.deepEqual(left, { undo: [true, 1, ''], scene: [true, 1, ''] }, 'searching, edits asked for, deer')
+  // Where nothing finds a place a look says so.
+  await page.evaluate(() => window.visit().then(() => window.sink(true)).then(() => window.start()))
+  await button('Next ready-made look').click()
+  await page.evaluate(() => window.places())
+  await studio.getByText('There is no good place for a deer here.', { exact: true }).waitFor()
+  await page.evaluate(() => window.sink(false).then(() => window.start()))
+
 
   for (const width of [960, 768, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 815 })
@@ -248,20 +334,25 @@ async function desktop(browser) {
 async function phone(browser) {
   const t = await open(browser, { width: 390, height: 844, phone: true }), { page, studio, herd, middle, drag, rest } = t
   await page.evaluate(() => window.start(window.hushLooks['Fallow herd']))
+  await page.evaluate(() => window.places())
+  const arrangement = studio.locator('.herds button')
+  assert.ok(await arrangement.count() >= 1, 'an upright phone has an arrangement of its own')
+  await arrangement.first().click()
+  if ((await herd()).length < 2) await t.button('Add a deer').click()
   await studio.locator('deer-map').evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await rest()
   const map = await studio.locator('deer-map').boundingBox()
   assert.ok(map.width >= 350 && map.height >= 290, `the map is wide enough for a thumb, ${map.width} × ${map.height}`)
   const scrolled = () => page.evaluate(() => document.querySelector('#hush').shadowRoot.querySelector('#content').scrollTop)
-  const top = await scrolled(), before = await herd(), second = studio.locator('.deer[data-slot="2"]'), at = await middle(second)
-  await drag(at, [at[0] + 50, at[1] - 30])
+  const top = await scrolled(), before = await herd(), last = String(before.length - 1), second = studio.locator(`.deer[data-slot="${last}"]`), at = await middle(second)
+  await drag(at, [at[0] + 14, at[1] - 12])
   assert.equal(await scrolled(), top, 'a finger on a deer does not scroll')
-  assert.notDeepEqual((await herd())[2], before[2])
-  assert.equal(await studio.locator('.deer[aria-pressed=true]').getAttribute('data-slot'), '2')
+  assert.notDeepEqual((await herd())[last], before[last])
+  assert.equal(await studio.locator('.deer[aria-pressed=true]').getAttribute('data-slot'), last)
   // Beside the deer the page scrolls, and nothing is added.
   await drag([map.x + 195, map.y + 200], [map.x + 195, map.y + 60])
   assert.ok(await scrolled() > top + 40)
-  assert.equal((await herd()).length, 5)
+  assert.equal((await herd()).length, before.length)
   // A finger on the name moves the window up, clear of the bank below, and down again.
   const shell = page.locator('#hush'), height = async () => (await shell.boundingBox()).y
   const title = async () => { const { x, y, height } = await shell.locator('.handle').boundingBox(); return [x + 60, y + height / 2] }
@@ -278,5 +369,5 @@ async function phone(browser) {
 export async function checkHush(browser) {
   await desktop(browser)
   await phone(browser)
-  console.log('HUSH · 12 settings, map, ring in the scene, looks, phone')
+  console.log('HUSH · 12 settings, map, places, arrangements, looks, phone')
 }
