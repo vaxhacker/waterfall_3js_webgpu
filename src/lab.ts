@@ -157,8 +157,8 @@ export class Lab {
   private get renderer() {
     return this.stage.renderer
   }
-  /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
-  get land() { return this.ready ? this.renderer?.land : undefined }
+  /** The ground with the rock of a slope, and without the boulders someone put on it. Deer and trees keep to it. */
+  get land() { return this.ready ? this.renderer?.ground : undefined }
   readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
@@ -1120,7 +1120,9 @@ export class Lab {
   }
   private editTool(patch: Partial<Pick<Settings, 'path' | 'pourX' | 'pourZ'>>) {
     const base = this.crossfader?.active.settings ?? this.settings
-    const next = carryFeedback(base, { ...base, ...patch })
+    // In a tour this can be a blend. A copy knows the scene it came from, so the
+    // boulders and the land stay where that one has them.
+    const next = carryFeedback(base, Object.assign(copySettings(base), patch))
     if (this.crossfader) {
       this.crossfader.edit(next)
       const frame = this.crossfader.frame()

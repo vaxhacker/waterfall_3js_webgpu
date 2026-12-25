@@ -51,7 +51,8 @@ export function rainStrikes(s: Settings, dt: number) {
   }
 }
 
-/** The windBend gust at zero spatial offset in scene.wgsl. */
-export function gustAtOrigin(s: Settings, t: number) {
-  return 1 + s.gust * Math.sin((2 * s.pi * t * s.breeze) / s.gustPeriod)
+/** The windBend gust at zero spatial offset in scene.wgsl. `apart` is how many
+ * gusts a moved setting has put it apart from its product, see pace-clocks.ts. */
+export function gustAtOrigin(s: Settings, t: number, apart = 0) {
+  return 1 + s.gust * Math.sin((2 * s.pi * t * s.breeze) / s.gustPeriod + 2 * Math.PI * apart)
 }

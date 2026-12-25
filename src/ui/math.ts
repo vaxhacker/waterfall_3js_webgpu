@@ -4,10 +4,11 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { equations, topics, type Reading, type Topic } from '../sim/equations'
+import { PaceClocks, type PatternShifts } from '../sim/pace-clocks'
 import type { Parameter, Settings } from '../sim/settings'
 import { formulaLine } from './formula-line'
 import './live-plot'
-import { mathFigures, type MathFrame } from './math-figures'
+import { mathFigures, splashPace, type MathFrame } from './math-figures'
 import { ReadingHistory } from './reading-trace'
 import { emit } from './events'
 import { icon } from './icons'
@@ -18,6 +19,7 @@ const highlights = new Set([
   'Travel speed',
   'Gravity',
   'Flight time',
+  'Time down the rock',
   'Discharge',
   'Normal reflectance',
   'Stone skips',
@@ -63,6 +65,8 @@ export class LiveMath extends LitElement {
     paused: { type: Boolean },
     time: {},
     swell: { attribute: false },
+    paces: { attribute: false },
+    flights: { attribute: false },
     signalTime: {},
     targetDistance: {},
     audioTick: { attribute: false },
@@ -83,6 +87,8 @@ export class LiveMath extends LitElement {
   declare paused: boolean
   declare time: number
   declare swell?: readonly number[]
+  declare paces?: PatternShifts
+  declare flights?: number
   declare signalTime?: number
   declare targetDistance?: number
   declare audioTick?: number
@@ -92,6 +98,8 @@ export class LiveMath extends LitElement {
   private seconds = 0
   private table!: ReturnType<typeof equations>
   private frame!: MathFrame
+  /** It follows once for each picture of the page. */
+  private readonly splash = new PaceClocks(splashPace, 1)
   private readonly history = new ReadingHistory()
   static override styles = [...foundation, mathStyles]
 
@@ -107,11 +115,15 @@ export class LiveMath extends LitElement {
     ) {
       this.sampledAt = now
       this.seconds = this.time
-      this.table = equations(this.settings, this.time, this.particles, this.skips, this.signalTime, this.audioTick, this.targetDistance, this.swell)
+      this.table = equations(this.settings, this.time, this.particles, this.skips, this.signalTime, this.audioTick, this.targetDistance, this.swell, this.paces)
       this.history.add(this.time, topics.flatMap((topic) =>
         this.table[topic].map((row) => [topic + row.label, row.value] as const)))
     }
-    this.frame = { s: this.settings, base: this.base ?? this.settings, t: this.time, swell: this.swell, signal: this.signalTime ?? this.time }
+    this.splash.follow(this.settings, this.time)
+    this.frame = {
+      s: this.settings, base: this.base ?? this.settings, t: this.time, signal: this.signalTime ?? this.time,
+      swell: this.swell, paces: this.paces, flights: this.flights, ...this.splash.apart(this.settings, this.time),
+    }
   }
   private toggleWide() {
     this.wide = !this.wide

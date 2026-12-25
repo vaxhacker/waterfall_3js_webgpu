@@ -721,12 +721,14 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.spheres.restore(spheres,dripPhase)
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
-  // The first step tells the waves and the particles how fast they go, so that
-  // they go on from there when a speed moves. A paused scene waits for that step.
+  // The first step tells the waves, the particles and the patterns how fast they
+  // go, so that they go on from there when a speed moves. A paused scene waits for that step.
   if (sim.paused) {
     const live = liveSettings(settings, sim)
     sim.swell.follow(live, sim.time)
     sim.motes.follow(live, sim.time)
+    sim.paces.follow(live, sim.time)
+    sim.boils.follow(live, sim.time)
   }
   sim.restoreBodies(bodies)
   if (rings) sim.restoreWakes(cursor, rings)
