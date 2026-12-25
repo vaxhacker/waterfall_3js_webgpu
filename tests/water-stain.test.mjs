@@ -29,7 +29,8 @@ const site = 'https://example.org/'
 const tea = { stainTannin: .7 }, clay = { stainSilt: .8, stainClay: .5 }
 
 // Scenes that were made with the stain. Every other one keeps the color it had.
-const steeped = new Set(['Cream, No Sugar', 'Munising Falls · Winter', 'Miners Falls', 'Tahquamenon Falls', 'Mosquito Falls', 'Sable Falls', 'Chapel Falls'])
+const steeped = new Set(['Cream, No Sugar', 'Munising Falls · Winter', 'Miners Falls', 'Tahquamenon Falls', 'Mosquito Falls', 'Sable Falls', 'Chapel Falls',
+  'The Swifts Sleep Behind It', 'The Day It Rained on the Red Rock'])
 
 test('water keeps its color in every other scene', () => {
   m.presets.forEach((p, i) => {

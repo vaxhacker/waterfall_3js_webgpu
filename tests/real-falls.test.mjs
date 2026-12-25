@@ -58,6 +58,11 @@ const surging = [
 const later = [
   'Please Do Not Pull the Thread', 'Spray Falls', 'Munising Falls', 'Miners Falls',
   'Tahquamenon Falls', 'Mosquito Falls', 'Sable Falls', 'Chapel Falls',
+  // Count Until It Lands
+  'Trumpet Vine, Late Afternoon', 'It Brings Its Own Light', 'Three Streams Before Dark',
+  'Straight Down the Green Wall', 'A Hole in the Dry Grass', 'The Sun Stays on the Rim',
+  'The Cliff Is Still Warm', 'The Swifts Sleep Behind It', 'The Day It Rained on the Red Rock',
+  'Three Leaps Down from Lake Quill', 'The River Turns to Rain',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.
