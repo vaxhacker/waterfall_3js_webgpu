@@ -115,6 +115,21 @@ export class CameraRig {
   /** In a grove, the way around its trunks. */
   private beside: BesideTrunks | undefined
 
+  /** A second one in the same place, which goes on by itself from there. */
+  fork() {
+    const next = new CameraRig(), { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime } = this
+    Object.assign(next, { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime })
+    next.basin = this.basin
+    next.picture = this.picture
+    next.framedDistance = this.framedDistance
+    next.viewDistance = this.viewDistance
+    next.beside = this.beside
+    if (this.dive.active) Object.assign(next.dive, this.dive)
+    for (const key of ['camera', 'target', 'vp', 'inverse', 'reflected', 'pending', 'panMotion'] as const)
+      (next[key] as { copy(from: unknown): void }).copy(this[key])
+    return next
+  }
+
   frame(s: Settings, keepDive = false) {
     const crossing = keepDive && s.diveEnabled && this.dive.active ? this.dive.snapshot() : undefined
     this.reset()
