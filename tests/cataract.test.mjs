@@ -611,7 +611,8 @@ test('same-name edited tours carry their own cues and damaged local entries rema
   const link = new URL(await m.tourURL(copy))
   assert.match(link.hash, /^#tour=1\.[\w-]+$/)
   assert.deepEqual(await m.readTour(link.hash), m.parseTour(JSON.stringify(copy)))
-  const legacy = { ...copy, cues: [{ ...original, scene: 'Lost in time' }] }
+  // As the browser saved it: without fields that are undefined.
+  const legacy = JSON.parse(JSON.stringify({ ...copy, cues: [{ ...original, scene: 'Lost in time' }] }))
   const shelf = m.tourShelf(JSON.stringify([legacy, copy, null]))
   assert.deepEqual(shelf.tours, [m.parseTour(JSON.stringify(copy))])
   assert.deepEqual(shelf.unavailable, [legacy, null])

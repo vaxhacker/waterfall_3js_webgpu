@@ -1,3 +1,4 @@
+import { Buildings, builtSpace } from '../sim/built-space'
 import { logger } from '../sim/event-log'
 import { takeTerrainWorker } from './first-device'
 import { materializeFrame } from '../sim/frames'
@@ -5,13 +6,14 @@ import type { Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { fieldKey, fieldScans, hasScans, loadScans } from './field'
 import { landSettings } from './lake-cliff'
-import type { LandscapeData } from './preparation'
+import { buildingsAgain, type LandscapeData } from './preparation'
 
 interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
   face: Terrain['face']
   solid: Terrain['solid']
-  built: Terrain['built']
+  /** What `buildings` take up, where that is known already. */
+  built: { cells: ReturnType<typeof builtSpace> } | undefined
   plants: Terrain['plants']
   branches: Terrain['branches']
   vines: Terrain['vines']
@@ -19,6 +21,9 @@ interface Result extends Omit<LandscapeData, 'terrain'> {
 }
 
 const patience = 10_000
+/** On its own, so that only this holds on to the vertices. */
+const buildingsOf = (terrain: Terrain, vertices: Float32Array, buildings: LandscapeData['buildings']) =>
+  new Buildings(buildings, () => builtSpace(terrain, vertices, buildings))
 
 /** A scene picked while the page loads can ask before the scans are here.
  * False if they fail or take too long. */
@@ -70,7 +75,7 @@ export class LandscapeWorker {
         this.worker.postMessage({ scans: fieldScans() })
       }
       const worker = this.worker
-      const id = ++this.sequence
+      const id = ++this.sequence, land = landSettings(materializeFrame(settings))
       const reply = new Promise<LandscapeData | undefined>((resolve) => {
         this.pending = resolve
         worker.onmessage = ({ data }: MessageEvent<Result>) => {
@@ -79,15 +84,17 @@ export class LandscapeWorker {
           terrain.heights.set(data.heights)
           terrain.face = data.face
           terrain.solid = data.solid
-          terrain.built = data.built
+          const { built, vertices, buildings } = data
+          terrain.buildings = built ? new Buildings(buildings, built) : compact ? buildingsAgain(land, miniature, terrain, buildings) : buildingsOf(terrain, vertices, buildings)
           terrain.plants = data.plants
           terrain.branches = data.branches
           terrain.vines = data.vines
           this.pending = undefined
           resolve({
             terrain,
-            vertices: data.vertices,
+            vertices,
             architecture: data.architecture,
+            buildings,
             solidCount: data.solidCount,
             withoutHemp: data.withoutHemp,
             hemp: data.hemp,
@@ -95,7 +102,7 @@ export class LandscapeWorker {
           })
         }
       })
-      worker.postMessage({ id, settings: landSettings(materializeFrame(settings)), miniature, compact })
+      worker.postMessage({ id, settings: land, miniature, compact })
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition. One slow
       // job ends only this worker. The next landscape starts another.

@@ -201,6 +201,100 @@ test('the pointer shows that a press was heard, and nothing shows at a hold that
   }
 })
 
+test('nothing shows when the tour that follows begins by itself', async () => {
+  const app = await started(), { shell, lab } = app, told = []
+  Object.assign(lab, { onWait: (waiting) => told.push(waiting), awaitsChoice: shell.awaitsChoice })
+  shell.openTour(tour('Soft morph', plain))
+  shell.playNext(tour('Soft morph', scene('Ember Grotto'), plain))
+  for (let i = 0; i < 150; i++) await app.frame(0)
+  assert.deepEqual([shell.tour.entering, !!shell.waitingForMorph, told], [true, true, []])
+  app.end()
+})
+
+test('a hold looks at each later stop of a tour until it is ready, and then no more', async () => {
+  const app = await started(), { shell, lab } = app
+  lab.comingScenes = shell.comingStops
+  delete lab.lookAhead
+  // The first measurements of the device are over.
+  lab.fit = undefined
+  const cues = [plain, ...['Ember Grotto', 'First Snow', 'Spray Falls', 'Bridalveil Falls'].map(scene)]
+  shell.openTour({ ...tour('Soft morph', ...cues), loop: true })
+  const { renderer } = lab, { compileAhead } = renderer, looks = [], begun = []
+  renderer.compileAhead = function (settings) {
+    const job = compileAhead.call(this, settings)
+    looks.push(settings.flow)
+    if (job) begun.push(settings.flow)
+    return job
+  }
+  const flows = [scene('First Snow'), scene('Spray Falls'), scene('Bridalveil Falls')].map((i) => preset(i).flow)
+  // A report comes every 400 ms. The hold itself does not go on here.
+  const report = async () => {
+    lab.lookAhead(true)
+    for (const job of app.jobs.splice(0)) job()
+    await beat()
+  }
+  for (let i = 0; i < 60; i++) await report()
+  assert.deepEqual([...new Set(looks)], flows, 'the three stops after the next one, in turn')
+  assert.ok(begun.length > 0)
+  looks.length = 0
+  const [first] = lab.comingScenes()
+  for (let i = 0; i < 20; i++) await report()
+  assert.deepEqual([looks, lab.comingScenes()[0] === first], [[], true])
+  app.end()
+})
+
+test('a jump in the Timeline to a stop that is not ready shows no other blend meanwhile', async () => {
+  const [next, after] = ['Ember Grotto', 'First Snow'].map(scene)
+  for (const mode of ['Soft morph', 'Fade']) {
+    const app = await started(), { shell, lab } = app
+    shell.openTour({ name: 'Trial', loop: false, cues: [next, after, plain].map((i) => ({ scene: presets[i].name, mode, hold: 2, out: 1, in: 1 })) })
+    const { prototype } = lab.stage.renderer.constructor, { render } = prototype, drawn = []
+    prototype.render = function (output, camera, sim, settings, steps, mix, format, effect) {
+      drawn.push([settings.flow, !!mix, !!effect])
+      return render.apply(this, arguments)
+    }
+    try {
+      // Into the way from the first stop to the second.
+      shell.jumpToCue(0, 2.5)
+      assert.ok(lab.switching, 'its effects are missing')
+      for (let i = 0; i < 6; i++) await app.frame(0)
+      assert.ok(lab.switching)
+      // The picture stands, or it is the scene that was on screen.
+      for (const picture of drawn) assert.deepEqual(picture, [preset(plain).flow, false, false], mode)
+    } finally { prototype.render = render }
+    app.end()
+  }
+})
+
+test('until a pick has its scene, the hand and the patterns belong to the one on screen', async () => {
+  const app = await started(), { shell, lab } = app
+  lab.sim.patterns.measure(lab.sim.patterns.revision, 0.37, 1, 0)
+  const { revision, coverage } = lab.sim.patterns
+  assert.equal(coverage, 0.37)
+  shell.load(scene('Ember Grotto'))
+  for (let i = 0; i < 5; i++) await app.frame(0)
+  const { last, camera } = lab
+  assert.ok(last && lab.switching)
+  assert.deepEqual([last.sim.patterns.revision, last.sim.patterns.coverage], [revision, coverage], 'the water keeps what it drew')
+  Object.assign(lab.canvas, { setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 360 }) })
+  const hand = (x, y) => ({ type: 'pointermove', pointerId: 1, clientX: x, clientY: y, button: 0, preventDefault() {} })
+  const place = ({ yaw, radius }) => [yaw, radius], shown = place(last.camera), next = place(camera)
+  lab.tool = 'Orbit'
+  lab.down(hand(300, 180))
+  for (let x = 320; x <= 500; x += 20) { lab.move(hand(x, 180)); await app.frame(0) }
+  lab.up(hand(500, 180))
+  assert.notEqual(last.camera.yaw, shown[0], 'a drag turns the picture')
+  lab.wheel({ deltaY: 100, ctrlKey: false, preventDefault() {} })
+  for (let i = 0; i < 8; i++) await app.frame(0)
+  assert.notEqual(last.camera.radius, shown[1], 'the wheel moves it')
+  lab.tool = 'Splash'
+  lab.down(hand(330, 300))
+  lab.up(hand(330, 300))
+  assert.equal(lab.sim.impacts.length, 0, 'no splash waits in the scene that comes')
+  assert.deepEqual(place(camera), next)
+  app.end()
+})
+
 test('an effect that fails twice leaves the scene and the graphics alone', async () => {
   for (const way of ['a morph', 'the die', 'a tour that starts']) {
     const app = await started(), { shell, lab } = app, to = scene('Ember Grotto')

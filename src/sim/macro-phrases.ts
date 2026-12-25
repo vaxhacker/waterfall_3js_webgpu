@@ -516,4 +516,11 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   trimming: [37, ['Bare boughs', 'leave most of the ornaments in the box'], ['Full house', 'hang up everything there is']],
   boughsnow: [37, ['Shaken off', 'shake the snow off the boughs'], ['Bent boughs', 'load the boughs until they bend']],
   timetable: [37, ['Slow train', 'let the train crawl past fewer presents'], ['Express', 'send the train around faster and pile up the presents']],
+  longsecond: [36, ['Real time', 'let the water fall as fast as it likes'], ['Long second', 'slow the water until every edge can be read']],
+  taps: [38, ['Cold tap', 'turn the warm lamp down and the cold one up'], ['Hot tap', 'turn the cold lamp down and the warm one up']],
+  repaint: [37, ['Other bucket', 'turn both lamps back around the color wheel'], ['Fresh paint', 'send both lamps on around the color wheel']],
+  sayno: [38, ['Under its breath', 'let the water slip past the stone'], ['At full volume', 'burst the whole fall on the stone']],
+  tarnish: [37, ['Fresh from the mint', 'turn the stones a hotter red'], ['Out all winter', 'let the stones go green']],
+  footfall: [37, ['On tiptoe', 'let each thread touch the pool without a ring'], ['Both feet', 'spread wide collars and send rings across the pool']],
+  turnsky: [36, ['Other way', 'turn the sky back and dim it'], ['Half a turn', 'send bright new colors through the reflections']],
 }

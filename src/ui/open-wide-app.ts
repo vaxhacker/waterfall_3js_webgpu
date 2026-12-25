@@ -11,6 +11,7 @@ export const openWideApp = defineApp({
   group: 'World',
   heading: 'Scene',
   element: 'open-wide-studio',
+  opaque: true,
   keys: openWideKeys,
   needs: ['live', 'running', 'watchVideo', 'scene', 'origin', 'preview'],
   active: (s) => (faceCarved(s) ? 'Carved face' : ''),
