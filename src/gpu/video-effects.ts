@@ -3,6 +3,7 @@
  * itself and the levels of the signal. A scene that leaves them alone never
  * creates any of this.
  */
+import { photoWindow, type FilmOffset, type PhotoPlan } from '../sim/photo'
 import type { Settings } from '../sim/settings'
 import { videoEffectUniforms } from '../sim/video-effects'
 import source from './video-effects.wgsl'
@@ -39,12 +40,14 @@ export class VideoEffects {
   /** When the strobe took the picture it holds, and when the last one was drawn. */
   private taken = -Infinity
   private last: number | undefined
+  /** How far the newest copy went from the one before it. */
+  private step = 0
 
   constructor(private readonly device: GPUDevice) {
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
     this.uniform = device.createBuffer({
       label: 'Video effects',
-      size: 48,
+      size: 64,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
   }
@@ -56,13 +59,22 @@ export class VideoEffects {
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
     })
   }
-  /** Where the scene draws its finished picture instead of on the output. */
-  input({ width, height }: GPUTexture) {
+  /** It holds pictures of a scene. */
+  get busy() {
+    return !!this.images
+  }
+  private fits(texture: GPUTexture | undefined, { width, height }: GPUTexture): texture is GPUTexture {
+    return texture?.width === width && texture.height === height
+  }
+  /** Where the scene draws its finished picture instead of on the output. The
+   * still and the copies of another size go on until new ones take their place. */
+  input(output: GPUTexture) {
     const { images } = this
-    if (images?.picture.width === width && images.picture.height === height) return images.picture
-    this.rest()
-    this.images = { picture: this.texture('Video signal', width, height) }
-    return this.images.picture
+    if (images && this.fits(images.picture, output)) return images.picture
+    images?.picture.destroy()
+    const picture = this.texture('Video signal', output.width, output.height)
+    this.images = { ...images, picture }
+    return picture
   }
   private pipeline(format: GPUTextureFormat, keeps: boolean) {
     const { module, layout, pipelines } = library(this.device), key = `${format} ${keeps}`
@@ -82,10 +94,13 @@ export class VideoEffects {
     }
     return pipeline
   }
-  /** `time` is the clock of the scene in seconds. In a pause every edit shows
-   * at once and the copies stay where they are. A photo has no time, so it has
-   * neither strobe nor copies. */
-  draw(cmd: GPUCommandEncoder, output: GPUTexture, s: Settings, time: number | undefined, paused: boolean, ends: Partial<GPURenderPassDescriptor> = {}) {
+  /** `time` is the clock of the scene in seconds. While it stands, every edit
+   * shows at once and the copies stay where they are. A photo has no time, so
+   * it has neither strobe nor copies. */
+  draw(
+    cmd: GPUCommandEncoder, output: GPUTexture, s: Settings, time: number | undefined, paused: boolean,
+    { film, ends = {} }: { film?: { plan: PhotoPlan; offset: FilmOffset } | undefined; ends?: Partial<GPURenderPassDescriptor> } = {},
+  ) {
     const images = this.images!, { picture } = images, { width, height } = picture
     const passed = time === undefined || this.last === undefined ? 0 : time - this.last
     // Another scene or a restart sets the clock back.
@@ -94,8 +109,11 @@ export class VideoEffects {
 
     let shown = picture
     if (s.vtStrobe > 0 && time !== undefined && !paused) {
-      images.still ??= this.texture('Strobe still', width, height)
-      if (time - this.taken >= s.vtStrobe || time < this.taken) {
+      if (!images.still || time - this.taken >= s.vtStrobe || time < this.taken) {
+        if (!this.fits(images.still, picture)) {
+          images.still?.destroy()
+          images.still = this.texture('Strobe still', width, height)
+        }
         cmd.copyTextureToTexture({ texture: picture }, { texture: images.still }, [width, height])
         this.taken = time
       }
@@ -113,17 +131,26 @@ export class VideoEffects {
     }
     const fresh = feeds && !images.copies
     if (fresh) images.copies = [this.texture('Video copies', width, height), this.texture('Video copies', width, height)]
-    const [past, next] = images.copies ?? [picture, picture]
+    const keeps = feeds && (passed > 0 || fresh)
+    if (keeps) this.step = Math.min(6, Math.max(0, passed) * 60)
+    if (keeps && !this.fits(images.copies![1], picture)) {
+      images.copies![1].destroy()
+      images.copies![1] = this.texture('Video copies', width, height)
+    }
+    const [newest, older] = images.copies ?? [picture, picture]
+    // No time has passed: draw the newest copy again from the one before it.
+    const past = !feeds ? picture : keeps ? newest : older
 
-    const step = Math.min(6, Math.max(0, passed) * 60)
-    const values = videoEffectUniforms(feeds ? s : { ...s, vtFeedback: 0 }, width / height, step)
-    this.device.queue.writeBuffer(this.uniform, 0, new Float32Array(values))
-    const keeps = feeds && (passed > 0 || fresh), { layout } = library(this.device)
+    const { width: whole, height: tall } = film?.plan ?? picture
+    const values = videoEffectUniforms(s, whole / tall, this.step)
+    if (!feeds) values[2] = 0
+    this.device.queue.writeBuffer(this.uniform, 0, new Float32Array([...values, ...photoWindow(film)]))
+    const { layout } = library(this.device)
     const group = this.device.createBindGroup({
       layout,
       entries: [
         { binding: 0, resource: shown.createView() },
-        { binding: 1, resource: (feeds ? past : picture).createView() },
+        { binding: 1, resource: past.createView() },
         { binding: 2, resource: this.sampler },
         { binding: 3, resource: { buffer: this.uniform } },
       ],
@@ -132,13 +159,13 @@ export class VideoEffects {
     const pass = cmd.beginRenderPass({
       ...ends,
       label: 'Video effects',
-      colorAttachments: [target(output), ...(keeps ? [target(next)] : [])],
+      colorAttachments: [target(output), ...(keeps ? [target(older)] : [])],
     })
     pass.setPipeline(this.pipeline(output.format, keeps))
     pass.setBindGroup(0, group)
     pass.draw(3)
     pass.end()
-    if (keeps) images.copies = [next, past]
+    if (keeps) images.copies = [older, newest]
   }
   /** A new scene starts without the pictures of the one before. */
   forget() {
@@ -146,6 +173,10 @@ export class VideoEffects {
     images?.still?.destroy()
     for (const copy of images?.copies ?? []) copy.destroy()
     if (images) this.images = { picture: images.picture }
+    this.resume()
+  }
+  /** Go on in another world of a blend, which has a clock of its own. */
+  resume() {
     this.taken = -Infinity
     this.last = undefined
   }

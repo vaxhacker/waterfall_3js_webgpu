@@ -52,6 +52,16 @@ const working = videoEffectKeys.filter((key) => !shapes.includes(key))
 export const videoEffectsActive = (s: Settings) =>
   working.some((key) => s[key] !== videoEffectDials.defaults[key])
 
+/** Both pictures of a blend go through one mixer, so its knobs move with the blend. */
+export function videoEffectsBetween(a: Settings, b: Settings, at: number) {
+  const between = {} as Record<VideoEffectKey, number>
+  for (const key of videoEffectKeys) {
+    const way = b[key] - a[key]
+    between[key] = a[key] + (key === 'vtHue' ? ((way + 540) % 360) - 180 : way) * at
+  }
+  return between
+}
+
 /** The numbers of the shader, in its order. `step` is the time since the
  * last picture, counted in sixtieths of a second. */
 export function videoEffectUniforms(s: Settings, aspect: number, step: number) {

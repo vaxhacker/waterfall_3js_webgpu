@@ -4,6 +4,7 @@ struct Signal {
   picture:vec4f, // tiles per height, steps of light, what a copy keeps, width over height
   copy:vec4f,    // zoom, turn, shift of color
   level:vec4f,   // setup, video, chroma, hue
+  film:vec4f,    // scale and shift from this tile to the whole photo
 }
 @group(0) @binding(0) var picture:texture_2d<f32>;
 @group(0) @binding(1) var copies:texture_2d<f32>;
@@ -23,15 +24,16 @@ fn turned(c:vec3f,angle:f32)->vec3f{
   let k=cos(angle);
   return c*k+cross(axis,c)*s+axis*dot(axis,c)*(1.-k);
 }
+fn at(uv:vec2f)->vec3f{return textureSampleLevel(picture,linear,(uv-signal.film.zw)/signal.film.xy,0.).rgb;}
 fn source(uv:vec2f)->vec3f{
-  if(signal.picture.x<=0.){return textureSampleLevel(picture,linear,uv,0.).rgb;}
+  if(signal.picture.x<=0.){return at(uv);}
   let tiles=signal.picture.x*vec2f(signal.picture.w,1.);
   let corner=floor(uv*tiles);
   // Sixteen points stand for the tile, so it does not sparkle.
   var sum=vec3f(0.);
   for(var i=0u;i<16u;i++){
     let p=(vec2f(f32(i%4u),f32(i/4u))+.5)/4.;
-    sum+=textureSampleLevel(picture,linear,min((corner+p)/tiles,vec2f(1.)),0.).rgb;
+    sum+=at(min((corner+p)/tiles,vec2f(1.)));
   }
   return sum/16.;
 }
@@ -57,15 +59,16 @@ fn withCopies(uv:vec2f)->vec3f{
   let d=(uv-.5)*wide/signal.copy.x;
   let c=cos(signal.copy.y);
   let s=sin(signal.copy.y);
-  let from=vec2f(c*d.x+s*d.y,c*d.y-s*d.x)/wide+.5;
-  if(any(from<vec2f(0.))||any(from>vec2f(1.))){return now;}
-  let past=turned(textureSampleLevel(copies,linear,from,0.).rgb,signal.copy.z);
+  let origin=vec2f(c*d.x+s*d.y,c*d.y-s*d.x)/wide+.5;
+  if(any(origin<vec2f(0.))||any(origin>vec2f(1.))){return now;}
+  let past=turned(textureSampleLevel(copies,linear,origin,0.).rgb,signal.copy.z);
   // The brighter one wins, so the copies can never build up.
   return max(now,past*signal.picture.z);
 }
-@fragment fn signalFS(p:Pixel)->@location(0) vec4f{return vec4f(withCopies(p.uv),1.);}
+fn whole(uv:vec2f)->vec2f{return uv*signal.film.xy+signal.film.zw;}
+@fragment fn signalFS(p:Pixel)->@location(0) vec4f{return vec4f(withCopies(whole(p.uv)),1.);}
 struct Both {@location(0) shown:vec4f, @location(1) kept:vec4f}
 @fragment fn copiesFS(p:Pixel)->Both{
-  let c=vec4f(withCopies(p.uv),1.);
+  let c=vec4f(withCopies(whole(p.uv)),1.);
   return Both(c,c);
 }

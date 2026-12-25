@@ -496,7 +496,7 @@ export class Renderer {
   private stain = false
   private readonly looks: Looks
   private relief?: Relief
-  private videoEffects?: VideoEffects
+  private videoEffects: VideoEffects | undefined
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -848,10 +848,10 @@ export class Renderer {
       p.warm('rayLight')
     }
     if (s.shutter) p.warm('shutter')
-    const filtered = displayActive(s)
-    if (filtered) p.warm(morph ? 'displayHDR' : 'display')
-    if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(morph || filtered ? FLOAT : p.format)
-    else if (morph || filtered) p.warm('extended')
+    const filtered = displayActive(s), passedOn = morph || videoEffectsActive(s)
+    if (filtered) p.warm(passedOn ? 'displayHDR' : 'display')
+    if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(passedOn || filtered ? FLOAT : p.format)
+    else if (passedOn || filtered) p.warm('extended')
   }
   warm(s: Settings, morph: boolean) {
     this.hint(s, morph, true)
@@ -1261,6 +1261,13 @@ export class Renderer {
   // The retiring partner drew at display size. Reuse those transient
   // attachments for the first full frame. History, waves and shadows stay
   // with their own scene. setup still checks size and quality on every draw.
+  /** The picture that a strobe holds and the copies of a feedback go on through
+   * a blend, whichever of its two worlds draws them. */
+  takeVideoEffects(previous: Renderer) {
+    if (this.videoEffects?.busy || !previous.videoEffects?.busy) return
+    ;[this.videoEffects, previous.videoEffects] = [previous.videoEffects, this.videoEffects]
+    this.videoEffects.resume()
+  }
   takeTargets(previous: Renderer) {
     if (!previous.images || previous.width * previous.height <= this.width * this.height) return
     for (const texture of Object.values(this.images ?? {})) texture.destroy()
@@ -3252,7 +3259,7 @@ export class Renderer {
         : p.output
     postPass(target, finalPass, bindings.finish)
     if (filtered) postPass(finished, finished.format === FLOAT ? p.displayHDR : p.display, bindings.display)
-    effects?.draw(cmd, output, s, film ? undefined : sim.signalTime, sim.paused, timer && !display ? timer.end() : {})
+    effects?.draw(cmd, output, s, film ? undefined : sim.signalTime, sim.paused, { film, ends: timer && !display ? timer.end() : {} })
     display?.encode(cmd, timer)
     timer?.encode(cmd)
     device.queue.submit([cmd.finish()])

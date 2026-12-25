@@ -13,6 +13,8 @@ const { outputFiles } = await build({
     export { defaults, preset, presets } from './src/sim/settings'
     export { SwitcherPass } from './src/gpu/switcher'
     export { VideoEffects } from './src/gpu/video-effects'
+    export { photoSample, photoWindow } from './src/sim/photo'
+    export { pairedMorph } from './src/sim/slides'
   `,
   },
   bundle: true,
@@ -75,6 +77,17 @@ test('the length in beats follows the tempo within the limits of a mix', () => {
   assert.equal(length(1, 300), 0.25)
 })
 
+test('a blend moves the knobs from one scene to the other, the hue the short way', () => {
+  const a = { ...defaults, vtChroma: 140, vtHue: 170 }, b = { ...defaults, vtFeedback: 80, vtHue: -170 }
+  const half = m.videoEffectsBetween(a, b, .5)
+  assert.deepEqual([half.vtChroma, half.vtFeedback, Math.abs(half.vtHue)], [120, 40, 180])
+  assert.equal(m.videoEffectsBetween(a, b, 0).vtHue, 170)
+  assert.equal(m.videoEffectsBetween(a, b, 1).vtChroma, 100)
+  const [left, right] = m.pairedMorph(a, b).at(.5, false, 0)
+  assert.equal(Math.abs(left.vtHue), 180)
+  assert.equal(left.vtFeedback, right.vtFeedback)
+})
+
 // ---- on the graphics card -------------------------------------------------
 const native = process.env.CASCADE_DAWN ? nativeGpu() : undefined
 if (native) Object.assign(globalThis, native.globals)
@@ -93,14 +106,14 @@ function fromHalf(h) {
   const e = (h >> 10) & 31, f = h & 1023
   return (h >> 15 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : 2 ** -14 * (f / 1024))
 }
-function picture(color) {
+function picture(color, [W, H] = [64, 36]) {
   const texture = device.createTexture({ size: [W, H], format, usage }), data = new Uint16Array(W * H * 4)
   for (let i = 0; i < W * H; i++) data.set([...color((i % W + .5) / W, (Math.floor(i / W) + .5) / H), 1].map(toHalf), i * 4)
   device.queue.writeTexture({ texture }, data, { bytesPerRow: W * 8 }, [W, H])
   return texture
 }
 /** Draw into a fresh picture and read it: a list of [r, g, b]. */
-async function draw(encode) {
+async function draw(encode, [W, H] = [64, 36]) {
   const output = device.createTexture({ size: [W, H], format, usage })
   const buffer = device.createBuffer({ size: W * 8 * H, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
   device.pushErrorScope('validation')
@@ -191,7 +204,63 @@ gpuTest('neutral effects change nothing, strobe holds and the copies fade away',
   assert.ok(now > first * 1.5, `copies around the light: ${first} to ${now}`)
   for (let i = 41; i <= 130; i++) now = total(await show(black, feed, 1 + i / 60))
   assert.ok(now < first * .02, `copies are gone: ${now}`)
+  // In a pause the copies stand still, however often the picture is drawn.
+  effects.forget()
+  let running
+  for (let i = 0; i <= 30; i++) running = await show(light, feed, 1 + i / 60)
+  for (let i = 0; i < 3; i++) {
+    const again = await show(light, feed, 1.5, true)
+    assert.ok(again.every((c, i) => close(c, running[i])), 'the same picture in a pause')
+  }
+  const lower = await show(light, { ...feed, vtVideo: 0 }, 1.5, true)
+  assert.ok(total(lower) < total(running), 'an edit shows in a pause')
+  // Another size goes on with the copies of the one before.
+  const before = total(await show(light, feed, 1.5))
+  const small = await draw((cmd, output) => {
+    effects.input(output)
+    effects.draw(cmd, output, { ...defaults, ...feed }, 1.52, false)
+  }, [32, 18])
+  assert.ok(total(small) * 4 > before * .4, 'copies survive another size')
   // A photo has neither.
   assert.ok(dark(await show(black, { ...feed, ...strobe }, undefined)))
+  effects.destroy()
+})
+
+gpuTest('the tiles of a large photo join into the same edges as one picture', async () => {
+  const plan = { width: 128, height: 72, passWidth: 64, passHeight: 36, stride: 2, samples: 1, exposures: 4 }
+  const pass = new m.SwitcherPass(device), effects = new m.VideoEffects(device)
+  const red = [.75, .125, .125], blue = [.125, .25, .75], full = [128, 72]
+  const [one, two] = [picture(() => red), picture(() => blue)], [bigOne, bigTwo] = [picture(() => red, full), picture(() => blue, full)]
+  for (const name of ['Circle', 'Zigzag', 'Heart', 'Page peel']) {
+    const desk = { ...switcherDefaults, name, soft: 0 }
+    const whole = await draw((cmd, output) => pass.draw(cmd, bigOne, bigTwo, output, desk, .5), full)
+    let wrong = 0
+    for (let layer = 0; layer < 4; layer++) {
+      const film = { plan, offset: m.photoSample(plan, layer, 0) }
+      const tile = await draw((cmd, output) => pass.draw(cmd, one, two, output, desk, .5, film))
+      tile.forEach((c, i) => {
+        const x = (i % W) * 2 + (layer % 2), y = Math.floor(i / W) * 2 + (layer >> 1)
+        if (!close(c, whole[y * 128 + x], .05)) wrong++
+      })
+    }
+    assert.ok(wrong < 128 * 72 * .004, `${name}: ${wrong} pixels differ`)
+  }
+  // Every pixel of a mosaic tile has one color, also across the tiles of the photo.
+  const colors = new Map(), look = { ...defaults, vtMosaic: 100 }
+  for (let layer = 0; layer < 4; layer++) {
+    const film = { plan, offset: m.photoSample(plan, layer, 0) }, window = m.photoWindow(film)
+    const source = picture((x, y) => [x * window[0] + window[2], y * window[1] + window[3], .5].map((v) => Math.max(0, Math.min(1, v))))
+    const tile = await draw((cmd, output) => {
+      cmd.copyTextureToTexture({ texture: source }, { texture: effects.input(output) }, [W, H])
+      effects.draw(cmd, output, look, undefined, false, { film })
+    })
+    tile.forEach((c, i) => {
+      const x = (i % W) * 2 + (layer % 2) + .5, y = Math.floor(i / W) * 2 + (layer >> 1) + .5
+      const key = `${Math.floor(x / 128 * 6 * 16 / 9)} ${Math.floor(y / 72 * 6)}`
+      colors.set(key, [...(colors.get(key) ?? []), c])
+    })
+  }
+  for (const [key, list] of colors) assert.ok(list.every((c) => close(c, list[0], .02)), `mosaic tile ${key}`)
+  pass.destroy()
   effects.destroy()
 })

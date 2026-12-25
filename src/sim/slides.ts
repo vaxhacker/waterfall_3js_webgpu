@@ -232,6 +232,7 @@ function interpolate(
       key === 'glassTint' ||
       key === 'accentHue' ||
       key === 'signalHue' ||
+      key === 'vtHue' ||
       key === 'skipHue' ||
       key === 'alienHue' ||
       key === 'seaHue' ||

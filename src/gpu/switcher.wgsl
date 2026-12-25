@@ -1,10 +1,11 @@
 // Two finished pictures in, one out. `one` is the scene that leaves, or the one
 // below a layer. `two` arrives, or lies on top. Both ends show one scene alone.
 struct Desk {
-  move:vec4f,   // switch, progress, softness, picture width over height
+  way:vec4f,    // switch, progress, softness, picture width over height
   border:vec4f, // color, width
   shape:vec4f,  // middle x and y, size of the inset, key level
   key:vec4f,    // direction of the key color, inverted
+  film:vec4f,   // scale and shift from this tile to the whole photo
 }
 @group(0) @binding(0) var one:texture_2d<f32>;
 @group(0) @binding(1) var two:texture_2d<f32>;
@@ -18,8 +19,11 @@ struct Pixel {@builtin(position) pos:vec4f, @location(0) uv:vec2f}
   return Pixel(vec4f(p*2.-1.,0.,1.),vec2f(p.x,1.-p.y));
 }
 
-fn first(uv:vec2f)->vec3f{return textureSampleLevel(one,linear,uv,0.).rgb;}
-fn second(uv:vec2f)->vec3f{return textureSampleLevel(two,linear,uv,0.).rgb;}
+// Every uv here belongs to the whole picture. A tile of a photo holds only some
+// of its pixels, a little apart, so look there for the nearest of them.
+fn tile(uv:vec2f)->vec2f{return (uv-desk.film.zw)/desk.film.xy;}
+fn first(uv:vec2f)->vec3f{return textureSampleLevel(one,linear,tile(uv),0.).rgb;}
+fn second(uv:vec2f)->vec3f{return textureSampleLevel(two,linear,tile(uv),0.).rgb;}
 fn inside(uv:vec2f)->bool{return all(uv>=vec2f(0.))&&all(uv<=vec2f(1.));}
 fn blend(a:vec3f,b:vec3f,k:f32)->vec3f{
   let x=max(a,vec3f(0.));
@@ -30,7 +34,7 @@ fn hash(n:f32)->f32{return fract(sin(n*127.1+31.7)*43758.547);}
 
 // When the edge of a wipe reaches a point, from 0 for first to 1 for last.
 fn wipeOrder(kind:u32,uv:vec2f)->f32{
-  let wide=vec2f(desk.move.w,1.);
+  let wide=vec2f(desk.way.w,1.);
   let middle=desk.shape.xy;
   let d=(uv-middle)*wide;
   let corner=max(middle,1.-middle)*wide;
@@ -59,7 +63,8 @@ fn wipeOrder(kind:u32,uv:vec2f)->f32{
       // A heart drawn around its middle. The notch at the top fills in last.
       let side=abs(sin(angle));
       let up=cos(angle);
-      let reach=mix(.62+.38*side,1.-.32*side,step(up,0.))*select(1.,.78+.3*side,up>0.);
+      // Two lobes above, and straight lines down to the tip.
+      let reach=select(1.08/(side-1.08*up),(.62+.38*side)*(.78+.3*side),up>0.);
       return length(d)/(far*reach)*.62*.78;
     }
     case 13u {return fract(angle/TAU+1.);}
@@ -83,8 +88,9 @@ fn slice(p:vec2f)->f32{
 }
 
 fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
-  let wide=vec2f(desk.move.w,1.);
+  let wide=vec2f(desk.way.w,1.);
   let ease=p*p*(3.-2.*p);
+  let shade=sat(12.*p)*sat(12.*(1.-p)); // shadows come and go with the move
   switch kind {
     case 14u { // Push
       if(uv.x>1.-ease){return second(vec2f(uv.x-1.+ease,uv.y));}
@@ -92,7 +98,7 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
     }
     case 15u { // Slide
       if(uv.y<ease){return second(vec2f(uv.x,uv.y+1.-ease));}
-      return first(uv)*(1.-.45*exp(-14.*(uv.y-ease)));
+      return first(uv)*(1.-.45*shade*exp(-14.*(uv.y-ease)));
     }
     case 16u { // Squeeze
       if(uv.x>1.-ease){return second(vec2f((uv.x-1.+ease)/max(ease,1e-4),uv.y));}
@@ -106,7 +112,7 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       let q=vec2f(c*d.x+s*d.y,c*d.y-s*d.x)/(wide*max(ease,1e-4))+.5;
       if(inside(q)){return second(q);}
       let gap=length(max(abs(q-.5)-.5,vec2f(0.)))*ease;
-      return first(uv)*(1.-.5*exp(-24.*gap));
+      return first(uv)*(1.-.5*shade*exp(-24.*gap));
     }
     case 18u { // Page peel, from the lower right corner around a roll
       let away=normalize(vec2f(-1.,-1.));
@@ -130,11 +136,11 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
         return blend(first(behind),vec3f(.93),.72)*shine;
       }
       let page=uv+away*(front-at)/wide;
-      if(front>=0.&&inside(page)){return first(page)*(1.-.35*exp(-18.*max(-reach,0.))*step(1e-4,p));}
-      return second(uv)*(1.-.5*exp(-9.*max(reach-radius,0.)));
+      if(front>=0.&&inside(page)){return first(page)*(1.-.35*shade*exp(-18.*max(-reach,0.)));}
+      return second(uv)*(1.-.5*shade*exp(-9.*max(reach-radius,0.)));
     }
     case 19u { // Tiles, turning over one after the other
-      let grid=vec2f(round(5.*wide.x),5.);
+      let grid=vec2f(max(2.,round(5.*wide.x)),5.);
       let cell=floor(uv*grid);
       let wait=(cell.x/(grid.x-1.)+cell.y/4.)*.3;
       let turn=sat((p-wait*.999)/.4);
@@ -153,7 +159,7 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       if(d<-.045){return second(uv);}
       let crust=mix(vec3f(.86,.6,.29),vec3f(.42,.21,.08),sat((d+.045)/.045));
       if(d<0.){return crust;}
-      return first(uv)*(1.-.5*exp(-26.*d*scale)*step(1e-4,p));
+      return first(uv)*(1.-.5*shade*exp(-26.*d*scale));
     }
   }
 }
@@ -162,7 +168,7 @@ fn sat(x:f32)->f32{return clamp(x,0.,1.);}
 // How much of the second picture a key lets through.
 fn keyed(kind:u32,color:vec3f)->f32{
   let c=clamp(color,vec3f(0.),vec3f(1.));
-  let blur=.01+.5*desk.move.z;
+  let blur=.01+.5*desk.way.z;
   var k=0.;
   if(kind==22u){
     let light=dot(c,vec3f(.2126,.7152,.0722));
@@ -177,9 +183,9 @@ fn keyed(kind:u32,color:vec3f)->f32{
 }
 
 @fragment fn deskFS(pixel:Pixel)->@location(0) vec4f{
-  let uv=pixel.uv;
-  let kind=u32(desk.move.x);
-  let p=sat(desk.move.y);
+  let uv=pixel.uv*desk.film.xy+desk.film.zw;
+  let kind=u32(desk.way.x);
+  let p=sat(desk.way.y);
   if(p<=0.){return vec4f(first(uv),1.);}
   if(kind<=21u&&p>=1.){return vec4f(second(uv),1.);}
   if(kind==0u){return vec4f(blend(first(uv),second(uv),p),1.);}
@@ -193,12 +199,12 @@ fn keyed(kind:u32,color:vec3f)->f32{
     let corner=desk.shape.xy*(1.-scale);
     let q=(uv-corner)/max(scale,1e-4);
     if(inside(q)){return vec4f(second(q),1.);}
-    let frame=max(abs(uv-corner-.5*scale)-.5*scale,vec2f(0.))*vec2f(desk.move.w,1.);
+    let frame=max(abs(uv-corner-.5*scale)-.5*scale,vec2f(0.))*vec2f(desk.way.w,1.);
     let on=desk.border.w>0.&&max(frame.x,frame.y)<.04*desk.border.w;
     return vec4f(select(first(uv),desk.border.rgb,on),1.);
   }
   if(kind>=14u&&kind!=20u){return vec4f(moved(kind,uv,p),1.);}
-  let soft=.0015+.25*desk.move.z*desk.move.z;
+  let soft=.0015+.25*desk.way.z*desk.way.z;
   let line=.06*desk.border.w;
   // The edge starts and ends outside the picture, with its border.
   let edge=mix(-soft-line,1.+soft+line,p);

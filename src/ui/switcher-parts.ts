@@ -103,7 +103,7 @@ export class SwitcherLever extends MixPart {
     this.changed()
   }
   protected reads(mix: Crossfader) {
-    return [mix.dial, mix.running, mix.loop, mix.seconds, mix.switcher?.beats, mix.near]
+    return [mix.dial, mix.running, mix.loop, mix.seconds, !!mix.switcher, mix.switcher?.beats, mix.near]
   }
   protected override render() {
     const { mix } = this
@@ -128,10 +128,10 @@ export class SwitcherLever extends MixPart {
           @click=${() => this.play(false)}>${busy && !loop ? 'Stop' : 'Auto'}</button>
         <button type="button" aria-pressed=${busy && loop} title="Go back and forth until you stop it." @click=${() => this.play(true)}>Repeat</button>
       </div>
-      <label class="length">Length
+      ${mix.switcher ? html`<label class="length">Length
         <select aria-label="Length of a move" @change=${(e: Event) => this.setBeats(Number((e.currentTarget as HTMLSelectElement).value))}>
           ${beatLengths.map((n) => html`<option value=${n} .selected=${n === beats}>${n ? `${n} ${n === 1 ? 'beat' : 'beats'}` : 'In seconds'}</option>`)}
-        </select></label>
+        </select></label>` : nothing}
       ${beats ? nothing : html`<div class="seconds">${rangeField({
         label: 'Seconds', name: 'Seconds of a move', value: seconds, min: 0.25, max: 30, step: 0.25, unit: 's',
         tip: 'How long Auto and Repeat take from one scene to the other.',

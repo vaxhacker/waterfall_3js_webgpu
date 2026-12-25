@@ -10,6 +10,7 @@ import { alignShots, cleanMix } from '../sim/match-cut'
 import { morph, isBlend, type SlideFrame } from '../sim/slides'
 import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
+import { videoEffectDials, videoEffectsActive, videoEffectsBetween } from '../sim/video-effects'
 import { stainActive } from '../sim/water-stain'
 import { landscapes } from './cache'
 import { fieldKey } from './field'
@@ -249,6 +250,7 @@ export class Stage {
     if (frame.swap) {
       if (this.incoming?.renderer) {
         this.incoming.renderer.takeTargets(this.renderer)
+        if (isBlend(frame.mode)) this.incoming.renderer.takeVideoEffects(this.renderer)
         this.renderer.destroy()
         this.camera = this.incoming.camera
         this.sim = this.incoming.sim
@@ -368,6 +370,7 @@ export class Stage {
       }
       const secondCamera = film ? next.camera.exposure(film.plan,film.offset) : next.camera
       if (frame.coverage) {
+        if (this.near) this.releaseSwitcher()
         const image = visibleReveal(settings, frame.coverage)
           ? next.renderer!.render(output, secondCamera, partner, state, budget, undefined, format,
               undefined, undefined, { source: true, width, height })
@@ -388,7 +391,7 @@ export class Stage {
         const [one, two] = this.reversed ? [this.image, this.near] : [this.near, this.image]
         this.switcher ??= new SwitcherPass(renderer.device)
         const cmd = renderer.device.createCommandEncoder({ label: 'Video switcher' })
-        this.switcher.draw(cmd, one, two, output, frame.switcher, frame.progress)
+        this.switcher.draw(cmd, one, two, output, frame.switcher, frame.progress, film)
         display?.encode(cmd)
         renderer.device.queue.submit([cmd.finish()])
         return renderer.growing || next.renderer!.growing
@@ -402,6 +405,14 @@ export class Stage {
           this.reversed ? other : active, this.reversed ? active : other, frame.shape, frame.progress,
         )
       }
+      // The first world joins the pictures and sends both through the mixer once.
+      let [first, second] = this.reversed ? [state, settings] : [settings, state]
+      if (videoEffectsActive(first) || videoEffectsActive(second)) {
+        const [joins, other] = this.reversed ? [next.renderer!, renderer] : [renderer, next.renderer!]
+        joins.takeVideoEffects(other)
+        if (matching) first = Object.assign(draftFrame(first), videoEffectsBetween(first, second, this.matchLevel))
+        second = Object.assign(draftFrame(second), videoEffectDials.defaults)
+      }
       const mix = {
         image: this.image,
         shape: matching ? cleanMix : frame.shape,
@@ -409,12 +420,12 @@ export class Stage {
       }
       // A floating point intermediate must still use the final display range.
       if (this.reversed) {
-        renderer.render(this.image, camera, sim, settings, steps, undefined, format)
+        renderer.render(this.image, camera, sim, second, steps, undefined, format)
         next.renderer!.render(
           output,
           secondCamera,
           partner,
-          state,
+          first,
           budget,
           mix,
           format,
@@ -422,12 +433,12 @@ export class Stage {
           display,
         )
       } else {
-        next.renderer!.render(this.image, secondCamera, partner, state, budget, undefined, format)
+        next.renderer!.render(this.image, secondCamera, partner, second, budget, undefined, format)
         renderer.render(
           output,
           camera,
           sim,
-          settings,
+          first,
           steps,
           mix,
           format,
@@ -437,6 +448,8 @@ export class Stage {
       }
       return renderer.growing || next.renderer!.growing
     }
+    // A blend that has arrived leaves its copies with the world that drew it.
+    if (next?.renderer && !frame?.switcher) renderer.takeVideoEffects(next.renderer)
     renderer.render(output, camera, sim, settings, steps, undefined, format, this.effect, display)
     return renderer.growing
   }

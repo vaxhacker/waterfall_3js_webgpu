@@ -2,6 +2,7 @@
  * Puts the two finished pictures of an A/B mix together as the TOASTER says.
  * A mix without it never creates any of this.
  */
+import { photoWindow, type Exposure } from '../sim/photo'
 import { switcherUniforms, type Switcher } from '../sim/switcher'
 import source from './switcher.wgsl'
 
@@ -26,7 +27,7 @@ export class SwitcherPass {
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
     this.uniform = device.createBuffer({
       label: 'Video switcher',
-      size: 64,
+      size: 80,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
   }
@@ -59,8 +60,9 @@ export class SwitcherPass {
     this.inputs = { one, two, format, group }
     return group
   }
-  draw(cmd: GPUCommandEncoder, one: GPUTexture, two: GPUTexture, output: GPUTexture, switcher: Switcher, progress: number) {
-    const values = switcherUniforms(switcher, progress, output.width / output.height)
+  draw(cmd: GPUCommandEncoder, one: GPUTexture, two: GPUTexture, output: GPUTexture, switcher: Switcher, progress: number, film?: Exposure) {
+    const { width, height } = film?.plan ?? output
+    const values = [...switcherUniforms(switcher, progress, width / height), ...photoWindow(film)]
     this.device.queue.writeBuffer(this.uniform, 0, new Float32Array(values))
     const group = this.bind(one, two, output.format)
     const pass = cmd.beginRenderPass({

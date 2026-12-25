@@ -1247,7 +1247,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** The mix ends and its blend goes on as a scene of its own. Not for a morph
    * or a tour: those start from the picture that is on screen. */
   private keepMix() {
-    const { blended, lab } = this, covered = !!lab.crossfader?.layered
+    const { blended, lab } = this, covered = !!lab.crossfader?.layered || !!lab.crossfader?.switcher
     this.resetTrack()
     if (blended && !covered) lab.settle()
   }
@@ -1385,7 +1385,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
-    const { lab: { crossfader: mix }, blended } = this
+    const { lab: { crossfader: mix } } = this
+    // The TOASTER shows two whole scenes, and the one in front goes on as it was.
+    const blended = this.blended && !mix?.switcher
     // Stopping between two scenes keeps the blend, with what is shared in it.
     const shared = (mix ? blended : this.track.active) && this.fromOthers
     if (mix) {
