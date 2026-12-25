@@ -158,14 +158,12 @@ export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase:
   return smooth(incoming ? phase : 1 - phase) ** curve
 }
 
-const pairs = new WeakMap<Settings, { to: Settings; dials: Parameter[] }>()
-/** The dials that a blend moves. It asks with every picture, for the same two scenes. */
+let pair: { from: Settings, to: Settings, dials: Parameter[] } | undefined
+/** The dials that a blend moves. It asks with every picture, for the same two scenes.
+ * Only the latest pair is kept: a tour goes from scene to scene, and a longer
+ * memory would hold all of them. */
 function moving(from: Settings, to: Settings) {
-  let pair = pairs.get(from)
-  if (pair?.to !== to) {
-    pair = { to, dials: pictureKeys.filter((key) => from[key] !== to[key] && assignable(key)) }
-    pairs.set(from, pair)
-  }
+  if (pair?.from !== from || pair.to !== to) pair = { from, to, dials: pictureKeys.filter((key) => from[key] !== to[key] && assignable(key)) }
   return pair.dials
 }
 

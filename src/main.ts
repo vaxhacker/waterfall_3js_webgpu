@@ -2652,7 +2652,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return false
     }
     if (scene.steered || this.tour) return !scene.steered
-    const { settle, diveEnabled } = this.lab.live
+    const { settle, diveEnabled } = this.lab.glance
     return camera.arrival > settle && (!diveEnabled || camera.dive.progress === 1)
   }
   /** In a pause the camera glides to its shot and stands. */
