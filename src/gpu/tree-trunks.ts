@@ -1,6 +1,6 @@
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { findGround } from './palm-sites'
+import { findGround, palmRoots } from './palm-sites'
 import { rootedPatches } from './planting'
 import { mangroveSites } from './tree-roots'
 
@@ -16,7 +16,7 @@ export function treeTrunks(s: Settings, terrain: Terrain): readonly TreeTrunk[] 
   if (last?.scene === scene) return last.trunks
   const trunks: TreeTrunk[] = [], roots = new Float32Array(4 * 32), pines = scene.foliage && scene.pines > 0 && scene.palms < palms
   if (scene.palms >= 1 || pines) rootedPatches(scene, terrain, roots)
-  if (scene.palms >= 1) for (const stand of findGround(scene, terrain, roots)) if (stand) {
+  if (scene.palms >= 1) for (const stand of findGround(scene, terrain, palmRoots(scene, terrain, roots))) if (stand) {
     const { x, z, toward: [across, along] } = stand
     // As high as a deer stands, a trunk has leaned this far at most.
     trunks.push({ x, z, near: .25 }, { x: x + .3 * across, z: z + .3 * along, near: .25 })

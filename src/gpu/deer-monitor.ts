@@ -188,8 +188,8 @@ export class DeerMonitor {
     this.herd = this.standing = this.shown = undefined
     this.dressed = false
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
     this.deferred = false

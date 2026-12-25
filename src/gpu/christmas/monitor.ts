@@ -168,8 +168,8 @@ export class TreeMonitor {
     this.trees?.destroy()
     this.trees = this.tree = undefined
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
     this.rest = 0
