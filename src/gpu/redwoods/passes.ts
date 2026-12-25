@@ -63,16 +63,23 @@ export const drawings = {
         rows: 3,
         cut: true,
         blend: true,
+        only: 'scene',
       },
     },
   },
   floor: {
     shader: floorShader,
     passes: {
-      log: { vertex: 'redLogVS', fragment: 'redLogFS', sun: 'redLogSun', rows: 5 },
-      break: { vertex: 'redLogVS', fragment: 'redBreakFS', sun: 'redLogSun', rows: 5 },
-      shard: { vertex: 'redShardVS', fragment: 'redShardFS', rows: 5 },
-      duff: { vertex: 'redDuffVS', fragment: 'redDuffFS', rows: 14, cut: true },
+      log: { vertex: 'redLogVS', fragment: 'redLogFS', sun: 'redLogSun', rows: 5, only: 'scene' },
+      break: {
+        vertex: 'redLogVS',
+        fragment: 'redBreakFS',
+        sun: 'redLogSun',
+        rows: 5,
+        only: 'scene',
+      },
+      shard: { vertex: 'redShardVS', fragment: 'redShardFS', rows: 5, only: 'scene' },
+      duff: { vertex: 'redDuffVS', fragment: 'redDuffFS', rows: 14, cut: true, only: 'scene' },
       bit: { vertex: 'redBitVS', fragment: 'redBitFS', rows: 14, cut: true },
       sorrel: { vertex: 'redSorrelVS', fragment: 'redSorrelFS', rows: 14, cut: true },
       fern: {
@@ -91,8 +98,8 @@ export const drawings = {
         rows: 2,
         cut: true,
       },
-      cut: { vertex: 'redCutVS', fragment: 'redCutFS', sun: 'redCutSun', rows: 1 },
-      soil: { vertex: 'redSoilVS', fragment: 'redSoilFS', rows: 1, alone: true },
+      cut: { vertex: 'redCutVS', fragment: 'redCutFS', sun: 'redCutSun', rows: 1, only: 'scene' },
+      soil: { vertex: 'redSoilVS', fragment: 'redSoilFS', rows: 1, only: 'window' },
     },
   },
 } as const satisfies Readonly<Record<string, RedwoodDrawing>>

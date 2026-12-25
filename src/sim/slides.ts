@@ -9,7 +9,7 @@ import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
-import { lettering } from './setting-options'
+import { channels, lettering, lfoDials } from './setting-options'
 import { copySettings } from './frames'
 import { turnIce } from './ice-cone'
 import { patternPicks } from './pattern-picks'
@@ -60,12 +60,17 @@ const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
 const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
+const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials).map(dial => dial + id)))
 /** What goes along into the next scene of a blend once someone moved it: every
  * slider, and the look of the windows. Rock, framing and patterns belong to
- * their scene. */
-const lasting = new Set<string>([...keys.filter(assignable), ...appearanceKeys])
+ * their scene. So do the dials of an LFO, because its shape and what it moves
+ * stay there too. */
+const lasting = new Set<string>([...keys.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
+/** Whether a value that moves by itself can only mean that another scene came.
+ * A mix, a morph and other LFOs also move the dials of an LFO. */
+export const onlyMovesWithScene = (key: string) => !lasting.has(key) && !oscillators.has(key)
 /** A scene that is changed in a blend. A lake cliff is cut for its falls, and a
  * blend moves the water and not the rock, whoever moves it. */
 export const editUnderway = (s: Settings, patch: Partial<Settings>): Settings =>
@@ -154,6 +159,15 @@ export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase:
   return smooth(incoming ? phase : 1 - phase) ** curve
 }
 
+let pair: { from: Settings, to: Settings, dials: Parameter[] } | undefined
+/** The dials that a blend moves. It asks with every picture, for the same two scenes.
+ * Only the latest pair is kept: a tour goes from scene to scene, and a longer
+ * memory would hold all of them. */
+function moving(from: Settings, to: Settings) {
+  if (pair?.from !== from || pair.to !== to) pair = { from, to, dials: pictureKeys.filter((key) => from[key] !== to[key] && assignable(key)) }
+  return pair.dials
+}
+
 function morphSurface(surface: Settings) {
   const s = copySettings(surface)
   // A change in the visible subjects can select another automatic bank.
@@ -170,7 +184,7 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = morphSurface(surface)
-  interpolate(from, to, t, stagger, lag, s, pictureKeys)
+  interpolate(from, to, t, stagger, lag, s, moving(from, to))
   const way = waterTravel(t, stagger, lag)
   turnIce(s, surface, surface === to ? from : to, surface === to ? 1 - way : way, water)
   // Every open window is drawn again for each new colour, which holds up the
@@ -215,7 +229,6 @@ function interpolate(
   other?: Settings,
 ) {
   for (const key of dials) {
-    if (!other && (from[key] === to[key] || !assignable(key))) continue
     const f = stagger ? morphTravel(t, lag, water.has(key) ? 0 : lens.has(key) ? 1 : 0.5) : smooth(t)
     const a = key === 'lensMm' ? baseFocalLength(from) : from[key],
       b = key === 'lensMm' ? baseFocalLength(to) : to[key]
@@ -288,6 +301,8 @@ interface Passage {
   blend: boolean
   authored?: Settings
   wearing?: Wearing
+  /** Dials of an LFO that someone changed. A blend leaves these alone. */
+  stays: Set<Parameter>
 }
 /** What someone holds goes along into another scene as it is now. Returns
  * nothing if all of these have it there already. */
@@ -337,9 +352,19 @@ export class SlideTrack {
     const p = this.passage
     if (!p) return
     if (p.swapped) this.put(p, {}, change)
-    else this.put(p, change, Object.fromEntries(Object.entries(change)
-      .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key) && along(key as keyof Settings)))))
+    else {
+      this.stay(p, change)
+      this.put(p, change, Object.fromEntries(Object.entries(change)
+        .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key) && along(key as keyof Settings)))))
+    }
     return p.blend ? undefined : p.swapped ? p.to : p.from
+  }
+  /** What of this belongs to an LFO stops blending. Returns that, if it is new. */
+  private stay(p: Passage, taken: Partial<Settings>) {
+    if (!p.blend) return
+    const own = Object.entries(taken).filter(([key]) => oscillators.has(key) && !p.stays.has(key as Parameter))
+    for (const [key] of own) p.stays.add(key as Parameter)
+    return own.length ? Object.fromEntries(own) as Partial<Settings> : undefined
   }
   private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {
     // An edit that moved the oscillators' clock starts their feedback again.
@@ -386,7 +411,7 @@ export class SlideTrack {
     destination?: number,
     arrival?: Settings,
     /** Settings that someone holds. They keep their value in the next scene. */
-    held?: Iterable<Parameter>,
+    held?: readonly Parameter[],
   ): SlideFrame | undefined {
     this.elapsed += this.paced(dt, options.hold + options.out + options.in - this.elapsed)
     if (this.elapsed < options.hold) return
@@ -399,6 +424,7 @@ export class SlideTrack {
       next,
       swapped: false,
       blend: isBlend(mode),
+      stays: new Set(),
     }
     const pass = this.passage
     const time = this.elapsed - options.hold
@@ -407,6 +433,9 @@ export class SlideTrack {
     const swap = (blending ? complete : incoming) && !pass.swapped
     const keep = held && !pass.swapped && (blending || swap) ? carried(held, settings, pass.from, pass.to) : undefined
     if (keep) this.put(pass, keep, keep)
+    // It stands where the blend had it when the hand came.
+    const still = held && !pass.swapped ? this.stay(pass, Object.fromEntries(held.map(key => [key, settings[key]]))) : undefined
+    if (still) this.put(pass, still, {})
     if (swap) pass.swapped = true
     if (blending && mode !== 'Match' && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
@@ -416,6 +445,8 @@ export class SlideTrack {
       : incoming
         ? pass.to
         : pass.from
+    if (state !== pass.from && state !== pass.to)
+      for (const key of pass.stays) Object.assign(state, { [key]: pass.from[key] })
     if (complete) this.finish()
     return {
       shape: pass.shape,

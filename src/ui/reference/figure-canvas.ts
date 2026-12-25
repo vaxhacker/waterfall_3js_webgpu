@@ -31,7 +31,12 @@ export class FigureCanvas extends LitElement {
   declare label: string
   private seconds = 4
   private last = 0
-  private readonly resize = new ResizeObserver(() => this.draw())
+  /** The page has been laid out. Asking for the width before would do that early, only to draw twice. */
+  private placed = false
+  private readonly resize = new ResizeObserver(() => {
+    this.placed = true
+    this.draw()
+  })
   private readonly loop = new VisibleMeter(
     this,
     33,
@@ -62,13 +67,14 @@ export class FigureCanvas extends LitElement {
     super.disconnectedCallback()
     still.removeEventListener('change', this.motion)
     this.resize.disconnect()
+    this.placed = false
   }
   private get moving() { return !!this.advance || (this.running && !still.matches) }
   private readonly motion = () => this.requestUpdate()
   protected override updated(changed: PropertyValues) {
     // A moving picture takes up its new paint on the next tick.
     const paint = changed.has('paint') && !(this.moving && this.loop.shown)
-    if (paint || changed.has('width') || changed.has('height')) this.draw()
+    if (this.placed && (paint || changed.has('width') || changed.has('height'))) this.draw()
   }
   private draw() {
     const canvas = this.renderRoot.querySelector('canvas')

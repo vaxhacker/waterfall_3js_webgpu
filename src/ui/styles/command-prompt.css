@@ -4,29 +4,57 @@ label { display: flex; gap: 1ch; }
 /* A finger covers what is under it. */
 @media (pointer: coarse) { match-list { order: -1; } }
 b { flex: none; color: var(--command-accent, currentcolor); }
-/* The ghost holds the same text, so it makes the field as tall as it needs. */
+/* The ghost holds the same text, so it makes the field as tall as it needs.
+ * Every letter of it stands exactly on its own in the field. */
 .field { display: grid; flex: 1; min-width: 0; }
 textarea, .ghost {
   grid-area: 1 / 1;
   box-sizing: border-box;
   min-width: 0;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  text-indent: 0;
+  text-transform: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  /* Safari on phones breaks the lines of a field in its own way. */
+  line-break: auto;
 }
 textarea {
   display: block;
   width: 100%;
-  overflow: hidden;
   resize: none;
   color: inherit;
   caret-color: var(--command-accent, currentcolor);
   caret-shape: block;
   outline: 0;
 }
-.ghost { color: var(--command-soft, currentcolor); pointer-events: none; }
+.ghost { pointer-events: none; }
 .ghost i { visibility: hidden; font-style: normal; }
+.after { color: var(--command-soft, currentcolor); }
+/* Fainter than the rest, because these come by themselves. */
+.closers { color: color-mix(in srgb, currentcolor 65%, transparent); }
+/* A field can't color one letter. With the caret beside a parenthesis its text
+ * gives way to the copy, which can. */
+@media (forced-colors: none) {
+  textarea.paired:focus { color: transparent; }
+  textarea.paired:focus + .ghost i { visibility: visible; }
+  .ghost i::highlight(command-pair) { color: var(--command-accent, currentcolor); }
+  textarea:focus + .ghost .pair { color: var(--command-accent, currentcolor); }
+  /* A block caret stands on the letter that comes next. */
+  @supports (caret-shape: block) {
+    textarea:focus + .ghost .under { color: var(--command-on-accent, currentcolor); }
+  }
+}
+/* High contrast has no accent, only what is there and what is not. It also puts
+ * a plate behind any text, and the one of the ghost would cover the field. */
+@media (forced-colors: active) {
+  .ghost { forced-color-adjust: none; }
+  .after, .closers { color: GrayText; }
+}

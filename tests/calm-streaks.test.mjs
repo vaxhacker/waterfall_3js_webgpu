@@ -34,7 +34,9 @@ test('a picture at least as wide as it is high keeps every streak', () => {
 })
 
 test('on an upright phone only strong, well-lit streaks that fill the picture are held back', () => {
-  for (const name of ['Blue Hour at the Spill', 'The Third Shift', 'A Scale of Ice', 'The Bell in the Leaf']) assert(kept(named(name), phone) < .3, name)
+  for (const name of ['Blue Hour at the Spill', 'The Third Shift', 'A Scale of Ice']) assert(kept(named(name), phone) < .3, name)
+  // This close-up as it first was, with fast water and strong streaks.
+  assert(kept({ ...named('The Bell in the Leaf'), fallDirection: 1, fallChunks: 1.51, fallGrain: 1.14, fallBells: 1.21 }, phone) < .3)
   // The last three run in slow motion.
   for (const name of ['Skógafoss', 'Jade Cathedral', 'The Glass Observatory', 'Inside the Plume', 'Flood Stage', 'The Listening Tube']) assert.equal(kept(named(name), phone), 1, name)
   const whole = m.presets.filter((_, i) => kept(m.preset(i), phone) === 1).length
@@ -47,7 +49,7 @@ test('on an upright phone only strong, well-lit streaks that fill the picture ar
 })
 
 test('nothing jumps when the picture is resized or the camera comes closer', () => {
-  for (const name of ['Blue Hour at the Spill', 'Bamboo Downpour', 'Rain Made of Mirrors', 'Jade Cathedral']) {
+  for (const name of ['Blue Hour at the Spill', 'Bamboo Downpour', 'Catchment', 'Jade Cathedral']) {
     const s = named(name)
     for (let aspect = 1.1; aspect > .4; aspect -= .01) assert(Math.abs(kept(s, aspect) - kept(s, aspect - .01)) < .035, `${name} ${aspect}`)
     for (let closer = .5; closer < 8; closer *= 1.01) assert(Math.abs(kept(s, phone, closer) - kept(s, phone, closer * 1.01)) < .035, `${name} ${closer}`)

@@ -1,6 +1,6 @@
 // Water over the placed rocks, drawn on each stone's own mesh a finger's breadth
-// off its surface. Bare wet stone, foam where the falls land, then white sheets
-// that part into threads on the way down. Then what each rock throws, and what
+// off its surface. Bare wet stone, foam where the falls land, then clear sheets
+// under a lace of foam. Then what each rock throws, in bursts, and what
 // falls off it onto the next. Scenes without a placed rock never compile this.
 
 @vertex fn rockWaterVS(v:Geometry,i:Instance,@builtin(instance_index) id:u32)->Scan {
@@ -97,7 +97,8 @@ fn breaking(sun:f32)->vec3f {
     +.55*smoothstep(.7,1.,narrow)*smoothstep(.35,.7,noise(vec2f(u*7.+2.,run*4.3))));
 
   // What moves on it goes by too fast to see as anything but streaks.
-  let down=clockLater(clockPaced(seconds,-5.2),3.1*sqrt(run+.05));
+  let falling=weightSeconds(0.);
+  let down=clockLater(clockPaced(falling,-5.2),3.1*sqrt(run+.05));
   let lump=noise(vec2f(u*8.3,clockCells(down,1.3,0.)));
   let strand=mix(noise(vec2f(u*47.+3.,clockCells(down,1.1,0.))),.5,smoothstep(.007,.021,pixel));
   let thread=mix(noise(vec2f(u*121.+7.,clockCells(down,1.7,0.))),.5,smoothstep(.0028,.0083,pixel));
@@ -107,9 +108,19 @@ fn breaking(sun:f32)->vec3f {
   let facing=smoothstep(.0,.6,dot(face,normalize(vec3f(0.,1.,-.28)))+.25*grain);
   let landed=placedWater(id_,p.x)*power;
   let struck=facing*landed*(1.-smoothstep(.02,.34,fallen/size+.2*coarse));
-  let churn=noise(vec2f(p.x*9.+2.*coarse,clockCells(seconds,-6.6,p.z*9.-p.y*7.)));
-  let bubble=noise(vec2f(p.x*31.,clockCells(seconds,-11.,p.z*29.-p.y*23.)));
-  let boil=struck*smoothstep(.18,.66,.55*churn+.35*bubble+.4*struck);
+  let churn=noise(vec2f(p.x*9.+2.*coarse,clockCells(falling,-6.6,p.z*9.-p.y*7.)));
+  let bubble=noise(vec2f(p.x*31.,clockCells(falling,-11.,p.z*29.-p.y*23.)));
+  // It lands in gusts, and is dragged outward with the water it falls on. Holes
+  // open in the white, or it would lie there like snow.
+  let gust=noise(vec2f(p.x*2.6+7.*top.x,clockCells(falling,2.3,0.)));
+  let roll=noise(vec2f(u*2.7+3.,clockCells(down,1.7,0.)));
+  let crash=noise(vec2f(u*9.1+.6*roll,clockCells(down,.9,0.)));
+  let beside_=noise(vec2f(u*9.1+.6*roll+.35,clockCells(down,.9,.12)));
+  let web=1.-abs(2.*noise(vec2f(u*23.+.9*roll,clockCells(down,1.1,.8*crash)))-1.);
+  let lace=mix(smoothstep(.62,.96,web),.3,smoothstep(.02,.06,pixel));
+  // Foam is bubbles, not paint: up close its edges crumble.
+  let grit=mix(noise(vec2f(u*71.+11.,clockCells(down,2.7,0.))),.5,smoothstep(.005,.016,pixel));
+  let boil=struck*smoothstep(.40,.84,.30*crash+.16*lace+.26*grit+.20*strand+.12*bubble+.32*struck*(.35+gust));
 
   let id=i32(floor(v.data.x+.5));
   let lod=log2(max(.0001,2048.*g.sampling.x*max(length(ds),length(dt))));
@@ -118,13 +129,14 @@ fn breaking(sun:f32)->vec3f {
   let stone=surfaceNormal(dx,dy,ds,dt,face,tangent);
   // Lips and cracks of the stone itself break the film again.
   let lip=smoothstep(.05,.34,stone.y-face.y+.1*(lump-.5))*(1.-smoothstep(.25,.6,face.y));
-  let patch_=noise(vec2f(u*5.3+3.,clockCells(seconds,-2.3,run*2.6)));
+  let patch_=noise(vec2f(u*5.3+3.,clockCells(falling,-2.3,run*2.6)));
   // White where it has just landed, then only in torn scraps. The rest of
   // the film is clear and shows the stone.
-  let air=exp(-6.5*far)*(.6+.4*fed);
+  let air=exp(-4.2*far)*(.6+.4*fed)*(.55+.8*gust);
   let torn=smoothstep(.42,.78,.62*streak+.52*patch_+.22*air-.06);
   let veil=air*smoothstep(.26,.74,streak+.22*air+.25*(patch_-.5));
-  let white=film*sat(.86*veil+torn*(.12*air+.62*channel+.16*lip));
+  let scrap=.20*veil+lace*(.60*air+.20*fed)*smoothstep(.25,.7,crash+.3*air)+torn*(.14*air+.34*channel+.30*lip);
+  let white=film*.92*smoothstep(.10,.62,scrap*(.10+.95*grit+.75*strand+.35*thread));
 
   // Froth climbs the foot of the rock as the pool slaps it.
   let lap=p.y-poolStage()-.02-.12*noise(vec2f(across*3.1,clockCells(seconds,1.9,0.)))-.05*churn;
@@ -144,7 +156,7 @@ fn breaking(sun:f32)->vec3f {
   let base=min(vec3f(.62),ink*mix(.035+.95*value,.10+.35*value,pale)*(1.+.5*coarse));
   let metal=select(0.,.7,bed==7.||bed==14.);
   // The film rounds the grain below it and carries its own ripples.
-  let ripple=vec3f(strand-.5,.5*(lump-.5),thread-.5);
+  let ripple=vec3f(strand-.5+1.1*(crash-beside_),.5*(lump-.5)+1.3*(roll-.5),thread-.5);
   let n=normalize(mix(stone,face,.35*clear)+ripple*(.10+.42*clear));
   let light=shadow(p+face*.02);
   let nl=sat(dot(n,g.sun.xyz));
@@ -161,7 +173,9 @@ fn breaking(sun:f32)->vec3f {
   color+=lightColor()*ggx(n,view,rough,.045)*light*(.25+.5*clear)*(1.-ledge)*(1.-.7*splash);
   // Clear water over the stone, tinted like the falls beside it.
   color=mix(color,color*.7+g.tint.rgb*skyTint()*.06*(.4+.6*light),.6*clear);
-  let relief=mix(.62+.42*streak+.16*churn,.80+.34*churn+.14*bubble,sat(boil));
+  // Lumps of foam have a bright side and a shaded one.
+  let lump_=sat(.5+1.5*(crash-beside_));
+  let relief=mix(.62+.42*streak+.16*churn,.50+.30*crash+.26*lump_+.18*bubble,sat(boil));
   let milk=breaking(light)*relief*(1.02+.12*dot(n,g.sun.xyz));
   color=mix(gradeTarget(color,g.stoneGrade),milk,foam);
   // At the outline the water is frayed, so the stone has no drawn rim.
@@ -172,12 +186,16 @@ fn breaking(sun:f32)->vec3f {
   return zonePixel(vec4f(atmospheric(p,color),alpha),Z_SHEET);
 }
 
-// What the rock throws: torn water, drops and mist off the crown and
-// shoulders, and more where that lands in the pool. Every particle is a
-// function of time, so a scene stays the same.
+// What the rock throws. Falling water arrives in lumps, so half of it leaves in
+// bursts, which start together and fly the same way. The rest is a steady
+// spray, each particle on its own. A torn skin opens into strings, and the
+// strings pinch into drops. Every particle is a function of time, so a scene
+// stays the same.
 const MIST=0.;
-const TORN=1.;
+const SKIN=1.;
 const BEAD=2.;
+const STRING=3.;
+const BURST=24u;
 struct Splash {
   @builtin(position) pos:vec4f,
   @location(0) world:vec3f,
@@ -186,63 +204,93 @@ struct Splash {
   @location(3) @interpolate(flat) alpha:f32,
   @location(4) @interpolate(flat) seed:f32,
   @location(5) @interpolate(flat) age:f32,
+  // How many times longer than wide.
+  @location(6) @interpolate(flat) long:f32,
+}
+// Four random numbers for one flight.
+fn thrown(k:f32,round:f32)->vec4f {
+  return vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
 }
 @vertex fn rockSplashVS(@builtin(vertex_index) corner:u32,@builtin(instance_index) id:u32)->Splash {
-  let none=Splash(vec4f(0.,0.,-1.,1.),vec3f(0.),vec2f(0.),0.,0.,0.,0.);
-  let k=f32(id)*1.37;
-  let of_=id/max(1u,u32(floorField[0].y));
-  let kind=select(select(TORN,MIST,of_%8u==0u),BEAD,of_%8u>4u);
+  let none=Splash(vec4f(0.,0.,-1.,1.),vec3f(0.),vec2f(0.),0.,0.,0.,0.,1.);
+  let rocks=max(1u,u32(floorField[0].y));
+  let at=id%rocks;
+  let of_=id/rocks;
+  let burst=of_/BURST;
+  let member=of_%BURST;
+  let loose=member>=12u;
+  let role=member%12u;
+  let kind=select(select(select(BEAD,STRING,role<7u),SKIN,role==1u&&!loose),MIST,role==0u);
   // Where it leaves from: the crown, a shoulder, or the pool at the foot.
-  let place=(of_/8u)%5u;
+  let place=burst%5u;
   let foot=place>3u;
   let shoulder=place==1u||place==3u;
-  let period=select(select(.62,.55,kind==BEAD),1.2,kind==MIST)*(.75+.6*hash(k+3.1));
-  let start=hash(k+8.7);
-  let t=fract(clockRounds(sceneSeconds(0.),period)+start);
+  // Told apart by rock, so one more boulder leaves the drops of the others alone.
+  let k=f32(of_*8u+at)*1.37;
+  let b=select(f32(burst*8u+at)*2.17+.41,k*1.31+5.3,loose);
+  let period=.75+.5*hash(b+3.1);
+  let start=hash(b+8.7);
+  let turn=fract(clockRounds(weightSeconds(0.),period)+start);
   // Which of its flights this is. The hashes below only tell so many apart.
-  let flown=floor(g.eye.w/period+start-t+.5);
+  let flown=floor(weightTime()/period+start-turn+.5);
   let round=flown-4096.*floor(flown/4096.);
-  let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
-  let at=id%max(1u,u32(floorField[0].y));
+  let all_=thrown(b,round);
+  let r=thrown(k,round);
+  let mist=kind==MIST;
+  // A burst lasts a quarter of a second. Skins tear before their drops come down.
+  let late=select(.26*hash(k+2.3),0.,loose);
+  let age=turn*period-late;
+  let life=min(select(select(.6,.46,kind==STRING),.28,kind==SKIN)*(.7+.5*hash(k+5.9))+select(0.,2.,mist),period-late);
+  let t=age/life;
+  if(t<=0.||t>=1.){return none;}
   let rock=placedRock(at,0u);
   let top=placedRock(at,1u);
   let side_=placedRock(at,2u);
   let size=rock.w;
-  let age=t*period;
-  // More water and a longer drop both hit harder.
-  let flow=sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z-age)/10.5);
+  let flow=sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z-age/weightPace())/10.5);
   let power=sat(flow);
-  let force=min(1.6,sqrt(flow)*sqrt(max(.1,side_.w)/4.6))*(.8+.2*size);
-  let side=select(-1.,1.,r.x>.5);
-  let spread=2.*r.y-1.;
+  // The speed it arrived with. More water carries more of it away.
+  let speed=sqrt(19.62*clamp(side_.w,.1,6.))*min(1.4,sqrt(flow))*(.8+.2*size);
+  let side=select(-1.,1.,all_.x>.5);
   var p=vec3f(0.);
   var velocity=vec3f(0.);
   var share=0.;
   if(foot){
     // Where the water that leaves this rock meets the pool.
-    let c=min(15u,u32(16.*r.w));
+    let c=min(15u,u32(16.*all_.w));
     let ends=placedRock(at,28u+c);
     share=select(1.5*placedRock(at,12u+c).z,0.,ends.z>0.);
-    let x=mix(side_.x-.16,side_.y+.16,(f32(c)+.6*(r.x-.5))/15.);
-    p=vec3f(x,poolStage()+.02,ends.y+.2*(r.y-.5));
-    velocity=vec3f(sign(x-rock.x)*(.1+.9*r.z)+.5*spread,1.1+2.3*r.z*r.w,.4+.6*r.y);
+    let x=mix(side_.x-.16,side_.y+.16,(f32(c)+1.6*(r.x-.5))/15.);
+    p=vec3f(x,poolStage()+.02,ends.y+.22*(r.y-.5));
+    let fast=speed*(.13+.12*all_.z+.24*r.z*r.z*r.w);
+    let rise=.75+.5*(all_.y-.5)+.5*(r.y-.5);
+    let around=1.1*sign(x-rock.x)*all_.z+1.3*(r.x-.5);
+    velocity=fast*vec3f(sin(around)*cos(rise),sin(rise),cos(around)*cos(rise));
   }else{
-    let x=rock.x+size*select(.62*spread,side*(.55+.42*r.w),shoulder);
+    let x=rock.x+size*select(.62*(2.*all_.x-1.),side*(.5+.4*all_.w),shoulder)+.42*size*(r.x-.5);
     share=placedWater(at,x);
     if(shoulder){share=max(share,.8*placedWater(at,rock.x+side*size*.5));}
-    p=vec3f(x,placedCrown(at,x),rock.z+side_.z*(.7*r.w-.2));
-    let out=(x-top.x)/size;
-    velocity=select(vec3f(1.9*out+1.3*spread,1.5+2.7*r.z*r.z,.35+.7*r.w),
-      vec3f(side*(1.2+1.7*r.z),.35+1.8*r.z*r.w,.15+.5*r.y),shoulder);
+    p=vec3f(x,placedCrown(at,x),rock.z+side_.z*(.6*all_.w-.15+.3*(r.y-.5)));
+    // The stone takes the plunge out of it. The rest goes outward, low, with
+    // now and then one that shoots up. The smallest drops are the fastest.
+    let out=clamp((x-top.x)/size,-1.,1.);
+    let around=1.35*out+1.2*(all_.y-.5)+.7*(r.x-.5);
+    let rise=mix(.10,1.05,all_.z*all_.z)+.45*(r.y-.5);
+    let fast=speed*(.15+.18*all_.w*all_.w+.26*r.z*r.z*r.z)*select(1.,.8,shoulder);
+    let slope=(placedCrown(at,x+.08)-placedCrown(at,x-.08))/.16;
+    let across=sin(around)*cos(rise);
+    velocity=fast*vec3f(across,sin(rise)+.5*clamp(slope*across,-1.2,0.),cos(around)*cos(rise));
   }
-  if(hash(k+round*1.7+29.)>share||power<=0.){return none;}
-  velocity*=force*mix(1.,sqrt(rockAmount()),step(1.,rockAmount()));
-  let mist=kind==MIST;
-  let drag=select(select(1.5,.9,kind==BEAD),2.6,mist);
+  // A burst fades in with the water that feeds it, or all of it would blink
+  // when a setting moves.
+  let fed=smoothstep(0.,.12,share-hash(b+round*1.7+29.));
+  if(fed<=0.||power<=0.){return none;}
+  velocity*=mix(1.,sqrt(rockAmount()),step(1.,rockAmount()));
+  velocity*=select(1.,.55,mist);
+  let drag=select(select(1.1,.5,kind==SKIN||kind==STRING),2.6,mist);
   let gone=(1.-exp(-drag*age))/drag;
-  let gravity=select(9.81,1.1,mist);
-  velocity*=select(1.,.7,mist);
-  p+=velocity*gone+vec3f(g.physics.y*.12*age,-.5*gravity*age*age,0.);
+  let gravity=select(9.81,1.1,mist); // on the clock of weightTime
+  p+=velocity*gone+vec3f(g.physics.y*.12*age/weightPace(),-.5*gravity*age*age,0.);
   let now=velocity*exp(-drag*age)-vec3f(0.,gravity*age,0.);
   if(!mist&&p.y<poolStage()-.05){return none;}
   let quad=vec2f(f32(corner==1u||corner==2u||corner==4u),f32(corner==2u||corner==4u||corner==5u))*2.-1.;
@@ -251,34 +299,42 @@ struct Splash {
   let aspect=g.screen.x/g.screen.y;
   let scale=length((g.vp*vec4f(0.,1.,0.,0.)).xy*vec2f(aspect,1.))/center.w;
   // Drawn out along the flight by a sixtieth of a second and a little more.
-  let ahead=clip(warp(p+now*.02));
+  let ahead=clip(warp(p+now*(.02*weightPace())));
   var along=(ahead.xy/ahead.w-center.xy/center.w)*vec2f(aspect,1.);
   let trail=length(along);
+  // Seen from the front, a string that flies at the eye is a short one.
+  let shown=min(1.,trail/max(1e-6,.02*weightPace()*length(now)*scale));
   along=select(vec2f(0.,1.),along/max(1e-6,trail),trail>1e-6&&!mist);
   var half_=vec2f(0.);
-  var alpha=min(1.,rockAmount())*sqrt(power)*g.fx.z;
+  var alpha=fed*min(1.,rockAmount())*sqrt(power)*g.fx.z;
   if(mist){
-    half_=vec2f((.16+.62*sqrt(t))*(.55+.6*r.w)*size);
-    alpha*=.42*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
-  }else if(kind==TORN){
-    let wide=(.05+.13*r.w)*(.6+.9*t)*size;
-    half_=vec2f(wide,wide*(1.1+1.2*r.x));
-    alpha*=.8*smoothstep(0.,.07,t)*(1.-smoothstep(.3,.95,t));
+    half_=vec2f((.14+.6*sqrt(t))*(.55+.6*r.w)*size);
+    alpha*=.2*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
+  }else if(kind==SKIN){
+    let wide=(.03+.06*r.w)*(.6+1.6*t)*size;
+    half_=vec2f(wide,wide*(1.5+1.3*r.x));
+    alpha*=.7*smoothstep(0.,.12,t)*(1.-smoothstep(.45,1.,t));
+  }else if(kind==STRING){
+    // Its head is faster than its tail, so it grows. The quad is four times
+    // as wide as the string, which wanders inside it.
+    half_=vec2f(4.*(.0035+.0075*r.w*r.w),shown*min(.17,.025+.13*length(velocity)*age*(.5+r.x)));
+    alpha*=.95*smoothstep(0.,.08,t)*(1.-smoothstep(.7,1.,t));
   }else{
-    half_=vec2f(.003+.007*r.w*r.w*r.w);
+    half_=vec2f(.0025+.009*r.w*r.w*r.w*(1.-.6*r.z));
     alpha*=.95*smoothstep(0.,.03,t)*(1.-smoothstep(.75,1.,t));
   }
   half_*=scale;
-  // Never thinner than a pixel, only fainter.
-  let thin=1.1/g.screen.y;
+  // Never thinner than a pixel, only fainter. A string narrows inside its quad,
+  // so it needs more, or it would break into dots far away.
+  let thin=select(1.1,6.5,kind==STRING)/g.screen.y;
   alpha*=min(1.,half_.x/thin);
-  half_=max(half_,vec2f(thin))+vec2f(0.,.5*trail);
+  half_=max(half_,vec2f(thin))+vec2f(0.,select(.5,.2,kind==STRING||kind==SKIN)*trail);
   let offset=along*quad.y*half_.y+vec2f(-along.y,along.x)*quad.x*half_.x;
   // The falls beside the rock hide what lies just behind them. Drops thrown
   // through that sheet show in front of it instead of ending at its edge.
   let nearer=clip(warp(p+normalize(g.eye.xyz-p)*select(.2,.9,foot)));
   let pos=vec4f(center.xy+offset/vec2f(aspect,1.)*center.w,nearer.z/max(.05,nearer.w)*center.w,center.w);
-  return Splash(pos,p,quad,kind,alpha,r.y*19.+k,t);
+  return Splash(pos,p,quad,kind,alpha,r.y*19.+k%61.,t,half_.y/half_.x);
 }
 @fragment fn rockSplashFS(v:Splash)->ZonePixel {return splashPixel(v);}
 // The same with the mist that hangs in front of it, from mist.wgsl.
@@ -286,21 +342,45 @@ struct Splash {
 fn splashPixel(v:Splash)->ZonePixel {return zonePixel(splashLook(v),Z_SPRAY);}
 fn splashLook(v:Splash)->vec4f {
   let d=dot(v.at,v.at);
-  if(d>=1.){discard;}
+  if(v.kind!=STRING&&d>=1.){discard;}
   var alpha=v.alpha;
   var tone=1.02;
   if(v.kind==MIST){
     let cloud=.6*noise(v.at*2.3+v.seed)+.4*noise(v.at*5.1+v.seed*1.7);
     alpha*=(1.-d)*(1.-d)*smoothstep(.2,.75,cloud+.2*(1.-d))*1.5;
-  }else if(v.kind==TORN){
-    // A sheet that opens into strings, and the strings into drops.
-    let sheet=noise(vec2f(v.at.x*2.6+v.seed,v.at.y*1.5+v.seed*.7));
-    let string_=noise(vec2f(v.at.x*7.3+v.seed*1.3,v.at.y*2.1+3.));
-    let drops=.6*noise(v.at*vec2f(37.,21.)+v.seed*2.1)+.4*noise(v.at*vec2f(71.,43.)+v.seed*3.3);
-    let body=mix(.5*sheet+.5*string_,.25*sheet+.2*string_+.55*drops,smoothstep(.1,.7,v.age));
-    let left=mix(.30,.60,v.age)+.30*d;
-    alpha*=smoothstep(left,left+.3,body);
-    tone=.84+.4*string_;
+  }else if(v.kind==SKIN){
+    // Holes open in the skin and leave a net of threads, bright where they meet.
+    let q=vec2f(v.at.x*3.4*(1.-.25*v.at.y),v.at.y*1.6)+v.seed;
+    let bent=q+.35*vec2f(noise(q*1.3+5.),noise(q*1.3+11.));
+    let net=1.-abs(2.*noise(bent*vec2f(1.9,.8))-1.);
+    let fine=1.-abs(2.*noise(bent*vec2f(5.3,1.7)+7.)-1.);
+    let open=mix(.45,.86,v.age);
+    let threads=max(smoothstep(open,open+.12,net),.75*smoothstep(open+.04,open+.14,fine));
+    let skin=.28*(1.-smoothstep(.1,.6,v.age));
+    // Frayed into flecks at the edge, so no outline of the patch is left.
+    let flecks=noise(v.at*vec2f(23.,13.)+v.seed*2.1);
+    alpha*=max(skin,threads)*(1.-smoothstep(.10,.80,d+.9*(flecks-.45)+.5*(noise(bent*1.7+3.)-.5)));
+    tone=.78+.42*threads;
+  }else if(v.kind==STRING){
+    // In half widths of the string, along it and across.
+    let s=4.*v.at.y*v.long;
+    let x=4.*v.at.x-2.6*(noise(vec2f(s*.045+v.seed,v.seed*.7))-.5)*2.;
+    // Surface tension gathers it into drops, the thin ends first: at most one
+    // to every six half widths, uneven in size and distance, drawn out a
+    // little by their speed.
+    let ends=v.at.y*v.at.y;
+    let pinch=smoothstep(.12,.7,v.age+.35*ends);
+    let cell=floor(s/6.);
+    let one=hash(cell*1.7+v.seed*3.1);
+    let two=hash(cell*2.9+v.seed*1.3+7.);
+    let size=.35+.8*one*one;
+    let away=vec2f(x+.9*(one-.5),.55*(s-6.*(cell+.5)-2.6*(two-.5)));
+    let drop=(1.-smoothstep(.45,1.1,length(away)/size))*step(.38,fract(7.3*two+3.1*one))*smoothstep(0.,.5,pinch)
+      *smoothstep(0.,3.,4.*v.long-abs(s));
+    let wide=.85*(1.-pinch)*(1.-ends);
+    let thread=(1.-smoothstep(.45*wide,wide+.12,abs(x)))*smoothstep(.02,.2,wide);
+    alpha*=max(thread,.9*drop);
+    tone=mix(1.,.88+.24*two,drop);
   }else{
     alpha*=1.-smoothstep(.35,1.,d);
     tone=1.12;
@@ -344,7 +424,7 @@ struct Sheet {
   if(much<.01){discard;}
   let pixel=length(vec2f(dpdx(v.at.x),dpdy(v.at.x)))*g.sampling.x;
   let fall=v.at.y;
-  let down=clockLater(clockPaced(sceneSeconds(0.),-5.4),2.4*sqrt(fall+.12));
+  let down=clockLater(clockPaced(weightSeconds(0.),-5.4),2.4*sqrt(fall+.12));
   let u=v.at.x+.035*(noise(vec2f(v.at.x*5.,clockCells(down,.7,0.)))-.5)*(1.+fall);
   let rope=noise(vec2f(u*11.,clockCells(down,.5,0.)));
   let strand=mix(noise(vec2f(u*37.+3.,clockCells(down,1.1,0.))),.5,smoothstep(.009,.027,pixel));

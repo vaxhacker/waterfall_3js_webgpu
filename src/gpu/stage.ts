@@ -158,14 +158,13 @@ export class Stage {
   }
   private ask(target: Settings, blends: readonly Settings[], renderer: Renderer) {
     const asked: NonNullable<typeof this.asked> = { target, missing: undefined, steps: 9, failed: false }
-    // What stands already needs no other. A phone has room for one land at a time,
-    // and that place belongs to the way there.
-    const stands = (s: Settings) => renderer.matches(s) || !!this.incoming?.renderer?.matches(s)
-    const lands = landscapes.compact ? [target] : [target, ...blends.filter((s) => fieldKey(s) !== fieldKey(target))]
+    // A next scene that stands already is not asked for again. A phone has room
+    // for one land at a time, and that place belongs to the way there.
+    const between = landscapes.compact ? [] : blends.filter((s) => !renderer.matches(s) && fieldKey(s) !== fieldKey(target))
     asked.missing = landscapes.requestScene(target, {
       blends,
       effects: () => renderer.prefetch(this.budget.render(target), true, blends.map((s) => this.budget.render(s))),
-      lands: lands.filter((s) => !stands(s)),
+      lands: this.incoming?.renderer?.matches(target) ? between : [target, ...between],
       failed: () => { asked.failed = true },
     })
     return asked

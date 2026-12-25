@@ -10,7 +10,7 @@ import focus from './styles/focus.css'
 import styles from './styles/world-view.css'
 import { VisibleMeter } from './visible-meter'
 import { handleMesh } from './world-backdrop'
-import { worldRenderer } from './world-gl'
+import { readyRenderer, worldRenderer } from './world-gl'
 import { areaOf, cameraAt, handles, nearestValue, onPicture, poseFor, type Handle, type Pose } from './world-space'
 import { absent, addition, drawnAmount, type ModelId, modelKeys, worldChanged, worldText } from './wrlds-settings'
 
@@ -45,6 +45,7 @@ export class WorldView extends LivePicture {
   private pose: Pose | undefined
   private camera: PerspectiveCamera | undefined
   private sails = 0
+  private drawable = true
   private late = 0
   private grab?: { id: number; handle: Handle; dx: number; dy: number } | undefined
   private readonly fit = new ResizeObserver(([entry]) => {
@@ -108,7 +109,9 @@ export class WorldView extends LivePicture {
   }
   private get off() { return absent(this.picked, this.settings, this.live) }
   protected override *paint({ width, height, density }: Sheet) {
-    const gl = worldRenderer(), canvas = this.renderRoot.querySelector('canvas'), { camera, pose, live, settings } = this
+    const gl = yield* readyRenderer(), canvas = this.renderRoot.querySelector('canvas'), { camera, pose, live, settings } = this
+    // Say so in place of the picture.
+    if (!gl && this.drawable && !worldRenderer()) this.requestUpdate()
     if (!gl || !canvas || !camera || !pose) return
     const time = this.readTime?.() ?? 0, size = pose.from.length() / 16.5, outline = this.off
     this.sails = this.turns
@@ -178,7 +181,8 @@ export class WorldView extends LivePicture {
         @click=${this.add}><span class="tag">Click to add</span></button>`
   }
   protected override render() {
-    const drawn = worldRenderer() ? nothing : html`<p>This browser cannot draw the models. Every control still works.</p>`
+    this.drawable = !!worldRenderer()
+    const drawn = this.drawable ? nothing : html`<p>This browser cannot draw the models. Every control still works.</p>`
     if (this.off) return html`<canvas aria-hidden="true"></canvas>${this.missing()}${drawn}`
     const pair = handles[this.picked], s = this.settings
     const spots = pair.map(handle => this.spot(handle, s[handle.key]))

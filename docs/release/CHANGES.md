@@ -2,6 +2,53 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.10.0 · Rock arches, rated apps and an Undo that knows what you did
+
+- Rock arches are now real layered rock with a rounded opening, in 42 scenes.
+- The deer in HUSH takes about a third of the work to prepare that it did.
+- SHROOMZ is a new app for the mushrooms on the banks: pick one of eight kinds or a ready-made look, and try the black light.
+- Deer move like deer: they graze step by step, stop to listen, look up one after another and take turns on watch.
+- Deer and Christmas trees now stand in chosen places: on firm ground, clear of the water and whole in the picture. You can still move them a little in the map of the app.
+- Give apps stars in the Apps menu, list the ones you rated and export them as text. It needs a window at least 900 pixels high.
+- History keeps your earlier sessions. Open one, look through its steps and go on from any of them.
+- Undo takes back exactly what you did: slow changes, morphs, A/B mixes and arrow keys each count as one step. Ctrl+Z also works after picking a color and in the Input window.
+- Pause now stops the drawing: the picture stands still, and you can still turn the view or start a camera move.
+- Dragging the Loupe or SunO no longer repaints a large part of the page at every step.
+- Boulder, WHITEWATER, WRLDS and Moonbeamz hold up the picture much less while they open.
+- Side streams spring from a narrow notch, follow the rock and reach the pool.
+- Splashes, drips and films of water now follow the Gravity setting, and a wall of melting ice with falls off its edge can stand on the horizon.
+- Periapsis has new moonlight and a new view of its planet.
+- Steam in the Cedars: the cedars stay in view while the camera rises, and the dark lines over the pool are gone.
+- In narrow windows the Apps menu has its sort buttons too.
+- WaterfallLISP can start and connect LFOs, set mixer channels, keep names for a whole tour and show a saved function again to edit it.
+- The Macros panels of 18 scenes have a look that suits their picture. A look you saved stays.
+- 15 weak scenes are gone. Old links to them open a scene that is close.
+
+## 1.9.0 · A new Apps menu and water that breaks on boulders
+
+- The Apps menu has categories, an order you choose (groups, A–Z or recent first) and your favorites on top. Every app is still on screen.
+- WaterfallSim starts faster: on a first visit the scene was ready after about 4.1 seconds instead of 5.3 in our test.
+- Water breaks on boulders in bursts, strings and drops, and runs off the stone in thin threads of foam.
+- The Bell in the Leaf has real water from the lip down.
+- Inside the Plume is rebuilt: real depth in the white water, rising mist and light from the side.
+- Side streams fall straight instead of bending into the main falls. Milkweed at Noon shows it best.
+- Palms stand clear of columns, steps and arches, as in 300% Electronica.
+- Glass Harmonica has a gold rim and flickers less on phones.
+- TINSEL shows its tree after a few seconds and no longer freezes the picture while it opens.
+- OLD GROWTH follows its sliders without holding up the picture.
+- An LFO you change while one scene of a tour blends into the next stays with its own scene.
+- Morpheus settings are open to you under Follow action > Random, in the Tour Editor and in Tours.
+- The Mixer's preview in the Apps menu shows the mixer alone, with larger faders.
+- Sound: the volume works while a scene loads, the old scene's music plays on until the next one is ready, and the Mixer's faders and tone knobs stay under your hand while an LFO moves them.
+- PAN•FORD keeps its echo and its first note, and strikes a preset once instead of twice.
+- Moss and palms keep what they have grown when an LFO or a macro moves their settings.
+- Achievements count only what you did yourself.
+- The scene The Bronze Meridian is gone. Old links to it open The Fourteenth Mark, and copies you had edited look as they did.
+
+## 1.8.1 · Greeting cards are gone
+
+- Greeting cards are gone from the Share window.
+
 ## 1.8.0 · Change things while a tour plays
 
 - A tour goes on while you change a setting. What you hold stays yours until the tour's next step takes it over, and Undo takes your change back.
@@ -23,7 +70,6 @@
 
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
-- Send a greeting card: under Share, pick a tour and type a message. The link opens with your words over the falls and nothing else on the screen.
 - TINSEL puts up to seven Christmas trees on the banks. Choose the tree, its lights, baubles, garland and topper, and lay presents and a toy train under it.
 - OLD GROWTH grows giant redwoods and sequoias around the falls. Drag the top of the tree to set the height, or choose one of eight looks with fog, low sun or snow.
 - HUSH brings deer to the water. Pick a herd, a buck or a doe with a fawn, and set where they stand, how they look and how watchful they are.

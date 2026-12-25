@@ -109,7 +109,17 @@ const { outputFiles } = await build({
       export { fieldKey } from './src/gpu/field'
       export { seatKey, seatRocks } from './src/sim/rock-seat'
       export { InstrumentMenu } from './src/ui/instrument-menu'
+      export { HistoryStore } from './src/ui/history-store'
       export { soundPrograms } from './src/ui/mix-programs'
+      export { renderSettings } from './src/sim/modulation'
+      export { AudioFader } from './src/ui/audio-fader'
+      export { StripTone } from './src/ui/strip-tone'
+      export { PanFordStudio } from './src/ui/pan-ford'
+      export { PhraseGlass } from './src/ui/phrase-glass'
+      export { ScriptureStudio } from './src/ui/scripture-studio'
+      export { Wf2080Studio } from './src/ui/wf2080-studio'
+      export { difference } from './src/sim/edit-history'
+      export { SideChain } from './src/ui/sidechain'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -133,12 +143,14 @@ const { outputFiles } = await build({
         }
         unobserve(target) { delete target.intersect }
       }
+      class ResizeObserver { observe() {} disconnect() {} }
+      const addEventListener = window.addEventListener.bind(window)
       const customElements = {define() {}}
       const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1612,19 +1624,22 @@ test('the die opens another scene each time, and Undo brings back the one before
   assert.ok(night.every((index, i) => !night.slice(Math.max(0, i - 20), i).includes(index)))
 })
 
-test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
-  const { shell, run } = watching()
+/** A shell that looks at the achievements after every step, with the most that counted as work by hand.
+ * All shells share their progress, so only the last one made is counted. */
+function counting() {
+  const it = watching(), { shell } = it
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
   const most = { changes: 0, strips: 0 }
   shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
   const settle = () => { shell.edits.look(); shell.achievements.measure() }
-  const press = () => shell.edits.gesture.serial++
+  const change = (detail) => { shell.edits.gesture.serial++; shell.change({ detail }); settle() }
   settle()
-  shell.change({ detail: { flow: 5.5 } })
-  settle()
-  press()
-  shell.change({ detail: patch })
-  settle()
+  return { ...it, most, settle, change, preset: () => change(patch) }
+}
+test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
+  const { shell, run, most, settle, change, preset } = counting()
+  change({ flow: 5.5 })
+  preset()
   shell.edits.undo(); settle()
   shell.edits.redo(); settle()
   shell.randomScene()
@@ -1633,6 +1648,506 @@ test('Undo, Redo and a morph through the history do not count what a sound prese
   shell.edits.undo(); settle()
   shell.edits.undo(); settle()
   assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
+})
+test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
+  // One that was there before the mix stays given. Another scene on side A changes nothing.
+  for (const [before, replaced] of [[false, false], [true, false], [false, true]]) {
+    const { shell, lab, most, settle, change, preset } = counting()
+    lab.stage.scrub = () => {}
+    change({ flow: 5.5 })
+    if (before) preset()
+    shell.openMix(); settle()
+    if (before) change({ mist: 44 })
+    else preset()
+    if (replaced) {
+      shell.mixPicker = 'A'
+      shell.choosePreset(12); settle()
+    }
+    const made = most.changes
+    shell.finishMix('cancel'); settle()
+    assert.deepEqual([made, most], [before ? 2 : 1, { changes: made, strips: 0 }])
+    change({ warmth: 3000 })
+    assert.equal(most.changes, 2, 'work by hand still counts')
+  }
+})
+
+test('what a sound preset set stays apart from work by hand after a reload and after an update', async () => {
+  const { shell, lab, most, settle, change, preset } = counting()
+  // Someone else's scene, far from its own preset.
+  const theirs = { ...m.preset(20) }
+  const keys = Object.keys(theirs).filter((key) => /^(eq\d|zone)\w*(Shift|Brightness|Saturation|Vibrance)$/.test(key))
+  for (const key of keys.slice(0, 60)) theirs[key]++
+  shell.applyShared(JSON.stringify({ ...JSON.parse(lab.json()), settings: theirs }))
+  settle()
+  change({ flow: 5.5 })
+  preset()
+  change({ mist: 44 })
+  assert.deepEqual(most, { changes: 2, strips: 0 })
+
+  const text = shell.session()
+  /** Stands for the browser's database. */
+  const disk = (session, steps = []) => {
+    const rows = new Map(steps.map((step) => [step.id, step]))
+    return {
+      save: async (saved, put) => { session = structuredClone(saved); for (const step of structuredClone(put)) rows.set(step.id, step) },
+      get kept() { return { session, steps: [...rows.values()] } },
+    }
+  }
+  const first = disk()
+  shell.edits.store = first
+  shell.edits.save()
+  const { open } = HistoryStore
+  const again = async ({ session, steps }, text) => {
+    const { shell, most, settle, change } = counting(), store = disk(session, steps)
+    if (text) shell.restoreSession(text)
+    HistoryStore.open = async () => ({ store, kept: store.kept })
+    await shell.edits.recover((found) => {
+      if (text) return
+      shell.arrive(found)
+      shell.edits.recovered()
+    })
+    const now = () => { most.changes = most.strips = 0; settle(); return most.changes + most.strips }
+    const step = (way) => { shell.edits[way](); return now() }
+    const counts = [now(), ...['undo', 'undo', 'undo', 'redo', 'redo', 'redo'].map(step), (change({ warmth: 3000 }), now())]
+    shell.edits.save()
+    return { counts: counts.join(' '), kept: store.kept }
+  }
+  try {
+    const { kept } = first
+    // An earlier version did not say what was done by hand, so nothing was.
+    const older = { ...kept, steps: kept.steps.map(({ given, ...step }) => step) }
+    const { byHand, ...before } = JSON.parse(text)
+    for (const [name, stored, written, counts, later] of [
+      ['reload', kept, undefined, '2 1 1 0 1 1 2 3', '3 2 1 1 1 2 3 3'],
+      ['update', kept, text, '2 1 1 0 1 1 2 3', '3 2 1 1 1 2 3 3'],
+      ['reload from an earlier version', older, undefined, '0 0 0 0 0 0 0 1', '1 0 0 0 0 0 1 1'],
+      ['update from an earlier version', older, JSON.stringify(before), '0 0 0 0 0 0 0 1', '1 0 0 0 0 0 1 1'],
+    ]) {
+      const next = await again(stored, written)
+      assert.equal(next.counts, counts, name)
+      assert.equal((await again(next.kept)).counts, later, `${name}, and another reload`)
+    }
+  } finally {
+    HistoryStore.open = open
+  }
+})
+test('an open A/B mix keeps apart what presets set through an update and the way back', () => {
+  const two = { changes: 2, strips: 0 }
+  const made = counting(), { shell } = made
+  made.lab.stage.scrub = () => {}
+  made.change({ flow: 5.5 })
+  made.preset()
+  shell.openMix(); made.settle()
+  made.change({ mist: 44 })
+  made.change(soundPrograms.find(({ group }) => group === 'Channel balances only').patch)
+  made.lab.crossfader.seek(1); made.settle()
+  made.preset()
+  assert.deepEqual(made.most, two)
+  const text = shell.session(), back = shell.sharingHost.session()
+
+  shell.sharingHost.openScene(made.lab.json())
+  assert.ok(back())
+  shell.finishMix('cancel'); made.settle()
+  assert.deepEqual(made.most, two, 'the way back, and Cancel')
+
+  const updated = counting()
+  updated.lab.stage.scrub = () => {}
+  updated.shell.restoreSession(text); updated.settle()
+  updated.change({ mist: 50 })
+  updated.shell.edits.undo(); updated.settle()
+  assert.deepEqual(updated.most, { changes: 1, strips: 0 }, 'side B')
+  updated.lab.crossfader.seek(0); updated.settle()
+  assert.deepEqual(updated.most, two, 'side A')
+  updated.shell.finishMix('cancel'); updated.settle()
+  assert.deepEqual(updated.most, two, 'Cancel after an update')
+})
+
+/** The shell with its history, which looks at the scene after every press as the page does. */
+function recorded(made = watching()) {
+  const { shell, lab } = made
+  const said = []
+  lab.stage.scrub = () => {}
+  shell.hint = (text) => said.push(text)
+  shell.edits.look()
+  const press = (act) => {
+    shell.edits.gesture.serial++
+    act(shell)
+    shell.edits.look()
+  }
+  return Object.assign(made, {
+    said, press,
+    tune: (detail) => press(() => shell.change({ detail })),
+    undo: () => press(() => shell.edits.undo()),
+    fade: (position) => press(() => { lab.crossfader.seek(position); shell.syncMix() }),
+    /** The scene on screen, the one that History stands on, and settings of the first. */
+    at: (...keys) => [shell.edited.index, shell.edits.history.line.visit.index, ...keys.map((key) => shell.editable[key])],
+  })
+}
+/** A mix of scenes 30 and 31 from someone else. */
+const linkedMix = (position) => {
+  const { lab, press, fade } = recorded()
+  press((shell) => shell.load(30))
+  press((shell) => shell.openMix(31))
+  fade(position)
+  return lab.json()
+}
+test('Cancel leaves History on the scene that is on screen, also for a mix from a link or an update', () => {
+  const { mist, flow } = m.preset(30)
+  const opened = (position, before = recorded()) => {
+    before.tune({ flow: 9 })
+    before.press((shell) => shell.applyShared(linkedMix(position)))
+    return before
+  }
+  for (const position of [0.4, 0.7]) {
+    const ways = { 'over a scene': opened(position) }
+    // It can be the first thing that a page opens.
+    const first = watching()
+    first.shell.applyShared(linkedMix(position))
+    ways['at the start'] = recorded(first)
+    // The page came back with a mix of its own.
+    const mine = recorded()
+    mine.press((shell) => shell.load(30))
+    mine.press((shell) => shell.openMix(31))
+    mine.fade(position)
+    ways['after an update'] = recorded(returns.update(mine))
+    const edited = recorded(returns.update(mine))
+    edited.tune({ flow: 5 })
+    ways['after an edit and an update'] = recorded(returns.update(edited))
+    // Someone else's scene was on top of it for a while.
+    const back = mine.shell.sharingHost.session()
+    mine.press((shell) => shell.applyShared(loudScene))
+    mine.press(back)
+    ways.Back = mine
+    for (const [way, made] of Object.entries(ways)) {
+      made.press((shell) => shell.finishMix('cancel'))
+      assert.deepEqual(made.at('mist', 'flow'), [30, 30, mist, flow], way)
+      made.tune({ mist: 77 })
+      made.undo()
+      assert.deepEqual(made.at('mist', 'flow'), [30, 30, mist, flow], `Undo ${way} takes back the slider alone`)
+    }
+  }
+  // Undo right after Cancel goes to the scene before the link, and all of it.
+  const made = opened(0.4)
+  made.press((shell) => shell.finishMix('cancel'))
+  made.undo()
+  assert.deepEqual(made.at('flow'), [20, 20, 9])
+  assert.equal(difference(made.lab.settings, { ...m.preset(20), flow: 9 }).size, 0)
+  // An edit of side A stays, and is undone by itself.
+  const edited = opened(0.4)
+  edited.tune({ mist: 77 })
+  edited.press((shell) => shell.finishMix('cancel'))
+  const { size } = edited.shell.edits.history
+  assert.deepEqual(edited.at('mist'), [30, 30, 77])
+  edited.undo()
+  assert.deepEqual([edited.shell.edits.history.size, ...edited.at('mist')], [size, 30, 30, mist])
+})
+test('Cancel of a mix made here is no step, whatever was tried in it', () => {
+  const made = recorded()
+  made.tune({ flow: 9 })
+  made.press((shell) => shell.openMix(12))
+  made.tune({ flow: 11 })
+  made.fade(0.8)
+  made.tune({ mist: 77 })
+  const { history } = made.shell.edits
+  const { size } = history
+  made.press((shell) => shell.finishMix('cancel'))
+  assert.deepEqual([history.size, history.line.at, ...made.at('flow')], [size, 1, 20, 20, 9])
+})
+
+test('Undo goes back past an A/B mix that ended with side B in front', () => {
+  for (const [way, scene, end] of [
+    ['applied', 12, (shell) => shell.finishMix('apply')],
+    ['another scene', 7, (shell) => shell.load(7)],
+  ]) {
+    const made = recorded()
+    const { edits } = made.shell
+    made.tune({ flow: 9 })
+    made.press((shell) => shell.openMix(12))
+    made.fade(0.7)
+    made.undo()
+    assert.equal(made.at()[0], 12, 'never while it is open')
+    made.press(end)
+    made.tune({ mist: 77 })
+    const last = edits.history.line.at
+    for (let i = 0; i < 10 && edits.canUndo; i++) made.undo()
+    assert.deepEqual([edits.history.line.at, ...made.at('flow')], [0, 20, 20, m.preset(20).flow], way)
+    for (let i = 0; i < 10 && edits.canRedo; i++) made.press(() => edits.redo())
+    assert.deepEqual([edits.history.line.at, ...made.at('mist')], [last, scene, scene, 77], way)
+  }
+})
+
+test('Undo on the way to a step brings back the volume as well', () => {
+  const made = recorded()
+  made.tune({ audioLevel: 80 })
+  made.tune({ audioLevel: 10 })
+  made.tune({ flow: 9 })
+  const leave = () => {
+    made.press((shell) => shell.edits.morph(1))
+    made.run(0.8)
+    assert.ok(made.lab.settings.audioLevel > 15 && made.lab.settings.audioLevel < 75, `${made.lab.settings.audioLevel} on the way`)
+  }
+  leave()
+  made.undo()
+  assert.deepEqual(made.at('flow', 'audioLevel'), [20, 20, 9, 10])
+  // Another step can be chosen on the way too.
+  leave()
+  made.press((shell) => shell.edits.go(2))
+  assert.deepEqual(made.at('flow', 'audioLevel'), [20, 20, m.preset(20).flow, 10])
+})
+
+test('an edit that ends a second morph to a step is what Undo takes back', () => {
+  const made = recorded()
+  made.tune({ flow: 9 })
+  made.tune({ mist: 77 })
+  for (const step of [1, 0]) {
+    made.press((shell) => shell.edits.morph(step))
+    made.run(0.5)
+  }
+  const { flow } = made.lab.settings
+  assert.ok(flow > 9)
+  made.tune({ flow: 4 })
+  made.undo()
+  assert.deepEqual(made.at('flow'), [20, 20, flow])
+  made.undo()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 9, 77], 'and then the morph')
+})
+
+test('an edit made while a slider is held stays in History when a mix is opened and cancelled', () => {
+  const made = recorded()
+  const { edits } = made.shell
+  made.tune({ mist: 77 })
+  // The page does not look while a button is down.
+  edits.gesture.pointers.add(1)
+  made.shell.change({ detail: { flow: 9 } })
+  made.shell.openMix(12)
+  edits.gesture.pointers.clear()
+  edits.look()
+  made.press((shell) => shell.finishMix('cancel'))
+  const { history } = edits
+  assert.deepEqual([history.line.at, history.step(2).kind, history.step(2).after, ...made.at('flow', 'mist')], [2, 'edit', { flow: 9 }, 20, 20, 9, 77])
+  made.undo()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, m.preset(20).flow, 77])
+})
+
+/** Moves settings as WaterfallLISP does, in pictures of 1/60 s. */
+function gliding(t, made = recorded()) {
+  const { edits, glides } = made.shell
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(Date, 'now', () => 1e12 + now)
+  labDocument.nextFrame = undefined
+  globalThis.cancelAnimationFrame = () => { labDocument.nextFrame = undefined }
+  t.after(() => { delete globalThis.cancelAnimationFrame })
+  return Object.assign(made, {
+    glide(to, seconds) { glides.start(new Map(Object.entries(to).map(([key, value]) => [key, { to: value, seconds }]))) },
+    /** Until everything has arrived, or for some seconds. Something can be done before each picture. */
+    frames(seconds = Infinity, during = () => {}) {
+      for (const end = now + seconds * 1000; now < end && labDocument.nextFrame;) {
+        const draw = labDocument.nextFrame
+        labDocument.nextFrame = undefined
+        now += 1000 / 60
+        during(now)
+        draw(now)
+        // The app looks right after a change, before the next key or click.
+        if (!edits.gesture.held) edits.look()
+      }
+    },
+  })
+}
+test('a glide makes way for a morph or a random scene that is still being built', (t) => {
+  for (const [way, go] of Object.entries({ 'Morph to': (shell) => shell.edits.morph(0), Random: (shell) => shell.randomScene() })) {
+    const made = gliding(t)
+    made.tune({ flow: 9 })
+    made.glide({ mist: 90 }, 5)
+    made.frames(1)
+    made.press(go)
+    const { destination } = made.shell
+    assert.notEqual(destination, null)
+    const { mist } = made.lab.settings
+    made.frames(1)
+    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [destination, mist], way)
+    // A glide that is started on the way takes over, like any other edit.
+    made.glide({ mist: 90 }, 1)
+    made.frames()
+    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [null, 90], way)
+    t.mock.restoreAll()
+  }
+})
+
+test('a slow change is one step, however long it takes and whatever is typed meanwhile', (t) => {
+  const type = ({ gesture }, frame) => { if (frame % 12 === 0) gesture.serial++ }
+  /** Edits nothing, such as a click or a turn of the camera. */
+  const press = (from, pictures) => (edits, frame) => {
+    if (frame === from) down(edits)
+    if (frame === from + pictures) up(edits)
+  }
+  const down = ({ gesture }) => {
+    gesture.serial++
+    gesture.pointers.add(1)
+  }
+  const up = (edits) => {
+    edits.gesture.pointers.clear()
+    edits.look()
+  }
+  const click = press(90, 5)
+  for (const [way, to, seconds, during, first = { flow: 9 }] of [
+    ['two settings', { flow: 18, mist: 90 }, 4],
+    ['a minute', { flow: 18 }, 60],
+    ['typing', { flow: 18 }, 10, type],
+    ['a macro and typing', { macro1: 90 }, 4, type],
+    ['a click', { flow: 18 }, 4, click],
+    ['a macro and a click', { macro1: 90 }, 4, click],
+    ['a macro and a turn of the camera', { macro1: 90 }, 4, press(60, 90)],
+    ['a setting of a macro and a click', { flow: 4 }, 4, click, { macro3: 60 }],
+  ]) {
+    const made = gliding(t)
+    const { history } = made.shell.edits
+    made.tune(first)
+    const before = made.lab.settings
+    made.glide(to, seconds)
+    let frame = 0
+    made.frames(undefined, () => during?.(made.shell.edits, ++frame))
+    for (const [key, value] of Object.entries(to)) assert.equal(made.lab.settings[key], value, way)
+    assert.equal(history.size, 2, way)
+    made.undo()
+    assert.deepEqual(difference(before, made.lab.settings).after, {}, way)
+    t.mock.restoreAll()
+  }
+  // Also if a part of it arrives while a button is down.
+  const parts = gliding(t)
+  parts.glide({ flow: 18 }, 2)
+  parts.glide({ mist: 90 }, 4)
+  let picture = 0
+  parts.frames(undefined, () => press(90, 60)(parts.shell.edits, ++picture))
+  assert.deepEqual([parts.shell.edits.history.size, ...parts.at('flow', 'mist')], [1, 20, 20, 18, 90])
+  t.mock.restoreAll()
+  // A drag on the way is a step of its own.
+  const made = gliding(t)
+  const { edits } = made.shell
+  const start = made.lab.settings
+  made.glide({ flow: 18 }, 10)
+  made.frames(3)
+  down(edits)
+  let mist = 50
+  made.frames(2, () => {
+    mist += 0.25
+    made.shell.change({ detail: { mist } })
+  })
+  up(edits)
+  made.frames()
+  const { history } = edits
+  const steps = history.trail(history.line.at).slice(0, -1).reverse().map((id) => Object.keys(history.step(id).after))
+  assert.deepEqual(steps, [['flow'], ['mist'], ['flow']])
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 18, mist])
+  for (let i = 0; i < 3; i++) made.undo()
+  assert.deepEqual(difference(start, made.lab.settings).after, {})
+  // Undo on the way takes it back and ends it, also for a setting that has yet to move.
+  made.glide({ flow: 18 }, 4)
+  made.glide({ mist: 60 }, 60)
+  made.frames(0.7)
+  made.undo()
+  made.frames(5)
+  assert.deepEqual(difference(start, made.lab.settings).after, {})
+  // So is a drag of the very setting, which takes it over.
+  made.glide({ flow: 18 }, 10)
+  made.frames(3)
+  const { flow } = made.lab.settings
+  down(edits)
+  made.frames(1)
+  made.shell.change({ detail: { flow: 5 } })
+  up(edits)
+  made.frames()
+  assert.equal(made.lab.settings.flow, 5)
+  made.undo()
+  assert.equal(made.lab.settings.flow, flow)
+})
+
+/** The kinds of elements that key handlers ask about. */
+function elements(t) {
+  const names = ['HTMLElement', 'HTMLTextAreaElement', 'HTMLInputElement', 'HTMLSelectElement', 'MutationObserver'].filter((name) => !globalThis[name])
+  for (const name of names) globalThis[name] = class {}
+  t.after(() => { for (const name of names) delete globalThis[name] })
+}
+const undoKey = (target, more = {}) => ({ key: 'z', ctrlKey: true, composedPath: () => [target], preventDefault() {}, stopPropagation() {}, ...more })
+test('Ctrl+Z works on a color swatch, and is left to a field that takes text', (t) => {
+  elements(t)
+  const made = recorded()
+  for (const [type, undone] of [['text', false], ['number', false], ['color', true], ['range', true]]) {
+    made.tune({ mist: 77 })
+    const field = Object.assign(new HTMLInputElement(), { type })
+    made.press((shell) => shell.historyKey(undoKey(field), field))
+    assert.equal(made.lab.settings.mist, undone ? m.preset(20).mist : 77, type)
+  }
+})
+function inputWindow() {
+  const made = recorded()
+  const { shell, lab } = made
+  const side = new SideChain()
+  side.chain = lab.chain
+  side.tune = (detail) => made.tune(detail)
+  return {
+    made,
+    /** An edit in the window itself. */
+    own(patch) {
+      side.editor.history.remember('Its own', lab.settings, patch)
+      made.tune(patch)
+    },
+    /** The window looks at the key first, then the page. */
+    key(more) {
+      let on = true
+      const button = {}, event = undoKey(button, { stopPropagation() { on = false }, ...more })
+      side.keys(event)
+      if (on) made.press(() => shell.historyKey(event, button))
+    },
+  }
+}
+test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own is left', (t) => {
+  elements(t)
+  const { made, own, key } = inputWindow()
+  const { lab } = made
+  const { mist, flow } = m.preset(20)
+  made.tune({ mist: 77 })
+  key()
+  assert.equal(lab.settings.mist, mist)
+  // An edit of its own comes first, whatever was changed elsewhere since.
+  own({ flow: 9 })
+  made.tune({ mist: 60 })
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60])
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'pressed again it never turns that round')
+  key({ shiftKey: true })
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 9, 60])
+  key()
+  made.tune({ mist: 50 })
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'and then the newest change elsewhere')
+})
+test('Ctrl+Z in the Input window is not used up by an edit that is gone already', (t) => {
+  elements(t)
+  const start = m.preset(20)
+  for (const [way, act, ...then] of [
+    ['undone in the toolbar', (made) => made.undo(), [start.flow, start.mist]],
+    ['changed elsewhere', (made) => made.tune({ flow: 12 }), [9, 77], [start.flow, 77], [start.flow, start.mist]],
+  ]) {
+    const { made, own, key } = inputWindow()
+    made.tune({ mist: 77 })
+    own({ flow: 9 })
+    act(made)
+    for (const values of then) {
+      key()
+      assert.deepEqual(made.at('flow', 'mist'), [20, 20, ...values], way)
+    }
+  }
+  // An older edit that is gone doesn't let the key turn round the one just undone here.
+  const { made, own, key } = inputWindow()
+  own({ flow: 9 })
+  made.tune({ flow: 12 })
+  own({ mist: 77 })
+  for (let i = 0; i < 3; i++) {
+    key()
+    assert.deepEqual(made.at('flow', 'mist'), [20, 20, 12, start.mist])
+  }
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
@@ -2731,16 +3246,19 @@ test('a scene that keeps the last picture for a while says so until it is over',
   }
 })
 
-test('a pause and the volume reach the last scene while its picture waits for the next one', async () => {
+for (const [scene, patch] of [['the last scene', {}], ['a last scene with an LFO', { routes: { wind: 1 } }]])
+test(`a pause and the volume reach ${scene} while its picture waits for the next one`, async () => {
   const { lab, shell } = controller()
   const heard = []
   lab.audio.enabled = true
-  lab.audio.update = (_flow, _distance, paused, settings) => heard.push([paused, settings.flow, settings.audioLevel])
+  // The cut of a tour is for the next scene, so the sound has to know which one this is.
+  lab.audio.update = (_flow, _distance, paused, settings, _time, _area, _mix, _impact, _listener, waiting) =>
+    heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo, !!waiting])
   lab.audio.holdFrame = () => heard.push('held')
-  shell.change({ detail: { flow: 3.21, audioLevel: 40 } })
+  shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })
   lab.animate(20)
   const [, flow, level] = heard.at(-1)
-  assert.deepEqual([flow, level], [3.21, 40])
+  assert.deepEqual(heard.at(-1), [false, 3.21, 40, 97, false])
   let ready
   lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
   shell.load(4)
@@ -2751,19 +3269,19 @@ test('a pause and the volume reach the last scene while its picture waits for th
   assert.deepEqual(heard, [])
   shell.change({ detail: { audioLevel: 12 } })
   frames(80, 100)
-  assert.deepEqual(heard, [[false, flow, 12]])
+  assert.deepEqual(heard, [[false, flow, 12, 97, true]])
   lab.sim.paused = true
   frames(120)
   assert.equal(heard.at(-1), 'held')
   heard.length = 0
   lab.sim.paused = false
   frames(140, 160)
-  assert.deepEqual(heard, [[false, flow, 12]])
+  assert.deepEqual(heard, [[false, flow, 12, 97, true]])
   ready()
   await new Promise(setImmediate)
   heard.length = 0
   frames(180)
-  assert.deepEqual(heard, [[false, lab.settings.flow, 12]])
+  assert.deepEqual(heard, [[false, lab.settings.flow, 12, lab.settings.audioTempo, false]])
   assert.notEqual(lab.settings.flow, flow)
 })
 
@@ -2887,6 +3405,37 @@ test('a scene from a file waits like a pick', async () => {
   await state.ready()
   play(1)
   assert.equal(pictures.at(-1).live.flow, m.preset(4).flow)
+})
+
+test('the puddle of RiPPLEZ reads the water on screen after a blend and across an A/B mix', () => {
+  const { lab } = controller()
+  const { stage } = lab, screen = {}
+  const world = (depth) => ({ terrain: { at: () => depth }, takeTargets() {}, destroy() {}, matches: () => true, partner: () => world(-depth) })
+  Object.assign(stage.renderer, { paintPool() {}, takeTargets() {}, destroy() {} })
+  lab.watchPool(screen)
+  const reads = (sim) => {
+    sim.time = 7
+    sim.touchPool(0.3, 1.1, lab.settings)
+    assert.equal(lab.sim, sim)
+    assert.equal(screen.scene.rings, sim.rings)
+    assert.deepEqual([screen.scene.time, screen.scene.wet(0, 1)], [7, sim.terrain.at() < 0])
+  }
+  const frame = { settings: m.preset(12), target: m.preset(12), index: 12, visibility: 1, mode: 'Soft morph' }
+  for (const depth of [-1, 1]) {
+    const next = new stage.constructor(lab.budget)
+    next.attach(world(depth))
+    stage.incoming = next
+    stage.transition({ ...frame, progress: 1, complete: true, swap: true, incoming: true })
+    reads(next.sim)
+  }
+  const cross = (incoming) => stage.scrub({ ...frame, progress: 0.5, complete: false, swap: false, incoming })
+  const first = lab.sim
+  cross(false)
+  const second = stage.incoming.sim
+  for (const sim of [first, second, first]) {
+    cross(sim === second)
+    reads(sim)
+  }
 })
 
 test('Auto fit keeps the full picture on a slow screen while the GPU is idle', async () => {
@@ -3239,4 +3788,226 @@ test('Live math drags the side of an A/B mix that takes the edit', () => {
   const base = find(shell.render())
   assert.equal(base, lab.crossfader.active.settings)
   assert.notEqual(base.warmth, lab.settings.warmth)
+})
+
+test('SCRIPTURE lets go of the chosen word when another reading is on show', () => {
+  const studio = new ScriptureStudio()
+  const long = { ...m.preset(3), audioScripture: 60, audioScriptureTiming: 1, audioScriptureCut: 40, audioScriptureCollection: 0, audioScriptureMode: 0 }
+  const show = (patch) => {
+    const before = studio.settings
+    studio.settings = { ...before, ...patch }
+    studio.willUpdate(new Map([['settings', before]]))
+    return studio.word
+  }
+  for (const running of [false, true]) {
+    Object.assign(studio, { settings: long, running, frame: running ? { cut: 40, status: 'speaking' } : undefined })
+    studio.pick({ detail: 20 })
+    assert.equal(show({ audioScripturePan: 3 }), 20, 'another setting keeps it')
+    assert.equal(show({ audioScriptureCut: 15 }), -1)
+  }
+  // On cue picks the next reading while this one is still on show.
+  Object.assign(studio, { settings: { ...long, audioScriptureMode: 2 }, frame: { cut: 40, status: 'speaking' } })
+  studio.pick({ detail: 20 })
+  assert.equal(show({ audioScriptureCut: 15 }), 20)
+  studio.frame = { cut: 40, status: 'waiting' }
+  assert.equal(show({}), -1)
+})
+
+test('a preset of PAN•FORD picked in a gap plays one first note, and a new pitch still plays one', async (t) => {
+  const { setTimeout: never } = labWindow
+  labWindow.setTimeout = setTimeout
+  t.after(() => { labWindow.setTimeout = never })
+  const studio = new PanFordStudio(), sent = []
+  Object.defineProperty(studio, 'isConnected', { value: true })
+  studio.settings = studio.base = { ...m.preset(0), audioLevel: 60, audioPanFord: 60 }
+  Object.assign(studio, { running: true, readVoice: () => ({ time: 1, sounding: false }) })
+  for (const name of ['begin-voice', 'instrument-note']) studio.addEventListener(name, () => sent.push(name))
+  const later = () => new Promise((resolve) => { setTimeout(resolve, 80) })
+  studio.load({ detail: 'Far bank' })
+  await later()
+  assert.deepEqual(sent, ['begin-voice'])
+  studio.choose('audioPanFordRoot', 7)
+  await later()
+  assert.deepEqual(sent, ['begin-voice', 'instrument-note'])
+})
+
+test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volume', () => {
+  for (const [Studio, id, press] of [
+    [PanFordStudio, 'PanFord', (studio) => studio.power()],
+    [Wf2080Studio, 'Wf2080', (studio) => { studio.startedAt = -Infinity; studio.press(studio.settings.audioWf2080Sound) }],
+  ]) for (const routes of [{ [`audio${id}`]: 1 }, { macro1: 1 }, {}]) {
+    const studio = new Studio(), volume = `audio${id}`, mute = `audioMix${id}Mute`
+    const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: `Control ${i + 1}`, targets: i ? [] : [m.makeTarget(m.preset(0), 'macro1', volume)] }))
+    let base = { ...m.preset(0), audioLevel: 60, [volume]: 40, routes, macroMap }
+    const loudest = () => Math.max(...Array.from({ length: 200 }, (_, i) => {
+      const s = m.modulate(base, i / 10)
+      return s[mute] >= 0.5 ? 0 : s[volume]
+    }))
+    const show = () => {
+      Object.assign(studio, { running: true, base, settings: m.modulate(base, 3) })
+      studio.willUpdate(new Map())
+    }
+    studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
+    show()
+    const moves = Object.keys(routes).length > 0, name = `${id} ${JSON.stringify(routes)}`
+    press(studio)
+    assert.deepEqual([base[volume], base[mute], loudest()], [0, +moves, 0], `${name} off`)
+    press(studio)
+    assert.deepEqual([base[volume], base[mute]], [40, 0], `${name} on`)
+    press(studio)
+    studio.tune({ [volume]: 25 })
+    assert.deepEqual([base[volume], base[mute]], [25, 0], `${name} raised by hand`)
+    // Undo and Redo, or a saved scene, bring back an instrument that is off.
+    const on = base
+    press(studio)
+    const off = base
+    for (const scene of [on, off]) { base = scene; show() }
+    studio.tune({ [volume]: 30 })
+    assert.deepEqual([base[volume], base[mute]], [30, 0], `${name} raised by hand after Redo`)
+    // Off, then the LFO taken away.
+    press(studio)
+    base = { ...base, routes: {} }
+    show()
+    studio.tune({ [volume]: 35 })
+    assert.deepEqual([base[volume], base[mute]], [35, 0], `${name} raised by hand without the LFO`)
+    // A mute set by hand is nobody else's to take away.
+    base = { ...base, [volume]: 0, [mute]: 1 }
+    show()
+    studio.tune({ [volume]: 45 })
+    assert.deepEqual([base[volume], base[mute]], [45, 1], `${name} muted by hand`)
+  }
+  // The LFO has it at zero when another sound is chosen. The scene keeps its own volume.
+  const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, routes: { audioWf2080: 1 } }, sent = []
+  Object.assign(studio, { running: true, base, settings: { ...base, audioWf2080: 0 } })
+  studio.addEventListener('tune', ({ detail }) => sent.push(detail))
+  studio.press(1)
+  assert.deepEqual([sent.length, sent[0].audioWf2080Sound, sent[0].audioWf2080], [1, 1, undefined])
+})
+
+test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', () => {
+  const presses = {
+    Wf2080: { flip: (studio) => { studio.startedAt = -Infinity; studio.press(studio.settings.audioWf2080Sound) }, pick: (studio) => studio.press(1) },
+    PanFord: { flip: (studio) => studio.power(), pick: (studio) => studio.load({ detail: 'Long wait' }) },
+  }
+  for (const [Studio, id] of [[Wf2080Studio, 'Wf2080'], [PanFordStudio, 'PanFord']]) for (const routes of [{ [`audio${id}`]: 1 }, { macro1: 1 }]) {
+    const volume = `audio${id}`, mute = `audioMix${id}Mute`, { flip, pick } = presses[id], name = `${id} ${JSON.stringify(routes)}`
+    const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: `Control ${i + 1}`, targets: i ? [] : [m.makeTarget(m.preset(0), 'macro1', volume)] }))
+    const scene = { ...m.preset(0), audioLevel: 60, audioWf2080Sound: 0, [volume]: 0, routes, macroMap }
+    const times = Array.from({ length: 400 }, (_, i) => i / 20)
+    const high = times.find((t) => m.modulate(scene, t)[volume] > 5), low = times.find((t) => !m.modulate(scene, t)[volume])
+    assert.ok(high !== undefined && low !== undefined, `${name} swells from zero`)
+    const open = (running = true) => {
+      const studio = new Studio()
+      let base = scene, at = high
+      const show = () => {
+        Object.assign(studio, { running, base, settings: m.modulate(base, at) })
+        studio.willUpdate(new Map())
+      }
+      studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
+      show()
+      return { studio, state: () => [base[volume], base[mute]], go: (time) => { at = time; show() } }
+    }
+    const playing = open()
+    pick(playing.studio)
+    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound`)
+    for (const back of [high, low]) {
+      flip(playing.studio)
+      assert.deepEqual(playing.state(), [0, 1], `${name} off`)
+      playing.go(back)
+      flip(playing.studio)
+      assert.deepEqual(playing.state(), [0, 0], `${name} on again at ${back} s`)
+      playing.go(high)
+    }
+    flip(playing.studio)
+    pick(playing.studio)
+    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound while it is off`)
+    const silent = open(false)
+    flip(silent.studio)
+    assert.deepEqual(silent.state(), [0, 0], `${name}: begun with the sound off`)
+  }
+})
+
+/** What a template binds to a name, such as '.value' or '@input'. */
+const bound = ({ strings, values }, name) => values[strings.findIndex((text) => text.endsWith(`${name}=`))]
+test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
+  const strip = { id: 'Falls' }
+  for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
+    const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
+    fader.addEventListener('tune', ({ detail }) => tuned.push(detail[fader.key]))
+    const input = (key) => bound(fader.render(), key), held = () => Number(input('.value'))
+    input('@pointerdown')?.({ button: 0, pointerId: 7 })
+    fader.value = -11
+    assert.equal(held(), -20, `${name} runs away`)
+    input('@input')({ currentTarget: { valueAsNumber: -18 } })
+    fader.value = -9
+    assert.deepEqual([held(), tuned], [-18, [-18]], name)
+    labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
+    assert.equal(held(), -9, `${name} follows again`)
+    input('@keydown')({ key: 'ArrowUp' })
+    fader.value = -3
+    assert.equal(held(), -9, `${name} with a key down`)
+    fader.willUpdate(new Map([['mode', 'Pan']]))
+    assert.equal(held(), -3, `${name} on another strip`)
+  }
+})
+
+test('a tone knob of the Mixer stays under the hand while an LFO moves it', () => {
+  const tone = Object.assign(new StripTone(), { track: 'Falls', low: 0, mid: 0, hz: 1000, high: 0 }), tuned = []
+  tone.addEventListener('tune', ({ detail }) => tuned.push(detail))
+  const knobs = { Low: 'low', Mid: 'mid', Hz: 'hz', High: 'high' }
+  const input = (name, key) => bound(tone.dial(name, tone[knobs[name]]), key)
+  const shown = (name) => [input(name, 'style'), Number(input(name, '.value')), input(name, 'aria-valuetext')]
+  for (const [name, field] of Object.entries(knobs)) {
+    const [start, away, set, slider] = name === 'Hz' ? [1000, 3000, 2000, 1000 * Math.log(2000 / 120) / Math.log(8000 / 120)] : [0, 6, -4, -4]
+    tone[field] = start
+    const still = shown(name), others = Object.keys(knobs).filter((other) => other !== name).map(shown)
+    input(name, '@pointerdown')({ button: 0, pointerId: 7 })
+    tone[field] = away
+    assert.deepEqual(shown(name), still, `${name} runs away`)
+    assert.deepEqual(Object.keys(knobs).filter((other) => other !== name).map(shown), others, `${name} moves another knob`)
+    input(name, '@input')({ currentTarget: { valueAsNumber: slider } })
+    const mine = shown(name)
+    assert.equal(Object.values(tuned.at(-1))[0], set, `${name} is set`)
+    labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
+    assert.notDeepEqual(shown(name), mine, `${name} follows again`)
+    tone[field] = set
+    assert.deepEqual(shown(name), mine, `${name} showed what was set`)
+    input(name, '@keydown')({ key: 'ArrowUp' })
+    tone[field] = away
+    assert.deepEqual(shown(name), mine, `${name} with a key down`)
+    tone.willUpdate(new Map([['track', 'Birds']]))
+    assert.notDeepEqual(shown(name), mine, `${name} of another strip`)
+  }
+})
+
+test('the glass of PAN•FORD marks long Spring repeats where they are heard', () => {
+  const s = { ...m.preset(0), audioTempo: 96, audioPanFordTail: 1, audioPanFordSync: 1, audioPanFordBeats: 16, audioPanFordTailDecay: 30, audioPanFordSpace: 50 }
+  const marks = [], pen = { save() {}, restore() {}, fillRect(x, _y, width) { if (width === 1.5) marks.push(Math.round(x + 0.75)) } }
+  PhraseGlass.prototype.tailLine.call({ settings: s }, pen, 0, 60, (share) => 60 * share, 100)
+  // A repeat never takes longer than eight seconds.
+  assert.deepEqual(marks, [8, 16, 24])
+})
+
+test('the sound of a side of a parked A/B mix moves at the speed of its own LFO', () => {
+  const { shell, lab } = listening({ scene: false }), { sim } = lab
+  const side = (index, rateA) => ({ ...m.preset(index), routes: { wind: 1 }, routeAmounts: {}, routeRanges: {}, macroMap: [], syncA: false, rateA })
+  shell.openMix(12)
+  const { crossfader: mix } = lab, a = side(0, 0.05)
+  mix.slot('A').settings = a
+  mix.slot('B').settings = side(12, 0.25)
+  mix.seek(0.4)
+  const { settings: picture } = mix.frame()
+  const rounds = () => {
+    renderSettings(picture, sim)
+    return lab.audio.sample(a, false, true).settings.lfoClock.cycles[0]
+  }
+  sim.signalTime = 100
+  const start = rounds()
+  for (let i = 0; i < 40; i++) {
+    // The picture is on its way between two readings of the sound.
+    renderSettings(picture, sim)
+    sim.signalTime += 0.1
+    rounds()
+  }
+  assert.ok(Math.abs(rounds() - start - 0.05 * 4) < 1e-6, `${rounds() - start} rounds in 4 s`)
 })

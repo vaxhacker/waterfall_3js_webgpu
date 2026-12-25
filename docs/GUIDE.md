@@ -16,9 +16,9 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 [![The Apps orb on the Preview 29 toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
 
-Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
+Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. Give the app one to five stars under its picture, overall and for its look, controls, effect, speed and fun. The same star again takes them away. Once an app has stars, **Rated** below them lists the rated apps, best first, and **Export ratings** copies the stars of all apps and scenes as JSON. There are no stars on touch screens, where the menu has no preview, and in very small windows. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
 
-Use the **star beside an app** to save it here. The star beside the search box shows just your favorites. With the search box focused, arrow to an app and press **Alt+S** to star it. Favorites on this browser stay separate from scene favorites and shared scenes. Escape clears a search, then the favorites filter, then closes Apps.
+Use the **star beside an app** to save it here. The star beside the search box shows just your favorites. With the search box focused, arrow to an app and press **Alt+S** to star it. Favorites on this browser stay separate from scene favorites and shared scenes. Escape clears a search, then the Rated list, then the favorites filter, then closes Apps.
 
 Try **#fire #light** to find Campfire, **#fire #audio** for FireSound or **#water #stone** for Skip. Each tag is exact. Plain words such as **rock spin** can match multiple keywords.
 
@@ -148,7 +148,7 @@ The next tour comes in with a morph. Open **Morph settings** to choose another t
 
 [Phone layout](studio/tours-390.webp) · [Live tile example](../renders/Live-tiles.webp)
 
-Change any setting while a tour plays. The tour goes on and leaves that one setting to you until its next scene. An LFO on it waits while you hold the slider, then moves around the value you chose. If a setting and a macro that moves it both change slowly, the setting goes its own way until it arrives. The macro moves it on from there. A slider that you move during a morph keeps its value through the scene that arrives. Rock and framing are the exception, and so is everything that picks a pattern: seeds, counts and how often a pattern is dealt again. The next scene brings its own. A liquid or a camera path that you choose also stays in its scene, with every setting that came with it.
+Change any setting while a tour plays. The tour goes on and leaves that one setting to you until its next scene. An LFO on it waits while you hold the slider, then moves around the value you chose. If a setting and a macro that moves it both change slowly, the setting goes its own way until it arrives. The macro moves it on from there. A slider that you move during a morph keeps its value through the scene that arrives. Rock and framing are the exception, and so is everything that picks a pattern: seeds, counts and how often a pattern is dealt again. The next scene brings its own. An LFO that you change during a morph stays in its scene as a whole, but **Tempo** goes along like any slider. A liquid or a camera path that you choose also stays in its scene, with every setting that came with it.
 
 Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with still pictures from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
 
@@ -164,7 +164,7 @@ Hold **Morph to** or focus it and press ↓ for the quick picker. The picker and
 
 Select **Filters** beside Quick Tags. Within **Material** select **Mercury** and **Spheres** to see either kind of scene. Choose **Night** under **Light** to keep only night shots. Each number counts results with the other groups still in effect. Tap a selected chip to remove it. **Clear** keeps your typed search and category.
 
-Use the star on a card to save a favorite. The star beside Filters shows your favorites. Favorites are bookmarks. To rate a scene, point at its card and give it one to five stars in the details at the right, for the whole scene and for its picture, water, camera, sound and originality. On a card that has the keyboard, 1 to 5 rate the whole scene and 0 takes that away. Click a star again to remove it. **Rated** lists your ratings, best first, and **Export ratings** copies them all as JSON. Favorites and ratings survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
+Use the star on a card to save a favorite. The star beside Filters shows your favorites. Favorites are bookmarks. To rate a scene, point at its card and give it one to five stars in the details at the right, for the whole scene and for its picture, water, camera, sound and originality. On a card that has the keyboard, 1 to 5 rate the whole scene and 0 takes that away. Click a star again to remove it. **Rated** lists your ratings, best first, and **Export ratings** copies them all as JSON, together with the stars of your apps. Favorites and ratings survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
 
 ### Drop a rubber duck
 
@@ -186,7 +186,7 @@ The solver uses moving ellipsoids. The rounded neck between merging neighbors is
 
 ### Scene macros
 
-[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or choose **Tours → Macro Sessions** for 13 scenes in just over three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
+[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or choose **Tours → Macro Sessions** for 12 scenes in just under three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
 
 Take hold of any fader to drive it for the rest of that shot. The other faders keep moving. Stop the tour to leave the controls where they are. Replay to hear and see the original moves again. **Present** keeps the picture clear and waits for your cue.
 
@@ -272,14 +272,14 @@ A call runs from a pink motel sunset through flood gates and a submerged pool to
 | Tour | What happens |
 | --- | --- |
 | Chasing daylight | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
-| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Nine rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
+| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Eight rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
 | [The Bell of Briarfall](https://thewaterfall.co/#p=lvhf2) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
 | Fractal Fever | Six variations on the Julia set, continuously morphed with no hold. |
 | Signal orbit | Bitshift and Ring mod cuts lead into a pair of moving worlds. |
 
 The links above open the first shots. Choose a tour by name in **Choose a tour** to run the sequence. Some scenes include flashing lights.
 
-![All nine Electronica presets, including a pulse cascade, bright palms and glowing factory windows](../renders/Electronica.webp)
+![All eight Electronica presets, including a marble colonnade, bright palms and glowing factory windows](../renders/Electronica.webp)
 
 ### Build a tour
 
@@ -588,7 +588,7 @@ The [ray angles](../src/sim/water-light.ts) use the refractive index and one or 
 
 ## Suspend a liquid lens
 
-[![The eight compositions in Weightless Records](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
+[![The four compositions in Weightless Records](../renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
 
 Open **Fluid → Suspended spheres**. Each recipe sets ordinary sliders. Save a link before switching if you want to keep an arrangement.
 
@@ -603,7 +603,7 @@ Open **Fluid → Suspended spheres**. Each recipe sets ordinary sliders. Save a 
 | As poured | Change the liquid in the fall and watch the lenses inherit its finish. |
 | Off | Remove the group and skip the sphere draw. |
 
-Up to 32 primary lenses and 64 satellites follow reproducible paths in simulation time. Their surface model preserves ellipsoid volume during stretching and approximates a neck between neighbours. The group stays suspended when gravity changes. For an object that falls under gravity and hits the pool, choose **Drop** instead. [See all eight shots](https://thewaterfall.co/#t=1nc6c3q)
+Up to 32 primary lenses and 64 satellites follow reproducible paths in simulation time. Their surface model preserves ellipsoid volume during stretching and approximates a neck between neighbours. The group stays suspended when gravity changes. For an object that falls under gravity and hits the pool, choose **Drop** instead. [See all four shots](https://thewaterfall.co/#t=1nc6c3q)
 
 ## Compose the image
 
@@ -771,10 +771,12 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
+| Apps → OPEN WIDE | Press **Carve a face**, or choose a ready-made look. Drag the red handles on the face, and drag beside them to turn it. Turning belongs to the picture in the window and leaves the scene alone. On the chart, drag to the side for more teeth and down for longer ones. Drag the film for ribs, the lamps for the eyes and the fan for the color. |
+| Apps → SHROOMZ | Press **Plant mushrooms**, then choose a kind in the row or a ready-made look. Shape the caps and stems, and set **Glow** and **Color**. **Black light** darkens the picture in the window, never the scene, so you can judge the glow. |
 | Apps → PELT | Press a picture to choose a moss and a lichen, then drag the point in the diamond for how much of each grows. The ring sets how far they have spread. The round picture shows a stone of its own with your moss and lichen. Drag it to turn it. |
-| Apps → HUSH | Press **Add a deer** or tap a free spot on the map. Drag a deer to move it, pull the print before its nose to turn it, and press × to take it away. The same ring works in the scene. **This deer** sets one deer and **All deer** sets the kind and coat of all. Pull the prints on the antlers for **Antler age**. **Watchfulness** is how often they lift their heads and look around. |
+| Apps → HUSH | Press a picture under the map for a whole group, or **Add a deer** for one after the other. The prints on the map are the good places of the scene: press one to send the chosen deer there. Drag a deer to move it a little or to another place, pull the print before its nose to turn it, and press × to take it away. **This deer** sets one deer and **All deer** sets the kind and coat of all. Pull the prints on the antlers for **Antler age**. **Watchfulness** is how often they lift their heads and look around. |
 | Apps → OLD GROWTH | Press **Grow redwoods**, then drag the top of the tree. The person and the falls beside it stand at the same scale. The picture shows the foot of an example tree up close with your settings. Eight looks set the trees, the fog and the snow together. |
-| Apps → TINSEL | Press **Put up this tree**, or tap a free spot on the map. Drag a tree to move it, pull the round handle to turn it, and press × to take it away. **Height of this tree** goes from 1.2 to 9 meters. The same ring works in the scene, where the handle at the tip makes a tree taller. The sliders and pictures dress all trees alike: kind, lights, baubles, garland, topper, presents and a toy train. The arrows under the picture go through six ready-made looks. |
+| Apps → TINSEL | Press a picture under the map for a whole group, or **Put up this tree** for the first one. The stars on the map are the good places of the scene: press one to send the chosen tree there. Drag a tree to move it a little or to another place, pull the round handle to turn it, and press × to take it away. **Height of this tree** goes from 1.2 to 9 meters. The sliders and pictures dress all trees alike: kind, lights, baubles, garland, topper, presents and a toy train. The arrows under the picture go through six ready-made looks. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
@@ -829,7 +831,6 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
-- **A greeting card** is a tour with your message. Pick the tour, type the message and copy the link. It opens with your words over the picture and no buttons, and the tour plays on. The tour, the message and its look are all in the link. **Show now** opens the card as the other person will see it, and **Back to mine** returns. The styles are those of [tour titles](#open-a-tour-with-a-title), with up to 80 characters. The eye button brings the controls.
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 

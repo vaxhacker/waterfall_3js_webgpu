@@ -85,7 +85,7 @@ import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
-import { draftFrame, knownNames } from './frames'
+import { copyValues, draftFrame, knownNames } from './frames'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -1282,7 +1282,7 @@ export const defaults: Settings = {
  * as long as copying their values. */
 export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
 
-knownNames(defaults, settingNames)
+knownNames(settingNames)
 
 export interface Preset {
   name: string
@@ -3558,11 +3558,12 @@ const sources: Preset[] = [
       latitude: 23.7,
       moon: 4.1,
       moonX: -15,
+      moonPhase: -42,
       moonType: 'Ice',
       bed: 'Obsidian',
       foliage: false,
       gravity: 2.9,
-      orbitSpeed: 0.32,
+      orbitSpeed: -0.2,
       stars: 1.6,
       mist: 3,
       fallIrregularity: 75,
@@ -4065,7 +4066,7 @@ export function presetView(index: number): Readonly<Settings> {
 }
 
 export function preset(index: number, current: Settings = defaults): Settings {
-  return populatePreset({ ...defaults }, index, current)
+  return populatePreset(copyValues(defaults), index, current)
 }
 
 const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const

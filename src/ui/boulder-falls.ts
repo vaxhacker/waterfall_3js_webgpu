@@ -28,7 +28,8 @@ const arrows: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: 
  * place to place here, and every one is also a button for the keyboard.
  * @fires rocks-change with the pile as text, also while the hand still holds a boulder
  * @fires boulder-status when there is something else to say
- * @fires stones-drawn with a picture of each stone, by its name */
+ * @fires stones-drawn with a picture of each stone, by its name
+ * @fires falls-drawn once the first picture is complete, or cannot be drawn */
 export class BoulderFalls extends LitElement {
   static override styles = styles
   static override properties = {
@@ -47,7 +48,12 @@ export class BoulderFalls extends LitElement {
 
   private bench: BoulderBench | undefined
   private painter: BoulderPainter | undefined
+  /** The size and place of the word when it was painted, and where it stands now. */
   private worded = ''
+  private wording = ''
+  /** Nothing is drawn yet. */
+  private fresh = true
+  private complete = false
   /** The pointer that is followed. */
   private pointer: number | undefined
   /** Texts this element has sent that have not come back yet. */
@@ -152,6 +158,8 @@ export class BoulderFalls extends LitElement {
     event.preventDefault()
     this.painter = undefined
     this.gone = true
+    // It may never come back, and the scene is waiting for its turn.
+    if (!this.released) this.finish()
     // The window was only moved within the page.
     if (this.released && this.isConnected) setTimeout(() => this.loser?.restoreContext())
   }
@@ -163,24 +171,43 @@ export class BoulderFalls extends LitElement {
   private paint() {
     const canvas = this.renderRoot.querySelector('canvas'), { bench, layout } = this
     if (!canvas || !bench || this.gone) return
-    const fresh = !this.painter
     if (!this.painter) {
       this.painter = new BoulderPainter(canvas)
       this.loser = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null
-      this.worded = ''
-      emit(this, 'stones-drawn', new Map(rockMaterialNames.map(name => [name, this.painter!.chip(name, 44)])))
+      this.worded = this.wording = ''
+      this.fresh = true
     }
-    const { painter } = this
+    const { painter, fresh } = this
+    if (!painter.ready) {
+      // Look again in the next frame, also while nothing moves.
+      this.awake = Math.max(this.awake, .6)
+      return
+    }
+    if (fresh) emit(this, 'stones-drawn', new Map(rockMaterialNames.map(name => [name, painter.chip(name, 44)])))
+    this.fresh = false
     painter.resize(layout.w, layout.h, bench.view)
     painter.ledge = bench.ledge
     const { word: w, falls: { across, brink } } = layout, high = w * wordRatio, worded = `${w} ${across} ${brink} ${painter.view.dpr}`
+    if (this.worded && worded !== this.wording) {
+      painter.setWord(undefined, [across - w / 2, brink + 4 - high * wordFeet, w, high])
+      this.wording = worded
+    }
     // One frame later, so that opening the window is not one long wait.
     if (!fresh && worded !== this.worded) {
-      painter.setWord(stoneWord(w, painter.view.dpr), [across - w / 2, brink + 4 - high * wordFeet, w, high])
-      this.worded = worded
+      const picture = stoneWord(w, painter.view.dpr)
+      if (picture) {
+        painter.setWord(picture, [across - w / 2, brink + 4 - high * wordFeet, w, high])
+        this.worded = worded
+      } else this.awake = Math.max(this.awake, .6)
     }
     painter.draw(bench.now, { ...bench.picture(this.closed), cliffs: this.cliffs })
+    if (this.worded) this.finish()
     canvas.style.transform = bench.shake ? `translateY(${bench.shake.toFixed(2)}px)` : ''
+  }
+  private finish() {
+    if (this.complete) return
+    this.complete = true
+    emit(this, 'falls-drawn', undefined)
   }
   private tick() {
     const { bench } = this, now = performance.now(), dt = this.last ? Math.min(.034, (now - this.last) / 1000) : 1 / 60
@@ -195,6 +222,7 @@ export class BoulderFalls extends LitElement {
       if (this.renderRoot.querySelector('canvas')?.getContext('webgl2')?.isContextLost()) return
       console.error(error)
       this.failed = true
+      this.finish()
     }
     if (bench.holding) this.awake = 1.2
     else if (this.awake > 0 && bench.resting) {

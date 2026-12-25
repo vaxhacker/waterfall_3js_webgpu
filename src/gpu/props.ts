@@ -267,6 +267,10 @@ export const sceneProps: readonly SceneProp[] = propCatalog.map((prop) =>
     : prop,
 )
 
+const propNamed = (id: string) => sceneProps.find((prop) => prop.id === id)!
+/** The passes that a window with its own mushrooms borrows. */
+export const mushroomProp = propNamed('grove'), sporeProp = propNamed('spore')
+
 export class PropPass {
   private readonly meshes = new Map<string, { vertices: GPUBuffer | undefined; indices: GPUBuffer | undefined }>()
   constructor(

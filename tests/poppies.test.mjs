@@ -98,6 +98,12 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
   const drawn = new Set(frame({ poppies: 50 }).map(([vertex]) => vertex))
   assert.deepEqual([...drawn].sort(), ['poppySun', 'poppyVS'])
   assert.ok(device.log.live > before)
+  // An LFO that takes them through zero comes back, also by way of a macro.
+  const bed = renderer.poppies, macroMap = [{ label: 'Bloom', targets: [{ key: 'poppies', low: 0, high: 50, home: 0, at: 0 }] }]
+  for (const moved of [{ routes: { poppies: 1 } }, { routes: { macro1: 1 }, macroMap }]) {
+    assert.equal(frame(moved).length, 0)
+    assert.equal(renderer.poppies, bed)
+  }
   assert.equal(frame({}).length, 0)
   assert.equal(renderer.poppies, undefined)
   assert.equal(device.log.live, before)
@@ -138,6 +144,65 @@ test('a bed of its own draws the stems it is given and shares the mesh', () => {
   first.destroy()
   second.destroy()
   assert.equal(device.log.live, 0)
+})
+
+test('the wind, the nod and the edge of the petals move no stem, only its shadow', () => {
+  const device = deviceForAudit(), { s, renderer } = setup(), { terrain } = renderer, bed = new PoppyBed(device, {})
+  const scene = { ...s, poppies: 60, poppyAges: 80 }
+  const write = device.queue.writeBuffer
+  let sent = 0
+  device.queue.writeBuffer = (buffer, ...args) => {
+    if (buffer.label === 'Poppy stems') sent++
+    write(buffer, ...args)
+  }
+  bed.plant(scene, terrain, 'here')
+  const { stems, revision } = bed
+  assert.equal(sent, 1)
+  bed.plant({ ...scene }, terrain, 'here')
+  assert.equal(bed.revision, revision)
+  for (const [i, key] of ['poppySway', 'poppyNod', 'poppyCrumple', 'poppyFringe'].entries()) {
+    scene[key] += .1
+    bed.plant(scene, terrain, 'here')
+    assert.equal(bed.revision, revision + i + 1, key)
+  }
+  assert.equal(bed.stems, stems)
+  assert.equal(sent, 1)
+  bed.plant({ ...scene, poppySize: 1.7 }, terrain, 'here')
+  assert.notEqual(bed.stems, stems)
+  assert.equal(sent, 2)
+  bed.destroy()
+  renderer.destroy()
+})
+
+test('stems are drawn from fine to coarse, by shape, and the nearest first', () => {
+  const device = deviceForAudit(), { s, renderer, rig } = setup(), bed = new PoppyBed(device, {})
+  const scene = { ...s, poppies: 100, poppyAges: 100, poppyStage: 55, poppyCuts: 3, poppyCutShare: 50 }
+  bed.plant(scene, renderer.terrain, 'here')
+  const write = device.queue.writeBuffer
+  let rows
+  device.queue.writeBuffer = (buffer, at, data, from, count) => {
+    if (buffer.label === 'Poppy stems') rows = Array.from({ length: count / 16 }, (_, i) => [...data.subarray(from + 16 * i, from + 16 * i + 16)])
+    write(buffer, at, data, from, count)
+  }
+  rig.update(16 / 9, scene.fov, 0, scene, renderer.terrain)
+  const eye = rig.camera.position
+  // Close enough for several levels, among them more than six stems of the finest.
+  for (const pixels of [600, 4000]) {
+    bed.aim('camera', scene, rig.vp, eye, pixels, 3)
+    const seen = rows.map((row) => {
+      const [x, y, z, height, leanX, leanZ] = row, stage = 100 * row[8], petals = row[15]
+      const shape = stage < 30 ? 0 : petals > 4 ? 2 : petals > 0 && stage < poppyLife.bare ? 1 : 3
+      return [-row[11], shape, row[14] ? 0 : 1, Math.hypot(x + leanX * height - eye.x, y + height - eye.y, z + leanZ * height - eye.z)]
+    })
+    assert.ok(seen.length > 40)
+    assert.ok(seen.filter(([level]) => level === -3).length <= 6)
+    for (let i = 1; i < seen.length; i++) {
+      const k = seen[i].findIndex((value, j) => Math.abs(value - seen[i - 1][j]) > 1e-4)
+      assert.ok(k < 0 || seen[i][k] > seen[i - 1][k], `stem ${i}`)
+    }
+  }
+  bed.destroy()
+  renderer.destroy()
 })
 
 test('every level of the mesh fits the short indices that draw it', () => {

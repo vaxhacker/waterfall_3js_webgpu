@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { builtSpace } from '../sim/built-space'
 import { solidCells } from '../sim/solid-cells'
 import { Terrain } from '../sim/terrain'
 import { bankBounds } from './bank-visibility'
@@ -7,14 +8,16 @@ import { landscape, groundPlants } from './landscape'
 import { plantSpots } from './plant-spots'
 
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
-  const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch, compact)
+  const { vertices, solidCount, roots, architecture, buildings, branches } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
-  // should not rebuild a landscape or miss the prepared ledges.
-  const ledges = !miniature && s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
+  // should not rebuild a landscape or miss the prepared ledges. Without them
+  // a side stream would end in the air above the first one, in a small picture too.
+  const ledges = s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
   const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, ledges)
   terrain.branches = branches
   const field = populate(s, terrain)
   terrain.solid = solidCells(terrain, vertices, solidCount)
+  terrain.built = builtSpace(terrain, vertices, buildings)
   const planted = groundPlants(vertices, roots, terrain, s)
   terrain.plants = plantSpots(planted, roots, field)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at

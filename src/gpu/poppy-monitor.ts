@@ -152,8 +152,8 @@ export class PoppyMonitor {
     this.bed = undefined
     this.bedKey = ''
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
     this.deferred = false

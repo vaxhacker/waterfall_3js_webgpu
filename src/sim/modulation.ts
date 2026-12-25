@@ -121,8 +121,12 @@ function signalFor(base: Settings, key: Parameter, input: ChainSignal, t:number)
   return lane && input.lane ? input.lane(lane) : input.value
 }
 
+/** The scale at which a source of this depth reaches both ends of a range. */
+export const fittingScale = (depth: number) => Math.min(100, 100 / (Math.abs(depth) || 100))
+
+export type Wiring = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'>
 /** Edit a mapping without sharing a nested object with the original preset. */
-export function editMapping(base: Settings, { key, bit, amount, range, lane }: MappingEdit) {
+export function editMapping(base: Wiring, { key, bit, amount, range, lane }: MappingEdit) {
   const routes = { ...base.routes, [key]: (base.routes[key] ?? 0) | bit }
   const routeAmounts = { ...base.routeAmounts, [key]: { ...base.routeAmounts[key], [bit]: amount } }
   const routeRanges = { ...base.routeRanges }
@@ -239,8 +243,14 @@ export function carryFeedback(surface: Settings, frame: Settings) {
 // whole rounds away. So a scene that changes on its way keeps, for each of
 // them, what its phase is ahead of its speed times the clock. It stays at zero
 // until a speed moves. An edit starts from the phase it finds, see retune.
-interface Run { frame: Settings; clock: LfoClock; time: number; speeds: number[]; ahead: number[] }
+interface Run {
+  frame: Settings; clock: LfoClock; time: number; speeds: number[]; ahead: number[]
+  /** The same for the sound of this scene alone, and when it was last asked for. */
+  sound?: { time: number; ahead: number[] }
+}
 const runs = new WeakMap<Settings, Run>()
+const shifted = (clock: LfoClock, ahead: number[]) =>
+  ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + ahead[i]!) } : clock
 function running(base: Settings, clock: LfoClock, t: number): LfoClock {
   const owner = owners.get(base) ?? base, before = runs.get(owner)
   let run = before
@@ -249,13 +259,25 @@ function running(base: Settings, clock: LfoClock, t: number): LfoClock {
     run = { frame: base, clock, time: t, speeds: channels.map((id) => frequency(base, id)), ahead: [0, 0, 0, 0] }
   else if (before.frame !== base) {
     const speeds = channels.map((id) => frequency(base, id))
-    run = { frame: base, clock, time: t, speeds,
-      ahead: before.ahead.map((ahead, i) => ahead + (before.speeds[i]! - speeds[i]!) * (t - clock.time)) }
+    run = { ...before, frame: base, time: t, speeds, ahead: aheadOf(before, speeds, t) }
   }
   if (run !== before) runs.set(owner, run!)
-  return run!.ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + run!.ahead[i]!) } : clock
+  return shifted(clock, run!.ahead)
 }
-function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
+/** What the phase of a scene is ahead of these speeds. */
+const aheadOf = ({ ahead, speeds: before, clock }: Run, speeds: number[], t: number) =>
+  ahead.map((cycles, i) => cycles + (before[i]! - speeds[i]!) * (t - clock.time))
+/** The picture of a mix blends the speeds of both scenes. The sound of each
+ * goes on at its own, from the phase in which the mix found it. */
+export function ownPace(base: Settings, clock: LfoClock, t: number): LfoClock {
+  const run = runs.get(owners.get(base) ?? base)
+  if (run?.clock !== clock) return clock
+  if (!run.sound || Math.abs(t - run.sound.time) > .5)
+    run.sound = { time: t, ahead: aheadOf(run, channels.map((id) => frequency(base, id)), t) }
+  run.sound.time = t
+  return shifted(clock, run.sound.ahead)
+}
+function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base), pace = running) {
   const held = typeof input === 'number' ? undefined : input.held?.()
   // What someone holds stands still before a macro passes it on or an LFO
   // runs at it. So their targets do not jump when it is taken.
@@ -309,7 +331,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
     }
     cache.set(owner, clock)
     route(clock.signals, true)
-  } else if (origin === base.lfoClock) clock = running(base, origin, t)
+  } else if (origin === base.lfoClock) clock = pace(base, origin, t)
   out.lfoClock = {
     ...clock,
     time: t,
@@ -360,29 +382,33 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   const freeze = !next.macroMap.length && macroKeys.some((key) => next.routes[key])
   if (freeze) next.macroMap = macros(next)
   next.lfoClock = { ...clock, triggers }
+  // In a mix the sound of the scene is in another phase, and stays in it.
+  const { sound, ahead } = runs.get(owners.get(base) ?? base) ?? {}
+  if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: [0, 0, 0, 0],
+    sound: { ...sound, ahead: sound.ahead.map((cycles, i) => cycles - ahead![i]!) } })
   return next
 }
-export function modulate(base: Settings, t: number, input: ChainSignal = 0) {
+export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && t >= base.lfoClock.time) return base
-  return sample(base, t, keys, input)
+  return sample(base, t, keys, input, undefined, pace)
 }
 
 // Only the freshly sampled settings belong to this frame. Reuse them for
 // ice and mixture adjustments without mutating the editable scene.
 type Clock = Pick<Simulation, 'signalTime' | 'time'> & Partial<Pick<Simulation, 'airMotion' | 'works'>>
-export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
-  const state = modulate(base, sim.signalTime, input)
+export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
+  const state = modulate(base, sim.signalTime, input, pace)
   const live = state === base ? airState(base, sim.time, sim.airMotion) : applyAir(state, sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live === base ? copySettings(base) : live, sim.works) : live
 }
 
 // The public liveSettings API returns an enumerable scene for editors,
 // serialization and capture. A draw only needs a read-through view.
-export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
+export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
-  const live = applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base)), sim.time, sim.airMotion)
+  const live = applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base), pace), sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }
 

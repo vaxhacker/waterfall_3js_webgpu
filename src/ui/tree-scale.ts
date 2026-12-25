@@ -3,18 +3,18 @@ import type { VideoFeed } from '../gpu/video-monitor'
 import { controls } from '../sim/settings'
 import { emit } from './events'
 import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { clamp } from './plate-brush'
 import { PressDrag, snap } from './press-drag'
-import { footRadius, paintFalls, paintFerns, paintRedwood, personPath, type Ground, type RedwoodLook } from './redwood-drawing'
+import { footRadius, personPath, type RedwoodLook } from './redwood-drawing'
+import type { Subject } from './redwood-sheets'
 import { requiredElements } from './required-element'
 import './redwood-glass'
+import { sheetOf } from './sheet-helper'
 import styles from './styles/tree-scale.css'
 
 /** Metres from the ground to the upper edge. tree-scale.css uses the same number. */
 export const scaleTop = 118
 const [, lowest, highest, step] = controls.redwoodHeight
 const marks = [20, 40, 60, 80, 100]
-type Painter = (ground: Ground, width: number) => Iterable<unknown>
 
 /** A redwood drawn to scale beside a person and the falls. Its top can be
  * dragged to change the height. The drawing stretches at once and is painted
@@ -48,38 +48,23 @@ export class TreeScale extends LivePicture {
   private get find() { return requiredElements(this.renderRoot) }
 
   protected override *paint({ density }: Sheet) {
-    const { look, ferns, find } = this, axis = find('.axis').offsetLeft
+    const { look, ferns, find } = this, axis = find('.axis').offsetLeft, scale = this.clientHeight / scaleTop
     const tree = find<HTMLCanvasElement>('canvas.tree')
-    if (!this.real) yield* this.cover(tree, density, Object.values(look).join(), ({ c, y, scale }) =>
-      this.redwood({ c, x: axis - tree.offsetLeft, y, scale }, look, (this.clientWidth - axis) / scale))
+    if (!this.real) yield* this.cover(tree, density, { of: 'tree', scale, look, at: axis - tree.offsetLeft, room: (this.clientWidth - axis) / scale })
     if (this.drawn !== look.height) {
       this.drawn = look.height
       this.stretch()
     }
-    yield* this.cover(find('.falls'), density, '', ({ c, y, scale }, width) => paintFalls({ c, x: width / 2, y, scale }))
-    yield* this.cover(find('.ferns'), density, String(ferns), (ground, width) => paintFerns(ground, width, ferns))
+    yield* this.cover(find('.falls'), density, { of: 'falls', scale })
+    yield* this.cover(find('.ferns'), density, { of: 'ferns', scale, amount: ferns })
   }
-  /** The branches keep to the room beside the trunk, in metres. The top of a very high tree fades into the fog. */
-  private *redwood(ground: Ground, look: RedwoodLook, room: number) {
-    yield* paintRedwood(ground, look, { spread: clamp(room / 1.9, 4, 8.4) })
-    const { c, y } = ground, fog = c.createLinearGradient(0, 0, 0, .42 * y)
-    fog.addColorStop(0, '#e4e9e6c0')
-    fog.addColorStop(1, '#d3dad600')
-    c.globalCompositeOperation = 'source-atop'
-    c.fillStyle = fog
-    c.fillRect(-1e4, 0, 2e4, y)
-  }
-  /** Paint one canvas, unless it already shows this. */
-  private *cover(canvas: HTMLCanvasElement, density: number, subject: string, draw: Painter) {
+  /** Draw one canvas, unless it already shows this. */
+  private *cover(canvas: HTMLCanvasElement, density: number, subject: Subject) {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
-    const all = [width, height, density, subject].join()
+    const drawing = { width, height, density, subject }, all = JSON.stringify(drawing)
     if (this.painted.get(canvas) === all) return
-    const sheet = new OffscreenCanvas(Math.round(width * density), Math.round(height * density)), c = sheet.getContext('2d')
-    if (!c) return
-    c.scale(density, density)
-    yield* draw({ c, x: 0, y: height, scale: this.clientHeight / scaleTop }, width)
-    showPicture(canvas, sheet)
+    showPicture(canvas, yield* sheetOf(drawing))
     this.painted.set(canvas, all)
   }
   private stretch() {

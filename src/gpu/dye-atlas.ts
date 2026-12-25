@@ -9,6 +9,7 @@ import type { Settings } from '../sim/settings'
 import strokes from './dye-atlas.wgsl'
 
 const kernels = new WeakMap<GPUDevice, GPURenderPipeline>()
+const preparing = new WeakMap<GPUDevice, Promise<void>>()
 const lanes = [0, 1, 2] as const
 const stride = 16
 const format = 'rgba16float'
@@ -18,7 +19,7 @@ const cells = dyeGridSide ** 2
 // Two rows for each list of eddies and eight for its map.
 const listRows = 2 + dyeGridDepth / 4
 
-function describe(device: GPUDevice): GPURenderPipelineDescriptor {
+function strokeSpec(device: GPUDevice): GPURenderPipelineDescriptor {
   const module = device.createShaderModule({ code: strokes, label: 'Dye deposition' })
   const add: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one' }
   return {
@@ -40,17 +41,26 @@ function describe(device: GPUDevice): GPURenderPipelineDescriptor {
     },
   }
 }
+
 function pipeline(device: GPUDevice) {
-  const result = kernels.get(device) ?? device.createRenderPipeline(describe(device))
+  const existing = kernels.get(device)
+  if (existing) return existing
+  const result = device.createRenderPipeline(strokeSpec(device))
   kernels.set(device, result)
   return result
 }
-/** Compile it beside the pictures. A frame that comes first builds its own. */
-export function warmDye(device: GPUDevice, inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
+
+/** Compile the strokes before a scene with dye opens. A failed hint leaves
+ * them to the first stroke. */
+export function warmDye(device: GPUDevice, inTurn = <T>(start: () => Promise<T>) => start()) {
   if (kernels.has(device) || !device.createRenderPipelineAsync) return
-  return inTurn(() => device.createRenderPipelineAsync(describe(device))).then((made) => {
-    if (!kernels.has(device)) kernels.set(device, made)
-  }, () => {})
+  const begun = preparing.get(device)
+  if (begun) return begun
+  const job = inTurn(() => device.createRenderPipelineAsync(strokeSpec(device))).then((result) => {
+    if (!kernels.has(device)) kernels.set(device, result)
+  }, () => {}).finally(() => preparing.delete(device))
+  preparing.set(device, job)
+  return job
 }
 
 // The channel and falling sheet share material coordinates. One continuous

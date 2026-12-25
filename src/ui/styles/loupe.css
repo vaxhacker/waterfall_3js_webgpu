@@ -24,6 +24,9 @@
   border-radius: 50%;
   box-shadow: 0 0 0 1px #031419, inset 0 0 0 1px #031419;
   transform: translate(-50%, -50%) rotate(var(--aim-angle));
+  /* A layer of its own. Chrome otherwise joins this mark with the window
+     on the move, and paints an area as large as that window at each step. */
+  will-change: transform;
   pointer-events: none;
 }
 :host([detached]) .sample-point {display: block;}
@@ -69,11 +72,18 @@
   .aim:focus-visible .glass-body::before { outline:2px solid var(--aqua); outline-offset:1px; }
 }
 .glass-body[data-square] {border-radius:12px}
-canvas {
-  display:block;
-  width:100%;
-  height:100%;
+.lens {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
   border-radius:inherit;
+}
+canvas {
+  position:absolute;
+  width:var(--loupe-picture);
+  height:var(--loupe-picture);
+  left:calc((var(--loupe-size) - var(--loupe-picture)) / 2);
+  top:calc((var(--loupe-size) - var(--loupe-picture)) / 2);
 }
 canvas[data-pixels] {image-rendering:pixelated}
 .split, .mark, .meter {position:absolute;left:50%;transform:translateX(-50%)}

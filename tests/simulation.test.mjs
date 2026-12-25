@@ -1169,7 +1169,7 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
-  assert.equal(presets.length, 203 + reels.reduce((count, reel) => count + reel.scenes.length, 0))
+  assert.equal(presets.length, 201 + reels.reduce((count, reel) => count + reel.scenes.length, 0))
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 
@@ -1297,7 +1297,7 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   assert.equal(released, 4)
 })
 test('texture changes keep all roots, terrain samples and instance batches in the same world', () => {
-  const base = preset(130)
+  const base = preset(sceneIndex('Palm Spring'))
   const key = fieldKey(base)
   const frame = landscape(base, true)
   for (const look of textureIds) {
