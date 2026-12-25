@@ -332,7 +332,6 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       'Missing Macaws',
       'Hotline 2400',
       'Tunnel Vision',
-      'The Mirror Gives Way',
       'Motor Oil Mirage',
       'Last Raster',
     ].map((n, i) => cue(n, 6, i % 2 ? 'Cut' : 'Cascade morph', 0.8, 0.8)),

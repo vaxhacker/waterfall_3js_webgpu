@@ -5,16 +5,8 @@ import { afterimage, colourOrgan, juliaGlass, kickTest, type MusicLook } from '.
 import { preset, presets, type Parameter } from './settings'
 import type { Cue, Tour } from './tours'
 
-const spheres: MusicLook = {
-  ...kickTest,
-  suggestions: {
-    orbRadius: 0.13, spray: 0.53, orbStretch: 0.19, orbHue: 0.32, orbGlow: 0.32, orbDispersion: 0.27,
-  },
-  lanes: { orbRadius: 1, spray: 1, orbStretch: 2, orbHue: 2, orbGlow: 3, orbDispersion: 3 },
-}
-
 // An ordinary cue snapshot. The live source belongs to the listener and
-// survives all eight shots. Nothing here can request a device or start sound.
+// survives every shot. Nothing here can request a device or start sound.
 function shot(scene: string, look: MusicLook, hold: number, turn: number, art: Partial<Record<Parameter, number>>): Cue {
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error('Unknown music tour scene ' + scene)
@@ -64,12 +56,6 @@ export const musicTour: Tour = {
     }),
     shot('Broken Orbit Club', afterimage, 12, 0, {
       shutter: 0.29, orbitTurn: 11, trailTint: 128, glowInkHue: 213, spray: 17,
-    }),
-    shot('Two Bodies, One Shadow', spheres, 14, 0, {
-      orbTint: 0.72, orbGlow: 0.21, orbRadius: 0.96, orbHue: 187, orbStretch: 0.97, orbDispersion: 0.025,
-      frameYaw: -7, frameY: 2.83, framePitch: 14, frameRadius: 12.1,
-      tintWaterHue: 193, tintWaterAmount: 66, tintWaterSaturation: 87,
-      glitter: 330, glitterGain: 0.32, glitterHue: 35, glowInk: 0.045, glowInkHue: 38,
     }),
     shot('Peacock Boundary', juliaGlass, 15, 34, {
       juliaX: -0.8, juliaY: 0.156, julia: 0.31, orbitTrap: 0.55, orbitBands: 1.74, orbitTurn: 38,

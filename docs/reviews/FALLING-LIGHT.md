@@ -16,7 +16,7 @@ The Key, Fill and Rim fixtures are shared with the rest of the scene. A lamp’s
 
 ## Reflect the gorge
 
-| [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) | [A Ribbon with One Side](https://thewaterfall.co/#p=g2t6df) |
+| [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) | A Ribbon with One Side |
 | --- | --- |
 | ![Violet spheres reflecting both banks](../studio/nickel.webp) | ![A twisted mercury ribbon above the sunlit pool](../studio/ribbon.webp) |
 
