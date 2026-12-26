@@ -49,10 +49,12 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
     return entry
   })
   assert.equal(new Set(entries).size, entries.length, 'A test group is listed twice')
+  const audio = scripts['test:audio'].match(/^node (tests\/[-\w./]+\.mjs)$/)?.[1]
+  assert.ok(audio, 'Identify the audio test entry point')
   const browser = scripts['test:browser'].match(/^node (\S+\.mjs) .*--test\b/)?.[1]
   assert.ok(browser, 'Identify the browser test entry point')
   const { metafile } = await build({
-    entryPoints: [...entries, browser, ...studies], bundle: true, platform: 'node', format: 'esm',
+    entryPoints: [...entries, browser, audio, ...studies], bundle: true, platform: 'node', format: 'esm',
     packages: 'external', write: false, metafile: true, outdir: 'out',
   })
   function reachable(roots, dynamic) {
@@ -96,7 +98,7 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   // Browser and review scripts load helpers on demand. Include the ES
   // modules in browser fixture strings which are bundled a second time.
-  const helpers = reachable([...entries, browser, ...studies], true)
+  const helpers = reachable([...entries, browser, audio, ...studies], true)
   for (const file of [...helpers]) {
     const source = await readFile(file, 'utf8')
     for (const [, fixture] of source.matchAll(/^\s*import [^\n]+ from ['"]\.\/(tests\/[^'"]+\.mjs)['"]/gm))

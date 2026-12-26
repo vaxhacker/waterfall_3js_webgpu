@@ -181,3 +181,29 @@ test('a failed source and its strip can recover independently on the next scene'
   play()
   assert.deepEqual([updates, levels], [8, 8])
 })
+
+test('when the drum gain refuses a change the bells still turn off in that frame', async () => {
+  // Identify the drum and bell gains by their settings, independent of node allocation order.
+  let drums,
+    bells,
+    refused = false
+  const fail = (line) => {
+    if (line.endsWith('.gain.setTargetAtTime(0.37, 0, 0.035)')) drums = line.split('.')[0]
+    if (line.endsWith('.gain.setTargetAtTime(0.088, 0, 0.035)')) bells = line.split('.')[0]
+    if (drums && line.startsWith(drums + '.gain.setTargetAtTime(0,')) {
+      refused = true
+      throw Error('refused')
+    }
+  }
+  eventLog.clear()
+  await onDeck(
+    async ({ play }) => {
+      await play({ ...quiet, audioBeat: 37, audioBells: 8 }, 1 / 60)
+      const next = await play(quiet, 1 / 60)
+      assert.ok(refused && bells)
+      assert.ok(next.some((line) => line.startsWith(bells + '.gain.setTargetAtTime(0,')))
+      assert.ok(eventLog.events.some(({ detail }) => detail.startsWith('Drums\n')))
+    },
+    { fail },
+  )
+})

@@ -31,6 +31,7 @@ if (values.full) {
     'wf2080',
     'synth',
     'effects',
+    'environmental',
     'strip-migration',
     'steel-pan',
     'didgeridoo',
