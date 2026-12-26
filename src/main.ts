@@ -2060,6 +2060,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
     const resumed = this.resumeScene()
+    // Keep the restore notice behind the opening artwork until the first frame.
+    const openingNotice = this.message
+    if (openingNotice) clearTimeout(this.timer)
     let lastFade = 0
     this.lab.onDrawn = canvas => {
       const fade = Math.max(this.lab.stage.blackout, this.lab.stage.liveBlackout)
@@ -2153,7 +2156,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
         revealed = performance.now()
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
-        void launch?.reveal(!this.lab.pacer.software)
+        const shown = launch?.reveal(!this.lab.pacer.software)
+        if (openingNotice) void Promise.resolve(shown).then(() => {
+          // A newer warning takes precedence. The restore was already logged.
+          if (this.isConnected && this.message === openingNotice) this.hint(openingNotice, null)
+        })
         if (this.broadcast.failed) this.hint(this.broadcast.message, 'Warning')
         warmFonts()
       }
