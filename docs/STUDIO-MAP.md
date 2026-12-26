@@ -149,7 +149,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
 | Brïn Éo | Adjust the level and duration of the three phrases. |
 | 2815 | Mix wet traffic, sirens and slow chords. |
-| WF-33 | Press one of three sounds and drag the stick. |
+| WF-33 | Press one of four sounds and drag the stick. |
 | WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |
 | ∞ | Drag the starting slice on the waveform. Soften rounds off sharp attacks. |
 | Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |

@@ -2,7 +2,7 @@
 
 [Open the five-page guide](Microphones.pdf) · [Recorder controls](../FIELD-RECORDER.md) · [Routing checks and findings](../reviews/ROUTING-UX.md)
 
-A stand samples the selected recording. Moving and aiming the stand changes how much of each recorded channel reaches each ear. Stereo offers two channels. Glass rain offers four horizontal directions. Height, distance and reflections are modeled. The picture does not imply a spatial recording of the entire waterfall scene.
+A stand samples the selected recording. Moving and aiming the stand changes how much of each recorded channel reaches each ear. Stereo offers two channels. Glass rain and five outdoor takes, including Tay at dawn, offer four horizontal directions. Height, distance and reflections are modeled. The picture does not imply a spatial recording of the entire waterfall scene.
 
 ![Recording through Original and the mic array, then Room, Blend and the stereo mixer](signal-path.svg)
 
