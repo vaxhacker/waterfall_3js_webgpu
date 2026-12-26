@@ -27,7 +27,7 @@ export class ClickMapping implements ReactiveController {
   private replace?: Destination & { lane: number }
   private message = ''
   private highlight?: HTMLElement
-  private down?: Destination & { x: number; y: number }
+  private down?: Destination & { x: number; y: number; value: string | undefined }
   private ignoreClick = false
   private listening?: AbortController
   constructor(private host: LitElement, private owner: () => object, private base: () => Settings,
@@ -40,7 +40,7 @@ export class ClickMapping implements ReactiveController {
       this.listening = new AbortController()
       const options = { capture:true, signal:this.listening.signal }
       window.addEventListener('keydown',this.escape,options)
-      for (const type of ['pointerdown','pointerup','pointercancel','touchend','pointerover','pointerout','click','wheel','keydown'])
+      for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointerover','pointerout','click','wheel','keydown'])
         host.addEventListener(type,this.capture,options)
       this.host.requestUpdate()
     })
@@ -89,6 +89,14 @@ export class ClickMapping implements ReactiveController {
     if (event.type === 'pointercancel') { this.ignoreClick = true; return }
     if (!picked) return
     const { key, control } = picked
+    // A native thumb handles touch independently of pointerdown. Block
+    // that default only on a range so the surrounding window still scrolls.
+    const target = event.composedPath()[0]
+    if (event.type === 'touchstart' && !(target instanceof HTMLInputElement && target.type === 'range')) return
+    if (event.type === 'input') {
+      if (!(target instanceof HTMLInputElement) || target.type !== 'range' || this.down?.key !== key) return
+      if (this.down.value !== undefined) target.value = this.down.value
+    }
     if (event.type === 'pointerover') {
       this.highlight = control
       control.setAttribute('data-sc-target','')
@@ -101,7 +109,7 @@ export class ClickMapping implements ReactiveController {
     // instrument sees the press, then assign only on completed activation.
     if (event.type !== 'wheel') event.preventDefault()
     if (event.type === 'pointerdown' && event instanceof PointerEvent)
-      this.down = { ...picked, x:event.clientX, y:event.clientY }
+      this.down = { ...picked, x:event.clientX, y:event.clientY, value:target instanceof HTMLInputElement ? target.value : undefined }
     if (event.type === 'pointerup' && event instanceof PointerEvent) {
       const rect = control.getBoundingClientRect()
       this.ignoreClick = key !== this.down?.key || Math.hypot(event.clientX-this.down.x,event.clientY-this.down.y) > 10 ||
