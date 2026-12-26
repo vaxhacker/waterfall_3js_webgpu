@@ -321,6 +321,8 @@ async function browsing(page, still) {
   assert.equal(await rows.count(), total)
 
   const playtest = view.getByRole('tab', { name: /^Playtest, 0 of 35/ })
+  const filter = view.getByLabel('Filter playtests')
+  assert.equal(await filter.count(), 0)
   assert.equal(await rows.locator('playtest-star').count(), 35)
   await playtest.click()
   assert.equal(await search.inputValue(), '')
@@ -333,10 +335,26 @@ async function browsing(page, still) {
     assert.equal(await art.evaluate(el => el.getAnimations().length), still ? 0 : 1)
   }
   assert.equal(await playtest.getAttribute('aria-selected'), 'true')
-  await search.fill('sidechain')
-  assert.equal(await rows.count(), 22)
+  const everyTest = await ids()
+  await filter.selectOption('sidechain')
+  const signalTests = await ids()
+  assert.equal(signalTests.length, 22)
   await search.fill('#field')
-  assert.equal(await rows.count(), 13)
+  assert.equal(await rows.count(), 5)
+  await search.fill('')
+  await filter.selectOption('scenes')
+  assert.deepEqual(await ids(), everyTest.filter(id => !signalTests.includes(id)))
+  await filter.selectOption('field')
+  const fieldTests = await ids()
+  assert.equal(fieldTests.length, 13)
+  await filter.selectOption('done')
+  await view.getByText(/No matching tests/).waitFor()
+  assert.equal(await view.getByRole('button', { name: 'Report a problem' }).isDisabled(), true)
+  await filter.selectOption('all')
+  await search.fill('sidechain')
+  assert.deepEqual(await ids(), signalTests)
+  await search.fill('#field')
+  assert.deepEqual(await ids(), fieldTests)
   await read('heartbeat')
   const report = view.getByRole('dialog')
   await view.getByRole('button', { name: 'Report a problem' }).click()
@@ -351,6 +369,11 @@ async function browsing(page, still) {
   await page.evaluate(() => window.progress.reach('heartbeat', 60))
   await card.locator('playtest-star[complete]').waitFor()
   assert.equal(await row('heartbeat').locator('playtest-star svg').evaluate(el => el.getAnimations().length), 0)
+  await search.fill('')
+  await filter.selectOption('done')
+  assert.deepEqual(await ids(), ['heartbeat'])
+  await filter.selectOption('todo')
+  assert.deepEqual(await ids(), everyTest.filter(id => id !== 'heartbeat'))
   await view.getByRole('button', { name: 'Playtest summary' }).click()
   assert.match(await text.inputValue(), /1 of 35 playtests complete\n✓ Heartbeat/)
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')) })
@@ -361,6 +384,7 @@ async function browsing(page, still) {
   await page.evaluate(() => { delete navigator.clipboard; window.progress.startOver() })
   await search.fill('')
   await view.getByRole('tab', { name: /^All,/ }).click()
+  assert.equal(await filter.count(), 0)
   assert.equal(await rows.count(), total)
 
   // Lore is the reward. A secret says nothing until then.
@@ -440,6 +464,13 @@ async function browsing(page, still) {
   for (const [width, height] of [[900, 736], [900, 615], [900, 540], [480, 736], [390, 736], [300, 736]]) {
     const size = `${width} by ${height}`
     await view.evaluate((el, [w, h]) => Object.assign(el.parentElement.style, { width: `${w}px`, height: `${h}px` }), [width, height])
+    await playtest.click()
+    await filter.selectOption('sidechain')
+    assert.ok(await filter.evaluate(el => {
+      const box = el.getBoundingClientRect(), pane = el.closest('.index').getBoundingClientRect()
+      return box.left >= pane.left - 1 && box.right <= pane.right + 1 && box.width >= 145
+    }), `filter does not fit at ${size}`)
+    await view.getByRole('tab', { name: /^All,/ }).click()
     assert.equal(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, `overflows at ${size}`)
     const locked = await everyPage(view)
     // Unlocked ones have the most to show.

@@ -88,6 +88,17 @@ divider-notebook {
   line-height: 18px;
   text-shadow: 0 1px #fff;
 }
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.filter select {
+  padding-inline: 6px;
+  max-width: 100%;
+}
 record-list {
   flex: 1 1 0;
 }

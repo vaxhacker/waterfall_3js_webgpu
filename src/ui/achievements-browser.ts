@@ -20,6 +20,11 @@ import warp from './styles/warp.css'
 import styles from './styles/achievements-browser.css'
 
 const noun = ['achievement', 'achievements'] as const
+const groups = {
+  all: 'All playtests', sidechain: 'Sidechain & Sens0R', scenes: 'Scenes & apps',
+  field: 'Field tests', todo: 'To do', done: 'Completed',
+} as const
+type Group = keyof typeof groups
 const count = (amount: number) => amount.toLocaleString('en')
 /** Every achievement: search, open a tab, read one. It arranges other
  * elements. What was done is in AchievementProgress. */
@@ -28,6 +33,7 @@ export class AchievementsBrowser extends LitElement {
     preview: { type: Boolean },
     query: { state: true },
     chapter: { state: true },
+    group: { state: true },
     order: { state: true },
     selected: { state: true },
     leaving: { state: true },
@@ -38,6 +44,7 @@ export class AchievementsBrowser extends LitElement {
   declare private query: string
   /** The category whose tab is open. Empty for all of them. */
   declare private chapter: string
+  declare private group: Group
   declare private order: Order
   /** The id of the achievement being read. */
   declare private selected: string
@@ -52,6 +59,7 @@ export class AchievementsBrowser extends LitElement {
     this.selected = achievements[0]?.id ?? ''
     this.query = ''
     this.chapter = ''
+    this.group = 'all'
     this.order = 'catalog'
   }
   override focus(options?: FocusOptions) {
@@ -113,6 +121,24 @@ export class AchievementsBrowser extends LitElement {
   private report(item?: Achievement) {
     this.renderRoot.querySelector<PlaytestReport>('playtest-report')?.open(this.watched.progress, item)
   }
+  private checklist() {
+    const { progress } = this.watched
+    switch (this.group) {
+      case 'all': return playtests
+      case 'scenes': return playtests.filter(item => !item.tags.includes('sidechain'))
+      case 'todo': return playtests.filter(item => !progress.unlockedAt(item))
+      case 'done': return playtests.filter(item => progress.unlockedAt(item))
+      default: return playtests.filter(item => item.tags.includes(this.group))
+    }
+  }
+  private filter(total: number) {
+    return html`<div class="filter">
+      <h3 role="status">${total} ${total === 1 ? 'test' : 'tests'}</h3>
+      <select aria-label="Filter playtests" @change=${(e: Event) => (this.group = (e.currentTarget as HTMLSelectElement).value as Group)}>
+        ${Object.entries(groups).map(([id, name]) => html`<option value=${id} ?selected=${id === this.group}>${name}</option>`)}
+      </select>
+    </div>`
+  }
   private options(selected: string) {
     const { progress } = this.watched
     return html`<footer>
@@ -136,7 +162,7 @@ export class AchievementsBrowser extends LitElement {
   protected override render() {
     const { progress } = this.watched
     const testing = this.chapter === 'Playtest'
-    const found = find((testing ? playtests : achievements).map(item => row(item, progress)), this.query, testing ? '' : this.chapter)
+    const found = find((testing ? this.checklist() : achievements).map(item => row(item, progress)), this.query, testing ? '' : this.chapter)
     const items = sorted(found, this.order, progress)
     // Keep reading the same one while it is in the list.
     const selected = items.some(({ id }) => id === this.selected) ? this.selected : items[0]?.id ?? ''
@@ -145,10 +171,11 @@ export class AchievementsBrowser extends LitElement {
       <divider-notebook label="Categories" .dividers=${this.dividers(unlocked)} .selected=${this.chapter}
         @change-divider=${(e: CustomEvent<string>) => (this.chapter = e.detail)}>
         <div class="spread">
-          <div class="index"><h3 role="status">${found.length} ${noun[found.length === 1 ? 0 : 1]}</h3>
+          <div class="index">
+            ${testing ? this.filter(found.length) : html`<h3 role="status">${found.length} ${noun[found.length === 1 ? 0 : 1]}</h3>`}
             ${items.length ? html`<record-list label="Achievements" .records=${items.map((item, i) => this.record(item, i))} .selected=${selected}
               @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)} @click=${this.turnTo}></record-list>`
-              : html`<p class="empty">No achievements found. Try another word, or the All tab.</p>`}
+              : html`<p class="empty">${testing ? 'No matching tests. Try All playtests or clear the search.' : 'No achievements found. Try another word, or the All tab.'}</p>`}
           </div>
           <div class="reader">${this.details(selected)}</div>
         </div>

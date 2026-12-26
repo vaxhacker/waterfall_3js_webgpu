@@ -15,7 +15,7 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 
 Open **Apps → ACHIEV~1.EXE** and select the gold **Playtest** tab. Its counter tracks 35 challenges. A turning gold star marks an open test. A green check marks a completed one. Reduced motion keeps the stars still.
 
-Search **sidechain** in the tab to see the 22 Input and Sens0R tests. Search **#field** for the 13 challenges in the second round. Clear the search to return to the whole checklist.
+Use **All playtests** above the list to pick a group. **Sidechain & Sens0R** has 22 signal tests. **Scenes & apps** has the other 13. **Field tests** combines the second round of challenges from both groups. Choose **To do** to find unfinished tests or **Completed** to revisit one. Search works within the selected group. You can still search **sidechain** or **#field** across the whole checklist.
 
 Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
 
