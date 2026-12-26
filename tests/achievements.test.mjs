@@ -818,10 +818,12 @@ test('live inputs, split bands and scene sensors earn distinct playtest cards', 
   })
   const water = { ...loud, source: 'Water', level: .15 }
   const score = (s, live = water, start = m.defaults) => m.signalProgress(s, start, live)
-  const combined = wire(m.defaults, 'flow', 16)
+  const combined = wire({ ...m.defaults, senseFalls: 100 }, 'flow', 16)
   const bands = route(route(route(combined, 'spray', 1), 'mist', 2), 'rain', 3, -.4)
   assert.equal(score(bands).waterSplit, 3)
   assert.equal(score(bands).waterInput, 1)
+  assert.equal(score({ ...bands, senseFalls: 0 }).waterSplit, 1, 'impacts only leaves shared Crest and Spray idle')
+  assert.equal(score({ ...bands, senseFalls: 0 }).waterInput, 0)
   assert.equal(score(bands).opposite, 1)
   assert.equal(score(bands).river, 0)
   assert.equal(score(bands, { ...water, level: 0 }).waterInput, 0)

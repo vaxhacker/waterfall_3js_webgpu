@@ -54,7 +54,7 @@ select,
   box-shadow: var(--warp-key);
   font-size: var(--ui-label);
 }
-:is(footer, .tools) button:hover:enabled {
+:is(footer, .tools) button:hover:enabled:not([aria-pressed="true"]) {
   background: linear-gradient(#f6f6f6, #d4d4d4);
 }
 :is(footer, .tools) button:active:enabled {

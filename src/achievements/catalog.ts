@@ -207,7 +207,7 @@ export const achievements: readonly Achievement[] = [
     lore: 'Whenever somebody speaks, the river lowers its voice. It has excellent manners and hears everything.' },
   // Search for playtest to share the checklist across categories.
   { id: 'water-input', title: 'River Radio', category: 'Sound', level: 'Medium', tags: ['playtest', 'input', 'sidechain'], art: 'input',
-    goal: { best: 'waterInput', goal: 1 }, task: 'Choose Water in Input. Add a Combined sidechain target and let the river register on the meter.',
+    goal: { best: 'waterInput', goal: 1 }, task: 'In Sens0R, Connect Water. Turn on Continuous in Water pickup, then add a Combined sidechain target.',
     lore: 'The station upstream broadcasts one song. It has been playing since the thaw.' },
   { id: 'mix-input', title: 'Return Channel', category: 'Sound', level: 'Medium', tags: ['playtest', 'input', 'sidechain'], art: 'input',
     goal: { best: 'mixInput', goal: 1 }, task: 'Turn on sound, connect Mix in Input and add a sidechain target while the mix is audible.',
@@ -216,7 +216,7 @@ export const achievements: readonly Achievement[] = [
     goal: { best: 'externalInput', goal: 1 }, task: 'Connect an audio file, mic or tab in Input. Add a sidechain target and get a signal on the meter.',
     lore: 'Someone outside the watershed has taken charge of the spray.' },
   { id: 'water-split', title: 'Three Stops Downriver', category: 'Water', level: 'Hard', tags: ['playtest', 'input', 'sidechain'], art: 'input',
-    goal: { best: 'waterSplit', goal: 3 }, task: 'With Water connected and the meter moving, route the Crest, Impact and Spray input bands to three different settings.',
+    goal: { best: 'waterSplit', goal: 3 }, task: 'Connect Water in Sens0R. Turn on Continuous and route the shared Crest, Impact and Spray bands to separate settings.',
     lore: 'The lip, the plunge and the mist have finally agreed on separate offices.' },
   { id: 'audio-split', title: 'Three Way Crossover', category: 'Sound', level: 'Hard', tags: ['playtest', 'input', 'sidechain'], art: 'input',
     goal: { best: 'audioSplit', goal: 3 }, task: 'Connect Mix, a file, a mic or a tab. Send Bass, Midrange and Treble to separate settings while audio plays.',

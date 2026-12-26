@@ -124,7 +124,7 @@ function signals(s: Settings, live: Readings) {
     const lane = s.chainLanes[target] ?? 0, range = s.routeRanges[target]?.[sidechain]
     if (range && range.min === range.max) continue
     if (lane < firstSceneLane) {
-      if (!connected) continue
+      if (!connected || (live.source === 'Water' && !s.senseFalls && (lane === 1 || lane === 3))) continue
       inputs.add(lane)
     } else {
       const index = sensorIndex(lane)
@@ -140,7 +140,7 @@ function signals(s: Settings, live: Readings) {
   const uses = (name: (typeof sceneSensors)[number]['name']) => Number(sceneSensors.some((row, i) => row.name === name && scenes.has(i)))
   const split = inputs.size - Number(inputs.has(0))
   return {
-    waterInput: Number(inputs.has(0) && live.source === 'Water'),
+    waterInput: Number(s.senseFalls > 0 && inputs.has(0) && live.source === 'Water'),
     mixInput: Number(inputs.size > 0 && live.source === 'Mix' && live.sound),
     externalInput: Number(inputs.size > 0 && (live.source === 'File' || live.source === 'Mic' || live.source === 'Tab')),
     waterSplit: live.source === 'Water' ? split : 0,

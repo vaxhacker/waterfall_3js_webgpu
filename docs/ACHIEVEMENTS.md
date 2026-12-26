@@ -17,7 +17,7 @@ Choose **Apps → ACHIEV~1.EXE → Playtest** for 16 challenges. Start in a runn
 
 | Try these first | What to check |
 | --- | --- |
-| River Radio, Three Stops Downriver | In **Input**, connect Water and make sure the meter moves. In **Sens0R → Matrix**, add a Combined target, then give the three Water bands separate targets. |
+| River Radio, Three Stops Downriver | In **Sens0R**, choose **Connect Water**. Turn on **Water pickup → Continuous** and make sure the meter moves. In **Matrix**, add a Combined target, then give the three Water bands separate targets. |
 | Return Channel, Three Way Crossover, Guest Conductor | Turn on sound and switch Input to Mix. Try Bass, Midrange and Treble. For Guest Conductor use your own local audio file, a mic or a tab with sound. Check that disconnecting stops the meter. |
 | Push and Pull, Around the Bend | Use opposite signed amounts on two targets. Open **Map range**, change both endpoints and adjust Curve. Watch the live values. |
 | Pulse and Tide, Follow the Water, Storm Chaser | Use scene sensors. Try a level and a trigger from Impact, then drop a stone. Add the other water sensors and weather sensors. Compare the live readings as you change the weather. |
