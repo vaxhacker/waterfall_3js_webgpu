@@ -1006,6 +1006,13 @@ const SPILL_SLIP=.23;
   if(!feeder&&r.layer>.5){body.alpha*=skinLeft(r,faceNormal);}
   return zonePixel(vec4f(stained,body.alpha),zone);
 }
+// A warped lake can dip below the old horizontal cut. Keep moving magma
+// down to the lake and fade only the submerged end of the mesh (1.07).
+// The pool pass resolves the visible contact against the actual surface.
+fn lavaToe(y:f32,cut:f32,flight:f32,molten:f32)->f32{
+  let clipped=select(0.,1.,y>=cut);
+  return mix(clipped,1.-smoothstep(1.02,1.07,flight),molten);
+}
 // The last side stream springs from a ledge far below the rim.
 fn hasRun(slot:u32)->bool {return g.channel.x<0.&&slot<4u;}
 // Syrup, metal, plasma and oil keep their own look on the run.
@@ -1030,7 +1037,10 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   if(g.ice.x>.999){discard;}
   let pulse=releasePulse(r.coords.y);
   let discharge=runoffFlow(min(1.,r.coords.z)+r.ledge.x)*pulse;
-  if ((discharge<=0.01 && g.ice.x<0.01) || r.world.y< -.22*(ingredientShare(0.)+g.sugar.w)-.44*ingredientShare(2.)) {discard;}
+  let cut= -.22*(ingredientShare(0.)+g.sugar.w)-.44*ingredientShare(2.);
+  let molten=select(ingredientShare(5.)*(1.-g.ice.x),0.,g.detail.z>0.);
+  let toeCoverage=lavaToe(r.world.y,cut,r.coords.z,molten);
+  if ((discharge<=0.01 && g.ice.x<0.01) || toeCoverage<=0.) {discard;}
   let t=r.coords.z;
   let p=r.world;
   let visc=1./(1.+g.fluid.y*0.64);
@@ -1228,7 +1238,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   // secondary skins through the roll, including those on a short feeder.
   let extra=r.feed<-.5 && (g.channel.x>0. || (photoWater && r.source.x<.5));
   let released=select(1.,smoothstep(.005,.15,t),extra);
-  alpha*=released;
+  alpha*=released*toeCoverage;
   let separation=g.cascade.w*visc*(1.-ice)*smoothstep(.0,.61,t);
   let threshold=.065+separation*(.04+.18*(1.-streak)+.11*abs(r.coords.x));
   alpha*=smoothstep(.2*threshold,1.35*threshold,alpha);

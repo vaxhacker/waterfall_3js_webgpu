@@ -687,6 +687,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
 
 // A pool without a film, an icy crust, a dive or submerged plants.
 fn poolExtras()->bool{return true;}
+// Only a falling sheet writes fractional coverage. Preserve the existing
+// water and syrup seam and let a molten stream weld to the pool as well.
+fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
+  return select(0.,select(molten,1.,wet>0.),film>0.&&film<.999);
+}
 @fragment fn poolFS(v:Pool)->ZonePixel {
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
@@ -720,8 +725,8 @@ fn poolExtras()->bool{return true;}
     // have a second sheet behind it. Projecting the whole pool onto
     // that strand made a bright, straight strip up the face of the fall.
     if(v.foam.x<0.||overlap>.27||overlap<0.||distance(ground,p)>1.28){discard;}
-    if(filmAlpha<=0.||filmAlpha>=.999||openWater()+g.sugar.w<=0.){discard;}
-    join=1.;
+    join=sheetContact(filmAlpha,openWater()+g.sugar.w,ingredientShare(5.)*(1.-g.ice.x));
+    if(join<=0.){discard;}
   }
   let thickness=length(ground-p);
   let water=openWater();
@@ -1472,7 +1477,7 @@ fn poolExtras()->bool{return true;}
     let thin=water*(1.-smoothstep(.06,.82,filmAlpha))*(1.-smoothstep(.075,.48,length(v.bank)));
     let height=min(.27,.061+.098*foam+.019*micro.x+rise+.066*thin);
     let fade=smoothstep(.0,height,overlap);
-    let weight=max(fade,smoothstep(.61,1.28,thickness));
+    let weight=max(1.-join,max(fade,smoothstep(.61,1.28,thickness)));
     result=mix(result,curtain.rgb,weight);
     var gate=1.;
     if(g.coverage.y!=0.){

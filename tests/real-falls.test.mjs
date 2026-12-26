@@ -10,6 +10,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
+      export { bendSpace } from './src/sim/bent-space'
       export { Surges } from './src/sim/surges'
       export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
       export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
@@ -22,7 +23,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, askedTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
+const { bendSpace, calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, askedTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -237,6 +238,34 @@ const stage = (patch) => {
 const near = (a, b, within = 2e-4) => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`)
 const globalsText = (await wgsl('common')).split('struct Globals {')[1].split('}')[0]
 const slowly = { realHeight: 4 * LIP, realPace: 1 }
+
+test('Fault Line keeps the lava connected over the folded lake and respects opaque rock', async () => {
+  const toe = shaderFunction(await wgsl('falls'), 'lavaToe')
+  const contact = shaderFunction(await wgsl('pool'), 'sheetContact')
+  // The original scene can still be opened from a saved edit. Probe the
+  // crease at the landing, including the last 3 cm above the actual lake.
+  const fold = { ...m.preset(0), pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
+  const y = h => bendSpace(fold, [-.53, h, -1.07])[1]
+  assert.ok(y(0) < -.25 && y(.03) < 0)
+  near(y(.03) - y(0), .03)
+  for (const height of [y(.03), y(0), -.04, .12]) {
+    for (const flight of [.97, 1, 1.02]) assert.equal(toe({}, height, 0, flight, 1), 1)
+    near(toe({}, height, 0, 1.045, 1), .5)
+    assert.equal(toe({}, height, 0, 1.07, 1), 0)
+  }
+  for (const cut of [0, -.22, -.44]) {
+    assert.equal(toe({}, cut - .01, cut, 1, 0), 0)
+    assert.equal(toe({}, cut, cut, 1, 0), 1)
+  }
+  near(toe({}, -.04, 0, 1, .25), .25)
+  for (const solid of [0, .999, 1, 48, 91, 113]) assert.equal(contact({}, solid, 0, 1), 0)
+  for (const film of [.02, .73, .96]) {
+    assert.equal(contact({}, film, 0, 1), 1)
+    assert.equal(contact({}, film, 0, .25), .25)
+    assert.equal(contact({}, film, 0, 0), 0)
+    assert.equal(contact({}, film, .4, 0), 1)
+  }
+})
 
 test('tall falls take their time only when asked to', () => {
   const s = { ...m.preset(0), realHeight: LIP }
