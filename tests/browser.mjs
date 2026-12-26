@@ -75,10 +75,13 @@ export async function smokeTest(url) {
       return
     }
     const limits = process.argv.includes('--limits')
-    if (limits && url.startsWith('file:')) {
+    const historyTest = process.argv.includes('--history')
+    // Chrome can drop sessionStorage on a file: reload. Keep the same
+    // offline HTML and give the tab a stable origin for the reload checks.
+    if ((limits || historyTest) && url.startsWith('file:')) {
       url = await (await import('./device-limits.mjs')).serveOffline(page, url)
     }
-    if (process.argv.includes('--history')) {
+    if (historyTest) {
       const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } })
       const { checkHistoryReload, checkHistorySessions, checkHistoryStart } = await import('./history-window.mjs')
       await checkHistoryReload(context, url, { drawn: false })

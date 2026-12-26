@@ -18,7 +18,7 @@ The source picker above the rows sets up the next connection. Select an existing
 
 1. Choose a rainy preset in [Local Forecast](../REGIONAL-WEATHER.md). Resume the simulation. Open **Apps → Sens0R** and select **Rain**.
 2. Watch the two traces. **Level** follows the strength of the rain over time. **Trigger** jumps on individual hits and falls away. Try **Trigger**.
-3. Choose **Map Rain trigger**, select **Spray** as the target and look at the proposed range. **Add Spray connection** makes the link. Browsing the targets leaves your scene alone.
+3. Choose **Map Rain trigger**, select **Spray** as the target and look at the proposed range. **Add** makes the link. Browsing the targets leaves your scene alone.
 4. Watch the Spray row. The first value is the setting you made. The other is what you get with all current modulation. Adjust the amount on this connection if it hardly moves or is pinned at the maximum.
 5. Change **Trigger decay** for a shorter burst or longer tail. Use **Retrigger delay** to space the bursts apart. To hear the weather in an instrument, try the same route to a sound parameter with audio already enabled.
 

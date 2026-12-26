@@ -36,7 +36,10 @@ export class MatchList extends LitElement {
     return `${heading} ${items.length} ${items.length === 1 ? 'match' : 'matches'}`.trim()
   }
   protected override updated(changed: PropertyValues<this>) {
-    if (changed.has('at') || changed.has('items')) this.renderRoot.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (this.at < 0 || !(changed.has('at') || changed.has('items'))) return
+    // The prompt can wrap when the owner adds a hint for this match. Scroll
+    // after it has rendered, using the selection still current at paint time.
+    requestAnimationFrame(() => this.renderRoot.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
   }
   protected override render() {
     const { items, at, heading } = this

@@ -30,14 +30,23 @@
 .patch p { margin:auto; line-height:1.5; color:#cfdfdf; }
 .list { overflow:auto; max-height:148px; scrollbar-width:thin; }
 .route {
-  display:grid; width:100%; grid-template-columns:14px 1fr auto;
+  display:grid; width:100%; grid-template-columns:14px minmax(0,1fr) auto;
   min-height:31px; align-items:center; gap:3px; padding:5px;
   overflow-wrap:anywhere; text-align:left; background:#13181e;
   margin-bottom:2px; border-radius:3px;
 }
-.route b, .route output { color:var(--signal); font:600 12px var(--mono); }
+.route b { color:var(--signal); font:600 12px var(--mono); }
+.route output.lcd {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  padding: 2px 3px;
+  gap: 1px;
+  font-size: 11px;
+}
+.route output svg { height: 15px; max-width: 48px; }
 .route small { grid-column:2 / -1; color:#c6d4d9; }
-.route:hover { background:#071118; color:var(--signal); }
+.route:is(:hover,:focus-visible) { background:#071118; color:var(--signal); }
 @container rack (width < 764px) {
   .rail { grid-template-columns:32% minmax(0, 1fr); }
 }

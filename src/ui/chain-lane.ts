@@ -7,6 +7,7 @@ import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, pictureTarget
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { VisibleMeter } from './visible-meter'
+import pickers from './styles/route-picker.css'
 import { foundation } from './foundation'
 
 const physicalSensors = sceneSensors.filter(row => !isPictureLane(row.level))
@@ -78,6 +79,7 @@ class LaneSelector extends LitElement {
       }
       select.split { color: var(--aqua); }
     `,
+    pickers,
   ]
 
   protected override render() {
@@ -94,7 +96,7 @@ class LaneSelector extends LitElement {
     const option = (id: number, name: string) => html`<option value=${id}
       ?disabled=${!this.detector && !this.choosing && isPictureLane(id) && (!this.destination || !pictureTarget(this.destination))}
       .selected=${live(lane === id)}>${name}</option>`
-    return html`<label>
+    return html`<label class=${this.detector ? nothing : 'route-picker'}>
       ${this.compact ? nothing : this.detector ? 'Key' : 'Source'}
       <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label=${this.choosing ? 'Matrix source' : this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
         aria-description=${hint} data-tip=${hint}

@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
-**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 588 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 584 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
@@ -17,6 +17,40 @@
 **Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit. The loop above comes from the running simulation. [Open the full still](renders/Sanctuary.webp) or [inspect the whole gallery](renders/Gallery.webp).
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+
+## Try WaterfallSim 1.15.0
+
+Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
+
+```lisp
+(column (flow) (button "Surge" (flow 17)))
+```
+
+Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. Type `(undo)` to bring it back. Drag the slider to try a different rate.
+
+<details>
+<summary>See the working panel on desktop and phone</summary>
+
+<img src="docs/studio/lisp-surge.png" width="405" alt="WaterfallLISP on Hidden Sanctuary with the Surge button and flow slider at 17 cubic metres per second.">
+<img src="docs/studio/lisp-surge-phone.png" width="281" alt="The same panel with the button below the slider on a 320-pixel phone screen.">
+
+</details>
+
+Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")` to open it in its own window. Use `(help "topics")` for more examples, or [build a reusable panel or tour](docs/LISP.md).
+
+| Try next | Where to start |
+| --- | --- |
+| Set an exact modulation depth | Open an LFO or sidechain control. Click the digits to type a percentage. Use **Map range** to set the limits. |
+| Design a river | In [WATERWAY](docs/WATERWAY.md), lock the channel and shuffle the entrance and destination. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
+| Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **River falls** and try **Across the gorge**. Move a stand toward the crest and listen with sound on. |
+| Mix two scenes | Press **/** to open A/B mix. Choose a TOASTER wipe and move the fader. In Tour Editor, preview the transition before applying it to a cue. |
+
+[What changed in 1.15.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
+
+**Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
+
+<details>
+<summary>Earlier releases and illustrated walkthroughs</summary>
 
 [**WaterfallSim 1.11**](docs/release/CHANGES.md) · Shape the lip of a waterfall in **Waterfall Designer**, mix two views with **TOASTER**, or play **WF-33**. Take the five-scene **Synesthesia** tour to hear the colors change the sound.
 
@@ -76,8 +110,6 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 [Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
 
-**Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
-
 | [Watch the stairs disappear](https://thewaterfall.co/#p=193w8w9) | [Open the Ibis Gate](https://thewaterfall.co/#p=cpmk9q) |
 | --- | --- |
 | [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://thewaterfall.co/#p=193w8w9) | [![Two birds flank the stone gate above the waterfall](docs/studio/ibis-gate-22.webp)](https://thewaterfall.co/#p=cpmk9q) |
@@ -86,9 +118,11 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 **Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
 
+</details>
+
 ## A minute at the falls
 
-1. Press **F** or open **Tours** to browse [more than 80 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse [92 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -107,7 +141,7 @@ Rate scenes with one to five stars for the picture, water, camera, sound and mor
 
 Keep a note about the shot in **Apps → DITT0**. Each preset has one editable document stored in this browser. Your private text stays out of shared links and exports.
 
-Open **Apps → [ACHIEV~1.EXE](docs/ACHIEVEMENTS.md)** to see what you have unlocked and what is left. Some take one splash. Most take real work with the dam, the lamps, the mixer or the Tour Editor.
+The Apps orb glows twice when you earn an achievement, unless you prefer reduced motion. Open **Apps → [ACHIEV~1.EXE](docs/ACHIEVEMENTS.md)** to see what you have unlocked and what is left. Some take one splash. Most take real work with the dam, the lamps, the mixer or the Tour Editor.
 
 ## Three ways to see the falls
 
@@ -259,7 +293,7 @@ Prefer real landmarks? Visit [Niagara](https://thewaterfall.co/#p=ocj9xr), [Vict
 
 ## Run locally
 
-With Node.js 20 or newer, run the following from the repository root.
+With Node.js 20 or newer and npm installed, start the development server from the repository root.
 
 ```sh
 npm ci --ignore-scripts
@@ -267,6 +301,8 @@ npm run play
 ```
 
 Open [127.0.0.1:5173](http://127.0.0.1:5173/). For the self-contained edition, run `npm run build` and open `dist/offline.html` in a WebGPU browser. No remote asset service or sign-in is required. The public build checks for updates while visible. **?** shows the running version.
+
+Some browsers can lose track of the current History when you reload a local file. Look in [Earlier sessions](docs/HISTORY.md#earlier-sessions) for your edits. To keep a separate copy, [export the scene](docs/GUIDE.md#save-and-remix) before reloading.
 
 ## Inside the engine
 
@@ -277,6 +313,16 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 [Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
+
+## Publishing thewaterfall.co
+
+Local builds and the offline edition omit analytics. For the official site, copy the release files listed in `dist/site.json` into the Pages staging directory with its `CNAME`. Before staging the Git commit, run this from the source checkout with `PAGES_DIR` pointing to that directory.
+
+```sh
+node --env-file=/path/outside/repo/waterfall-pages.env build/pages-analytics.mjs "$PAGES_DIR"
+```
+
+The local file contains one line, `CLOUDFLARE_ANALYTICS_TOKEN=<site ID from the Web Analytics snippet>`. Use the public site ID only. Keep the file outside both checkouts. The command updates only the staged `index.html`. Review the diff and publish the usual `gh-pages` commit. The ID is public in that branch and its copies. The browser loads the beacon only on the official HTTPS domain and its www alias.
 
 ## License
 

@@ -1,5 +1,6 @@
 // Browser fixture. Use the same recipes and patch application as the picker.
 import { soundPrograms } from '../src/ui/mix-programs'
+import { arrival } from '../src/sim/arrival'
 import { applyPatch } from '../src/sim/recipe'
 import { defaults } from '../src/sim/settings'
 import { audioPresets } from '../src/sim/audio-design'
@@ -49,15 +50,17 @@ function instruments() {
     Drums: drumLooks,
   }
   const solo = { audioField: 0, audioRoar: 0, audioSpray: 0, audioDrops: 0, audioResponse: 0 }
+  const silent = applyPatch(defaults, solo)
   return Object.entries(tones).flatMap(([group, bank]) => {
     const recipes = Array.isArray(bank) ? bank : Object.entries(bank).map(([name, patch]) => ({ name, patch }))
     const key = group === 'Rings' ? 'audioEuclid' : group === 'Drums' ? 'audioBeat' : `audio${group}`
-    // Compare timbres at one level. Wildlife mixes already balance two strips.
-    const level = group === 'Birds' ? {} : { [key]: 64 }
-    return recipes.map(({ name, patch }) => ({
-      name: `${group} / ${name}`,
-      patch: { ...solo, ...patch, ...level },
-    }))
+    return recipes.map(({ name, patch }) => {
+      // Compare timbres at one level. Wildlife balances two strips and
+      // PAN•FORD compensates for deep sines, so use its solo picker level.
+      const volume = group === 'PanFord' ? arrival(silent, 'audioPanFord', name) : 64
+      const level = group === 'Birds' ? {} : { [key]: volume }
+      return { name: `${group} / ${name}`, patch: { ...solo, ...patch, ...level } }
+    })
   })
 }
 

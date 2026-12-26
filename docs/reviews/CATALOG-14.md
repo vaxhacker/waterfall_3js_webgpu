@@ -2,21 +2,21 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-588 scenes across 89 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+584 scenes across 89 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 43 | 43 |
 | [02 · Landmarks and expeditions](#group-02) | 62 | 62 |
 | [03 · Material studies](#group-03) | 39 | 39 |
-| [04 · Space and planetary light](#group-04) | 51 | 51 |
+| [04 · Space and planetary light](#group-04) | 50 | 50 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 40 | 40 |
 | [08 · Showpieces and suspension](#group-08) | 44 | 44 |
 | [09 · Nocturnes and story worlds](#group-09) | 63 | 63 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
-| [11 · Cities and synthetic landscapes](#group-11) | 50 | 50 |
+| [11 · Cities and synthetic landscapes](#group-11) | 47 | 47 |
 | [12 · Print, paint and living scores](#group-12) | 47 | 47 |
 | [13 · Water that looks like something else](#group-13) | 12 | 12 |
 | [14 · Things in the wrong place](#group-14) | 12 | 12 |
@@ -80,11 +80,11 @@
 
 ### The Weather Takes a Bow
 
-- [x] 467 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) — Redwall canyon · Flash flood. Checked from rendered stills and a measured mix, not by ear.
-- [x] 468 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) — Open highlands · Gust front. Checked from rendered stills and a measured mix, not by ear.
-- [x] 469 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) — Basalt needles · Forked lightning. Checked from rendered stills and a measured mix, not by ear.
-- [x] 470 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) — Sea arch · Double rainbow. Checked from rendered stills and a measured mix, not by ear.
-- [x] 471 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) — Ancient ruins · Wet terrace. Checked from rendered stills and a measured mix, not by ear.
+- [x] 464 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) — Redwall canyon · Flash flood. Checked from rendered stills and a measured mix, not by ear.
+- [x] 465 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) — Open highlands · Gust front. Checked from rendered stills and a measured mix, not by ear.
+- [x] 466 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) — Basalt needles · Forked lightning. Checked from rendered stills and a measured mix, not by ear.
+- [x] 467 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) — Sea arch · Double rainbow. Checked from rendered stills and a measured mix, not by ear.
+- [x] 468 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) — Ancient ruins · Wet terrace. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-02"></a>
 
@@ -134,47 +134,47 @@
 
 ### Headwaters
 
-- [x] 333 · [The Last Bend](https://thewaterfall.co/#p=dx9o7b) — The distant S bend was clear, with the plume crowded against the lower edge. A bright wash masked the first bird phrase. Widened the view, traced the bend with foam and softened the background above 3.8 kHz for closer calls.
-- [x] 334 · [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) — The crest glinted gold, with little room to see the water turn over the edge. The sustained rush was the loudest of these 39 short renders at −20.7 LUFS. Raised the close view, sharpened refraction and eased the spray around slowly rising grains.
-- [x] 335 · [In the White Room](https://thewaterfall.co/#p=1ca8sav) — The close plunge fills the left side opposite a shadowed fern. The centered rush gave the spray little sense of direction. Shaped the foam, opened the shadows and set the roar left against reflected water on the right.
-- [x] 336 · [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) — Glints broke up the broad reflection at water level. The submerged drone wavered enough to obscure low droplets. Calmed the ripples, reduced detuning and raised the cutoff to 1,330 Hz to let the droplets through.
-- [x] 337 · [Rain at the Narrows](https://thewaterfall.co/#p=xato77) — Rain streaks pass in front of an orange opening between dark walls. Sharp bells led a mix that leaned 1.09 dB to the right. Added ripple highlights and a seven-beat rainmaker. Narrower, quieter bells brought the difference down to 0.21 dB.
-- [x] 338 · [Ice in the Blue Hour](https://thewaterfall.co/#p=ouck1i) — The pale sheet merged into the glacier in the original light. Reversed splashes obscured the bells. The mix leaned 1.07 dB left. Darkened the blue sheet, softened and recentered the grains and raised the bells over the 64 BPM pad.
+- [x] 330 · [The Last Bend](https://thewaterfall.co/#p=dx9o7b) — The distant S bend was clear, with the plume crowded against the lower edge. A bright wash masked the first bird phrase. Widened the view, traced the bend with foam and softened the background above 3.8 kHz for closer calls.
+- [x] 331 · [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) — The crest glinted gold, with little room to see the water turn over the edge. The sustained rush was the loudest of these 39 short renders at −20.7 LUFS. Raised the close view, sharpened refraction and eased the spray around slowly rising grains.
+- [x] 332 · [In the White Room](https://thewaterfall.co/#p=1ca8sav) — The close plunge fills the left side opposite a shadowed fern. The centered rush gave the spray little sense of direction. Shaped the foam, opened the shadows and set the roar left against reflected water on the right.
+- [x] 333 · [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) — Glints broke up the broad reflection at water level. The submerged drone wavered enough to obscure low droplets. Calmed the ripples, reduced detuning and raised the cutoff to 1,330 Hz to let the droplets through.
+- [x] 334 · [Rain at the Narrows](https://thewaterfall.co/#p=xato77) — Rain streaks pass in front of an orange opening between dark walls. Sharp bells led a mix that leaned 1.09 dB to the right. Added ripple highlights and a seven-beat rainmaker. Narrower, quieter bells brought the difference down to 0.21 dB.
+- [x] 335 · [Ice in the Blue Hour](https://thewaterfall.co/#p=ouck1i) — The pale sheet merged into the glacier in the original light. Reversed splashes obscured the bells. The mix leaned 1.07 dB left. Darkened the blue sheet, softened and recentered the grains and raised the bells over the 64 BPM pad.
 
 ### The Sunken Meridian
 
-- [x] 445 · [The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) — The gate leaves the white spillway clear between two green pillars. The wide shot has room for the bird calls. Check the left stair before going closer.
-- [x] 446 · [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) — Keep the left stair and both brass scales in shot. A 21-second rise and fall now covers all fourteen intervals while bells and a low pulse mark time.
+- [x] 442 · [The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) — The gate leaves the white spillway clear between two green pillars. The wide shot has room for the bird calls. Check the left stair before going closer.
+- [x] 443 · [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) — Keep the left stair and both brass scales in shot. A 21-second rise and fall now covers all fourteen intervals while bells and a low pulse mark time.
 
 ### Everything Under the Boat
 
-- [x] 472 · [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) — Canyon shallows · Midday. Checked from rendered stills and a measured mix, not by ear.
-- [x] 473 · [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) — Flooded colonnade · Dusk. Checked from rendered stills and a measured mix, not by ear.
-- [x] 474 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) — Basalt deep · Midnight. Checked from rendered stills and a measured mix, not by ear.
-- [x] 475 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) — Jade cavern · Moon jellies. Checked from rendered stills and a measured mix, not by ear.
-- [x] 476 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) — Fjord jetty · Sunrise. Checked from rendered stills and a measured mix, not by ear.
+- [x] 469 · [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) — Canyon shallows · Midday. Checked from rendered stills and a measured mix, not by ear.
+- [x] 470 · [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) — Flooded colonnade · Dusk. Checked from rendered stills and a measured mix, not by ear.
+- [x] 471 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) — Basalt deep · Midnight. Checked from rendered stills and a measured mix, not by ear.
+- [x] 472 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) — Jade cavern · Moon jellies. Checked from rendered stills and a measured mix, not by ear.
+- [x] 473 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) — Fjord jetty · Sunrise. Checked from rendered stills and a measured mix, not by ear.
 
 ### The Long Way to Grand Marais
 
-- [x] 525 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) — Lake cliff · Evening sun behind the spray. Checked from rendered stills and a measured mix, not by ear.
-- [x] 526 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) — Lake cliff · A lamp behind the ice column. Checked from rendered stills and a measured mix, not by ear.
-- [x] 527 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) — Lake cliff · A thin fall before the morning sun. Checked from rendered stills and a measured mix, not by ear.
-- [x] 528 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) — Lake cliff · A river the color of the road. Checked from rendered stills and a measured mix, not by ear.
-- [x] 529 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) — Lake cliff · A white fan and its mirror image. Checked from rendered stills and a measured mix, not by ear.
-- [x] 530 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) — Lake cliff cove · Root beer over a wide lip. Checked from rendered stills and a measured mix, not by ear.
-- [x] 531 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) — Open highlands · Low steps in a sunlit wood. Checked from rendered stills and a measured mix, not by ear.
-- [x] 532 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) — Open highlands · Three steps and the last light. Checked from rendered stills and a measured mix, not by ear.
-- [x] 533 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) — Lake cliff · A long slide in the first sun. Checked from rendered stills and a measured mix, not by ear.
+- [x] 521 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) — Lake cliff · Evening sun behind the spray. Checked from rendered stills and a measured mix, not by ear.
+- [x] 522 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) — Lake cliff · A lamp behind the ice column. Checked from rendered stills and a measured mix, not by ear.
+- [x] 523 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) — Lake cliff · A thin fall before the morning sun. Checked from rendered stills and a measured mix, not by ear.
+- [x] 524 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) — Lake cliff · A river the color of the road. Checked from rendered stills and a measured mix, not by ear.
+- [x] 525 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) — Lake cliff · A white fan and its mirror image. Checked from rendered stills and a measured mix, not by ear.
+- [x] 526 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) — Lake cliff cove · Root beer over a wide lip. Checked from rendered stills and a measured mix, not by ear.
+- [x] 527 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) — Open highlands · Low steps in a sunlit wood. Checked from rendered stills and a measured mix, not by ear.
+- [x] 528 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) — Open highlands · Three steps and the last light. Checked from rendered stills and a measured mix, not by ear.
+- [x] 529 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) — Lake cliff · A long slide in the first sun. Checked from rendered stills and a measured mix, not by ear.
 
 ### Count Until It Lands
 
-- [x] 571 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) — Red poppies fill the near bank and lead down to a low, wide fall in the shade. The falls stay pale and the pool dark, so the red is the only loud color. Checked from rendered stills and a measured mix, not by ear.
-- [x] 572 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) — The falls light the wood themselves: the moss behind them and the leaves in front glow pale green and the light fades toward the edges. A loose strand hangs beside the broad sheet. Checked from rendered stills and a measured mix, not by ear.
-- [x] 573 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) — The last sun turns the sandstone gold, orange clouds stand over it, and a black hollow runs under the ledge. Three streams cross it into a dark, choppy lake. Checked from rendered stills and a measured mix, not by ear.
-- [x] 574 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) — A white plume drops out of a slit of sky between two walls of hanging moss, the left one in sun, the right one in shade. The black boulder at the foot splits it. Checked from rendered stills and a measured mix, not by ear.
-- [x] 575 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) — The sun stands in the notch above the lip and lights the maples, while the shale bowl below is already in shade. One beam reaches halfway down the wall. Checked from rendered stills and a measured mix, not by ear.
-- [x] 576 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) — Thin water climbs down orange ledges under a blue sky, and the sunlit rock shines wherever it is wet. The camera looks up along the wall. Checked from rendered stills and a measured mix, not by ear.
-- [x] 577 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) — Seen from the rim, a river the color of tea bends over the edge and turns to cream on the way down. The haze over the forest shows how far it is to the other side. Checked from rendered stills and a measured mix, not by ear.
+- [x] 567 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) — Red poppies fill the near bank and lead down to a low, wide fall in the shade. The falls stay pale and the pool dark, so the red is the only loud color. Checked from rendered stills and a measured mix, not by ear.
+- [x] 568 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) — The falls light the wood themselves: the moss behind them and the leaves in front glow pale green and the light fades toward the edges. A loose strand hangs beside the broad sheet. Checked from rendered stills and a measured mix, not by ear.
+- [x] 569 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) — The last sun turns the sandstone gold, orange clouds stand over it, and a black hollow runs under the ledge. Three streams cross it into a dark, choppy lake. Checked from rendered stills and a measured mix, not by ear.
+- [x] 570 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) — A white plume drops out of a slit of sky between two walls of hanging moss, the left one in sun, the right one in shade. The black boulder at the foot splits it. Checked from rendered stills and a measured mix, not by ear.
+- [x] 571 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) — The sun stands in the notch above the lip and lights the maples, while the shale bowl below is already in shade. One beam reaches halfway down the wall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 572 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) — Thin water climbs down orange ledges under a blue sky, and the sunlit rock shines wherever it is wet. The camera looks up along the wall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 573 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) — Seen from the rim, a river the color of tea bends over the edge and turns to cream on the way down. The haze over the forest shows how far it is to the other side. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-03"></a>
 
@@ -206,39 +206,39 @@
 
 ### Sugar House
 
-- [x] 339 · [First Draw](https://thewaterfall.co/#p=jayj0h) — Three golden strands lost their reflections in a dark foreground. The 73 Hz foundation carried the choir, with little motion in the grains. Opened the pool shadows and set a low grain figure every three sixteenths beneath the calls.
-- [x] 340 · [Maple After Rain](https://thewaterfall.co/#p=1l4doxy) — A copper lip curls over moss beneath a clear sky reflection. The bell overtones were strong enough to carry this passage. Kept the crest and 61 BPM bells, softened the grain attacks and gave the drops more space.
-- [x] 341 · [Heather Honey](https://thewaterfall.co/#p=vfmdk9) — Three honey feet fold into the pool, with the outer strand tight to the edge. Steady gurgling left the slow turns without a musical accent. Centered the folds and answered three low glass taps with sonar once per 4.86 s turn.
-- [x] 342 · [Blackstrap Nocturne](https://thewaterfall.co/#p=1xu5r64) — One dark rope narrows to a bright curl in the sunset. Frequent drops interrupted the low chord as it faded. Lit the rim, spaced out the drops and set a 15 s swell to follow the 14.96 s fall.
+- [x] 336 · [First Draw](https://thewaterfall.co/#p=jayj0h) — Three golden strands lost their reflections in a dark foreground. The 73 Hz foundation carried the choir, with little motion in the grains. Opened the pool shadows and set a low grain figure every three sixteenths beneath the calls.
+- [x] 337 · [Maple After Rain](https://thewaterfall.co/#p=1l4doxy) — A copper lip curls over moss beneath a clear sky reflection. The bell overtones were strong enough to carry this passage. Kept the crest and 61 BPM bells, softened the grain attacks and gave the drops more space.
+- [x] 338 · [Heather Honey](https://thewaterfall.co/#p=vfmdk9) — Three honey feet fold into the pool, with the outer strand tight to the edge. Steady gurgling left the slow turns without a musical accent. Centered the folds and answered three low glass taps with sonar once per 4.86 s turn.
+- [x] 339 · [Blackstrap Nocturne](https://thewaterfall.co/#p=1xu5r64) — One dark rope narrows to a bright curl in the sunset. Frequent drops interrupted the low chord as it faded. Lit the rim, spaced out the drops and set a 15 s swell to follow the 14.96 s fall.
 
 ### Inside the Drop
 
-- [x] 378 · [One Step from the Edge](https://thewaterfall.co/#p=11burg7) — The tight crop hid the sunlit water upstream of the crest. Roar and spray nearly covered the distant bird. Revealed the approach to the lip and let a short bird call through the sustained roar.
-- [x] 379 · [Cold Flow](https://thewaterfall.co/#p=1kt03v1) — Only one small bead appeared at the far left of the first frame. Close splashes and short drops shared a sharp upper edge. Focused on a diagonal trail of beads and left rests between pitched grains over a 4.2 s swell.
-- [x] 380 · [First Light in Amber](https://thewaterfall.co/#p=virc5n) — Tiny bubbles sparkle along the dark opening between pale syrup folds. The familiar low choir from First Draw had little rhythmic definition. Kept the amber framing and answered the maple theme with paired grains over a 4.9 s fall.
-- [x] 381 · [A Pocket of Air](https://thewaterfall.co/#p=1ooz897) — Large round bubbles and fine specks moved past the white edge highlight. The dense drops obscured the quieter bell. Shifted the view slightly left and interlocked water taps and glass on 11 and 17 steps.
-- [x] 382 · [Heather Under Glass](https://thewaterfall.co/#p=4077ro) — A dark gap between honey strands dominated the moving focus plane. The close view shared the wide shot’s gurgle without following the slower coil. Turned the lens toward one curling strand and stretched the glass and sonar response over 12.2 s.
-- [x] 383 · [The Last Molasses](https://thewaterfall.co/#p=jf9xh9) — Glare and stone overwhelmed the copper edge during the camera move. Fast grains and bright drops worked against the long turn. Slowed the drift and set a low vowel over a 24.3 s swell, one full turn.
-- [x] 384 · [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo) — A broad sky reflection made the silver beads hard to pick out. Short reversed grains merged into a continuous metallic wash. Isolated beads against dark rock and left gaps in a brighter, reversed grain figure.
-- [x] 385 · [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h) — The low solar arc clears the green banks and white landing. Birdsong carried the day scene and left no shared melody for the moonbow. Kept the sunlit arc, softened the spray and tied daylight to moonlight with 67 BPM bells.
-- [x] 386 · [A Bow by Moonlight](https://thewaterfall.co/#p=wdon6q) — The moonbow spread into a white stripe across the blue mist. Spray covered insect details and dominated the quieter tail. Narrowed the lunar arc and put a quiet pad under crickets and bells an octave below daylight.
+- [x] 375 · [One Step from the Edge](https://thewaterfall.co/#p=11burg7) — The tight crop hid the sunlit water upstream of the crest. Roar and spray nearly covered the distant bird. Revealed the approach to the lip and let a short bird call through the sustained roar.
+- [x] 376 · [Cold Flow](https://thewaterfall.co/#p=1kt03v1) — Only one small bead appeared at the far left of the first frame. Close splashes and short drops shared a sharp upper edge. Focused on a diagonal trail of beads and left rests between pitched grains over a 4.2 s swell.
+- [x] 377 · [First Light in Amber](https://thewaterfall.co/#p=virc5n) — Tiny bubbles sparkle along the dark opening between pale syrup folds. The familiar low choir from First Draw had little rhythmic definition. Kept the amber framing and answered the maple theme with paired grains over a 4.9 s fall.
+- [x] 378 · [A Pocket of Air](https://thewaterfall.co/#p=1ooz897) — Large round bubbles and fine specks moved past the white edge highlight. The dense drops obscured the quieter bell. Shifted the view slightly left and interlocked water taps and glass on 11 and 17 steps.
+- [x] 379 · [Heather Under Glass](https://thewaterfall.co/#p=4077ro) — A dark gap between honey strands dominated the moving focus plane. The close view shared the wide shot’s gurgle without following the slower coil. Turned the lens toward one curling strand and stretched the glass and sonar response over 12.2 s.
+- [x] 380 · [The Last Molasses](https://thewaterfall.co/#p=jf9xh9) — Glare and stone overwhelmed the copper edge during the camera move. Fast grains and bright drops worked against the long turn. Slowed the drift and set a low vowel over a 24.3 s swell, one full turn.
+- [x] 381 · [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo) — A broad sky reflection made the silver beads hard to pick out. Short reversed grains merged into a continuous metallic wash. Isolated beads against dark rock and left gaps in a brighter, reversed grain figure.
+- [x] 382 · [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h) — The low solar arc clears the green banks and white landing. Birdsong carried the day scene and left no shared melody for the moonbow. Kept the sunlit arc, softened the spray and tied daylight to moonlight with 67 BPM bells.
+- [x] 383 · [A Bow by Moonlight](https://thewaterfall.co/#p=wdon6q) — The moonbow spread into a white stripe across the blue mist. Spray covered insect details and dominated the quieter tail. Narrowed the lunar arc and put a quiet pad under crickets and bells an octave below daylight.
 
 ### After Rain
 
-- [x] 391 · [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp) — Two bands with opposing red edges span the ravine. The long choir swells left room between bird calls. Kept both arcs and placed two glass notes a fifth apart around the calls at 64 BPM.
-- [x] 392 · [The Third Red Edge](https://thewaterfall.co/#p=1qqr717) — Fine repeated stripes remain visible right down to the spray. Short high grains competed with the pulse and bell attacks. Kept the fine fringes, lowered the grain pitch and gave each burst three progressively softer attacks.
-- [x] 393 · [Rain Returning to the Sea](https://thewaterfall.co/#p=uemwbq) — Two bright diagonals competed over a turquoise pool and ochre arch. Steady spray obscured the movement of the rain. Eased the second bow and matched a broad rainstick sweep to a ten-beat swell.
-- [x] 394 · [The White Bow](https://thewaterfall.co/#p=1s1jft5) — The fogbow almost touched the narrow lip of the fall. The low drone pulled the trial mix 1.10 dB left. Cleared the lip, softened reversed grains and shifted the drone right to bring the channel gap to 0.15 dB.
-- [x] 395 · [Prism Motor](https://thewaterfall.co/#p=1jrx49j) — Moving rings remained clear while much of the violet wall fell into black. A strong pulse and long echoes blurred individual attacks. Lifted the wall, preserved both oscillators and crossed eight-step bass with eleven-step accents at 64 BPM.
-- [x] 396 · [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq) — Bamboo nearly disappeared around the blue sliver of moonbow. The 870 Hz cutoff muffled the cricket pulses. Added cool fill, eased the bow and opened the filter to 3010 Hz over quieter spray.
+- [x] 388 · [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp) — Two bands with opposing red edges span the ravine. The long choir swells left room between bird calls. Kept both arcs and placed two glass notes a fifth apart around the calls at 64 BPM.
+- [x] 389 · [The Third Red Edge](https://thewaterfall.co/#p=1qqr717) — Fine repeated stripes remain visible right down to the spray. Short high grains competed with the pulse and bell attacks. Kept the fine fringes, lowered the grain pitch and gave each burst three progressively softer attacks.
+- [x] 390 · [Rain Returning to the Sea](https://thewaterfall.co/#p=uemwbq) — Two bright diagonals competed over a turquoise pool and ochre arch. Steady spray obscured the movement of the rain. Eased the second bow and matched a broad rainstick sweep to a ten-beat swell.
+- [x] 391 · [The White Bow](https://thewaterfall.co/#p=1s1jft5) — The fogbow almost touched the narrow lip of the fall. The low drone pulled the trial mix 1.10 dB left. Cleared the lip, softened reversed grains and shifted the drone right to bring the channel gap to 0.15 dB.
+- [x] 392 · [Prism Motor](https://thewaterfall.co/#p=1jrx49j) — Moving rings remained clear while much of the violet wall fell into black. A strong pulse and long echoes blurred individual attacks. Lifted the wall, preserved both oscillators and crossed eight-step bass with eleven-step accents at 64 BPM.
+- [x] 393 · [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq) — Bamboo nearly disappeared around the blue sliver of moonbow. The 870 Hz cutoff muffled the cricket pulses. Added cool fill, eased the bow and opened the filter to 3010 Hz over quieter spray.
 
 ### One Heat
 
-- [x] 447 · [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) — Blue iron at first light · Drawn silver. Checked from rendered stills and a measured mix, not by ear.
-- [x] 448 · [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) — Oxidized temple · Molten copper. Checked from rendered stills and a measured mix, not by ear.
-- [x] 449 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) — Trip hammer · Black-and-white forge. Checked from rendered stills and a measured mix, not by ear.
-- [x] 450 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) — Violet dusk · Lava over two shelves. Checked from rendered stills and a measured mix, not by ear.
-- [x] 451 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) — Sulfur fields · Burning blue lava. Checked from rendered stills and a measured mix, not by ear.
+- [x] 444 · [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) — Blue iron at first light · Drawn silver. Checked from rendered stills and a measured mix, not by ear.
+- [x] 445 · [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) — Oxidized temple · Molten copper. Checked from rendered stills and a measured mix, not by ear.
+- [x] 446 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) — Trip hammer · Black-and-white forge. Checked from rendered stills and a measured mix, not by ear.
+- [x] 447 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) — Violet dusk · Lava over two shelves. Checked from rendered stills and a measured mix, not by ear.
+- [x] 448 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) — Sulfur fields · Burning blue lava. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-04"></a>
 
@@ -282,39 +282,38 @@
 
 ### Binary Light
 
-- [x] 307 · [Double Exposure](https://thewaterfall.co/#p=12q66fh) — Two suns at different heights cast warm and cool light on a grey curtain of water. The chant peaked 14 dB above the falls. Kept both altitudes, whitened the curtain, widened the mist and spread two singers per side over the stronger falls.
-- [x] 308 · [Evensong on Salt](https://thewaterfall.co/#p=3dnorf) — Red rocks competed with bronze streams rising beneath the pyramids. The percussion rings peaked nearly 5 dB over the synth, with long echoes filling the gaps. Muted the red stone, turned two rhythm patterns against each other and let reverse grains follow the rising metal.
-- [x] 309 · [Two Days on Cinder](https://thewaterfall.co/#p=1r3rrl2) — The low red sun met the lip and bright lava obscured the crust. The 64 BPM drum accents and fire reached similar peaks with 56% dotted echo. Cleared both discs, revealed more crust, varied the drum accents and reduced dotted echo to 39%.
-- [x] 310 · [Three Colors of Noon](https://thewaterfall.co/#p=zr0nhk) — The cliff cut into the pink sun and white glare dominated the pool. Three percussion rings and a synth shared a narrow stereo image with 0.85 channel correlation. Cleared the pink sun, lifted the green reflection and spread the rings, synth and choir. Correlation fell to 0.72.
+- [x] 304 · [Double Exposure](https://thewaterfall.co/#p=12q66fh) — Two suns at different heights cast warm and cool light on a grey curtain of water. The chant peaked 14 dB above the falls. Kept both altitudes, whitened the curtain, widened the mist and spread two singers per side over the stronger falls.
+- [x] 305 · [Evensong on Salt](https://thewaterfall.co/#p=3dnorf) — Red rocks competed with bronze streams rising beneath the pyramids. The percussion rings peaked nearly 5 dB over the synth, with long echoes filling the gaps. Muted the red stone, turned two rhythm patterns against each other and let reverse grains follow the rising metal.
+- [x] 306 · [Two Days on Cinder](https://thewaterfall.co/#p=1r3rrl2) — The low red sun met the lip and bright lava obscured the crust. The 64 BPM drum accents and fire reached similar peaks with 56% dotted echo. Cleared both discs, revealed more crust, varied the drum accents and reduced dotted echo to 39%.
+- [x] 307 · [Three Colors of Noon](https://thewaterfall.co/#p=zr0nhk) — The cliff cut into the pink sun and white glare dominated the pool. Three percussion rings and a synth shared a narrow stereo image with 0.85 channel correlation. Cleared the pink sun, lifted the green reflection and spread the rings, synth and choir. Correlation fell to 0.72.
 
 ### Prisms of Winter
 
-- [x] 424 · [Four False Suns](https://thewaterfall.co/#p=x6bspp) — All four sundogs were clear. The twin pale falls faded into the ice. The live Cut glass grains peaked 8 dB below the falls. Kept the halo geometry, separated the falls from the ice and paired the grains in each live burst.
-- [x] 425 · [Amber Downpour](https://thewaterfall.co/#p=1bks12i) — Saturn rose above two methane bows. The inner arc grazed a bright, uniform curtain. Live Ripple canon grains peaked 8.5 dB below the falls and the bells were fainter still. Preserved the bows, broke the sheet into strands and raised both the live canon and bells over lighter echoes.
-- [x] 426 · [The Crossing on Nysa](https://thewaterfall.co/#p=193z6oa) — The bows crossed clearly beneath a fractured ice world. The banks receded into deep blue. The live Night ferry grains peaked 10 dB below the falls and the chant. Lifted the banks and pool, kept the crossing and paired the live grains under a wider vocal reply.
+- [x] 421 · [Four False Suns](https://thewaterfall.co/#p=x6bspp) — All four sundogs were clear. The twin pale falls faded into the ice. The live Cut glass grains peaked 8 dB below the falls. Kept the halo geometry, separated the falls from the ice and paired the grains in each live burst.
+- [x] 422 · [Amber Downpour](https://thewaterfall.co/#p=1bks12i) — Saturn rose above two methane bows. The inner arc grazed a bright, uniform curtain. Live Ripple canon grains peaked 8.5 dB below the falls and the bells were fainter still. Preserved the bows, broke the sheet into strands and raised both the live canon and bells over lighter echoes.
+- [x] 423 · [The Crossing on Nysa](https://thewaterfall.co/#p=193z6oa) — The bows crossed clearly beneath a fractured ice world. The banks receded into deep blue. The live Night ferry grains peaked 10 dB below the falls and the chant. Lifted the banks and pool, kept the crossing and paired the live grains under a wider vocal reply.
 
 ### A House Without a Roof
 
-- [x] 477 · [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) — Basalt columns · A ringed giant overhead. Checked from rendered stills and a measured mix, not by ear.
-- [x] 478 · [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) — Stone desert · Ice halo over three pyramids. Checked from rendered stills and a measured mix, not by ear.
-- [x] 479 · [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) — Ruined arch · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
-- [x] 480 · [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) — Still lake · A dark world’s bright rim. Checked from rendered stills and a measured mix, not by ear.
-- [x] 481 · [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) — Hanging stones · Aurora ribs. Checked from rendered stills and a measured mix, not by ear.
+- [x] 474 · [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) — Basalt columns · A ringed giant overhead. Checked from rendered stills and a measured mix, not by ear.
+- [x] 475 · [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) — Stone desert · Ice halo over three pyramids. Checked from rendered stills and a measured mix, not by ear.
+- [x] 476 · [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) — Ruined arch · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 477 · [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) — Still lake · A dark world’s bright rim. Checked from rendered stills and a measured mix, not by ear.
+- [x] 478 · [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) — Hanging stones · Aurora ribs. Checked from rendered stills and a measured mix, not by ear.
 
 ### Twelve Reels Home
 
-- [x] 501 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) — Cavern · The whole Earth over the falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 502 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) — Redwall canyon · The Moon fills the sky. Checked from rendered stills and a measured mix, not by ear.
-- [x] 503 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) — Redwall canyon · A green laser aimed home. Checked from rendered stills and a measured mix, not by ear.
-- [x] 504 · [Mind Your Head on the Hatch](https://thewaterfall.co/#p=1l7oj96) — Lunar surface · A docking ring around the falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 505 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) — Cavern · A coolant ring in the dark. Checked from rendered stills and a measured mix, not by ear.
-- [x] 506 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) — Open highlands · Five lamps on black water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 507 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) — Lunar surface · The Moon in the pool below. Checked from rendered stills and a measured mix, not by ear.
-- [x] 508 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) — Lunar surface · The Earth in a gold visor. Checked from rendered stills and a measured mix, not by ear.
-- [x] 509 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) — Basalt needles · Half sun, half cold shade. Checked from rendered stills and a measured mix, not by ear.
-- [x] 510 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) — Lunar surface · Black-and-white survey film. Checked from rendered stills and a measured mix, not by ear.
-- [x] 511 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) — Redwall canyon · Tomato soup. Checked from rendered stills and a measured mix, not by ear.
-- [x] 512 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) — Open highlands · A daytime Moon. Checked from rendered stills and a measured mix, not by ear.
+- [x] 498 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) — Cavern · The whole Earth over the falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 499 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) — Redwall canyon · The Moon fills the sky. Checked from rendered stills and a measured mix, not by ear.
+- [x] 500 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) — Redwall canyon · A green laser aimed home. Checked from rendered stills and a measured mix, not by ear.
+- [x] 501 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) — Cavern · A coolant ring in the dark. Checked from rendered stills and a measured mix, not by ear.
+- [x] 502 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) — Open highlands · Five lamps on black water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 503 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) — Lunar surface · The Moon in the pool below. Checked from rendered stills and a measured mix, not by ear.
+- [x] 504 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) — Lunar surface · The Earth in a gold visor. Checked from rendered stills and a measured mix, not by ear.
+- [x] 505 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) — Basalt needles · Half sun, half cold shade. Checked from rendered stills and a measured mix, not by ear.
+- [x] 506 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) — Lunar surface · Black-and-white survey film. Checked from rendered stills and a measured mix, not by ear.
+- [x] 507 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) — Redwall canyon · Tomato soup. Checked from rendered stills and a measured mix, not by ear.
+- [x] 508 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) — Open highlands · A daytime Moon. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-05"></a>
 
@@ -367,11 +366,11 @@
 
 ### Julia After Rain
 
-- [x] 362 · [A Vein of Glass](https://thewaterfall.co/#p=gibyr) — Green scrolls bent the fall and faded at the edges. An 82 Hz pad outweighed short key phrases. Lifted the banks, sharpened refraction and reduced reverb on the keys.
-- [x] 363 · [Peacock Boundary](https://thewaterfall.co/#p=od5go9) — Magenta light hid the twin cyan scrolls. The beat and drone gave a stereo correlation of 0.84. Rotated the palette toward cyan and spread bells and grains. Correlation fell to 0.52.
-- [x] 364 · [The Copper Seahorse](https://thewaterfall.co/#p=ex490v) — Magenta covered the copper valley around a rainbow filament. Glass strikes peaked 15 dB below the grains. Restored copper along the diagonal and lifted the glass over a slower metal sweep.
-- [x] 365 · [Keel of the Burning Ship](https://thewaterfall.co/#p=xkxxcp) — Speckled masts hung from the top edge. The drone led a 7.6 dB swing in short-term level. Turned the masts upright, reduced speckling and blended live water into the reversed grains.
-- [x] 366 · [Three Mouths of the River](https://thewaterfall.co/#p=121lrxr) — A broad sheet filled the cubic island. A strong 164 Hz tone crowded the three percussion rings. Split the sheet into three streams and separated the ring pitches. The loop now drops 2.63 dB.
+- [x] 359 · [A Vein of Glass](https://thewaterfall.co/#p=gibyr) — Green scrolls bent the fall and faded at the edges. An 82 Hz pad outweighed short key phrases. Lifted the banks, sharpened refraction and reduced reverb on the keys.
+- [x] 360 · [Peacock Boundary](https://thewaterfall.co/#p=od5go9) — Magenta light hid the twin cyan scrolls. The beat and drone gave a stereo correlation of 0.84. Rotated the palette toward cyan and spread bells and grains. Correlation fell to 0.52.
+- [x] 361 · [The Copper Seahorse](https://thewaterfall.co/#p=ex490v) — Magenta covered the copper valley around a rainbow filament. Glass strikes peaked 15 dB below the grains. Restored copper along the diagonal and lifted the glass over a slower metal sweep.
+- [x] 362 · [Keel of the Burning Ship](https://thewaterfall.co/#p=xkxxcp) — Speckled masts hung from the top edge. The drone led a 7.6 dB swing in short-term level. Turned the masts upright, reduced speckling and blended live water into the reversed grains.
+- [x] 363 · [Three Mouths of the River](https://thewaterfall.co/#p=121lrxr) — A broad sheet filled the cubic island. A strong 164 Hz tone crowded the three percussion rings. Split the sheet into three streams and separated the ring pitches. The loop now drops 2.63 dB.
 
 <a id="group-06"></a>
 
@@ -413,39 +412,39 @@
 
 ### Disk Two
 
-- [x] 327 · [The Mill Without a Key](https://thewaterfall.co/#p=uvj1om) — Dense dithering blurred the wheel and lamps on the jetty. The chant leaned left and the wheel had no clear beat. Reduced dithering and matched a 62 BPM rim click to the passing paddles.
-- [x] 328 · [Customs on Europa](https://thewaterfall.co/#p=jrhe9y) — A pixel crane and waiting inspector stand opposite a striped planet. The next scene entered 5 dB above the electronic knock and sonar in the first edit. Cleared the sky, offset the rim clicks and sustained the drone through the transition.
-- [x] 329 · [First World.wrl](https://thewaterfall.co/#p=1d0cnlc) — A thin cyan stream crossed glossy facets under a striped violet sky. The chant and synthesizer pulled the mix 1.15 dB left. Widened the spill, softened glare and moved both parts closer to center.
-- [x] 330 · [Wireframe Island](https://thewaterfall.co/#p=a8uxa6) — Magenta edges crowded the five cyan streams between pyramids. The drums and drone leaned right by 1.28 dB. Thinned the mesh, shifted the drone and added a glass note every eight steps.
-- [x] 331 · [Channel 85](https://thewaterfall.co/#p=1rh7wh7) — Neon signs blended into stripes along the tilted canyon walls. Rapid hats competed with the sliding bass at 137 BPM. Separated the signs from the walls, eased the hats and shortened the glide.
-- [x] 332 · [After the Test Card](https://thewaterfall.co/#p=1fieklo) — The red checker ball blocked the landing on its first bounce. The Backspin drum pattern left little space around the bells. Shifted the bounce right and paired short grains with the quieter break.
+- [x] 324 · [The Mill Without a Key](https://thewaterfall.co/#p=uvj1om) — Dense dithering blurred the wheel and lamps on the jetty. The chant leaned left and the wheel had no clear beat. Reduced dithering and matched a 62 BPM rim click to the passing paddles.
+- [x] 325 · [Customs on Europa](https://thewaterfall.co/#p=jrhe9y) — A pixel crane and waiting inspector stand opposite a striped planet. The next scene entered 5 dB above the electronic knock and sonar in the first edit. Cleared the sky, offset the rim clicks and sustained the drone through the transition.
+- [x] 326 · [First World.wrl](https://thewaterfall.co/#p=1d0cnlc) — A thin cyan stream crossed glossy facets under a striped violet sky. The chant and synthesizer pulled the mix 1.15 dB left. Widened the spill, softened glare and moved both parts closer to center.
+- [x] 327 · [Wireframe Island](https://thewaterfall.co/#p=a8uxa6) — Magenta edges crowded the five cyan streams between pyramids. The drums and drone leaned right by 1.28 dB. Thinned the mesh, shifted the drone and added a glass note every eight steps.
+- [x] 328 · [Channel 85](https://thewaterfall.co/#p=1rh7wh7) — Neon signs blended into stripes along the tilted canyon walls. Rapid hats competed with the sliding bass at 137 BPM. Separated the signs from the walls, eased the hats and shortened the glide.
+- [x] 329 · [After the Test Card](https://thewaterfall.co/#p=1fieklo) — The red checker ball blocked the landing on its first bounce. The Backspin drum pattern left little space around the bells. Shifted the bounce right and paired short grains with the quieter break.
 
 ### Idle Time
 
-- [x] 354 · [Please Move the Mouse](https://thewaterfall.co/#p=f8ik68) — Glare off pale stone obscured the smaller fish below the palms. The sparse kick left room for drops beneath the hats. Tilted down, dropped the mirror pass and eased the hats to expose the drops.
-- [x] 355 · [The Last Two Points](https://thewaterfall.co/#p=14wx3j9) — One planetary ring grazed the ridgeline opposite the moon. The bell and wooden beat occupied much of the same stereo space. Tilted the ring, split the fall and placed wood and bell on opposite sides.
-- [x] 356 · [Somebody Left the Lights On](https://thewaterfall.co/#p=7mfhjn) — Four saucers were difficult to distinguish against the city windows. Bass and shaker crowded the half-time groove. Raised the orbit, trimmed the bass and set four talking drum strokes per bar.
-- [x] 357 · [Three Windows Past Midnight](https://thewaterfall.co/#p=1884736) — Three glowing picture tubes cast overlapping reflections across the water. The new 60 Hz hum leaned right in the long industrial reverb. Spaced the tubes and centered the hum beneath a radio whistle using shorter digital reverb.
-- [x] 358 · [Rain on the Desktop](https://thewaterfall.co/#p=mp5mbf) — Refracting bubbles crossed a mirrored pool beneath dark rock. Long reverb emphasized a 98 Hz swell around the two keyboard lines. Kept the bubbles, removed the mirror pass and filtered bass from the shorter reverb.
-- [x] 359 · [Phosphor Burn](https://thewaterfall.co/#p=ptchj7) — Two sources send cyan ripples across a broad central curtain. Drum echoes blurred the spaces between hits. Split the fall and offset six-step and ten-step metallic pulses to keep attacks apart.
-- [x] 360 · [Palette at the End of the Disk](https://thewaterfall.co/#p=1wqx23g) — A straight fall bisected the shifting bands of color. A slow 55 Hz bass line anchors the pitch drift. Curved the fall and matched a thirteen-beat grain figure to the 13.4-second swell.
-- [x] 361 · [Nobody at the Terminal](https://thewaterfall.co/#p=wwnom4) — Bubbles and stars crossed the fine lines of a rotating hypercube. The quiet ticks and low drone give the tour a restrained ending. Thinned the stars and bubbles, shifted the drone left and spread the reversed grains.
+- [x] 351 · [Please Move the Mouse](https://thewaterfall.co/#p=f8ik68) — Glare off pale stone obscured the smaller fish below the palms. The sparse kick left room for drops beneath the hats. Tilted down, dropped the mirror pass and eased the hats to expose the drops.
+- [x] 352 · [The Last Two Points](https://thewaterfall.co/#p=14wx3j9) — One planetary ring grazed the ridgeline opposite the moon. The bell and wooden beat occupied much of the same stereo space. Tilted the ring, split the fall and placed wood and bell on opposite sides.
+- [x] 353 · [Somebody Left the Lights On](https://thewaterfall.co/#p=7mfhjn) — Four saucers were difficult to distinguish against the city windows. Bass and shaker crowded the half-time groove. Raised the orbit, trimmed the bass and set four talking drum strokes per bar.
+- [x] 354 · [Three Windows Past Midnight](https://thewaterfall.co/#p=1884736) — Three glowing picture tubes cast overlapping reflections across the water. The new 60 Hz hum leaned right in the long industrial reverb. Spaced the tubes and centered the hum beneath a radio whistle using shorter digital reverb.
+- [x] 355 · [Rain on the Desktop](https://thewaterfall.co/#p=mp5mbf) — Refracting bubbles crossed a mirrored pool beneath dark rock. Long reverb emphasized a 98 Hz swell around the two keyboard lines. Kept the bubbles, removed the mirror pass and filtered bass from the shorter reverb.
+- [x] 356 · [Phosphor Burn](https://thewaterfall.co/#p=ptchj7) — Two sources send cyan ripples across a broad central curtain. Drum echoes blurred the spaces between hits. Split the fall and offset six-step and ten-step metallic pulses to keep attacks apart.
+- [x] 357 · [Palette at the End of the Disk](https://thewaterfall.co/#p=1wqx23g) — A straight fall bisected the shifting bands of color. A slow 55 Hz bass line anchors the pitch drift. Curved the fall and matched a thirteen-beat grain figure to the 13.4-second swell.
+- [x] 358 · [Nobody at the Terminal](https://thewaterfall.co/#p=wwnom4) — Bubbles and stars crossed the fine lines of a rotating hypercube. The quiet ticks and low drone give the tour a restrained ending. Thinned the stars and bubbles, shifted the drone left and spread the reversed grains.
 
 ### Please Stand By
 
-- [x] 452 · [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) — Flooded studio · Colour bars. Checked from rendered stills and a measured mix, not by ear.
-- [x] 453 · [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) — Pocket console · Windmill falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 454 · [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) — Bulletin board · Talking skull. Checked from rendered stills and a measured mix, not by ear.
-- [x] 455 · [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) — Sea arch · Three spot inks. Checked from rendered stills and a measured mix, not by ear.
-- [x] 456 · [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) — Virtual gazebo · Chrome sphere. Checked from rendered stills and a measured mix, not by ear.
+- [x] 449 · [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) — Flooded studio · Colour bars. Checked from rendered stills and a measured mix, not by ear.
+- [x] 450 · [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) — Pocket console · Windmill falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 451 · [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) — Bulletin board · Talking skull. Checked from rendered stills and a measured mix, not by ear.
+- [x] 452 · [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) — Sea arch · Three spot inks. Checked from rendered stills and a measured mix, not by ear.
+- [x] 453 · [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) — Virtual gazebo · Chrome sphere. Checked from rendered stills and a measured mix, not by ear.
 
 ### The Water Clocks In
 
-- [x] 482 · [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) — Red canyon · Timed sluice. Checked from rendered stills and a measured mix, not by ear.
-- [x] 483 · [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) — Highland pool · Five stones a bar. Checked from rendered stills and a measured mix, not by ear.
-- [x] 484 · [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) — Bamboo mill · Twelve-spoke clock. Checked from rendered stills and a measured mix, not by ear.
-- [x] 485 · [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) — Drowned colonnade · Violet dusk. Checked from rendered stills and a measured mix, not by ear.
-- [x] 486 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) — Power station · Night discharge. Checked from rendered stills and a measured mix, not by ear.
+- [x] 479 · [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) — Red canyon · Timed sluice. Checked from rendered stills and a measured mix, not by ear.
+- [x] 480 · [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) — Highland pool · Five stones a bar. Checked from rendered stills and a measured mix, not by ear.
+- [x] 481 · [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) — Bamboo mill · Twelve-spoke clock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 482 · [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) — Drowned colonnade · Violet dusk. Checked from rendered stills and a measured mix, not by ear.
+- [x] 483 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) — Power station · Night discharge. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-07"></a>
 
@@ -453,10 +452,10 @@
 
 ### ∞
 
-- [x] 441 · [The Offshore Hours](https://thewaterfall.co/#p=15nn91t) — The left side of the moonlit arch disappeared into shadow. Raised the sky fill and softened the contrast. The near-black area fell from 60% to 36% of the frame. Kept the soft keys over Night Swim at 82 BPM.
-- [x] 442 · [Coral Interval](https://thewaterfall.co/#p=1e0o60z) — The right basalt peak nearly touched the top edge. Pulled back and aimed slightly higher. Reducing glare above the split fall halved the near-white area. Slipstream takes the break into double time under the high keys.
-- [x] 443 · [A School of Lanterns](https://thewaterfall.co/#p=wk3owq) — The dark overhang frames a patch of stars above the turquoise curtain. Kept the glowing shards and the quiet choir. Night Swim holds the double-time pulse while the mix rises just 0.2 dB from Coral Interval.
-- [x] 444 · [Slow Water Radio](https://thewaterfall.co/#p=d4moac) — Low sunlight catches the mist below the narrow waist of the fall. Slipstream returns to 82 BPM beneath the bowed and glass tones. Kept the softer mix, which averaged 0.3 dB below The Offshore Hours in the opening renders.
+- [x] 438 · [The Offshore Hours](https://thewaterfall.co/#p=15nn91t) — The left side of the moonlit arch disappeared into shadow. Raised the sky fill and softened the contrast. The near-black area fell from 60% to 36% of the frame. Kept the soft keys over Night Swim at 82 BPM.
+- [x] 439 · [Coral Interval](https://thewaterfall.co/#p=1e0o60z) — The right basalt peak nearly touched the top edge. Pulled back and aimed slightly higher. Reducing glare above the split fall halved the near-white area. Slipstream takes the break into double time under the high keys.
+- [x] 440 · [A School of Lanterns](https://thewaterfall.co/#p=wk3owq) — The dark overhang frames a patch of stars above the turquoise curtain. Kept the glowing shards and the quiet choir. Night Swim holds the double-time pulse while the mix rises just 0.2 dB from Coral Interval.
+- [x] 441 · [Slow Water Radio](https://thewaterfall.co/#p=d4moac) — Low sunlight catches the mist below the narrow waist of the fall. Slipstream returns to 82 BPM beneath the bowed and glass tones. Kept the softer mix, which averaged 0.3 dB below The Offshore Hours in the opening renders.
 
 
 ### Glitch lab
@@ -493,22 +492,22 @@
 
 ### Sound into Light
 
-- [x] 372 · [Signal Check](https://thewaterfall.co/#p=10nt399) — Bright stars distracted from the thin turquoise stream. The bell-led master was deliberately quiet at about −37 dBFS RMS. Dimmed the stars, thinned the bubbles and reduced the echoes. Kept the sensitive input mapping.
-- [x] 373 · [A Voice in the Ferns](https://thewaterfall.co/#p=17db5xc) — Sunlight washed out the trees as the fog lifted. The chant and field recording both occupied the speech range. Recovered tree detail and left room for speech with fewer singers, softer replies and a midrange cut.
-- [x] 374 · [Below the Kick](https://thewaterfall.co/#p=7n5zv9) — The two outer chimneys extended beyond the frame. The filtered water and drone had a deep 16-second swell. Widened the view, shortened the swell and set two soft kicks per bar near the 65 Hz root.
-- [x] 375 · [Pinprick Rain](https://thewaterfall.co/#p=trgicr) — A simulated input filled the blue arch with multicoloured flecks. The resonant synth led the short percussion. Narrowed the flecks to gold, shortened the notes and added a sparse, wide rainmaker pattern.
-- [x] 376 · [The Colour of a Chord](https://thewaterfall.co/#p=16x477g) — The bright green pool competed with the changing sheet. The sustained pad averaged 17 dB above the bells. Softened the pool colour, slowed the drift and widened the bells. The pad now leads them by 11 dB.
-- [x] 377 · [Hot Master](https://thewaterfall.co/#p=1xqr6i) — The violet split fall stood out against almost black rocks. The long keys and busy snare ring overlapped the break. Raised stone detail, lowered the green edge threshold and gave the shorter keys a syncopated break.
+- [x] 369 · [Signal Check](https://thewaterfall.co/#p=10nt399) — Bright stars distracted from the thin turquoise stream. The bell-led master was deliberately quiet at about −37 dBFS RMS. Dimmed the stars, thinned the bubbles and reduced the echoes. Kept the sensitive input mapping.
+- [x] 370 · [A Voice in the Ferns](https://thewaterfall.co/#p=17db5xc) — Sunlight washed out the trees as the fog lifted. The chant and field recording both occupied the speech range. Recovered tree detail and left room for speech with fewer singers, softer replies and a midrange cut.
+- [x] 371 · [Below the Kick](https://thewaterfall.co/#p=7n5zv9) — The two outer chimneys extended beyond the frame. The filtered water and drone had a deep 16-second swell. Widened the view, shortened the swell and set two soft kicks per bar near the 65 Hz root.
+- [x] 372 · [Pinprick Rain](https://thewaterfall.co/#p=trgicr) — A simulated input filled the blue arch with multicoloured flecks. The resonant synth led the short percussion. Narrowed the flecks to gold, shortened the notes and added a sparse, wide rainmaker pattern.
+- [x] 373 · [The Colour of a Chord](https://thewaterfall.co/#p=16x477g) — The bright green pool competed with the changing sheet. The sustained pad averaged 17 dB above the bells. Softened the pool colour, slowed the drift and widened the bells. The pad now leads them by 11 dB.
+- [x] 374 · [Hot Master](https://thewaterfall.co/#p=1xqr6i) — The violet split fall stood out against almost black rocks. The long keys and busy snare ring overlapped the break. Raised stone detail, lowered the green edge threshold and gave the shorter keys a syncopated break.
 
 ### Neon Current
 
-- [x] 427 · [Midnight Spillway](https://thewaterfall.co/#p=1oe8vhu) — The pink peaks nearly touched the top edge above the striped sun. Soft chords averaged 10 dB above the falls. The live grain figure was inactive. Lowered the peaks, widened the keys and brought in short pitched bursts of water.
-- [x] 428 · [Coast Road FM](https://thewaterfall.co/#p=i6d1ui) — The bright grid and cyan fronds vied with the red sun. The drums led the sliding synth and tape warble was bypassed. Thinned the palm outlines and brought the FM keys and tape movement forward.
-- [x] 429 · [Sky Circuit](https://thewaterfall.co/#p=g91p9p) — The blue helix receded into a dense green grid. A low cutoff and faint grains dulled the quick pattern. Lifted the mesh against darker banks, opened the filter and sent paired grains through a shifting drum pattern.
-- [x] 430 · [Magnetic Coast](https://thewaterfall.co/#p=18p8ach) — Wide ridges competed with the second edge of the pink ribbon. The bells matched the keys in level and overshadowed the live grains. Softened the grid, lowered the bells and sent both layers through a short cross-channel tape echo.
-- [x] 431 · [A Slower Signal](https://thewaterfall.co/#p=18mvck6) — Only a sliver of the red reflection fitted beneath the hourglass. Wood taps sat 21 dB below the falls and the filter closed at 740 Hz. Showed more pool, retired the wood taps and let slow grains and longer keys carry the fade.
-- [x] 432 · [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) — Fine blue threads blended into the glacial walls. The drifting chord led the captured water by about 12 dB. Separated the ice from the veil and stretched the grain attacks and chord drift. Kept the scene free of drums.
-- [x] 433 · [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0) — Bright amber sky drew attention away from pollen at the brink. The choir nearly matched the soft keys and the tape stage was bypassed. Shaded the sky, enlarged the pollen and let the wider keys lead a quieter choir with a little tape movement.
+- [x] 424 · [Midnight Spillway](https://thewaterfall.co/#p=1oe8vhu) — The pink peaks nearly touched the top edge above the striped sun. Soft chords averaged 10 dB above the falls. The live grain figure was inactive. Lowered the peaks, widened the keys and brought in short pitched bursts of water.
+- [x] 425 · [Coast Road FM](https://thewaterfall.co/#p=i6d1ui) — The bright grid and cyan fronds vied with the red sun. The drums led the sliding synth and tape warble was bypassed. Thinned the palm outlines and brought the FM keys and tape movement forward.
+- [x] 426 · [Sky Circuit](https://thewaterfall.co/#p=g91p9p) — The blue helix receded into a dense green grid. A low cutoff and faint grains dulled the quick pattern. Lifted the mesh against darker banks, opened the filter and sent paired grains through a shifting drum pattern.
+- [x] 427 · [Magnetic Coast](https://thewaterfall.co/#p=18p8ach) — Wide ridges competed with the second edge of the pink ribbon. The bells matched the keys in level and overshadowed the live grains. Softened the grid, lowered the bells and sent both layers through a short cross-channel tape echo.
+- [x] 428 · [A Slower Signal](https://thewaterfall.co/#p=18mvck6) — Only a sliver of the red reflection fitted beneath the hourglass. Wood taps sat 21 dB below the falls and the filter closed at 740 Hz. Showed more pool, retired the wood taps and let slow grains and longer keys carry the fade.
+- [x] 429 · [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) — Fine blue threads blended into the glacial walls. The drifting chord led the captured water by about 12 dB. Separated the ice from the veil and stretched the grain attacks and chord drift. Kept the scene free of drums.
+- [x] 430 · [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0) — Bright amber sky drew attention away from pollen at the brink. The choir nearly matched the soft keys and the tape stage was bypassed. Shaded the sky, enlarged the pollen and let the wider keys lead a quieter choir with a little tape movement.
 
 <a id="group-08"></a>
 
@@ -549,32 +548,32 @@
 
 ### Weightless Records
 
-- [x] 387 · [Catchment](https://thewaterfall.co/#p=1h2i9e8) — The off-center lens bent a single white sheet, with little trace of the drop in the pool. The kick and keys led the 82 Hz bass line, far above the birds. Aligned the lens with separated streams, revealed its reflection and paired a softer kick with glass and live water grains.
-- [x] 388 · [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) — The chrome cluster obscured the quicksilver streams behind it. Dense grains crowded the low dub synth. Moved the cluster aside, kept the liquid bridge handoff and set five steel pan hits over sparser grains.
-- [x] 389 · [Twelve Places at Midnight](https://thewaterfall.co/#p=o11ijz) — A bottom pearl covered the base of the helix, and the ring sat left of center. Sub-bass dominated the mix and stereo correlation reached 0.90. Centered the jet, raised the synth register and crossed three glass strokes with four taps over twelve steps.
-- [x] 390 · [Quadratic Bloom](https://thewaterfall.co/#p=5fytaa) — Overlapping soap rims obscured the central turquoise spiral. The 2380 Hz cutoff left little treble, with more energy on the right. Separated the rims, opened the filter slightly and set reverse grain bursts against the breaks.
+- [x] 384 · [Catchment](https://thewaterfall.co/#p=1h2i9e8) — The off-center lens bent a single white sheet, with little trace of the drop in the pool. The kick and keys led the 82 Hz bass line, far above the birds. Aligned the lens with separated streams, revealed its reflection and paired a softer kick with glass and live water grains.
+- [x] 385 · [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) — The chrome cluster obscured the quicksilver streams behind it. Dense grains crowded the low dub synth. Moved the cluster aside, kept the liquid bridge handoff and set five steel pan hits over sparser grains.
+- [x] 386 · [Twelve Places at Midnight](https://thewaterfall.co/#p=o11ijz) — A bottom pearl covered the base of the helix, and the ring sat left of center. Sub-bass dominated the mix and stereo correlation reached 0.90. Centered the jet, raised the synth register and crossed three glass strokes with four taps over twelve steps.
+- [x] 387 · [Quadratic Bloom](https://thewaterfall.co/#p=5fytaa) — Overlapping soap rims obscured the central turquoise spiral. The 2380 Hz cutoff left little treble, with more energy on the right. Separated the rims, opened the filter slightly and set reverse grain bursts against the breaks.
 
 ### Between Two Seconds
 
-- [x] 462 · [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) — Sea arch · One drop on one icicle. Checked from rendered stills and a measured mix, not by ear.
-- [x] 463 · [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) — White basin · One vermilion drop. Checked from rendered stills and a measured mix, not by ear.
-- [x] 464 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) — Black basalt · Water stopped in mid-air. Checked from rendered stills and a measured mix, not by ear.
-- [x] 465 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 466 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
+- [x] 459 · [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) — Sea arch · One drop on one icicle. Checked from rendered stills and a measured mix, not by ear.
+- [x] 460 · [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) — White basin · One vermilion drop. Checked from rendered stills and a measured mix, not by ear.
+- [x] 461 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) — Black basalt · Water stopped in mid-air. Checked from rendered stills and a measured mix, not by ear.
+- [x] 462 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 463 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
 
 ### The Wrong Side of the Railing
 
-- [x] 550 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) — Cedar ravine · Straight down onto black boulders. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 551 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) — Close up · Threads of water in a low sun. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 552 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) — Close up · A sheet of water tears in turquoise and pink light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 553 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) — Close up · Folds of water in orange and blue light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 554 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) — Redwall canyon · A torn sheet of water from below. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 555 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) — Basalt needles · One black stone in the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 556 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) — Basalt needles · Eight copper boulders under the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 557 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) — Cedar ravine · Jade boulders in white water. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 558 · [Soft Landing](https://thewaterfall.co/#p=iharum) — Close up · Liquid metal touches down. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 559 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) — Basalt needles · Lava comes over the edge. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
-- [x] 560 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) — Basalt needles · Ropes of water under northern lights. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 546 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) — Cedar ravine · Straight down onto black boulders. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 547 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) — Close up · Threads of water in a low sun. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 548 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) — Close up · A sheet of water tears in turquoise and pink light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 549 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) — Close up · Folds of water in orange and blue light. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 550 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) — Redwall canyon · A torn sheet of water from below. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 551 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) — Basalt needles · One black stone in the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 552 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) — Basalt needles · Eight copper boulders under the falls. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 553 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) — Cedar ravine · Jade boulders in white water. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 554 · [Soft Landing](https://thewaterfall.co/#p=iharum) — Close up · Liquid metal touches down. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 555 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) — Basalt needles · Lava comes over the edge. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
+- [x] 556 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) — Basalt needles · Ropes of water under northern lights. Checked from rendered stills, wide and on a phone, and for flashes. The sound was measured, not listened to.
 
 <a id="group-09"></a>
 
@@ -617,61 +616,61 @@
 
 ### The Last Starwood
 
-- [x] 343 · [Before the First Road](https://thewaterfall.co/#p=h3btxf) — Pale fog covered the foot of the forest fall. The field recording led the birds by 20 dB on the dry meters. Cleared the impact area and brought the bird replies and choir closer.
-- [x] 344 · [The Court of White Leaves](https://thewaterfall.co/#p=cowgiz) — The right edge of the curtain broke against marble beneath the pillars. The chant led the falls by 7 dB on the dry meters. Narrowed the landing, enlarged the pale leaves and widened the voice while restoring water underneath.
-- [x] 345 · [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) — The hot furnace competed with the waterwheel and hammer across the vault. The chant dominated between three-second hammer strikes. Pulled back, cooled the glare and gave each pair of stronger hammer blows one six-second water swell.
-- [x] 346 · [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) — The moon touched the rim and thick fog hid the stone tips. Grains and drone both reached about −10 dB on the dry meters. Lifted the moon, narrowed the landing and let a rising reverse phrase answer the choir.
-- [x] 347 · [The Red Mountain](https://thewaterfall.co/#p=qywhsm) — White lightning cut across the bright molten plunge and basalt spires. A low drone and embers carried the 65 Hz foundation. Cooled the glare, widened the molten foot and added three didgeridoo accents to the drone.
-- [x] 348 · [Beyond the Western Rain](https://thewaterfall.co/#p=sazqub) — Sun glare competed with the skiff’s lamp at the crossing. The final chant stood well above the backward water. Reduced the flare, warmed the lamp and placed a quiet sixteen-beat rainmaker behind the voice.
+- [x] 340 · [Before the First Road](https://thewaterfall.co/#p=h3btxf) — Pale fog covered the foot of the forest fall. The field recording led the birds by 20 dB on the dry meters. Cleared the impact area and brought the bird replies and choir closer.
+- [x] 341 · [The Court of White Leaves](https://thewaterfall.co/#p=cowgiz) — The right edge of the curtain broke against marble beneath the pillars. The chant led the falls by 7 dB on the dry meters. Narrowed the landing, enlarged the pale leaves and widened the voice while restoring water underneath.
+- [x] 342 · [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) — The hot furnace competed with the waterwheel and hammer across the vault. The chant dominated between three-second hammer strikes. Pulled back, cooled the glare and gave each pair of stronger hammer blows one six-second water swell.
+- [x] 343 · [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) — The moon touched the rim and thick fog hid the stone tips. Grains and drone both reached about −10 dB on the dry meters. Lifted the moon, narrowed the landing and let a rising reverse phrase answer the choir.
+- [x] 344 · [The Red Mountain](https://thewaterfall.co/#p=qywhsm) — White lightning cut across the bright molten plunge and basalt spires. A low drone and embers carried the 65 Hz foundation. Cooled the glare, widened the molten foot and added three didgeridoo accents to the drone.
+- [x] 345 · [Beyond the Western Rain](https://thewaterfall.co/#p=sazqub) — Sun glare competed with the skiff’s lamp at the crossing. The final chant stood well above the backward water. Reduced the flare, warmed the lamp and placed a quiet sixteen-beat rainmaker behind the voice.
 
 ### Hemp Forest
 
-- [x] 418 · [Cedar Bank Hemp](https://thewaterfall.co/#p=139re0) — Fine central shoots faded against the dark bank beside the white falls. The field recording led the birds by 14 dB on the dry meters. Moved closer, broadened the leaves and placed stronger bird replies opposite the field recording.
-- [x] 419 · [Canopy over Basalt](https://thewaterfall.co/#p=tp557u) — The overhead fans almost covered the wet basalt. Short grain bursts overtook the keys. Widened the overhead view, darkened the stone and thinned the grains to expose the keyboard pulse.
-- [x] 420 · [The Tall Stand](https://thewaterfall.co/#p=15zfcqf) — The tallest fibers crossed a bright break in the trees. The field recording competed with the high choir. Tilted up, brought side light across the stems and paired the choir with slow reversed grains.
-- [x] 421 · [Northern Lights in Bloom](https://thewaterfall.co/#p=1dsi0tk) — Two green flowers carried fine copper threads against the dark bank. The paired glass notes fell well below the field recording. Moved closer, brought out plum tones and lifted the two notes while keeping their fifth.
-- [x] 422 · [Indica in the Mist](https://thewaterfall.co/#p=1tsanj4) — Fog and a bright foreground stalk crossed the rightmost flowers. Dense grain peaks covered the lower choir. Cleared the stalk, softened the fog and drew out the reversed grains around a warmer vowel.
-- [x] 423 · [Sativa at Sundown](https://thewaterfall.co/#p=9wnbpi) — Amber leaves overlapped the pale waterfall in the closing view. The field recording led the evening insects by 23 dB on the dry meters. Lowered the sun, opened the leaf silhouettes and lifted the crickets against a quieter field recording.
+- [x] 415 · [Cedar Bank Hemp](https://thewaterfall.co/#p=139re0) — Fine central shoots faded against the dark bank beside the white falls. The field recording led the birds by 14 dB on the dry meters. Moved closer, broadened the leaves and placed stronger bird replies opposite the field recording.
+- [x] 416 · [Canopy over Basalt](https://thewaterfall.co/#p=tp557u) — The overhead fans almost covered the wet basalt. Short grain bursts overtook the keys. Widened the overhead view, darkened the stone and thinned the grains to expose the keyboard pulse.
+- [x] 417 · [The Tall Stand](https://thewaterfall.co/#p=15zfcqf) — The tallest fibers crossed a bright break in the trees. The field recording competed with the high choir. Tilted up, brought side light across the stems and paired the choir with slow reversed grains.
+- [x] 418 · [Northern Lights in Bloom](https://thewaterfall.co/#p=1dsi0tk) — Two green flowers carried fine copper threads against the dark bank. The paired glass notes fell well below the field recording. Moved closer, brought out plum tones and lifted the two notes while keeping their fifth.
+- [x] 419 · [Indica in the Mist](https://thewaterfall.co/#p=1tsanj4) — Fog and a bright foreground stalk crossed the rightmost flowers. Dense grain peaks covered the lower choir. Cleared the stalk, softened the fog and drew out the reversed grains around a warmer vowel.
+- [x] 420 · [Sativa at Sundown](https://thewaterfall.co/#p=9wnbpi) — Amber leaves overlapped the pale waterfall in the closing view. The field recording led the evening insects by 23 dB on the dry meters. Lowered the sun, opened the leaf silhouettes and lifted the crickets against a quieter field recording.
 
 ### Under New Management
 
-- [x] 457 · [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) — Municipal baths · Time-lapse growth. Checked from rendered stills and a measured mix, not by ear.
-- [x] 458 · [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) — Lily pond · Macro lens. Checked from rendered stills and a measured mix, not by ear.
-- [x] 459 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) — Ballcourt · Eye level with the flock. Checked from rendered stills and a measured mix, not by ear.
-- [x] 460 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) — Old forum · Leaf fall. Checked from rendered stills and a measured mix, not by ear.
-- [x] 461 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) — Power station · Blossom light. Checked from rendered stills and a measured mix, not by ear.
+- [x] 454 · [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) — Municipal baths · Time-lapse growth. Checked from rendered stills and a measured mix, not by ear.
+- [x] 455 · [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) — Lily pond · Macro lens. Checked from rendered stills and a measured mix, not by ear.
+- [x] 456 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) — Ballcourt · Eye level with the flock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 457 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) — Old forum · Leaf fall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 458 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) — Power station · Blossom light. Checked from rendered stills and a measured mix, not by ear.
 
 ### The Night the Sun Went Missing
 
-- [x] 495 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) — Desert canyon · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
-- [x] 496 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) — Black basalt · Straight down on a whirlpool. Checked from rendered stills and a measured mix, not by ear.
-- [x] 497 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) — Sea cave · A lamp behind frozen falls. Checked from rendered stills and a measured mix, not by ear.
-- [x] 498 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Hanging columns · The Earth below. Checked from rendered stills and a measured mix, not by ear.
-- [x] 499 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) — Tide pool · The sun afloat in it. Checked from rendered stills and a measured mix, not by ear.
-- [x] 500 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) — Poppy bank · A ringed planet overhead. Checked from rendered stills and a measured mix, not by ear.
+- [x] 492 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) — Desert canyon · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 493 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) — Black basalt · Straight down on a whirlpool. Checked from rendered stills and a measured mix, not by ear.
+- [x] 494 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) — Sea cave · A lamp behind frozen falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 495 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Hanging columns · The Earth below. Checked from rendered stills and a measured mix, not by ear.
+- [x] 496 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) — Tide pool · The sun afloat in it. Checked from rendered stills and a measured mix, not by ear.
+- [x] 497 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) — Poppy bank · A ringed planet overhead. Checked from rendered stills and a measured mix, not by ear.
 
 ### A Week in December
 
-- [x] 546 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) — Open highlands · One tree in moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
-- [x] 547 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) — Open highlands · Colored bulbs and a toy train by moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
-- [x] 548 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) — Sea arch · Candle lights on ice. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
-- [x] 549 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) — Basalt needles · Five blue spruces under the aurora. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 542 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) — Open highlands · One tree in moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 543 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) — Open highlands · Colored bulbs and a toy train by moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 544 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) — Sea arch · Candle lights on ice. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 545 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) — Basalt needles · Five blue spruces under the aurora. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 
 ### Two Thousand Rings
 
-- [x] 561 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) — Coast redwoods · A doe in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 562 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) — Coast redwoods · Evening sun in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 563 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) — Coast redwoods · Fireflies by moonlight. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 564 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) — Giant sequoias · Falling snow. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 557 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) — Coast redwoods · A doe in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 558 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) — Coast redwoods · Evening sun in the fog. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 559 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) — Coast redwoods · Fireflies by moonlight. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 560 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) — Giant sequoias · Falling snow. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 
 ### Walk Softly
 
-- [x] 565 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) — Cedar ravine · A doe and her fawn at dawn. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 566 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) — Skylit cave · Hanging moss after rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 567 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 568 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 569 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Deep moss · A fallow buck in soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
-- [x] 570 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 561 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) — Cedar ravine · A doe and her fawn at dawn. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 562 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) — Skylit cave · Hanging moss after rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 563 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) — White rock · Royal palms at noon. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 564 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) — Coconut palms · Storm coming ashore. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 565 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) — Deep moss · A fallow buck in soft rain. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
+- [x] 566 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) — Red stag · Snow on the brink. Checked from rendered stills, wide and on a phone. Flashing and loudness were measured, the sound was not listened to.
 
 <a id="group-10"></a>
 
@@ -770,54 +769,51 @@
 ### Machine Garden
 
 - [x] 301 · [The Singing Spine](https://thewaterfall.co/#p=1p41voa) — Centered the rib vaults and softened the white reflection below the liquid metal. Raised the five glass strikes above the drone, one for each vault. Their peaks went from 4.5 dB below it to 2 dB above.
-- [x] 302 · [Amber Lens](https://thewaterfall.co/#p=vkkcm4) — Both pylons now fit around the sixteen shutters. Moved the glare off the right tower and centered the amber eye. Brought the bells closer to the grain bursts, reducing the peak gap from 14 to 5 dB.
-- [x] 303 · [The Brine Organ](https://thewaterfall.co/#p=1w09kx3) — The front resonators hid two of the red rings. Raised the view and reduced their size until all five showed. Cut the water peaks by nearly 8 dB and gave the organ a slowly shifting vowel.
-- [x] 304 · [Salvage Weather](https://thewaterfall.co/#p=1i90reu) — Reframed the robot so the bearing and hook stand clear of the crane. The grain peaks were 12 dB above the metal. Shortened that gap to 3 dB and placed the bells opposite the mechanical sound.
-- [x] 305 · [Weld Light](https://thewaterfall.co/#p=vvatod) — Moved closer to the workbenches and sharpened the reflected sparks. Reduced the water recording by 5 dB at its peak. A low metallic rasp on the left now answers the bells on the right.
-- [x] 306 · [The Last Dry Dock](https://thewaterfall.co/#p=1nzcvrk) — The upper gantry and crane tips were cropped. Raised the view to include the rigging above the stranded ship. Added Shore wash on the hull side and moved the metal to the crane side.
+- [x] 302 · [Weld Light](https://thewaterfall.co/#p=vvatod) — Moved closer to the workbenches and sharpened the reflected sparks. Reduced the water recording by 5 dB at its peak. A low metallic rasp on the left now answers the bells on the right.
+- [x] 303 · [The Last Dry Dock](https://thewaterfall.co/#p=1nzcvrk) — The upper gantry and crane tips were cropped. Raised the view to include the rigging above the stranded ship. Added Shore wash on the hull side and moved the metal to the crane side.
 
 ### Worlds on a Wire
 
-- [x] 349 · [Annex D](https://thewaterfall.co/#p=10oyxih) — Kept the gap between the blue cube and red sphere above the checkerboard. Separated the grains and bells across the speakers. The opening rose from −28.4 to −26.8 dBFS RMS.
-- [x] 350 · [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) — The turquoise orb sits neatly between the columns and casts a bright mark on the pool. Kept the chant out front, about 4 dB above the water recording at its peak.
-- [x] 351 · [The Windmill Demo](https://thewaterfall.co/#p=12g0vln) — Glare above and below the windmill swallowed the ends of the sails. Turned the sun aside to recover their reflections. Raised the bird calls by 7 dB at their peak and moved them toward the trees.
-- [x] 352 · [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) — The four stepped pairs leave a clear path to the waterfall. The stereo field was narrow beside the spread of the towers. Moved grains left and metal right. Stereo correlation fell from 0.84 to 0.63.
-- [x] 353 · [Space Two](https://thewaterfall.co/#p=eg8fev) — One saucer hid behind another. Rotated the view and spaced all four across the sky while keeping Jupiter in the narrower frame. Softened the drums by 2 dB at their peak and spread the bells.
+- [x] 346 · [Annex D](https://thewaterfall.co/#p=10oyxih) — Kept the gap between the blue cube and red sphere above the checkerboard. Separated the grains and bells across the speakers. The opening rose from −28.4 to −26.8 dBFS RMS.
+- [x] 347 · [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) — The turquoise orb sits neatly between the columns and casts a bright mark on the pool. Kept the chant out front, about 4 dB above the water recording at its peak.
+- [x] 348 · [The Windmill Demo](https://thewaterfall.co/#p=12g0vln) — Glare above and below the windmill swallowed the ends of the sails. Turned the sun aside to recover their reflections. Raised the bird calls by 7 dB at their peak and moved them toward the trees.
+- [x] 349 · [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) — The four stepped pairs leave a clear path to the waterfall. The stereo field was narrow beside the spread of the towers. Moved grains left and metal right. Stereo correlation fell from 0.84 to 0.63.
+- [x] 350 · [Space Two](https://thewaterfall.co/#p=eg8fev) — One saucer hid behind another. Rotated the view and spaced all four across the sky while keeping Jupiter in the narrower frame. Softened the drums by 2 dB at their peak and spread the bells.
 
 ### Second Shift
 
-- [x] 367 · [Flood Control Room](https://thewaterfall.co/#p=l6hqt) — The four chimney tops were out of frame. Pulled back to include their beacons and thinned the mist by the lower lamps. Brought the spillway up to within 2 dB of the grains, from a gap of nearly 10 dB.
-- [x] 368 · [Weathering Yard](https://thewaterfall.co/#p=1yxz9z3) — A white patch of sky met the lip of the fall. Moved the sun above the rusted panels and lowered the ridge. Quieter choir leaves room for metal on the right and bells on the left.
-- [x] 369 · [Acid Test No. 5](https://thewaterfall.co/#p=1o5naxc) — Rock hid parts of both burning drums. Moved them inward until both platforms cleared the banks. Lengthened the grains from 31 to 55 ms and softened the hats. The largest sample jump fell from 0.173 to 0.112.
-- [x] 370 · [Chromium Test Chamber](https://thewaterfall.co/#p=2xcq6p) — Five broad streams now carry the pink fog reflection through the silver wall. More than half the mix power sat below 90 Hz. Trimmed bass on synth, grains and drums to bring that share down to about 42%.
-- [x] 371 · [Tile Works at Dawn](https://thewaterfall.co/#p=1hxaei2) — Warm light now crosses the blue tiles at the lip. Eased the sustained chant and added a low drone for the pumps. The gap between quiet and loud passages grew from 1.8 to 3.8 dB.
+- [x] 364 · [Flood Control Room](https://thewaterfall.co/#p=l6hqt) — The four chimney tops were out of frame. Pulled back to include their beacons and thinned the mist by the lower lamps. Brought the spillway up to within 2 dB of the grains, from a gap of nearly 10 dB.
+- [x] 365 · [Weathering Yard](https://thewaterfall.co/#p=1yxz9z3) — A white patch of sky met the lip of the fall. Moved the sun above the rusted panels and lowered the ridge. Quieter choir leaves room for metal on the right and bells on the left.
+- [x] 366 · [Acid Test No. 5](https://thewaterfall.co/#p=1o5naxc) — Rock hid parts of both burning drums. Moved them inward until both platforms cleared the banks. Lengthened the grains from 31 to 55 ms and softened the hats. The largest sample jump fell from 0.173 to 0.112.
+- [x] 367 · [Chromium Test Chamber](https://thewaterfall.co/#p=2xcq6p) — Five broad streams now carry the pink fog reflection through the silver wall. More than half the mix power sat below 90 Hz. Trimmed bass on synth, grains and drums to bring that share down to about 42%.
+- [x] 368 · [Tile Works at Dawn](https://thewaterfall.co/#p=1hxaei2) — Warm light now crosses the blue tiles at the lip. Eased the sustained chant and added a low drone for the pumps. The gap between quiet and loud passages grew from 1.8 to 3.8 dB.
 
 ### Future Sound of Manchester
 
-- [x] 434 · [Rain at Lock 92](https://thewaterfall.co/#p=kv2tva) — Kept the close view of rain crossing the gate lights. The three notes cut from the spill peak about 10 dB above the drums, leaving the rain line in front.
-- [x] 435 · [Half the Windows in Ancoats](https://thewaterfall.co/#p=10j8qx8) — Kept both chimney lights in view above the banks of amber windows. The drum kit and bass synth already peak within 1 dB of each other. The channels differ by just 0.2 dB.
-- [x] 436 · [The Irwell Runs Red](https://thewaterfall.co/#p=1hlddtc) — Kept the high angle that follows the red dye from the crest into the pool. The thirteen-step grain pattern and doubled snare leave an 8 dB range between quiet and loud passages.
-- [x] 437 · [Voices Under Deansgate](https://thewaterfall.co/#p=q3ev0q) — Kept the narrow teal opening above the cave and the drumless break. Eased the choir and drone behind the reversed grains. The step up from the previous scene fell from 2.7 to 1.3 dB in the individual renders.
-- [x] 438 · [Moss on the Spillway](https://thewaterfall.co/#p=1gqe32c) — The side light catches the shoots between the spillway ribs. Kept the return of the drums two steps behind the thirteen-step figure. The opening measured −24.8 dBFS RMS, within 0.3 dB of the revised cave.
-- [x] 439 · [The Drowned Moor](https://thewaterfall.co/#p=xij6t8) — Basalt intruded through the upper curtain. Bowed the water forward above the bridge and kept the moon clear of the columns. Lowered the drone peak by 2.5 dB to give the slow kick more room.
-- [x] 440 · [Two Dawns at Longdendale](https://thewaterfall.co/#p=7p80qq) — The larger sun touched the left edge of the crest. Raised it slightly and reduced its size. Kept the original camera and octave return of the rain line. The shortened tour looped back to Lock 92 within 0.1 dB.
+- [x] 431 · [Rain at Lock 92](https://thewaterfall.co/#p=kv2tva) — Kept the close view of rain crossing the gate lights. The three notes cut from the spill peak about 10 dB above the drums, leaving the rain line in front.
+- [x] 432 · [Half the Windows in Ancoats](https://thewaterfall.co/#p=10j8qx8) — Kept both chimney lights in view above the banks of amber windows. The drum kit and bass synth already peak within 1 dB of each other. The channels differ by just 0.2 dB.
+- [x] 433 · [The Irwell Runs Red](https://thewaterfall.co/#p=1hlddtc) — Kept the high angle that follows the red dye from the crest into the pool. The thirteen-step grain pattern and doubled snare leave an 8 dB range between quiet and loud passages.
+- [x] 434 · [Voices Under Deansgate](https://thewaterfall.co/#p=q3ev0q) — Kept the narrow teal opening above the cave and the drumless break. Eased the choir and drone behind the reversed grains. The step up from the previous scene fell from 2.7 to 1.3 dB in the individual renders.
+- [x] 435 · [Moss on the Spillway](https://thewaterfall.co/#p=1gqe32c) — The side light catches the shoots between the spillway ribs. Kept the return of the drums two steps behind the thirteen-step figure. The opening measured −24.8 dBFS RMS, within 0.3 dB of the revised cave.
+- [x] 436 · [The Drowned Moor](https://thewaterfall.co/#p=xij6t8) — Basalt intruded through the upper curtain. Bowed the water forward above the bridge and kept the moon clear of the columns. Lowered the drone peak by 2.5 dB to give the slow kick more room.
+- [x] 437 · [Two Dawns at Longdendale](https://thewaterfall.co/#p=7p80qq) — The larger sun touched the left edge of the crest. Raised it slightly and reduced its size. Kept the original camera and octave return of the rain line. The shortened tour looped back to Lock 92 within 0.1 dB.
 
 ### Last Call at the Pier
 
-- [x] 492 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) — Drainage canal · Street lamps. Checked from rendered stills and a measured mix, not by ear.
-- [x] 493 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
-- [x] 494 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 489 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) — Drainage canal · Street lamps. Checked from rendered stills and a measured mix, not by ear.
+- [x] 490 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
+- [x] 491 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
 
 ### Follow the Water
 
 Checked the opening and frame 48 at High. Measured each stereo mix in the browser for 36 seconds at 48 kHz. Left and right levels stayed within 0.2 dB of each other.
 
-- [x] 583 · [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) — The parasols frame the blue pool and leave the splash clear. The opening mix measures −18.4 LUFS with a −10.4 dBTP peak.
-- [x] 584 · [Room With an Aqueduct](https://thewaterfall.co/#p=iht0ab) — The tighter crop keeps the whole arch in view above the water. The terrace mix changes by just 0.1 LU, to −18.3 LUFS.
-- [x] 585 · [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) — The green columns and ladders separate the pool from the corridor. The quieter interior measures −21.4 LUFS, down 3.1 LU from the terrace.
-- [x] 586 · [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) — The gold rails carry the eye upstream, with the moving surface visible beneath the lights. The mix holds close to the previous room at −21.1 LUFS.
-- [x] 587 · [Night Gate Seven](https://thewaterfall.co/#p=xufzk9) — The blue lights leave the gate and its opening distinct above the white water. The level stays at −21.2 LUFS with a −12.4 dBTP peak.
-- [x] 588 · [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) — Daylight brings out the rails on both sides of the basin. The mix rises to −19.6 LUFS as the roof opens and retains 11.4 dB of peak headroom.
+- [x] 579 · [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) — The parasols frame the blue pool and leave the splash clear. The opening mix measures −18.4 LUFS with a −10.4 dBTP peak.
+- [x] 580 · [Room With an Aqueduct](https://thewaterfall.co/#p=iht0ab) — The tighter crop keeps the whole arch in view above the water. The terrace mix changes by just 0.1 LU, to −18.3 LUFS.
+- [x] 581 · [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) — The green columns and ladders separate the pool from the corridor. The quieter interior measures −21.4 LUFS, down 3.1 LU from the terrace.
+- [x] 582 · [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) — The gold rails carry the eye upstream, with the moving surface visible beneath the lights. The mix holds close to the previous room at −21.1 LUFS.
+- [x] 583 · [Night Gate Seven](https://thewaterfall.co/#p=xufzk9) — The blue lights leave the gate and its opening distinct above the white water. The level stays at −21.2 LUFS with a −12.4 dBTP peak.
+- [x] 584 · [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) — Daylight brings out the rails on both sides of the basin. The mix rises to −19.6 LUFS as the roof opens and retains 11.4 dB of peak headroom.
 
 <a id="group-12"></a>
 
@@ -825,77 +821,77 @@ Checked the opening and frame 48 at High. Measured each stereo mix in the browse
 
 ### Paper Current
 
-- [x] 311 · [The Big Drip](https://thewaterfall.co/#p=116i5pp) — The crooked tooth and curling ribs nearly squeezed the pool out of frame. Lowered the view and eased the dark ink. Three water taps in eleven steps now cut through softer grains and a quieter shaker.
-- [x] 312 · [The Apricot Sea](https://thewaterfall.co/#p=1ab7u61) — The smaller sun grazed a stone point above the blue pool. Lifted the disc and dimmed the sky. Eased the low keys, widened the bells and left three light hat strokes in eleven steps.
-- [x] 313 · [A Quiet Appetite](https://thewaterfall.co/#p=v2vfp6) — Dense hatching crowded the wide eyes and crooked stems. Lightened the ink around the pool and slowed the grain attack. The high chirps now come from the left, opposite the crickets.
-- [x] 314 · [The Night Crew](https://thewaterfall.co/#p=7khfbv) — The flame repeats the red of the water under the bridge. Pulled back to clear the skyline and opened the shadows. A shorter grain attack and softer hats give the heavy drums more definition.
+- [x] 308 · [The Big Drip](https://thewaterfall.co/#p=116i5pp) — The crooked tooth and curling ribs nearly squeezed the pool out of frame. Lowered the view and eased the dark ink. Three water taps in eleven steps now cut through softer grains and a quieter shaker.
+- [x] 309 · [The Apricot Sea](https://thewaterfall.co/#p=1ab7u61) — The smaller sun grazed a stone point above the blue pool. Lifted the disc and dimmed the sky. Eased the low keys, widened the bells and left three light hat strokes in eleven steps.
+- [x] 310 · [A Quiet Appetite](https://thewaterfall.co/#p=v2vfp6) — Dense hatching crowded the wide eyes and crooked stems. Lightened the ink around the pool and slowed the grain attack. The high chirps now come from the left, opposite the crickets.
+- [x] 311 · [The Night Crew](https://thewaterfall.co/#p=7khfbv) — The flame repeats the red of the water under the bridge. Pulled back to clear the skyline and opened the shadows. A shorter grain attack and softer hats give the heavy drums more definition.
 
 ### The Black Index
 
-- [x] 315 · [Water for Bones](https://thewaterfall.co/#p=6q6k98) — The angled jaw crowded the turquoise splash between the ribs. Pulled back and thinned the mist. Easing the beat and spreading the bell replies reduced the gap between their peaks from 9 dB to 5.
-- [x] 316 · [A Measure of Rain](https://thewaterfall.co/#p=1jlfbrx) — Posts lead the eye to a sepia arch that faded into the sky. Restored the outline with wider hatch spacing and darker exposure. Short grains and bright drops fill the gaps in a softer solo chant.
-- [x] 317 · [The Lacquer Garden](https://thewaterfall.co/#p=14xm90q) — A black disc hangs just inside the arch over the red water. Darkened the print and opened up the hatching. The chant peaked 14 dB above the bells. Spread the voices and lifted the bells and bird calls.
-- [x] 318 · [The White Cut](https://thewaterfall.co/#p=137thip) — The ceiling tubes and their reflections pulled away from the white fall. Squared the view and opened the corridor. A softer wooden pulse, sharp reversed grains and an 86 ms predelay give each knock a hollow reply.
+- [x] 312 · [Water for Bones](https://thewaterfall.co/#p=6q6k98) — The angled jaw crowded the turquoise splash between the ribs. Pulled back and thinned the mist. Easing the beat and spreading the bell replies reduced the gap between their peaks from 9 dB to 5.
+- [x] 313 · [A Measure of Rain](https://thewaterfall.co/#p=1jlfbrx) — Posts lead the eye to a sepia arch that faded into the sky. Restored the outline with wider hatch spacing and darker exposure. Short grains and bright drops fill the gaps in a softer solo chant.
+- [x] 314 · [The Lacquer Garden](https://thewaterfall.co/#p=14xm90q) — A black disc hangs just inside the arch over the red water. Darkened the print and opened up the hatching. The chant peaked 14 dB above the bells. Spread the voices and lifted the bells and bird calls.
+- [x] 315 · [The White Cut](https://thewaterfall.co/#p=137thip) — The ceiling tubes and their reflections pulled away from the white fall. Squared the view and opened the corridor. A softer wooden pulse, sharp reversed grains and an 86 ms predelay give each knock a hollow reply.
 
 ### The Quiet Brush
 
-- [x] 319 · [Snow Above Stillwater](https://thewaterfall.co/#p=v49wek) — Kept the narrow blue reflection between the snowy pines. Backward sweeps peaked 14 dB above the bells. A slower grain attack and less resonance let the wider bell notes ring out.
-- [x] 320 · [Two Little Pines](https://thewaterfall.co/#p=10sukeg) — The brown boat crosses the reflection between two pines. Kept that framing and eased the broad field recording. Brought the calls closer on the left, opposite the grains, over a 15-second swell.
-- [x] 321 · [The Last Warm Light](https://thewaterfall.co/#p=j1u5jh) — Amber ribbons and red leaves reflect across the dark water. The field recording covered the insects at dusk. Eased the field and grains, with crickets on the right and birds on the left.
-- [x] 322 · [A Place for the Mist](https://thewaterfall.co/#p=3sn3fk) — The beacon blurred into the fog under a violet sky. Reduced bloom and thinned the mist. Softened the drone and lifted the bells over a longer swell. The gap between their peaks fell from 15 to 4 dB.
+- [x] 316 · [Snow Above Stillwater](https://thewaterfall.co/#p=v49wek) — Kept the narrow blue reflection between the snowy pines. Backward sweeps peaked 14 dB above the bells. A slower grain attack and less resonance let the wider bell notes ring out.
+- [x] 317 · [Two Little Pines](https://thewaterfall.co/#p=10sukeg) — The brown boat crosses the reflection between two pines. Kept that framing and eased the broad field recording. Brought the calls closer on the left, opposite the grains, over a 15-second swell.
+- [x] 318 · [The Last Warm Light](https://thewaterfall.co/#p=j1u5jh) — Amber ribbons and red leaves reflect across the dark water. The field recording covered the insects at dusk. Eased the field and grains, with crickets on the right and birds on the left.
+- [x] 319 · [A Place for the Mist](https://thewaterfall.co/#p=3sn3fk) — The beacon blurred into the fog under a violet sky. Reduced bloom and thinned the mist. Softened the drone and lifted the bells over a longer swell. The gap between their peaks fell from 15 to 4 dB.
 
 ### Light in Transit
 
-- [x] 323 · [Parrot Patrol](https://thewaterfall.co/#p=lgc8c5) — Scarlet wings crossed the palm crowns above the twin blue streams. Shortened the palms and opened the flight path. Lifted the macaw calls and set the warbling keys a little to the right.
-- [x] 324 · [The Bronze Giant](https://thewaterfall.co/#p=1gun3mp) — The shrines nearly touched the top edge above the turquoise eyes. Centered the bronze face and made room for both roofs. Raised the glass part an octave and eased the kicks. The percussion peak fell 1.9 dB, leaving space for the sliding 55 Hz bass.
-- [x] 325 · [A Lantern in the Rain](https://thewaterfall.co/#p=fs3da6) — Fireflies competed with the lamp at the end of the boat. Dimmed the swarm and left more blue water around the bow. A softer vocal answer leaves space for bells on the right and rain on the left.
-- [x] 326 · [Tide at Daybreak](https://thewaterfall.co/#p=iaoblb) — The beam crosses a bright disc beyond the lighthouse. Reduced the glare around the larger sun. Widened the sustained chant and lengthened the reversed grain attack over a 17-second swell.
+- [x] 320 · [Parrot Patrol](https://thewaterfall.co/#p=lgc8c5) — Scarlet wings crossed the palm crowns above the twin blue streams. Shortened the palms and opened the flight path. Lifted the macaw calls and set the warbling keys a little to the right.
+- [x] 321 · [The Bronze Giant](https://thewaterfall.co/#p=1gun3mp) — The shrines nearly touched the top edge above the turquoise eyes. Centered the bronze face and made room for both roofs. Raised the glass part an octave and eased the kicks. The percussion peak fell 1.9 dB, leaving space for the sliding 55 Hz bass.
+- [x] 322 · [A Lantern in the Rain](https://thewaterfall.co/#p=fs3da6) — Fireflies competed with the lamp at the end of the boat. Dimmed the swarm and left more blue water around the bow. A softer vocal answer leaves space for bells on the right and rain on the left.
+- [x] 323 · [Tide at Daybreak](https://thewaterfall.co/#p=iaoblb) — The beam crosses a bright disc beyond the lighthouse. Reduced the glare around the larger sun. Widened the sustained chant and lengthened the reversed grain attack over a 17-second swell.
 
 ### The Rain Camera
 
-- [x] 397 · [Milkweed at Noon](https://thewaterfall.co/#p=1mcirii) — Kept the broad white curtain between dark ferns and tiny yellow lights. Bird calls peaked 18 dB below the rolled keys. Lifted the birds on the left and eased the keyboard part.
-- [x] 398 · [Pocketful of Sun](https://thewaterfall.co/#p=j8h0e1) — Three white streams cast three reflections below the hidden sun. A low choir carries the swinging kick and seven shaker strokes per bar. Kept the opening at −20.8 LUFS and checked both tours through the next dissolve.
-- [x] 399 · [Plum Receiver](https://thewaterfall.co/#p=mfpbm4) — Lifted the shadows around two curving violet streams. The held ninth disappeared between louder scenes. Restored the keys, low choir and wooden pulse. The opening rose from −31.7 to −21.6 LUFS at the same 64 BPM.
-- [x] 400 · [Rain on Both Sides](https://thewaterfall.co/#p=1mlrpm3) — The sphere now sits to the right, large enough to show a second fall through the rain. Slowed the grain attack and moved the keys left, with a breathing vowel on the right.
-- [x] 401 · [The Sky Is in the Pool](https://thewaterfall.co/#p=c97y01) — A folded blue curtain hides the sky, but the turquoise aurora appears in the pool. Held keys and reversed grains both peaked near −8.7 dBFS above a low choir. Kept the framing and balance.
-- [x] 402 · [The Listening Tube](https://thewaterfall.co/#p=z6n0m9) — The close view filled with water. Widened it to show the dark overhang and a crease between the streams. Eased the drone and lengthened the reversed swells around three taps in nineteen steps.
-- [x] 403 · [A Signal in the Sleet](https://thewaterfall.co/#p=1ua2oz) — Kept the hourglass of water against gray ice and falling flakes. The opening reached −18.3 LUFS. Softer grains, a lower drone and less output trim brought it to −20.3 LUFS and cleared the bell repeats.
-- [x] 404 · [Blue Until Morning](https://thewaterfall.co/#p=iwilm5) — The vertical aurora echoes the narrow blue streams. The opening keyboard figure returns over a low drone. Eased that drone and moved the keys left, reducing the rightward level difference from 1.14 to 0.70 dB.
+- [x] 394 · [Milkweed at Noon](https://thewaterfall.co/#p=1mcirii) — Kept the broad white curtain between dark ferns and tiny yellow lights. Bird calls peaked 18 dB below the rolled keys. Lifted the birds on the left and eased the keyboard part.
+- [x] 395 · [Pocketful of Sun](https://thewaterfall.co/#p=j8h0e1) — Three white streams cast three reflections below the hidden sun. A low choir carries the swinging kick and seven shaker strokes per bar. Kept the opening at −20.8 LUFS and checked both tours through the next dissolve.
+- [x] 396 · [Plum Receiver](https://thewaterfall.co/#p=mfpbm4) — Lifted the shadows around two curving violet streams. The held ninth disappeared between louder scenes. Restored the keys, low choir and wooden pulse. The opening rose from −31.7 to −21.6 LUFS at the same 64 BPM.
+- [x] 397 · [Rain on Both Sides](https://thewaterfall.co/#p=1mlrpm3) — The sphere now sits to the right, large enough to show a second fall through the rain. Slowed the grain attack and moved the keys left, with a breathing vowel on the right.
+- [x] 398 · [The Sky Is in the Pool](https://thewaterfall.co/#p=c97y01) — A folded blue curtain hides the sky, but the turquoise aurora appears in the pool. Held keys and reversed grains both peaked near −8.7 dBFS above a low choir. Kept the framing and balance.
+- [x] 399 · [The Listening Tube](https://thewaterfall.co/#p=z6n0m9) — The close view filled with water. Widened it to show the dark overhang and a crease between the streams. Eased the drone and lengthened the reversed swells around three taps in nineteen steps.
+- [x] 400 · [A Signal in the Sleet](https://thewaterfall.co/#p=1ua2oz) — Kept the hourglass of water against gray ice and falling flakes. The opening reached −18.3 LUFS. Softer grains, a lower drone and less output trim brought it to −20.3 LUFS and cleared the bell repeats.
+- [x] 401 · [Blue Until Morning](https://thewaterfall.co/#p=iwilm5) — The vertical aurora echoes the narrow blue streams. The opening keyboard figure returns over a low drone. Eased that drone and moved the keys left, reducing the rightward level difference from 1.14 to 0.70 dB.
 
 ### Reverse Label
 
-- [x] 405 · [Radio at the Narrows](https://thewaterfall.co/#p=yix38a) — The broad curtain now bends left against the sandstone. Keys peaked 13 dB above the drums. Brought the 84 BPM beat forward and shortened the glint that follows each strike.
-- [x] 406 · [Two Signals West](https://thewaterfall.co/#p=vc79zz) — Raised the moon above two linked blue streams, leaving a dark wedge between them. The lower keyboard figure covered the backbeat. Eased the keys and raised the drums while keeping the sparse high ticks.
-- [x] 407 · [Black on Chrome](https://thewaterfall.co/#p=16wbvyp) — The tips of the chrome strands disappeared in glare. Widened the view and reduced bloom along the dark blue walls. Kept the bouncing bass and clipped kick pattern clear of extra grains.
-- [x] 408 · [Off Air at Dawn](https://thewaterfall.co/#p=szg5nv) — Haze and glare flattened the sandstone around the closing pool. Reduced both and brought out a side jet. Eased the sustained keys so the return to 84 BPM carries through the loop.
+- [x] 402 · [Radio at the Narrows](https://thewaterfall.co/#p=yix38a) — The broad curtain now bends left against the sandstone. Keys peaked 13 dB above the drums. Brought the 84 BPM beat forward and shortened the glint that follows each strike.
+- [x] 403 · [Two Signals West](https://thewaterfall.co/#p=vc79zz) — Raised the moon above two linked blue streams, leaving a dark wedge between them. The lower keyboard figure covered the backbeat. Eased the keys and raised the drums while keeping the sparse high ticks.
+- [x] 404 · [Black on Chrome](https://thewaterfall.co/#p=16wbvyp) — The tips of the chrome strands disappeared in glare. Widened the view and reduced bloom along the dark blue walls. Kept the bouncing bass and clipped kick pattern clear of extra grains.
+- [x] 405 · [Off Air at Dawn](https://thewaterfall.co/#p=szg5nv) — Haze and glare flattened the sandstone around the closing pool. Reduced both and brought out a side jet. Eased the sustained keys so the return to 84 BPM carries through the loop.
 
 ### Living Score
 
-- [x] 409 · [Green Counterpoint](https://thewaterfall.co/#p=81vjdq) — A fine left stream runs beside a silver curtain in green shade. Wet growth triggered 19 notes in the tour render. Kept the low tones under the crackling wash and the impact response on the rock.
-- [x] 410 · [The Bell in the Leaf](https://thewaterfall.co/#p=1de9d59) — A thin stream threads between yellow blossoms and the broad fall. Fourteen opening shoots plucked fourteen notes during the replay. Kept the close view and the clear gaps between the bell tones.
-- [x] 411 · [The Blue Tributary](https://thewaterfall.co/#p=10jiv4e) — Blue and gold traces bend over the lip of the winding channel. Six arrivals of pigment moved the grain playhead, with hollow drops under a rising whistle. Kept the view along the bend and the live response.
-- [x] 412 · [Carmine Returns](https://thewaterfall.co/#p=cblhfl) — A carmine streak turns down the bright face of the fall beside a gold stripe. Nine pigment arrivals sounded nine low notes against the reversing swells. Kept the close crop and the timing of the strikes.
-- [x] 413 · [Porcelain Eddy](https://thewaterfall.co/#p=b48aos) — Cream pools interrupt tight rings of navy and gold in the overhead view. Eight surges of dye shifted the grain playhead under a metallic swell. Kept the abstract framing and the pitch response to concentration.
-- [x] 414 · [The Violet Bank](https://thewaterfall.co/#p=l5mx3z) — The blue fall leaves a strip of violet rings visible along the bank. Twelve bursts of growth opened the echo around high, chirping drops. Kept the low camera and the changing gaps between replies.
-- [x] 415 · [The Third Shift](https://thewaterfall.co/#p=6yws5) — A vine climbs beside the gauge under amber factory lights. New shoots played 23 breathy notes over a low hum while rain changed the tone. Kept the close view of the stem and the pipes.
-- [x] 416 · [A Scale of Ice](https://thewaterfall.co/#p=vhk6yk) — Bright water ribs show through a mostly frozen blue wall. The rising hiss still leaves room for high bell tones. Kept the ice coverage after eight growth pulses passed through the partially frozen scene.
-- [x] 417 · [Gold at the Outcrop](https://thewaterfall.co/#p=rkziy5) — Ochre marks surround the narrow side jet. Seven bursts of wet growth added short notes over the steady kick and hats. Kept the rain response and checked the 2.08 dB rise back into Green Counterpoint.
+- [x] 406 · [Green Counterpoint](https://thewaterfall.co/#p=81vjdq) — A fine left stream runs beside a silver curtain in green shade. Wet growth triggered 19 notes in the tour render. Kept the low tones under the crackling wash and the impact response on the rock.
+- [x] 407 · [The Bell in the Leaf](https://thewaterfall.co/#p=1de9d59) — A thin stream threads between yellow blossoms and the broad fall. Fourteen opening shoots plucked fourteen notes during the replay. Kept the close view and the clear gaps between the bell tones.
+- [x] 408 · [The Blue Tributary](https://thewaterfall.co/#p=10jiv4e) — Blue and gold traces bend over the lip of the winding channel. Six arrivals of pigment moved the grain playhead, with hollow drops under a rising whistle. Kept the view along the bend and the live response.
+- [x] 409 · [Carmine Returns](https://thewaterfall.co/#p=cblhfl) — A carmine streak turns down the bright face of the fall beside a gold stripe. Nine pigment arrivals sounded nine low notes against the reversing swells. Kept the close crop and the timing of the strikes.
+- [x] 410 · [Porcelain Eddy](https://thewaterfall.co/#p=b48aos) — Cream pools interrupt tight rings of navy and gold in the overhead view. Eight surges of dye shifted the grain playhead under a metallic swell. Kept the abstract framing and the pitch response to concentration.
+- [x] 411 · [The Violet Bank](https://thewaterfall.co/#p=l5mx3z) — The blue fall leaves a strip of violet rings visible along the bank. Twelve bursts of growth opened the echo around high, chirping drops. Kept the low camera and the changing gaps between replies.
+- [x] 412 · [The Third Shift](https://thewaterfall.co/#p=6yws5) — A vine climbs beside the gauge under amber factory lights. New shoots played 23 breathy notes over a low hum while rain changed the tone. Kept the close view of the stem and the pipes.
+- [x] 413 · [A Scale of Ice](https://thewaterfall.co/#p=vhk6yk) — Bright water ribs show through a mostly frozen blue wall. The rising hiss still leaves room for high bell tones. Kept the ice coverage after eight growth pulses passed through the partially frozen scene.
+- [x] 414 · [Gold at the Outcrop](https://thewaterfall.co/#p=rkziy5) — Ochre marks surround the narrow side jet. Seven bursts of wet growth added short notes over the steady kick and hats. Kept the rain response and checked the 2.08 dB rise back into Green Counterpoint.
 
 ### Colourfast
 
-- [x] 487 · [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) — Basalt needles · A running stitch. Checked from rendered stills and a measured mix, not by ear.
-- [x] 488 · [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) — Open highlands · Marbled river. Checked from rendered stills and a measured mix, not by ear.
-- [x] 489 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
-- [x] 490 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
-- [x] 491 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.
+- [x] 484 · [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) — Basalt needles · A running stitch. Checked from rendered stills and a measured mix, not by ear.
+- [x] 485 · [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) — Open highlands · Marbled river. Checked from rendered stills and a measured mix, not by ear.
+- [x] 486 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
+- [x] 487 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
+- [x] 488 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.
 
 ### Synesthesia
 
-- [x] 578 · [The Beacon Holds Its Breath](https://thewaterfall.co/#p=xyihu2) — Raised the frame to clear the weather vane. Even on a narrow screen the light stays in the sample. Brought the low end up to meet the next shot.
-- [x] 579 · [A Sliver of Cyan](https://thewaterfall.co/#p=o0w6a7) — Narrowed the sweep to keep the white edges of the ice. The 185° band widened the reverb from 33% to 131% on the wide pass.
-- [x] 580 · [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) — Lifted the cave roof off the firebox. The warm patch brought spray down from 69% to 17% while the fall behind it stayed blue.
-- [x] 581 · [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) — Slowed the wheel between runs so the edges could rearm. Saw separate spray bursts and recovery of the field recording in both wide and portrait renders.
-- [x] 582 · [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) — Kept both banks of flowers in the wide frame and included the pool in the sample for portrait. Measured up to 7 dB of master gain reduction as color returned.
+- [x] 574 · [The Beacon Holds Its Breath](https://thewaterfall.co/#p=xyihu2) — Raised the frame to clear the weather vane. Even on a narrow screen the light stays in the sample. Brought the low end up to meet the next shot.
+- [x] 575 · [A Sliver of Cyan](https://thewaterfall.co/#p=o0w6a7) — Narrowed the sweep to keep the white edges of the ice. The 185° band widened the reverb from 33% to 131% on the wide pass.
+- [x] 576 · [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) — Lifted the cave roof off the firebox. The warm patch brought spray down from 69% to 17% while the fall behind it stayed blue.
+- [x] 577 · [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) — Slowed the wheel between runs so the edges could rearm. Saw separate spray bursts and recovery of the field recording in both wide and portrait renders.
+- [x] 578 · [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) — Kept both banks of flowers in the wide frame and included the pool in the sample for portrait. Measured up to 7 dB of master gain reduction as color returned.
 
 <a id="group-13"></a>
 
@@ -903,18 +899,18 @@ Checked the opening and frame 48 at High. Measured each stereo mix in the browse
 
 ### The Water Does Impressions
 
-- [x] 513 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) — Full moon · Gold water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 514 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) — White pool · One line of ink. Checked from rendered stills and a measured mix, not by ear.
-- [x] 515 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) — Cavern · Lamp behind torn water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 516 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) — Lake cliff · Low sun on striped stone. Checked from rendered stills and a measured mix, not by ear.
-- [x] 517 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) — Red water · One follow spot. Checked from rendered stills and a measured mix, not by ear.
-- [x] 518 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) — Whirlpool · Amber moon in dark water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 519 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) — Open highlands · Seven streams on black rock. Checked from rendered stills and a measured mix, not by ear.
-- [x] 520 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) — Cedar water · Foam for cream. Checked from rendered stills and a measured mix, not by ear.
-- [x] 521 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) — Open highlands · Dusk on white water. Checked from rendered stills and a measured mix, not by ear.
-- [x] 522 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) — Cavern · Five white legs. Checked from rendered stills and a measured mix, not by ear.
-- [x] 523 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) — Redwall canyon · Noon at the bottom. Checked from rendered stills and a measured mix, not by ear.
-- [x] 524 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) — Lake cliff · Ice, snow and one flame. Checked from rendered stills and a measured mix, not by ear.
+- [x] 509 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) — Full moon · Gold water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 510 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) — White pool · One line of ink. Checked from rendered stills and a measured mix, not by ear.
+- [x] 511 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) — Cavern · Lamp behind torn water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 512 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) — Lake cliff · Low sun on striped stone. Checked from rendered stills and a measured mix, not by ear.
+- [x] 513 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) — Red water · One follow spot. Checked from rendered stills and a measured mix, not by ear.
+- [x] 514 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) — Whirlpool · Amber moon in dark water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 515 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) — Open highlands · Seven streams on black rock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 516 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) — Cedar water · Foam for cream. Checked from rendered stills and a measured mix, not by ear.
+- [x] 517 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) — Open highlands · Dusk on white water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 518 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) — Cavern · Five white legs. Checked from rendered stills and a measured mix, not by ear.
+- [x] 519 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) — Redwall canyon · Noon at the bottom. Checked from rendered stills and a measured mix, not by ear.
+- [x] 520 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) — Lake cliff · Ice, snow and one flame. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-14"></a>
 
@@ -922,15 +918,15 @@ Checked the opening and frame 48 at High. Measured each stereo mix in the browse
 
 ### Lost Property
 
-- [x] 534 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) — Snow falls on a warm, lit hotel pool, seen from a seat under one red parasol. A steel pan plays over quiet water. Kept as the opening of the tour. Checked from rendered stills and a measured mix, not by ear.
-- [x] 535 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) — A wooden rowing boat rides a burning lake, its blue hull lit from below. Slowed the lava until its flashes passed on an upright phone. The tour pulls back from inside the boat. Checked from rendered stills and a measured mix, not by ear.
-- [x] 536 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) — The pool was flat turquoise and the flock left long gaps. Darkened the water and drew the birds into an even stream, so an upright phone nearly always holds a whole one. Checked from rendered stills and a measured mix, not by ear.
-- [x] 537 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) — A lit tower and the falls share one glass ball in the snow. Kept the view from the waterline. The tour comes down to it from above the globe. Checked from rendered stills and a measured mix, not by ear.
-- [x] 538 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) — Pads and flowers stand dark against the sun, with orange fish between them. Deepened the pond until its surface showed ripples toward the edges. Checked from rendered stills and a measured mix, not by ear.
-- [x] 539 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) — A second, smaller sun stood beside the large one. Hid it behind the disc and moved left, so the palm and the whole fall share an upright phone. Checked from rendered stills and a measured mix, not by ear.
-- [x] 540 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) — The flower stood beside the ice with a crowd behind it. Put one poppy in front of the whole frozen fall and left a few on the far bank. Checked from rendered stills and a measured mix, not by ear.
-- [x] 541 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) — Blue poppies alone did not say which way was up. A stag now stands on the edge of the cliff, upside down against the evening sky. Checked from rendered stills and a measured mix, not by ear.
-- [x] 542 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) — Thick ice hid the lava behind bars. Thinned it to pale needles, moved closer and raised the fire at the lip. Checked from rendered stills and a measured mix, not by ear.
-- [x] 543 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) — The view cut off the leaves, and a dark root stood in front. Stepped back until the whole mangrove and its reflection fit. The tour swings slowly into this view. Checked from rendered stills and a measured mix, not by ear.
-- [x] 544 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) — Froth covered most of the colored stones. Cut the spray and the foam until red, green and amber show, and let the mist carry a rainbow over them. Checked from rendered stills and a measured mix, not by ear.
-- [x] 545 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) — Four neat lines mark each poppy pod in the light of a warm lamp. Four ticks and a rest repeat the count. Checked from rendered stills and a measured mix, not by ear.
+- [x] 530 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) — Snow falls on a warm, lit hotel pool, seen from a seat under one red parasol. A steel pan plays over quiet water. Kept as the opening of the tour. Checked from rendered stills and a measured mix, not by ear.
+- [x] 531 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) — A wooden rowing boat rides a burning lake, its blue hull lit from below. Slowed the lava until its flashes passed on an upright phone. The tour pulls back from inside the boat. Checked from rendered stills and a measured mix, not by ear.
+- [x] 532 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) — The pool was flat turquoise and the flock left long gaps. Darkened the water and drew the birds into an even stream, so an upright phone nearly always holds a whole one. Checked from rendered stills and a measured mix, not by ear.
+- [x] 533 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) — A lit tower and the falls share one glass ball in the snow. Kept the view from the waterline. The tour comes down to it from above the globe. Checked from rendered stills and a measured mix, not by ear.
+- [x] 534 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) — Pads and flowers stand dark against the sun, with orange fish between them. Deepened the pond until its surface showed ripples toward the edges. Checked from rendered stills and a measured mix, not by ear.
+- [x] 535 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) — A second, smaller sun stood beside the large one. Hid it behind the disc and moved left, so the palm and the whole fall share an upright phone. Checked from rendered stills and a measured mix, not by ear.
+- [x] 536 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) — The flower stood beside the ice with a crowd behind it. Put one poppy in front of the whole frozen fall and left a few on the far bank. Checked from rendered stills and a measured mix, not by ear.
+- [x] 537 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) — Blue poppies alone did not say which way was up. A stag now stands on the edge of the cliff, upside down against the evening sky. Checked from rendered stills and a measured mix, not by ear.
+- [x] 538 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) — Thick ice hid the lava behind bars. Thinned it to pale needles, moved closer and raised the fire at the lip. Checked from rendered stills and a measured mix, not by ear.
+- [x] 539 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) — The view cut off the leaves, and a dark root stood in front. Stepped back until the whole mangrove and its reflection fit. The tour swings slowly into this view. Checked from rendered stills and a measured mix, not by ear.
+- [x] 540 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) — Froth covered most of the colored stones. Cut the spray and the foam until red, green and amber show, and let the mist carry a rainbow over them. Checked from rendered stills and a measured mix, not by ear.
+- [x] 541 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) — Four neat lines mark each poppy pod in the light of a warm lamp. Four ticks and a rest repeat the count. Checked from rendered stills and a measured mix, not by ear.

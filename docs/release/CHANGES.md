@@ -2,6 +2,18 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.15.0 · Build a control panel with WaterfallLISP
+
+- Open WaterfallLISP in Apps and try (help "topics"). Type (embed "Mixer") to put a live mixer in the answer. Try the flow slider and Surge button in the welcome example. One Undo restores the previous flow.
+- Arrange controls, buttons and instruments in your own panel with defapp. Save a route through several scenes with deftour and open a copy in Tour Editor. Seek through a paused tour without restarting playback. If you land in a transition, it finishes and holds the next scene.
+- Use (vars) to see where a name lives. In WaterfallLISP, setq now creates a temporary name when a saved global has the same name. Use setf to change the existing value.
+- LFO and sidechain controls share a digital display. Drag the amount or click its digits to type a percentage. Turn on Map range to set the lower and upper limits.
+- Open Explorer and press the down arrow on Loupe. The controls fit beside Explorer and leave more of the magnified picture in view. On small phones the Splash button has more room for its label.
+- If the scene changes while you drag a FireSound, Falls or Rainmaker control, the new scene keeps its own value. If a tour interrupts a new line in DITT0, the next letters no longer trigger shortcuts.
+- Machine Garden now visits The Singing Spine, Weld Light and The Last Dry Dock. Twelve Reels Home cuts straight from the laser to the coolant loop. Old scene links open a nearby stop. Edited copies keep their other settings.
+- Randomize uses the current catalog for every seed. Older seeds may produce different scenes. To keep a result, save the scene or copy its link.
+- History keeps a new session protected while its tab is open, even on a slow start. In another tab, Clear becomes available once you close the original tab.
+
 ## 1.14.3 · A gentle pulse for new achievements
 
 - When you earn an achievement, the Apps orb glows twice. The button stays in place. If you prefer reduced motion, it stays still.

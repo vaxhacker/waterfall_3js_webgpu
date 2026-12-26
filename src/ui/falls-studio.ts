@@ -60,13 +60,14 @@ function tide(swell: number, period: number) {
 /** The picture is an editor for the three independent sources. Only the dry
  * meter and moving glints need readings from the running audio graph. */
 export class FallsStudio extends InstrumentPanel {
-  static override properties: PropertyDeclarations = { meterLevels: { attribute: false } }
+  static override properties: PropertyDeclarations = { meterLevels: { attribute: false }, scene: { attribute: false } }
   static override styles = [...super.styles, styles]
   declare meterLevels?: MeterReader
+  declare scene?: object
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private surface?: HTMLCanvasElement
   private moving = false
-  private drag?: { key: Layer; value: number; cancelled?: boolean }
+  private drag?: { key: Layer; value: number; cancelled?: boolean; released?: boolean }
   private readonly held = new HeldSettings(this)
 
   override connectedCallback() {
@@ -84,6 +85,12 @@ export class FallsStudio extends InstrumentPanel {
     if (curtain) paintCurtain(curtain)
     if (mist) paintMist(mist)
     if (surface) this.surface = surface
+  }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('scene') && this.drag) {
+      this.drag.cancelled = true
+      this.held.end(this.drag.key)
+    }
   }
   protected override updated(changes: PropertyValues<this>) {
     const s = changes.get('settings')
@@ -134,9 +141,15 @@ export class FallsStudio extends InstrumentPanel {
     this.held.end(drag.key)
   }
   private release(event: Event) {
-    if ((event.currentTarget as HTMLInputElement).id !== this.drag?.key) return
+    const drag = this.drag
+    if (!drag || drag.released || (event.currentTarget as HTMLInputElement).id !== drag.key) return
     if (event.type === 'pointercancel') this.cancel()
-    delete this.drag
+    // Firefox can send one final input after pointerup. Let a new drag
+    // take over immediately, even before this one has been cleared.
+    if (drag.cancelled) {
+      drag.released = true
+      setTimeout(() => { if (this.drag === drag) delete this.drag }, 0)
+    } else delete this.drag
   }
   private fader(key: Layer) {
     const [name, min, max, step, unit] = controls[key]
@@ -154,6 +167,8 @@ export class FallsStudio extends InstrumentPanel {
         @pointerup=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
         @pointercancel=${this.release}
         @keydown=${(event: KeyboardEvent) => {
+          // The first key after release belongs to a new edit, even before the timer.
+          if (this.drag?.released && this.drag.key === key) delete this.drag
           this.held.key(event, key, amount)
           if (event.key !== 'Escape' || this.drag?.key !== key) return
           event.preventDefault()

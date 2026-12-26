@@ -31,7 +31,6 @@ import { controls, defaults, palette, themes, type Parameter, type Settings } fr
 import { assignable, channels } from '../sim/modulation'
 import { onlyMovesWithScene } from '../sim/slides'
 import { icon, type Icon } from './icons'
-import { updateWindowStyle } from './window-theme'
 
 /** Settings a common control can edit. A few are one short text that only their own window writes. */
 export type SettingKey<T> = { [K in Exclude<keyof Settings, TextSetting>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, TextSetting>]
@@ -112,9 +111,7 @@ export class FlowSlider extends ParameterRoutes {
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
-    // A wallpaper colours the panel. The popup keeps the window theme.
-    const { dress, sources } = this, popup = dress && this.renderRoot.querySelector<HTMLElement>('.amount')
-    if (popup && sources) updateWindowStyle(popup.style, sources)
+    const { dress } = this
     if (!changed.has('dress')) return
     if (dress) {
       this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : dress.inlaid ? 'slider' : 'name')

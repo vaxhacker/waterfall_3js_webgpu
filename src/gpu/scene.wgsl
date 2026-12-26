@@ -400,7 +400,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     }
   }
   if(hasObjects()&&v.kind.x==6.4375){p.y-=courseLoss(v.kind.y);}
-  if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<171.){p=machineMotion(p,v.kind.y,false);}
+  if(v.kind.x==5.125&&v.kind.y>=170.&&v.kind.y<171.){p=weldSpark(p,v.kind.y);}
   if(v.kind.x==5.125 && v.kind.y>=92. && v.kind.y<=95.){
     let id=i32(v.kind.y);
     if(id==95){
@@ -458,7 +458,6 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     return Varyings(clip(p),p,normal,vec2f(id,shade),v.p,tri,speed);
   }
   if(hasObjects()&&v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.){p.z-=.19*stationRecess(v.p);}
-  if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<170.){normal=machineMotion(normal,v.kind.y,true);}
   if(v.kind.x>=5.25&&v.kind.x<6.){normal=waterfrontMotion(normal,v.kind.x,false);}
   if(v.kind.x>=6.+17./256.&&v.kind.x<=6.+19./256.){normal=forgeMotion(normal,v.kind.x,false);}
   if(id==6.1875){

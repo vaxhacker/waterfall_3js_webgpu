@@ -478,7 +478,13 @@ async function waterfallSound() {
     await button.click()
     const muted = await listen(false, true)
     await button.click()
+    // A resize closes the volume panel. Let Chrome deliver the event
+    // before asking the speaker button to open it in the new viewport.
+    await page.evaluate(() => {
+      addEventListener('resize', () => { fake.resized = true }, { once: true })
+    })
     await page.setViewportSize({ width: 360, height: 640 })
+    await page.waitForFunction(() => fake.resized && innerWidth === 360 && innerHeight === 640)
     await button.press('ArrowDown')
     await panel.waitFor()
     const box = await panel.boundingBox()

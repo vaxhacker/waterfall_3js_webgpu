@@ -65,13 +65,27 @@ async function checkCompletion(page, lisp, input, events) {
   assert.equal(await said.textContent(), `storm, yours, 1 of ${count}`)
   await press('Tab', '(storm-break ')
   await press('Shift+Tab', '(storm ')
-  await press('Shift+Tab', `(${(await matches.last().locator('span').textContent())} `)
-  await page.evaluate(() => new Promise(requestAnimationFrame))
-  const [area, current] = await lisp.evaluate((el) => {
-    const list = el.renderRoot.querySelector('command-prompt').renderRoot.querySelector('match-list')
-    return [el.renderRoot.querySelector('.screen'), list.renderRoot.querySelector('[aria-current]')].map((part) => part.getBoundingClientRect().toJSON())
+  // The hint for the last match wraps onto more lines. Even after reading
+  // back through the log, stepping to that match must bring it into view.
+  const last = `(${await matches.last().locator('span').textContent()} `
+  const wrap = async () => {
+    await press('Shift+Tab', last)
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    const [area, menu, current] = await lisp.evaluate((el) => {
+      const list = el.renderRoot.querySelector('command-prompt').renderRoot.querySelector('match-list')
+      return [el.renderRoot.querySelector('.screen'), list.renderRoot.querySelector('ul'), list.renderRoot.querySelector('[aria-current]')].map((part) => part.getBoundingClientRect().toJSON())
+    })
+    for (const box of [area, menu]) assert.ok(current.top >= box.top && current.bottom <= box.bottom + 1, `the current match is in view: ${JSON.stringify([box, current])}`)
+  }
+  await wrap()
+  await press('Tab', '(storm ')
+  await lisp.evaluate(async (el) => {
+    await new Promise(requestAnimationFrame)
+    const screen = el.renderRoot.querySelector('.screen')
+    screen.scrollTop = 0
+    await new Promise(requestAnimationFrame)
   })
-  assert.ok(current.top >= area.top && current.bottom <= area.bottom + 1, `the current match is in view: ${JSON.stringify([area, current])}`)
+  await wrap()
   await press('Escape', '(storm')
   assert.equal(await matches.count(), 0)
   // Typing on narrows the list. Enter takes a match and does not run it.
@@ -326,7 +340,8 @@ export async function checkLispScene(page) {
   for (const step of [['openMix'], ['fader', 1], ['fader', 0], ['finishMix', 'cancel'], ['openMix'], ['fader', 1], ['finishMix', 'apply'], ['restartRecipe']]) await stays(...step)
   await goes('load', start + 1)
   await goes('tour', scenes)
-  for (const step of [['jumpToCue', 1], ['jumpToCue', 0], ['stopTour']]) await stays(...step)
+  for (const step of [['jumpToCue', 1], ['jumpToCue', 0]]) await stays(...step)
+  await goes('stopTour')
   // Nobody tells a closed window.
   await act('toggleStudio', 'lisp')
   await act('load', start)

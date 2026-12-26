@@ -4556,6 +4556,35 @@ test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', 
 
 /** What a template binds to a name, such as '.value' or '@input'. */
 const bound = ({ strings, values }, name) => values[strings.findIndex((text) => text.endsWith(`${name}=`))]
+
+test('WaterfallLISP and native windows share the editor and scene, with one edit handler per window', () => {
+  const { shell } = controller()
+  shell.apps = new Set(['lisp', 'events'])
+  shell.mixerOpen = true
+  // Replay mounts after the shell first renders.
+  const { querySelector } = shell.renderRoot
+  shell.renderRoot.querySelector = selector => selector === 'instant-replay' ? null : querySelector(selector)
+  const template = shell.render()
+  const repeat = template.values.find(part => part?.values?.[0] === shell.apps)
+  const windowFor = repeat.values[2]
+  const content = pane => pane.values.at(-1)
+  const listener = windowFor('lisp')
+  const host = bound(content(listener), '.lispHost')
+  const mixer = template.values.find(part => part?.strings?.[0].includes('<studio-window') && bound(part, 'id') === 'mixer')
+  for (const [id, pane] of [['mixer', mixer], ['events', windowFor('events')]]) {
+    const editor = content(pane)
+    const inline = host.render(id)
+    assert.equal(inline.strings, editor.strings)
+    assert.equal(bound(inline, '.base'), shell.editable)
+    assert.equal(bound(inline, '.settings'), bound(editor, '.settings'))
+    assert.equal(bound(inline, '@tune'), undefined)
+    assert.equal(bound(pane, '@tune'), shell.change)
+    assert.equal(bound(listener, '@tune'), shell.changeByLisp)
+  }
+  assert.equal(bound(shell.previewInstrument('mixer'), '?preview'), true)
+  assert.equal(bound(host.render('mixer'), '?preview'), false)
+})
+
 test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
   const strip = { id: 'Falls' }
   for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {

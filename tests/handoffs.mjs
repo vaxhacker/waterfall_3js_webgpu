@@ -144,6 +144,97 @@ async function checkInterruptedTyping(app, page) {
   await settle(app)
 }
 
+/** A newline leaves the user typing, even when a scene change replaces the note. */
+async function checkNoteCut(app, page) {
+  await app.evaluate(el => el.openInstrument('ditto'))
+  const note = app.locator('ditto-editor textarea')
+  try {
+    await note.click()
+    const field = await note.elementHandle()
+    await app.evaluate((el, input) => input.addEventListener('input', () => el.stepScene(1), { once: true }), field)
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('h')
+    await settle(app)
+    assert.equal(await field.evaluate(el => el.isConnected), false)
+    assert.equal(await app.evaluate(el => el.hiddenUI), false, 'the next letter of the note is not Hide')
+  } finally {
+    await app.evaluate(el => el.toggleStudio('ditto'))
+  }
+}
+
+/** The pointer can still be down when the next scene takes over a fader. */
+async function checkFaderCut(app, page) {
+  for (const [id, key, start] of [
+    ['fire', 'audioFlame', 40],
+    ['falls', 'audioRoar', 40],
+    ['rainmaker', 'audioRainmakerTilt', -10],
+  ]) {
+    await app.evaluate(async (el, { id, key, start }) => {
+      el.lab.settings = { ...el.lab.settings, [key]: start }
+      await el.openInstrument(id)
+    }, { id, key, start })
+    const input = app.locator(`studio-window#${id} input[data-setting="${key}"]`)
+    try {
+      await input.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = await input.boundingBox()
+      await page.mouse.move(x + width * .7, y + height * .5)
+      await page.mouse.down()
+      assert.ok(await input.evaluate(el => el.matches(':focus')), key)
+      const before = await app.evaluate(el => el.index)
+      await page.keyboard.press(']')
+      await settle(app)
+      const next = await app.evaluate((el, key) => ({ index: el.index, value: el.lab.settings[key] }), key)
+      assert.notEqual(next.index, before)
+      assert.notEqual(next.value, start)
+      await page.mouse.move(x + width * .7, y + height * .2, { steps: 3 })
+      await settle(app)
+      const read = () => app.evaluate((el, key) => el.lab.settings[key], key)
+      assert.equal(await read(), next.value, `the old drag leaves ${key} alone`)
+      await page.keyboard.press('Escape')
+      // Firefox can send the last native range input after pointerup and mouseup.
+      // Replay it here so Chrome also exercises that order.
+      if (id !== 'rainmaker') await input.evaluate(el => {
+        el.addEventListener('mouseup', () => {
+          el.value = el.value === el.max ? el.min : el.max
+          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        }, { once: true })
+      })
+      await page.mouse.up()
+      await settle(app)
+      assert.equal(await read(), next.value, `Escape leaves ${key} alone`)
+      assert.equal(await input.evaluate(el => el.valueAsNumber), next.value, `${key} is no longer held`)
+      const end = await input.evaluate(el => el.value === el.max ? 'Home' : 'End')
+      await input.press(end)
+      await settle(app)
+      assert.notEqual(await read(), next.value, `${key} takes a new edit`)
+      // A new keyboard edit can run before deferred pointer cleanup. Replay
+      // a cancelled drag and its first key together so timer order cannot hide it.
+      if (id !== 'rainmaker') {
+        const expected = await input.evaluate(el => {
+          const point = type => el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 7 }))
+          const press = (type, key) => el.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }))
+          point('pointerdown')
+          press('keydown', 'Escape')
+          press('keyup', 'Escape')
+          point('pointerup')
+          const value = el.value === el.max ? el.min : el.max
+          const key = value === el.max ? 'End' : 'Home'
+          press('keydown', key)
+          el.value = value
+          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+          press('keyup', key)
+          return Number(value)
+        })
+        await settle(app)
+        assert.equal(await read(), expected, `${key} accepts the first key immediately after release`)
+      }
+    } finally {
+      await page.mouse.up()
+      await app.evaluate((el, id) => el.toggleStudio(id), id)
+    }
+  }
+}
+
 /** Help and the scene library cover every window, Input included. */
 async function checkCoveredWindows(app) {
   await app.evaluate(el => {
@@ -226,6 +317,8 @@ export async function checkHandoffs(app, page) {
     await checkSpace(app, page)
     await checkProbeStopsPour(app, page)
     await checkInterruptedTyping(app, page)
+    await checkFaderCut(app, page)
+    await checkNoteCut(app, page)
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))
   }

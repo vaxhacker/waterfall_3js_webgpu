@@ -4,6 +4,8 @@ import { numberField } from './number-field'
 import { LitElement, html, nothing } from 'lit'
 import { controls, type Parameter, type RouteRange } from '../sim/settings'
 import focus from './styles/focus.css'
+import panel from './styles/route-panel.css'
+import display from './styles/route-display.css'
 import styles from './styles/route-range.css'
 
 const rangeHelp = 'Connect the source to a chosen span. At full amount, this mapping sets the value. Reduce amount to blend with the original.'
@@ -16,7 +18,7 @@ export class RouteRangeEditor extends LitElement {
     depth: { type: Number },
     mic: { type: Boolean },
   }
-  static override styles = [focus, styles]
+  static override styles = [focus, panel, display, styles]
   declare param: Parameter
   declare range?: RouteRange
   declare depth: number
@@ -51,8 +53,8 @@ export class RouteRangeEditor extends LitElement {
     const [, low, high, step, unit] = controls[this.param]
     const log = logarithmicDial(this.param)
     const fraction = log ? Math.log(range[key] / low) / Math.log(high / low) : (range[key] - low) / (high - low)
-    return html`<label class="endpoint">${label}<input type="range" min="0" max="1000"
-      aria-label=${label + ' endpoint'} aria-valuetext=${range[key] + ' ' + unit}
+    return html`<label class="endpoint lcd">${label}<input type="range" min="0" max="1000"
+      style=${'--lo:0%;--hi:' + fraction * 100 + '%'} aria-label=${label + ' endpoint'} aria-valuetext=${range[key] + ' ' + unit}
       .value=${String(Math.round(1000 * fraction))}
       @input=${(event: Event) => {
         const position = (event.currentTarget as HTMLInputElement).valueAsNumber / 1000
@@ -78,7 +80,7 @@ export class RouteRangeEditor extends LitElement {
           />
           Map range ${unit ? `· ${unit}` : ''}
         </label>
-        ${range ? html`<button type="button" aria-description=${fitHelp} @click=${() => this.commit({ ...range, scale: this.fit() })}>Fit depth</button>` : nothing}
+        ${range ? html`<button class="route-key" type="button" aria-description=${fitHelp} @click=${() => this.commit({ ...range, scale: this.fit() })}>Fit depth</button>` : nothing}
       </div>
       ${
         range

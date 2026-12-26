@@ -682,11 +682,6 @@ export const shuffleDefaults: Shuffle = {
   locks: [],
 }
 
-// The first draw selects an index from the matching scenes. Adding even
-// one scene to the list changes most of those indices for existing seeds.
-export const seedPrefix = '1.14-'
-const originalSceneCount = 582
-
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
 export function seeded(seed: string | number) {
@@ -966,17 +961,10 @@ const fixed = new Set<keyof Settings>([
   'iceGrowth',
   'iceHours',
 ])
-// Both shuffle modes used one draw per dial. Keep later settings on the
-// same draws for existing seeds after removing seven observatory dials.
-function* shuffleDials(offset: () => number) {
-  for (const key of dials) {
-    if (fixed.has(key) || unshuffled.has(key)) continue
-    yield key
-    if (key === 'palaceIvory') for (let i = 0; i < 7; i++) offset()
-  }
-}
+const shuffleDials = dials.filter(key => !fixed.has(key) && !unshuffled.has(key))
+
 function vary(s: Settings, offset: () => number) {
-  for (const key of shuffleDials(offset)) {
+  for (const key of shuffleDials) {
     const [, lo, hi] = controls[key]
     const v = s[key]
     const u = offset()
@@ -1028,7 +1016,7 @@ function colorize(s: Settings, hue: number, strength: number, pick: Pick) {
 // sensitive dials using the same shaped draw, so tilt and strength still work.
 function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => number) {
   const between = (a: number, b: number) => a + (b - a) * range(0.5 + offset() / 2, 0, 1)
-  for (const key of shuffleDials(offset)) {
+  for (const key of shuffleDials) {
     const [, lo, hi] = controls[key]
     const logarithmic = key === 'viscosity' || key === 'density'
     s[key] = snap(key, logarithmic ? lo * (hi / lo) ** between(0, 1) : between(lo, hi))
@@ -1126,10 +1114,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   const pick: Pick = (values) => values[Math.floor(random() * values.length)]!
   const recipe = wild || remix ? 'Any scene' : (options.recipe ?? 'Any scene')
   const style: Style = recipes[recipe]
-  const catalog = seed === undefined || String(seed).startsWith(seedPrefix)
-    ? presets
-    : presets.slice(0, originalSceneCount)
-  const candidates = catalog.flatMap(({ name }, i) =>
+  const candidates = presets.flatMap(({ name }, i) =>
     !style.groups.length || style.groups.includes(category(name)) ? [i] : [],
   )
   const index = remix && presets[options.currentIndex ?? -1] ? options.currentIndex! : pick(candidates)
@@ -1143,7 +1128,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !unshuffled.has(key))
-        // Adding a new option must not change which value an existing seed rolls.
+        // The cliff and its controls are opt-in.
         Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds : choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)
       if (

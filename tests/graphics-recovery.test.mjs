@@ -22,15 +22,15 @@ const { outputFiles } = await build({
   banner: {
     js: `
       const frameCalls = new Map(), timers = new Map()
-      let serial = 0
+      let fakeClockId = 0
       const window = Object.assign(new EventTarget(), {
         frames: frameCalls, timers, now: 1000, devicePixelRatio: 1,
-        setTimeout: (run, ms) => { timers.set(++serial, { run, ms }); return serial },
+        setTimeout: (run, ms) => { timers.set(++fakeClockId, { run, ms }); return fakeClockId },
       })
       const addEventListener = window.addEventListener.bind(window)
       const customElements = { define() {} }
       const clearTimeout = id => timers.delete(id)
-      const requestAnimationFrame = run => { frameCalls.set(++serial, run); return serial }
+      const requestAnimationFrame = run => { frameCalls.set(++fakeClockId, run); return fakeClockId }
       const cancelAnimationFrame = id => frameCalls.delete(id)
       const performance = { now: () => window.now, mark() {}, clearMarks() {} }
       const document = window.document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })

@@ -126,6 +126,10 @@ const successors = {
   'Dial-Up Paradise': ['The Last Chord'], // 300% Electronica
   'The Apricot Sea': ['Inside the Petal'], // Paper Current
   'The Night Crew': ['Soft Circuit'],
+  'The Singing Spine': ['Amber Lens'],
+  'Weld Light': ['The Brine Organ'],
+  'The Last Dry Dock': ['Salvage Weather'],
+  'Check the Loop for Leaks': ['Mind Your Head on the Hatch'],
   'The Lacquer Garden': ['Neon Mycelium'], // The Black Index
 }
 /** Their settings stay in removed-scenes.json, only for the edited copies that people made. */

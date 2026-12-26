@@ -7,11 +7,18 @@ const name = (text: string) => new Name(text)
 interface Made {
   readonly own: string
   readonly by: 'defun' | 'defvar' | 'setq'
+  readonly level?: string
   readonly value: Value
 }
 function everything(lisp: Lisp): readonly Made[] {
-  const kept = (by: Made['by'], names: readonly string[]) => names.map((own): Made => ({ own, by, value: lisp.kept(own)?.value ?? null }))
-  return [...[...lisp.functions].map(([own, value]): Made => ({ own, by: 'defun', value })), ...kept('defvar', lisp.globalNames), ...kept('setq', lisp.localNames)]
+  const all = [...lisp.functions].map(([own, value]): Made => ({ own, by: 'defun', value }))
+  const seen = new Set<string>()
+  for (const { name: own, level } of lisp.variables()) {
+    if (seen.has(own)) continue
+    seen.add(own)
+    all.push({ own, level, by: level === ':global' ? 'defvar' : 'setq', value: lisp.kept(own)?.value ?? null })
+  }
+  return all
 }
 /** A binding belongs to a particular invocation, even when several
  * invocations used the same parameter name. */
@@ -174,8 +181,10 @@ class Maker {
     const group = this.group(it, all)
     const { shared, remembers } = this.order(group)
     const sequential = shared.some(({ value }) => [...this.bindings(value)].some((ref) => ref.uses > 1))
-    const forms = group.map(({ own, by, value }) => {
+    const forms = group.map(({ own, by, value, level }) => {
       if (by === 'defun' && isLambda(value)) return this.code(value, [name(by), name(own)])
+      if (level && level !== ':global' && level !== ':scene')
+        return [name('defvar'), name(own), this.form(value), name(':scope'), name(level)]
       return [name(by), name(own), this.form(value)]
     })
     return { code: this.around(shared, forms, sequential), remembers }
@@ -195,16 +204,20 @@ export function describeMade(lisp: Lisp, wanted: string): Line[] {
     const { code, remembers } = new Maker(lisp).definition(it, all)
     const fill = layout(code)
     return [
-      it.by === 'defun' ? { text: fill, fill } : { text: cut(fill), fill, note: it.by === 'defvar' ? 'in every scene' : 'only in this scene or tour' },
+      it.by === 'defun' ? { text: fill, fill } : { text: cut(fill), fill, note: it.level ?? ':global' },
       ...(remembers ? [{ text: 'Typed again, it starts from these values in a (let) of its own.' }] : []),
     ]
   })
 }
 /** The names someone made. A click asks what each one is. */
-export function yours({ functions, globalNames, localNames }: Lisp): Line[] {
+export function yours(lisp: Lisp): Line[] {
   const pick = (own: string) => ({ text: own, fill: `(describe '${own})` })
-  return [
-    { text: 'Yours in every scene:', picks: [...[...functions.keys()].map((own) => ({ ...pick(own), text: `(${own})` })), ...globalNames.map(pick)] },
-    { text: 'In this scene or tour:', picks: localNames.map(pick) },
-  ].filter(({ picks }) => picks.length)
+  const groups = new Map<string, ReturnType<typeof pick>[]>([
+    [':global', [...lisp.functions.keys()].map(own => ({ ...pick(own), text: `(${own})` }))],
+  ])
+  for (const { name, level } of lisp.variables()) {
+    if (!groups.has(level)) groups.set(level, [])
+    groups.get(level)!.push(pick(name))
+  }
+  return [...groups].filter(([, picks]) => picks.length).map(([text, picks]) => ({ text, picks }))
 }

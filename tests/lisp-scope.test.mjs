@@ -62,6 +62,7 @@ function launch(watching) {
     const prompt = new (m.elements.get('lisp-listener'))
     prompt.renderRoot = { querySelector: () => null }
     prompt.readOpened = shell.readOpened
+    prompt.hostApp = { clock: shell.lispClock, playback: shell.lispPlayback }
     prompt.settings = shell.editable
     prompt.addEventListener('visit-scene', shell.visitScene)
     prompt.addEventListener('tune', ({ detail }) => tuned.push(detail))
@@ -135,6 +136,44 @@ function check(ways, expected, prepare = () => {}) {
     assert.equal(app.names, expected, `${way}, window ${watching ? 'open' : 'closed'}`)
   }
 }
+
+test('Lisp seek keeps a manual pause and leaves a running tour running', () => {
+  for (const watching of [true, false]) {
+    const { shell, say, run } = launch(watching)
+    shell.openTour(tour())
+    say('(pause)')
+    assert.equal(shell.tour.manual, true)
+    say('(seek 0.25)')
+    run(.3)
+    assert.equal(shell.lispClock().time, .25)
+    assert.equal(shell.tour.held, true)
+    say('(resume)')
+    run(.2)
+    assert.ok(shell.lispClock().time > .25)
+    say('(seek 2.25)')
+    assert.equal(shell.lispClock().cue, 1)
+    assert.equal(shell.tour.held, false)
+    run(.2)
+    assert.ok(shell.lispClock().time > 2.25)
+    say('(stop)')
+    assert.equal(shell.tour, null)
+  }
+})
+
+test('seeking into a transition while paused holds the arriving cue', () => {
+  const { shell, say, run, until } = launch(true)
+  shell.openTour(tour())
+  say('(pause)')
+  say('(seek 1.5)')
+  assert.equal(shell.tour.manual, true)
+  until(() => shell.lispClock().cue === 1)
+  run(.3)
+  assert.equal(shell.lispClock().time, 2)
+  assert.equal(shell.tour.held, true)
+  say('(resume)')
+  run(.2)
+  assert.ok(shell.lispClock().time > 2)
+})
 
 test('an immediate setting and a glide on one line undo and redo together', () => {
   const { shell, say, step, update } = launch(true)
@@ -266,12 +305,12 @@ test('names set on the way into a tour last through its stops', () => {
     'a stop edited in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), loop: false }, index: 1, offset: 0 } }),
     'a new name in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter' }, index: 1, offset: 0 } }),
     'a new name and what follows': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter', loop: false }, index: 1, offset: 0 } }),
-    'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.stopTour() },
-    'Stop': (app) => { stop(app, 1); app.shell.stopTour() },
     'a setting changed': (app) => { stop(app, 1); app.tune({ flow: 9 }); app.run(1) },
-    'the end': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour) },
   }, 'kept', start)
   check({
+    'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.stopTour() },
+    'Stop': (app) => { stop(app, 1); app.shell.stopTour() },
+    'the end': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour) },
     'the scene after the end': ({ shell, until, load }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour); load(away) },
     'another tour': ({ shell }) => shell.playTour(other),
     'another tour in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: other, index: 0, offset: 0 } }),

@@ -115,7 +115,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Scene tools
 
-- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 356 presets using the Ultra photorealistic material mode. See [all 444 renders](../renders/Gallery.webp).
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 510 presets using the Ultra photorealistic material mode. See [all 584 renders](../renders/Gallery.webp).
 - [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](../renders/World-Falls.webp) show the differences.
 - [x] **Waterfall designer** has 13 profiles and 16 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve, gathering, [uneven spacing, the notch pattern, fraying and thread flow](RIBBONS.md). Profile sketches and the shader share the same parameters. [Shape comparison](../renders/Designer.webp).
 - [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](../renders/Headwaters.webp).
@@ -238,7 +238,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Chrome recorded and exported a replay with seek, restart and playback-speed changes. A synthetic six-second file independently decoded to 180 VP8 frames.
 - [x] Lit component checks for 2,701 settings, 2,566 modulation targets, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [430 scene openings](../renders/Gallery.webp) from the offscreen WebGPU renderer. The [original 400-scene review](reviews/JURY.md) used Dawn on software Vulkan.
+- [x] [584 scene openings](../renders/Gallery.webp) from the in-app gallery. The [original 400-scene review](reviews/JURY.md) used Dawn on software Vulkan.
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](../renders/Hidden-Sanctuary-4K.webp) and [16K](../renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits

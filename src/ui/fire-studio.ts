@@ -33,10 +33,11 @@ const ticks = Array.from({ length: 11 }, (_, i) => html`<i style=${`bottom:${i *
  * scene fire, open an audio context or start a second event clock. */
 export class FireStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties: PropertyDeclarations = { meterLevels: { attribute: false } }
+  static override properties: PropertyDeclarations = { meterLevels: { attribute: false }, scene: { attribute: false } }
   declare meterLevels?: MeterReader
+  declare scene?: object
 
-  private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean }
+  private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean, released?: boolean }
   private readonly held = new HeldSettings(this)
   private readonly history = new FireHistory()
   private readonly peaks: MeterReader = id => {
@@ -49,6 +50,15 @@ export class FireStudio extends InstrumentPanel {
     delete this.grip
     this.history.clear()
     super.disconnectedCallback()
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    // The old thumb can keep sending input until release. Neither it nor
+    // Escape should write the previous scene's level into this one.
+    if (changed.has('scene') && this.grip) {
+      this.grip.cancelled = true
+      this.held.end(this.grip.key)
+    }
   }
 
   protected override updated(changed: PropertyValues<this>) {
@@ -81,14 +91,26 @@ export class FireStudio extends InstrumentPanel {
     const grip = this.grip
     if (!grip || grip.input !== event.currentTarget) return
     if (event instanceof PointerEvent && grip.id !== event.pointerId) return
+    if (grip.released) {
+      // A new key can arrive before the timer for the old thumb.
+      if (event instanceof KeyboardEvent) delete this.grip
+      return
+    }
     if (event instanceof KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopPropagation()
+    } else if (grip.cancelled) {
+      // Firefox can send one final input after pointerup. Keep ignoring this
+      // thumb through the release, without clearing a newer drag.
+      grip.released = true
+      setTimeout(() => { if (this.grip === grip) delete this.grip }, 0)
+      return
     } else {
       delete this.grip
       if (event.type !== 'pointercancel') return
     }
+    if (grip.cancelled) return
     if (this.own[grip.key] !== grip.value) this.tune({ [grip.key]: grip.value })
     this.held.end(grip.key)
     // The browser's native thumb can keep capturing input after Escape.
