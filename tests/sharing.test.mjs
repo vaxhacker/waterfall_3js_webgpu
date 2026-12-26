@@ -7,6 +7,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { adjustLip, lipLayouts, lipName, readLipPlan } from './src/sim/lip-plan'
+      export { smartLipPlan } from './src/sim/lip-placement'
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
@@ -36,10 +38,50 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
+  adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
+  smartLipPlan,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+test('custom lip layouts survive scene and link round trips while old scenes keep an open lip', async () => {
+  const original = preset(0)
+  const legacy = { ...original }
+  for (const key of ['lipPlan', 'lipFoam', 'lipRocks']) delete legacy[key]
+  const restored = validateSettings(legacy)
+  assert.equal(restored.lipPlan, '')
+  assert.equal(restored.lipRocks, 0)
+  assert.equal(restored.lipFoam, 100)
+  const moved = adjustLip(lipLayouts['Split chute'], 2, { across: 61, back: 95, width: 71, yaw: 317, height: 97 })
+  const lipPlan = adjustLip(readLipPlan(moved), 5, { height: 0 })
+  assert.equal(lipName(lipPlan), 'Custom')
+  const settings = { ...original, lipPlan, lipFoam: 47, lipRocks: 85 }
+  const text = sceneJSON(settings, new CameraRig(), new Simulation(), 0)
+  const hash = new URL(await shareURL(text, 'https://example.org/')).hash
+  for (const value of [text, await readShare(hash)]) {
+    const saved = restoreScene(value, new CameraRig(), new Simulation()).settings
+    for (const key of ['lipPlan', 'lipFoam', 'lipRocks', 'rocks']) assert.equal(saved[key], settings[key])
+    const rocks = readLipPlan(saved.lipPlan)
+    assert.deepEqual(rocks[2], { across: 61, back: 95, width: 71, yaw: 317, height: 97 })
+    assert.equal(rocks[5].height, 0)
+  }
+  assert.throws(() => validateSettings({ ...original, lipPlan: 'broken' }))
+})
+
+test('Smart placement saves editable positions even when the channel changes before sharing', async () => {
+  const channel = { ...preset(0), riverEnabled: true, lip: 1, lipRocks: 92 }
+  const lipPlan = smartLipPlan(channel)
+  const changed = { ...channel, lip: 1.5, lipPlan }
+  assert.notEqual(smartLipPlan(changed), lipPlan)
+  const text = sceneJSON(changed, new CameraRig(), new Simulation(), 0)
+  const hash = new URL(await shareURL(text, 'https://example.org/')).hash
+  for (const value of [text, await readShare(hash)]) {
+    const saved = restoreScene(value, new CameraRig(), new Simulation()).settings
+    assert.equal(saved.lipPlan, lipPlan)
+    assert.equal(saved.lip, 1.5)
+    assert.ok(adjustLip(readLipPlan(saved.lipPlan), 0, { height: 75 }))
+  }
+})
 
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
 // No current serializer or generated settings table supplies the input.

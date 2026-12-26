@@ -45,34 +45,50 @@ fn riverTravel(d:f32,flight:f32)->f32 {
 // row, measure the outgoing sheet along its launch direction in metres.
 // xy: sideways displacement and lift, z: breaking water, w: sheltered gap.
 fn lipRapids(x:f32,d:f32,t:f32)->vec4f {
-  if(g.lipFlow.x<=0.||d>2.4||t>.46){return vec4f(0.);}
+  if(g.lipFlow.x<=0.||d>2.85||t>.46){return vec4f(0.);}
   let moving=smoothstep(0.,.68,abs(g.lipFlow.z))*openWater()*smoothstep(.01,.7,g.fluid.x);
   if(moving<=0.){return vec4f(0.);}
-  let exposure=g.lipFlow.x*moving*(1.-smoothstep(.17,.46,t));
+  let exposure=moving*(1.-smoothstep(.17,.46,t));
   let station=d-t*max(.85,(1.48+.75*sqrt(g.fluid.x/10.5))*g.cascade.z);
   var result=vec4f(0.);
+  var cover=0.;
   for(var i=0u;i<u32(g.lipFlow.y);i++){
-    let rock=g.lipStones[i];
+    let rock=g.lipStones[2u*i];
     let q=(vec2f(x,station)-rock.xy)/rock.zw;
-    // The current piles up against the nose and accelerates down each
-    // flank. The two wakes close together behind the quieter lee.
-    let along=-sign(g.lipFlow.z)*q.y;
-    let side=abs(q.x);
-    if(side>2.4||along< -2.3||along>5.){continue;}
-    let ring=length(vec2f(q.x,min(0.,along)));
-    let bow=(1.-smoothstep(.1,.84,abs(ring-1.12)))*(1.-smoothstep(-.35,1.,along));
-    let close=smoothstep(.22,4.6,along);
-    let shoulder=1.-smoothstep(.1,.83,abs(side-(1.1-.79*close)));
-    let trail=shoulder*smoothstep(-.64,.32,along)*(1.-close);
-    let split=(1.-smoothstep(.27,1.,side))*(1.-smoothstep(.45,3.,along))*smoothstep(-.7,.1,along);
-    let push=q.x*(1.-smoothstep(.55,2.2,side))*(1.-smoothstep(.14,2.25,abs(along)));
-    let scale=min(rock.z*g.jetSection.x,rock.w*1.4);
-    result.x+=.41*scale*push;
-    result.y+=scale*(.43*bow+.22*trail-.13*split);
-    result.z=max(result.z,.94*bow+.91*trail);
+    let direction=sign(g.lipFlow.z);
+    let along=-direction*q.y;
+    if(abs(q.x)>3.||along< -2.3||along>5.8){continue;}
+    // The mesh supplies the high point and the tilt across the leading
+    // face. A barely covered cut trips the current without opening a hole.
+    let cut=g.lipStones[2u*i+1u];
+    let crown=smoothstep(-.025,.245,cut.x);
+    let kick=smoothstep(-.125,.09,cut.x)*(.58+.42*crown);
+    let lean=clamp(.74*cut.y+.63*direction*cut.w,-.78,.78);
+    let close=smoothstep(.07,4.3+1.36*crown,along);
+    let across=q.x-.34*cut.y+lean*close;
+    let side=abs(across);
+    let front=along-direction*(.29*cut.z+.49*cut.w*across);
+    let nose=front+(.56+.48*crown)-.42*across*across;
+    let flank=clamp(lean*across,-1.,1.);
+    let bow=(1.-smoothstep(.06,.8,abs(nose)))*(1.-smoothstep(.32,1.31,side));
+    // One stronger streak peels off the high shoulder. Both broaden and
+    // drift together in the lee. Merge neighbouring wakes without a seam.
+    let bank=mix(.56,1.06,crown)-.82*close+.16*flank;
+    let shoulder=1.-smoothstep(.05,.57+.36*close,abs(side-bank));
+    let trail=shoulder*smoothstep(-.94,.49,front)*(1.-close);
+    let split=crown*(1.-smoothstep(.18,.93,side))*(1.-smoothstep(.36,2.65,along))*smoothstep(-.68,.1,along);
+    let push=across*(1.-smoothstep(.49,2.1,side))*(1.-smoothstep(.15,2.26,abs(front)));
+    let scale=min(rock.z*g.jetSection.x,rock.w*1.35)*kick;
+    // Overlapping cuts share a standing wave. Stacking rocks in the
+    // editor must not multiply the displacement of a single water row.
+    cover+=kick*max(max(bow,trail),max(abs(push),split));
+    result.x+=.36*scale*push;
+    result.y+=scale*(.36*bow+.21*trail-.13*split);
+    let white=kick*sat((.52+.18*crown)*bow+(.86+.43*flank)*trail);
+    result.z+=(1.-result.z)*white;
     result.w=max(result.w,split);
   }
-  return result*exposure;
+  return vec4f(result.xy/max(1.,cover),result.zw)*exposure;
 }
 
 // Match riverColor on both feeds. Retain the split clock through every
@@ -88,7 +104,7 @@ fn lipDisplacement(x:f32,d:f32,t:f32,lane:f32)->vec3f {
   let rapid=lipRapids(x,d,t);
   if(rapid.z==0.){return vec3f(rapid.xy,0.);}
   let roll=noise(vec2f(43.*x,clockCells(lipTravel(d,t,lane),4.1,0.)))-.5;
-  let head=rapid.y+rapid.z*roll*.14*(.52+.48*g.lipFlow.w);
+  let head=rapid.y+rapid.z*roll*.14*(.52+.48*select(g.channel.y,1.,g.channel.x<0.));
   return vec3f(rapid.x,head,rapid.z*t*.44);
 }
 
@@ -957,9 +973,16 @@ const SPILL_SLIP=.23;
     let grain=mix(bubbles,.5,smoothstep(.018,.07,waterPixel));
     let air=smoothstep(.23,.84,line+.68*(grain-.5)+.44*curl);
     let froth=select(g.upstream.z,g.fx.y,g.channel.x<0.);
-    let broken=smoothstep(.05,.43,rapid.z+.45*curl+.29*(grain-.5));
-    let white=sat(froth*broken*rapid.z*(.19+1.26*air)*(.76+.35*g.lipFlow.w));
-    var milk=skyTint()*(.49+.32*body.visibility+.56*grain)+.073*lightColor()*body.visibility;
+    // Shear draws out thin seams at the edge of a boil. Bend them with
+    // the displaced current, tearing gaps between the streaks. Beyond a
+    // couple of pixels per strand, blend back into the broad whitewater.
+    let detail=1.-smoothstep(.014,.05,waterPixel);
+    let comb=fallNoise(fallMoved(fallScaled(at,vec2f(2.57,1.64)),vec2f(1.2*curl+3.4*rapid.x,.83*line)));
+    let seam=1.-smoothstep(.025,.215,abs(comb-.49+.22*(grain-.5)));
+    let torn=detail*(seam-.36)*(.54+.46*air);
+    let broken=smoothstep(.06,.44,rapid.z+.44*curl+.29*(grain-.5)+.17*torn);
+    let white=sat(g.lipFlow.w*froth*broken*rapid.z*(.19+1.42*air+.68*torn)*(.76+.35*select(g.channel.y,1.,g.channel.x<0.)));
+    var milk=skyTint()*(.49+.32*body.visibility+.56*grain+.12*torn)+.073*lightColor()*body.visibility;
     if(stained()){milk=stainMilk(milk,grain);}
     color=mix(color,milk,white);
     // Thin the water behind the exposed noses. Strands reunite below.

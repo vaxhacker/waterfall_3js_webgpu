@@ -213,6 +213,15 @@ small {
     --window-height: calc(100dvh - 91px);
   }
 }
+/* Dock above the transport. The shorter Rapids tab leaves the falls in view. */
+@media (width < 636px) and (orientation: portrait) {
+  :host(#designer:not([floating], [folded])) {
+    --window-height: calc(100dvh - 82px);
+    top: auto;
+    bottom: 72px;
+    height: fit-content;
+  }
+}
 :host(#designer) {
   --window-width: 990px;
 }
