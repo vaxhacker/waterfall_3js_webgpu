@@ -1613,7 +1613,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     const { checkGlue } = await import('./glue-browser.mjs')
     await checkGlue()
   })
-  test('Chrome renders the studio online and offline', async () => {
+  test('Chrome renders the studio online and offline', async (context) => {
     const { chromium } = await import('playwright-core')
     const browser = await chromium.launch({ channel: 'chrome', headless: true })
     const data = Object.fromEntries(
@@ -1640,7 +1640,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             '<script type="application/json" id="cascade-audio">' + JSON.stringify(embedded) + '</script>',
           )
         } else await page.goto('https://cascade.test/')
-        if (!offline) {
+        if (!offline) await context.test('Individual studio devices in Chrome', async () => {
           const { checkGrainRender } = await import('./grain-render.mjs')
           await renderPlayback(page, source)
           const blends = await import('./brief-blend-render.mjs')
@@ -1664,7 +1664,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await (await import('./analog-render.mjs')).checkAnalogRender(page, source)
           await checkProbeAudio(page,source)
           await renderWildlife(page,source)
-        }
+        })
         const report = await page.evaluate(async (source) => {
           const {
             FallsAudio,
@@ -1709,7 +1709,19 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const samples = new Float32Array(analyser.fftSize)
           const levels = {}
           const measure = async (key, duration) => {
-            await new Promise((resolve) => setTimeout(resolve, duration))
+            // Fades and analyser history advance on the device clock. A busy
+            // browser can run the JS timeout before those samples exist.
+            const end = ctx.currentTime + duration / 1000
+            const deadline = performance.now() + 30000
+            let progress = performance.now()
+            while (ctx.currentTime < end) {
+              const before = ctx.currentTime
+              await new Promise(resolve => setTimeout(resolve, Math.max(10, (end - before) * 1000)))
+              const now = performance.now()
+              if (ctx.currentTime > before) progress = now
+              if (now - progress > 5000 || (now > deadline && ctx.currentTime < end))
+                throw Error(`Audio clock during ${key} (${ctx.state}) reached ${ctx.currentTime} s, expected ${end} s`)
+            }
             analyser.getFloatTimeDomainData(samples)
             levels[key] = Math.max(...samples.map(Math.abs))
           }
@@ -2138,7 +2150,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         const [first, second, third, leak] = report.trails
         assert.ok(first > second && second > third && third > 1e-5 && leak < 1e-6)
         for (const [key, peak] of Object.entries(report.levels)) {
-          if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key)
+          if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key + ' peak ' + peak)
           else assert.ok(peak > 0.001 && peak < 0.8, key)
         }
         await page.close()

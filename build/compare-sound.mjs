@@ -69,7 +69,8 @@ const noted = (value) =>
   )
 
 /** One deck, drawn 60 times a second. */
-function player(app, audio, edge) {
+function player(app, audio, edge, watchFailures = false) {
+  const rejected = new Set()
   const deck = app.createStudio(audio.ctx, undefined, undefined, edge)
   let time = 0
   const stage = { flow: 12, distance: 14, impact: undefined, sceneTime: 100 }
@@ -98,6 +99,14 @@ function player(app, audio, edge) {
             stage.impact,
           ),
         )
+        // A voice may schedule its first note when a recording finishes loading.
+        // Record a rejected update just like a synchronous failure on that deck.
+        if (watchFailures) {
+          await deck.ready.catch((error) => {
+            if (!rejected.has(error)) audio.note(`stopped while loading: ${error.message}`)
+            rejected.add(error)
+          })
+        }
         await audio.settle()
       }
       for (const id of listened) audio.note(`${id} ${noted(guarded(() => deck.readVoice(id)))}`)
@@ -356,7 +365,7 @@ function addEntries(app, add, quiet) {
  * goes on, or falls out when every later call like it is refused as well. */
 function addFaults(app, add, quiet) {
   const scene = (built) => async (audio) => {
-    const { play, rest, close, stage } = player(app, audio)
+    const { play, rest, close, stage } = player(app, audio, undefined, true)
     built?.()
     stage.impact = { at: 0.4, pan: 0.1, size: 0.8 }
     await play(bandOf(app, 40), 0.35)
@@ -547,6 +556,14 @@ for (const name of names) {
   different++
   const around = (lines) => lines.slice(Math.max(0, at - 2), at + 3).join('\n         ')
   console.log(`${name}: line ${at} of ${theirs.length} differs`)
+  // Node names depend on the whole graph. Show any differing fault at its source.
+  if (name.startsWith('fault ')) {
+    const notes = (lines) =>
+      lines
+        .filter((line) => line.startsWith('# '))
+        .filter((line) => /refused|stopped|failed/.test(line))
+    console.log('  reference', notes(theirs), 'current', notes(mine))
+  }
   console.log(`  there  ${around(expected)}\n  here   ${around(settled)}`)
 }
 console.log(
