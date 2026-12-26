@@ -776,7 +776,9 @@ test('saved UI palette, LFO mappings and effect controls survive round-trip and 
   assert.deepEqual(restoreScene(text, rig, sim).settings, profile)
   const old = JSON.parse(text)
   for (const k of Object.keys(motionDefaults)) delete old.settings[k]
-  assert.deepEqual(restoreScene(JSON.stringify(old), rig, sim).settings, s)
+  // Old files fit rooms and pools to their banks. A new edit saves its choice.
+  delete old.settings.resortReplace
+  assert.deepEqual(restoreScene(JSON.stringify(old), rig, sim).settings, { ...s, hallCut: 1, resortReplace: 0 })
 })
 test('changing π alters the analytic swell without changing camera projection or real gravity', () => {
   assert.notEqual(swellAt(1, 3, s), swellAt(1, 3, { ...s, pi: 4 }))
