@@ -309,6 +309,7 @@ const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max
   [key, { min, max, detector: key.endsWith('GlueSource') }])))
 
 function validateFields(o: Record<string, unknown>, keys: readonly string[]): Partial<Settings> {
+  if (o.altarForm === 'Horned skull') o = Object.assign(draftFrame(o as Settings), { altarForm: 'Black star' })
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {
     o = Object.assign(draftFrame(o as Settings), { look: 'Anime', celEra: o.look === 'Anime cel' ? 0 : 100 })

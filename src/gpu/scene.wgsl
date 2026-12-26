@@ -1342,7 +1342,10 @@ fn bankSkyFill(p:vec3f)->f32 {
     let shore=shoreDress(p,normalize(v.normal),n,view,footprint,blotch,fine,flooded,color,rough);
     color=shore.base;n=shore.normal;rough=shore.rough;glisten=shore.glint*(1.-snow);
   }
-  let shrine=g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4;
+  // A rotated 2.6 × 1.4 m slab sweeps a radius of 1.48 m. Limit this
+  // wider footprint to the sculpture's stone tag, keeping the bank bare.
+  let shrine=g.nocturne.w>0.&&kind==4&&select(abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4,
+    v.kind.y>=2.&&v.kind.y<3.&&all(abs(p.xz-vec2f(-.52,3.14))<vec2f(1.5)),g.slab[5].w>.5);
   var altarGlow=vec3f(0.);
   var tintStrength=v.kind.y;
   if(hasObjects()&&shrine){

@@ -6,7 +6,7 @@ const alternate = {
   altar: true, altarForm: 'Moon arch', altarStone: 'Malachite', altarMark: 'Three moons', sigil: 1.75,
   altarScale: 0.83, altarStroke: 1.35, altarTrim: 0.52, altarGilt: 75, altarPulse: 31, altarHue: -91,
 }
-const sculpted = altarForm => ['Horned skull','Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
+const sculpted = altarForm => ['Black star','Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
 const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, `${x} ≠ ${y}`)
 
 test('ALT4R migrates old banks, preserves its activation and round-trips all eleven edits', async () => {
@@ -92,6 +92,18 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
     const vertices = new Float32Array(values)
     const terrain = new m.Terrain(vertices,values.length/8,s.basin,s.depth)
     // Tabletop sculptures occupy the collision surface at the centre.
+    if (altarForm === 'Monolith') {
+      close(top,3.84)
+      close(low,.24)
+      close(terrain.at(-.52,3.14),top)
+      const span = axis => {
+        const coordinates = values.filter((_,i) => i%8 === axis)
+        return Math.max(...coordinates)-Math.min(...coordinates)
+      }
+      close(span(0)/span(2),4)
+      close(span(1)/span(2),9)
+      continue
+    }
     const dressed = sculpted(altarForm)
     if (dressed) {
       assert.ok(terrain.at(-0.52,3.14)>1.56)
@@ -159,6 +171,7 @@ test('sculptures have a plain front and the original reliefs leave the inscripti
         }
       }
     })
+    if (altarForm === 'Monolith') continue
     assert.equal(sides.size,sculpted(altarForm) ? 0 : 2,altarForm)
     if (sculpted(altarForm)) assert.ok(tablet > 1.56,altarForm)
     assert.ok(clearance>m.outerRadius,altarForm)
@@ -200,4 +213,31 @@ test('ALT4R changes only the intended uniform vectors, leaving the camera tail a
     maps.destroy()
   }
   assert.equal(device.log.live,0)
+})
+
+test('Monolith presets survive share links and only shape edits rebuild the solid', async () => {
+  const classic = {...m.defaults, altar:true, altarForm:'Monolith'}
+  assert.equal(m.validateSettings({...classic,altarForm:'Horned skull'}).altarForm,'Black star')
+  assert.equal(m.readTourPatch({$mix:1,altarForm:'Horned skull'}).altarForm,'Black star')
+  const old = {...classic,altarForm:'Horned skull'}
+  for (const key of m.slabKeys) delete old[key]
+  const migrated = m.validateSettings(old)
+  for (const key of m.slabKeys) assert.equal(migrated[key],m.slabDefaults[key])
+  assert.equal(m.slabKeys.length,24)
+  for (const key of m.slabKeys) {
+    const [,lo,hi] = m.controls[key]
+    const changed = {...classic,[key]:classic[key] === hi ? lo : hi}
+    assert.equal(m.instrumentFor(key),'altar')
+    assert.equal(m.fieldKey(changed)!==m.fieldKey(classic),m.slabShape.includes(key),key)
+    assert.equal(m.fieldKey({...changed,altar:false}),m.fieldKey({...classic,altar:false}))
+    assert.throws(() => m.validateSettings({...classic,[key]:hi+1}))
+  }
+  for (const look of Object.values(m.slabLooks)) {
+    const design = m.validateSettings({...classic,...look})
+    const saved = m.sceneJSON(design,new m.CameraRig(),new m.Simulation(),0)
+    const url = new URL(await m.shareURL(saved,'https://cascade.test/'))
+    const {settings} = m.restoreScene(await m.readShare(url.hash),new m.CameraRig(),new m.Simulation())
+    assert.equal(settings.altarForm,'Monolith')
+    for (const key of m.slabKeys) assert.equal(settings[key],design[key],key)
+  }
 })

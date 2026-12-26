@@ -95,7 +95,7 @@ export const appNotes = {
     'Mix fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat.',
     'Bottled at the falls. The label says to keep the stopper in on windy days.'),
   altar: note(['architecture', 'stone', 'light'],
-    'Turn a sculpture in front of the falls, compare its reference photo and carve a glowing seal.',
+    'Turn a sculpture, carve a glowing seal or shape a Monolith and light its edges.',
     'The first rubbing came back blank. The second was still warm.'),
   beamz: note(['light', 'lamps', 'waterfall'],
     'Aim the light fixtures and set their colors, spread and flicker.',

@@ -1,5 +1,6 @@
 import { altarMesh, type AltarVertex } from '../gpu/altar'
 import { inscriptions } from '../sim/altar-glyphs'
+import type { Slab } from '../sim/monolith'
 import type { AltarForm, AltarSettings } from '../sim/altar'
 import { mineral } from './altar-material'
 
@@ -29,7 +30,7 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
   let trim: ImageData | undefined
   let power = 0
 
-  function solid(c: Paint, leaf: Paint, s: AltarSettings) {
+  function solid(c: Paint, leaf: Paint, s: AltarSettings & Slab) {
     const map = mineral(s.altarStone)
     const buffer = c.createImageData(cols, rows)
     const gilt = leaf.createImageData(cols, rows)
@@ -49,7 +50,7 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
       const rim = Math.max(0, 0.08*w + 0.73*u - 0.67*v)
       return level * (0.30 + 0.92*key + 0.31*rim)
     }
-    altarMesh({altarForm: form, depth: 0}, (a,b,d,_,shade,na,nb,nd) => {
+    altarMesh({...s, altarForm: form, depth: 0}, (a,b,d,_,shade,na,nb,nd) => {
       const [x,y,z] = project(a)
       const [u,v,w] = project(b)
       const [p,q,r] = project(d)

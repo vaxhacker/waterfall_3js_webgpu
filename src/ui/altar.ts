@@ -1,7 +1,7 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
-  altarDefaults, altarForms, altarKeys, altarMarks, altarStones, darkInscription,
+  altarDefaults, altarForms, altarKeys, altarMarks, altarStones, darkInscription, sculptures,
   type AltarForm, type AltarMark, type AltarSettings, type AltarStone,
 } from '../sim/altar'
 import { inscriptions } from '../sim/altar-glyphs'
@@ -11,19 +11,20 @@ import { KeepFocus } from './keep-focus'
 import { displayValue } from './parameter-help'
 import { matchesRecipe } from './preset-picker'
 import { stoneColors } from './altar-projection'
-import { altarPhotos } from './altar-photos'
+import { slabDefaults, slabKeys, slabLooks, type Slab } from '../sim/monolith'
 import './altar-study'
 import './face-picker'
 import './device-power'
-import pictures from './samples/altar-designs.webp'
 import styles from './styles/altar.css'
 
 // The whole design can be recalled in a single edit, even in preview.
 // Power and modulation belong to the scene.
+const studyKeys = [...altarKeys,...slabKeys]
 const cutStone = { altarGilt: 0, altarTrim: 0, altarStroke: 0.63, altarScale: 0.5, altarPulse: 0 }
 const designs = {
+  Monolith: { ...altarDefaults, ...slabDefaults, altarForm: 'Monolith', altarStone: 'Obsidian', sigil: 0, altarTrim: 0, altarPulse: 0 },
   'Black sabbath': {
-    ...cutStone, altarForm: 'Horned skull', altarStone: 'Basalt', altarMark: 'Inverted star', sigil: 0.34, altarHue: -5,
+    ...cutStone, altarForm: 'Black star', altarStone: 'Basalt', altarMark: 'Inverted star', sigil: 0.34, altarHue: -5,
   },
   'Pagan grove': {
     ...cutStone, altarForm: 'Sacred grove', altarStone: 'Basalt', altarMark: 'Solar wheel', sigil: 0.18, altarHue: 32,
@@ -62,15 +63,14 @@ const designs = {
     altarForm: 'Moon arch', altarStone: 'Malachite', altarMark: 'Tides', altarGilt: 0,
     sigil: 1.95, altarHue: 178, altarTrim: 1.55, altarStroke: 1.18, altarScale: 0.93, altarPulse: 42,
   },
-} satisfies Record<string, Omit<AltarSettings, 'altar'>>
+} satisfies Record<string, Omit<AltarSettings, 'altar'> & Partial<Slab>>
 type Design = keyof typeof designs
 
-// The row uses real scene captures so the five sculptures are immediately
-// recognizable before opening the full design menu.
-const featured = ['Black sabbath','Pagan grove','Wiccan moon','Yemayá','Chac Mool'] as const
+const featured = ['Black sabbath','Pagan grove','Wiccan moon','Yemayá','Chac Mool','Monolith'] as const
 
 const portals: Record<AltarForm,string> = {
-  'Horned skull': 'M35 8Q20-2 19 4Q20 13 30 13Q12 19 14 5Q18-5 34 5L39 4L44 5Q60-5 64 5Q66 19 48 13Q58 13 59 4Q58-2 43 8L47 11L42 14L41 18H37L36 14L31 11Z',
+  'Black star': 'M39 18L33 1L48 11H30L45 1Z',
+  Monolith: 'M29 3L46 1V40L29 42Z',
   'Sacred grove': 'M17 0L61 2V6H17ZM20 6H31L32 18H19ZM47 6H57L59 18H46Z',
   'Moon chalice': 'M24 0Q39 19 54 0C63 24 15 24 24 0ZM33 6H45L43 9H35Z',
   Sopera: 'M23 8Q25 3 36 3V0H42V3Q53 3 55 8ZM23 9H55Q55 16 46 18H32Q23 16 23 9M23 9C11 7 19 17 25 15L24 13Q18 11 23 11M55 9C67 7 59 17 53 15L54 13Q60 11 55 11',
@@ -81,14 +81,15 @@ const portals: Record<AltarForm,string> = {
   'Sun gate': 'M19 4h10l5-3h10l5 3h10v3H19zM21 7h4v12h-4zM53 7h4v12h-4z',
 }
 function formDiagram(form: AltarForm, stone = '#b08458', light = '#ffde9e') {
+  if (form === 'Monolith') return svg`<path stroke="#e3c48a" fill="#040309" d=${portals.Monolith}/>
+    <path fill="#9a8a82" d="M47 1L51 3V41L47 40Z"/>`
   return svg`<g fill=${stone}>
     <path fill-rule="evenodd" stroke="#ffedc690" d=${portals[form]}/>
     ${form === 'Moon arch' ? svg`<path fill=${light}
       d="M32 6a7 7 0 1 0 14 0q-7 11-14 0M39 5l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/>` : nothing}
     ${form === 'Sun gate' ? svg`<path fill=${light} fill-rule="evenodd"
       d="M39 6l2 3 5-1-2 3 6 2-6 2 2 3-5-1-2 3-2-3-5 1 2-3-6-2 6-2-2-3 5 1ZM36 13a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/>` : nothing}
-    ${form === 'Horned skull' ? svg`<path fill="#390808" d="M33 9L38 10L37 12H35ZM45 9L40 10L41 12H43Z"/>` : nothing}
-    ${altarPhotos[form] ? svg`
+    ${sculptures.includes(form) ? svg`
       <path d="M18 18h42v3H18ZM21 22h36v14H21ZM15 37h48v5H15Z"/>
       <path stroke="#fff6" d="M18 18h42M15 37h48"/>
       <circle cx="39" cy="29" r="3" stroke=${light} fill="none"/>
@@ -177,6 +178,7 @@ const finishes = choices(altarStones,finishDiagram)
 const marks = choices(altarMarks,mark => markDiagram(mark,'var(--seal, #ffcf7e)'))
 const gallery = choices(Object.keys(designs) as Design[],id => {
   const { altarForm, altarStone, altarHue, altarMark } = designs[id]
+  if (altarForm === 'Monolith') return formDiagram(altarForm)
   const ink = `hsl(${altarHue} 100% 75%)`
   return svg`<g transform="translate(-10 4) scale(.82)">${formDiagram(altarForm,surface(altarStone),ink)}</g>
     <g transform="translate(30 5) scale(.76)">${markDiagram(altarMark,ink)}</g>`
@@ -190,13 +192,28 @@ const hues = [
 export class AltarStudio extends InstrumentPanel {
   static override styles = [...super.styles,styles]
   static override properties = {
-    live: { attribute: false }, readTime: {attribute:false},
+    page: {state:true}, inspector: {state:true}, live: { attribute: false }, readTime: {attribute:false},
   }
   declare live?: Settings
   declare readTime?: () => number
 
+  declare private page: number
+  declare private inspector: 'slab' | 'altar' | undefined
+  openSetting(field: string) {
+    const keys: readonly string[] = slabKeys
+    const i = keys.indexOf(field)
+    this.inspector = i < 0 ? 'altar' : 'slab'
+    if (i >= 0) this.page = Math.floor(i / 6)
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const old = changed.get('settings')
+    if (old && old.altarForm !== this.settings.altarForm) this.inspector = undefined
+  }
+
   constructor() {
     super()
+    this.page = 0
     // Lighting the sigil removes its shortcut. Keep the keyboard on the sigil picker.
     new KeepFocus(this, () =>
       this.renderRoot.querySelector('face-picker[setting=altarMark]')?.shadowRoot?.querySelector('button')?.focus({preventScroll:true}))
@@ -206,7 +223,7 @@ export class AltarStudio extends InstrumentPanel {
     const previous = changed.get('live')
     const live = this.live
     if (changed.size !== 1 || !previous || !live) return super.shouldUpdate(changed)
-    return altarKeys.some(key => previous[key] !== live[key])
+    return studyKeys.some(key => previous[key] !== live[key])
   }
 
   private sample(change: Partial<Settings>) {
@@ -247,9 +264,42 @@ export class AltarStudio extends InstrumentPanel {
     </div>`
   }
 
+  private looks() {
+    return html`<h4>Monolith presets</h4>
+      <div class="looks">
+        ${Object.entries(slabLooks).map(([name,patch]) => {
+          const look = {...slabDefaults,...patch}
+          return html`<button type="button" aria-pressed=${matchesRecipe(this.settings,look)}
+            @click=${() => this.editOwn({...look,altarForm:'Monolith'})}>
+            <i style=${`--tone:${look.slabHue};--value:${look.slabValue}%`}></i>${name}</button>`
+        })}
+      </div>
+      <p class="dimensions">${this.settings.slabHeight} × ${this.settings.slabWidth} × ${this.settings.slabDepth} m</p>
+      <button class="back" type="button" @click=${() => this.editOwn({
+        slabHeight:slabDefaults.slabHeight, slabWidth:slabDefaults.slabWidth, slabDepth:slabDefaults.slabDepth
+      })}>Restore 9 ∶ 4 ∶ 1</button>`
+  }
+
+  private slabControls() {
+    const groups = ['Shape','Surface','Light','Motion']
+    const keys = slabKeys.slice(this.page*6, this.page*6+6)
+    return html`<section class="light" aria-label="Monolith controls">
+      <div class="pages" role="group" aria-label="Monolith settings">
+        ${groups.map((name,i) => html`<button type="button" aria-pressed=${this.page === i}
+          @click=${() => { this.page = i }}>${name}</button>`)}
+      </div>
+      ${keys.map(key => this.level(key))}
+      <button type="button" class="back"
+        @click=${() => this.editOwn(Object.fromEntries(keys.map(key => [key,slabDefaults[key]])))}>
+        Reset ${groups[this.page]}</button>
+    </section>`
+  }
+
   protected override render() {
     const s = this.settings
     const live = this.live ?? s
+    const monolith = s.altarForm === 'Monolith'
+    const slab = this.inspector ? this.inspector === 'slab' : monolith
     const dim = darkInscription(s,'altarHue')
     const current = gallery.find(({id}) => matchesRecipe(s,designs[id]))?.id
     return html`<article aria-label="ALT4R" style=${`--seal:${live.sigil ? `hsl(${live.altarHue} 100% 79%)` : '#cfaf88'}`}>
@@ -264,20 +314,22 @@ export class AltarStudio extends InstrumentPanel {
         <div class="design">
           ${branch}<span>Design</span>
           <face-picker frames label="Altar design" placeholder="Custom" .value=${current}
-            hint="Preview five sculpted altars and seven stone designs. Choose a design to apply both. Power and routing stay as set."
+            hint="Preview thirteen designs. Choose one to set the form and finish. Power and routing stay as set."
             .options=${gallery} .preview=${this.design}
             @choose=${(e: CustomEvent<Design>) => this.editOwn(designs[e.detail])}></face-picker>
           ${branch}
         </div>
       </header>
       <div class="featured" role="group" aria-label="Sculpted altars">
-        ${featured.map((id, i) => html`<button type="button" aria-label=${id} aria-pressed=${current === id}
-          data-tip=${`Apply ${id} · ${designs[id].altarForm} in ${designs[id].altarStone}`}
-          @click=${() => this.editOwn(designs[id])}>
-          <span aria-hidden="true"><img alt="" src=${pictures} draggable="false" style=${`left:${-i*100}%`}></span>
+        ${featured.map(id => html`<button type="button" aria-label=${id} aria-pressed=${id === 'Monolith' ? monolith : current === id}
+          data-tip=${id === 'Monolith' ? 'Shape a Monolith or choose a preset.' : `Apply ${id} · ${designs[id].altarForm} in ${designs[id].altarStone}`}
+          @click=${() => { this.inspector = undefined; if (id !== 'Monolith' || !monolith) this.editOwn(designs[id]) }}>
+          <span aria-hidden="true"><svg viewBox="0 0 78 44">${formDiagram(designs[id].altarForm,surface(designs[id].altarStone))}</svg></span>
           <strong>${id}</strong>
         </button>`)}
       </div>
+      ${monolith !== slab ? html`<button class="back" @click=${() => { this.inspector = undefined }}>
+        Back to ${s.altarForm} · editing inactive controls</button>` : nothing}
       <div class="desk">
         <section class="stone" aria-label="Stonework">
           <h3>Stonework</h3>
@@ -285,6 +337,7 @@ export class AltarStudio extends InstrumentPanel {
           <face-picker frames label="Shrine form" setting="altarForm" .value=${s.altarForm}
             hint="Change the silhouette on the same stone foundation." .options=${forms} .preview=${this.form}
             @choose=${(e: CustomEvent<AltarForm>) => this.choose('altarForm',e.detail)}></face-picker>
+          ${slab ? this.looks() : html`
           <h4>Shrine finish ${this.pin('altarStone','Shrine finish')}</h4>
           <face-picker frames label="Shrine finish" setting="altarStone" .value=${s.altarStone}
             hint="Choose the shrine surface. Basalt retains the scene stone." .options=${finishes} .preview=${this.finish}
@@ -295,6 +348,7 @@ export class AltarStudio extends InstrumentPanel {
             hint="The carving stays visible even with the glow off." .options=${marks} .preview=${this.mark}
             @choose=${(e: CustomEvent<AltarMark>) => this.choose('altarMark',e.detail)}></face-picker>
           ${this.level('altarGilt')}
+          `}
         </section>
         <div class="model">
           <p ?data-active=${live.altar} data-tip=${s.altar
@@ -302,6 +356,7 @@ export class AltarStudio extends InstrumentPanel {
             : 'Switch on Stone altar to place this design in the shallows.'}><i></i>${live.altar ? 'In scene' : 'Preview only'}</p>
           <altar-study .settings=${live} .readTime=${this.readTime} .running=${this.running}></altar-study>
         </div>
+        ${slab ? this.slabControls() : html`
         <section class="light" aria-label="Illumination">
           <h3>Illumination</h3>
           ${this.level('sigil')}
@@ -313,6 +368,7 @@ export class AltarStudio extends InstrumentPanel {
           ${this.level('altarTrim')}
           ${this.level('altarPulse')}
         </section>
+        `}
       </div>
     </article>`
   }

@@ -46,20 +46,6 @@ figure:focus-visible { background: #ffdd9f17; }
   opacity: .78;
   mask-image: linear-gradient(#000b,black 15% 82%,#0008);
 }
-.reference {
-  position: absolute;
-  inset: 0 0 40px;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  background: #0b0c16;
-  text-align: center;
-  color: #e8d5bf;
-  font: 11px/1.45 system-ui, sans-serif;
-}
-.reference img { width: 100%; height: 100%; object-fit: contain; }
-.reference div { padding: 6px 2px; }
-.reference strong { display: block; font-size: 12px; }
-.reference a { color: #fbd084; text-underline-offset: 2px; }
 .pool {
   position: absolute;
   inset: 74% -6% -5%;

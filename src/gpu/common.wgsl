@@ -261,6 +261,7 @@ struct Globals {
   clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
   relic:vec4f, // turquoise, amber, patina, burnished edges
   museum:vec4f, // carving strength, wet patina, raking light, ready layers
+  slab:array<vec4f,6>,
   altarCut:vec4f, // engraving, line width, seal scale and pulse depth
   altarFinish:vec4f, // hue in turns, edge light, gold leaf and stone index
   lensPlane:vec4f, // optical centre and squared distance scale in full-film coordinates

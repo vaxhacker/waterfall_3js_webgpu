@@ -1,3 +1,4 @@
+import type { Slab } from '../sim/monolith'
 import type { Settings } from '../sim/settings'
 
 import { sculpt, type Sculpture } from './altar-sculpt'
@@ -9,7 +10,7 @@ import { yemaya } from './altar-yemaya'
 
 const offerings: Partial<Record<Settings['altarForm'], (kit: Sculpture) => void>> = {
   'Chac Mool': chacmool,
-  'Horned skull': sabbath,
+  'Black star': sabbath,
   'Sacred grove': grove,
   'Moon chalice': coven,
   Sopera: yemaya,
@@ -31,7 +32,7 @@ type Course = [y: number, halfWidth: number, halfDepth: number, tone: number]
 
 // Both the pool and the studio use these solids. A tone above 0.845 picks
 // out the edges that take gold leaf. Keep the engraving plane at Z = 3.74.
-export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: AltarFace) {
+export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'> & Slab, tri: AltarFace) {
   const cx = -0.52,
     cz = 3.14
   function quad(a: Vertex, b: Vertex, c: Vertex, d: Vertex, tone: number) {
@@ -137,6 +138,20 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'>, tri: AltarFa
     }
   }
 
+  if (s.altarForm === 'Monolith') {
+    const a = s.slabYaw * Math.PI / 180, c = Math.cos(a), t = Math.sin(a)
+    const turn = ([x, y, z]: Vertex): Vertex =>
+      [cx + (x - cx)*c - (z - cz)*t, y, cz + (x - cx)*t + (z - cz)*c]
+    const w = s.slabWidth / 2, d = s.slabDepth / 2, b = s.slabBevel
+    const low = .24 + s.slabLift, high = low + s.slabHeight
+    const kit = sculpt((p,q,r,m,shade) => tri(turn(p),turn(q),turn(r),m,shade))
+    const cut = Math.min(b, d * .35)
+    kit.pier(0, 0, cut, [
+      [low,w-cut,d-cut,.94], [low+cut,w,d,.9],
+      [high-cut,w,d,.65], [high,w-cut,d-cut,.94],
+    ])
+    return
+  }
   const offering = offerings[s.altarForm]
   if (offering) {
     // Three rough-cut courses. The unbroken front is wide enough for the
