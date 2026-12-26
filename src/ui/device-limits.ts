@@ -295,9 +295,11 @@ export class DeviceLimitsPanel extends LitElement {
         )}
       </section>
       ${this.scaling()}
-      ${this.geometryControls()}
-      ${this.rays()}
-      ${this.reflections()}
+      <div class="detail">
+        ${this.geometryControls()}
+        ${this.rays()}
+        ${this.reflections()}
+      </div>
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>
         <div class="effects">

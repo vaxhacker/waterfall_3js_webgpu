@@ -18,6 +18,9 @@ dialog {
   font-size: var(--ui-label);
   font-variant-numeric: tabular-nums;
 }
+@media (min-width: 950px) {
+  dialog:has(device-limits) { width: min(980px, 100vw - 30px); }
+}
 dialog[open]:not(.run) { display: flex; flex-direction: column; }
 dialog > header {
   flex: none;
