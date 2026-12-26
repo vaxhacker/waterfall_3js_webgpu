@@ -5,12 +5,11 @@
 // processes just mentioned, and when a GPU or a browser takes part.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { availableParallelism } from 'node:os'
 import { relative } from 'node:path'
 import { readTap, tapResults } from './tap-output.mjs'
 import { fileURLToPath } from 'node:url'
-import { limitCores } from './cores.mjs'
-import { cpuLanes, gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
+import { limitTestCores } from './cores.mjs'
+import { gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
 
 const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
 const running = new Set()
@@ -74,20 +73,8 @@ async function runEntry(entry) {
     for (const child of running) child.kill()
   })
   const native = entry === '--gpu'
-  const processes = native ? gpuLanes() : cpuLanes()
-  if (!native) {
-    // Give each child one bundler thread unless the caller supplied a budget.
-    process.env.GOMAXPROCS ??= '1'
-    if (processes < availableParallelism()) {
-      // Child processes inherit the same CPUs, including Chrome and esbuild.
-      // Minimal Linux containers can lack taskset or deny affinity changes.
-      try {
-        limitCores(() => processes)
-      } catch (error) {
-        console.error('# Could not limit CPU affinity. Keeping the Node worker limit.', error.message)
-      }
-    }
-  }
+  const budget = limitTestCores()
+  const processes = native ? gpuLanes() : budget
   const { together, alone } = native ? nativePlan(process.argv.slice(3)) : await testPlan(entry, processes)
   console.log('TAP version 13')
   await runJobs(together, processes, runJob)

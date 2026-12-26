@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { availableParallelism } from 'node:os'
+import { cpuLanes } from './cores.mjs'
 
 // Files that take longest go first, so that no process is still busy with one
 // of them after the others have finished. The tests named here also leave the
@@ -58,12 +59,6 @@ function jobsFor(file) {
   // the outermost one is called <root>. Node 22 and later also try the names
   // of all parents joined, with a space before each and '' for the root.
   return [...names.map((name) => '^' + only([name])), `^(?!<root>| ?${only(names)}).`].map((pattern) => ({ files: [file], pattern }))
-}
-
-// Keep the regular suites small even when Node sees every core of the host.
-export function cpuLanes(value = process.env.CASCADE_TEST_WORKERS ?? '4', available = availableParallelism()) {
-  if (!/^[1-8]$/.test(value)) throw new Error('CASCADE_TEST_WORKERS must be an integer from 1 to 8')
-  return Math.min(Number(value), available)
 }
 
 // Keep the memory footprint of one device by default on small GPUs and the

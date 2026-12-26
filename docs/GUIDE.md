@@ -1090,7 +1090,7 @@ npm run build
 npm run test:browser
 ```
 
-`npm test` runs three groups in turn with up to four Node workers by default. On Linux with `taskset`, each group and its children share the same set of up to four logical CPUs. Use `CASCADE_TEST_WORKERS=2 npm test` to leave more room for other work. The limit accepts 1 through 8 and respects a smaller CPU allocation. Native GPU tests keep their separate worker setting.
+`npm test` runs three groups in turn with up to four Node workers by default. On Linux with `taskset`, the three groups, `npm run test:browser` and `npm run test:gpu` share the same set of up to four logical CPUs. Their child processes inherit this limit. Use `CASCADE_TEST_WORKERS=2 npm test` to leave more room for other work. The limit accepts 1 through 8 and respects a smaller CPU allocation. The GPU worker setting controls how many native processes can use those CPUs.
 
 To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs). One test [plays four scenes in Chrome](../tests/sound-output.test.mjs) without a sound device, and is skipped where Chrome is not installed.
 

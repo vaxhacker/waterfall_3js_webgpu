@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { readTap, tapResults } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { cpuLanes, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
+import { cpuLanes } from './cores.mjs'
+import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -137,6 +139,27 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
   assert.equal(cpuLanes('8', 32), 8)
   assert.equal(cpuLanes(undefined, 32), Number(process.env.CASCADE_TEST_WORKERS ?? 4))
   assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
+})
+
+test('the browser budget applies to child processes without changing the parent', () => {
+  const child = `
+    const { availableParallelism } = require('node:os')
+    const { execFileSync } = require('node:child_process')
+    const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
+    console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.GOMAXPROCS]))
+  `
+  const { GOMAXPROCS, ...env } = process.env
+  const before = cpuLanes('8')
+  const result = spawnSync(process.execPath, ['--import', './tests/background.mjs', '-e', child], {
+    encoding: 'utf8', env: { ...env, CASCADE_TEST_WORKERS: '1' },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const [own, inherited, bundler] = JSON.parse(result.stdout)
+  if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, 1)
+  assert.equal(own, inherited)
+  assert.equal(bundler, '1')
+  assert.equal(cpuLanes('8'), before)
+  assert.equal(process.env.GOMAXPROCS, GOMAXPROCS)
 })
 
 test('native suites keep isolated processes and run every gallery part and the remaining shader tests once', () => {
