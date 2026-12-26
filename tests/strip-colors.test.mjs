@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: ['color-design', 'color-kernel', 'insert-design', 'rack-edit', 'effect-chains',
+      'settings', 'config', 'audio-timing', 'converter-kernel', 'camera', 'dynamics', 'share', 'strip-worklet']
+      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+  },
+  loader: { '.bin': 'binary' }, bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const effects = ['Converter', ...m.colorNames]
+test('added strip devices have separate keys, save correctly and preserve controls on removal', async () => {
+  const s = { ...m.preset(0), effectChains: {} }
+  const seen = new Set()
+  for (const id of [...m.channelIds, 'Master']) {
+    const k = m.deviceKeys(id)
+    for (const effect of effects) {
+      const key = effect === 'Converter' ? k.audioConverterBypass : k[m.colorPower[effect]]
+      assert.ok(!seen.has(key), key)
+      seen.add(key)
+      const patch = m.editRack(s, id, { add: effect })
+      assert.ok(patch, id + effect)
+      Object.assign(s, patch)
+      assert.equal(s[key], 0)
+      assert.equal(m.effectOrder(s, id).at(-1), effect)
+      assert.equal(m.editRack(s, id, { add: effect }), undefined)
+    }
+    s[k.audioConverterBits] = id === 'Master' ? 14 : 6
+    Object.assign(s, m.editRack(s, id, { remove: 'Converter' }))
+    assert.ok(!m.rackOrder(s, id).includes('Converter'))
+    Object.assign(s, m.editRack(s, id, { add: 'Converter' }))
+    assert.equal(s[k.audioConverterBits], id === 'Master' ? 14 : 6)
+  }
+  const cam = new m.CameraRig(), sim = new m.Simulation()
+  const copy = m.restoreScene(m.sceneJSON(s, cam, sim, 0), cam, sim).settings
+  assert.deepEqual(copy.effectChains, s.effectChains)
+  assert.equal(copy.audioFxTapeAConverterBits, 6)
+  assert.equal(copy.audioConverterBits, 14)
+})
+test('sampler delay is paid by each parallel stage only once', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const s = { ...m.defaults, effectChains: { Falls: ['Converter'], TapeA: ['Converter'] },
+      audioFxFallsConverterBypass: 0, audioFxTapeAConverterBypass: 0 }
+    const wait = m.converterDelay(rate) / rate
+    assert.deepEqual(m.mixTiming(s, undefined, rate), { sources: wait, returns: wait })
+    s.audioFxFallsConverterClock = 1
+    s.audioFxTapeAConverterMix = 0
+    assert.deepEqual(m.mixTiming(s, undefined, rate), { sources: 0, returns: 0 })
+  }
+})
+function render(effect, patch, signal, rate = 48000) {
+  const keys = m.colorFields[effect]
+  const s = { ...Object.fromEntries(keys.map(k => [k, m.color.defaults[k]])), audioTempo: 120, ...patch }
+  const factory = Function('return (' + m.colorKernel.toString() + ')')()
+  const kernel = factory(rate, s, effect)
+  const l = new Float32Array(signal.length), r = new Float32Array(signal.length)
+  kernel.process(0, signal, signal, l, r)
+  return [l,r]
+}
+test('every new kernel runs from its minified worklet source and produces finite stereo output', () => {
+  const input = Float32Array.from({length: 48000}, (_, i) => .65*Math.sin(i*.18))
+  for (const name of m.colorNames) for (const output of render(name, {}, input)) {
+    assert.ok(output.every(Number.isFinite), name)
+    assert.ok(output.some((v,i) => Math.abs(v - input[i]) > 1e-4), name)
+  }
+})
+test('complementary delay bands reconstruct exactly and dotted repeats land at 375 ms', () => {
+  const impulse = new Float32Array(48000)
+  impulse[0] = .7
+  const patch = { audioPrismSpread: 0, audioPrismMix: 100, audioPrismFeedback: 0 }
+  for (let n=1; n<=8; n++) patch['audioPrismBand'+n] = 30
+  const [echo] = render('Spectrum', patch, impulse)
+  assert.ok(Math.abs(echo[1440] - .7) < 1e-6)
+  assert.ok(echo.every((x,i) => i===1440 || Math.abs(x)<1e-6))
+  const [dotted] = render('Dotted', { audioDottedMix:100 }, impulse)
+  assert.equal(dotted.findIndex(x=>Math.abs(x)>1e-6),18000)
+})
+test('gate steps mute and reopen the signal, and peak limit stays linked', () => {
+  const x = new Float32Array(24000).fill(.7)
+  const [y] = render('TURBULENCE',{audioFlightMix:100,audioFlightEcho:0,audioFlightDepth:100,audioFlightPattern:5},x)
+  assert.ok(y[5000]>.1 && y[11000]<.001 && y[16500]>.1)
+  const [offset] = render('TURBULENCE',{audioFlightMix:100,audioFlightEcho:0,audioFlightDepth:100,audioFlightPattern:5,phase:1},x)
+  assert.ok(offset[5000]<.001 && offset[11000]>.1)
+  const [peaks] = render('Peak',{audioPeakCeiling:-12},x)
+  assert.ok(peaks.every(v=>Math.abs(v)<.2512))
+})
+
+test('TURBULENCE starts on the actual step and smooths the next edge across render blocks', () => {
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    const s = { ...m.color.defaults, audioTempo: 120, audioFlightDepth: 100,
+      audioFlightPattern: 1, audioFlightEcho: 0, audioFlightMix: 100 }
+    const dsp = m.colorKernel(rate, s, 'TURBULENCE')
+    const input = new Float32Array(128).fill(.7)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    // Step 16 is off, step 1 is on. Open on a block boundary after a loop.
+    dsp.process(2 - 128 / rate, input, input, l, r)
+    assert.ok(l.every(v => v === 0) && r.every(v => v === 0), String(rate))
+    dsp.process(2, input, input, l, r)
+    assert.ok(l[0] > 0 && l[0] < .01 && l[127] > .05)
+    assert.deepEqual(r, l)
+    dsp.process(2 + 128 / rate, input, input, l, r)
+    assert.ok(l[0] > .05)
+  }
+})
+
+test('a peak in one ear attenuates both channels by the same amount', () => {
+  const s = { audioTempo: 120, audioPeakCeiling: -6, audioPeakRelease: 110 }
+  const dsp = m.colorKernel(48000, s, 'Peak')
+  const input = Float32Array.of(1, .8, .3, -.1), other = Float32Array.of(-.25, -.2, -.075, .025)
+  const l = new Float32Array(4), r = new Float32Array(4)
+  dsp.process(0, input, other, l, r)
+  assert.ok(Math.abs(l[0] - 10 ** (-6 / 20)) < 1e-6)
+  for (let i = 0; i < 4; i++) assert.equal(l[i], -4 * r[i])
+})

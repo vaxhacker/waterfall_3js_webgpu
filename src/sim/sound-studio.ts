@@ -34,6 +34,8 @@ import type { TapeId } from './tape-design'
 import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
 import { createMixer, type MeterReader, noSignal } from './mixer'
+import { flowIntensity, mixResponse } from './deck-level'
+import { waterTone } from './water-response'
 import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
 import { wildlifeVoices } from './wildlife'
@@ -563,9 +565,8 @@ export function createStudio(
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
-    const follow = s.audioResponse / 100
-    const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
-    const response = 1 - follow + follow * intensity
+    const intensity = flowIntensity(flow, distance)
+    const response = mixResponse(s, intensity)
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
@@ -585,7 +586,8 @@ export function createStudio(
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
-    const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)
+    const color = waterTone(s)
+    const cutoff = 7200 * (1 - color) + color * (2100 + 7000 * intensity)
     for (const strip of [falls, recording]) {
       set(strip.inlet.gain, 1 - s.audioSwell * 0.005)
       set(strip.foam.frequency, cutoff)
@@ -676,6 +678,7 @@ export function createStudio(
     silence,
     close,
     breakEntry: (next: SoundScene) => timer === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
+    get beat() { return timer === undefined ? undefined : timeline.beat(ctx.currentTime) },
     readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
     readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,

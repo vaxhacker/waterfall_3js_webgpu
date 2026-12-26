@@ -31,7 +31,8 @@ const { outputFiles } = await build({
    import * as explorerFolders from './tests/explorer-folders.mjs'
    import './src/ui/sidechain'
    import './src/ui/mixer'
-   import {mixerPath,editors} from './src/ui/mixer-address'
+   import {mixerPath,mixerAddress} from './src/ui/mixer-address'
+   import {availableEffects} from './src/sim/effect-chains'
    import {createInsert} from './src/sim/insert'
    import {channelIds,deviceKeys} from './src/sim/insert-design'
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
@@ -91,7 +92,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -428,6 +429,9 @@ const glass = bench(async (page, browser) => {
   await (await import('./infinity-look.mjs')).checkInfinityLook(page)
   await (await import('./infinity-device.mjs')).checkInfinityAudio(page)
   await (await import('./blkhole-browser.mjs')).checkHole(page)
+  await (await import('./fumarole-browser.mjs')).checkVents(page)
+  await (await import('./audiowarmer-browser.mjs')).checkWarmth(page)
+  await (await import('./gate-browser.mjs')).checkGate(page)
   await (await import('./face-picker.mjs')).checkFacePicker(page)
   await (await import('./rack-ui.mjs')).checkRack(page)
 })
@@ -880,9 +884,7 @@ const settings = bench(async (page) => {
     const allEffects = Object.fromEntries(
       ['Master', ...window.model.channelIds].map((track) => [
         track,
-        window.model
-          .editors(track)
-          .filter((d) => ['EQ', 'Tape', 'Glue', 'Converter', 'Reverb', 'BLKH0LE'].includes(d)),
+        window.model.availableEffects(track),
       ]),
     )
     for (const track of Object.keys(allEffects)) {
@@ -899,7 +901,11 @@ const settings = bench(async (page) => {
       const track = strip.track
       strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
-      for (const device of window.model.editors(track)) {
+      const first = track === 'Master' ? window.model.mixerAddress('audioDrive').device
+        : track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
+      const devices = [first, ...allEffects[track]]
+      if (track === 'Master') devices.push('Limiter')
+      for (const device of devices) {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
         else await collect(row)

@@ -1,3 +1,4 @@
+import { converterDelay } from './converter-kernel'
 import { glideLead } from './audio-nodes'
 import { channelIds, deviceKeys, isReturn, type Binding } from './insert-design'
 import { effectOrder, type EffectChains } from './effect-chains'
@@ -10,12 +11,15 @@ export const immediate: MixTiming = { sources: 0, returns: 0 }
 export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains }
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
-export function mixTiming(s: TimingState, floor = immediate): MixTiming {
+export function mixTiming(s: TimingState, floor = immediate, rate = 48000): MixTiming {
   let { sources, returns } = floor
   for (const { id, key, aux } of stages) {
-    if ((s[key.audioGlueMix] ?? 0) <= 0 || (s[key.audioGlueBypass] ?? 0) >= 0.5) continue
-    if (!effectOrder(s, id).includes('Glue')) continue
-    const wait = aheadSeconds(s[key.audioGlueLookahead])
+    const order = effectOrder(s, id)
+    const glue = (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
+    const clock = order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
+      (s[key.audioConverterMix] ?? 0) > 0 && (s[key.audioConverterClock] ?? 0) < .5 &&
+      (s[key.audioConverterRate] ?? 12000) < rate
+    const wait = (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + (clock ? converterDelay(rate)/rate : 0)
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
@@ -62,7 +66,7 @@ export function delayBank(source: AudioNode) {
     get seconds() { return last / ctx.sampleRate },
     move(seconds: number) {
       const target = Math.round(seconds * ctx.sampleRate)
-      const first = !initialized
+      const first = !initialized || ctx.currentTime === 0
       initialized = true
       if (target === last) return
       last = target

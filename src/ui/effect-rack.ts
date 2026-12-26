@@ -5,6 +5,11 @@ import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, trackName, type TrackId } from '../sim/insert-design'
 import { converterKeys } from '../sim/converter-design'
 import { holeFields } from '../sim/blkhole-design'
+import { ventFields } from '../sim/fumarole-design'
+import { warmFields } from '../sim/audiowarmer-design'
+import { colorFields } from '../sim/color-design'
+import './color-device'
+import { gateFields } from '../sim/gate-design'
 import { busAudible, mixKey, type MeterReader } from '../sim/mixer'
 import { sourceIcon } from './app-activity'
 import './mix-strip'
@@ -21,8 +26,14 @@ import './converter-device'
 import './tape'
 import './reverb-device'
 import './blkhole-device'
+import './fumarole-device'
+import './audiowarmer-device'
+import './gate-device'
 
-const fields = { EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields }
+const fields = {
+  ...colorFields,
+  EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields, FUMAR0LE: ventFields, AUDIOWARMER: warmFields, Gate: gateFields,
+}
 
 interface RackHost extends SettingsPanel {
   base?: Settings
@@ -79,7 +90,7 @@ export class EffectRack {
       else this.collapsedStrips.delete(track)
       this.host.requestUpdate()
     }
-    return html`<div class="channel-heading">
+    return html`<div class="channel-heading" title="Fixed channel strip and Tone. Add effects below in playback order.">
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
@@ -116,21 +127,23 @@ export class EffectRack {
     const folded = enabled !== 'preview' && this.folded.has(track + device)
     const s = folded ? base : settings
     const keys = deviceKeys(track)
-    const dials = device === 'Converter' ? converterKeys : fields[device].map(key => keys[key])
+    const dials = (device === 'Converter' ? converterKeys : fields[device]).map(key => keys[key])
     // Converter binds its controls to the authored settings and shows
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
-    const path = device === 'Tape' || device === 'Reverb' || device === 'BLKH0LE'
+    // These say on their face why nothing comes through.
+    const tells = device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
+    const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
       track, device, enabled, rate, paused, pins, folded,
       source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       device === 'Glue' && s.senseFalls,
       device === 'Reverb' && s.audioTempo,
-      (device === 'BLKH0LE' || device === 'Reverb') && !!s.audioLevel,
+      (tells || device === 'Reverb') && !!s.audioLevel,
       path && track !== 'Master' && (isReturn(track) ? returnStatus(s, track) : busAudible(s, track)),
-      device === 'BLKH0LE' && track !== 'Master' && !isReturn(track) && s[mixKey(track, 'Mute')] >= .5,
-      device === 'BLKH0LE' && track !== 'Master' && !isReturn(track) &&
+      tells && track !== 'Master' && !isReturn(track) && s[mixKey(track, 'Mute')] >= .5,
+      tells && track !== 'Master' && !isReturn(track) &&
         Math.max(s[mixKey(track, 'Dry')], s[mixKey(track, 'TapeA')], s[mixKey(track, 'TapeB')]) <= -60,
       ...dials.map(key => s[key]), ...dials.map(key => base[key]),
     ], render)
@@ -150,11 +163,28 @@ export class EffectRack {
       case 'BLKH0LE':
         return html`<blkhole-device .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></blkhole-device>`
+      case 'FUMAR0LE':
+        return html`<fumarole-device .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></fumarole-device>`
+      case 'AUDIOWARMER':
+        return html`<audiowarmer-device .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></audiowarmer-device>`
+      case 'Gate':
+        return html`<gate-device .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></gate-device>`
       case 'Reverb':
         return html`<reverb-device .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
+      case 'TURBULENCE':
+      case 'Spectrum':
+      case 'Trails':
+      case 'Peak':
+      case 'Dotted':
+      case 'Drive':
+        return html`<color-device .track=${track} .effect=${device} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></color-device>`
       case 'Converter':
-        return html`<converter-device .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
+        return html`<converter-device .track=${track} .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
     }
   }
   render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false, reader?: MeterReader) {

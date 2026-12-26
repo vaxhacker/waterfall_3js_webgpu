@@ -1,0 +1,30 @@
+/* The painted iron of an old sluice. */
+.chassis {
+  --metal: #3c5b54;
+  --aqua: #ffd27a;
+  --silver-ink: #f2f6ee;
+  --ui-muted: #cddbd2;
+  --desk-mid: #cddbd2;
+  --ui-label: 14px;
+  --ui-detail: 13px;
+  border-color: #14231f;
+  background: linear-gradient(176deg, var(--metal), #263c37 94%);
+}
+.dials {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  min-height: 20px;
+  font-size: 15px;
+}
+b { color: #ff9c80; }
+b[data-open] { color: #7fe6d0; }
+em { display: var(--rack-context, inline); font-style: normal; font-weight: 700; color: #ffd27a; }
+flow-slider::part(value) { font-family: var(--desk-font); font-variant-numeric: lining-nums tabular-nums; }
+maker-mark { margin-left: auto; --maker-ink: #a9bdb7; --maker-size: 13px; }
+@container (width < 620px) { .dials { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

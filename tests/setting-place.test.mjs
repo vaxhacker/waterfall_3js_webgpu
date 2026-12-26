@@ -132,3 +132,17 @@ test('a setting that an app takes over leads to the switch in that app', () => {
   assert.equal(m.settingPlace('floodBase', { ...works, worksEnabled: false }).app, 'flood')
   assert.equal(m.settingPlace('sugar', { ...m.defaults, liquid: 'Water' }).window, 'explorer')
 })
+
+test('insert search paths use the names printed on Add effect across channels, returns and Master', () => {
+  const cases = {
+    audioFxFallsPrismMix: 'Spectral delay', audioFxTapeATrailWidth: 'Stereo trails',
+    audioFxTapeBDottedMix: 'Dotted echo', audioFxMasterPeakCeiling: 'Peak limiter',
+    audioFxFallsBurnMix: 'Overdrive', audioFxMasterFlightPattern: 'TURBULENCE',
+    audioFxFallsConverterBits: 'Bitcrusher', audioConverterBits: 'Bitcrusher',
+  }
+  for (const [key, label] of Object.entries(cases)) {
+    const path = m.pathFor(key)
+    assert.equal(path.split(' › ').at(-1), label, key)
+    assert.ok(drawn.get(key).includes(path), path)
+  }
+})

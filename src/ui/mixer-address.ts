@@ -1,6 +1,7 @@
+import { colorLabels, isColor } from '../sim/color-design'
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
-import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
+import { type TrackId, type Processor, insertOwners, trackName } from '../sim/insert-design'
 import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
 import type { Field } from './fields'
 import { reverbDefaults } from '../sim/reverb-design'
@@ -11,11 +12,6 @@ export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter
 export interface MixerAddress {
   track:TrackId
   device?:Editor
-}
-export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb','BLKH0LE']
-  return ['Source','Tape','EQ','Glue','Reverb','BLKH0LE']
 }
 
 const otherSources:readonly [RegExp,Bus][]=[
@@ -60,6 +56,8 @@ export function mixerPath(key:string){
   if (!item) return
   const title = item.device === 'Sound' ? 'Master sound'
     : item.device === 'ReturnReverb' ? 'Reverb'
-    : item.device === 'Reverb' ? 'Reverb insert' : item.device
+    : item.device === 'Reverb' ? 'Reverb insert'
+    : item.device === 'Converter' ? 'Bitcrusher'
+    : item.device && isColor(item.device) ? colorLabels[item.device] : item.device
   return ['Mixer', trackName(item.track), title].filter(Boolean).join(' › ')
 }

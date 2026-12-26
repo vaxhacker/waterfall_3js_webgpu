@@ -1,0 +1,26 @@
+.panel {
+  --aqua:#ffd193; --ring:#edb764; --silver-ink:#f8ebd4; --desk-mid:#e2dbc7;
+  --knob:clamp(46px,6cqi,65px);
+  display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:10px;
+  background:linear-gradient(165deg,#394047,#1c2124); color:#fff0cc; border:1px solid #73746b;
+  border-radius:7px; box-shadow:inset 0 1px #fff4; font:600 12px/1.25 system-ui;
+}
+.panel[data-effect=TURBULENCE] {
+  background:repeating-linear-gradient(115deg,#eeeecc06 0 1px,transparent 1px 3px),linear-gradient(#26565a,#123237);
+  border:2px solid #917951;
+}
+.knobs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(102px,100%),1fr));gap:7px}
+.window {position:relative;border:4px solid #181c19;box-shadow:0 1px #dcb888;border-radius:32px 32px 9px 9px;overflow:hidden}
+.window img {display:block;width:100%;height:clamp(95px,25cqi,220px);object-fit:cover}
+.window strong,.window span {position:absolute;bottom:0;padding:4px 10px;background:#123338f2;border-top:3px solid #ef813a}
+.window strong {left:0;font:italic 900 clamp(15px,3.6cqi,32px)/1 Arial,sans-serif;letter-spacing:.055em}
+.window span {right:0;font:700 12px monospace}
+.steps {display:grid;grid-template-columns:repeat(16,1fr);gap:4px;padding:6px;border-radius:6px;background:#101817}
+.steps button {padding:0;min-width:0;min-height:34px;border:1px solid #101316;box-shadow:inset 0 2px #fff4,0 2px 2px #0008;
+  background:linear-gradient(#515755,#222925);color:#e3dfcc;border-radius:5px;font:bold 12px monospace;cursor:pointer}
+.steps button[aria-pressed=true] {background:linear-gradient(#ffdb81,#e77821);color:#281705;box-shadow:inset 0 2px #fff7,0 0 5px #ff8d3f6e}
+.steps button:focus-visible {outline:2px solid #8fffe2}
+.legend {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.spectrum {display:flex;gap:4px;align-items:end;height:62px;background:#121919;padding:6px}
+.spectrum i {flex:1;background:linear-gradient(#e1c170,#4da694)}
+@container (width < 610px) { .steps {grid-template-columns:repeat(8,1fr)} .window span {display:none} }

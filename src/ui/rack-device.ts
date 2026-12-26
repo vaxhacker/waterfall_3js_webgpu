@@ -90,7 +90,7 @@ export class RackDevice extends LitElement {
       </button>
       <span>${String(this.number).padStart(2, '0')}</span>
       <div class="heading">
-        <h3>${this.heading}</h3>
+        <h3>${this.heading}</h3><small class="role">${this.offset === undefined ? 'Fixed' : 'Insert'}</small>
         <stereo-meter compact .bus=${this.track} .stage=${this.stage} .reader=${this.reader}
           .label=${point} title=${`${point} · L/R peak in dBFS`}></stereo-meter>
       </div>

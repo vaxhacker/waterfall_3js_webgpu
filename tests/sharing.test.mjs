@@ -464,7 +464,11 @@ test('a connection survives every way of saving, also where its number is the de
   }
   await save(keys, false)
   // A link holds fewer connections. Try the settings that are left out while unused.
-  await save(equal.filter(key => Object.hasOwn(laterDefaults, key)), true)
+  // Bound each URL independently of the number of strips while covering every key.
+  const linked = equal.filter(key => Object.hasOwn(laterDefaults, key))
+  // The A/B case saves the routes twice, so leave room for both copies.
+  const group = 120
+  for (let i = 0; i < linked.length; i += group) await save(linked.slice(i, i + group), true)
 })
 
 test('Ribbon Candy links and tours made before the landing eddies keep their smooth dye', async () => {

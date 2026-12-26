@@ -44,6 +44,20 @@ export async function checkFacePicker(page) {
   try {
     await trigger.click()
     await checkPosition('27')
+    const list = picker.locator('#list')
+    const before = await list.evaluate(el => el.scrollTop)
+    await list.hover()
+    await page.mouse.wheel(0, -280)
+    await page.waitForFunction(() => {
+      const picker = document.querySelector('#picker-test face-picker').shadowRoot
+      return picker.getElementById('choice-27').getBoundingClientRect().bottom >
+        picker.getElementById('list').getBoundingClientRect().bottom + 50
+    })
+    // Moving the mixer must not pull a hand-scrolled list back to its old choice.
+    await picker.evaluate(el => { el.assignedSlot.parentElement.scrollTop = 42 })
+    await list.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    assert.ok(await list.evaluate(el => el.scrollTop) < before - 50)
+    assert.deepEqual(await fixture.evaluate(el => el.choices), [])
     await trigger.click()
     assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
     await trigger.press('End')

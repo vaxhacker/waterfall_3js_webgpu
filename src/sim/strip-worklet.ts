@@ -1,0 +1,213 @@
+/**
+ * What the newer strip effects share: one audio worklet beside a dry wire. The
+ * worklet loads only when the effect is on, and blends dry and wet itself, so
+ * both arrive together. Until it runs, and where worklets are missing, the dry
+ * sound passes. BLKH0LE has its own wiring, because its tail outlives a move.
+ */
+import { audioModule, sceneFailure } from './audio-module'
+import { audioNodes, peakReader } from './audio-nodes'
+import { afterFade } from './audio-timing'
+
+/** What a kernel offers. `meter` holds its latest readings. */
+export interface StripKernel<Frame> {
+  process(time: number, left: Float32Array | undefined, right: Float32Array | undefined, outL: Float32Array, outR: Float32Array): void
+  update(frame: Frame): void
+  readonly meter: Float32Array
+}
+
+export interface StripReading {
+  state: 'idle' | 'loading' | 'active' | 'unavailable'
+  values: Float32Array
+}
+
+// AudioWorkletGlobalScope has its own globals outside the DOM library.
+declare const sampleRate: number
+declare const currentTime: number
+declare class AudioWorkletProcessor { readonly port: MessagePort }
+declare function registerProcessor(name: string, processor: new (options: { processorOptions: object }) => AudioWorkletProcessor): void
+
+function register(name: string, make: (rate: number, first: object) => StripKernel<object>) {
+  class Strip extends AudioWorkletProcessor {
+    private readonly dsp: StripKernel<object>
+    private open = true
+    constructor({ processorOptions }: { processorOptions: object }) {
+      super()
+      this.dsp = make(sampleRate, processorOptions)
+      this.port.onmessage = ({ data }: MessageEvent<'close' | 'read' | object>) => {
+        if (data === 'close') this.open = false
+        else if (data === 'read') this.port.postMessage(this.dsp.meter)
+        else this.dsp.update(data as object)
+      }
+    }
+    process([input]: Float32Array[][], [output]: [[Float32Array, Float32Array]]) {
+      if (!this.open) return false
+      this.dsp.process(currentTime, input?.[0], input?.[1], output[0], output[1])
+      return true
+    }
+  }
+  registerProcessor(name, Strip)
+}
+/** The text of a worklet. `make` is the source of a function of rate and first frame. */
+export const stripProcessor = (name: string, make: string) => `(${register.toString()})('${name}', ${make})`
+
+interface StripEffect<Frame extends object> {
+  processor: string
+  source: () => string
+  /** How many readings the kernel keeps. */
+  readings: number
+  /** Whether these settings change the sound at all. */
+  heard(frame: Frame): boolean
+  /** Keep working while a strip fades out. For an effect that holds sound
+   * back, or the dry wire would let it out for that moment. */
+  lasts?: boolean
+}
+
+/** Get the wiring for one kind of effect. The module loads once per audio context. */
+export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
+  const install = audioModule(effect.source)
+
+  return (destination: AudioNode) => {
+    const ctx = destination.context
+    const nodes = audioNodes(ctx)
+    const input = nodes.gain(1), dry = nodes.gain(1), wet = nodes.gain(0), output = nodes.gain(1)
+    // The kernel answers in stereo, whatever comes in.
+    for (const node of [input, dry, wet]) {
+      node.channelCountMode = 'explicit'
+      node.channelCount = 2
+    }
+    input.connect(dry).connect(output)
+    wet.connect(output)
+    output.connect(destination)
+
+    const reading: StripReading = { state: 'idle', values: new Float32Array(effect.readings) }
+    const failure = sceneFailure(ctx)
+    const sent = {} as Frame
+    let node: AudioWorkletNode | undefined
+    let ready: Promise<void> | undefined
+    let on = false, open = true, asked = false, leaving = false
+    let generation = 0
+    let cancelRelease: (() => void) | undefined
+    let scope: { reader: ReturnType<typeof peakReader>; until: number } | undefined
+
+    function adjust(param: AudioParam, value: number) {
+      if (ctx.currentTime === 0) nodes.initialize(param, value)
+      else nodes.set(param, value, .009)
+    }
+    function sync() {
+      const running = !!node && (on || leaving)
+      adjust(wet.gain, +running)
+      adjust(dry.gain, +(open && !running))
+    }
+    function unwatch() {
+      scope?.reader.disconnect()
+      scope = undefined
+    }
+    function release() {
+      generation++
+      cancelRelease?.()
+      cancelRelease = undefined
+      unwatch()
+      if (node) {
+        input.disconnect(node)
+        node.disconnect()
+        node.onprocessorerror = null
+        node.port.onmessage = null
+        node.port.postMessage('close')
+        node.port.close()
+        node = undefined
+      }
+      asked = false
+      ready = undefined
+      reading.values.fill(0)
+      reading.state = 'idle'
+    }
+    function failed() {
+      release()
+      failure.note()
+      reading.state = 'unavailable'
+      sync()
+    }
+    async function load(token: number) {
+      reading.state = 'loading'
+      try {
+        await install(ctx)
+        if (token !== generation || ctx.state === 'closed') return
+        node = new AudioWorkletNode(ctx, effect.processor, {
+          channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: sent,
+        })
+        node.onprocessorerror = failed
+        node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
+          reading.values.set(data)
+          asked = false
+        }
+        input.connect(node).connect(wet)
+        reading.state = 'active'
+        sync()
+      } catch {
+        if (token === generation) failed()
+      }
+    }
+    function finish() {
+      release()
+      leaving = false
+      sync()
+    }
+    /** `fading` tells that the strip closes, not only this effect. */
+    function silence(fading = true) {
+      leaving = !!effect.lasts && fading && (on || leaving)
+      on = false
+      sync()
+      if (!ready || cancelRelease) return
+      if (ctx.currentTime === 0) finish()
+      else cancelRelease = afterFade(ctx, .22, finish)
+    }
+
+    return {
+      input, silence: () => silence(),
+      update(frame: Frame, enabled: boolean) {
+        if (scope && ctx.currentTime > scope.until) unwatch()
+        if (!enabled || !effect.heard(frame)) return silence(!enabled)
+        cancelRelease?.()
+        cancelRelease = undefined
+        on = true
+        leaving = false
+        let changed = false
+        for (const key in frame) {
+          if (sent[key] === frame[key]) continue
+          sent[key] = frame[key]
+          changed = true
+        }
+        if (reading.state === 'idle' || (reading.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
+        else if (node && changed) node.port.postMessage(sent)
+        sync()
+      },
+      /** A parallel return is fed past its effects. It must not get a second dry copy here. */
+      route(audible: boolean) {
+        open = audible
+        sync()
+      },
+      get ready() { return ready },
+      get processing() { return !!node && on },
+      /** The latest readings. Each call asks the audio thread for the next. */
+      read(): StripReading {
+        if (node && on && !asked) {
+          asked = true
+          node.port.postMessage('read')
+        }
+        return reading
+      },
+      /** What comes out, as levels along the frequencies. Listens only while it is asked. */
+      spectrum(bins: Float32Array) {
+        if (!node || !on) return false
+        scope ??= { reader: peakReader(ctx, output), until: 0 }
+        scope.until = ctx.currentTime + .5
+        return scope.reader.spectrum(bins)
+      },
+      close() {
+        release()
+        for (const part of [input, dry, wet, output]) part.disconnect()
+      },
+    }
+  }
+}
+export type StripUnit = ReturnType<ReturnType<typeof stripWorklet<object>>>
