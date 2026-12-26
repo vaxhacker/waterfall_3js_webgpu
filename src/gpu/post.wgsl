@@ -170,7 +170,7 @@ fn sunColumns(uv:vec2f)->vec3f{
   var stop=min(length(segment),48.);
   let level=poolStage();
   if(g.eye.y<=level){return vec3f(0.);}
-  if(dir.y<0.){stop=min(stop,(level-g.eye.y)/(-dir.y));}
+  if(dir.y<0.){stop=min(stop,(g.eye.y-level)/(-dir.y));}
   let across=acrossSun(dir);
   let speed2=max(1e-10,dot(across,across));
   var density=0.;
