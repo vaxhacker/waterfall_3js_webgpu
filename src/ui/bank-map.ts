@@ -110,6 +110,23 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** The mark of a free place. */
   protected abstract spot(site: Site): TemplateResult
 
+  constructor() {
+    super()
+    // Mouse, pen and touch can each have a primary pointer. Ignore a
+    // second press and its click, even if the drag ends before that click.
+    const blocked = new Map<string, number>()
+    this.addEventListener('pointerdown', event => {
+      if (!this.drag.active) {
+        blocked.delete(event.pointerType)
+        return
+      }
+      if (event.isPrimary) blocked.set(event.pointerType, event.pointerId)
+      event.stopPropagation()
+    }, true)
+    this.addEventListener('click', event => {
+      if (this.drag.active || event.pointerType && blocked.get(event.pointerType) === event.pointerId) event.stopPropagation()
+    }, true)
+  }
   override connectedCallback() {
     super.connectedCallback()
     this.resize.observe(this)
@@ -165,7 +182,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     emit(this, 'tune', { [setting]: text })
   }
   /** Takes hold of one, which also chooses it. */
-  private take(slot: number) {
+  private take(slot: number, turning = false) {
+    if (this.drag.active && !turning) return
     this.held = this.offer && this.placing?.hold(slot, this.offer, this.homes.get(slot))
     if (this.held) {
       this.homes.set(slot, this.held.home)
@@ -236,7 +254,6 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) event.stopPropagation()
   }, { capture: true })
   private readonly grab = (event: PointerEvent) => {
-    // Another finger must not take over what the first one holds.
     if (!event.isPrimary || event.button !== 0) return
     cancelAnimationFrame(this.spring)
     const held = this.take(slotOf(event))
@@ -341,8 +358,9 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
         aria-label=${`${name}, ${label}, ${whereabouts(thing, this.placing?.water)}`} aria-description="Arrow keys move it, with Shift to the next place. Delete removes it."
         @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
         @keydown=${this.keys} @click=${() => { this.ring.slot = slot }}>${this.mark(heading)}</button>
-      ${chosen ? html`<drag-target class="turn" style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
-          text=${facing} hint="Drag to turn it." @pull-start=${() => { this.take(slot); this.grip = turn }} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, this.grip)}
+      ${chosen ? html`<drag-target class="turn" .gesture=${this.drag} @lostpointercapture=${this.drag.cancel}
+          style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
+          text=${facing} hint="Drag to turn it." @pull-start=${() => { this.take(slot, true); this.grip = turn }} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, this.grip)}
           @step=${({ detail: { across, up } }: CustomEvent<Pull>) => this.change(this.take(slot)?.face(heading + 5.625 * (across || up)))}>${this.handle(heading)}</drag-target>
         <button type="button" class="off" style=${at(off)} aria-label=${`Remove this ${name.toLowerCase()}`} @click=${() => this.sendAway(slot)}>
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></button>` : ''}`
