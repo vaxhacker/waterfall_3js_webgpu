@@ -486,9 +486,55 @@ test('a step of an earlier session opens as a step of this one, and Undo returns
   const again = await reload()
   assert.deepEqual([again.scene.index, again.scene.settings.mist, again.edits.history.size], [4, 33, steps.length + 3])
 })
+test('Redo and reload keep Reset at the start of an earlier session’s visit', async () => {
+  let goal
+  const { id, shell, earlier } = await after((it) => {
+    it.open(4, { ...preset(4), flow: 6 })
+    goal = it.tune({ flow: 8.75 })
+  })
+  const past = await earlier.open(id)
+  const stored = structuredClone(disk.sessions.get(id))
+  shell.edits.reopen(past, goal)
+  const { history } = shell.edits
+  const step = history.line.at
+  shell.edits.undo()
+  assert.equal(shell.scene.index, 0)
+  shell.edits.redo()
+  const check = (it, flow) => {
+    const { line } = it.edits.history
+    assert.equal(it.scene.settings.flow, flow)
+    assert.equal(it.edits.history.loaded(line.visit, it.scene.settings).flow, 6)
+  }
+  check(shell, 8.75)
+  shell.tune({ flow: 9 })
+  shell.save()
+  const again = await reload()
+  check(again, 9)
+  again.edits.go(step)
+  check(again, 8.75)
+  assert.deepEqual(disk.sessions.get(id), stored)
+})
+
+test('reopening the same picture can bring a different Reset value', async () => {
+  let goal
+  const { id, shell, earlier } = await after((it) => {
+    it.open(0, { ...preset(0), flow: 6 })
+    goal = it.tune({ flow: preset(0).flow })
+  })
+  const { history } = shell.edits
+  shell.edits.reopen(await earlier.open(id), goal)
+  assert.equal(history.step(history.line.at)?.kind, 'session')
+  const reset = () => history.loaded(history.line.visit, shell.scene.settings).flow
+  assert.equal(reset(), 6)
+  shell.edits.undo()
+  assert.equal(reset(), preset(0).flow)
+  shell.edits.redo()
+  assert.equal(reset(), 6)
+})
+
 test('a morph into an earlier session is one step, and nothing if it is stopped', async () => {
   let goal
-  const { id, shell, earlier } = await after((it) => { it.open(6); goal = it.tune({ mist: 33 }) })
+  const { id, shell, earlier } = await after((it) => { it.open(6, { ...preset(6), mist: 27 }); goal = it.tune({ mist: 33 }) })
   const past = await earlier.open(id), mine = shell.tune({ flow: 5 })
   const halt = shell.halt
   shell.edits.reopen(past, goal, true)
@@ -501,6 +547,7 @@ test('a morph into an earlier session is one step, and nothing if it is stopped'
   shell.finish()
   const { history } = shell.edits
   assert.deepEqual([history.size, history.step(history.line.at).kind, shell.scene.index, shell.scene.settings.mist], [2, 'session', 6, 33])
+  assert.equal(history.loaded(history.line.visit, shell.scene.settings).mist, 27)
   shell.edits.undo()
   assert.deepEqual([history.line.at, shell.scene.index, shell.scene.settings.flow], [mine, 0, 5])
 })
