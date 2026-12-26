@@ -38,6 +38,9 @@ export function warmStage(rate: number, pair: Float64Array) {
   const head = Math.tan(Math.PI * 63 / rate), k = 1 / (1 + head * (head + 1))
   const bias = pole(4400), gap = pole(15800), erase = pole(22500)
   let band = 0, low = 0, pre = 0, magnet = 0, playback = 0, top = 0
+  // Normalize the small-signal slope at idle. With a heavier load the
+  // plate curvature cancels the valve's even harmonics at ordinary Heat.
+  const load = .12, sensitivity = 2.25
   const cathodeIn = pole(28), cathodeOut = pole(2.2), plate = pole(18200)
   let cathode = 0, anode = 0
   const winding = pole(86), leakage = pole(21000)
@@ -73,9 +76,9 @@ export function warmStage(rate: number, pair: Float64Array) {
       // and a cathode envelope that biases a sustained hot note down.
       const over = Math.max(0, x - .25)
       cathode += (over > cathode ? cathodeIn : cathodeOut) * (over - cathode)
-      const v = Math.max(0, 1 + 2.25 * x / (1 + .8 * cathode))
+      const v = Math.max(0, 1 + sensitivity * x / (1 + .8 * cathode))
       const current = v * Math.sqrt(v)
-      const loaded = (current - 1) * 1.35 / (3.375 * (1 + .35 * current))
+      const loaded = (current - 1) * (1 + load) / (1.5 * sensitivity * (1 + load * current))
       anode += plate * (loaded - anode)
       return anode
     }

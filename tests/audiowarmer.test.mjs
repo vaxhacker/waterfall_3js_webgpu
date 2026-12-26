@@ -220,6 +220,44 @@ test('the five stages have different spectra with the same Heat and bands', () =
   console.log('Warmer stages, 2nd/3rd/5th relative to fundamental', JSON.stringify(shapes))
 })
 
+test('a sustained note drives the valve progressively harder without losing its second harmonic', () => {
+  const note = tone(250, .22, 1.6)
+  let previous = 0
+  for (const audioWarmDrive of [8, 14, 20, 26, 32]) {
+    const state = { ...plain, audioWarmDrive, audioWarmModel: m.warmModels.indexOf('Triode') }
+    const out = play(m.makeWarmth(48000, state), note)
+    const fundamental = part(out, 250), second = part(out, 500) / fundamental
+    assert.ok(Math.abs(fundamental - .22) < .02, 'level at ' + audioWarmDrive)
+    assert.ok(second > .02 && second > previous, audioWarmDrive + ' dB H2 ' + second)
+    previous = second
+  }
+})
+
+test('the tape head lifts the low end and transformer distortion follows flux', () => {
+  // Measure the isolated stage before the common compressor and gain match.
+  // An eighth of a second contains an exact number of cycles of every probe.
+  const measure = (name, hz, amplitude) => {
+    const rate = 192000, period = rate / 8, model = m.warmModels.indexOf(name)
+    const stage = m.warmStage(rate, m.diodePair())
+    let a = 0, b = 0, c = 0, d = 0
+    for (let i = -period; i < period; i++) {
+      const phase = 2 * Math.PI * hz * i / rate
+      const y = stage.sample(model, amplitude * Math.sin(phase))
+      if (i < 0) continue
+      a += y * Math.sin(phase)
+      b += y * Math.cos(phase)
+      c += y * Math.sin(3 * phase)
+      d += y * Math.cos(3 * phase)
+    }
+    const base = Math.hypot(a, b)
+    return { db: 20 * Math.log10(2 * base / (period * amplitude)), third: Math.hypot(c, d) / base }
+  }
+  const tape = hz => measure('Studio 15', hz, .001).db
+  const mid = tape(1000)
+  assert.ok(tape(64) > mid + 1 && tape(12000) < mid - 2)
+  assert.ok(measure('Line Iron', 64, .65).third > 2 * measure('Line Iron', 1000, .65).third)
+})
+
 test('model selection never changes the original defaults, stereo silence or ceiling', () => {
   const old = { ...defaults }
   delete old.audioWarmModel
