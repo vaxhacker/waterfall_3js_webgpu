@@ -1,16 +1,18 @@
 import { html, type PropertyDeclarations } from 'lit'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
+import type { MixBlend } from './mix-blend'
 import './mix-blend'
 import './mix-fader'
 import './mix-loop'
 import { MixPart, refreshMix } from './mix-part'
 import './mix-scene'
 import './mix-transport'
+import './mix-tools'
 import styles from './styles/mix-controls.css'
 import layout from './styles/mix-layout.css'
 
-const names = /^(a ?b( mix)?|mix|crossfader|sweep|loop|toaster|video toaster)$/
+const names = /^(a ?b( mix)?|mix|crossfader|sweep|loop|morpheus|toaster|video toaster)$/
 /** Whether a search asks for the A/B mix. */
 export const namesMix = (query: string) => names.test(query.toLowerCase().replace(/[^a-z]+/g, ' ').trim())
 
@@ -80,7 +82,9 @@ export class MixControls extends MixPart {
         <mix-fader .mix=${mix}></mix-fader>
         <mix-scene side="B" .mix=${mix}></mix-scene>
         <footer><mix-transport .mix=${mix}></mix-transport>
-          <button class="toaster" @click=${() => emit(this, 'show-toaster', false)}>TOASTER</button>
+          <mix-tools settings .mix=${mix}
+            @choose-morph=${() => this.renderRoot.querySelector<MixBlend>('mix-blend')?.focusEditor()}
+            @choose-video=${() => emit(this, 'show-toaster', false)}></mix-tools>
         </footer>
         <mix-loop .mix=${mix}></mix-loop>
       </section>

@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
 import { defaultSlides, type TransitionShape } from '../sim/slides'
 import type { Coverage } from '../sim/zone-effects'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import { MixPiece, refreshMix } from './mix-part'
 import './morph'
 import { videoLayers } from '../sim/switcher'
@@ -26,6 +26,15 @@ export class MixBlend extends MixPiece {
   get choice() {
     return this.renderRoot.querySelector<HTMLSelectElement>('.blend select') ?? undefined
   }
+  async focusEditor() {
+    await this.updateComplete
+    const choice = this.choice
+    if (!choice) return
+    focusWindow(choice)
+    const controls = this.renderRoot.querySelector('morph-controls')
+    controls?.scrollIntoView({ block: 'nearest' })
+    choice.scrollIntoView({ block: 'nearest' })
+  }
   private capture(side: Side) {
     const replace = this.mix.side !== side
     this.mix.capture(side)
@@ -33,7 +42,7 @@ export class MixBlend extends MixPiece {
     emit(this, 'capture-side', side)
   }
   protected reads(mix: Crossfader) {
-    return [mix.coverage, mix.switcher, mix.mode, mix.shape, mix.glideMs, mix.flipped, mix.side,
+    return [mix.coverage, mix.switcher, mix.mode, mix.shape, mix.seconds, mix.glideMs, mix.flipped, mix.side,
       mix.slot('A'), mix.slot('B'), mix.holdBaseAudio, mix.running, this.name(mix.side)]
   }
   private blend(e: Event) {
@@ -65,17 +74,48 @@ export class MixBlend extends MixPiece {
           aria-label="Blend · Morph style"
           @change=${this.blend}
         >
-          ${['Soft morph', 'Cascade morph', 'Match'].map((mode) => html`<option .selected=${!mix.coverage && !mix.switcher && mix.mode === mode}>${mode}</option>`)}
-          <option value="through" .selected=${mix.coverage === 'through'}>${blends.through}</option>
-          <option value="zones" .selected=${mix.coverage === 'zones'}>${blends.zones}</option>
-          <option value="video" .selected=${!!mix.switcher && !mix.videoLayer}>${mix.switcher && !mix.videoLayer
-            ? `TOASTER · ${mix.switcher.name}` : 'TOASTER · Video transition…'}</option>
+          <optgroup label="Morpheus">
+            ${['Soft morph', 'Cascade morph'].map(mode =>
+              html`<option .selected=${!mix.coverage && !mix.switcher && mix.mode === mode}>${mode}</option>`)}
+          </optgroup>
+          <optgroup label="Align scenes">
+            <option .selected=${!mix.coverage && !mix.switcher && mix.mode === 'Match'}>Match</option>
+          </optgroup>
+          <optgroup label="Reveal through surfaces">
+            <option value="through" .selected=${mix.coverage === 'through'}>${blends.through}</option>
+            <option value="zones" .selected=${mix.coverage === 'zones'}>${blends.zones}</option>
+          </optgroup>
+          <optgroup label="Toaster">
+            <option value="video" .selected=${!!mix.switcher && !mix.videoLayer}>${mix.switcher && !mix.videoLayer
+              ? mix.switcher.name : 'Preview wipes & moves…'}</option>
+          </optgroup>
           <optgroup label="Video layer">${videoLayers.map(name => html`<option value=${name}
             .selected=${mix.switcher?.name === name}>${name}</option>`)}</optgroup>
         </select>
       </label>
       ${mix.switcher ? html`<div class="row"><button @click=${() => emit(this, 'show-toaster', false)}>
-        TOASTER · ${mix.switcher.name}</button></div>` : nothing}
+        Edit ${mix.switcher.name}</button></div>` : nothing}
+      ${mix.coverage ? html`<p>${mix.side} holds the camera. ${opposite(mix.side)} appears through the selected surfaces.</p>` : html`
+      ${mix.switcher ? (mix.videoLayer ? html`<p>Base ${mix.side} keeps the camera. ${opposite(mix.side)} is the overlay.</p>
+        <label class="audio"><input type="checkbox" .checked=${mix.holdBaseAudio}
+          @change=${() => { mix.holdBaseAudio = !mix.holdBaseAudio; this.changed() }}/>Hold base audio</label>`
+        : nothing) : html`<morph-controls .flipped=${mix.flipped} pair
+        .options=${{ ...defaultSlides, ...mix.shape, mode: mix.mode, out: mix.seconds / 2, in: mix.seconds / 2 }}
+        @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => {
+          mix.shape = { ...mix.shape, ...e.detail }
+          this.changed()
+        }}
+      ></morph-controls>`}
+      <p>Editing ${mix.side} · ${this.name(mix.side)}</p>
+      ${mix.switcher ? nothing : html`<div class="row">
+        ${(['A', 'B'] as const).map(
+          (side) =>
+            html`<button @click=${() => this.capture(side)} aria-label=${`Capture settings to ${side}`}
+              title=${`Save the current settings and ${mix.side}’s landscape to ${side}.`}>
+              Capture to ${side}
+            </button>`,
+        )}
+      </div>`}`}
       <div class="row">
         ${rangeField({
           label: 'Glide',
@@ -91,28 +131,7 @@ export class MixBlend extends MixPiece {
             refreshMix()
           },
         })}
-      </div>
-      ${mix.coverage ? html`<p>${mix.side} holds the camera. ${opposite(mix.side)} appears through the selected surfaces.</p>` : html`
-      ${mix.switcher ? (mix.videoLayer ? html`<p>Base ${mix.side} keeps the camera. ${opposite(mix.side)} is the overlay.</p>
-        <label class="audio"><input type="checkbox" .checked=${mix.holdBaseAudio}
-          @change=${() => { mix.holdBaseAudio = !mix.holdBaseAudio; this.changed() }}/>Hold base audio</label>`
-        : nothing) : html`<morph-controls .flipped=${mix.flipped} pair
-        .options=${{ ...defaultSlides, ...mix.shape, mode: mix.mode }}
-        @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => {
-          mix.shape = { ...mix.shape, ...e.detail }
-          this.changed()
-        }}
-      ></morph-controls>`}
-      <p>Editing ${mix.side} · ${this.name(mix.side)}</p>
-      ${mix.switcher ? nothing : html`<div class="row">
-        ${(['A', 'B'] as const).map(
-          (side) =>
-            html`<button @click=${() => this.capture(side)} aria-label=${`Capture settings to ${side}`}
-              title=${`Save the current settings and ${mix.side}’s landscape to ${side}.`}>
-              Capture to ${side}
-            </button>`,
-        )}
-      </div>`}`}`
+      </div>`
   }
 }
 customElements.define('mix-blend', MixBlend)

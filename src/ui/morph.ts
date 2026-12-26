@@ -20,7 +20,7 @@ export const morphBase = Object.fromEntries(
 )
 const fadeBase = Object.fromEntries(modeFields.Fade.map((key) => [key, transitionDefaults[key]]))
 
-// The same controls edit individual tour cues and the quick morph preview.
+// The owner supplies the shape and handles edits for a cue, an A/B pair or a quick preview.
 export class MorphControls extends LitElement {
   static override properties = {
     options: { attribute: false },
@@ -92,8 +92,8 @@ export class MorphControls extends LitElement {
           .flipped=${this.flipped}
         ></match-controls>`
         : fields.map((key) => this.slider(key))
-    if (this.tour && morph) {
-      return html`<morpheus-device .options=${this.options} .elapsed=${this.elapsed} ?off=${this.off}>
+    if ((this.tour || this.pair) && morph) {
+      return html`<morpheus-device ?flipped=${this.flipped} .options=${this.options} .elapsed=${this.elapsed} ?off=${this.off}>
         ${preset}
         <button
           slot="reset"
