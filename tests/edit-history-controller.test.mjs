@@ -574,14 +574,25 @@ test('without a disk there are no earlier sessions, and all else works', async (
   late.save()
   disk.error = undefined
 })
-test('a save that failed is made up for as soon as there is room', async () => {
+test('a save that failed is made up for as soon as there is room', async t => {
   const shell = await start()
   shell.tune({ flow: 5 })
   shell.tune({ mist: 44 })
   Object.assign(disk, { error: Error('full'), spare: 1 })
+  // Capture only the retry. Both real timers could expire before the
+  // test regained control on a busy machine, leaving the disk full.
+  const retries = []
+  t.mock.method(globalThis.historyPage, 'setTimeout', (save, delay) => {
+    const timer = { save, delay }
+    retries.push(timer)
+    return timer
+  })
   shell.save()
-  await new Promise((done) => setTimeout(done, 20))
+  await new Promise(done => setImmediate(done))
+  assert.equal(disk.spare, 0)
+  assert.equal(disk.sessions.has(disk.last), false)
+  assert.deepEqual(retries.map(r => r.delay), [250])
   disk.error = undefined
-  await new Promise((done) => setTimeout(done, 400))
+  retries[0].save()
   assert.equal(disk.sessions.get(disk.last).steps.length, 2)
 })
