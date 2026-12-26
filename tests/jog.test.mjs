@@ -61,3 +61,35 @@ test('stop, oldest boundary, volume and pause all respect the speaker branch', (
   d.render(250)
   assert.equal(d.position().behind,0)
 })
+
+test('holding the wheel after a drag uses the same brake as a stationary press', () => {
+  const stop = strength => {
+    const d = desk()
+    d.render(rate * 2)
+    d.command({ type: 'brake', strength })
+    for (let i = 0; i < 10; i++) {
+      d.command({ type: 'turn', seconds: -.02 })
+      d.render(80)
+    }
+    d.render(rate / 5)
+    return d.position().speed
+  }
+  assert.ok(Math.abs(stop(1)) < .001)
+  assert.ok(stop(0) < -.1)
+})
+
+test('a fast reverse shuttle suppresses folding from the top of the spectrum', () => {
+  const tape = jogKernel(rate, 4)
+  tape.command({ type: 'start' })
+  const air = Float32Array.from({ length: rate }, (_, i) => i % 2 ? -.5 : .5)
+  const left = new Float32Array(rate), right = new Float32Array(rate)
+  for (let i = 0; i < 5; i++) tape.process(air, air, left, right)
+  const block = air.subarray(0, 80)
+  const head = left.subarray(0, 80)
+  for (let i = 0; i < 25; i++) {
+    tape.command({ type: 'turn', seconds: -.08 })
+    tape.process(block, block, head, right.subarray(0, 80))
+  }
+  assert.ok(tape.position().speed < -6)
+  assert.ok(head.every(sample => Math.abs(sample) < .07))
+})

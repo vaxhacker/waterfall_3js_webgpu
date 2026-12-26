@@ -23,7 +23,7 @@ export function jogKernel(rate: number, seconds = 120) {
   const follow = 1 - Math.exp(-1 / (.035 * rate))
   const chase = 1 - Math.exp(-1 / (.025 * rate))
   const fade = 1 / (.012 * rate)
-  let friction = 0
+  let coast = 0, brake = ease, contact = 0
 
   function command(move: JogMove) {
     switch (move.type) {
@@ -46,6 +46,7 @@ export function jogKernel(rate: number, seconds = 120) {
         if (mode !== 'turn') pending = 0
         // Distribute each pointer delta over audio frames, keeping slow
         // moves continuous even at a modest pointer event rate.
+        contact = Math.ceil(.05 * rate)
         pending += move.seconds * rate
         mode = 'turn'
         return
@@ -54,14 +55,14 @@ export function jogKernel(rate: number, seconds = 120) {
         // A flick carries the speed at lift-off. Keep a final unrendered
         // delta for keyboard steps and very short gestures.
         if (mode === 'turn' && move.inertia > 0 && speed * pending > 0 && Math.abs(speed - 1) > .1) pending = 0
-        friction = 1 - Math.exp(-1 / (rate * (.008 + .38 * move.inertia ** 2)))
+        coast = 1 - Math.exp(-1 / (rate * (.008 + .38 * move.inertia ** 2)))
         mode = 'coast'
         return
       case 'brake':
         if (!awake || !writer) return
         if (mode === 'live' && !blend) head = writer
         mode = 'brake'
-        friction = 1 - Math.exp(-1 / (rate * (.018 + .5 * (1 - move.strength) ** 2)))
+        brake = 1 - Math.exp(-1 / (rate * (.018 + .5 * (1 - move.strength) ** 2)))
         break
     }
     pending = 0
@@ -88,18 +89,24 @@ export function jogKernel(rate: number, seconds = 120) {
         gain = level
         continue
       }
+      // Pointer capture does not report a stationary hand. After two or
+      // three quiet display frames the brake takes over from the last drag.
+      if (mode === 'turn' && --contact <= 0) {
+        mode = 'brake'
+        pending = 0
+      }
       if (mode === 'turn' || mode === 'coast') {
         const step = Math.max(-48, Math.min(48, pending * chase))
         pending -= step
         if (mode === 'turn' || Math.abs(step) > .08) speed += (step - speed) * ease
         else {
-          speed += (1 - speed) * friction
+          speed += (1 - speed) * coast
           if (Math.abs(speed - 1) < .001) {
             speed = 1
             mode = 'play'
           }
         }
-      } else if (mode === 'brake') speed *= 1 - friction
+      } else if (mode === 'brake') speed *= 1 - brake
 
       const oldest = Math.max(0, writer - size + 2)
       if (head < oldest) {
@@ -119,8 +126,26 @@ export function jogKernel(rate: number, seconds = 120) {
       const amplitude = level * Math.min(1, Math.abs(speed) * 16)
       gain += (amplitude - gain) * ease
       blend = Math.min(1, Math.max(0, blend + (mode === 'live' ? -fade : fade)))
-      const u = (left[j]! + (left[k]! - left[j]!) * t) * gain
-      const v = (right[j]! + (right[k]! - right[j]!) * t) * gain
+      let u = left[j]! + (left[k]! - left[j]!) * t
+      let v = right[j]! + (right[k]! - right[j]!) * t
+      // A fast shuttle skips samples. Average across the head's travel so
+      // the skipped treble does not fold back as a loud low whistle. Keep
+      // fractional speeds continuous and never read before the oldest frame.
+      if (Math.abs(speed) > 1) {
+        const span = Math.min(Math.abs(speed), 1 + base - oldest)
+        let next = j
+        for (let rest = span - 1; rest > 0; rest--) {
+          const last = next
+          next = next ? next - 1 : size - 1
+          const weight = Math.min(1, rest)
+          u += (left[next]! + (left[last]! - left[next]!) * t) * weight
+          v += (right[next]! + (right[last]! - right[next]!) * t) * weight
+        }
+        u /= span
+        v /= span
+      }
+      u *= gain
+      v *= gain
       l[i] = x + blend * (Math.max(-.9, Math.min(.9, u)) - x)
       r[i] = y + blend * (Math.max(-.9, Math.min(.9, v)) - y)
       head += speed
