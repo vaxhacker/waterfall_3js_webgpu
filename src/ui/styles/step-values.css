@@ -13,6 +13,7 @@
   pointer-events: none;
   position: absolute;
   inset: auto 7% 0;
+  height: calc(var(--level) * 100%);
   min-height: 2px;
   background: var(--tone, #6edacf);
   box-shadow: inset 0 2px #ffffff6b;
@@ -28,3 +29,66 @@
   pointer-events: none;
 }
 .bars > div:focus-visible::after { box-shadow: inset 0 0 0 2px white, inset 0 0 0 3px black; }
+
+.dial-face { display: none; }
+:host([dials]) { container: row / inline-size; }
+:host([dials]) .bars { background: transparent; }
+:host([dials]) .bars > div {
+  display: grid;
+  grid-template-rows: 13px 1fr;
+  place-items: center;
+  padding-block: 4px 6px;
+  border: 0;
+  background: none;
+}
+:host([dials]) .bars > div:nth-child(4n + 1):not(:first-child) {
+  background: linear-gradient(#434141 0 0) left top / 1px 7px no-repeat;
+}
+:host([dials]) .bars i { display: none; }
+:host([dials]) .dial-face { display: block; width: min(75%, 34px); }
+:host([dials]) .bars > div::before {
+  content: '';
+  width: 6px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 33% 28%, #ffc5a9, #893828 24%, #47150d 70%);
+  box-shadow: 0 0 0 1px #4c3633, 0 1px 1px 1px #fffc;
+}
+:host([dials]) .bars > div[data-head]::before {
+  background: radial-gradient(circle at 40% 37%, #fff9d4, #ff461a 44%, #ea0d00);
+  box-shadow: 0 0 0 1px #9a2514, 0 0 5px 2px #ff3200c9, 0 0 10px 4px #ff370047;
+}
+:host([dials]) .bars :is([data-edit], :hover, :focus-visible)::after {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #27262a;
+}
+:host([dials]) .bars > div:focus-visible::after { box-shadow: inset 0 0 0 2px #005fba; }
+/* Below 16px per step, move the caps up and down like faders. */
+@container row (width < 384px) {
+  :host([dials]) .bars > div { position: relative; }
+  :host([dials]) .bars i {
+    display: block;
+    inset: auto 0 0;
+    background: transparent;
+    box-shadow: none;
+    height: calc(6px + var(--level) * (100% - 28px));
+    z-index: 1;
+  }
+  :host([dials]) .bars i::before {
+    content: '';
+    position: absolute;
+    inset: -3px 10% auto;
+    height: 6px;
+    border-radius: 1px;
+    background: linear-gradient(#666, #161618 42%, white 43% 57%, #151519 58%);
+    box-shadow: 0 1px 2px #111a;
+  }
+  :host([dials]) .dial-face {
+    width: 2px;
+    height: 100%;
+    background: #555;
+    box-shadow: 1px 0 #fff;
+    border-radius: 0;
+  }
+  :host([dials]) .dial-face::before, :host([dials]) .dial-face::after { display: none; }
+}

@@ -3,7 +3,7 @@ import { controls, type Parameter, type Settings } from '../sim/settings'
 import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '../sim/px24'
 import { searchSettings, sliderLabel } from './catalog'
 import { emit } from './events'
-import { numberField } from './number-field'
+import { dialField } from './panel-dial'
 import './search-field'
 import './choice-keys'
 import './step-values'
@@ -17,6 +17,7 @@ const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho
   'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
   'vtHue', 'vtChroma', 'vtMosaic', 'vtFeedback', 'vtPaint', 'vtVideo']
 const pad = (n: number) => String(n).padStart(2, '0')
+const views = [{ id: 'Dials' }, { id: 'Bars' }]
 const kinds = [{ id: 'All' }, { id: 'Audio', tint: '#ffb643' }, { id: 'Visual', tint: '#6edacf' }]
 const audio = (key: Parameter) => key.startsWith('audio')
 const starter = initialPattern()
@@ -25,7 +26,7 @@ class PX24Studio extends LitElement {
   static override styles = styles
   static override properties = {
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
-    kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
+    view: { state: true }, kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
   declare settings: Settings
   declare readTime?: () => number
@@ -34,11 +35,13 @@ class PX24Studio extends LitElement {
   declare private selected: number
   declare private step: number
   declare private query: string | undefined
+  declare private view: string
   declare private kind: string
   private clipboard?: readonly number[]
 
   constructor() {
     super()
+    this.view = 'Dials'
     this.kind = 'All'
     this.selected = 0
     this.step = 0
@@ -131,12 +134,12 @@ class PX24Studio extends LitElement {
         <button class="id" aria-pressed=${selected} aria-label=${'Edit lane ' + id}
           @click=${() => this.selectLane(i)}>${id}</button>
         <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
-          title=${'Choose destination · ' + lane.key} @click=${() => this.map(i)}>${label} ▾</button>
+          title=${'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
         <button class="mute" aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
           @click=${() => this.laneEdit(i, { muted: !lane.muted })}>M</button>
         <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
       </div>
-      <step-values .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
+      <step-values ?dials=${this.view === 'Dials'} .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
         @step-select=${(e: CustomEvent<number>) => { this.selectLane(i); this.step = e.detail }}
         @step-edit=${({ detail }: CustomEvent<StepEdit>) => {
           this.selectLane(i)
@@ -157,12 +160,12 @@ class PX24Studio extends LitElement {
     return html`<section class="tools">
       <div class="fields">
         <strong>Lane ${labels[i]}</strong>
-        ${numberField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }), true)}
-        ${numberField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment === 1)}
-        ${numberField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment === 1)}
-        ${numberField('Glide %', lane.glide, 0, 100, 'Share of the step spent moving from the previous value.', glide => this.laneEdit(i, { glide }), true)}
-        ${numberField('Step', this.step + 1, 1, steps, 'Select a step to edit.', n => { this.step = n - 1 }, true)}
-        ${numberField('Value %', lane.values[this.step]!, 0, 100, 'Height of the selected step.', n => this.changeStep(i, this.step, n), true)}
+        ${dialField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }))}
+        ${dialField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment)}
+        ${dialField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment)}
+        ${dialField('Glide %', lane.glide, 0, 100, 'Share of the step spent moving from the previous value.', glide => this.laneEdit(i, { glide }))}
+        ${dialField('Step', this.step + 1, 1, steps, 'Select a step to edit.', n => { this.step = n - 1 })}
+        ${dialField('Value %', lane.values[this.step]!, 0, 100, 'Height of the selected step.', n => this.changeStep(i, this.step, n))}
       </div>
       <div class="commands">
         <button aria-label="Rotate left" @click=${() => rotate(1)}>◀</button>
@@ -180,7 +183,7 @@ class PX24Studio extends LitElement {
     const p = this.pattern
     return html`<article>
       <header>
-        <h2>PX-24</h2><span>Parameter sequencer</span>
+        <div class="model"><h2>PX-24</h2><span>Parameter Sequencer</span></div>
         <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
           ${p.on ? '■ Stop' : '▶ Run'}</button>
         <div class="clock">
@@ -189,20 +192,22 @@ class PX24Studio extends LitElement {
           <button aria-pressed=${p.sync} title="Follow the audio transport. With sound off, follow scene time."
             @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
         </div>
-        ${numberField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }), true)}
-        <label>Rate<select @change=${(e: Event) => this.patch({ division: Number((e.target as HTMLSelectElement).value) })}>
+        ${dialField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }))}
+        <label class="rate">Rate<select @change=${(e: Event) => this.patch({ division: Number((e.target as HTMLSelectElement).value) })}>
           ${divisions.map((n, i) => html`<option value=${n} .selected=${p.division === n}>${rates[i]}</option>`)}
         </select></label>
-        ${numberField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }), true)}
+        ${dialField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }))}
+        <choice-keys name="Step display" .keys=${views} .chosen=${this.view}
+          @choice=${(e: CustomEvent<string>) => { this.view = e.detail }}></choice-keys>
       </header>
       <div class="matrix">
-        <div class="ruler"><strong>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>
+        <div class="ruler"><strong ?data-on=${p.on && this.running}>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>
           <div>${Array.from({ length: steps }, (_, i) => html`<span>${pad(i + 1)}</span>`)}</div>
         </div>
         ${p.lanes.map((lane, i) => this.row(lane, i))}
       </div>
       ${this.query === undefined ? this.tools() : this.picker()}
-      <footer>Drag across a row to draw. Select its name to map a control. M mutes the lane.</footer>
+      <footer><b>WATERFALL</b><span>Drag across a row to draw. Select a jack to map a control. M mutes the lane.</span></footer>
     </article>`
   }
 }
