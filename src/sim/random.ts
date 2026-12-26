@@ -376,6 +376,7 @@ export const lockGroups = {
     'penumbra',
     'shadowFloor',
     'sunRelief',
+    'bankLightmap',
     'contactShade',
     'sunRadius',
     'sunHalo',

@@ -74,6 +74,8 @@ test('a seed makes the scene it made in the version before', () => {
 test('bank lighting leaves the 1.11.1 sky and landscape draws in place', () => {
   const { settings } = randomScene(defaults, { ...shuffleDefaults, seed: 0 })
   assert.equal(settings.bankLightmap, 0)
+  const kept = randomScene({ ...defaults, bankLightmap: 70 }, { ...shuffleDefaults, seed: 0, locks: ['Light & fire'] })
+  assert.equal(kept.settings.bankLightmap, 70)
   assert.equal(settings.skyContrast, 1.17)
   assert.equal(settings.courseHeight, 1.08)
   assert.equal(settings.juliaX, -0.679)
