@@ -204,7 +204,7 @@ export const appNotes = {
     'The brass stopwatch has a second hand for river time.'),
 
   chant: note(['audio', 'voice', 'drone'],
-    'Change the vowel and resonance of a sustained chant.',
+    'Drag across the waterfall or lips to change the vowel. Drag up or down to transpose.',
     'The water tower learned one word and held it all winter.'),
   choir: note(['audio', 'voice', 'harmony'],
     'Blend synthetic voices and adjust their vowels and width.',

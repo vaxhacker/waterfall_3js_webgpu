@@ -133,7 +133,7 @@ export class AppHost {
     }
 
     const needs = definitionOf(id)?.needs
-    const rig = needs?.includes('rig') || ['orbit', 'dryft', 'moonbeamz', 'panford', 'stacks'].includes(id)
+    const rig = needs?.includes('rig') || ['orbit', 'dryft', 'moonbeamz', 'panford', 'chant', 'stacks'].includes(id)
       || (frame && ['grip', 'beamz', 'flood', 'spheres', 'orrery'].includes(id))
     const origin = ['pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
     const material = id === 'liquid' || id === 'walker'
