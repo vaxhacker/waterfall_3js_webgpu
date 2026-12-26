@@ -1,5 +1,6 @@
 import { html } from 'lit'
 import { dyePatch, dyeRamp, dyeRecipes, loadPigments, pigments, type Pigment } from '../sim/dye'
+import { match, route } from '../sim/waterway'
 import { riverVelocity } from '../sim/discharge'
 import { airTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
@@ -33,20 +34,23 @@ const eddies = [
   ['At the splash', ['dyeSplash', 'dyeSplashSize', 'dyeThrow', 'dyeSplashReach', 'dyePairs']],
   ['Across the pool', ['dyeCurlCount', 'dyeCurlSize', 'dyeCurlReach', 'dyeFolds', 'dyeFoot']],
 ] as const
-const depends = [...chromaKeys, 'riverEnabled', 'riverLength', 'riverWidth', 'riverLinked', 'riverVelocity',
+const depends = [...chromaKeys, 'riverEnabled', 'riverLength', 'riverWidth', 'riverDepth', 'riverLinked', 'riverVelocity',
+  'waterwaySource', 'region', 'hallBays', 'hallBypass', 'hallCut', 'resortEnabled', 'resortRail', 'resortShades', 'resortReplace',
   'riverSpeed', 'fallDirection', 'flow', 'freeze', 'gravity'] as const
 const changed = (a?: Settings, b?: Settings) => depends.some(key => a?.[key] !== b?.[key])
 
-function reading(s: Settings) {
-  if (!s.riverEnabled) return 'River off'
-  if (!s.dyeEnabled) return 'Dye off'
-  if (!s.dyeOpacity) return 'Opacity at zero'
+function reading(s: Settings, running: boolean, empty: boolean) {
+  if (!s.riverEnabled) return 'No upstream river'
+  if (!s.dyeDose) return 'Dose at zero'
   if (s.dyeHold) return 'Print held'
   if (s.freeze >= 100) return 'Frozen solid'
+  if (!s.dyeOpacity) return 'Opacity at zero'
+  if (!s.dyeEnabled) return 'Dye off'
+  if (!running) return 'Paused · Space resumes'
+  if (empty && s.dyeFeed === 'Manual') return 'Manual · Dose now'
   if (s.fallDirection < 0) return s.riverLinked ? 'Upstream flow' : 'Reverse fall'
   const v = riverVelocity(s)
   if (!s.flow || !s.fallDirection || !v) return 'Still water'
-  if (!s.dyeDose) return 'Dose at zero'
   const trip = s.dyeStation * s.riverLength / (100 * v) + airTime(s) / s.fallDirection
   return `Arrival ≈ ${trip.toFixed(1)} s`
 }
@@ -120,7 +124,9 @@ export class ChromaFlow extends SettingsPanel {
   protected override render() {
     const s = this.live ?? this.settings
     const ramp = dyeRamp(this.settings)
-    const dose = s.dyeEnabled && s.riverEnabled && !s.dyeHold && s.freeze < 100 && !!s.dyeDose
+    const dose = s.riverEnabled && !s.dyeHold && s.freeze < 100 && !!s.dyeDose
+    const start = s.riverEnabled && !s.dyeEnabled
+    const channel = match(route(s)).source
     const open = !s.riverEnabled && !s.dyeEnabled
     return html`<article class="ink" style=${`--ink-a:${ramp[0]};--ink-b:${ramp[2]};--ink-c:${ramp[4]}`}>
       <header>
@@ -150,18 +156,26 @@ export class ChromaFlow extends SettingsPanel {
             .running=${this.running} .traceRevision=${this.traceRevision}></dye-print>
           <div class="deck">
             ${this.control('dyeFeed')}
-            <button type="button" class="release" ?disabled=${!dose} @click=${() => this.command('dose')}
-              aria-description="Release a pulse. A live feed adds its dose up to 3×. When paused, the first drop stays in place.">Dose now</button>
+            <button type="button" class="release" ?disabled=${!dose} @click=${() => {
+                if (start) this.tune({ dyeEnabled: true })
+                this.command('dose')
+              }}
+              aria-description=${start ? 'Turn on dye and release a pulse in the existing river. Keep the channel and pigments.' :
+                'Release a pulse. A live feed adds its dose up to 3×. When paused, the first drop stays in place.'}>
+              ${start ? 'Dye this river' : 'Dose now'}</button>
             ${s.dyeEnabled && !s.riverEnabled
               ? html`<button type="button" @click=${() => this.tune({riverEnabled: true})}
                 aria-description="Restore the upstream river so the enabled dye can flow again.">Enable river</button>`
-              : html`<button type="button" ?disabled=${!s.riverEnabled || s.dyeHold} @click=${() => this.command('pick')}
+              : html`<button type="button" ?disabled=${!dose} @click=${() => this.command('pick')}
                 aria-description="Pick the dye source on the upstream river with Probe and release a pulse.">Pick source</button>`}
             <button type="button" @click=${() => this.command('clear')}
               aria-description="Wash out the dye and reset the feed clock. Automatic feed restarts next step.">Clear dye</button>
             <button type="button" ?disabled=${!this.dye?.canUndoWash} @click=${() => this.command('undo')}
               aria-description="Restore pigment positions and feed clock from before the last clear or fill.">Undo clear</button>
-            <output data-tip="Estimated first arrival at the pool. Bends and bank drag add time.">${reading(s)}</output>
+            <output data-tip="Estimated first arrival at the pool. Bends and bank drag add time.">
+              ${channel === 'Hidden' ? '' : html`<b>${channel}</b>`}
+              ${reading(s, !!this.running, !this.dye?.rows.length)}
+            </output>
           </div>
         </div>
         <section class="colors" aria-label="Three dye pigments">

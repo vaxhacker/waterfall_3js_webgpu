@@ -160,6 +160,8 @@ const { outputFiles } = await build({
       'sim/sphere-contacts',
       'sim/channel',
       'sim/dye',
+      'sim/waterway',
+      'sim/scene-frame',
       'sim/dye-current',
       'sim/dye-flow',
       'sim/dye-eddies',
