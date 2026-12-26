@@ -64,8 +64,8 @@ const mean = (x) => x.reduce((sum, v) => sum + v, 0) / x.length
 
 export { m, player, rms, peak, mean, base, rate, sixteenth }
 
-test('the three sounds keep their factory stereo spread without a tuning control', () => {
-  assert.deepEqual(m.wf33Sounds.map(({ name }) => name), ['Vapor', 'Chimes', 'Engine'])
+test('the four sounds keep their factory stereo spread without a tuning control', () => {
+  assert.deepEqual(m.wf33Sounds.map(({ name }) => name), ['Vapor', 'Chimes', 'Engine', 'Brine'])
   assert.ok(!('audioWf33Detune' in m.wf33.defaults))
   for (const audioWf33Sound of m.wf33Sounds.keys()) {
     const s = { ...base, audioWf33Sound }
@@ -148,7 +148,7 @@ function toneOf(x, hz, sampleRate = rate) {
 
 test('a high note has its harmonics and hardly anything between them', () => {
   // Whole numbers of cycles in a second, so that nothing leaks.
-  for (const [sound, y] of [[0, 100], [0, -100], [2, 100], [2, -100]]) for (const hz of [587, 1567]) {
+  for (const [sound, y] of [[0, 100], [0, -100], [2, 100], [2, -100], [3, 100], [3, -100]]) for (const hz of [587, 1567]) {
     const x = held(sound, [-100, y], hz).subarray(0, rate - (rate % 128))
     let harmonic = 0
     for (let k = 1; k * hz < rate / 2; k++) harmonic += toneOf(x, k * hz) ** 2 / 2
@@ -228,9 +228,9 @@ test('dials, sounds, keys and pauses never click', () => {
   // Another sound or a leap of Root starts anew, and a pause ends all notes.
   // The bend of the curve shows a jump that a loud low wave would hide.
   const bend = (x) => x.reduce((worst, v, i) => (i < 2 ? 0 : Math.max(worst, Math.abs(v - 2 * x[i - 1] + x[i - 2]))), 0)
-  for (const sound of [0, 1, 2]) {
+  for (const sound of m.wf33Sounds.keys()) {
     const one = { ...s, audioWf33Sound: sound }
-    const other = { ...one, audioWf33Sound: (sound + 1) % 3 }
+    const other = { ...one, audioWf33Sound: (sound + 1) % m.wf33Sounds.length }
     const [a, b] = [one, other].map((each) => {
       const alone = player()
       alone.start(each)
@@ -349,7 +349,7 @@ test('a closed voice leaves nothing running, and a failure is told', async (t) =
 
 test('an extreme setting stays finite and below the ceiling', () => {
   const ends = Object.keys(m.wf33.defaults).filter((key) => !/Wf33$|Sound$/.test(key))
-  for (const sampleRate of [44100, 96000]) for (const end of [1, 2]) for (const sound of [0, 1, 2]) {
+  for (const sampleRate of [44100, 96000]) for (const end of [1, 2]) for (const sound of m.wf33Sounds.keys()) {
     const s = { ...base, audioWf33Sound: sound, audioRoot: end === 1 ? 40 : 440 }
     for (const key of ends) s[key] = m.wf33.controls[key][end]
     const p = player(sampleRate)

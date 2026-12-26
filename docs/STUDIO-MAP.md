@@ -109,7 +109,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
 | Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field, or choose In time to set their words over the scene’s bars. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
-| Apps → [WF-33](audio/WATERFALL-33.md) | Press Vapor, Chimes or Engine, then drag the stick between four elements, or give it a path in time with the bars. |
+| Apps → [WF-33](audio/WATERFALL-33.md) | Press Vapor, Chimes, Engine or Brine, then drag the stick between four elements, or give it a path in time with the bars. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Apps → PUREMOODS | Turn one dial to put the scene’s instruments in the same scale. Off restores the original music. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
