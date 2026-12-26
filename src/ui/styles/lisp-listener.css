@@ -61,5 +61,9 @@ size-grip {
   min-height: 34px;
 }
 .starter button + button { font-size: 20px; color: white; min-width: 34px; text-align: center; text-decoration: none; }
-.starter button:hover, .starter button:focus-visible { color: white; outline: 1px solid; }
+.starter button:hover { color: white; }
+.starter button:focus-visible { color: var(--command-on-accent); background: var(--command-accent); }
+@media (forced-colors: active) {
+  .starter button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
 .starter span { grid-column: 1/-1; color: var(--command-soft); font-size: .9em; }

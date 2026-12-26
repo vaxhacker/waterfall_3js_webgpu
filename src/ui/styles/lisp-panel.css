@@ -36,10 +36,14 @@ button {
 [role=tab] { border-bottom:2px solid transparent; }
 [role=tab][aria-selected=true] { color:var(--aqua); border-color:currentColor; }
 button:hover { color:white; background:#ffffff17; }
-button:focus-visible { outline:2px solid var(--command-accent); outline-offset:2px; }
 .action { border-radius:6px; min-width:min(100%,7em); color:#00264d; background:var(--aqua); }
 .action:hover { color:#00264d; background:#affff1; }
 .action:active { background:#4ccdbb; }
+[role=tab]:focus-visible { color:var(--command-on-accent); background:var(--command-accent); }
+.action:focus-visible { color:white; background:var(--command-hover); text-decoration:underline; text-underline-offset:3px; }
+@media (forced-colors: active) {
+  button:focus-visible { outline:2px solid Highlight; outline-offset:2px; }
+}
 .column, .grid, .split-view { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); }
 .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
 .split-view { grid-template-columns:repeat(2,minmax(0,1fr)); }
