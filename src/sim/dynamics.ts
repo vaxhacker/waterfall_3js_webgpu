@@ -91,6 +91,10 @@ export const surfaceResponse: Record<Settings['bed'], readonly [number, number]>
   'Glazed tile': [0.65, 0.96],
   'Safety enamel': [0.61, 0.82],
   'Cast iron': [0.53, 0.74],
+  Travertine: [0.4, 0.76],
+  'Rose granite': [0.58, 0.84],
+  Malachite: [0.48, 0.88],
+  'Blue agate': [0.57, 0.93],
 }
 export const solidDensity = {
   stone: 2650,

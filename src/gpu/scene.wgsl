@@ -581,6 +581,7 @@ fn modelSurface(p:vec3f,n:vec3f,view:vec3f,base:vec3f,lit:vec3f,tri:vec3f)->vec3
  let wire=.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944));
  return mix(result,wire,g.wire.x*line*(1.-mist));
 }
+fn millBed()->bool{return g.scene.x>=14.&&g.scene.x<22.;}
 fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  let uv=vec2f(p.x+.63*p.z,p.y-.27*p.x)*g.style.z;
  let node=fbm(uv*2.3);
@@ -588,7 +589,9 @@ fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  let mineral=.5+.5*cos(vec3f(0.,-2.09,2.09)+10.*node+face*6.);
  let stripe=abs(sin(uv.y*6.+node*12.));
  let vein=1.-smoothstep(.015,.14,stripe);
- let grain=noise(uv*93.);
+ // Let fine grains converge to their mean when a pixel covers several crystals.
+ let pixel=footprint*g.style.z;
+ let grain=mix(noise(uv*93.),.5,select(0.,smoothstep(.003,.014,pixel),g.scene.x>=22.));
  var base=vec3f(.14,.27,.42);
  var polish=.31;
  switch i32(g.scene.x) {
@@ -606,6 +609,41 @@ fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
    case 10:{base=mix(vec3f(.27,.038,.47),vec3f(.83,.31,.039),smoothstep(.42,.64,node))*(.58+.47*floor(stripe*3.)/2.);polish=.14;}
    case 11:{base=vec3f(.047,.039,.036)*(.46+node)+vec3f(.89,.091,.003)*vein*grain;polish=.76;}
    case 12:{base=mix(vec3f(.19,.049,.014),vec3f(.53,.172,.049),node)*(.8+.32*grain);polish=.64;}
+   case 22:{
+     // Travertine. Thin cream shelves broken by pores in the softer beds.
+     let level=p.y*g.style.z+.13*node+.04*noise(p.xz*g.style.z);
+     let ledge=sin(31.*level)*(1.-smoothstep(.025,.09,pixel));
+     let pores=smoothstep(.68,.87,noise(uv*vec2f(21.,48.)))*(1.-smoothstep(.006,.026,pixel));
+     base=mix(vec3f(.39,.218,.092),vec3f(.84,.73,.52),sat(node+.34*ledge))*(1.-.64*pores);
+     polish=.57+.21*pores;
+   }
+   case 23:{
+     // Rose granite. Cross the two cuts through the stone so the dark mica
+     // flecks break across the broader feldspar crystals.
+     let crystal=noise(uv*14.);
+     let mica=noise((p.zy-.43*p.x)*g.style.z*32.);
+     let pink=mix(vec3f(.71,.66,.59),vec3f(.56,.207,.14),smoothstep(.4,.57,crystal));
+     let flake=smoothstep(.61,.76,mica);
+     let chips=mix(pink,vec3f(.029,.021,.028),mix(flake,.19,smoothstep(.008,.04,pixel)));
+     base=mix(chips,vec3f(.516,.344,.299),smoothstep(.02,.085,pixel));
+     polish=.44-.13*(1.-smoothstep(.008,.04,pixel))*flake;
+   }
+   case 24:{
+     // Malachite. Nested green contours follow knots in the copper deposit.
+     let knot=noise(uv*.97)+.18*node;
+     let band=cos(53.*knot)*(1.-smoothstep(.012,.054,pixel));
+     let rim=smoothstep(.68,1.,band);
+     base=mix(vec3f(.005,.038,.025),vec3f(.023,.34,.157),.5+.5*band)+vec3f(.14,.31,.19)*rim;
+     polish=.23;
+   }
+   case 25:{
+     // Blue agate. Milky seams split the wide, folded blue and violet layers.
+     let fold=uv.y*4.+6.*noise(uv*.72)+node;
+     let blue=.5+.5*cos(fold)*(1.-smoothstep(.09,.32,pixel));
+     let lace=smoothstep(.74,1.,cos(5.*fold))*(1.-smoothstep(.019,.076,pixel));
+     base=mix(mix(vec3f(.077,.058,.19),vec3f(.175,.482,.71),blue),vec3f(.82,.86,.89),lace);
+     polish=.16;
+   }
    default:{
      // Uneven beds of slate, split into thin leaves. They fade before they are finer than a pixel.
      let far=smoothstep(.02,.09,footprint);
@@ -1261,7 +1299,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     color=guildPaint(color,p,plant);
   }
   rough=clamp(rough+g.finish.w,.06,1.);
-  if(!plant&&!fixture&&g.scene.x>=14.&&kind!=6){
+  if(!plant&&!fixture&&millBed()&&kind!=6){
     let skin=millSurface(p,normalize(v.normal),n,wet,footprint);
     color=skin.color;rough=skin.rough;n=skin.n;metallic=skin.metal;
   }else if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
@@ -1918,7 +1956,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   }
   rough=clamp(rough+g.finish.w,.06,1.);
   var millMetal=0.;
-  if(!plant&&g.scene.x>=14.){
+  if(!plant&&millBed()){
     let skin=millSurface(p,normalize(v.n),n,wet,footprint);
     albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
   }else if(!plant&&g.scene.x>=6.){

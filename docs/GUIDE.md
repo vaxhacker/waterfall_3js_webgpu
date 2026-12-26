@@ -632,13 +632,22 @@ Up to 32 primary lenses and 64 satellites follow reproducible paths in simulatio
 
 ## Compose the image
 
-In **Render → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
+In **Apps → Textures → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
 
 The rows below compare the same view under **Retro, Medieval, Film**, then **Photorealistic, Ultra photorealistic, PlayStation**, then **Elden Ring, Voxel, Comic ink**, and finally **N64, Guild classic, Pulse**. Geometry, camera and plant roots remain fixed.
 
 ![Twelve material treatments of Palm Spring at the same instant](../renders/Textures.webp)
 
 **Comic ink** has 19 controls and four quick treatments. Try Risograph, move the color plates apart and rotate the screen. For a cleaner line, use Ligne claire and lower Interior lines. **N64** controls three-point texture reconstruction, line count, color depth, fog, dither, horizontal filtering and scan wobble. **Guild classic** has faceted light, mineral seams, moss and painted water. **Pulse** maps moving color bands to world positions. Change their speed, wavelength, fold and spiral arms. All modes share Material finish.
+
+Choose **Apps → Textures → Texture preset** to switch modes and set that mode’s dials in one step. Your surface, material finish and settings for other modes stay in place. To revisit a mode with your own edits, choose it under **Texture mode**.
+
+| Mode | Try these presets |
+| --- | --- |
+| PlayStation | **Arcade dusk** gives a coarse 180-line picture with strong dither. **High resolution** steadies the edges at 480 lines. |
+| Elden Ring | **Gilt ruins** brings out gold edges. **Ash valley** lets low fog cover the banks. |
+| Voxel | **Mosaic** uses 24 cm blocks. **Megalith** widens them to a metre. |
+| Wet-on-wet oils | **Dry canvas** leaves broken highlights on a visible weave. **Lavender mist** blends the cliffs into violet haze. |
 
 ### Ink, light and low polygons
 
@@ -656,7 +665,14 @@ The [illustration guide](reviews/ART-DIRECTION.md) connects each visual referenc
 
 ![Ice Cathedral, Obsidian Forge, First Snow and Sunken Keep](../renders/Ice-and-fire.webp)
 
-**World → Surface** changes the bounce and slide of an object hitting a ledge. The 22 beds include these eight mineral and earth finishes.
+**World → Surface** changes the bounce and slide of an object hitting a ledge. There are 26 surfaces. To compare the stones, pause **Hidden Sanctuary**, then switch between these four. Adjust **Apps → Textures → Texture scale** to change the size of the markings.
+
+| Surface | What to look for |
+| --- | --- |
+| Travertine | Pores break up cream and honey ledges near the water. |
+| Rose granite | Dark mica flecks cross pink and pale crystals. |
+| Malachite | Green rings follow knots in the stone. |
+| Blue agate | Thin white seams bend through blue and violet bands. |
 
 ![Opal, copper, marble, jade, ametrine, lava rock, clay and slate under identical lighting](../renders/Surfaces.webp)
 

@@ -6,7 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { defaults, controls, looks } from './src/sim/settings'
+      export { defaults, controls, looks, beds, preset } from './src/sim/settings'
+      export { surfaceResponse, Simulation } from './src/sim/dynamics'
+      export { CameraRig } from './src/sim/camera'
+      export { restoreScene, sceneJSON } from './src/sim/config'
+      export { shareURL, readShare } from './src/sim/share'
       export { applyPatch, exactValue } from './src/sim/recipe'
       export { assignable } from './src/sim/modulation'
       export { prints, printRecipe, textureControls } from './src/sim/textures'
@@ -18,6 +22,7 @@ const { outputFiles } = await build({
       export { findApps } from './src/ui/app-directory'
     `,
   },
+  loader: { '.bin': 'binary' },
   platform: 'node',
   format: 'esm',
   bundle: true,
@@ -84,9 +89,13 @@ test('Hidden controls lead to an active parent and remain available across route
   }
 })
 
-test('All former print and drawing recipes reproduce their modes and preserve other edits', () => {
+test('Texture presets recall only their own bank and preserve unrelated edits', () => {
   const programs = new Map(m.texturePrograms.map(item => [item.name, item.patch]))
-  const names = [...Object.values(m.prints).flatMap(Object.keys), ...Object.keys(m.drawingRecipes)]
+  const names = [
+    ...Object.values(m.prints).flatMap(Object.keys), ...Object.keys(m.drawingRecipes),
+    'Arcade dusk', 'High resolution', 'Gilt ruins', 'Ash valley', 'Mosaic', 'Megalith',
+  ]
+  assert.equal(programs.size, m.texturePrograms.length)
   assert.deepEqual([...programs.keys()].sort(), names.sort())
   const initial = {
     ...m.defaults, surfaceColor: 1.67, textureScale: 1.25, audioLevel: .33,
@@ -96,15 +105,34 @@ test('All former print and drawing recipes reproduce their modes and preserve ot
     const look = patch.look
     const keys = m.textureDials({...m.defaults, look}).mode
     const legacy = m.prints[look] ? m.printRecipe(look,m.prints[look][name])
-      : {...m.drawing.defaults,...m.drawingRecipes[name]}
+      : m.drawingRecipes[name] && {...m.drawing.defaults,...m.drawingRecipes[name]}
     assert.deepEqual(Object.keys(patch).sort(), ['look', ...keys].sort(), name)
     let manual = m.applyPatch(initial, {look})
     for (const key of keys) {
-      assert.equal(patch[key], legacy[key], `${name} › ${key}`)
+      if (legacy) assert.equal(patch[key], legacy[key], `${name} › ${key}`)
       assert.equal(m.exactValue(key, String(patch[key])), patch[key])
       manual = m.applyPatch(manual, {[key]:patch[key]})
     }
     assert.deepEqual(manual, m.applyPatch(initial, patch))
     assert.deepEqual(manual, {...initial, ...patch})
+  }
+})
+
+test('Mineral surfaces and texture presets survive scene files and edited links', async () => {
+  const stones = ['Travertine', 'Rose granite', 'Malachite', 'Blue agate']
+  assert.deepEqual(m.beds.slice(21, 26), ['Cast iron', ...stones])
+  for (const [index, name] of ['Dry canvas', 'Gilt ruins', 'Mosaic', 'Arcade dusk'].entries()) {
+    const bed = stones[index]
+    const { patch } = m.texturePrograms.find(item => item.name === name)
+    const settings = m.applyPatch(m.preset(0), { bed, textureScale: 1.75, ...patch })
+    assert.equal(settings.bed, bed)
+    assert.ok(m.surfaceResponse[bed].every(value => value > 0 && value <= 1))
+    const file = m.sceneJSON(settings, new m.CameraRig(), new m.Simulation(), 0)
+    const hash = new URL(await m.shareURL(file, 'https://example.org/')).hash
+    for (const text of [file, await m.readShare(hash)]) {
+      const saved = m.restoreScene(text, new m.CameraRig(), new m.Simulation()).settings
+      for (const [key, value] of Object.entries({ bed, textureScale: 1.75, ...patch }))
+        assert.equal(saved[key], value, `${name} › ${key}`)
+    }
   }
 })
