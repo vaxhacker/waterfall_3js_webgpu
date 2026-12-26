@@ -909,6 +909,13 @@ const settings = bench(async (page) => {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
         else await collect(row)
+        if (device === 'SPACEDUB' && row) {
+          const space = row.querySelector('space-device')
+          space.openSetting(window.model.deviceKeys(track).audioEchoTime)
+          await space.updateComplete
+          await collect(space.shadowRoot)
+          space.openSetting(window.model.deviceKeys(track).audioDubModel)
+        }
         if (device === 'Echo' && row) {
           // The second bank shares one set of dials between 16 taps.
           const echo = row.querySelector('echo-device')

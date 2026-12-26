@@ -11,7 +11,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   const release = 1 - Math.exp(-1 / (.22 * rate))
   const pole = (hz: number) => 1 - Math.exp(-2 * Math.PI * hz / rate)
   const tapeLength = Math.ceil(4.6 * rate) + 2
-  let cursor = 0, phase = 0, envelope = 0
+  let valid = 0, cursor = 0, phase = 0, envelope = 0
   let interval = 0, color = 0, bass = 0, wow = 0, drive = 0
   let first = 0, second = 0, third = 0, spring = 0, mono = 0
   let s = initial
@@ -35,10 +35,11 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   update(initial)
   let time = interval, low = bass, high = color, flutter = wow, gain = drive
   let h1 = first, h2 = second, h3 = third, tank = spring, fold = mono
-  let input = +!(s.audioDubCut >= .5), feedback = s.audioEchoFeedback / 100, mix = s.audioDubMix / 100
+  let input = +!(s.audioDubCut >= .5), feedback = s.audioEchoFeedback / 100
   let cross = s.audioEchoCross / 100
   let duck = s.audioEchoDuck / 100
   function read(line: Float32Array, at: number) {
+    if (cursor - at > valid) return 0
     if (at < 0) at += line.length
     const i = Math.floor(at)
     return line[i]! + (at - i) * (line[i + 1 === line.length ? 0 : i + 1]! - line[i]!)
@@ -63,7 +64,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       tape[cursor] = clip((source + feedback * top) * gain) / gain
       // All-pass dispersion makes the spring chirp. Its loop is independent
       // of tape feedback and stays below unity even at maximum spring level.
-      let wave = coil[at]!
+      let wave = valid < coil.length ? 0 : coil[at]!
       for (let i = 0; i < scatter.length; i++) {
         const next = scatter[i]! - .67 * wave
         scatter[i] = wave + .67 * next
@@ -74,7 +75,11 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       if (++at === coil.length) at = 0
       return delayed + tank * wave * .7
     }
-    return { heads, sample }
+    function reset() {
+      scatter.fill(0)
+      bottom = top = memory = delayed = 0
+    }
+    return { heads, sample, reset }
   }
   const l = channel(.0317), r = channel(.0371)
   function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
@@ -99,7 +104,6 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       feedback += volume * (s.audioEchoFeedback / 100 - feedback)
       cross += volume * (s.audioEchoCross / 100 - cross)
       duck += volume * (s.audioEchoDuck / 100 - duck)
-      mix += volume * (s.audioDubMix / 100 - mix)
       const x = left?.[i] ?? 0, y = right?.[i] ?? x
       const level = Math.max(Math.abs(x), Math.abs(y))
       envelope += (level > envelope ? volume : release) * (level - envelope)
@@ -108,12 +112,18 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       const offset = time + motion + slope * i
       const a = l.heads(offset), b = r.heads(offset)
       const wetL = l.sample(input * (x + side), b), wetR = r.sample(input * (y - side), a)
-      outL[i] = x + mix * (clip(wetL) * attenuate - x)
-      outR[i] = y + mix * (clip(wetR) * attenuate - y)
+      outL[i] = clip(wetL) * attenuate
+      outR[i] = clip(wetR) * attenuate
       peak = Math.max(peak, Math.abs(wetL), Math.abs(wetR))
+      if (valid < tapeLength) valid++
       if (++cursor === tapeLength) cursor = 0
     }
     meter[0] = Math.max(peak, meter[0]! * .97)
   }
-  return { update, process, meter }
+  function reset() {
+    valid = envelope = meter[0] = 0
+    l.reset()
+    r.reset()
+  }
+  return { update, process, meter, reset }
 }

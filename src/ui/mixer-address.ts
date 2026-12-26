@@ -1,3 +1,4 @@
+import { spaceLabels, isSpace } from '../sim/space-design'
 import { colorLabels, isColor } from '../sim/color-design'
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
@@ -58,6 +59,7 @@ export function mixerPath(key:string){
     : item.device === 'ReturnReverb' ? 'Reverb'
     : item.device === 'Reverb' ? 'Reverb insert'
     : item.device === 'Converter' ? 'Bitcrusher'
+    : item.device && isSpace(item.device) ? spaceLabels[item.device]
     : item.device && isColor(item.device) ? colorLabels[item.device] : item.device
   return ['Mixer', trackName(item.track), title].filter(Boolean).join(' › ')
 }

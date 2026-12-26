@@ -11,9 +11,9 @@ export function cloudKernel(rate: number, initial: Frame) {
   const spans = [.0713, .1097, .1499, .1933]
   const field = new Float64Array(4), memory = new Float64Array(4)
   const smooth = 1 - Math.exp(-1 / (.043 * rate)), fall = 1 - Math.exp(-1 / (.32 * rate))
-  let cursor = 0, lo = 0, hi = 0, power = 0, angle = 0, phase = 0, seed = 17, wander = 0, goal = 0
+  let valid = 0, cursor = 0, lo = 0, hi = 0, power = 0, angle = 0, phase = 0, seed = 17, wander = 0, goal = 0
   let s = initial, size = s.audioDubSize, decay = s.audioDubDecay, regen = s.audioDubRegen
-  let send = +(s.audioDubCut < .5), mix = s.audioDubMix / 100, center = s.audioDubCenter
+  let send = +(s.audioDubCut < .5), center = s.audioDubCenter
   // A bank of drifting, level-following partials translates the Space Drone
   // idea to an insert. Silence cannot trigger a note, even on a fresh scene.
   const phases = new Float64Array(5), ratios = [.5, 1, 1.501, 2.003, 2.995]
@@ -49,13 +49,12 @@ export function cloudKernel(rate: number, initial: Frame) {
       decay += smooth * (s.audioDubDecay - decay)
       regen += smooth * (s.audioDubRegen - regen)
       send += smooth * (+(s.audioDubCut < .5) - send)
-      mix += smooth * (s.audioDubMix / 100 - mix)
       const stretch = rate * (.26 + .018 * size)
       for (let j = 0; j < 4; j++) {
         let at = cursor - spans[j]! * stretch
         if (at < 0) at += length
         const k = Math.floor(at), line = lines[j]!
-        const v = line[k]! + (at - k) * (line[k + 1 === length ? 0 : k + 1]! - line[k]!)
+        const v = spans[j]! * stretch > valid ? 0 : line[k]! + (at - k) * (line[k + 1 === length ? 0 : k + 1]! - line[k]!)
         memory[j] = memory[j]! + .76 * (v - memory[j]!)
         field[j] = memory[j]!
       }
@@ -85,16 +84,21 @@ export function cloudKernel(rate: number, initial: Frame) {
       lines[2]![cursor] = Math.tanh(-.43 * y * send + loss * (u - p) * .5 + returnBand)
       lines[3]![cursor] = Math.tanh(.43 * x * send + loss * side)
       const l = c * mid - d * side, r = d * mid + c * side
-      outL[i] = x + mix * (Math.tanh(l) - x)
-      outR[i] = y + mix * (Math.tanh(r) - y)
+      outL[i] = Math.tanh(l)
+      outR[i] = Math.tanh(r)
       peak = Math.max(peak, Math.abs(l), Math.abs(r))
       const prev = c
       c = c * ca - d * sa
       d = d * ca + prev * sa
+      if (valid < length) valid++
       if (++cursor === length) cursor = 0
     }
     angle = (angle + count * step) % (2 * Math.PI)
     meter[0] = Math.max(peak, meter[0]! * .97)
   }
-  return { process, update, meter }
+  function reset() {
+    valid = envelope = lo = hi = power = meter[0] = 0
+    memory.fill(0)
+  }
+  return { process, update, meter, reset }
 }

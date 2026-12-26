@@ -20,6 +20,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Equalizer, Tape, Glue compressor | Move EQ ahead of Tape to drive its input. Move Glue after Tape to control the result. |
 | Bitcrusher | Start with Eight-bit tails, then Broken pocket. Rate and Bits work independently. |
 | Reverb, BLKH0LE | Add a local space while keeping both returns free. |
+| [SPACEDUB and Comb filter](SPACEDUB.md) | Feed a drifting chamber, play an input-driven drone or throw tape echoes. Tune the separate resonator before or after the room. |
 | FUMAR0LE | Sweep two resonant filters in series or parallel. |
 | Gate | Close below the threshold. Use Hold and Release to let the end of the sound through. |
 | AUDIOWARMER | Choose one or three bands. The gain compensation starts with the first sample. |

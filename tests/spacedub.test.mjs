@@ -140,3 +140,17 @@ test('Separate bundled worklets accept every preset, speed sweeps, hot feedback 
     }
   }
 })
+
+test('Emulation changes leave a continuous dry signal under the wet crossfade', () => {
+  const unit = worklet(m.dubSource, { audioDubMix: 0 })
+  const input = new Float32Array(128).fill(.2)
+  const l = new Float32Array(128), r = new Float32Array(128)
+  for (const audioDubModel of [0, 2, 1, 2, 0]) {
+    unit.port.onmessage({ data: { ...initial, audioDubMix: 0, audioDubModel } })
+    for (let i = 0; i < 18; i++) {
+      unit.process([[input, input]], [[l, r]])
+      assert.deepEqual(l, input)
+      assert.deepEqual(r, input)
+    }
+  }
+})

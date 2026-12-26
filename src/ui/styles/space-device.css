@@ -77,3 +77,4 @@ space-pad { height:clamp(120px,19cqi,168px); }
 @container (width >= 820px) {
   .bank[data-layout=space] { --columns:7; }
 }
+.inspect { color:#ffdbac; background:#132924; border:1px solid #81a99d; padding:7px; justify-content:center; }

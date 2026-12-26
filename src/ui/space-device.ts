@@ -1,9 +1,10 @@
 import { html, nothing } from 'lit'
-import { deviceKeys, localPatch, type TrackId } from '../sim/insert-design'
+import { deviceKeys, insertOwners, localPatch, type TrackId } from '../sim/insert-design'
 import { combVoices, dubModels, echoClocks, echoHeads, echoModels, echoModes, echoTime,
   spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '../sim/space-design'
 import type { Settings } from '../sim/settings'
 import type { StripReading } from '../sim/strip-worklet'
+import type { Field } from './fields'
 import { insertStatus } from './insert-status'
 import { OutputDevice } from './output-device'
 import './space-pad'
@@ -22,10 +23,19 @@ function programs(track: TrackId, id: SpaceEffect) {
 
 class SpaceDevice extends OutputDevice {
   static override styles = [...super.styles, style]
-  static override properties = { ...super.properties, track: {}, effect: {}, state: { state: true } }
+  static override properties = { ...super.properties, track: {}, effect: {}, inspectBoth: { state: true }, state: { state: true } }
   declare track: TrackId
   declare effect: SpaceEffect
   declare private state: StripReading['state'] | undefined
+  declare private inspectBoth: boolean
+  // Explorer can reveal a hidden dial without changing the running model.
+  openSetting(field: Field) {
+    const owner = insertOwners.get(field)
+    if (owner?.device !== 'SPACEDUB' || this.effect !== 'SPACEDUB' || owner.id !== this.track) return
+    const tape = Math.round(this.settings[deviceKeys(this.track).audioDubModel]) === 2
+    const common = ['audioDubMix', 'audioDubModel', 'audioDubBypass', 'audioDubCut']
+    this.inspectBoth = !common.includes(owner.key) && owner.key.startsWith('audioEcho') !== tape
+  }
   private readonly sample = () => {
     const unit = this.effect === 'Comb' ? this.audio?.resonator?.(this.track) : this.audio?.dub?.(this.track)
     const reading = unit?.read()
@@ -60,6 +70,7 @@ class SpaceDevice extends OutputDevice {
     const power = spacePower[id], label = spaceLabels[id], mix = s[k[spaceMix[id]]]
     const bypassed = s[k[power]] >= .5, running = !!this.running, comb = id === 'Comb'
     const tape = !comb && Math.round(s[k.audioDubModel]) === 2
+    const both = !comb && this.inspectBoth
     const status = insertStatus(s, this.track, { bypassed, mix, running, state: this.state })
     return html`<section class="chassis" aria-label=${label} data-effect=${id}>
       <device-strip .label=${label} .field=${k[power]} .enabled=${!bypassed}
@@ -72,9 +83,11 @@ class SpaceDevice extends OutputDevice {
         <strong>${comb ? html`COMB<span> FILTER</span>` : html`SPACE<span>DUB</span>`}</strong>
         <div>${this.caption}<small>${status || (!comb && s[k.audioDubCut] >= .5 ? 'Input closed · tails live' : 'Input open')}</small></div>
       </div>
-      <div class="selectors" ?data-tape=${tape}>
+      ${both ? html`<button class="inspect" @click=${() => { this.inspectBoth = false }}>
+        Editing both banks · Show active only</button>` : nothing}
+      <div class="selectors" ?data-tape=${tape || both}>
         ${comb ? this.indexed(k.audioCombVoice, 'Voicing', combVoices) : this.indexed(k.audioDubModel, 'Emulation', dubModels)}
-        ${tape ? html`
+        ${tape || both ? html`
           ${this.indexed(k.audioEchoModel, 'Vintage emulation', echoModels)}
           ${this.indexed(k.audioEchoMode, 'Playback heads', echoModes)}
           ${this.indexed(k.audioEchoClock, 'Head clock', echoClocks)}` : nothing}
@@ -82,10 +95,12 @@ class SpaceDevice extends OutputDevice {
       <space-pad .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${running && !bypassed && !!mix && !!s.audioLevel}></space-pad>
       <div class="bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
-        ${comb ? this.knobs('audioCombPitch', 'audioCombRing', 'audioCombDamp', 'audioCombSpread') : tape ?
+        ${comb ? this.knobs('audioCombPitch', 'audioCombRing', 'audioCombDamp', 'audioCombSpread') : nothing}
+        ${tape || both ?
           this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive', 'audioEchoAge', 'audioEchoBass',
-            'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck') :
-          this.knobs('audioDubSize', 'audioDubDecay', 'audioDubCenter', 'audioDubDrift', 'audioDubRegen', 'audioDubSwing')}
+            'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck') : nothing}
+        ${!comb && (!tape || both) ?
+          this.knobs('audioDubSize', 'audioDubDecay', 'audioDubCenter', 'audioDubDrift', 'audioDubRegen', 'audioDubSwing') : nothing}
         ${this.knobs(spaceMix[id])}
       </div>
     </section>`
