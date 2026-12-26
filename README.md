@@ -314,6 +314,16 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 
+## Publishing thewaterfall.co
+
+Local builds and the offline edition omit analytics. For the official site, copy the release files listed in `dist/site.json` into the Pages staging directory with its `CNAME`. Before staging the Git commit, run this from the source checkout with `PAGES_DIR` pointing to that directory.
+
+```sh
+node --env-file=/path/outside/repo/waterfall-pages.env build/pages-analytics.mjs "$PAGES_DIR"
+```
+
+The local file contains one line, `CLOUDFLARE_ANALYTICS_TOKEN=<site ID from the Web Analytics snippet>`. Use the public site ID only. Keep the file outside both checkouts. The command updates only the staged `index.html`. Review the diff and publish the usual `gh-pages` commit. The ID is public in that branch and its copies. The browser loads the beacon only on the official HTTPS domain and its www alias.
+
 ## License
 
 **Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices. Meet the [Waterfall Co. staff](CREDITS.md).
