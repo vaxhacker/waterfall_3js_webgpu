@@ -390,6 +390,10 @@ export class ScorePanel extends LitElement {
             >GPU · ${gpuMs ? milliseconds(gpuMs.mean) : !stats.gpuAvailable ? 'Unavailable' : sim.paused ? '—' : 'Sampling'}</span
           >
         </div>
+        ${stats.gpuAvailable && this.lab.stage.renderer?.lightTimes ?
+          html`<small title="Last sampled GPU passes. The pool includes reflection and refraction shading.">
+            ${Object.entries(this.lab.stage.renderer.lightTimes).map(([name, ms]) => `${name} ${ms < .05 ? '<0.1 ms' : milliseconds(ms)}`).join(' · ')}
+          </small>` : nothing}
         <small>${adapterLabel} · ${hdrActive ? 'HDR' : 'SDR'} · ${Math.round(live.tempo)} BPM</small>
       </div>`
   }
@@ -403,6 +407,7 @@ export class ScorePanel extends LitElement {
         this.lab.setGeometry(e.detail)
         this.requestUpdate()
       }}
+      .rayScale=${budget.rays.scale}
       .rayMode=${budget.rays.mode}
       .rayLevel=${budget.render(settings).trace ? budget.rays.level : -1}
       .rayTarget=${budget.rayTarget}

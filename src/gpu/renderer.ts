@@ -482,6 +482,9 @@ function pack(to: Float32Array, parts: readonly (number | ArrayLike<number>)[]) 
 
 export class Renderer {
   rayLevel = 2
+  rayScale = 1
+  focusRays = false
+  get lightTimes() { return this.timer?.passes }
   private readonly p: ReturnType<typeof makePipelines>
   private readonly lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
   private readonly light = new Matrix4()
@@ -1597,14 +1600,14 @@ export class Renderer {
       this.indices = this.assets.grid(n)
     }
   }
-  private setup(w: number, h: number, q: number, reflect: boolean, photo: boolean) {
+  private setup(w: number, h: number, q: number, reflect: boolean, photo: boolean, rayScale: number) {
     // A print can use denser geometry but must keep the exact live wave buffers.
     if (!photo || !this.grid) this.waves(q)
     // Ultra reflects at full size. The viewer can choose half, except in a photo.
     const full = q === 2 && (photo || !this.assets.halfReflections)
     const div = Math.max(q === 0 ? 3 : full ? 1 : 2, Math.max(w, h) / 3840)
-    const mw = reflect ? Math.ceil(w / div) : 1
-    const mh = reflect ? Math.ceil(h / div) : 1
+    const mw = reflect ? Math.ceil(w * rayScale / div) : 1
+    const mh = reflect ? Math.ceil(h * rayScale / div) : 1
     if (!this.images || w !== this.width || h !== this.height || q !== this.quality) {
       for (const tex of Object.values(this.images ?? {})) tex.destroy()
       this.images = targets(this.device, w, h, q, mw, mh)
@@ -1874,7 +1877,7 @@ export class Renderer {
     // drawn later. Render just their undersides into the small mirror.
     const formsOnly = compactReflection && !this.miniature && s.orbCount >= .5
     const reflect = needsReflection && (!compactReflection || formsOnly)
-    this.setup(w, h, q, reflect, !!film)
+    this.setup(w, h, q, reflect, !!film, s.trace && !film ? this.rayScale : 1)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     const shaped = sends[0] ? !!sends[1] : undefined
     const wait = !!film || this.assets.finishTrees
@@ -2843,9 +2846,9 @@ export class Renderer {
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
         ...shroomUniforms(s))
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
-        `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
+        `${this.area} ${s.basin} ${q} ${rays} ${this.rayScale} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, 0, 0)
+        +(misty && rays >= 2 && s.shadows), +!fog, +(this.focusRays && !film && !!rays), this.rayScale)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -3105,11 +3108,12 @@ export class Renderer {
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
     const crown =
       s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
-    const sampleTime = layer?.source ? undefined : this.gpuSample
+    const sampleTime = layer?.source || film ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
       this.timer ??= new RenderTimer(device)
       timer = this.timer
+      timer.begin()
     }
     // A frozen Photo moves only the projection. The sun footprints
     // use world coordinates. Sky capture uses directions at one pose.
@@ -3275,7 +3279,7 @@ export class Renderer {
     if (mistPlan) {
       this.mist!.encode(cmd, mistPlan, {
         uniforms: this.uniforms, shared: this.shared, floor: this.contact,
-      }, q, mirrorPass && !formsOnly)
+      }, q, mirrorPass && !formsOnly, timer?.pass('Mist'))
     }
     const roots = treeRoots?.mesh
     const lightGeometry = `${this.area} ${s.basin} ${treeRoots?.revision} ${this.stones?.revision} ${slide?.revision} ${!!this.uploadQueue}`
@@ -3374,7 +3378,7 @@ export class Renderer {
       const variant = i ? base : primary
       let pass = cmd.beginRenderPass({
         // A cached sky leaves this as the first measured render pass.
-        ...(timer && !captureSky && i === Number(mirrorPass) ? timer.start() : {}),
+        ...(i ? timer?.pass('Reflection', !captureSky) : timer && !captureSky && !mirrorPass ? timer.start() : {}),
         colorAttachments: i
           ? [formsOnly ? { ...color(rt.mirror), clearValue: [0, 0, 0, 0] } : color(rt.mirror)]
           : sceneColors(rt.opaque,'clear'),
@@ -3563,14 +3567,14 @@ export class Renderer {
     }
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     if (this.sunMap && rayInput && !sameLight) {
-      const prepare = cmd.beginComputePass({ label: 'Refracting surface' })
+      const prepare = cmd.beginComputePass({ label: 'Refracting surface', ...timer?.pass('Wave normals') })
       prepare.setPipeline(p.rayGrid)
       prepare.setBindGroup(0, bindings.rayView!)
       prepare.setBindGroup(1, rayInput)
       prepare.dispatchWorkgroups(Math.ceil((grid.n + 1) ** 2 / 64))
       prepare.end()
       const beam = cmd.beginRenderPass({
-        label: 'Sun ray footprints',
+        label: 'Sun ray footprints', ...timer?.pass('Caustics'),
         colorAttachments: [color(this.sunMap)],
       })
       beam.setPipeline(p.rayLight)
@@ -3581,7 +3585,7 @@ export class Renderer {
       beam.end()
     }
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
-    let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+    let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), ...timer?.pass('Pool') })
     water.setPipeline(primary(p.poolWater(this.own.includes('lake'), stain)))
     water.setBindGroup(0, poolFrame)
     water.setBindGroup(1, waterGroup(cube))

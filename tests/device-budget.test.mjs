@@ -530,9 +530,17 @@ test('live ray budgets shed work under pressure and recover slowly without chang
   assert.equal(tick(20, 38, 10, false), 2)
   assert.equal(tick(42, 0, 2), 1)
   assert.equal(tick(60, 20, 2), 0)
+  assert.equal(rays.scale, .6, "disabling intersections under pressure must not enlarge the mirror")
   assert.equal(tick(60, 9, 5), 0)
   assert.equal(tick(60, 9), 1)
-  assert.equal(tick(60, 9, 12), 3)
+  assert.equal(rays.scale, .6)
+  assert.equal(tick(60, 9, 6), 2)
+  assert.equal(rays.scale, .75)
+  assert.equal(tick(60, 9, 6), 2)
+  assert.equal(rays.scale, 1)
+  assert.equal(tick(60, 9, 6), 3)
+  assert.equal(tick(53, 17, 2), 3)
+  assert.equal(rays.scale, .75)
   for (const [mode, level] of [['Ultra', 3], ['High', 2], ['Off', 0]]) {
     rays.mode = mode
     assert.equal(tick(33, 30, 15), level)
@@ -571,4 +579,20 @@ test('the water ray preference survives profiles and rejects unknown storage val
   fresh.rays.select('Off')
   assert.equal(fresh.rays.saved, false)
   assert.equal(fresh.rays.level, 0)
+})
+
+test('slow display updates alone do not discard rays while the GPU is idle', () => {
+  const { rays } = new DeviceBudget()
+  const tick = (windows, gpuMs, idle) => {
+    for (let i = 0; i < windows; i++) rays.sample(43, gpuMs, 60, true, idle)
+    return rays.level
+  }
+  assert.equal(tick(8, 4, true), 2)
+  assert.equal(rays.scale, 1)
+  assert.equal(tick(2, 4, false), 1, 'a congested queue still throttles')
+  assert.equal(tick(2, 20, true), 0, 'a high GPU cost overrides stale idle state')
+  assert.equal(tick(5, 5, true), 0)
+  assert.equal(tick(1, 5, true), 1)
+  assert.equal(tick(8, 5, true), 1, 'only Economy returns until the display catches up')
+  assert.equal(tick(2, 0, true), 0, 'without GPU measurements the frame rate still governs')
 })
