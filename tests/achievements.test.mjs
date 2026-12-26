@@ -801,7 +801,8 @@ const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
 test('playtest search and three named apps remain available after the ordinary app shelf fills', () => {
   const { progress, storage } = open()
   const checklist = search(progress, 'playtest')
-  assert.equal(checklist.length, 17)
+  assert.equal(checklist.length, 22)
+  assert.equal(search(progress, 'playtest sidechain').length, 17)
   assert.ok(checklist.every(item => !item.secret))
   progress.collect('app', ...Object.keys(m.appDirectory).filter(id => !['input', 'sensor', 'events'].includes(id)))
   assert.equal(progress.steps(item('desk')).done, 0)
@@ -852,6 +853,55 @@ test('live inputs, split bands and scene sensors earn distinct playtest cards', 
   assert.equal(score(three(7, 8, 16), quiet).weather, 3)
   assert.equal(score(three(33, 38, 34), quiet).pictureWires, 2)
   assert.equal(score(three(18, 19, 20)).hybrid, 0)
+})
+
+test('playtest combinations require distinct, enabled routes made after loading', () => {
+  studio(({ edit, got, done, at, watch }) => {
+    assert.equal(m.signalProgress(at.now, at.loaded, at.live).bandBalance, 0, 'no source selected')
+    assert.equal(got('band-balance'), false)
+    const route = (key, lane, amount = 1) => edit({
+      routes: { ...at.now.routes, [key]: 16 },
+      chainLanes: { ...at.now.chainLanes, [key]: lane },
+      routeAmounts: { ...at.now.routeAmounts, [key]: { 16: amount } },
+    })
+    route('mist', 5)
+    route('rain', 5)
+    route('spray', 12)
+    assert.equal(done('fan-out'), 2, 'Impact trigger is separate from Impact level')
+    route('spray', 5, 0)
+    assert.equal(got('fan-out'), false)
+    route('spray', 5)
+    assert.ok(got('fan-out'))
+    route('mist', 41)
+    assert.equal(got('picture-trigger'), false)
+    route('mist', 37)
+    assert.ok(got('picture-trigger'))
+    route('rain', 24)
+    route('mist', 25)
+    assert.equal(done('growth-sensors'), 1)
+    route('mist', 27)
+    route('spray', 28)
+    assert.ok(got('growth-sensors'))
+    edit({ routes: { ...at.now.routes, rain: 17 }, depthA: 0 })
+    assert.equal(got('layered'), false)
+    edit({ depthA: 10, routeAmounts: { ...at.now.routeAmounts, rain: { 1: 0 } } })
+    assert.equal(got('layered'), false)
+    edit({ routeAmounts: { ...at.now.routeAmounts, rain: { 1: .25 } } })
+    assert.ok(got('layered'))
+    route('rain', 1)
+    route('mist', 3, -.5)
+    for (const change of [{ source: 'Water', level: .3 }, { source: 'Mix', level: .3, sound: false }, { source: 'Mic', level: 0 }]) {
+      at.live = { ...loud, ...change }
+      watch.measure()
+      assert.equal(got('band-balance'), false)
+    }
+    at.live = { ...loud, source: 'File', level: .2 }
+    route('mist', 3, .5)
+    assert.equal(got('band-balance'), false)
+    route('mist', 3, -.5)
+    assert.ok(got('band-balance'))
+    assert.equal(m.signalProgress(at.now, at.now, at.live).bandBalance, 0)
+  })
 })
 
 test('playtests count hand edits, skip a recipe and require raised rocks and living plants', () => {

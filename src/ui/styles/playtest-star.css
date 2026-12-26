@@ -1,0 +1,21 @@
+:host {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+svg {
+  display: block;
+  filter: drop-shadow(0 1px 0 #78440045);
+}
+/* One point at a time. The five identical folds meet without a jump. */
+@media (prefers-reduced-motion: no-preference) {
+  svg {
+    animation: turn 9s ease-in-out infinite;
+    animation-delay: var(--star-delay, 0s);
+  }
+  @keyframes turn {
+    25%, 100% { transform: rotate(72deg); }
+  }
+}

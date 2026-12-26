@@ -115,9 +115,11 @@ const sourceDials = new Set<string>(mixerBuses.flatMap(({ sources }) => sources)
 /** The sidechain socket is shared with scene sensors and score lanes.
  * A saved wire with no amount or a disabled detector cannot drive a test. */
 function signals(s: Settings, live: Readings) {
-  const inputs = new Set<number>(), levels = new Set<number>(), triggers = new Set<number>()
-  let positive = false, negative = false, curved = false
-  const connected = live.input && (live.level ?? 0) > .001 && s.chainDepth !== 0
+  const inputs = new Set<number>(), triggers = new Set<number>()
+  const levelTargets = new Map<number, number>()
+  let positive = false, negative = false, curved = false, layered = false
+  let bassUp = false, trebleDown = false, pictureTrigger = false
+  const connected = live.input && (live.source !== 'Mix' || live.sound) && (live.level ?? 0) > .001 && s.chainDepth !== 0
   for (const key in s.routes) {
     const target = key as Parameter, amount = amountOf(s, target, sidechain)
     if (!amount) continue
@@ -126,27 +128,43 @@ function signals(s: Settings, live: Readings) {
     if (lane < firstSceneLane) {
       if (!connected || (live.source === 'Water' && !s.senseFalls && (lane === 1 || lane === 3))) continue
       inputs.add(lane)
+      if (lane === 1 && amount > 0) bassUp = true
+      if (lane === 3 && amount < 0) trebleDown = true
     } else {
       const index = sensorIndex(lane)
       if (index < 0 || !s.sceneDepth || (isPictureLane(lane) && !pictureTarget(target))) continue
-      if (isTrigger(lane)) triggers.add(index)
-      else levels.add(index)
+      if (isTrigger(lane)) {
+        triggers.add(index)
+        if (isPictureLane(lane)) pictureTrigger = true
+      } else {
+        levelTargets.set(index, (levelTargets.get(index) ?? 0) + 1)
+      }
     }
+    if (lfos.some(([id, bit]) => {
+      const map = s.routeRanges[target]?.[bit]
+      return s[`depth${id}`] > 0 && amountOf(s, target, bit) && (!map || map.min !== map.max)
+    })) layered = true
     if (amount > 0) positive = true
     else negative = true
     if (range && range.curve !== 1) curved = true
   }
-  const scenes = new Set([...levels, ...triggers])
+  const scenes = new Set([...levelTargets.keys(), ...triggers])
   const uses = (name: (typeof sceneSensors)[number]['name']) => Number(sceneSensors.some((row, i) => row.name === name && scenes.has(i)))
+  const audio = !!live.source && live.source !== 'Water' && (live.source !== 'Mix' || live.sound)
   const split = inputs.size - Number(inputs.has(0))
   return {
     waterInput: Number(s.senseFalls > 0 && inputs.has(0) && live.source === 'Water'),
     mixInput: Number(inputs.size > 0 && live.source === 'Mix' && live.sound),
     externalInput: Number(inputs.size > 0 && (live.source === 'File' || live.source === 'Mic' || live.source === 'Tab')),
     waterSplit: live.source === 'Water' ? split : 0,
-    audioSplit: live.source && live.source !== 'Water' && (live.source !== 'Mix' || live.sound) ? split : 0,
+    audioSplit: audio ? split : 0,
+    bandBalance: Number(audio && bassUp && trebleDown),
+    layered: Number(layered),
+    fanOut: Math.max(0, ...levelTargets.values()),
+    pictureTrigger: Number(pictureTrigger),
+    growthSensors: uses('Pattern') + uses('Branching') + uses('Pigment'),
     opposite: Number(positive && negative), rangeCurve: Number(curved),
-    triggerPair: Number([...levels].some(i => triggers.has(i))),
+    triggerPair: Number([...triggers].some(i => levelTargets.has(i))),
     weather: uses('Rain') + uses('Wind') + uses('Lightning'),
     river: uses('Crest') + uses('Impact') + uses('Spray'),
     pictureWires: sceneSensors.filter((row, i) => scenes.has(i) && isPictureLane(row.level)).length,
@@ -156,6 +174,7 @@ function signals(s: Settings, live: Readings) {
 
 export const signalGoals = [
   'waterInput', 'mixInput', 'externalInput', 'waterSplit', 'audioSplit', 'opposite', 'rangeCurve',
+  'bandBalance', 'layered', 'fanOut', 'pictureTrigger', 'growthSensors',
   'triggerPair', 'weather', 'river', 'pictureWires', 'hybrid',
 ] as const
 

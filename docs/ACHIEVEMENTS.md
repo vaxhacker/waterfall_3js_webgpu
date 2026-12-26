@@ -13,7 +13,9 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 
 ## Playtest with friends
 
-Choose **Apps → ACHIEV~1.EXE → Playtest** for 17 challenges. Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
+Choose **Apps → ACHIEV~1.EXE → Playtest** for 22 challenges. Search for **playtest sidechain** to focus on the 17 Input and Sens0R challenges. A gold star marks each playtest in the list and on its card, even after you unlock it. Stars stay still with reduced motion enabled.
+
+Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
 
 | Try these first | What to check |
 | --- | --- |
@@ -22,6 +24,11 @@ Choose **Apps → ACHIEV~1.EXE → Playtest** for 17 challenges. Start in a runn
 | Push and Pull, Around the Bend | Use opposite signed amounts on two targets. Open **Map range**, change both endpoints and adjust Curve. Watch the live values. |
 | Pulse and Tide, Follow the Water, Storm Chaser | Use scene sensors. Try a level and a trigger from Impact, then drop a stone. Add the other water sensors and weather sensors. Compare the live readings as you change the weather. |
 | Seeing Double, Duet with a River | Connect two picture sensors. Keep one connected while you add a live input target. |
+| Highs and Lows | With Mix playing, give Bass a positive amount on Spray and Treble a negative amount on Mist. Compare how the dials move. |
+| Double Duty | Send Impact and LFO A to the same dial. Raise both depths, then turn each down separately to hear or see the other one. |
+| Three Tributaries | Send the Impact level to three dials. Drop a stone and check all three respond. Switch one to the Impact trigger and compare. |
+| In a Flash | Connect the Change trigger to Mist. Move the camera, then stop. Look for a pulse on the meter. |
+| Field Notes | Wire Pattern, Branching and Pigment to different dials. Try wet patterns, a growing vine and dye in the pool. |
 | Room to Run, Century Club, Close Neighbors | Try moving a rock up to the shaded limit, growing a 100 m redwood and placing moss and lichen together. Watch for slow starts, clipping or a missing preview. |
 | A Patch of Shade | In SunO))), raise Bank lightmap from 0% to 100% with Sky fill on. Compare the bank beside the falls with the exposed rock. |
 | Check the Log | Open Input, Sens0R and Event Viewer. Look through the log for errors and newly unlocked achievements. |

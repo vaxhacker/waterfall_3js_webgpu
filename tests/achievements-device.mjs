@@ -321,9 +321,17 @@ async function browsing(page, still) {
   assert.equal(await rows.count(), total)
 
   const playtest = view.getByRole('button', { name: 'Playtest' })
+  assert.equal(await rows.locator('playtest-star').count(), 22)
   await playtest.click()
   assert.equal(await search.inputValue(), 'playtest')
-  assert.equal(await rows.count(), 17)
+  assert.equal(await rows.count(), 22)
+  assert.equal(await rows.filter({ has: page.locator('playtest-star') }).count(), 22)
+  assert.match(await rows.first().getAttribute('aria-label'), /Playtest/)
+  for (const star of [rows.first(), card]) {
+    const art = star.locator('playtest-star svg')
+    assert.ok(await art.isVisible())
+    assert.equal(await art.evaluate(el => el.getAnimations().length), still ? 0 : 1)
+  }
   assert.equal(await playtest.getAttribute('aria-pressed'), 'true')
   await playtest.click()
   assert.equal(await rows.count(), total)
@@ -331,6 +339,7 @@ async function browsing(page, still) {
   // Lore is the reward. A secret says nothing until then.
   const [{ lore }] = await items(['first-skip'])
   await read('first-skip')
+  assert.equal(await card.locator('playtest-star').count(), 0)
   assert.equal(await card.getByText(lore).count(), 0)
   await read('dry')
   assert.equal(await card.getByRole('heading').textContent(), 'Secret')

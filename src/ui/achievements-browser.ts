@@ -68,15 +68,17 @@ export class AchievementsBrowser extends LitElement {
     return html`<header><falls-banner><warp-title text="Waterfall Co. Achievements"></warp-title></falls-banner>
       <strong>${unlocked} of ${achievements.length} unlocked</strong></header>`
   }
-  private record(item: Achievement): ListRecord {
+  private record(item: Achievement, index: number): ListRecord {
     const { progress } = this.watched
     const unlocked = !!progress.unlockedAt(item)
     const { done, goal } = progress.steps(item)
     const hidden = !!item.secret && !unlocked
+    const testing = !hidden && item.tags.includes('playtest')
     return {
       id: item.id, name: hidden ? 'Secret' : item.title, dim: !unlocked,
       mark: html`<pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>`,
-      state: unlocked ? 'unlocked' : 'locked',
+      ...(testing && { badge: html`<playtest-star title="Playtest" aria-hidden="true" style=${`--star-delay: -${index * 3.5 % 9}s`}></playtest-star>` }),
+      state: `${unlocked ? 'unlocked' : 'locked'}${testing ? ', Playtest' : ''}`,
       facts: [unlocked || hidden || goal === 1 ? '' : `${count(done)}/${count(goal)}`, item.level],
     }
   }
@@ -139,7 +141,7 @@ export class AchievementsBrowser extends LitElement {
         @change-divider=${(e: CustomEvent<string>) => (this.chapter = e.detail)}>
         <div class="spread">
           <div class="index"><h3 role="status">${found.length} ${noun[found.length === 1 ? 0 : 1]}</h3>
-            ${items.length ? html`<record-list label="Achievements" .records=${items.map((item) => this.record(item))} .selected=${selected}
+            ${items.length ? html`<record-list label="Achievements" .records=${items.map((item, i) => this.record(item, i))} .selected=${selected}
               @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)} @click=${this.turnTo}></record-list>`
               : html`<p class="empty">No achievements found. Try another word, or the All tab.</p>`}
           </div>
