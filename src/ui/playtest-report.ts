@@ -47,13 +47,14 @@ export class PlaytestReport extends LitElement {
     } else {
       lines.push('', `${completed.length} of ${playtests.length} playtests complete`, ...completed.map(one => `✓ ${one.title}`))
     }
-    this.field.value = lines.join('\n')
+    const field = this.field
+    field.value = lines.join('\n')
+    // The dialog focuses the editor. Start a long checklist at the count
+    // and device details, or a problem report at the first prompt.
+    const caret = item ? field.value.indexOf('What I tried — ') + 'What I tried — '.length : 0
+    field.setSelectionRange(caret, caret)
     this.panel.showModal()
-    if (item) {
-      this.field.focus()
-      const caret = this.field.value.indexOf('What I tried — ') + 'What I tried — '.length
-      this.field.setSelectionRange(caret, caret)
-    }
+    if (!item) field.scrollTop = 0
   }
   private readonly copy = async () => {
     const current = beginCopy()
@@ -62,7 +63,7 @@ export class PlaytestReport extends LitElement {
       await navigator.clipboard.writeText(text)
       if (current() && this.panel.open && this.field.value === text) this.status = 'Copied'
     } catch {
-      if (!current() || !this.panel.open) return
+      if (!current() || !this.panel.open || this.field.value !== text) return
       this.field.focus()
       this.field.select()
       this.status = 'Text selected. Use Copy on your device.'

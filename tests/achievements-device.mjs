@@ -360,6 +360,7 @@ async function browsing(page, still) {
   await view.getByRole('button', { name: 'Report a problem' }).click()
   const text = report.getByRole('textbox')
   assert.match(await text.inputValue(), /Heartbeat.*0\/60/)
+  assert.ok(await text.evaluate(el => el.value.slice(0, el.selectionStart).endsWith('What I tried — ')))
   await text.fill('Tester note')
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true,
     value: { writeText: content => { window.copied = content } } }))
@@ -380,6 +381,15 @@ async function browsing(page, still) {
   await report.getByRole('button', { name: 'Copy' }).click()
   await report.getByText(/Text selected/).waitFor()
   assert.ok(await text.evaluate(el => el.selectionEnd === el.value.length && !el.selectionStart))
+  await page.keyboard.press('Escape')
+  // A long summary should open with its version and total in view.
+  await page.evaluate(() => window.progress.write(saved => {
+    for (const item of window.achievements) if (item.tags.includes('playtest')) saved.unlocked[item.id] = 1
+    return true
+  }))
+  await view.getByRole('button', { name: 'Playtest summary' }).click()
+  assert.match(await text.inputValue(), /35 of 35 playtests complete/)
+  assert.ok(await text.evaluate(el => el.scrollHeight > el.clientHeight && !el.scrollTop), 'summary starts at the top')
   await page.keyboard.press('Escape')
   await page.evaluate(() => { delete navigator.clipboard; window.progress.startOver() })
   await search.fill('')
