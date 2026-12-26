@@ -290,9 +290,9 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 ### Build a tour
 
-For a moving blend, select the outgoing cue and choose **Morph** (soft morph) or **More transitions → Cascade morph**. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
+For a moving blend, select the outgoing cue and choose **Morph** under **Timing**. Choose **Soft morph** or **Cascade morph** in the menu. The same menu groups cuts and fades, scene effects and video transitions. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
 
-For a wipe or move, choose **TOASTER** under **Timing**. In the picker, try **Moves → Page peel**. Press **Preview** to watch the exit once, or drag the slider between A and B. The timer starts when both scenes are ready. Expand **Adjust** to fine-tune the effect. **Stop** restores your picture and keeps the picker open. **Apply to cue** saves this exit. **Cancel** or Escape leaves it alone. Reopen the picker with the effect button in **Timing** or the named exit on the timeline.
+For a wipe or move, choose **Wipes & moves** under **Timing** to open **Toaster**. In the picker, try **Moves → Page peel**. Press **Preview** to watch the exit once, or drag the slider between A and B. The timer starts when both scenes are ready. Expand **Adjust** to fine-tune the effect. **Stop** restores your picture and keeps the picker open. **Apply to cue** saves this exit. **Cancel** or Escape leaves it alone. Reopen the picker with **Wipes & moves** or the named exit on the timeline.
 
 **Out** and **In** set the two halves of the move in seconds. Sound crossfades as both scenes play. If a live A/B wipe or move is set up, **Copy from live** copies its appearance. Later live changes leave the cue alone. [Live switching](VIDEO.md#toaster) also offers layers, which can stay on screen indefinitely.
 

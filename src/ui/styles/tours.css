@@ -337,19 +337,6 @@ button:active:enabled { box-shadow: var(--sunken); }
 @container editor (width >= 787px) {
   .cue[data-video] { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
 }
-.timing button.toaster {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 9px;
-  min-height: 34px;
-  background: #25334d;
-  color: #ffdb97;
-  font-weight: bold;
-  box-shadow: inset 3px 0 #ff8751;
-}
-.toaster svg { width: 30px; height: 19px; background: #101929; }
-.toaster span { margin-left: auto; color: #a0ffee; }
 dialog {
   width: min(740px, 100dvw - 16px);
   max-width: none;
@@ -430,8 +417,6 @@ dialog::backdrop { background: #060d1c99; }
     }
     .timing { gap: 5px; }
     .timing h3 { border-radius: 2px; color: #edf2ec; background: #283440; }
-    .timing button.toaster { background: #202934; color: #ffda9b; }
-    .timing button.toaster:hover { background: #354655; }
     .still { border-radius: 3px; }
   }
 }
