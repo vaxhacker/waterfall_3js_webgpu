@@ -9,7 +9,7 @@ export async function checkMudd(page) {
     const shell = document.createElement('studio-window')
     shell.id = 'mudd'
     shell.className = 'instrument'
-    shell.heading = 'Mr. MUDD'
+    shell.heading = 'Mr. BOILS'
     shell.style.zIndex = '502'
     updateWindowStyle(shell.style, defaults)
     const view = document.createElement('instrument-view')
@@ -154,7 +154,7 @@ export async function checkMudd(page) {
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
     }
-    console.log('Mr. MUDD · 11 settings, BOIL, vents and looks')
+    console.log('Mr. BOILS · 11 settings, BOIL, vents and looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

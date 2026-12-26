@@ -1,4 +1,4 @@
-// Mr. MUDD: its settings, its looks, and the vents of its example basin.
+// Mr. BOILS: its settings, its looks, and the vents of its example basin.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
@@ -23,11 +23,18 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 const { applyPatch, controls, defaults, muddKeys, muddLooks } = m
 const near = (a, b, room, words) => assert.ok(Math.abs(a - b) <= room, `${words}: ${a} and ${b}`)
 
-test('Mr. MUDD holds every setting of boiling and mud once', () => {
+test('Mr. BOILS keeps the existing app identity and both search terms', () => {
+  assert.equal(m.muddApp.title, 'Mr. BOILS')
+  assert.equal(m.muddApp.id, 'mudd')
+  assert.match(m.muddApp.words, /\bmudd\b/)
+  assert.match(m.muddApp.words, /\bboils\b/)
+})
+
+test('Mr. BOILS holds every setting of boiling and mud once', () => {
   const fluid = m.settingLocations['Fluid › Boiling & mud'].split(' ').sort()
   assert.deepEqual([...muddKeys].sort(), fluid)
   assert.deepEqual(['temperature', 'boilingPoint', ...Object.values(m.muddGroups).flatMap(group => Object.keys(group))].sort(), fluid)
-  assert.deepEqual(Object.keys(m.otherLocations).filter(key => m.otherLocations[key].includes('Apps › Mr. MUDD')).sort(), fluid)
+  assert.deepEqual(Object.keys(m.otherLocations).filter(key => m.otherLocations[key].includes('Apps › Mr. BOILS')).sort(), fluid)
 })
 
 test('a look sets the vents, the bubbles and the mud, each within its range, and leaves the heat, the ice and the liquid', () => {
