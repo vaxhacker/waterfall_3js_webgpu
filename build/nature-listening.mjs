@@ -9,7 +9,7 @@ import { quiet, soundPage } from './sound-levels.mjs'
 const out = '.cache/nature-listening'
 const loops = process.argv[2]
 mkdirSync(out, { recursive: true })
-for (const name of ['LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'icon.svg', 'icon-180.png'])
+for (const name of ['LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'icon.svg', 'icon-180.png', 'intro.webm', 'preview.webp'])
   copyFileSync(join('dist', name), join(out, name))
 copyFileSync('dist/offline.html', join(out, 'WaterfallSim.html'))
 
