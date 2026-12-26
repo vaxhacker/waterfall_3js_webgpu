@@ -4,6 +4,7 @@
  * two curves that the sound and the face share. The sound is in audiowarmer-kernel.ts.
  */
 import { defineDials } from './dials'
+import { warmModels } from './audiowarmer-color'
 
 export const audiowarmer = defineDials({
   audioWarmDrive: [12, 'Heat', 0, 36, 0.1, 'dB',
@@ -24,6 +25,8 @@ export const audiowarmer = defineDials({
     'Blend the original sound with the warm one. Zero passes the original.'],
   audioWarmBypass: [0, 'Bypass', 0, 1, 1, '',
     'Pass the original sound and keep the settings.'],
+  audioWarmModel: [0, 'Vintage model', 0, warmModels.length - 1, 1, '',
+    'Original keeps the previous response. Studio 15, Triode, Line Iron and Germanium emulate tape, valve, transformer and diode saturation.'],
 })
 export type WarmKey = keyof typeof audiowarmer.defaults
 export interface WarmFrame extends Record<WarmKey, number> {
@@ -33,8 +36,8 @@ export interface WarmFrame extends Record<WarmKey, number> {
 }
 export const warmFields = Object.keys(audiowarmer.defaults) as WarmKey[]
 
-const { audioWarmMix: _mix, audioWarmBypass: _bypass, ...start } = audiowarmer.defaults
-/** Starting sounds. Mix and power stay as they are. */
+const { audioWarmMix: _mix, audioWarmBypass: _bypass, audioWarmModel: _model, ...start } = audiowarmer.defaults
+/** Starting sounds. Model, Mix and power stay as they are. */
 export const warmPresets = {
   'Bath temperature': start,
   // For drums: fast, in three bands, so the kick stays under the rest.

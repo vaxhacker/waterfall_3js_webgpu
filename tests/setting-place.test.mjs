@@ -135,6 +135,8 @@ test('a setting that an app takes over leads to the switch in that app', () => {
 
 test('insert search paths use the names printed on Add effect across channels, returns and Master', () => {
   const cases = {
+    audioFxWf33WarmModel: 'AUDIOWARMER', audioFxTapeBWarmModel: 'AUDIOWARMER',
+    audioFxMasterWarmModel: 'AUDIOWARMER', audioFxWf33ConverterBits: 'Bitcrusher',
     audioFxFallsPrismMix: 'Spectral delay', audioFxTapeATrailWidth: 'Stereo trails',
     audioFxTapeBDottedMix: 'Dotted echo', audioFxMasterPeakCeiling: 'Peak limiter',
     audioFxFallsBurnMix: 'Overdrive', audioFxMasterFlightPattern: 'TURBULENCE',
