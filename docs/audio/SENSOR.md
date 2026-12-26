@@ -8,11 +8,13 @@
 
 Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Choose **Scene → Level → Wind**, press **Map**, then click the **Spray** slider in Explorer. Press **Map** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
 
-[![Sens0R matrix with seven destinations, including two driven by Wind](../studio/sensor-matrix.webp)](../studio/sensor-matrix-phone.webp)
+[![Sens0R matrix with seven destinations, including two driven by Wind](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
 
 Each row shows the incoming reading, the envelope or trigger, the signed amount, and the dial’s saved and live values. The live value includes all modulation. Click the destination to change its source or edit its range. The amount, range and curve belong to this route. Envelope timing is shared across scene and color readings, with separate settings for audio input. Patterns follow their own clocks.
 
 Press Escape or **Cancel** to leave mapping mode. If another sidechain already drives the dial, **Replace** switches the source and keeps the amount and range. Use **×** to remove just that sidechain. Undo restores it.
+
+For a ready-made set of mappings, expand **Route presets** on the Signals tab. Click a preset name to review the changes, then choose **Apply response**. You can skip presets entirely when mapping a dial.
 
 **SC** beside a control shows its connection right there. An empty socket stays empty until you click a source. To connect a microphone or file, use **Input ↗**.
 

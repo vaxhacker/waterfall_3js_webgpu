@@ -2,11 +2,17 @@
 
 WaterfallSim should put **Map** beside every live reading in one Sens0R matrix, including Synesthesia. Press Map, switch to any app and click the dial that should respond. That click should create one sidechain (SC) route and reveal its details beside the dial, without a destination search or dropdown. Keep the dial’s base value editable and show how far the signal moves it. The matrix gives the full picture, while the dial answers the immediate question of what is moving it.
 
+## What ships in the companion change
+
+The [Sens0R guide](SENSOR.md) describes the implemented controls. Select a reading and use the single Map button next to its live value. Each matrix row represents one connection. Open SC at the dial for the same amount and range controls, a reading and envelope readout, and a bar showing the base, travel and live value. Use a zero amount to silence a route or Disconnect to remove it. Timing is shared within each detector group.
+
+The sections below describe the design references and further ideas, including grouping the rows, adding a bypass switch and overlaying traces.
+
 ## One Map action should capture one dial
 
 Live’s Max for Live Envelope Follower pairs Map with a target click and preserves manual adjustment in Modulation mode ([Ableton Live 12 manual, §34.2.2](https://www.ableton.com/en/live-manual/12/max-for-live-devices/)). Zebra 3 shows modulation depth at the focused target and leaves a small wave icon when focus moves away ([Zebra 3 guide, pp. 77–78](https://u-he.com/downloads/manuals/plugins/zebra3/Zebra3%20user%20guide.pdf#page=77)). Combine those ideas in WaterfallSim by giving each numeric reading a name, live value and Map button. For color, pair the swatch with labeled channel readings so the user knows which number will drive the dial.
 
-While armed, keep **Mapping Brightness · Choose a dial** and **Cancel** visible across app changes. Outline eligible controls and mark occupied ones with an SC badge. Accept a click, tap or keyboard activation without starting a value edit. Scrolling or dragging away should leave the choice pending. Escape or Cancel should discard it. After a successful pick, exit mapping and leave focus at the dial. Press Map again to drive another control from the same reading.
+While armed, keep **Mapping Light level · Click a dial or slider in any app.** and **Cancel** visible across app changes. Outline eligible controls and mark occupied ones with an SC badge. Accept a click, tap or keyboard activation without starting a value edit. Scrolling or dragging away should leave the choice pending. Escape or Cancel should discard it. After a successful pick, exit mapping and leave focus at the dial. Press Map again to drive another control from the same reading.
 
 ## The matrix and SC badge should edit the same route
 
