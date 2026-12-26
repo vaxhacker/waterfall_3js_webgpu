@@ -87,7 +87,7 @@ struct Colonies {
   glow:vec3f,
 }
 // A shared limit for the film, cushions, crust and hanging strands. Keep the
-// sample stone in PELT independent of where it would sit in the real scene.
+// sample stone in MOSS independent of where it would sit in the real scene.
 fn peltSite(p:vec3f,n:vec3f)->f32{
   let site=g.support.w;
   if(site==0.){return 1.;}

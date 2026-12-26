@@ -22,7 +22,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 [**WaterfallSim 1.8**](docs/release/CHANGES.md) · A tour goes on while you change a setting. **Moonbeamz** shows a waterfall of its own under the moon. An AI agent in Chrome can use nearly every tool, and **Encascada** has 142 articles.
 
-[**WaterfallSim 1.7**](docs/release/CHANGES.md) · **TINSEL** puts up Christmas trees, **OLD GROWTH** grows giant redwoods, **HUSH** brings deer to the water and **PELT** grows moss on the stone. See nine falls of Lake Superior in **The Long Way to Grand Marais**.
+[**WaterfallSim 1.7**](docs/release/CHANGES.md) · **TINSEL** puts up Christmas trees, **OLD GROWTH** grows giant redwoods, **HUSH** brings deer to the water and **MOSS** grows moss on the stone. See nine falls of Lake Superior in **The Long Way to Grand Marais**.
 
 [**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting, and the Simulation panel is gone. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
 

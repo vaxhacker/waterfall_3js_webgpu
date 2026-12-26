@@ -32,10 +32,10 @@ const {
 const older = ['mossCover', 'mossScale', 'mossPile', 'mossHue', 'lichen', 'lichenSize', 'lichenHue', 'propGrowth', 'growthWet']
 const all = [...Object.keys(mossDials.controls), ...Object.keys(mossChoices), ...older].sort()
 
-test('PELT holds every setting for moss and lichen once, and World has them too', () => {
+test('MOSS holds every setting for moss and lichen once, and World has them too', () => {
   assert.deepEqual([...peltKeys].sort(), all)
   assert.equal(new Set(Object.values(peltGroups).flat()).size, all.length - 6, 'placement, two kinds, two amounts and the ring stand outside the groups')
-  assert.deepEqual(Object.keys(otherLocations).filter(key => otherLocations[key].includes('Apps › PELT')).sort(), all)
+  assert.deepEqual(Object.keys(otherLocations).filter(key => otherLocations[key].includes('Apps › MOSS')).sort(), all)
   assert.deepEqual(settingLocations['World › Growth & vines › Moss & lichen'].split(' ').sort(), all)
   assert.deepEqual([...growthBank.groups.find(({ title }) => title === 'Moss & lichen').fields].sort(), all)
 })

@@ -26,7 +26,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | FATHOMZ | [Panel](fathomz.css) and [stamp](sea-stamp.css) |
 | Mr. BOILS | [Panel](mudd.css), [basin](mud-glass.css) and the [button](boil-button.css) |
 | TOASTER | [Embedded switcher](video-transition.css), [vertical T-bar](switcher-lever.css) over [Glitch & Bash](bash-tbar.css) and [scene effects](video-effects.css) |
-| PELT | [Panel](pelt.css), [close view](moss-glass.css), [stones](stone-picker.css), [ring](arc-slider.css) and [diamond](balance-pad.css) |
+| MOSS | [Panel](pelt.css), [close view](moss-glass.css), [stones](stone-picker.css), [ring](arc-slider.css) and [diamond](balance-pad.css) |
 | TOXIC | [Panel](toxic.css), [outfall](outfall-glass.css), [tube](sight-tube.css) with its [sample](tube-sample.css), [meters](panel-meter.css) and [pulse strip](pulse-strip.css) |
 | HUSH | [Panel](hush.css), [deer up close](deer-portrait.css), [map](bank-map.css) and [its deer](deer-map.css), [the deer in both](deer-glass.css), [choices with pictures](picture-choice.css) and [ready-made looks](look-pill.css) |
 | OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [foot before its picture](foot-drawing.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
