@@ -93,7 +93,7 @@ h1 svg { width: min(100%, 177px); display: block; filter: drop-shadow(0 1px #111
 .blend i {
   width: 7px;
   height: 17px;
-  background: linear-gradient(to top, currentColor calc(var(--mix) * 3px), #38420c22 0);
+  background: linear-gradient(to top, currentColor calc(var(--mix) * 3px), var(--off, #38420c22) 0);
   mask: repeating-linear-gradient(black 0 2px, transparent 2px 3px);
 }
 
@@ -411,6 +411,10 @@ parameter-routes::part(socket) { min-height: 25px; }
   maker-mark { display: none; }
 }
 @media (forced-colors: active) {
+  /* Gradients are suppressed. Keep the desk behind this window out of view. */
+  article { --aqua: CanvasText; background: Canvas; }
+  .blend i { --off: Canvas; color: CanvasText; forced-color-adjust: none; }
   .lane input { appearance: auto; }
+  .lane input:focus-visible, .paths button[aria-pressed="true"] svg { filter: none; }
   button[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
