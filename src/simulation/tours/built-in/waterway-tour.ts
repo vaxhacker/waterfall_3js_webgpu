@@ -1,5 +1,5 @@
-import { resortPrograms } from './resort-programs'
-import { dissolve, shoot } from './shoot'
+import { resortPrograms } from '../../buildings/resort/resort-programs'
+import { dissolve, shoot } from '../shoot'
 
 const stop = shoot({
   riverEnabled: true, riverLinked: true, riverWidth: 4.5, riverLength: 16, meander: 1.5,

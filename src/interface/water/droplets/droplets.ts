@@ -1,12 +1,12 @@
 import { html, svg, type PropertyValues } from 'lit'
-import type { DropProfile } from '../sim/drop-profile'
-import { controls, type Settings } from '../sim/settings'
-import { dropPrograms, type dropletKeys } from '../sim/drop-programs'
-import { blendNames, hasMixture, mixtureProperties } from '../sim/liquid-mix'
-import { SettingsPanel } from './fields'
-import './preset-picker'
+import type { DropProfile } from '../../../simulation/water/droplets/drop-profile'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { dropPrograms, type dropletKeys } from '../../../simulation/water/droplets/drop-programs'
+import { blendNames, hasMixture, mixtureProperties } from '../../../simulation/water/liquids/liquid-mix'
+import { SettingsPanel } from '../../settings/fields'
+import '../../settings/preset-picker'
 import { opticalFields } from './drop-loupe'
-import styles from './styles/droplets.css'
+import styles from './droplets.css'
 
 const emblem = html`<svg width="42" height="48" viewBox="-22 -26 44 52" fill="none" aria-hidden="true">
   ${Array.from({ length: 6 }, (_, i) => svg`<path

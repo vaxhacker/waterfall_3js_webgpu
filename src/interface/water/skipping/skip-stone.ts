@@ -6,10 +6,10 @@ import {
   stoneTints,
   type StoneColor,
   type StoneShape,
-} from '../sim/stone'
-import { emit } from './events'
-import { foundation } from './foundation'
-import stoneStyles from './styles/skip-stone.css'
+} from '../../../simulation/objects/stone'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import stoneStyles from './skip-stone.css'
 
 // Oblique silhouettes show the thickness of each profile as well as its outline.
 const silhouettes: Record<StoneShape, string> = {

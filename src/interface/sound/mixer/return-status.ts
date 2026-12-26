@@ -1,6 +1,6 @@
-import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import { auxKey, type TapeReturn } from '../sim/tape-design'
+import { anySolo, busAudible, mixerBuses, mixKey } from '../../../simulation/sound/mixer/mixer'
+import type { Settings } from '../../../simulation/settings/settings'
+import { auxKey, type TapeReturn } from '../../../simulation/effects/tape/tape-design'
 
 // A route can be open while a source is quiet. Only the audio meters
 // describe actual signal, and the dry level never blocks a send.

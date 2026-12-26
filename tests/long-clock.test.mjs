@@ -7,10 +7,10 @@ import { nativeGpu } from './native-gpu.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { inBlocks } from './src/sim/long-clock'
-      export { CascadeTransit } from './src/sim/cascade'
-      export { fallTime } from './src/sim/nappe'
-      export { preset } from './src/sim/settings'
+      export { inBlocks } from './src/simulation/core/long-clock'
+      export { CascadeTransit } from './src/simulation/water/falls/cascade'
+      export { fallTime } from './src/simulation/water/falls/nappe'
+      export { preset } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
 })
 const { inBlocks } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-const folder = 'src/gpu/'
+const folder = 'src/renderer/'
 const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
   .map(async (name) => [name, (await readFile(folder + name, 'utf8')).replace(/\/\/[^\n]*/g, '')])))
 const day = 86400

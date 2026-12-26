@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import { gistURL } from '../sim/gist'
-import { recognise } from '../sim/incoming'
-import { foundation } from './foundation'
+import { gistURL } from '../../../simulation/scenes/sharing/gist'
+import { recognise } from '../../../simulation/scenes/sharing/incoming'
+import { foundation } from '../../controls/foundation'
 import './link-button'
 import { shareBase } from './sharing-text'
-import styles from './styles/sharing-form.css'
+import styles from './sharing-form.css'
 
 /** Turn the address of a finished gist into a link that opens here. */
 export class GistShortLink extends LitElement {

@@ -1,12 +1,12 @@
 import { html, type PropertyDeclarations } from 'lit'
-import { MudMonitor, type MudShot } from '../gpu/mud-monitor'
-import { mudAt, mudPoint, mudView, pullVent, ventAt, ventNear } from '../sim/mud-basin'
-import { defaults, type Settings } from '../sim/settings'
-import { boiling } from '../sim/thermal'
-import { emit } from './events'
-import { PressDrag } from './press-drag'
-import { SceneGlass } from './scene-glass'
-import styles from './styles/mud-glass.css'
+import { MudMonitor, type MudShot } from '../../../renderer/water/mud/mud-monitor'
+import { mudAt, mudPoint, mudView, pullVent, ventAt, ventNear } from '../../../simulation/water/mud/mud-basin'
+import { defaults, type Settings } from '../../../simulation/settings/settings'
+import { boiling } from '../../../simulation/fire/thermal'
+import { emit } from '../../controls/events'
+import { PressDrag } from '../../controls/press-drag'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
+import styles from './mud-glass.css'
 
 /** What a drag asks for. */
 export type VentPlace = Pick<Settings, 'ventSpread' | 'ventZ'>

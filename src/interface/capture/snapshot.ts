@@ -1,9 +1,9 @@
-import { brand, exportName } from '../brand'
-import { beginCopy } from './clipboard'
-import { tagPNG } from '../sim/png'
+import { brand, exportName } from '../../brand'
+import { beginCopy } from '../controls/clipboard'
+import { tagPNG } from '../../simulation/capture/png'
 
-import { pasteSize } from '../sim/image-size'
-export { pasteSize } from '../sim/image-size'
+import { pasteSize } from '../../simulation/camera/image-size'
+export { pasteSize } from '../../simulation/camera/image-size'
 
 function pasteSurface(source: HTMLCanvasElement) {
   const { width, height } = pasteSize(source.width, source.height)

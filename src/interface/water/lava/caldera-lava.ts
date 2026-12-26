@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { calderaLandscape, calderaRandom } from './caldera-landscape'
 
 export const frame = { width: 960, height: 340, lip: 83, pool: 270 } as const

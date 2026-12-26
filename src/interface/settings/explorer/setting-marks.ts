@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Settings } from '../sim/settings'
-import { emit, focusWindow } from './events'
-import type { Field } from './fields'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import './setting-jump'
-import { settingPlace } from './setting-place'
-import styles from './styles/setting-marks.css'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit, focusWindow } from '../../controls/events'
+import type { Field } from '../fields'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
+import '../jumps/setting-jump'
+import { settingPlace } from '../jumps/setting-place'
+import styles from './setting-marks.css'
 
 /** The small buttons beside a setting: open its window, if it has another than
  * Explorer, tag it, and put it back. The first two show on the selected setting only.

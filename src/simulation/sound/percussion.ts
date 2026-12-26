@@ -1,9 +1,9 @@
-import type { NightGlass } from './night-glass'
-import { chordPitch } from './mood-design'
+import type { NightGlass } from '../instruments/night-glass/night-glass'
+import { chordPitch } from '../instruments/moods/mood-design'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { noteReserve } from './note-output'
-import { euclideanHit, lanes, laneSettings, type Pattern } from './rhythm'
+import { euclideanHit, lanes, laneSettings, type Pattern } from '../instruments/rhythm/rhythm'
 
 export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode, glass?: NightGlass) {
   const { ctx, gain, pan, filter, set } = nodes

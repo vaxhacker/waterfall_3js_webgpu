@@ -20,7 +20,7 @@ Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [s
 - [x] Compare 42 image, depth, reflection and shadow readbacks with visibility filtering enabled and disabled.
 - [x] Test the dropped duck, water-led transitions and video filters with real GPU output. Inspect high-detail stills and chart samples separately.
 - [x] Download and reopen a tour file in Chrome. Keep the previous draft if parsing fails.
-- [ ] Verify all 70 Apps and [26 mixer sources](../../src/sim/strip-catalog.ts) on the final candidate. Compare a fresh mix with a saved mix from the [twenty-source version](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/50035ae4056356ac66137eddebe8962a93cb595b/src/sim/strip-catalog.ts). Check the older mix separately after migration.
+- [ ] Verify all 70 Apps and [26 mixer sources](../../src/simulation/sound/mixer/strip-catalog.ts) on the final candidate. Compare a fresh mix with a saved mix from the [twenty-source version](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/50035ae4056356ac66137eddebe8962a93cb595b/src/sim/strip-catalog.ts). Check the older mix separately after migration.
 - [ ] Verify all instrument windows and the twenty mixer sources, including the path back from Return A.
 - [ ] Check all 531 catalog entries, 78 tours, parameter paths, tags, links and setting visibility.
 - [ ] Assemble the final builds. Run TypeScript, lint, production build, core suite, native WebGPU, browser audio, window, editor, input and export checks.

@@ -1,10 +1,10 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { surgeKinds, type SurgeKind } from '../sim/surge-kinds'
-import { advice } from './advice'
-import { emit } from './events'
+import { surgeKinds, type SurgeKind } from '../../../simulation/water/surges/surge-kinds'
+import { advice } from '../../settings/advice'
+import { emit } from '../../controls/events'
 import './kind-picture'
 import type { KindPicture } from './kind-picture'
-import styles from './styles/kind-list.css'
+import styles from './kind-list.css'
 
 const ways: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 

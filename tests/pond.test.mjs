@@ -6,12 +6,12 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/pond'
-      export { lockGroups } from './src/sim/random'
-      export { settingTags } from './src/sim/scene-search'
-      export * from './src/ui/pond'
-      export * from './src/gpu/pond'
-      export * from './src/gpu/frog'`,
+      export * from './src/simulation/water/pool/pond'
+      export { lockGroups } from './src/simulation/scenes/random'
+      export { settingTags } from './src/simulation/scenes/scene-search'
+      export * from './src/interface/water/pool/pond'
+      export * from './src/renderer/water/pool/pond'
+      export * from './src/renderer/objects/frog'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',

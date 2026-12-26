@@ -2,9 +2,9 @@
  * What FATHOMZ sets: the animals and the groups of its sliders, when a slider
  * would change nothing, and the ready-made looks.
  */
-import { automated } from '../sim/moss-growth'
-import type { Parameter, Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { automated } from '../../../simulation/plants/moss/moss-growth'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 /** The animals, each with a stamp of its own. */
 export const seaAnimals = { fish: 'Reef fish', rays: 'Mantas', jellies: 'Jellyfish' } as const satisfies Partial<Record<Parameter, string>>

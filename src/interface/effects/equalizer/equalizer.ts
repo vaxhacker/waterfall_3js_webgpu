@@ -15,19 +15,19 @@ import {
   type EQLane,
   type EQScope,
   type EQSolo,
-} from '../sim/equalizer'
-import type { Settings } from '../sim/settings'
-import type { Sidechain } from '../sim/sidechain'
-import type { FallsAudio } from '../sim/sound'
-import { SettingsPanel, emit } from './fields'
+} from '../../../simulation/effects/equalizer/equalizer'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { SettingsPanel, emit } from '../../settings/fields'
 import { equalizerAddress, eqScope } from './eq-address'
-import { trackName, type TrackId } from '../sim/insert-design'
-import './device-power'
-import './preset-picker'
+import { trackName, type TrackId } from '../../../simulation/sound/mixer/insert-design'
+import '../device-power'
+import '../../settings/preset-picker'
 import { plotFrequencies, type PointEdit } from './eq-plot'
-import { matchesRecipe } from './preset-picker'
-import eqStyle from './styles/equalizer.css'
-import faceStyle from './styles/eq-face.css'
+import { matchesRecipe } from '../../settings/preset-picker'
+import eqStyle from './equalizer.css'
+import faceStyle from './eq-face.css'
 
 const modeHelp = [
   'Use the first curve for both channels. Keep the second curve for later.',

@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import { liquids } from './liquids'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import { liquids } from '../liquids/liquids'
 
 export const lava = defineDials({
   magmaFront: [46, 'Cooling front', 0, 100, 1, '%',

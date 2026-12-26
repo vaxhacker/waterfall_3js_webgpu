@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { SlideOptions } from '../sim/slides'
-import { emit } from './events'
+import type { SlideOptions } from '../../../simulation/tours/transitions/slides'
+import { emit } from '../../controls/events'
 import { morphTraces } from './morph-traces'
-import styles from './styles/morpheus.css'
+import styles from './morpheus.css'
 
 /** The editor owns the cue. Scrubbing only moves its playhead. */
 class MorpheusDevice extends LitElement {

@@ -1,6 +1,6 @@
 /** WF-33 in the Apps menu. Its window is in wf33-studio.ts. */
-import { wf33 } from '../sim/wf33-design'
-import { defineApp } from './app-definition'
+import { wf33 } from '../../../simulation/instruments/wf33/wf33-design'
+import { defineApp } from '../../apps/app-definition'
 
 export const wf33App = defineApp({
   id: 'wf33',

@@ -1,7 +1,7 @@
-import type { MoonfallLight, MoonfallShot } from '../gpu/moonfall-monitor'
-import falls from './samples/moon-falls.webp'
-import { SceneGlass } from './scene-glass'
-import { emit } from './events'
+import type { MoonfallLight, MoonfallShot } from '../../../renderer/sky/moon/moonfall-monitor'
+import falls from './moon-falls.webp'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
+import { emit } from '../../controls/events'
 
 /** A waterfall of its own by night, the same over every scene, in the light
  * of the moon that `light` describes. `cut` picks the part of it to show. */

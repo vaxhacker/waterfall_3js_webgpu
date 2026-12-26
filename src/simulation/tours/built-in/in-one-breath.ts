@@ -1,6 +1,6 @@
-import { shots } from './shot'
-import { preset, presets } from './settings'
-import type { Tour } from './tours'
+import { shots } from '../../camera/moves/shot'
+import { preset, presets } from '../../settings/settings'
+import type { Tour } from '../tours'
 
 export const inOneBreath: Tour = {
   name: 'In One Breath',

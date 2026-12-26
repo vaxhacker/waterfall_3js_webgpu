@@ -3,8 +3,8 @@
  * the existing notes in its scale and leaves the instruments and rhythm alone.
  * Mood 0 is Off and changes nothing.
  */
-import { defineDials } from './dials'
-import type { AudioDesign } from './audio-design'
+import { defineDials } from '../../settings/dials'
+import type { AudioDesign } from '../../sound/audio-design'
 
 // ── Moods ───────────────────────────────────────────────────────────────
 

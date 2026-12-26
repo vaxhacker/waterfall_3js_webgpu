@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
-import { brand } from '../brand'
-import styles from './styles/company-seal.css'
+import { brand } from '../../brand'
+import styles from './company-seal.css'
 
 /** The company seal is a separate piece of vector artwork, sized for
  * Credits. Keep the app wordmark and launch icon independent. */

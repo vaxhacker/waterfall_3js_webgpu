@@ -1,8 +1,8 @@
 import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
-import { inSpareMoments } from './spare-moments'
-import './link-button'
-import './tag-filters'
-import discovery from './styles/discovery.css'
+import { inSpareMoments } from '../controls/spare-moments'
+import './sharing/link-button'
+import '../controls/tags/tag-filters'
+import discovery from './discovery.css'
 import {
   sceneFacets,
   sceneSections,
@@ -11,17 +11,17 @@ import {
   savedSceneNames,
   sceneStarsKey as storageKey,
   type FilterPicks,
-} from '../sim/scene-finder'
-import library from './styles/library.css'
-import cards from './styles/cards.css'
-import previewStyles from './styles/preview.css'
-import libraryLayout from './styles/library-layout.css'
-import { foundation } from './foundation'
-import { LiveTiles } from './live-tiles'
-import type { QuickMorph } from './quick-morph'
-import './quick-morph'
-import type { SlideOptions } from '../sim/slides'
-import type { Side } from '../sim/crossfader'
+} from '../../simulation/scenes/scene-finder'
+import library from './library.css'
+import cards from './cards.css'
+import previewStyles from './preview.css'
+import libraryLayout from './library-layout.css'
+import { foundation } from '../controls/foundation'
+import { LiveTiles } from './pictures/live-tiles'
+import type { QuickMorph } from '../tours/transitions/quick-morph'
+import '../tours/transitions/quick-morph'
+import type { SlideOptions } from '../../simulation/tours/transitions/slides'
+import type { Side } from '../../simulation/scenes/crossfader/crossfader'
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { cache } from 'lit/directives/cache.js'
@@ -32,15 +32,15 @@ import {
   searchTags,
   toggleTag,
   type Scene,
-} from '../sim/scene-search'
-import './thumbnail'
-import './rating-rows'
-import { wholeStars, type Ratings } from '../sim/star-ratings'
-import { sceneRatings } from './ratings-store'
-import './ratings-export'
-import { once } from '../sim/once'
-import { emit } from './events'
-import { icon } from './icons'
+} from '../../simulation/scenes/scene-search'
+import './pictures/thumbnail'
+import './ratings/rating-rows'
+import { wholeStars, type Ratings } from '../../simulation/scenes/ratings/star-ratings'
+import { sceneRatings } from './ratings/ratings-store'
+import './ratings/ratings-export'
+import { once } from '../../simulation/core/once'
+import { emit } from '../controls/events'
+import { icon } from '../controls/icons'
 
 const all = 'All scenes'
 // Cards to build before the library first shows, above and below the
@@ -102,7 +102,7 @@ export type Preview = (
   index: number,
   slides?: () => SlideOptions,
   targetIndex?: number,
-  opening?: import('../sim/settings').Settings,
+  opening?: import('../../simulation/settings/settings').Settings,
 ) => () => void
 
 export class PresetBrowser extends LitElement {

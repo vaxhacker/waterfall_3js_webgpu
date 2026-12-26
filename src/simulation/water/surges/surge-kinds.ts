@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import { airTime, clockSpeed, LIP } from './nappe'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import { airTime, clockSpeed, LIP } from '../falls/nappe'
+import type { Settings } from '../../settings/settings'
 
 /** What a heavy push of water looks like on its way down. The first is the
  * look of Skógafoss, and the one a scene has unless it says otherwise. The

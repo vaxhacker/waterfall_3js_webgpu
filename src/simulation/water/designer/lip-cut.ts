@@ -1,4 +1,4 @@
-import { rockMesh, type RockShape } from './rock-shapes'
+import { rockMesh, type RockShape } from '../../land/rocks/rock-shapes'
 
 type Point = [number, number]
 const axes: Point[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]

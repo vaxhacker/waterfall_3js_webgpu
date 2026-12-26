@@ -1,8 +1,8 @@
-import { makeSkin, type SkinJob } from './deer-mesh'
+import { makeSkin, type SkinJob } from '../../objects/deer/deer-mesh'
 import { useScans, type Scans } from './field'
 import { prepare } from './preparation'
-import type { Settings } from '../sim/settings'
-import { paintSheet, type Drawing } from '../ui/redwood-sheets'
+import type { Settings } from '../../../simulation/settings/settings'
+import { paintSheet, type Drawing } from '../../../interface/plants/redwoods/redwood-sheets'
 
 let scratch: Float32Array | undefined
 self.onmessage = ({

@@ -1,6 +1,6 @@
-import type { AppId } from '../ui/app-directory'
-import { balls, regions } from '../sim/settings'
-import { stoneShapes } from '../sim/stone'
+import type { AppId } from '../apps/app-directory'
+import { balls, regions } from '../../simulation/settings/settings'
+import { stoneShapes } from '../../simulation/objects/stone'
 import { craftNames } from './crafts'
 
 /** Things a person can do any number of times. Each one is recorded where the

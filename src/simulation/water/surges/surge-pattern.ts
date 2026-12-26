@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import { clockSpeed } from './nappe'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import { clockSpeed } from '../falls/nappe'
+import type { Settings } from '../../settings/settings'
 
 /** One push in a pattern: its place on the lip, -100 at the left end and 100
  * at the right, and its moment in the round, 0 to 99. Both in percent. */

@@ -1,5 +1,5 @@
-import { hasMacroRoute } from './macro-dials'
-import type { Parameter, Settings } from './settings'
+import { hasMacroRoute } from '../../modulation/macros/macro-dials'
+import type { Parameter, Settings } from '../../settings/settings'
 
 type Pace = 'mossSpread' | 'mossSpeed'
 

@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
+import { emit } from '../controls/events'
 import type { Shown } from './lisp-shown'
-import styles from './styles/command-log.css'
+import styles from './command-log.css'
 
 /** One line of an answer. `fill` is what a click puts at the prompt. */
 export interface Line {

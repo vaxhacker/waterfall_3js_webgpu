@@ -1,10 +1,10 @@
-import { afterFade } from './audio-timing'
+import { afterFade } from '../../sound/audio-timing'
 import { fieldRegion, type FieldDesign } from './field-design'
 import { createFieldMonitor, type FieldClip, type FieldReading, type FieldSource } from './field-monitor'
 import type { FieldLibrary } from './field-library'
 import { createFieldRoom } from './field-room'
 import type { FieldArea, FieldMix } from './field-mic-design'
-import type { VoiceNodes } from './voice'
+import type { VoiceNodes } from '../../sound/voice'
 
 interface Feed {
   take: number

@@ -1,8 +1,8 @@
 import type { PropertyValues } from 'lit'
-import { type Settings, controls } from '../sim/settings'
-import { skipTurn, stoneProfiles, stoneTints } from '../sim/stone'
-import { dropSwatch } from './drop-swatch'
-import { MotionPad } from './motion-pad'
+import { type Settings, controls } from '../../../simulation/settings/settings'
+import { skipTurn, stoneProfiles, stoneTints } from '../../../simulation/objects/stone'
+import { dropSwatch } from '../../water/droplets/drop-swatch'
+import { MotionPad } from '../../controls/motion-pad'
 import { adjustFlight, axes, descent, type Flight, sameFlight, skipProfile, spraySample } from './tool-flight'
 
 type Pen = CanvasRenderingContext2D

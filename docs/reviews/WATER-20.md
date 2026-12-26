@@ -38,7 +38,7 @@ Close to the camera, the shader looks through individual air lenses and shades t
 
 For a random number `u` uniformly distributed between zero and one, each cell has a normalized radius `r = 0.268 × (0.22 + 0.78 × uᵇ)`. The size bias is `b`. The mean area is `π E[r²]`, scaled by the local probability of a bubble. The radius used for the fade is `E[r³] / E[r²]`. The two subpixel populations combine as `1 − (1 − A)(1 − B)`. This is a filtered shading approximation. It does not simulate the motion of individual gas molecules.
 
-[Shader](../../src/gpu/cataract.wgsl) · [Numerical test](../../tests/syrup-air.test.mjs) · [Frame comparison](../../tests/liquid-frames.mjs)
+[Shader](../../src/renderer/water/falls/cataract.wgsl) · [Numerical test](../../tests/syrup-air.test.mjs) · [Frame comparison](../../tests/liquid-frames.mjs)
 
 ## Chroma Flow
 

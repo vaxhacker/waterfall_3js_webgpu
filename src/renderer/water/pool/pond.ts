@@ -1,9 +1,9 @@
-import { landedShare } from '../sim/boil-away'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { landingShape } from '../sim/whitewater'
-import { riverFlow } from '../sim/discharge'
-import { sheetWind } from '../sim/decompression'
+import { landedShare } from '../../../simulation/water/boiling/boil-away'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { landingShape } from '../../../simulation/water/whitewater/whitewater'
+import { riverFlow } from '../../../simulation/water/discharge'
+import { sheetWind } from '../../../simulation/water/decompression'
 
 const homes = 6
 const pads = 48

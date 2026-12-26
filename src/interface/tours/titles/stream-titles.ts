@@ -1,4 +1,4 @@
-import type { Broadcast } from '../broadcast'
+import type { Broadcast } from '../../capture/broadcast/broadcast'
 import { TitlePress } from './press'
 import { TitleFrames, type TourTitles } from './tour-titles'
 

@@ -1,4 +1,4 @@
-import type { PalmKind } from '../sim/palms'
+import type { PalmKind } from '../../../simulation/plants/palms/palms'
 
 /** How one kind of palm is built. Lengths are in meters at a setting of 1, and
  * colors are linear. Every palm setting multiplies these, so it works on all kinds. */

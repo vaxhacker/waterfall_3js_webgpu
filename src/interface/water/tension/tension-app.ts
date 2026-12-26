@@ -1,6 +1,6 @@
-import { liquids } from '../sim/liquids'
-import { tensionKeys, tensionSettings } from '../sim/tension'
-import { defineApp } from './app-definition'
+import { liquids } from '../../../simulation/water/liquids/liquids'
+import { tensionKeys, tensionSettings } from '../../../simulation/water/tension/tension'
+import { defineApp } from '../../apps/app-definition'
 
 const { contactAngle, capillaryWaves } = tensionSettings.defaults
 export const tensionApp = defineApp({

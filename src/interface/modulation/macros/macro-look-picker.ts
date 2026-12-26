@@ -1,14 +1,14 @@
 import { html, LitElement, nothing } from 'lit'
-import { controlStyles, labelStyles, sameLook, wallpapers, type MacroLook } from '../sim/macro-look'
-import { automaticScheme, matchingScheme, schemes } from '../sim/macro-schemes'
-import { emit, focusWindow } from './events'
-import type { FaceChoice } from './face-picker'
-import './face-picker'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { controlStyles, labelStyles, sameLook, wallpapers, type MacroLook } from '../../../simulation/modulation/macros/macro-look'
+import { automaticScheme, matchingScheme, schemes } from '../../../simulation/modulation/macros/macro-schemes'
+import { emit, focusWindow } from '../../controls/events'
+import type { FaceChoice } from '../../controls/face-picker'
+import '../../controls/face-picker'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
 import { nameList, sampleWidth } from './look-sample'
-import { titleStripes } from './title-stripes'
-import styles from './styles/macro-look-picker.css'
+import { titleStripes } from '../../windows/title-stripes'
+import styles from './macro-look-picker.css'
 
 /** Room to stand beside the panel instead of over it. */
 const beside = 340

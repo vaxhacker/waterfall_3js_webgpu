@@ -1,8 +1,8 @@
-import type { Settings } from '../../sim/settings'
-import { redwoodKey, redwoodsGrow } from '../../sim/redwoods'
-import type { Terrain } from '../../sim/terrain'
-import type { Trunk } from '../../sim/trunks'
-import { lakeLand } from '../lake-cliff'
+import type { Settings } from '../../../simulation/settings/settings'
+import { redwoodKey, redwoodsGrow } from '../../../simulation/plants/redwoods/redwoods'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import type { Trunk } from '../../../simulation/plants/redwoods/trunks'
+import { lakeLand } from '../../land/lake-cliff/lake-cliff'
 import { crownWood, redwoodTop } from './tops'
 import { farLand } from './shore'
 

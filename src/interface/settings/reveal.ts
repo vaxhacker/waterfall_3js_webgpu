@@ -1,11 +1,11 @@
 import type { LitElement } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 import { settingLabel } from './catalog'
-import { focusWindow } from './events'
+import { focusWindow } from '../controls/events'
 import type { Field, FlowSlider, FlowSelect } from './fields'
-import { overtaken } from './jump-line'
-import { echoIdle } from './pan-ford-console'
-import { spotlight } from './setting-spotlight'
+import { overtaken } from './jumps/jump-line'
+import { echoIdle } from '../instruments/pan-ford/pan-ford-console'
+import { spotlight } from './jumps/setting-spotlight'
 
 /** How a jump ended: on the control, or not at all. Words say what stands in
  * for the control, or keeps it idle, and what to do about it. */

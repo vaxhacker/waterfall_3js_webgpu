@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { bractStamps, colaPlan, paintCola } from './growroom-cola'
 import { clamp, css, mix, plantInk, smooth } from './growroom-ink'
 import { add, fanBlades, paintBlade, sequence, turn, unit, type Brush, type Vec } from './growroom-leaf'

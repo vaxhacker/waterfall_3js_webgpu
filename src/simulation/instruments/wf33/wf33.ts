@@ -2,10 +2,10 @@
  * The voice of the WF-33 in a scene. It keeps the audio thread supplied
  * with notes and settings, and tells the window where the stick is.
  */
-import { audioModule } from './audio-module'
-import { moodOf, writtenRoot } from './mood-design'
-import type { PulseClock } from './pulse-clock'
-import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
+import { audioModule } from '../../sound/audio-module'
+import { moodOf, writtenRoot } from '../moods/mood-design'
+import type { PulseClock } from '../../sound/pulse-clock'
+import type { InstrumentVoice, VoiceNodes, VoiceReading } from '../../sound/voice'
 import { wf33, wf33BarsOf, wf33PathAt, wf33SoundAt, wf33Sounds, type Wf33Key, type Wf33Settings } from './wf33-design'
 import { wf33Frame, type Wf33Frame } from './wf33-kernel'
 import { wf33Way } from './wf33-path'

@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 
 export type AltarVertex = [number, number, number]
 type Vertex = AltarVertex

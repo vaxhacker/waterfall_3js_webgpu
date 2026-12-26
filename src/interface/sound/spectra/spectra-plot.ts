@@ -1,4 +1,4 @@
-import { bands, decibels, hzAt, hzPosition, intensity, seconds, type SpectraFrame } from '../sim/spectra'
+import { bands, decibels, hzAt, hzPosition, intensity, seconds, type SpectraFrame } from '../../../simulation/sound/spectra/spectra'
 
 export const views = {
   'Waterfall': 'The brighter the stream, the louder the frequency. The current spectrum flows down through four seconds of history.',

@@ -1,8 +1,8 @@
-import { morphFlashes, tourFlashes, washes } from './flashes'
-import type { Settings } from './settings'
-import { defaultSlides, type SlideOptions } from './slides'
+import { morphFlashes, tourFlashes, washes } from './transitions/flashes'
+import type { Settings } from '../settings/settings'
+import { defaultSlides, type SlideOptions } from './transitions/slides'
 import { readTransition, tours, type Tour } from './tours'
-import { transitionDuration } from './transition'
+import { transitionDuration } from './transitions/transition'
 
 const softly: SlideOptions = { ...defaultSlides, mode: 'Soft morph', out: 1.2, in: 1.8, feather: 97, warp: 6, swirl: 0 }
 

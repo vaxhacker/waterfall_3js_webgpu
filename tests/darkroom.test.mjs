@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/darkroom-programs.ts'], platform: 'node', format: 'esm', bundle: true, write: false,
+  entryPoints: ['src/simulation/picture/film/darkroom-programs.ts'], platform: 'node', format: 'esm', bundle: true, write: false,
 })
 const { darkroomKeys, darkroomPrograms, loadStock } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`

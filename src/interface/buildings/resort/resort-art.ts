@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
-import type { ResortPlan } from '../sim/resort'
-import type { Settings } from '../sim/settings'
+import type { ResortPlan } from '../../../simulation/buildings/resort/resort'
+import type { Settings } from '../../../simulation/settings/settings'
 
 // A brush signature drawn as paths, with the same silhouette for the two
 // slightly offset layers of ink. Does not depend on the system's script fonts.

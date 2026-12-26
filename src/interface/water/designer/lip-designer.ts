@@ -1,13 +1,13 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { lipCut } from '../sim/lip-cut'
-import { smartLipPlan } from '../sim/lip-placement'
-import { adjustLip, lipName, lipPresets, readLipPlan, type LipRock } from '../sim/lip-plan'
-import { lipBlocked, lipSite } from '../sim/lip-rapids'
-import type { Settings } from '../sim/settings'
+import { lipCut } from '../../../simulation/water/designer/lip-cut'
+import { smartLipPlan } from '../../../simulation/water/designer/lip-placement'
+import { adjustLip, lipName, lipPresets, readLipPlan, type LipRock } from '../../../simulation/water/designer/lip-plan'
+import { lipBlocked, lipSite } from '../../../simulation/water/river/lip-rapids'
+import type { Settings } from '../../../simulation/settings/settings'
 import { lipStream } from './designer-programs'
-import { emit } from './events'
-import styles from './styles/lip-designer.css'
+import { emit } from '../../controls/events'
+import styles from './lip-designer.css'
 
 // A straightened plan. Keep the lane and station axes independent even
 // on a narrow screen, so a sideways gesture never changes the setback.

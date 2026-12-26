@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import styles from './styles/waterfall-spinner.css'
+import styles from './waterfall-spinner.css'
 
 /** Silent in-engine footage over the matching still. Leave the still
  * uncovered if the browser blocks playback or the format is unsupported. */

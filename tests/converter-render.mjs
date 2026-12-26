@@ -7,10 +7,10 @@ export async function checkConverterRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { masterConverter } from './src/sim/converter'
-        import { converterDelay } from './src/sim/converter-kernel'
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { SoundMixer } from './src/sim/sound-morph'
+        import { masterConverter } from './src/simulation/effects/converter/converter'
+        import { converterDelay } from './src/simulation/effects/converter/converter-kernel'
+        import { audioDefaults as defaults } from './src/simulation/sound/audio-design'
+        import { SoundMixer } from './src/simulation/sound/sound-morph'
         window.converterFixture = { masterConverter, converterDelay, defaults, SoundMixer }
       `,
       resolveDir: process.cwd(),

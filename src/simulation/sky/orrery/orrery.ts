@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 // Positions are measured on an invented day zero. Signs and units match
 // the visible controls. All three clocks advance from simulation seconds.

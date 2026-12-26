@@ -1,12 +1,12 @@
-import { directionRecipes } from '../sim/cascade'
-import { ribbonRecipes } from '../sim/designer'
-import { riverFlow, riverSurface, riverVelocity } from '../sim/environment'
-import { readLipPlan } from '../sim/lip-plan'
-import { lipBlocked } from '../sim/lip-rapids'
-import { shareOf } from '../sim/liquid-mix'
-import { nozzle, type Nozzle } from '../sim/nozzle'
-import { slideBlocked, slideIdles } from '../sim/rock-slide'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
+import { directionRecipes } from '../../../simulation/water/falls/cascade'
+import { ribbonRecipes } from '../../../simulation/water/designer/designer'
+import { riverFlow, riverSurface, riverVelocity } from '../../../simulation/core/environment'
+import { readLipPlan } from '../../../simulation/water/designer/lip-plan'
+import { lipBlocked } from '../../../simulation/water/river/lip-rapids'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import { nozzle, type Nozzle } from '../../../simulation/water/falls/nozzle'
+import { slideBlocked, slideIdles } from '../../../simulation/land/rock-slide/rock-slide'
+import { defaults, type Parameter, type Settings } from '../../../simulation/settings/settings'
 
 // This is also the search index, in faceplate order. A program can only
 // touch controls on this instrument. A nozzle can only change its own jets.

@@ -1,10 +1,10 @@
-import type { BoulderShape } from './boulder-shapes'
-import { writeRocks, type RockMaterial } from './placed-rocks'
-import type { ReelCue } from './reels'
-import { percussion } from './rhythm'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
+import type { BoulderShape } from '../../land/rocks/boulder-shapes'
+import { writeRocks, type RockMaterial } from '../../land/rocks/placed-rocks'
+import type { ReelCue } from '../reels'
+import { percussion } from '../../instruments/rhythm/rhythm'
+import type { Settings } from '../../settings/settings'
+import { cascade, dissolve, shoot } from '../shoot'
+import type { ShotMove } from '../../camera/moves/shot'
 
 // Water as near as nobody may stand to it: under it, over it and right in front of it.
 // No plants and no props. Every scene slows the water down until its shape can be read.

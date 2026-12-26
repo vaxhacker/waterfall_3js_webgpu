@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import { palmGrove } from './palms'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import { palmGrove } from '../palms/palms'
+import type { Settings } from '../../settings/settings'
 
 export const treeRoots = defineDials({
   mangroves: [

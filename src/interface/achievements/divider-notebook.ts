@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/divider-notebook.css'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import styles from './divider-notebook.css'
 
 export interface Divider {
   readonly id: string

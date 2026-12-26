@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
-import spanSlider from './styles/span-slider.css'
+import spanSlider from './span-slider.css'
 
 type Handle = 'from' | 'to'
 export interface Span {

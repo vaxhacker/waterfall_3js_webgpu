@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // The line that the upstream river and its banks follow, `d` metres above the
 // brink. channel.wgsl holds the same rules.

@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-    export { Crossfader } from './src/sim/crossfader'
-    export { morph } from './src/sim/slides'
-    export { preset, presets } from './src/sim/settings'
+    export { Crossfader } from './src/simulation/scenes/crossfader/crossfader'
+    export { morph } from './src/simulation/tours/transitions/slides'
+    export { preset, presets } from './src/simulation/settings/settings'
   `,
     resolveDir: process.cwd(),
   },

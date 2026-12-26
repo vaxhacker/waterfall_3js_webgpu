@@ -1,6 +1,6 @@
-import { habitat, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
-import { shroomAdvice, shroomControls, shroomDefaults } from './shroom-traits'
+import { habitat, soundBeds } from '../sound/scene-sounds'
+import type { Settings } from '../settings/settings'
+import { shroomAdvice, shroomControls, shroomDefaults } from '../plants/mushrooms/shroom-traits'
 
 // The order is part of the GPU settings. Mixed grove stays at index 7.
 export const mushrooms = [

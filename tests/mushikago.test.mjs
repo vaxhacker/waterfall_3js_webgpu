@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/mushikago'
-      export { wildlife, cricketPhrase } from './src/sim/wildlife'`,
+    contents: `export * from './src/simulation/instruments/mushikago/mushikago'
+      export { wildlife, cricketPhrase } from './src/simulation/instruments/aviary/wildlife'`,
     resolveDir: process.cwd(),
   },
   platform: 'node', format: 'esm', bundle: true, write: false, target: 'es2022',

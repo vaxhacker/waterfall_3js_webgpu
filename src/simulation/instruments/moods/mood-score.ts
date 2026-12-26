@@ -1,9 +1,9 @@
-import { busAudible } from './mixer'
+import { busAudible } from '../../sound/mixer/mixer'
 import { chordStep, inMood, moodOf, moodStep, overlay } from './mood-design'
-import { type Hit, synthReader, synthTrigger } from './sequencer'
-import type { SoundScene } from './soundscape'
-import { soundOf, wfLayerKeys } from './wf2080-design'
-import { wfSteps } from './wf2080-score'
+import { type Hit, synthReader, synthTrigger } from '../../sound/sequencer'
+import type { SoundScene } from '../../sound/soundscape'
+import { soundOf, wfLayerKeys } from '../wf2080/wf2080-design'
+import { wfSteps } from '../wf2080/wf2080-score'
 
 const bit = (step: number) => 1 << ((Math.round(step) % 12 + 12) % 12)
 

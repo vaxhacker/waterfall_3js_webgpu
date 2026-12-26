@@ -1,5 +1,5 @@
-import { evergreen, pineRecipes } from '../sim/evergreen'
-import type { ParameterBankSpec } from './parameter-bank'
+import { evergreen, pineRecipes } from '../../simulation/plants/evergreen'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 export const pineBank: ParameterBankSpec = {
   title: 'evergreens',
   help: 'Pines and palms share sixteen bank sites. Choose the first pine site to move the grove, then set its scale and age.',

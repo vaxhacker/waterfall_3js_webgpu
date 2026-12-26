@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export const syrup = defineDials({
   syrupResistance: [

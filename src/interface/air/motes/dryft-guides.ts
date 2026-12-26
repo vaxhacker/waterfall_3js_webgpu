@@ -1,11 +1,11 @@
-import { PIT } from '../sim/hearth'
-import type { Family } from '../sim/mote-air'
-import { inPicture, type PictureCamera, type SceneCrop } from '../sim/scene-crop'
-import { intoCrop, levelHit, outOfCrop, pictureRight, uprightHit } from '../sim/picture-ray'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { PIT } from '../../../simulation/fire/hearth'
+import type { Family } from '../../../simulation/air/motes/mote-air'
+import { inPicture, type PictureCamera, type SceneCrop } from '../../../simulation/camera/scene-crop'
+import { intoCrop, levelHit, outOfCrop, pictureRight, uprightHit } from '../../../simulation/air/motes/picture-ray'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
 import { type ChamberAir, markedAge, mistClimb, mistReach } from './dryft-air'
 import { deskLayer, type DeskPage, type DeskView } from './dryft-desk'
-import { travel } from './setting-step'
+import { travel } from '../../settings/setting-step'
 
 type Patch = Partial<Record<Parameter, number>>
 interface Spot { readonly x: number; readonly y: number }

@@ -1,10 +1,10 @@
-import { reliefMaterial, reliefSetting } from './reliefs'
+import { reliefMaterial, reliefSetting } from '../land/reliefs'
 import { Triangle, Vector3 } from 'three'
-import { square } from './branch-field'
-import { hasMacroRoute } from '../sim/macro-dials'
-import { stationX } from '../sim/station'
-import type { Settings } from '../sim/settings'
-import { blossom, strandCode, type Strand, type VineParts } from './vine-parts'
+import { square } from './branches/branch-field'
+import { hasMacroRoute } from '../../simulation/modulation/macros/macro-dials'
+import { stationX } from '../../simulation/buildings/station/station'
+import type { Settings } from '../../simulation/settings/settings'
+import { blossom, strandCode, type Strand, type VineParts } from './vines/vine-parts'
 
 export function hasVines(s: Settings) {
   return (

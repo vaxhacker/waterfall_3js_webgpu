@@ -1,9 +1,9 @@
-import { mostVents, MudBoil, type MudView, mudView } from '../sim/mud-basin'
-import { logger } from '../sim/event-log'
-import type { Settings } from '../sim/settings'
-import { InstrumentDisplay } from './instrument-display'
+import { mostVents, MudBoil, type MudView, mudView } from '../../../simulation/water/mud/mud-basin'
+import { logger } from '../../../simulation/events/event-log'
+import type { Settings } from '../../../simulation/settings/settings'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 import code from './mud.wgsl'
-import { fastest } from './window-stage'
+import { fastest } from '../../windows/window-stage'
 
 /** What a window asks for with every picture of its mud basin. */
 export interface MudShot {

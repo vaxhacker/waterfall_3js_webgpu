@@ -1,12 +1,12 @@
-import { opens, type Origin, type Step, type StepKind, type Visit } from '../sim/edit-history'
-import { isMacro } from '../sim/macro-dials'
-import { channels } from '../sim/modulation'
-import { structureChanges } from '../sim/scene-changes'
-import { defaults, presets, type Parameter, type Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import type { Field } from './fields'
-import { describeChanges } from './setting-changes'
-import type { SettingChange } from './setting-row'
+import { opens, type Origin, type Step, type StepKind, type Visit } from '../../simulation/history/edit-history'
+import { isMacro } from '../../simulation/modulation/macros/macro-dials'
+import { channels } from '../../simulation/modulation/modulation'
+import { structureChanges } from '../../simulation/scenes/scene-changes'
+import { defaults, presets, type Parameter, type Settings } from '../../simulation/settings/settings'
+import { settingLabel } from '../settings/catalog'
+import type { Field } from '../settings/fields'
+import { describeChanges } from '../settings/explorer/setting-changes'
+import type { SettingChange } from '../settings/explorer/setting-row'
 
 export interface StepWords {
   readonly name: string

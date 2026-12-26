@@ -1,10 +1,10 @@
-import { landedShare } from './boil-away'
+import { landedShare } from '../boiling/boil-away'
 import {
   basinLimit, gateFlow, maxDischarge, nominalHead, reservoirLimit, weirFlow, worksRunning,
 } from './headworks-design'
-import { riverSupply } from './inflow'
-import type { Settings } from './settings'
-import { maxWaveSteps, stations, TransitTube } from './transit-tube'
+import { riverSupply } from '../inflow'
+import type { Settings } from '../../settings/settings'
+import { maxWaveSteps, stations, TransitTube } from '../falls/transit-tube'
 
 type Sample = {
   time: number

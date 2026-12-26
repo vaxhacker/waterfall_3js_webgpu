@@ -1,7 +1,7 @@
-import { blkhole } from './blkhole-design'
+import { blkhole } from '../../effects/blkhole/blkhole-design'
 import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
-import { defaults, type Settings } from './settings'
+import { defaults, type Settings } from '../../settings/settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
 

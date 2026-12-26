@@ -1,6 +1,6 @@
-import { afterFade, audioNodes } from './audio-nodes'
-import type { DiveTrack } from './dive'
-import type { Settings } from './settings'
+import { afterFade, audioNodes } from '../audio-nodes'
+import type { DiveTrack } from '../../camera/moves/dive'
+import type { Settings } from '../../settings/settings'
 
 export type DiveAudio = { mix: number, cutoff: number }
 

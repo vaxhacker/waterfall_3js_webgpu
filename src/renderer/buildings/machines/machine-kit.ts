@@ -1,4 +1,4 @@
-import { masonry, type Point, type Triangle } from './architecture'
+import { masonry, type Point, type Triangle } from '../architecture'
 
 export const axis = -0.72,
   tau = Math.PI * 2,

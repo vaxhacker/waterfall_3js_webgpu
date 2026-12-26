@@ -9,13 +9,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CityStudio } from './src/ui/city-studio'
-      export { BrinStudio } from './src/ui/brin-studio'
-      export { CarrierStudio } from './src/ui/carrier-studio'
-      export { TekherPad } from './src/ui/tekher-pad'
-      import './src/ui/didgeridoo'
-      export { defaults } from './src/sim/settings'
-      export { finitePatch } from './src/sim/recipe'
+      export { CityStudio } from './src/interface/instruments/city/city-studio'
+      export { BrinStudio } from './src/interface/instruments/brin/brin-studio'
+      export { CarrierStudio } from './src/interface/instruments/carrier/carrier-studio'
+      export { TekherPad } from './src/interface/instruments/tekher/tekher-pad'
+      import './src/interface/instruments/didgeridoo/didgeridoo'
+      export { defaults } from './src/simulation/settings/settings'
+      export { finitePatch } from './src/simulation/settings/recipe'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

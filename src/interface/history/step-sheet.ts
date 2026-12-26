@@ -1,12 +1,12 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { rowForKey } from './row-keys'
-import { RowWindow } from './row-window'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import { rowForKey } from '../controls/row-keys'
+import { RowWindow } from '../controls/row-window'
 import { sortSheet, type SheetColumn, type SheetRow } from './sheet-rows'
 import { stepTime } from './step-words'
-import styles from './styles/step-sheet.css'
+import styles from './step-sheet.css'
 
 const columns: readonly (readonly [SheetColumn, string])[] = [
   ['step', '#'], ['time', 'Time'], ['name', 'Step'], ['before', 'Before'], ['after', 'After'], ['changes', 'Changes'], ['place', 'Window'],

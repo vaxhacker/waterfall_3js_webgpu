@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import styles from '../styles/form-field.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from '../../controls/form-field.css'
 import type { Option } from './option-set'
 
 /** A drop-down list with its name above it. */

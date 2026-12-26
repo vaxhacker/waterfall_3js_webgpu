@@ -1,18 +1,18 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import type { VideoFeed } from '../gpu/video-monitor'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
 import {
   currentSaver, hasSaver, saverEdited, saverFamilies, saverKeys, saverLevels, saverPower, saverPrograms, saverResets,
   type SaverDial, type SaverProgram,
-} from '../sim/saver-programs'
-import { controls, type Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import { displayValue } from './parameter-help'
-import { matchesRecipe } from './preset-picker'
+} from '../../../simulation/picture/saver/saver-programs'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
+import { displayValue } from '../../settings/parameter-help'
+import { matchesRecipe } from '../../settings/preset-picker'
 import { paintSaverLogo, saverIcon } from './saver-art'
 import { saverLayers as layers } from './saver-layers'
-import styles from './styles/saver-studio.css'
+import styles from './saver-studio.css'
 
 type Layer = typeof layers[number]
 const groupOf = (key: SaverDial) => layers.find(group => group.fields.some(field => field === key)) ?? layers[0]

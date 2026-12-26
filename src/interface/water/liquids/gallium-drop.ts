@@ -1,11 +1,11 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { galliumKeys, switchMaterial } from '../sim/material-studio'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
+import { galliumKeys, switchMaterial } from '../../../simulation/water/liquids/material-studio'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
 import { galliumMirror, type Mirror } from './gallium-reflection'
 import { GalliumRender } from './gallium-render'
-import { watchMeter } from './window-stack'
-import styles from './styles/gallium-drop.css'
+import { watchMeter } from '../../windows/window-stack'
+import styles from './gallium-drop.css'
 
 const fields = [...galliumKeys, 'ior', 'dropMin'] as const
 const directions = 'Pull either side out to split the drop. Push it back to join. Drag up to stretch. You can also pinch or use the arrow keys. Hold Shift for fine changes.'

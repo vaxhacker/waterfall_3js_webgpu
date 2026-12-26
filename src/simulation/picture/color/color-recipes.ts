@@ -14,7 +14,7 @@ import {
   type GradeSettings,
   type Zone,
   type Stop,
-} from './zones'
+} from '../zones'
 
 export const paletteLooks = {
   'Blue hour': ['#111331', '#2e4279', '#28a4a2', '#86ddbe', '#fff9d6'],

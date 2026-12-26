@@ -1,5 +1,5 @@
-import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
+import { shareOf } from '../water/liquids/liquid-mix'
+import type { Settings } from '../settings/settings'
 
 export const sandDefaults = { sandGrain: 1, sandWet: 0.06, sandGlint: 0.58, sandRidges: 1, sandRelease: 0.78 }
 export const sandControls = {

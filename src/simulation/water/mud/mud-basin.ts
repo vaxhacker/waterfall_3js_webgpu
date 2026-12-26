@@ -3,8 +3,8 @@
  * picture, how far its bubble has come, and what a hand on a vent means for
  * the settings. The vents themselves are those of thermal.ts.
  */
-import { controls, type Settings } from './settings'
-import { boiling } from './thermal'
+import { controls, type Settings } from '../../settings/settings'
+import { boiling } from '../../fire/thermal'
 
 export const mostVents = 48
 /** Meters of the basin for one meter of the scene: across and into the picture

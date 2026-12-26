@@ -1,7 +1,7 @@
-import { iceShelter } from '../sim/ice-cone'
-import { shareOf } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
-import { FLOAT } from './vertex-layouts'
+import { iceShelter } from '../../../simulation/water/ice/ice-cone'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import type { Settings } from '../../../simulation/settings/settings'
+import { FLOAT } from '../../core/vertex-layouts'
 
 /** Vents on the pool, the river and the falls, then embers and spatter.
  * lava-fire.wgsl splits the instance numbers at the same places. */

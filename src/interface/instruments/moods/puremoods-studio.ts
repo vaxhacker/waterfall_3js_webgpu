@@ -1,11 +1,11 @@
 import { html, type PropertyValues } from 'lit'
-import { mood, moodOf, moods } from '../sim/mood-design'
-import type { Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import './maker-mark'
+import { mood, moodOf, moods } from '../../../simulation/instruments/moods/mood-design'
+import type { Settings } from '../../../simulation/settings/settings'
+import { InstrumentPanel } from '../instrument-panel'
+import '../../shell/maker-mark'
 import './mood-dial'
 import { sleeve } from './mood-art'
-import styles from './styles/puremoods.css'
+import styles from './puremoods.css'
 
 const stops = ['Off', ...moods.map(({ name }) => name)]
 

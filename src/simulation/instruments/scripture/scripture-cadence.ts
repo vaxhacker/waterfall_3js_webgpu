@@ -1,4 +1,4 @@
-import { draw } from './note'
+import { draw } from '../../sound/note'
 import { scriptureCuts, type ScriptureScene } from './scripture-design'
 import { landingIndex, scriptureLine, wordMarks } from './scripture-words'
 

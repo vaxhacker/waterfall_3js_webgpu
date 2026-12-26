@@ -1,5 +1,5 @@
-import { mushrooms } from '../sim/life'
-import { controls, type Settings } from '../sim/settings'
+import { mushrooms } from '../../../simulation/objects/life'
+import { controls, type Settings } from '../../../simulation/settings/settings'
 import { type ShroomLook, type ShroomPage, type ShroomSlider, shroomPageFor, shroomSliders } from './shroomz-settings'
 
 /** Snapshot the authored values only. No modulation routes, lighting or other scene settings. */

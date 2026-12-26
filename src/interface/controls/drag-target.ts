@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { arrowStep, PressDrag, wheelStep } from './press-drag'
-import styles from './styles/drag-target.css'
+import styles from './drag-target.css'
 
 export interface Pull { across: number, up: number }
 /** Where the pointer went down, in the window. */

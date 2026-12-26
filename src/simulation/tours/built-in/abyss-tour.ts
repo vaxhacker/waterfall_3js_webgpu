@@ -1,8 +1,8 @@
-import { shoot, dissolve, cascade } from './shoot'
-import { synthPresets } from './sequencer'
-import { morphRecipes } from './transition'
-import type { ReelCue } from './reels'
-import type { ShotMove } from './shot'
+import { shoot, dissolve, cascade } from '../shoot'
+import { synthPresets } from '../../sound/sequencer'
+import { morphRecipes } from '../transitions/transition'
+import type { ReelCue } from '../reels'
+import type { ShotMove } from '../../camera/moves/shot'
 
 // One rowing boat, from noon to the next sunrise. Every picture asks the
 // same question: what is underneath? The scenes stay in the air and look

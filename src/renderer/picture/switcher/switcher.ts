@@ -2,8 +2,8 @@
  * Puts the two finished pictures of an A/B mix together as the TOASTER says.
  * A mix without it never creates any of this.
  */
-import { photoWindow, type Exposure } from '../sim/photo'
-import { switcherUniforms, type Switcher } from '../sim/switcher'
+import { photoWindow, type Exposure } from '../../../simulation/capture/photo/photo'
+import { switcherUniforms, type Switcher } from '../../../simulation/picture/switcher/switcher'
 import source from './switcher.wgsl'
 
 type Library = { module: GPUShaderModule; pipelines: Map<GPUTextureFormat, GPURenderPipeline> }

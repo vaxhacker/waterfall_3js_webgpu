@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { emit } from './events'
-import { foundation } from './foundation'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 import './poppy-glass'
-import styles from './styles/opium-picture.css'
+import styles from './opium-picture.css'
 
 /** The poppies that the settings grow, as an example on their own. It never
  * shows the scene. A scene without poppies gets the button that plants them. */

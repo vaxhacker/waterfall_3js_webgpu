@@ -1,8 +1,8 @@
 import { type Ray, Vector3 } from 'three'
-import { dripMoment } from './drips'
+import { dripMoment } from '../droplets/drips'
 import { RibbonProfile } from './liquid-forms'
-import type { Body } from './dynamics'
-import type { Settings } from './settings'
+import type { Body } from '../../core/dynamics'
+import type { Settings } from '../../settings/settings'
 import { headerLength, sphereLimit, sphereStride, SuspendedField } from './suspended'
 
 export interface OrbResponse {

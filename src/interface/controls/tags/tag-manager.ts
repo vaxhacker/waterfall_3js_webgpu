@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import styles from './styles/tag-manager.css'
+import { emit } from '../events'
+import { foundation } from '../foundation'
+import { icon } from '../icons'
+import styles from './tag-manager.css'
 
 export interface TagCount {
   readonly name: string

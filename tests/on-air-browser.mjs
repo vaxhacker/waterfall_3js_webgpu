@@ -11,19 +11,19 @@ const fixture = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/on-air'
-      import './src/ui/volume-panel'
+      import './src/interface/capture/broadcast/on-air'
+      import './src/interface/sound/mixer/volume-panel'
       import { html, render } from 'lit'
-      import { holdAction } from './src/ui/hold-action'
-      import { FallsAudio } from './src/sim/sound'
-      import { audioDefaults } from './src/sim/audio-design'
-      import './src/ui/on-air-badge'
-      import './src/ui/on-air-light'
-      import { Broadcast } from './src/ui/broadcast'
-      import { twitchIngest } from './src/ui/whip'
-      import { streamTitles } from './src/ui/titles/stream-titles'
-      import { TourTitles } from './src/ui/titles/tour-titles'
-      import './src/ui/title-overlay'
+      import { holdAction } from './src/interface/controls/hold-action'
+      import { FallsAudio } from './src/simulation/sound/sound'
+      import { audioDefaults } from './src/simulation/sound/audio-design'
+      import './src/interface/capture/broadcast/on-air-badge'
+      import './src/interface/capture/broadcast/on-air-light'
+      import { Broadcast } from './src/interface/capture/broadcast/broadcast'
+      import { twitchIngest } from './src/interface/capture/broadcast/whip'
+      import { streamTitles } from './src/interface/tours/titles/stream-titles'
+      import { TourTitles } from './src/interface/tours/titles/tour-titles'
+      import './src/interface/tours/titles/title-overlay'
       const scene = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.

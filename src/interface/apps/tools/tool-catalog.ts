@@ -1,4 +1,4 @@
-import type { Tool } from '../sim/settings'
+import type { Tool } from '../../../simulation/settings/settings'
 
 /** Shared paths keep the app row, title bar and dock on the same artwork. */
 export const toolGlyphs = {

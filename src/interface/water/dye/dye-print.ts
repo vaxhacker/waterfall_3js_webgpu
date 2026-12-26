@@ -1,11 +1,11 @@
-import { stationWidth } from '../sim/channel'
-import { dyeRamp } from '../sim/dye'
-import { DyeFlow, type DyePoint } from '../sim/dye-flow'
-import { airTime, LIP } from '../sim/nappe'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { clamp, MotionPad, tenth } from './motion-pad'
-import styles from './styles/dye-print.css'
+import { stationWidth } from '../../../simulation/water/river/channel'
+import { dyeRamp } from '../../../simulation/water/dye/dye'
+import { DyeFlow, type DyePoint } from '../../../simulation/water/dye/dye-flow'
+import { airTime, LIP } from '../../../simulation/water/falls/nappe'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { clamp, MotionPad, tenth } from '../../controls/motion-pad'
+import styles from './dye-print.css'
 
 function source(station: number, across: number) {
   return { dyeStation: tenth(clamp(station, 0, 100)), dyeAcross: tenth(clamp(across, -50, 50)) }

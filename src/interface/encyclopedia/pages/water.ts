@@ -1,7 +1,7 @@
-import type { Ink, Point } from '../reference/brush'
-import { fade, shape } from '../reference/brush'
-import { tileNoise } from '../reference/noise'
-import { clamp, smooth } from '../reference/relief'
+import type { Ink, Point } from '../parts/brush'
+import { fade, shape } from '../parts/brush'
+import { tileNoise } from '../parts/noise'
+import { clamp, smooth } from '../parts/relief'
 
 const gravity = 9.81
 

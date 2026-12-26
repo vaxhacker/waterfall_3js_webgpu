@@ -1,9 +1,9 @@
 import { html, LitElement, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { emit } from './events'
+import { emit } from '../../controls/events'
 import { columns, phrasePlate, skip, spokenWord, type PhrasePlate } from './scripture-code'
 import { filigree, press, register, ribbon } from './scripture-illumination'
-import styles from './styles/scripture-matrix.css'
+import styles from './scripture-matrix.css'
 
 function typeset(plate: PhrasePlate) {
   const xs = Array.from({ length: columns }, (_, i) => i * 10 + 5).join(' ')

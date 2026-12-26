@@ -11,12 +11,12 @@ import {
   printKeys,
   printLooks,
   type CurveAnchor,
-} from '../sim/print-curve'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import './preset-picker'
-import shared from './styles/color-controls.css'
-import styles from './styles/print-curve.css'
+} from '../../../simulation/picture/color/print-curve'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SettingsPanel } from '../../settings/fields'
+import '../../settings/preset-picker'
+import shared from './color-controls.css'
+import styles from './print-curve.css'
 
 const start = -6
 const extent = 14

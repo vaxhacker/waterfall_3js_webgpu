@@ -1,13 +1,13 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { sceneIndex, type TourPlayer } from '../sim/tours'
-import { atTime, hundredths, limit, liveOffset, trimHold, type Interval, type TourTiming } from '../sim/tour-timing'
-import { foundation } from './foundation'
-import { emit } from './events'
-import { icon } from './icons'
-import { requiredElements } from './required-element'
-import { VisibleMeter } from './visible-meter'
-import sequence from './styles/tour-sequence.css'
-import './thumbnail'
+import { sceneIndex, type TourPlayer } from '../../simulation/tours/tours'
+import { atTime, hundredths, limit, liveOffset, trimHold, type Interval, type TourTiming } from '../../simulation/tours/tour-timing'
+import { foundation } from '../controls/foundation'
+import { emit } from '../controls/events'
+import { icon } from '../controls/icons'
+import { requiredElements } from '../controls/required-element'
+import { VisibleMeter } from '../controls/visible-meter'
+import sequence from './tour-sequence.css'
+import '../scenes/pictures/thumbnail'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export function timecode(seconds: number, fractions = true) {

@@ -1,10 +1,10 @@
 import { Vector3 } from 'three'
-import { PIT } from '../sim/hearth'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { hasMangroves, rootedPalms } from '../sim/tree-roots'
-import { poolSite } from './pool-site'
-import { poolAxis } from '../sim/resort'
+import { PIT } from '../../../simulation/fire/hearth'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { hasMangroves, rootedPalms } from '../../../simulation/plants/tree-roots/tree-roots'
+import { poolSite } from '../../water/pool/pool-site'
+import { poolAxis } from '../../../simulation/buildings/resort/resort'
 
 const TAU = 2 * Math.PI
 /** Still water level, the zero of the terrain heights. */

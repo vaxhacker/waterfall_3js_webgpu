@@ -1,6 +1,6 @@
 import { partKey, type Player, type Sankyoku } from './sankyoku-design'
-import { draw } from './note'
-export { pitchName } from './note'
+import { draw } from '../../sound/note'
+export { pitchName } from '../../sound/note'
 
 // Equal-tempered approximations. The first bridge carries the same pitch
 // as the fifth. Strings 2–13 then climb through the selected five-note scale.

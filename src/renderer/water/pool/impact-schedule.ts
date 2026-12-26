@@ -1,7 +1,7 @@
-import { jetImpacts } from '../sim/drains'
-import { MAX_IMPACTS, STEP, type Impact, type Simulation } from '../sim/dynamics'
-import { foundry } from '../sim/foundry'
-import type { Settings } from '../sim/settings'
+import { jetImpacts } from '../../../simulation/water/falls/drains'
+import { MAX_IMPACTS, STEP, type Impact, type Simulation } from '../../../simulation/core/dynamics'
+import { foundry } from '../../../simulation/buildings/foundry/foundry'
+import type { Settings } from '../../../simulation/settings/settings'
 
 const outlets = foundry.controls.outfallCount[2]
 const hitStride = 64 // Six low bits of Step.input.x hold the count. See waves.wgsl.

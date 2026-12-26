@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
-import { nozzles, pourDefaults, pourRecipes } from '../sim/pour'
-import './preset-picker'
-import { ToolControls } from './tool-face'
+import { nozzles, pourDefaults, pourRecipes } from '../../../simulation/water/pour/pour'
+import '../../settings/preset-picker'
+import { ToolControls } from '../../apps/tools/tool-face'
 
 const position = ['pourLocked', 'pourX', 'pourZ'] as const
 

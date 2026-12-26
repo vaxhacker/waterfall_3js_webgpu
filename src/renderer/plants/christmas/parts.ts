@@ -1,4 +1,4 @@
-import type { Settings } from '../../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { ChristmasTree } from './shape'
 
 /** The camera, the pool's mirror, the sun's depth map, and the small pictures

@@ -1,5 +1,5 @@
-import type { BoulderShape } from '../sim/boulder-shapes'
-import type { Boulder, RockMaterial } from '../sim/placed-rocks'
+import type { BoulderShape } from '../../../simulation/land/rocks/boulder-shapes'
+import type { Boulder, RockMaterial } from '../../../simulation/land/rocks/placed-rocks'
 import type { Pose } from './boulder-painter'
 import { clamp } from './boulder-view'
 

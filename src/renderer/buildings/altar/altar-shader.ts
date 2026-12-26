@@ -1,5 +1,5 @@
-import { altarMarks } from '../sim/altar'
-import { inscriptions } from '../sim/altar-glyphs'
+import { altarMarks } from '../../../simulation/buildings/altar/altar'
+import { inscriptions } from '../../../simulation/buildings/altar/altar-glyphs'
 
 // Generate only from fixed numerical glyph data at module load. No scene
 // strings enter a shader. Every material and engraving shares one pipeline.

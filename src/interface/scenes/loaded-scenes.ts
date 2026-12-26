@@ -1,4 +1,4 @@
-import { preset, type Settings } from '../sim/settings'
+import { preset, type Settings } from '../../simulation/settings/settings'
 
 /** Stands for a scene on screen: an A/B side, or the token main.ts replaces
  * when it loads another one. */

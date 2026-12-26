@@ -1,4 +1,4 @@
-import { audioModule } from './audio-module'
+import { audioModule } from '../../sound/audio-module'
 import { tapKeys, type TapFrame } from './multitap-design'
 import { tapProcessor, tapSource, tapVoices } from './multitap-processor'
 

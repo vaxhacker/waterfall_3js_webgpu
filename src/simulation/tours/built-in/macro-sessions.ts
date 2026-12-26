@@ -1,10 +1,10 @@
-import { once } from './once'
-import { isMacro, macroKeys, type MacroKey } from './macro-dials'
-import { applyPatch } from './recipe'
-import { modulate, retune, type ChainSignal } from './modulation'
-import { preset, presets, type Parameter, type Settings } from './settings'
-import type { Held } from './drivers'
-import type { Cue, Tour } from './tours'
+import { once } from '../../core/once'
+import { isMacro, macroKeys, type MacroKey } from '../../modulation/macros/macro-dials'
+import { applyPatch } from '../../settings/recipe'
+import { modulate, retune, type ChainSignal } from '../../modulation/modulation'
+import { preset, presets, type Parameter, type Settings } from '../../settings/settings'
+import type { Held } from '../../modulation/drivers'
+import type { Cue, Tour } from '../tours'
 
 // Each part names two faders in the scene's normal eight-control bank.
 // C carries the opening gesture. D answers it as the picture settles.

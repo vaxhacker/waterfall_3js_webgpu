@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three'
-import type { Settings } from '../../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { Giant } from './floor'
 import type { Land, Redwood } from './sites'
 

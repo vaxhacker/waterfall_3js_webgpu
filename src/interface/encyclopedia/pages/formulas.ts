@@ -1,5 +1,5 @@
 import { html, mathml, type TemplateResult } from 'lit'
-import type { FormulaName } from '../../encyclopedia/entry'
+import type { FormulaName } from '../entry'
 
 type Symbol = readonly [name: string, meaning: string]
 const set = (math: TemplateResult, ...symbols: readonly Symbol[]) =>

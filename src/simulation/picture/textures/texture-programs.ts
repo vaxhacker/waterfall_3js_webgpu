@@ -1,5 +1,5 @@
-import { drawing, drawingRecipes } from './drawing'
-import { controls, defaults, looks, type Parameter, type Settings } from './settings'
+import { drawing, drawingRecipes } from '../drawing'
+import { controls, defaults, looks, type Parameter, type Settings } from '../../settings/settings'
 import { printRecipe, prints, textureGroups, type StudioLook } from './textures'
 
 type Look = Settings['look']

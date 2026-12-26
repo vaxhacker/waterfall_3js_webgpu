@@ -1,6 +1,6 @@
-import { activeProfile, focalLength } from './lens-profiles'
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { activeProfile, focalLength } from './lens/lens-profiles'
+import { defineDials } from '../settings/dials'
+import type { Settings } from '../settings/settings'
 
 export const closeFocus = defineDials({
   macroRatio: [

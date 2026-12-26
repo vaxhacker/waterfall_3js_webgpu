@@ -1,9 +1,9 @@
-import { copySettings } from '../sim/frames'
-import { slideShape } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
-import type { SceneProp } from './props'
+import { copySettings } from '../../../simulation/core/frames'
+import { slideShape } from '../../../simulation/land/rock-slide/rock-slide'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../../../simulation/plants/tree-roots/tree-roots'
+import type { SceneProp } from '../../objects/props'
 import { growTrees, type TreeMesh } from './tree-roots'
 
 /** One draw for every mangrove and palm root in a scene. It is compiled and

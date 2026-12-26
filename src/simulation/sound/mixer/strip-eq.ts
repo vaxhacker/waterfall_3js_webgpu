@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../audio-nodes'
 
 export const channelBands = [
   { name: 'Bass', type: 'lowshelf', hz: 110 },

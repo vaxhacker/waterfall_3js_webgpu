@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { glyph, type Glyph } from './console-glyphs'
-import part from './styles/console-part.css'
-import styles from './styles/drawer-button.css'
+import part from './console-part.css'
+import styles from './drawer-button.css'
 
 /** The handle of a drawer in a console. Its owner shows the contents in
  * place. `deeper` leads one level down and turns into the way back when

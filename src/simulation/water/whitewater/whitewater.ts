@@ -1,13 +1,13 @@
-import { defineDials } from './dials'
-import { slides } from './rock-slide'
-import { slideLanding } from './slide-flow'
-import type { Settings } from './settings'
-import { besideFalls } from './side-springs'
-import { shareOf } from './liquid-mix'
-import { designerUniforms } from './designer'
-import { riverFlow } from './discharge'
-import { jetReach } from './nappe'
-import { syrupDraw } from './syrup'
+import { defineDials } from '../../settings/dials'
+import { slides } from '../../land/rock-slide/rock-slide'
+import { slideLanding } from '../../land/rock-slide/slide-flow'
+import type { Settings } from '../../settings/settings'
+import { besideFalls } from '../falls/side-springs'
+import { shareOf } from '../liquids/liquid-mix'
+import { designerUniforms } from '../designer/designer'
+import { riverFlow } from '../discharge'
+import { jetReach } from '../falls/nappe'
+import { syrupDraw } from '../liquids/syrup'
 
 export const whitewater = defineDials({
   sheetTessellation: [

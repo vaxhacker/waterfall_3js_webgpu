@@ -1,12 +1,12 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { apollo, apolloGenesis, apolloPresets, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
-import type { ApolloFrame } from '../sim/apollo'
-import { monitorStatus } from './monitor-status'
-import { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
+import { apollo, apolloGenesis, apolloPresets, apolloReels, apolloTapes, genesisReel, startingReel } from '../../../simulation/instruments/apollo/apollo-design'
+import type { ApolloFrame } from '../../../simulation/instruments/apollo/apollo'
+import { monitorStatus } from '../monitor-status'
+import { InstrumentPanel } from '../instrument-panel'
+import { VisibleMeter } from '../../controls/visible-meter'
 import './apollo-flight'
 import { clock, readout, setClock, traces, two } from './apollo-display'
-import styles from './styles/apollo.css'
+import styles from './apollo.css'
 
 const labels = ['Flight', 'Scan']
 const programs = [...apolloPresets, apolloGenesis]

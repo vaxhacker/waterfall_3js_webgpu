@@ -1,15 +1,15 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { airPrograms, skyboxEntry, skyboxPrograms } from '../sim/skybox-programs'
-import { codeRecipes, terminal } from '../sim/night-effects'
-import type { SkyFeed } from '../gpu/sky-monitor'
-import { InstrumentPanel } from './instrument-panel'
-import { icon } from './icons'
-import { matchesRecipe } from './preset-picker'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { airPrograms, skyboxEntry, skyboxPrograms } from '../../../simulation/sky/skybox/skybox-programs'
+import { codeRecipes, terminal } from '../../../simulation/sky/night-effects'
+import type { SkyFeed } from '../../../renderer/sky/skybox/sky-monitor'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
+import { icon } from '../../controls/icons'
+import { matchesRecipe } from '../../settings/preset-picker'
 import { wordmark } from './skybox-art'
 import './sky-screen'
-import styles from './styles/skybox.css'
+import styles from './skybox.css'
 
 type Dial = readonly [Parameter, string]
 type Edit = { before: Partial<Settings>; after: Partial<Settings> }

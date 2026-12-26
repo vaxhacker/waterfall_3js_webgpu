@@ -1,6 +1,6 @@
-import { altarMesh, type AltarVertex } from '../gpu/altar'
-import { inscriptions } from '../sim/altar-glyphs'
-import type { AltarForm, AltarSettings, AltarStone } from '../sim/altar'
+import { altarMesh, type AltarVertex } from '../../../renderer/buildings/altar/altar'
+import { inscriptions } from '../../../simulation/buildings/altar/altar-glyphs'
+import type { AltarForm, AltarSettings, AltarStone } from '../../../simulation/buildings/altar/altar'
 
 type RGB = [number, number, number]
 export const stoneColors: Record<AltarStone, RGB> = {

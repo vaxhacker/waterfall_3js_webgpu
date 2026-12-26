@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import { foundation } from './foundation'
-import styles from './styles/audio-status.css'
+import type { FallsAudio } from '../../simulation/sound/sound'
+import { foundation } from '../controls/foundation'
+import styles from './audio-status.css'
 
 function format(seconds: number | undefined) {
   return seconds !== undefined && Number.isFinite(seconds) && seconds >= 0

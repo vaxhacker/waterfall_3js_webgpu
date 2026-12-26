@@ -1,13 +1,13 @@
-import { branchRecipes } from './branches'
-import { dyeRecipes } from './dye'
-import { grainStudies } from './grain-studies'
-import { printLooks } from './print-curve'
-import type { ReelScene } from './reels'
-import type { Settings, ChainLane, Parameter } from './settings'
-import { shoot, dissolve, cascade } from './shoot'
-import { addChainRoutes } from './sidechain-presets'
-import { sanctuaryOpening } from './studio-materials'
-import { wetStudies } from './wet-studies'
+import { branchRecipes } from '../../plants/branches/branches'
+import { dyeRecipes } from '../../water/dye/dye'
+import { grainStudies } from '../../instruments/grains/grain-studies'
+import { printLooks } from '../../picture/color/print-curve'
+import type { ReelScene } from '../reels'
+import type { Settings, ChainLane, Parameter } from '../../settings/settings'
+import { shoot, dissolve, cascade } from '../shoot'
+import { addChainRoutes } from '../../modulation/sidechain/sidechain-presets'
+import { sanctuaryOpening } from '../../scenes/collections/studio-materials'
+import { wetStudies } from '../../water/patterns/wet-studies'
 
 // A score consists of the same signed connections available under the
 // waveform on each slider. No callbacks depend on a scene or a tour ID.

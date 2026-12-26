@@ -1,6 +1,6 @@
 import { paletteFrom } from './color-recipes'
 import { inkDefaults } from './paint-cycle'
-import type { GradeSettings } from './zones'
+import type { GradeSettings } from '../zones'
 
 function sheet(colors: readonly string[], ink: Partial<GradeSettings>): Partial<GradeSettings> {
   return {

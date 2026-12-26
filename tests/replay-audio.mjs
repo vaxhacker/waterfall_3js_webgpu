@@ -10,10 +10,10 @@ export async function checkReplayAudio(browser) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/replay'
-        import { FallsAudio } from './src/sim/sound'
-        import { audioDefaults } from './src/sim/audio-design'
-        import { animationFromVideo } from './src/ui/video-frames'
+        import './src/interface/capture/replay'
+        import { FallsAudio } from './src/simulation/sound/sound'
+        import { audioDefaults } from './src/simulation/sound/audio-design'
+        import { animationFromVideo } from './src/interface/capture/video-frames'
         window.fixture = { FallsAudio, audioDefaults, animationFromVideo }
       `,
     },

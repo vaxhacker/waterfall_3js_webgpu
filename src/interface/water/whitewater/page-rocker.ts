@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import focus from './styles/focus.css'
-import styles from './styles/page-rocker.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './page-rocker.css'
 
 /** Two rocker keys that turn through named pages of controls.
  *

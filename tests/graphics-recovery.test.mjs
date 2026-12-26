@@ -12,10 +12,10 @@ const { outputFiles } = await build({
     contents: `
       export { Lab } from './src/lab'
       export { CascadeLab } from './src/main'
-      export { GraphicsWatch } from './src/gpu/graphics-watch'
-      export { Crossfader } from './src/sim/crossfader'
-      export { TourPlayer } from './src/sim/tours'
-      export { preset, presets } from './src/sim/settings'
+      export { GraphicsWatch } from './src/renderer/performance/graphics-watch'
+      export { Crossfader } from './src/simulation/scenes/crossfader/crossfader'
+      export { TourPlayer } from './src/simulation/tours/tours'
+      export { preset, presets } from './src/simulation/settings/settings'
       export const page = window
     `,
   },
@@ -56,8 +56,8 @@ const { outputFiles } = await build({
       app.onLoad({ filter: /./, namespace: 'images' }, () => ({
         resolveDir: process.cwd(),
         contents: `
-          import { atlas } from './src/gpu/materials'
-          export { streamedMaps } from './src/gpu/materials'
+          import { atlas } from './src/renderer/core/materials'
+          export { streamedMaps } from './src/renderer/core/materials'
           export const loadRock = async (device, redraw, side) => atlas(device, side)
         `,
       }))

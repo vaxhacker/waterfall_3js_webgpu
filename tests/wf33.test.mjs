@@ -6,9 +6,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'wf33-design', 'wf33-path', 'wf33-score', 'wf33-tables', 'wf33-kernel', 'wf33-processor', 'wf33',
-      'config', 'settings', 'camera', 'dynamics', 'pulse-clock',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      'instruments/wf33/wf33-design', 'instruments/wf33/wf33-path', 'instruments/wf33/wf33-score', 'instruments/wf33/wf33-tables', 'instruments/wf33/wf33-kernel', 'instruments/wf33/wf33-processor', 'instruments/wf33/wf33',
+      'scenes/sharing/config', 'settings/settings', 'camera/camera', 'core/dynamics', 'sound/pulse-clock',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',

@@ -1,5 +1,5 @@
-import type { PoppyShot } from '../gpu/poppy-monitor'
-import { SceneGlass } from './scene-glass'
+import type { PoppyShot } from '../../../renderer/plants/poppies/poppy-monitor'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
 
 /** The poppies themselves, on their own: a few plants up close, or a stem of
  * every age in a row. `inset` is the room in CSS pixels that the row leaves

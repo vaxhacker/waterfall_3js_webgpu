@@ -8,8 +8,8 @@ import { PerspectiveCamera, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection', 'modulation', 'macro-dials']
-      .map(name => `export * from './src/sim/${name}'`).join('\n') + `\nexport * from './src/ui/orrery-motion'`,
+    contents: ['sky/orrery/orrery', 'sky/orrery/orrery-plan', 'sky/orrery/orrery-programs', 'sky/orrery/sky-clock', 'sky/orrery/sky-state', 'sky/orrery/sky-edit', 'settings/settings', 'settings/recipe', 'camera/scene-crop', 'sky/orrery/sky-projection', 'modulation/modulation', 'modulation/macros/macro-dials']
+      .map(name => `export * from './src/simulation/${name}'`).join('\n') + `\nexport * from './src/interface/sky/orrery/orrery-motion'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' },
 })

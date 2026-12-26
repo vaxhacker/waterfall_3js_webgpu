@@ -1,8 +1,8 @@
 import { apolloReels, apolloTapes, genesisReel, startingReel, type ApolloDesign } from './apollo-design'
 import { apolloChannel } from './apollo-channel'
 import { apolloShelf } from './apollo-library'
-import { fadeOut } from './audio-nodes'
-import type { VoiceBuilder, VoiceReading } from './voice'
+import { fadeOut } from '../../sound/audio-nodes'
+import type { VoiceBuilder, VoiceReading } from '../../sound/voice'
 
 type Selection = { reel: number; call: number; scan: boolean }
 type Segment = Selection & { offset: number; end: number }

@@ -1,5 +1,5 @@
-import { maxDischarge, worksRunning } from './headworks-design'
-import type { Settings } from './settings'
+import { maxDischarge, worksRunning } from '../headworks/headworks-design'
+import type { Settings } from '../../settings/settings'
 
 export const stations = 16
 export const maxWaveSteps = 128

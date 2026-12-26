@@ -1,4 +1,4 @@
-import type { PaintFace } from './setting-face'
+import type { PaintFace } from '../../settings/setting-face'
 
 type Pen = CanvasRenderingContext2D
 export interface KnobColors { lit: string; scale: string; glow: string }

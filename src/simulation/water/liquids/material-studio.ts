@@ -1,8 +1,8 @@
 import { shareOf } from './liquid-mix'
 import { withLiquid } from './liquids'
-import type { Settings } from './settings'
-import { waterLight } from './water-light'
-import { lava } from './lava'
+import type { Settings } from '../../settings/settings'
+import { waterLight } from '../water-light'
+import { lava } from '../lava/lava'
 
 export const galliumKeys = [
   'metalK', 'metalRough', 'metalReflect', 'metalNeck', 'metalCords', 'metalWobble',

@@ -1,6 +1,6 @@
-import { growth, growthRecipes } from '../sim/growth'
-import { branchRecipes } from '../sim/branches'
-import type { ParameterBankSpec } from './parameter-bank'
+import { growth, growthRecipes } from '../../simulation/plants/growth'
+import { branchRecipes } from '../../simulation/plants/branches/branches'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 
 export const growthBank: ParameterBankSpec = {
   title: 'overgrowth',

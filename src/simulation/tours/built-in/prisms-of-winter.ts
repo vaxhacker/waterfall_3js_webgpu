@@ -1,6 +1,6 @@
-import { shoot } from './shoot'
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
+import { shoot } from '../shoot'
+import type { ReelScene } from '../reels'
+import type { Settings } from '../../settings/settings'
 
 const valley = shoot(
   {

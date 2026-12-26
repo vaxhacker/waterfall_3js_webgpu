@@ -1,11 +1,11 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { capsules, centre, micKey, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
-import { emit } from './events'
+import { capsules, centre, micKey, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../../../simulation/instruments/field/field-mic-design'
+import { emit } from '../../controls/events'
 import { micDrawing, micInks } from './field-mic-drawings'
 import backdrop from './field-stage.webp'
-import { arrowStep, PressDrag } from './press-drag'
-import styles from './styles/field-stand-map.css'
+import { arrowStep, PressDrag } from '../../controls/press-drag'
+import styles from './field-stand-map.css'
 
 const left = (x: number) => .095 + .81 * x
 const base = (depth: number) => .925 - .69 * depth

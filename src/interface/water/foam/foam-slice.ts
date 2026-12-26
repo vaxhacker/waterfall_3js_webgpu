@@ -1,7 +1,7 @@
-import { controls, type Settings } from '../sim/settings'
+import { controls, type Settings } from '../../../simulation/settings/settings'
 import { type FoamClock, repeat } from './foam-clock'
 import { bubbleRadius, cellSize, clusterSpan, foamAppKeys, hasBubbles, landSpan, raftHeight, raftLength, slice, stopped, watery } from './foam-settings'
-import { askProgram, GlBuild } from './gl-build'
+import { askProgram, GlBuild } from '../../controls/gl-build'
 
 const vertex = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1), 0, 1); }`

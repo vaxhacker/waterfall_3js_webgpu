@@ -1,9 +1,9 @@
-import type { CascadeTransit } from './cascade'
-import { riverPoint } from './channel'
-import { primaryOnly } from './whitewater'
+import type { CascadeTransit } from '../falls/cascade'
+import { riverPoint } from '../river/channel'
+import { primaryOnly } from '../whitewater/whitewater'
 import { dyeCurrent, dyeTravel } from './dye-current'
 import type { DyeFlow, DyePoint } from './dye-flow'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // A thick stream folds as it lands and the edges of its colors roll up.
 // Hang both marks on the landed sections, which already carry the current,

@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 /** A smooth shoulder in stops above 18% gray and a separate toe below.
  * Both halves have the same value and slope at middle gray. */

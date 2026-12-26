@@ -1,7 +1,7 @@
-import { once } from './once'
-import { environmentPresets } from './audio-design'
-import { preset, presets, type Settings } from './settings'
-import type { Cue, Tour } from './tours'
+import { once } from '../../core/once'
+import { environmentPresets } from '../../sound/audio-design'
+import { preset, presets, type Settings } from '../../settings/settings'
+import type { Cue, Tour } from '../tours'
 
 // Twelve bars per movement at 64 BPM, including the passage into the next
 // location. The clocks are deliberately independent so a held shot can play

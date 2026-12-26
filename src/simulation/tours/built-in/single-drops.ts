@@ -1,6 +1,6 @@
-import { habitat } from './scene-sounds'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
+import { habitat } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
 
 // The big single drops, each at its true height, so that the water takes as long
 // to come down as it does there.

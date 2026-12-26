@@ -15,7 +15,7 @@ function declarations(text) {
   return found
 }
 
-/** The shader of a test with all it needs from these files of src/gpu: what it calls and names
+/** The shader of a test with all it needs from these files of src/renderer: what it calls and names
  * there, what that needs in turn, and so on. What the test declares itself stands in for the app's own. */
 export async function withParts(code, ...files) {
   const own = declarations(code), theirs = new Map(), parts = [code]

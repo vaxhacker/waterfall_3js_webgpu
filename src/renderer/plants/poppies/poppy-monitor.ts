@@ -1,9 +1,9 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { InstrumentDisplay } from './instrument-display'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
+import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from '../../windows/window-stage'
 
 /** What a window asks for with every picture of the poppies. */
 export interface PoppyShot {

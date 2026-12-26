@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const players = ['Koto', 'Shamisen', 'Flute', 'Drum'] as const
 export type Player = (typeof players)[number]

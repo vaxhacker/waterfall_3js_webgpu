@@ -1,8 +1,8 @@
-import { flyby } from './scene-sounds'
-import { drawingRecipes } from './drawing'
-import { maskRecipes } from './mask'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby } from '../../sound/scene-sounds'
+import { drawingRecipes } from '../../picture/drawing'
+import { maskRecipes } from '../../buildings/mask/mask'
+import type { ReelScene } from '../reels'
+import { cascade, dissolve, shoot } from '../shoot'
 
 const draw = shoot(
   {

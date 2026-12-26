@@ -1,4 +1,4 @@
-import { controls, type Settings } from '../sim/settings'
+import { controls, type Settings } from '../../../simulation/settings/settings'
 import type { formationKeys } from './cliffz-app'
 
 export type Formation = Pick<Settings, typeof formationKeys[number]>

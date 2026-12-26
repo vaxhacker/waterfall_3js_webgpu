@@ -1,5 +1,5 @@
-import { desktopFor } from '../sim/desktops'
-import type { Settings } from '../sim/settings'
+import { desktopFor } from '../../simulation/windows/desktops'
+import type { Settings } from '../../simulation/settings/settings'
 import { windowTokens } from './window-theme'
 
 /** Desktops that draw smooth lines. The older ones are made of whole pixels. */

@@ -1,14 +1,14 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { forecastAt, forecastDials, forecastPatterns } from '../sim/forecast-cycle'
-import { forecastKeys, regionalWeather } from '../sim/regional-weather'
-import type { PatternClocks } from '../sim/pace-clocks'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import { matchesRecipe } from './preset-picker'
+import { forecastAt, forecastDials, forecastPatterns } from '../../../simulation/air/weather/forecast-cycle'
+import { forecastKeys, regionalWeather } from '../../../simulation/air/weather/regional-weather'
+import type { PatternClocks } from '../../../simulation/core/pace-clocks'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SettingsPanel } from '../../settings/fields'
+import { matchesRecipe } from '../../settings/preset-picker'
 import './forecast-screen'
 import { stormOffset } from './forecast-timeline'
-import styles from './styles/local-forecast.css'
+import styles from './local-forecast.css'
 
 // Air temperature is also editable here, but Icicle owns its search result.
 const relevant = [...forecastKeys, 'gravity', 'region', 'airTemp'] as const

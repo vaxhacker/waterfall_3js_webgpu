@@ -1,9 +1,9 @@
-import { savedChoices } from '../sim/library-choices'
-import { mostStars } from '../sim/star-ratings'
-import { searchEntry, searchQuery } from '../sim/library-search'
+import { savedChoices } from '../../simulation/scenes/library-choices'
+import { mostStars } from '../../simulation/scenes/ratings/star-ratings'
+import { searchEntry, searchQuery } from '../../simulation/scenes/library-search'
 import { appNotes } from './app-notes'
 import { definedEntries, under } from './apps'
-import { toolAppIds, toolGlyphs } from './tool-catalog'
+import { toolAppIds, toolGlyphs } from './tools/tool-catalog'
 import { instruments } from './instrument-catalog'
 
 export const appDirectory = {

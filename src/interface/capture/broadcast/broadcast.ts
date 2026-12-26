@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { logger } from '../sim/event-log'
-import type { FallsAudio } from '../sim/sound'
+import { logger } from '../../../simulation/events/event-log'
+import type { FallsAudio } from '../../../simulation/sound/sound'
 import { StreamPicture, type PictureLayer } from './stream-picture'
 import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from './whip'
 

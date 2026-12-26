@@ -1,13 +1,13 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { demoDials } from '../sim/post-programs'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { demoDials } from '../../../simulation/picture/demo/post-programs'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
 import { dragScreen, ScreenStudy } from './post-study'
-import { watchMeter } from './window-stack'
-import reference from './samples/demo-modes.webp'
-import styles from './styles/post-display.css'
+import { watchMeter } from '../../windows/window-stack'
+import reference from './demo-modes.webp'
+import styles from './post-display.css'
 
 const width = 320, height = 180
 let plate: ReturnType<typeof loadPlate> | undefined

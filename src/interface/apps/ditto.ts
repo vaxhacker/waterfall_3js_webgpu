@@ -1,10 +1,10 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { brand } from '../brand'
-import { logo } from './icons'
-import { presetNote, savePresetNote, watchPresetNote } from './preset-notes'
-import styles from './styles/ditto.css'
+import { brand } from '../../brand'
+import { logo } from '../controls/icons'
+import { presetNote, savePresetNote, watchPresetNote } from '../scenes/preset-notes'
+import styles from './ditto.css'
 
 /** A single, private, plain-text document for the loaded scene. */
 class DittoEditor extends LitElement {

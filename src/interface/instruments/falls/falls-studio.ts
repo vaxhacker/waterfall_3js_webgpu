@@ -1,13 +1,13 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
-import { controls, defaults } from '../sim/settings'
-import { advice } from './advice'
-import { HeldSettings } from './held-value'
-import { InstrumentPanel } from './instrument-panel'
+import { busAudible, noSignal, type MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { controls, defaults } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
+import { HeldSettings } from '../../settings/held-value'
+import { InstrumentPanel } from '../instrument-panel'
 import { paintBasin, paintCurtain, paintMist, shimmer } from './falls-plate'
-import './stereo-meter'
-import styles from './styles/falls-studio.css'
+import '../../sound/mixer/stereo-meter'
+import styles from './falls-studio.css'
 
 const layers = ['audioRoar', 'audioSpray', 'audioDrops'] as const
 type Layer = typeof layers[number]

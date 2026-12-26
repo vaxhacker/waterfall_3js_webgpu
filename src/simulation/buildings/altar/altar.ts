@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch'] as const
 export const altarStones = ['Basalt', 'Alabaster', 'Malachite', 'Bronze', 'Obsidian'] as const

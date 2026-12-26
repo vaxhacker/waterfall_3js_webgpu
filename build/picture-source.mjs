@@ -4,11 +4,11 @@ import { readdir, readFile } from 'node:fs/promises'
 import { build, transform } from 'esbuild'
 
 export const folder = 'public/gallery'
-export const list = 'src/sim/shipped-pictures.json'
+export const list = 'src/simulation/scenes/shipped-pictures.json'
 
 // Sound, and settings.ts with what only it needs. Their code draws nothing:
 // what a scene gets from them is in its finished settings below.
-const outside = ['settings', 'macros', 'scene-signals', 'effect-chains', 'insert-design', 'audio-design', 'scene-sounds', 'mixer', 'session-presets', 'event-log'].map((name) => `src/sim/${name}.ts`)
+const outside = ['settings/settings', 'modulation/macros/macros', 'modulation/scene-signals', 'sound/mixer/effect-chains', 'sound/mixer/insert-design', 'sound/audio-design', 'sound/scene-sounds', 'sound/mixer/mixer', 'sound/session-presets', 'events/event-log'].map((name) => `src/simulation/${name}.ts`)
 
 /** The scenes and tours of this checkout. A scene's key finds its picture. Its
  * look changes when the picture is out of date: with its settings as they are
@@ -19,12 +19,12 @@ export async function readScenes() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import * as settings from './src/sim/settings'
-        import { pictureKey, visible } from './src/sim/shipped-pictures'
-        import { liveSettings } from './src/sim/modulation'
-        import { stillTime } from './src/sim/still-time'
-        import { Simulation } from './src/sim/dynamics'
-        export { tours } from './src/sim/tours'
+        import * as settings from './src/simulation/settings/settings'
+        import { pictureKey, visible } from './src/simulation/scenes/shipped-pictures'
+        import { liveSettings } from './src/simulation/modulation/modulation'
+        import { stillTime } from './src/simulation/tours/still-time'
+        import { Simulation } from './src/simulation/core/dynamics'
+        export { tours } from './src/simulation/tours/tours'
         const { presets, preset, defaults, authoredSettings } = settings
         const sim = new Simulation()
         // Most settings are sound. Drop those first, it is much faster.
@@ -62,7 +62,7 @@ export async function readScenes() {
 
 /** The code and textures that draw every scene. Comments and layout don't count. */
 async function drawingCode() {
-  const start = ['src/gpu/scene-stills.ts', 'src/gpu/renderer.ts', 'src/gpu/prepare-worker.ts']
+  const start = ['src/renderer/scenes/pictures/scene-stills.ts', 'src/renderer/core/renderer.ts', 'src/renderer/land/terrain/prepare-worker.ts']
   const { metafile } = await build({
     entryPoints: start, bundle: true, write: false, outdir: '.cache/pictures', metafile: true, format: 'esm', target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'file', '.bin': 'file' }, logLevel: 'error',

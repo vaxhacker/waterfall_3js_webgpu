@@ -1,6 +1,6 @@
-import type { PlantSpot } from '../sim/terrain'
-import { fieldScans, localBoxes } from './field'
-import type { Placements } from './scan-visibility'
+import type { PlantSpot } from '../../simulation/land/terrain/terrain'
+import { fieldScans, localBoxes } from '../land/terrain/field'
+import type { Placements } from '../land/terrain/scan-visibility'
 
 interface Rooted { x: number; z: number; start: number; end: number }
 

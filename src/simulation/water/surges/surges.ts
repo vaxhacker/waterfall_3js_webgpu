@@ -1,5 +1,5 @@
-import type { CascadeTransit } from './cascade'
-import type { Settings } from './settings'
+import type { CascadeTransit } from '../falls/cascade'
+import type { Settings } from '../../settings/settings'
 import { calmRepeat, pushesApart } from './surge-pattern'
 import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 

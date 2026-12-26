@@ -5,18 +5,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * as falling from './src/encyclopedia/models/falling'
-      export * as channel from './src/encyclopedia/models/channel'
-      export * as pools from './src/encyclopedia/models/pool'
-      export * as bow from './src/encyclopedia/models/bow'
-      export * as columns from './src/encyclopedia/models/columns'
-      export * as power from './src/encyclopedia/models/power'
-      export * as retreat from './src/encyclopedia/models/retreat'
-      export * as year from './src/encyclopedia/models/year'
-      export { entryOf, falls } from './src/encyclopedia/index'
-      export { preset, presets, defaults } from './src/sim/settings'
-      export { iceThickness } from './src/sim/environment'
-      export { sprayAngle, sprayDispersion } from './src/sim/water-light'
+      export * as falling from './src/interface/encyclopedia/models/falling'
+      export * as channel from './src/interface/encyclopedia/models/channel'
+      export * as pools from './src/interface/encyclopedia/models/pool'
+      export * as bow from './src/interface/encyclopedia/models/bow'
+      export * as columns from './src/interface/encyclopedia/models/columns'
+      export * as power from './src/interface/encyclopedia/models/power'
+      export * as retreat from './src/interface/encyclopedia/models/retreat'
+      export * as year from './src/interface/encyclopedia/models/year'
+      export { entryOf, falls } from './src/interface/encyclopedia/index'
+      export { preset, presets, defaults } from './src/simulation/settings/settings'
+      export { iceThickness } from './src/simulation/core/environment'
+      export { sprayAngle, sprayDispersion } from './src/simulation/water/water-light'
     `,
     resolveDir: process.cwd(),
   },

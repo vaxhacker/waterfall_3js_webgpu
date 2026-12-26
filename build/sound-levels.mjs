@@ -1,5 +1,5 @@
 // Measures how loud every ready-made sound is by itself, in LUFS, and writes the
-// table that src/sim/arrival.ts reads. Nothing is played: Chrome renders offline.
+// table that src/simulation/sound/mixer/arrival.ts reads. Nothing is played: Chrome renders offline.
 //   node build/sound-levels.mjs                measure what is missing, then write the table
 //   node build/sound-levels.mjs --fresh        measure everything again
 //   node build/sound-levels.mjs --only=audioSteel,audioCity
@@ -10,7 +10,7 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
 const cache = '.cache/sound-levels.json'
-const table = 'src/sim/arrival-levels.json'
+const table = 'src/simulation/sound/mixer/arrival-levels.json'
 /** Half way up, where the master's soft limit does not bend the reading yet. */
 export const measuredAt = 50
 const pages = 6
@@ -145,7 +145,7 @@ async function measure() {
   try {
     const open = () => soundPage(browser, `
       import { alone, bank } from './build/ready-sounds.mjs'
-      import { SoundMixer } from './src/sim/sound-morph'
+      import { SoundMixer } from './src/simulation/sound/sound-morph'
       Object.assign(window, { alone, bank, SoundMixer })`)
     const first = await open()
     // Two names for the same settings are one sound.

@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, svg, type SVGTemplateResult } from 'lit'
-import { valueScale, type ValueScale } from '../sim/value-scale'
+import { valueScale, type ValueScale } from '../../simulation/settings/value-scale'
 import { emit } from './events'
-import { arc, diamond, jewel, metals, polar, rotate, ticks, times } from './round-parts'
-import part from './styles/console-part.css'
-import styles from './styles/round-meter.css'
+import { arc, diamond, jewel, metals, polar, rotate, ticks, times } from '../sky/orrery/round-parts'
+import part from './console-part.css'
+import styles from './round-meter.css'
 
 const sweep = 121
 const long = times(9, i => -sweep + i * 5 * 6.05), short = times(41, i => i).filter(i => i % 5).map(i => -sweep + i * 6.05)

@@ -1,10 +1,10 @@
 import { html, svg, type TemplateResult } from 'lit'
-import { themeColors, type Color } from '../gpu/christmas/baubles'
-import { lampColors } from '../gpu/christmas/lights'
-import { boughPoint, growBoughs } from '../gpu/christmas/shape'
-import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers, type XmasGarland, type XmasKind, type XmasLightColor, type XmasLightShow, type XmasTheme, type XmasTopper } from '../sim/christmas'
-import { pageColor } from './page-color'
-import type { PictureOption } from './picture-choice'
+import { themeColors, type Color } from '../../../renderer/plants/christmas/baubles'
+import { lampColors } from '../../../renderer/plants/christmas/lights'
+import { boughPoint, growBoughs } from '../../../renderer/plants/christmas/shape'
+import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers, type XmasGarland, type XmasKind, type XmasLightColor, type XmasLightShow, type XmasTheme, type XmasTopper } from '../../../simulation/plants/christmas/christmas'
+import { pageColor } from '../../objects/page-color'
+import type { PictureOption } from '../../controls/picture-choice'
 import { arrangements } from './tree-places'
 
 /** The letters of the word, 100 units high: their width and their outline. */

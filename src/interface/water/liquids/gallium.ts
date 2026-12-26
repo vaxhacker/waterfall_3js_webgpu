@@ -1,8 +1,8 @@
 import { html, nothing, svg } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
 import './gallium-drop'
 import { MaterialStudio } from './material-studio'
-import styles from './styles/gallium.css'
+import styles from './gallium.css'
 
 const wordmark = svg`<svg viewBox="0 0 281 42" aria-hidden="true">
   <defs>

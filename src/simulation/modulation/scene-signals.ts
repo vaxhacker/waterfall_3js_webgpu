@@ -1,12 +1,12 @@
-import { drumLanes, drumSignal } from './break-score'
-import { grainLanes, grainSignal } from './grain-score'
-import { defineDials } from './dials'
-import type { Parameter, Settings } from './settings'
+import { drumLanes, drumSignal } from '../instruments/drums/break-score'
+import { grainLanes, grainSignal } from '../instruments/grains/grain-score'
+import { defineDials } from '../settings/dials'
+import type { Parameter, Settings } from '../settings/settings'
 
-import { detectorLanes, sceneSensors, sensorIndex } from './scene-detectors'
-import { effectOrder } from './effect-chains'
-import {channelIds, deviceKeys, type Binding} from './insert-design'
-export * from './scene-detectors'
+import { detectorLanes, sceneSensors, sensorIndex } from './sensors/scene-detectors'
+import { effectOrder } from '../sound/mixer/effect-chains'
+import {channelIds, deviceKeys, type Binding} from '../sound/mixer/insert-design'
+export * from './sensors/scene-detectors'
 
 // Saved score lanes can sit between banks of physical sensors. Identify
 // them by ID so later sensors still use the scene detector and its depth.

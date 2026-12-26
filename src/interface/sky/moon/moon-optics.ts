@@ -1,7 +1,7 @@
-import { moonBlocked, moonColor, type MoonbeamKey, type MoonState } from '../sim/moonlight'
-import type { SceneCrop } from '../sim/scene-crop'
-import type { Settings } from '../sim/settings'
-import { dayAt, moonWaxing } from '../sim/sky-clock'
+import { moonBlocked, moonColor, type MoonbeamKey, type MoonState } from '../../../simulation/sky/moon/moonlight'
+import type { SceneCrop } from '../../../simulation/camera/scene-crop'
+import type { Settings } from '../../../simulation/settings/settings'
+import { dayAt, moonWaxing } from '../../../simulation/sky/orrery/sky-clock'
 import { sequence, type Tint } from './lunar-disc'
 
 /** Where everything sits in the picture, in its own units. */

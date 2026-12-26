@@ -1,5 +1,5 @@
-import { industrial, millRecipes } from '../sim/industrial'
-import type { ParameterBankSpec } from './parameter-bank'
+import { industrial, millRecipes } from '../../../simulation/buildings/machines/industrial'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 export const millBank: ParameterBankSpec = {
   title: 'industrial finish',
   help: 'Choose an industrial surface or apply a finish below. Each material has its own wet impact response.',

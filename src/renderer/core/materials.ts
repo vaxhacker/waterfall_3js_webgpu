@@ -1,9 +1,9 @@
-import { reliefMask, reliefOrder, reliefSources, reliefZoom } from '../sim/reliefs'
-import { horizons, type Settings } from '../sim/settings'
-import { materialSides, type MaterialSide } from '../sim/texture-budget'
+import { reliefMask, reliefOrder, reliefSources, reliefZoom } from '../../simulation/land/reliefs'
+import { horizons, type Settings } from '../../simulation/settings/settings'
+import { materialSides, type MaterialSide } from '../../simulation/performance/texture-budget'
 import { compactGalaxy, compactLayers, galaxy, layers } from './material-files'
-import starter from '../materials/start.webp'
-import fan from '../materials/hemp/fan.webp'
+import starter from '../../materials/start.webp'
+import fan from '../../materials/hemp/fan.webp'
 
 export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
   return device.createTexture({

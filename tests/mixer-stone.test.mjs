@@ -5,14 +5,14 @@ import { deviceForAudit } from './gpu-commands.mjs'
 
 // What the first start gets from the browser and the network.
 const swaps = {
-  './gpu/first-device': `export * from './src/gpu/first-device'
+  './gpu/first-device': `export * from './src/renderer/shell/first-device'
     export const takeGraphics = async () => ({ adapter: {}, device: globalThis.mixer.device })
     export const takePipelines = async () => {}
     export const handheldScreen = () => false
     export const softwareAdapter = () => false`,
-  './gpu/materials': `export * from './src/gpu/materials'
+  './gpu/materials': `export * from './src/renderer/core/materials'
     export const loadRock = async () => globalThis.mixer.maps`,
-  './gpu/field': `export * from './src/gpu/field'
+  './gpu/field': `export * from './src/renderer/land/terrain/field'
     export const loadScans = async () => {}`,
 }
 // The app itself, with its real stage and renderer on a device that only keeps a list.
@@ -28,9 +28,9 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { CascadeLab } from './src/main'
-      export { landscapes } from './src/gpu/cache'
-      export { Renderer } from './src/gpu/renderer'
-      export { preset, presets } from './src/sim/settings'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { Renderer } from './src/renderer/core/renderer'
+      export { preset, presets } from './src/simulation/settings/settings'
     `,
   },
   bundle: true,

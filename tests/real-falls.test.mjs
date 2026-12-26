@@ -9,13 +9,13 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
-      export { Surges } from './src/sim/surges'
-      export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
-      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
-      export { airTime, askedTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
-      export { realFallsBank, surgeMixes } from './src/ui/real-falls'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { fallsLook, realFalls, realFallsUniforms } from './src/simulation/water/falls/real-falls'
+      export { Surges } from './src/simulation/water/surges/surges'
+      export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/simulation/water/surges/surge-pattern'
+      export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/simulation/water/surges/surge-kinds'
+      export { airTime, askedTime, fallTime, jetReach, jetSection, LIP } from './src/simulation/water/falls/nappe'
+      export { realFallsBank, surgeMixes } from './src/interface/water/falls/real-falls'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
     resolveDir: process.cwd(),
   },
@@ -139,8 +139,8 @@ test('the panel, Explorer and presets cover the same settings', () => {
 })
 
 test('the shaders read each setting from the place it is written to', async () => {
-  const files = ['common', 'real-foot', 'real-shape', 'surge', 'white-water', 'mist', 'falls', 'nappe']
-  const text = (await Promise.all(files.map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))).join('\n')
+  const files = ['core/common', 'water/falls/real-foot', 'water/falls/real-shape', 'water/surges/surge', 'water/falls/white-water', 'air/mist', 'water/falls/falls', 'water/falls/nappe']
+  const text = (await Promise.all(files.map((f) => readFile(`src/renderer/${f}.wgsl`, 'utf8')))).join('\n')
   const placed = Object.keys(realFalls.defaults)
   const words = ['realLand', 'realMist', 'realBody', 'realClump'].flatMap((name) => ['x', 'y', 'z', 'w'].map((c) => `g.${name}.${c}`))
   // Give every setting a value of its own, then look for it by position.
@@ -636,7 +636,7 @@ test('a photo takes the pushes along, a file and a new scene do not', () => {
 })
 
 test('the falls get the pushes that are in the air', async () => {
-  const [globals, surge] = await Promise.all(['common', 'surge'].map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))
+  const [globals, surge] = await Promise.all(['core/common', 'water/surges/surge'].map((f) => readFile(`src/renderer/${f}.wgsl`, 'utf8')))
   assert.ok(globals.includes(`surgeSent:array<vec4f,${Surges.most}>`))
   assert.ok(surge.includes(`i<${Surges.most};`))
   const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.5, surgeRate: 1.4 })
@@ -661,7 +661,7 @@ test('the falls get the pushes that are in the air', async () => {
 
 /** The constants of Tongues as surge.wgsl has them, in the order of the uniforms. */
 const written = async () => {
-  const text = (await readFile('src/gpu/surge.wgsl', 'utf8')).match(/const TONGUES=SurgeLook\(([\s\S]*?)\);/)[1]
+  const text = (await readFile('src/renderer/water/surges/surge.wgsl', 'utf8')).match(/const TONGUES=SurgeLook\(([\s\S]*?)\);/)[1]
   return [...text.matchAll(/vec4f\(([^)]*)\)/g)].flatMap(([, row]) => row.split(',').map(Number))
 }
 
@@ -707,7 +707,7 @@ test('another kind of surge comes in while an LFO, a macro or weather moves the 
 })
 
 test('the shader knows every kind by its place in the list', async () => {
-  const surge = await readFile('src/gpu/surge.wgsl', 'utf8')
+  const surge = await readFile('src/renderer/water/surges/surge.wgsl', 'utf8')
   surgeKinds.forEach((kind, i) => {
     assert.equal(surgeLook({ ...m.preset(0), surgeKind: kind })[0], i)
     const named = surge.match(new RegExp(`const ${kind.toUpperCase()}=(\\d+)\\.;`))

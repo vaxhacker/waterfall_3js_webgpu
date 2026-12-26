@@ -1,9 +1,9 @@
-import { mixerPath } from './mixer-address'
-import type { Settings } from '../sim/settings'
-import { instrumentFor, instruments } from './instrument-catalog'
-import { sendFor } from '../sim/zone-effects'
+import { mixerPath } from '../sound/mixer/mixer-address'
+import type { Settings } from '../../simulation/settings/settings'
+import { instrumentFor, instruments } from '../apps/instrument-catalog'
+import { sendFor } from '../../simulation/picture/zone-effects'
 import type { Field } from './fields'
-import { otherLocations, settingLocations } from './setting-locations'
+import { otherLocations, settingLocations } from './jumps/setting-locations'
 
 const index = new Map<string, string>()
 for (const [path, keys] of Object.entries(settingLocations)) {

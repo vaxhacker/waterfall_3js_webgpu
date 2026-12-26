@@ -1,6 +1,6 @@
-import { nightStage } from './saver'
-import { codeRecipes, nightRecipes } from './night-effects'
-import { cascade, dissolve, shoot } from './shoot'
+import { nightStage } from '../../picture/saver/saver'
+import { codeRecipes, nightRecipes } from '../../sky/night-effects'
+import { cascade, dissolve, shoot } from '../shoot'
 
 const screen = shoot(
   {

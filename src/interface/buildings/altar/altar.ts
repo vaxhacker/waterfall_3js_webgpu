@@ -2,16 +2,16 @@ import { html, nothing, svg, type PropertyValues } from 'lit'
 import {
   altarForms, altarKeys, altarMarks, altarStones, darkInscription,
   type AltarForm, type AltarMark, type AltarStone,
-} from '../sim/altar'
-import { inscriptions } from '../sim/altar-glyphs'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import { displayValue } from './parameter-help'
+} from '../../../simulation/buildings/altar/altar'
+import { inscriptions } from '../../../simulation/buildings/altar/altar-glyphs'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
+import { displayValue } from '../../settings/parameter-help'
 import { stoneColors } from './altar-projection'
 import './altar-study'
-import './face-picker'
-import './device-power'
-import styles from './styles/altar.css'
+import '../../controls/face-picker'
+import '../../effects/device-power'
+import styles from './altar.css'
 
 const portals: Record<AltarForm,string> = {
   Stepped: 'M21 9h4v10h-4zM53 9h4v10h-4z',

@@ -1,4 +1,4 @@
-import { opens, type EditHistory } from '../sim/edit-history'
+import { opens, type EditHistory } from '../../simulation/history/edit-history'
 
 export interface TimelineDot {
   readonly id: number

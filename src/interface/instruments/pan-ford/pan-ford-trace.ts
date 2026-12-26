@@ -1,5 +1,5 @@
-import { returnSeconds, type PanFordDesign } from '../sim/pan-ford-design'
-import { fordFade, fordPhrase, touchOf } from '../sim/pan-ford-score'
+import { returnSeconds, type PanFordDesign } from '../../../simulation/instruments/pan-ford/pan-ford-design'
+import { fordFade, fordPhrase, touchOf } from '../../../simulation/instruments/pan-ford/pan-ford-score'
 
 export const traceNames = ['deep', 'reed', 'tail'] as const
 export type TraceName = (typeof traceNames)[number]

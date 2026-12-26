@@ -6,9 +6,9 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { crown } from './src/gpu/redwoods/crown'
-      export { crownWood, redwoodTop } from './src/gpu/redwoods/tops'
-      export { redwoodSites, trunkAt } from './src/gpu/redwoods/sites'
+    contents: `export { crown } from './src/renderer/plants/redwoods/crown'
+      export { crownWood, redwoodTop } from './src/renderer/plants/redwoods/tops'
+      export { redwoodSites, trunkAt } from './src/renderer/plants/redwoods/sites'
       export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'`,
     resolveDir: process.cwd(),
   },
@@ -35,7 +35,7 @@ function grown(patch) {
 }
 
 test('a storey holds as many limbs in the shader as in the code', () => {
-  const [, count] = /const RED_LIMBS=(\d+)u;/.exec(readFileSync('src/gpu/redwoods/crown.wgsl', 'utf8'))
+  const [, count] = /const RED_LIMBS=(\d+)u;/.exec(readFileSync('src/renderer/plants/redwoods/crown.wgsl', 'utf8'))
   const { look } = grown({})
   for (const { pass, mesh, row } of look({})) if (pass === 'limb') assert.equal(mesh.quads, +count * row[4] * row[5])
 })

@@ -1,8 +1,8 @@
 import { LitElement } from 'lit'
-import { controlField } from './events'
+import { controlField } from '../controls/events'
 import type { Field } from './fields'
 import { wholeControl } from './reveal'
-import styles from './styles/setting-frame.css'
+import styles from './setting-frame.css'
 
 /** How long the size has to rest before a control that is missing is looked for again. */
 const pause = 100

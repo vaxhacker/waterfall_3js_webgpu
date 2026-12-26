@@ -1,8 +1,8 @@
-import { habitat } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
-import { maskRecipes } from './mask'
-import { printRecipes } from './printmaking'
-import { sunRecipes } from './suns'
+import { habitat } from '../../sound/scene-sounds'
+import { cascade, dissolve, shoot } from '../shoot'
+import { maskRecipes } from '../../buildings/mask/mask'
+import { printRecipes } from '../../picture/printmaking'
+import { sunRecipes } from '../../sky/sun/suns'
 
 const comix = shoot(
   {

@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 
 // Alongside the Color values, live sliders also display assignments and
 // source depths when the mapping editor is open. Route edits replace these

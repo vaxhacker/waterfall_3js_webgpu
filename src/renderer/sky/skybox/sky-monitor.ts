@@ -1,5 +1,5 @@
-import { logger } from '../sim/event-log'
-import { InstrumentDisplay } from './instrument-display'
+import { logger } from '../../../simulation/events/event-log'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 
 /** A view of the reflection source, before terrain, camera and film.
  * The same equirectangular bounds drive the screen and its handles. */

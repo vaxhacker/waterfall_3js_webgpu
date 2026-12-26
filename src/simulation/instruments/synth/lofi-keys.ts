@@ -1,4 +1,4 @@
-import type { Sequence } from './sequencer'
+import type { Sequence } from '../../sound/sequencer'
 
 // Two-bar parts from The Rain Camera. The final exposure plays the first
 // part again with a longer release and a much darker sound.

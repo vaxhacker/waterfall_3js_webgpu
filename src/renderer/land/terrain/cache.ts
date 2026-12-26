@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { pairedMorph } from '../sim/slides'
+import type { Settings } from '../../../simulation/settings/settings'
+import { pairedMorph } from '../../../simulation/tours/transitions/slides'
 import { LandscapeWorker } from './landscape-worker'
-import { appleMobile } from './mobile-start'
+import { appleMobile } from '../../shell/mobile-start'
 import { prepare, type LandscapeData } from './preparation'
 import { fieldKey } from './field'
 

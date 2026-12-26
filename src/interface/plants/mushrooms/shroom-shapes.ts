@@ -2,7 +2,7 @@
  * Drawings of the kinds of mushroom for the row in SHROOMZ, seen from the
  * side and in the proportions of the mushrooms in the scene (botany.wgsl).
  */
-import type { mushrooms } from '../sim/life'
+import type { mushrooms } from '../../../simulation/objects/life'
 
 export type MushroomKind = (typeof mushrooms)[number]
 interface Outline {

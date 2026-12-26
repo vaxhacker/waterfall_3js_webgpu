@@ -1,8 +1,8 @@
 import { html, LitElement, svg } from 'lit'
-import type { FieldRegion } from '../sim/field-design'
-import type { FieldReading } from '../sim/field-monitor'
+import type { FieldRegion } from '../../../simulation/instruments/field/field-design'
+import type { FieldReading } from '../../../simulation/instruments/field/field-monitor'
 import { chassis, fittings, headBlock } from './field-capsules'
-import styles from './styles/field-transport.css'
+import styles from './field-transport.css'
 
 type Loop = Extract<FieldReading, { state: 'loop' }>
 const hub = 38, full = 113

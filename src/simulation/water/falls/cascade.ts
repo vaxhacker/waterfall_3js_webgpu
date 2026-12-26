@@ -1,9 +1,9 @@
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
-import { boilAmount, boils, boilSpan, landedShare, liquidShare } from './boil-away'
-import { clockBlock, inBlocks } from './long-clock'
+import { boilAmount, boils, boilSpan, landedShare, liquidShare } from '../boiling/boil-away'
+import { clockBlock, inBlocks } from '../../core/long-clock'
 import { fallTime, tallTime } from './nappe'
 import { sputterValve } from './nozzle'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export const cascadeDefaults = {
   fallDirection: 1,

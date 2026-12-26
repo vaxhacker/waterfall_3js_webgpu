@@ -6,13 +6,13 @@ import { setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { DeerMonitor } from './src/gpu/deer-monitor'
-      export { antlerTip } from './src/gpu/deer-antlers'
-      export { seedOf } from './src/gpu/deer-sites'
-      export { exampleDeer, FaceCamera } from './src/ui/deer-frame'
-      export { deerKinds } from './src/sim/deer'
-      export { deerRoles } from './src/sim/placed-deer'
-      export { makeSkin } from './src/gpu/deer-mesh'
+      export { DeerMonitor } from './src/renderer/objects/deer/deer-monitor'
+      export { antlerTip } from './src/renderer/objects/deer/deer-antlers'
+      export { seedOf } from './src/renderer/objects/deer/deer-sites'
+      export { exampleDeer, FaceCamera } from './src/interface/objects/deer/deer-frame'
+      export { deerKinds } from './src/simulation/objects/deer/deer'
+      export { deerRoles } from './src/simulation/objects/deer/placed-deer'
+      export { makeSkin } from './src/renderer/objects/deer/deer-mesh'
     `,
     resolveDir: process.cwd(),
   },

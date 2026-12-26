@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { readLetters, writeLetters } from './letters'
-import { settingGroup } from './setting-group'
+import { defineDials } from '../../settings/dials'
+import { readLetters, writeLetters } from '../../core/letters'
+import { settingGroup } from '../../settings/setting-group'
 
 /** Across and half width are thousandths of the channel. Back is in cm,
  * height is a percentage of the cut and yaw is in degrees. */

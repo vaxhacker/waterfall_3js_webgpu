@@ -1,5 +1,5 @@
-import type { ReelCue, ReelScene } from './reels'
-import { shoot } from './shoot'
+import type { ReelCue, ReelScene } from '../reels'
+import { shoot } from '../shoot'
 
 // One beat is one second in every scene. The water slows, stops, climbs
 // back over its own lip and is let go. The sound of the falls follows it

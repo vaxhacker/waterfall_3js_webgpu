@@ -1,14 +1,14 @@
 import { Vector3, type Ray } from 'three'
-import { riverFlow, riverVelocity } from './discharge'
-import { backwater } from './headworks'
-import { riverSupply } from './inflow'
-import { hasLakeCliff } from './lake-cliff'
-import { machineExcavated } from './machines'
-import { jetSection } from './nappe'
+import { riverFlow, riverVelocity } from '../discharge'
+import { backwater } from '../headworks/headworks'
+import { riverSupply } from '../inflow'
+import { hasLakeCliff } from '../../land/lake-cliff/lake-cliff'
+import { machineExcavated } from '../../buildings/machines/machines'
+import { jetSection } from '../falls/nappe'
 import { acrossAt, center, crestReach, riverSection as section, shaped, shift, upstreamDistance } from './river-line'
-import { sceneBase } from './scene-base'
-import { slides } from './rock-slide'
-import type { Settings } from './settings'
+import { sceneBase } from '../../core/scene-base'
+import { slides } from '../../land/rock-slide/rock-slide'
+import type { Settings } from '../../settings/settings'
 
 // Keep the mean surface registered to channel.wgsl and falls.wgsl. Geometry
 // upstream is deformed in the vertex stage, after terrain rasterization.

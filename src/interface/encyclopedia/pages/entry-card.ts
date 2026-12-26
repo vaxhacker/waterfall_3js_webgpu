@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import { isFall, sayFlow, sayLength, subjects, type Entry } from '../../encyclopedia/entry'
-import { emit } from '../events'
-import type { Fact } from '../reference/fact-table'
-import focus from '../styles/focus.css'
-import styles from '../styles/entry-card.css'
-import { hotWords } from '../reference/linked-text'
+import { isFall, sayFlow, sayLength, subjects, type Entry } from '../entry'
+import { emit } from '../../controls/events'
+import type { Fact } from '../parts/fact-table'
+import focus from '../../controls/focus.css'
+import styles from './entry-card.css'
+import { hotWords } from '../parts/linked-text'
 
 /** What an article is about, in a few lines, with a direct link on its title. */
 export class EntryCard extends LitElement {

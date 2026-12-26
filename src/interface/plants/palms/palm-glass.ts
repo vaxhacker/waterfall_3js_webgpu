@@ -1,5 +1,5 @@
-import type { PalmShot } from '../gpu/palm-monitor'
-import { SceneGlass } from './scene-glass'
+import type { PalmShot } from '../../../renderer/plants/palms/palm-monitor'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
 
 /** A few palms on their own, as the settings grow them. The page shows
  * through around their crowns. */

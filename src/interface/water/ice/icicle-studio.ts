@@ -1,14 +1,14 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { iceBlocked, iceCone, iceShown } from '../sim/ice-cone'
-import type { Parameter, Settings } from '../sim/settings'
-import { sliderLabel } from './catalog'
-import { emit, SettingsPanel } from './fields'
+import { iceBlocked, iceCone, iceShown } from '../../../simulation/water/ice/ice-cone'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import { sliderLabel } from '../../settings/catalog'
+import { emit, SettingsPanel } from '../../settings/fields'
 import './ice-face'
 import { iceChanged, iceReason, type IcicleKey } from './ice-forms'
 import { boundsOf, chest, fraction, halfOf, type PanelKey, panelKeys, ticketsOf, tipOf } from './ice-layout'
-import './maker-mark'
-import './reference/drag-handle'
-import styles from './styles/icicle-studio.css'
+import '../../shell/maker-mark'
+import '../../encyclopedia/parts/drag-handle'
+import styles from './icicle-studio.css'
 
 /** Icicle: a bagged ice chest with the frozen falls behind its glass door.
  * The picture is paint. A shared slider lies over every painted control and

@@ -1,12 +1,12 @@
 import { html } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Parameter, Settings } from '../sim/settings'
-import { videoEffectDials, type VideoEffectKey } from '../sim/video-effects'
-import { emit } from './events'
-import { InstrumentPanel } from './instrument-panel'
-import './maker-mark'
-import './preset-picker'
-import styles from './styles/video-effects.css'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import { videoEffectDials, type VideoEffectKey } from '../../../simulation/picture/switcher/video-effects'
+import { emit } from '../../controls/events'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
+import '../../shell/maker-mark'
+import '../../settings/preset-picker'
+import styles from './video-effects.css'
 
 const groups = {
   Picture: ['vtStrobe', 'vtMosaic', 'vtPaint'],

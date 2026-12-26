@@ -1,6 +1,6 @@
-import type { PoppyKind } from '../sim/poppies'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
+import type { PoppyKind } from '../../../simulation/plants/poppies/poppies'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 export const field = ['poppyShare', 'poppySide'] as const
 export const petals = ['poppySize', 'poppyGlow', 'poppySatin', 'poppyCrumple', 'poppyFringe'] as const

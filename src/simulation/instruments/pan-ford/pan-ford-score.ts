@@ -1,4 +1,4 @@
-import { moodStep, writtenRoot } from './mood-design'
+import { moodStep, writtenRoot } from '../moods/mood-design'
 import { figures, type PanFordDesign } from './pan-ford-design'
 
 export interface FordNote {

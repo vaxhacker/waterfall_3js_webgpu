@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { foundation } from './foundation'
-import styles from './styles/sharing-form.css'
+import { foundation } from '../../controls/foundation'
+import styles from './sharing-form.css'
 
 /** The text itself, already selected, for a browser that refuses to copy. */
 export class ManualCopy extends LitElement {

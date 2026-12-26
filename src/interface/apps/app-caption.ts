@@ -1,11 +1,11 @@
 import { html, LitElement, nothing } from 'lit'
-import { searchTags } from '../sim/library-search'
+import { searchTags } from '../../simulation/scenes/library-search'
 import { appDirectory, type AppId } from './app-directory'
 import { appNotes } from './app-notes'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { keywordButton } from './library-controls'
-import styles from './styles/app-caption.css'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import { keywordButton } from '../scenes/library-controls'
+import styles from './app-caption.css'
 
 /** A caption always describes the displayed face, even while the next
  * candidate is waiting for the pointer to settle. */

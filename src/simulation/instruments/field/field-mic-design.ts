@@ -1,5 +1,5 @@
 // First-order tonal profiles. They do not claim to match particular commercial equipment.
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const capsules = [
   { name: 'Off', group: 'Empty', pattern: 'off', body: 0, air: 0, cut: 0, top: 0, focus: 0, width: 0 },

@@ -1,8 +1,8 @@
-import { EffluentClock } from './effluent-clock'
-import { freeMetal, type MetalTrail } from './calm-metal'
-import { LayerClocks, waterLayers, type FallClocks } from './layer-clocks'
-import { advanceInks, stillInks } from './paint-cycle'
-import type { Settings } from './settings'
+import { EffluentClock } from '../../water/outfall/effluent-clock'
+import { freeMetal, type MetalTrail } from '../../water/liquids/calm-metal'
+import { LayerClocks, waterLayers, type FallClocks } from '../../core/layer-clocks'
+import { advanceInks, stillInks } from '../../picture/color/paint-cycle'
+import type { Settings } from '../../settings/settings'
 
 export const opticsDefaults = {
   rayFocus: 0,

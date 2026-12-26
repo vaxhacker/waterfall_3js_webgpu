@@ -1,9 +1,9 @@
-import type { ReadInk } from '../sim/paint-cycle'
+import type { ReadInk } from '../../../simulation/picture/color/paint-cycle'
 import './palette-cycling'
-import './preset-picker'
+import '../../settings/preset-picker'
 import { html, nothing } from 'lit'
 import type { ScopeFeed } from './color-scope'
-import { paletteEdit, paletteFrom, paletteLooks } from '../sim/color-recipes'
+import { paletteEdit, paletteFrom, paletteLooks } from '../../../simulation/picture/color/color-recipes'
 import {
   gradeKeys,
   included,
@@ -15,16 +15,16 @@ import {
   stops,
   type GradeSettings,
   type Stop,
-} from '../sim/zones'
-import { advice } from './advice'
+} from '../../../simulation/picture/zones'
+import { advice } from '../../settings/advice'
 import './color-swatches'
 import './color-plane'
 import type { ColorPoint } from './color-plane'
 import './color-scope'
-import { emit, SettingsPanel } from './fields'
-import { icon } from './icons'
-import shared from './styles/color-controls.css'
-import styles from './styles/palette-editor.css'
+import { emit, SettingsPanel } from '../../settings/fields'
+import { icon } from '../../controls/icons'
+import shared from './color-controls.css'
+import styles from './palette-editor.css'
 
 const lookHelp: Record<keyof typeof paletteLooks, string> = {
   'Blue hour': 'Map dark tones to indigo, midtones to turquoise and highlights to pale gold.',

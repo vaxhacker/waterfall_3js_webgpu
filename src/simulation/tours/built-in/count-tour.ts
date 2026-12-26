@@ -1,7 +1,7 @@
-import { scenes as photoFalls } from './photo-falls'
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import type { ShotMove } from './shot'
+import { scenes as photoFalls } from '../../capture/photo/photo-falls'
+import type { ReelCue } from '../reels'
+import type { Settings } from '../../settings/settings'
+import type { ShotMove } from '../../camera/moves/shot'
 import { scenes as singleDrops } from './single-drops'
 
 export const scenes = [...photoFalls, ...singleDrops]

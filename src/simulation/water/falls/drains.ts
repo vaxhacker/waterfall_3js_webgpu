@@ -1,6 +1,6 @@
-import { outfallContacts } from './foundry'
-import type { Settings } from './settings'
-import type { Impact } from './dynamics'
+import { outfallContacts } from '../../buildings/foundry/foundry'
+import type { Settings } from '../../settings/settings'
+import type { Impact } from '../../core/dynamics'
 
 /** Integrate jet momentum over simulated time, not the display frame.
  * The geometry and this source both intersect the trajectory at y = 0. */

@@ -1,5 +1,5 @@
-import { videoEffectKeys, videoEffectsActive } from '../sim/video-effects'
-import { defineApp } from './app-definition'
+import { videoEffectKeys, videoEffectsActive } from '../../../simulation/picture/switcher/video-effects'
+import { defineApp } from '../../apps/app-definition'
 
 export const videoEffectsApp = defineApp({
   id: 'videofx',

@@ -1,12 +1,12 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
-import { DropOptics, DropSurface } from './drop-optics'
-import { eachFrame } from './each-frame'
+import type { Settings } from '../../../simulation/settings/settings'
+import { DropOptics, DropSurface } from '../droplets/drop-optics'
+import { eachFrame } from '../../controls/each-frame'
 import { paintBath, paintTube } from './tension-painter'
 import { pendant, releaseFrame, type TensionSample, tip } from './tension-model'
 import { rippleInstant, RippleTray } from './tension-ripples'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/tension-glass.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './tension-glass.css'
 
 /** The tube, its pendant drop and a cut through the sample bath. The glass
  * only runs while a drop is falling or the disturbance is still passing. */

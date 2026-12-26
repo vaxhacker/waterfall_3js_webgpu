@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { emit } from './events'
-import './drag-target'
-import type { Pull } from './drag-target'
-import styles from './styles/whirl-dial.css'
+import { emit } from '../../controls/events'
+import '../../controls/drag-target'
+import type { Pull } from '../../controls/drag-target'
+import styles from './whirl-dial.css'
 
 const most = 10, half = 150
 /** Degrees from the top, clockwise. Slow whirlpools have more room than fast ones. */

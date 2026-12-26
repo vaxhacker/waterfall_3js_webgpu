@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { stormCover } from '../sim/weather-input'
+import type { Settings } from '../../simulation/settings/settings'
+import { stormCover } from '../../simulation/air/weather/weather-input'
 
 // Only camera-independent panoramas in scene.wgsl:skyRadiance. Treat
 // new backdrops as animated until their shader inputs have been checked.

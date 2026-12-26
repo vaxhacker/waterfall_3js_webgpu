@@ -1,7 +1,7 @@
-import { treesOf } from '../gpu/christmas/sites'
-import { herdOf } from '../gpu/deer-sites'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
+import { treesOf } from '../renderer/plants/christmas/sites'
+import { herdOf } from '../renderer/objects/deer/deer-sites'
+import type { Settings } from '../simulation/settings/settings'
+import type { Terrain } from '../simulation/land/terrain/terrain'
 import type { Occupant } from './world'
 
 /** Reserve trunks separately from crowns, and include the bends in a walk. */

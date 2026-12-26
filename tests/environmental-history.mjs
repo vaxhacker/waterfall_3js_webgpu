@@ -20,7 +20,7 @@ async function reference(version) {
       {
         name: 'offline-probe',
         setup(builder) {
-          builder.onLoad({ filter: /\/sim\/sound\.ts$/ }, async ({ path }) => {
+          builder.onLoad({ filter: /\/simulation\/sound\/sound\.ts$/ }, async ({ path }) => {
             // Expose only the existing taps and scheduler. Replace wall time
             // with the caller's offline audio clock. Do not alter the DSP.
             const source = await readFile(path, 'utf8')

@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
-import type { DeerKind } from '../sim/deer'
+import type { DeerKind } from '../../../simulation/objects/deer/deer'
 import { skins, type DeerMesh } from './deer-form'
 import { jointIndex, rigOf, type Animal, type Point3 } from './deer-rig'
 

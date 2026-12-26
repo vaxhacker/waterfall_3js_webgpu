@@ -1,8 +1,8 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { brin, type Brin, type BrinPart, brinParts } from '../sim/brin-design'
-import { phrases } from '../sim/brin-score'
-import { draw } from '../sim/note'
+import { brin, type Brin, type BrinPart, brinParts } from '../../../simulation/instruments/brin/brin-design'
+import { phrases } from '../../../simulation/instruments/brin/brin-score'
+import { draw } from '../../../simulation/sound/note'
 
 // Height follows the current mix. Longer phrases stretch the relief horizontally.
 // Each voice stays in its own band, even at opposing extremes.

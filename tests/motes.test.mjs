@@ -6,11 +6,11 @@ import { readFile } from 'node:fs/promises'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/motes'
-      export { defaults } from './src/sim/settings'
-      export { Simulation } from './src/sim/dynamics'
-      export { validateSettings, sceneJSON, restoreScene } from './src/sim/config'
-      export { CameraRig } from './src/sim/camera'
+      export * from './src/simulation/air/motes/motes'
+      export { defaults } from './src/simulation/settings/settings'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { validateSettings, sceneJSON, restoreScene } from './src/simulation/scenes/sharing/config'
+      export { CameraRig } from './src/simulation/camera/camera'
     `,
     resolveDir: process.cwd(),
   },
@@ -100,7 +100,7 @@ test('cooling stops fresh embers while existing ash clears on the simulation clo
 })
 
 test('a moved speed hands the shader what to add to its own layer, and a scene at rest nothing', async () => {
-  const shader = await readFile('src/gpu/motes.wgsl', 'utf8')
+  const shader = await readFile('src/renderer/air/motes/motes.wgsl', 'utf8')
   const at = Object.fromEntries(Array.from(shader.matchAll(/const MOTE_(\w+)=(\d+)u;/g), ([, name, i]) => [name, Number(i)]))
   const sim = new Simulation(), s = { ...defaults, wind: 1 }
   for (let i = 0; i < 40; i++) sim.advance(0.1, s)

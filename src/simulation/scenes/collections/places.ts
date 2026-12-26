@@ -1,6 +1,6 @@
-import { flyby, habitat } from './scene-sounds'
-import { audioPresets } from './audio-design'
-import type { Settings } from './settings'
+import { flyby, habitat } from '../../sound/scene-sounds'
+import { audioPresets } from '../../sound/audio-design'
+import type { Settings } from '../../settings/settings'
 
 type Place = {
   name: string

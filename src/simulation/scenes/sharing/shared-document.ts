@@ -1,12 +1,12 @@
-import { CameraRig } from './camera'
+import { CameraRig } from '../../camera/camera'
 import { differsFromPreset, restoreScene, skipUnused } from './config'
-import { Crossfader } from './crossfader'
-import { Simulation } from './dynamics'
-import { sceneFlashes } from './flashes'
-import { plainText } from './plain-text'
-import { savedSceneNames } from './scene-finder'
+import { Crossfader } from '../crossfader/crossfader'
+import { Simulation } from '../../core/dynamics'
+import { sceneFlashes } from '../../tours/transitions/flashes'
+import { plainText } from '../../core/plain-text'
+import { savedSceneNames } from '../scene-finder'
 import type { Credit } from './share'
-import { plainTour, readTourEntry, tourEntry, type Tour } from './tours'
+import { plainTour, readTourEntry, tourEntry, type Tour } from '../../tours/tours'
 
 /** What people send each other as text: a scene file, a tour file, or a pack
  * of both. A scene or tour keeps its ordinary format, so any of the three

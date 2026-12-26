@@ -1,11 +1,11 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { echoProjection, type EchoTest, type EchoView } from '../sim/echo'
-import { surfaces, type AreaResponse } from '../sim/environmental-acoustics'
-import { trackName, type TrackId } from '../sim/insert-design'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/echo-map.css'
+import { echoProjection, type EchoTest, type EchoView } from '../../../simulation/effects/echo/echo'
+import { surfaces, type AreaResponse } from '../../../simulation/sound/rooms/environmental-acoustics'
+import { trackName, type TrackId } from '../../../simulation/sound/mixer/insert-design'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import styles from './echo-map.css'
 
 const ms = (v: number) => (v * 1000).toFixed(1) + ' ms'
 const level = (v: number) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) + ' dB' : 'Silent')

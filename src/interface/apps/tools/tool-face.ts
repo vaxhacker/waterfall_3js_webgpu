@@ -1,12 +1,12 @@
 import { html, LitElement, nothing, type PropertyDeclarations } from 'lit'
 import './tool-trace'
-import { controls, type Parameter } from '../sim/settings'
-import type { Icon } from './icons'
+import { controls, type Parameter } from '../../../simulation/settings/settings'
+import type { Icon } from '../../controls/icons'
 import type { Flight } from './tool-flight'
-import { SettingsPanel } from './fields'
-import { foundation } from './foundation'
-import dialStyles from './styles/tool-dials.css'
-import faceStyles from './styles/tool-face.css'
+import { SettingsPanel } from '../../settings/fields'
+import { foundation } from '../../controls/foundation'
+import dialStyles from '../../camera/loupe/tool-dials.css'
+import faceStyles from './tool-face.css'
 
 // The outer settings element participates in an app or inspector layout.
 // Its sliders stay in the owning panel so routing and pinning work in both.

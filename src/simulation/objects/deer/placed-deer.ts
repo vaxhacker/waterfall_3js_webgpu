@@ -3,8 +3,8 @@
  * description of all deer settings.
  */
 import { deer as deerDials, deerKinds, type DeerKind } from './deer'
-import { readLetters, writeLetters } from './letters'
-import { settingGroup } from './setting-group'
+import { readLetters, writeLetters } from '../../core/letters'
+import { settingGroup } from '../../settings/setting-group'
 
 export const deerRoles = ['male', 'female', 'fawn'] as const
 export type DeerRole = (typeof deerRoles)[number]

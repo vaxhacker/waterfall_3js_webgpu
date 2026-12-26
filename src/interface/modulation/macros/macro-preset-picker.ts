@@ -1,18 +1,18 @@
 import { html, LitElement, svg, type PropertyValues } from 'lit'
-import { macroKeys, primaryMacroCount, sceneMasters } from '../sim/macro-dials'
-import { macroPresets } from '../sim/macro-presets'
+import { macroKeys, primaryMacroCount, sceneMasters } from '../../../simulation/modulation/macros/macro-dials'
+import { macroPresets } from '../../../simulation/modulation/macros/macro-presets'
 import {
   macroPresetPatch, presetLimit, presetNameLimit, saveMacroPreset, type MacroPreset,
-} from '../sim/macro-library'
-import { macros } from '../sim/macros'
-import type { Settings } from '../sim/settings'
-import type { Action } from './action-menu'
-import { emit } from './events'
-import type { FaceChoice } from './face-picker'
-import { foundation } from './foundation'
-import type { ProgramBar } from './program-bar'
-import './program-bar'
-import style from './styles/macro-preset-picker.css'
+} from '../../../simulation/modulation/macros/macro-library'
+import { macros } from '../../../simulation/modulation/macros/macros'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Action } from '../../controls/action-menu'
+import { emit } from '../../controls/events'
+import type { FaceChoice } from '../../controls/face-picker'
+import { foundation } from '../../controls/foundation'
+import type { ProgramBar } from '../../settings/program-bar'
+import '../../settings/program-bar'
+import style from './macro-preset-picker.css'
 
 function bars({ positions }: MacroPreset) {
   const columns = positions.length

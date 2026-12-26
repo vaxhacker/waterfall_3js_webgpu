@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
+import { emit } from '../../controls/events'
 import { heightAt } from './height-scale'
-import styles from './styles/falls-names.css'
+import styles from './falls-names.css'
 
 export interface NamedFall { name: string, height: number }
 

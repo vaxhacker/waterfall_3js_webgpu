@@ -1,8 +1,8 @@
-import { chordPitch, moodPitch } from './mood-design'
-import { noteOutputs, playableAt } from './note-output'
-import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
-import { grainTrim } from './audio-water'
+import { chordPitch, moodPitch } from '../moods/mood-design'
+import { noteOutputs, playableAt } from '../../sound/note-output'
+import type { AudioDesign } from '../../sound/audio-design'
+import type { audioNodes } from '../../sound/audio-nodes'
+import { grainTrim } from '../../sound/audio-water'
 import { grainNotes, grainRate, grainRoll, grainWindow } from './grain-score'
 import { liveGrains } from './live-grains'
 

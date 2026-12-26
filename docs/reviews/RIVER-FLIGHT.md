@@ -25,9 +25,9 @@ Sampling at a coarser spacing can miss a narrow velocity change. The automated t
 
 ## Airborne drops and arrival time
 
-The [water shader](../../src/gpu/falls.wgsl) launches a bead at the moving sheet with its local velocity. Linear drag approaches the local air velocity. The flight integral has a stable small-drag limit, so a zero-drag bead follows the gravity parabola. The renderer projects a visible highlight only after computing the physical motion. The [crest tests](../../tests/crest.test.mjs) evaluate shader functions directly and check reversal, pause, contact, drag and the first row at the sill.
+The [water shader](../../src/renderer/water/falls/falls.wgsl) launches a bead at the moving sheet with its local velocity. Linear drag approaches the local air velocity. The flight integral has a stable small-drag limit, so a zero-drag bead follows the gravity parabola. The renderer projects a visible highlight only after computing the physical motion. The [crest tests](../../tests/crest.test.mjs) evaluate shader functions directly and check reversal, pause, contact, drag and the first row at the sill.
 
-The [impact schedule](../../src/gpu/impact-schedule.ts) carries the simulation tick of each disturbance. Before that change, batching four physics steps into a single display frame could produce a different height and foam location. In the four-tick comparison, the one-step, two-step and four-step groupings produced the same −3.2751 mm sample. The earlier large batch reached −12.533 mm. The foam centroid discrepancy fell from about 5 cm to less than a micrometre in this case. [Impact regressions](../../tests/impact-level.test.mjs) include five frame schedules and eight simultaneous outlets.
+The [impact schedule](../../src/renderer/water/pool/impact-schedule.ts) carries the simulation tick of each disturbance. Before that change, batching four physics steps into a single display frame could produce a different height and foam location. In the four-tick comparison, the one-step, two-step and four-step groupings produced the same −3.2751 mm sample. The earlier large batch reached −12.533 mm. The foam centroid discrepancy fell from about 5 cm to less than a micrometre in this case. [Impact regressions](../../tests/impact-level.test.mjs) include five frame schedules and eight simultaneous outlets.
 
 ## Shadows in Before the Plunge
 

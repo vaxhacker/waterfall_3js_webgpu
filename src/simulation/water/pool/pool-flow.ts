@@ -1,10 +1,10 @@
-import { CascadeTransit } from './cascade'
-import { riverFlow } from './discharge'
-import { dyeCurrent } from './dye-current'
-import { poolPatterns, waterLayers } from './layer-clocks'
-import { fallTime } from './nappe'
-import type { Settings } from './settings'
-import { landingShape } from './whitewater'
+import { CascadeTransit } from '../falls/cascade'
+import { riverFlow } from '../discharge'
+import { dyeCurrent } from '../dye/dye-current'
+import { poolPatterns, waterLayers } from '../../core/layer-clocks'
+import { fallTime } from '../falls/nappe'
+import type { Settings } from '../../settings/settings'
+import { landingShape } from '../whitewater/whitewater'
 
 /** The current that the pool gives everything on it, in metres a second, and
  * where the falls land in it. It is the current of the dye and the foam. How

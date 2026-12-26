@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { emit } from './events'
-import styles from './styles/match-list.css'
+import { emit } from '../controls/events'
+import styles from './match-list.css'
 
 export interface Match {
   readonly text: string

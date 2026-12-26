@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import scroll from '../styles/period-scroll.css'
-import styles from '../styles/outline-list.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import scroll from '../pages/period-scroll.css'
+import styles from './outline-list.css'
 
 export interface OutlineItem {
   id: string

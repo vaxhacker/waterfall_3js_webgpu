@@ -1,5 +1,5 @@
 import { chipFS, plainVS } from './boulder-shaders'
-import { askProgram } from './gl-build'
+import { askProgram } from '../../controls/gl-build'
 
 export interface GlProgram {
   program: WebGLProgram

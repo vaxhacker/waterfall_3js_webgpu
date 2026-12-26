@@ -1,6 +1,6 @@
-import { skyService } from '../sim/foundry'
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import { skyService } from '../../../simulation/buildings/foundry/foundry'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Point } from '../architecture'
 import type { Yard } from './foundry'
 
 // The waterline and the centre of the hydraulic model stay at world y=0

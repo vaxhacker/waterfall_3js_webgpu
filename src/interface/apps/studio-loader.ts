@@ -1,4 +1,4 @@
-import { logger } from '../sim/event-log'
+import { logger } from '../../simulation/events/event-log'
 
 let ready = false
 let loading: Promise<unknown> | undefined

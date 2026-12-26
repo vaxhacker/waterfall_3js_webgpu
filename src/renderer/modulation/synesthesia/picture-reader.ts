@@ -3,7 +3,7 @@
  * back from the graphics card, a few times a second. It feeds Synesthesia and
  * runs only while something there is in use.
  */
-import { mosaicHeight, mosaicWidth } from '../sim/picture-signals'
+import { mosaicHeight, mosaicWidth } from '../../../simulation/modulation/synesthesia/picture-signals'
 
 // Sixteen soft samples in each cell, so that thin lines and grain average out.
 const shader = `

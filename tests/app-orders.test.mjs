@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/ui/app-directory'`,
+    contents: `export * from './src/interface/apps/app-directory'`,
   },
   bundle: true,
   write: false,

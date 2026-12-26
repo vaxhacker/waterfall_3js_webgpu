@@ -1,10 +1,10 @@
-import { brand } from '../brand'
-import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
-import { Crossfader } from './crossfader'
-import { preset, presets } from './settings'
+import { brand } from '../../../brand'
+import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from '../../tours/tours'
+import { Crossfader } from '../crossfader/crossfader'
+import { preset, presets } from '../../settings/settings'
 import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
-import { Simulation } from './dynamics'
-import { CameraRig } from './camera'
+import { Simulation } from '../../core/dynamics'
+import { CameraRig } from '../../camera/camera'
 
 const prefix = '#scene=1.'
 const invalid = () => new Error('Invalid shared scene')

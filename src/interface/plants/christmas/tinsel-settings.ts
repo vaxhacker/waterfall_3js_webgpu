@@ -2,10 +2,10 @@
  * The settings of the TINSEL window by topic, its ready looks, and what it says
  * when a setting does nothing in this scene.
  */
-import { xmas } from '../sim/christmas'
-import { xmasChoices } from '../sim/placed-trees'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { xmas } from '../../../simulation/plants/christmas/christmas'
+import { xmasChoices } from '../../../simulation/plants/christmas/placed-trees'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 /** The sliders of each group, with the short names they have below its heading. */
 export const treeDials = { xmasWidth: 'Width', xmasFull: 'Fullness', xmasSnow: 'Snow', xmasSway: 'Sway' } as const

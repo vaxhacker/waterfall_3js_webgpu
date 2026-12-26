@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '../events'
+import { foundation } from '../foundation'
 import type { TagCount } from './tag-manager'
 import './tag-filters'
 import './tag-manager'
-import styles from './styles/tag-shelf.css'
+import styles from './tag-shelf.css'
 
 /** People's own tags as a filter, with a way to rename or delete them. The
  * owner keeps the tags and the choice. `picked` holds names in lower case.

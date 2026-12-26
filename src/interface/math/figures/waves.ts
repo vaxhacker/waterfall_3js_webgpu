@@ -1,8 +1,8 @@
-import { bubbleNumbers } from '../../sim/thermal'
-import { jetSection, slopeSpeed } from '../../sim/nappe'
-import { slides } from '../../sim/rock-slide'
-import { crestSpeed, swellField, swellLength, swellRates, swellSum, swellTerms } from '../../sim/math-figures'
-import { riverVelocity } from '../../sim/environment'
+import { bubbleNumbers } from '../../../simulation/fire/thermal'
+import { jetSection, slopeSpeed } from '../../../simulation/water/falls/nappe'
+import { slides } from '../../../simulation/land/rock-slide/rock-slide'
+import { crestSpeed, swellField, swellLength, swellRates, swellSum, swellTerms } from '../../../simulation/math/math-figures'
+import { riverVelocity } from '../../../simulation/core/environment'
 import { plotInk, type PlotPen, type Point } from '../plot-pen'
 import { show, steps, type MathFigure, type MathFrame } from './frame'
 

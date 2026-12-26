@@ -1,7 +1,7 @@
-import { audioNodes, noiseBuffer } from './audio-nodes'
-import { afterFade } from './audio-timing'
-import type { AreaResponse } from './environmental-acoustics'
-import type { insertReverbDefaults } from './insert-design'
+import { audioNodes, noiseBuffer } from '../../sound/audio-nodes'
+import { afterFade } from '../../sound/audio-timing'
+import type { AreaResponse } from '../../sound/rooms/environmental-acoustics'
+import type { insertReverbDefaults } from '../../sound/mixer/insert-design'
 import { createReverb } from './reverb'
 
 export interface SpaceLibrary {

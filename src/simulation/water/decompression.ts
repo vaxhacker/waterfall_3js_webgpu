@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { shareOf } from './liquid-mix'
-import { slides, type SlideWorld } from './rock-slide'
-import type { Settings } from './settings'
+import { defineDials } from '../settings/dials'
+import { shareOf } from './liquids/liquid-mix'
+import { slides, type SlideWorld } from '../land/rock-slide/rock-slide'
+import type { Settings } from '../settings/settings'
 
 export const seaPressure = 101_325
 export const flightControls = defineDials({

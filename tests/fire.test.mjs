@@ -6,17 +6,17 @@ import { Ray, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/fire'
-      export { defaults } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { Simulation } from './src/sim/dynamics'
-      export { fireDynamics } from './src/sim/environment'
-      export { equations } from './src/sim/equations'
-      export { PIT } from './src/sim/hearth'
-      export { assignable } from './src/sim/modulation'
-      export { lockGroups } from './src/sim/random'
-      export { pickHearth } from './src/sim/steam'
-      export { quenchEnergy } from './src/sim/thermal'
+      export * from './src/simulation/fire/fire'
+      export { defaults } from './src/simulation/settings/settings'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { fireDynamics } from './src/simulation/core/environment'
+      export { equations } from './src/simulation/math/equations'
+      export { PIT } from './src/simulation/fire/hearth'
+      export { assignable } from './src/simulation/modulation/modulation'
+      export { lockGroups } from './src/simulation/scenes/random'
+      export { pickHearth } from './src/simulation/fire/steam'
+      export { quenchEnergy } from './src/simulation/fire/thermal'
     `,
     resolveDir: process.cwd(),
   },

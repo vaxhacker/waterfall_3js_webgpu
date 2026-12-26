@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 import cuts from './scripture-cuts.json'
 
 export const scriptureCuts = cuts

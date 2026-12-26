@@ -29,6 +29,6 @@ Power, Hold and Mix keep their positions when you select a program. A scene save
 
 ## Engineering notes
 
-The eight lines of the [processor](../../src/sim/blkhole-processor.ts) run in an AudioWorklet. The [insert](../../src/sim/blkhole.ts) loads when needed and keeps a dry route if a worklet is unavailable. Reordering across the short digital reverb preserves the long tail. The short reverb must restart in that case to prevent a feedback path while the rack changes.
+The eight lines of the [processor](../../src/simulation/effects/blkhole/blkhole-processor.ts) run in an AudioWorklet. The [insert](../../src/simulation/effects/blkhole/blkhole.ts) loads when needed and keeps a dry route if a worklet is unavailable. Reordering across the short digital reverb preserves the long tail. The short reverb must restart in that case to prevent a feedback path while the rack changes.
 
 The [unit checks](../../tests/blkhole.test.mjs) cover control ownership, older files, settings and decay. The [browser measurements](../../tests/blkhole-browser.mjs) measured a 15.01 dB drop over 60 seconds at the 240 s setting. That measurement checks the decay slope over the first minute.

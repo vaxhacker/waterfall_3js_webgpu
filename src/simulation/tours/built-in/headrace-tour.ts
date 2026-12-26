@@ -1,7 +1,7 @@
-import type { ReelCue, ReelScene } from './reels'
-import { resortPrograms } from './resort-programs'
-import { shoot } from './shoot'
-import type { SlideOptions } from './slides'
+import type { ReelCue, ReelScene } from '../reels'
+import { resortPrograms } from '../../buildings/resort/resort-programs'
+import { shoot } from '../shoot'
+import type { SlideOptions } from '../transitions/slides'
 
 // One working day of water. Every machine runs from the same 96 BPM clock:
 // a bar lasts 2.5 s, and the key steps down a fifth with each shift.

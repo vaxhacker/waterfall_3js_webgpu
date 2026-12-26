@@ -1,5 +1,5 @@
-import { once } from '../../sim/once'
-import type { Point } from '../lettering/pen'
+import { once } from '../../../simulation/core/once'
+import type { Point } from '../../controls/lettering/pen'
 import { fontOf } from './type'
 import { piecesOf, type Box, type Face } from './layout'
 

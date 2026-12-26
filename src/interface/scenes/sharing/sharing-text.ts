@@ -1,5 +1,5 @@
-import { playSite } from '../sim/share'
-import { SharingError } from '../sim/shared-document'
+import { playSite } from '../../../simulation/scenes/sharing/share'
+import { SharingError } from '../../../simulation/scenes/sharing/shared-document'
 
 /** Links made from the offline page point to the hosted one. */
 export const shareBase = () => (location.protocol === 'file:' ? playSite : location.href)

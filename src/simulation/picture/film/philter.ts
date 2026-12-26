@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export const philterKeys = ['filter', 'philterBypass', 'filterMix', 'pixel'] as const
 type Display = Pick<Settings, typeof philterKeys[number]>

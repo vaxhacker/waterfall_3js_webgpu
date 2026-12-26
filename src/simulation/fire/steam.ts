@@ -1,6 +1,6 @@
 import type { Ray, Vector3 } from 'three'
-import type { Settings } from './settings'
-import type { Simulation } from './dynamics'
+import type { Settings } from '../settings/settings'
+import type { Simulation } from '../core/dynamics'
 import { PIT, type Hearth } from './hearth'
 import { quenchEnergy } from './thermal'
 import { fireBend } from './fire'

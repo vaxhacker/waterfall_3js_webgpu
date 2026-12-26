@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/reverb-processor.ts'],
+  entryPoints: ['src/simulation/effects/reverb/reverb-processor.ts'],
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)

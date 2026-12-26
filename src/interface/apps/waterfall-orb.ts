@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
 import { achievementProgress } from '../achievements/progress'
-import { desktopFor } from '../sim/desktops'
-import styles from './styles/waterfall-orb.css'
+import { desktopFor } from '../../simulation/windows/desktops'
+import styles from './waterfall-orb.css'
 
 // Keep the mark recognizable when the desktop calls for a square start key.
 export function launcherFinish(theme: string) {

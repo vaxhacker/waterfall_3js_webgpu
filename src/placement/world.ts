@@ -1,4 +1,4 @@
-import type { Terrain } from '../sim/terrain'
+import type { Terrain } from '../simulation/land/terrain/terrain'
 
 export interface Point { x: number, z: number }
 export interface Footprint { wide: number, deep: number }

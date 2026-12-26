@@ -1,8 +1,8 @@
-import type { AudioDesign } from './audio-design'
-import { stereoAnalysers } from './audio-nodes'
+import type { AudioDesign } from '../../sound/audio-design'
+import { stereoAnalysers } from '../../sound/audio-nodes'
 import { returnLimit } from './tekher-design'
 import { tekherStep, tekherTone, writeBurst } from './tekher-pattern'
-import type { VoiceBuilder } from './voice'
+import type { VoiceBuilder } from '../../sound/voice'
 
 /** Each deck owns this graph. Only the shared sixteenth callback schedules
  * sound. No private clock, sample download, worklet or free-running source. */

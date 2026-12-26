@@ -1,5 +1,5 @@
-import type { XmasTheme } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
+import type { XmasTheme } from '../../../simulation/plants/christmas/christmas'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { Mesh, XmasPart } from './parts'
 import { dice, hooks, skinAt, type ChristmasTree, type Hook, type Point3 } from './shape'
 import { drawings } from './passes'

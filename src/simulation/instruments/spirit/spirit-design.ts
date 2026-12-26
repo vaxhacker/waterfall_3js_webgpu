@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const bandStart = 5800
 export const bandEnd = 6600

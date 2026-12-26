@@ -1,5 +1,5 @@
-import { fitCrop, inPicture, pictureAspect, type PictureCamera, type SceneCrop } from '../sim/scene-crop'
-import type { Terrain } from '../sim/terrain'
+import { fitCrop, inPicture, pictureAspect, type PictureCamera, type SceneCrop } from '../../../simulation/camera/scene-crop'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
 
 /** The highest flood the pool can hold, in meters. */
 export const highest = 1.4

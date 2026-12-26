@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 // The development server watches its own entry point instead.
 export async function designerWorker() {
   const { outputFiles } = await build({
-    entryPoints: ['src/ui/designer-worker.ts'],
+    entryPoints: ['src/interface/water/designer/designer-worker.ts'],
     bundle: true,
     target: 'es2022',
     minify: true,

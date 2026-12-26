@@ -4,7 +4,7 @@
  * time with the music. Here are its three sounds and its settings. The notes
  * are in wf33-score.ts, the path in wf33-path.ts, the sound in wf33-kernel.ts.
  */
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 import type { TableName } from './wf33-tables'
 
 // ── Elements ────────────────────────────────────────────────────────────

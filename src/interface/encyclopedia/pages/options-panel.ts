@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import styles from '../styles/options-panel.css'
-import '../reference/option-set'
-import '../reference/tool-key'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './options-panel.css'
+import '../parts/option-set'
+import '../parts/tool-key'
 
 /** Size of the reading text, as a multiple of the normal one. */
 export const sizes = { normal: { label: 'Normal', scale: 1 }, large: { label: 'Large', scale: 1.15 }, largest: { label: 'Largest', scale: 1.32 } } as const

@@ -1,4 +1,4 @@
-import type { Origin } from '../sim/edit-history'
+import type { Origin } from '../../simulation/history/edit-history'
 
 const places: Readonly<Record<string, string>> = {
   'scene-crossfader': 'A/B mix', 'live-math': 'Live math', 'volume-panel': 'Volume',

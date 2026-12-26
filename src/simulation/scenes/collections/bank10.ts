@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '../../settings/settings'
 
 export const bank10 = {
   // Committees of Manitoba. Keep the paired, drifting oscillators and the 75 BPM film clock.

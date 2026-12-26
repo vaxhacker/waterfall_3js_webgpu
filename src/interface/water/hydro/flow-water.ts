@@ -1,15 +1,15 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { CascadeTransit } from '../sim/cascade'
-import { riverFlow } from '../sim/discharge'
-import { evenTransit, fallsHalf, lip, poolFlow, wrinkleRates } from '../sim/pool-flow'
-import type { Settings } from '../sim/settings'
-import { whirlField } from '../sim/whirlpool'
+import type { CascadeTransit } from '../../../simulation/water/falls/cascade'
+import { riverFlow } from '../../../simulation/water/discharge'
+import { evenTransit, fallsHalf, lip, poolFlow, wrinkleRates } from '../../../simulation/water/pool/pool-flow'
+import type { Settings } from '../../../simulation/settings/settings'
+import { whirlField } from '../../../simulation/water/pool/whirlpool'
 import type { Shore } from './chart-land'
-import { eachFrame } from './each-frame'
+import { eachFrame } from '../../controls/each-frame'
 import { FlowLines, type PoolView } from './flow-lines'
 import { FlowPainter } from './flow-painter'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/flow-water.css'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './flow-water.css'
 
 /** Milliseconds from one picture to the next: at most thirty a second. A slow
  * scene pays for one frame in three, like the pictures of PELT and HUSH, and

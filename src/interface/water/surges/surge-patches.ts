@@ -1,9 +1,9 @@
-import { controls, defaults, type Settings } from '../sim/settings'
-import { calmSurges, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
-import { readPattern, writePattern } from '../sim/surge-pattern'
+import { controls, defaults, type Settings } from '../../../simulation/settings/settings'
+import { calmSurges, surgeKinds, surgeShape, type SurgeKind } from '../../../simulation/water/surges/surge-kinds'
+import { readPattern, writePattern } from '../../../simulation/water/surges/surge-pattern'
 import type { NamedFall } from './falls-names'
 import { respace } from './push-pattern'
-import { realFallsBank, surgeMixes, tallAndHeavy } from './real-falls'
+import { realFallsBank, surgeMixes, tallAndHeavy } from '../falls/real-falls'
 import { leastFallTime } from './surge-drawings'
 import { smallest, surgeStop } from './surge-start'
 

@@ -1,8 +1,8 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { finishDials, hasFineDetail } from '../sim/texture-programs'
-import { emit } from './events'
-import styles from './styles/texture-sample.css'
+import { controls, defaults, type Settings } from '../../../simulation/settings/settings'
+import { finishDials, hasFineDetail } from '../../../simulation/picture/textures/texture-programs'
+import { emit } from '../../controls/events'
+import styles from './texture-sample.css'
 
 type RGB = readonly [number, number, number]
 

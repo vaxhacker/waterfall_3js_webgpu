@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
 import { letterWidth, signLetters } from './sign-letters'
 import './hemp-mark'
-import styles from './styles/hemp-sign.css'
+import styles from './hemp-sign.css'
 
 /** A painted board for the brand. `line` is the second row of capitals. */
 export class HempSign extends LitElement {

@@ -1,14 +1,14 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
-import { appIcon, ownerIcon } from './app-activity'
-import { settingLabel } from './catalog'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import type { Field } from './fields'
-import { icon } from './icons'
-import { appPath, pathFor, pathWindow } from './paths'
+import { appIcon, ownerIcon } from '../../apps/app-activity'
+import { settingLabel } from '../catalog'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import type { Field } from '../fields'
+import { icon } from '../../controls/icons'
+import { appPath, pathFor, pathWindow } from '../paths'
 import { jumpTo, settingPlace, type SettingPlace } from './setting-place'
-import focus from './styles/focus.css'
-import styles from './styles/setting-jump.css'
+import focus from '../../controls/focus.css'
+import styles from './setting-jump.css'
 
 const placeIcon = ({ app, window }: Partial<SettingPlace>) =>
   !window || window === 'explorer' ? icon('explorer', 14) : app ? appIcon(app, 14) : icon(window === 'mix' ? 'swap' : 'sliders', 14)

@@ -1,4 +1,4 @@
-import type { Parameter, Settings } from './settings'
+import type { Parameter, Settings } from '../settings/settings'
 
 /** Who moves a setting. Only one of these does at a time, the strongest first.
  * What a weaker one wanted for it waits.

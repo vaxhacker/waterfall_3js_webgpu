@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import { defaults, type Settings } from '../sim/settings'
+import { defaults, type Settings } from '../../../simulation/settings/settings'
 import { bankSites } from './growroom-bank'
 import { css, mix, plantInk } from './growroom-ink'
 import { plantShape } from './growroom-plant'

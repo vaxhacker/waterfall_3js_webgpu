@@ -1,9 +1,9 @@
 import { html } from 'lit'
-import { brinkDepth, criticalDepth, discharge, froude } from '../../../encyclopedia/models/channel'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
+import { brinkDepth, criticalDepth, discharge, froude } from './channel'
+import { BenchModel, type Note } from '../parts/bench-model'
+import type { Ink } from '../parts/brush'
+import type { Callout } from '../parts/callout-layer'
+import { plateHeight } from '../parts/plate-frame'
 import { paintChannel, place, size } from '../pictures/channel'
 
 const notes: Record<string, Note> = {

@@ -1,7 +1,7 @@
-import { fallenAfter, gravity } from '../../../encyclopedia/models/falling'
-import { bevel, dot, fade, shadow, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { rock } from '../rocks'
-import { curtainSheet, deep, mist, stream } from '../water'
+import { fallenAfter, gravity } from '../models/falling'
+import { bevel, dot, fade, shadow, shape, texture, type Ink, type Point } from '../parts/brush'
+import { rock } from '../pages/rocks'
+import { curtainSheet, deep, mist, stream } from '../pages/water'
 import { wood } from './retreat'
 
 export const size = { width: 680, height: 400, margin: 34 } as const

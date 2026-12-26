@@ -1,12 +1,12 @@
 import { html, type PropertyValues } from 'lit'
-import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
-import type { ChantReading } from '../sim/chant'
-import { busAudible } from '../sim/mixer'
-import { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
+import { chantPresets, chantStyle, chantStyles } from '../../../simulation/instruments/chant/chant-score'
+import type { ChantReading } from '../../../simulation/instruments/chant/chant'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { InstrumentPanel } from '../instrument-panel'
+import { VisibleMeter } from '../../controls/visible-meter'
 import { chantPreview } from './chant-preview'
 import { drawSinger } from './chant-mouth'
-import styles from './styles/chant-studio.css'
+import styles from './chant-studio.css'
 
 const melodies = chantStyles.map(style => style.name)
 const preserve = ['audioChant'] as const

@@ -1,6 +1,6 @@
 # SCRIPTURE
 
-These 44 dry spoken excerpts come from four volunteer readers of the King James Version. The [bank order](../../src/sim/scripture-cuts.json) opens with Michael Armenta’s mountains and hills passage. His first eleven readings cover [Amos 9:13–15](https://www.biblegateway.com/passage/?search=Amos+9&version=KJV). The cut sheet lists them in verse order.
+These 44 dry spoken excerpts come from four volunteer readers of the King James Version. The [bank order](../../src/simulation/instruments/scripture/scripture-cuts.json) opens with Michael Armenta’s mountains and hills passage. His first eleven readings cover [Amos 9:13–15](https://www.biblegateway.com/passage/?search=Amos+9&version=KJV). The cut sheet lists them in verse order.
 
 The last 20 readings run from 4.14 to 5.94 seconds each. [God said](../../public/audio/scripture/god-said.mp3) captures all of Genesis 1:3 in one continuous take, including Armenta’s pause between “Let there be light” and “And there was light.” The two shorter readings of those lines remain available. This is the only overlap in source material.
 
@@ -22,7 +22,7 @@ Open **Apps → SCRIPTURE**. Enable sound, pick **Sweet wine** and bring up **Le
 | React to a signal | On cue | Route a macro, LFO or input to Cue. Cross 50% from below. Return below 50% to arm the next phrase. A crossing during speech leaves the words intact. |
 | Scatter readings throughout a scene | Continuous | Set the opening delay, Pause and Variation. Select a book to narrow the choices. |
 
-The brass registers identify the chapter and verse. Each passage is set into a grid 31 letters wide, one letter every 32 cells. That step makes a diagonal, wrapping at the edge. During the pause the title words stay lit. During playback the caption and grid share [505 word times](../../src/sim/scripture-phrases.json) measured on the recordings. The highlights track pitch changes. Point at a printed word to trace it in the grid, or focus the verse and use the arrow keys. Escape returns to the voice. Reduced motion keeps the title words lit.
+The brass registers identify the chapter and verse. Each passage is set into a grid 31 letters wide, one letter every 32 cells. That step makes a diagonal, wrapping at the edge. During the pause the title words stay lit. During playback the caption and grid share [505 word times](../../src/simulation/instruments/scripture/scripture-phrases.json) measured on the recordings. The highlights track pitch changes. Point at a printed word to trace it in the grid, or focus the verse and use the arrow keys. Escape returns to the voice. Reduced motion keeps the title words lit.
 
 ## Read in time
 

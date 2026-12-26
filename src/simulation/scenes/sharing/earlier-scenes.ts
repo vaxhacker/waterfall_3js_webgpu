@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 /** What a scene was before it was done over, where an old link would no longer
  * make a picture. Links, tours and A/B slots leave a value out when it equals the

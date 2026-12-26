@@ -1,7 +1,7 @@
 import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
+import type { Settings } from '../../simulation/settings/settings'
+import { DEPTH, FLOAT, frameRoom } from '../core/vertex-layouts'
 
 /** The frame the scene has just drawn, as a second camera needs it. */
 export interface WindowFrame {

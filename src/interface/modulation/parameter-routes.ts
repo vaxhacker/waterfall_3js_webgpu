@@ -1,14 +1,14 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { assignable, channels, type Channel } from '../sim/modulation'
+import { assignable, channels, type Channel } from '../../simulation/modulation/modulation'
 import './route-amount'
-import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
-import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { icon } from './icons'
+import { slideHolds, slideIdles, slideLeads, slideRests } from '../../simulation/land/rock-slide/rock-slide'
+import { controls, type Parameter, type RouteRange, type Settings } from '../../simulation/settings/settings'
+import { emit } from '../controls/events'
+import { icon } from '../controls/icons'
 import './route-range'
-import focus from './styles/focus.css'
-import slider from './styles/slider.css'
-import styles from './styles/parameter-routes.css'
+import focus from '../controls/focus.css'
+import slider from '../controls/slider.css'
+import styles from './parameter-routes.css'
 
 export const lfoColors: Record<Channel, string> = {
   A: 'var(--aqua)',

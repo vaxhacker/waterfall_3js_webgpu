@@ -1,4 +1,4 @@
-import type { XmasGarland, XmasTheme } from '../../sim/christmas'
+import type { XmasGarland, XmasTheme } from '../../../simulation/plants/christmas/christmas'
 import { themeColors, type Color } from './baubles'
 import type { Sight, XmasPart } from './parts'
 import { boughPoint, dice, outline, skinAt, twigPoint, twigsOf, type ChristmasTree, type Point3 } from './shape'

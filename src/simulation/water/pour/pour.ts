@@ -1,5 +1,5 @@
-import { syrupDrag } from './syrup'
-import type { Settings } from './settings'
+import { syrupDrag } from '../liquids/syrup'
+import type { Settings } from '../../settings/settings'
 import { Vector3 } from 'three'
 
 export const nozzles = ['Stream', 'Fan', 'Shower', 'Helix', 'Fountain'] as const

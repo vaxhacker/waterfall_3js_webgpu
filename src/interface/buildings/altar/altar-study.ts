@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { altarKeys, type AltarSettings } from '../sim/altar'
+import { altarKeys, type AltarSettings } from '../../../simulation/buildings/altar/altar'
 import { height, projection, width } from './altar-projection'
-import { watchMeter } from './window-stack'
-import styles from './styles/altar-study.css'
+import { watchMeter } from '../../windows/window-stack'
+import styles from './altar-study.css'
 
 const limit = 48
 const pulse = 2*Math.PI/2.4

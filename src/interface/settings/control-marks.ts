@@ -1,5 +1,5 @@
 import type { ReactiveControllerHost } from 'lit'
-import { emit } from './events'
+import { emit } from '../controls/events'
 import type { Field } from './fields'
 
 const request = 'get-control-marks'

@@ -2,7 +2,7 @@
  * TOXIC: scum, sludge and the glow of waste in the water. Its window is in
  * toxic.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { pours, toxicKeys } from './toxic-settings'
 
 export const toxicApp = defineApp({

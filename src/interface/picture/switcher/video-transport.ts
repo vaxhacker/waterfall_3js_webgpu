@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import type { Crossfader } from '../sim/crossfader'
-import { beatLengths } from '../sim/switcher'
+import type { Crossfader } from '../../../simulation/scenes/crossfader/crossfader'
+import { beatLengths } from '../../../simulation/picture/switcher/switcher'
 
 /** Transport controls on the A/B rail. State belongs to the mix. */
 export function videoKeys(mix: Crossfader, changed: () => void) {

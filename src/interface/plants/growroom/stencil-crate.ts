@@ -2,7 +2,7 @@ import { html, LitElement, svg } from 'lit'
 import { markFalls, markLeaf } from './hemp-mark'
 import { sequence } from './growroom-leaf'
 import { signLetters } from './sign-letters'
-import styles from './styles/growroom-prop.css'
+import styles from './growroom-prop.css'
 
 const rand = sequence(31)
 // Bare wood shows through where the stencil brush ran dry.

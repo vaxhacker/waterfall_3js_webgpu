@@ -1,6 +1,6 @@
 import { Vector3, type Ray } from 'three'
-import { barrelPositions } from './foundry'
-import type { Settings } from './settings'
+import { barrelPositions } from '../buildings/foundry/foundry'
+import type { Settings } from '../settings/settings'
 import { quenchEnergy } from './thermal'
 
 export const DRUMS = 6

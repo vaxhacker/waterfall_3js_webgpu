@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export type Point = readonly [x: number, y: number, z: number]
 const smooth = (from: number, to: number, at: number) => {

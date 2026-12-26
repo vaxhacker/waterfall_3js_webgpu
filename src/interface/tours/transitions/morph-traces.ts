@@ -1,5 +1,5 @@
-import { morphTravel, type SlideOptions } from '../sim/slides'
-import { transitionClock, transitionDefaults, transitionUniforms } from '../sim/transition'
+import { morphTravel, type SlideOptions } from '../../../simulation/tours/transitions/slides'
+import { transitionClock, transitionDefaults, transitionUniforms } from '../../../simulation/tours/transitions/transition'
 
 const mix = (a: number, b: number, weight: number) => a + (b - a) * weight
 function smooth(lo: number, hi: number, v: number) {

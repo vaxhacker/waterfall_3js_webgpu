@@ -1,9 +1,9 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { opticalKeys, relevantZones, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '../sim/zone-effects'
-import { zoneLabels } from '../sim/zones'
-import { emit, type Field, SettingsPanel } from './fields'
-import controls from './styles/color-controls.css'
-import styles from './styles/zone-sends.css'
+import { opticalKeys, relevantZones, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '../../simulation/picture/zone-effects'
+import { zoneLabels } from '../../simulation/picture/zones'
+import { emit, type Field, SettingsPanel } from '../settings/fields'
+import controls from './color/color-controls.css'
+import styles from './zone-sends.css'
 
 /** The light controls of a second scene. Bending and depth need water. */
 const lightKeys = (mode: Coverage) => opticalKeys.filter((key) =>

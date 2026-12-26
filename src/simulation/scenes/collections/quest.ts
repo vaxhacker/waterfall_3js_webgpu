@@ -1,6 +1,6 @@
-import { habitat, hearth } from './scene-sounds'
-import type { Settings } from './settings'
-import type { SlideOptions } from './slides'
+import { habitat, hearth } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
+import type { SlideOptions } from '../../tours/transitions/slides'
 
 interface QuestScene {
   name: string

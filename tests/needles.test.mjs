@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { Ray, Vector3 } from 'three'
 
 const { outputFiles } = await build({
-  stdin: { contents: "export { needle } from './src/gpu/needles'", resolveDir: process.cwd() },
+  stdin: { contents: "export { needle } from './src/renderer/plants/needles'", resolveDir: process.cwd() },
   platform: 'node', format: 'esm', target: 'es2022', bundle: true, write: false,
 })
 const { needle } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

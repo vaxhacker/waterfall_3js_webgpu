@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
-import { mosaicHeight as rows, mosaicWidth as cols, pickedHue, pictureBounds, type PictureSignals } from '../sim/picture-signals'
-import type { Settings } from '../sim/settings'
-import type { Sidechain } from '../sim/sidechain'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { HeldSettings } from './held-value'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/picture-sampler.css'
+import { mosaicHeight as rows, mosaicWidth as cols, pickedHue, pictureBounds, type PictureSignals } from '../../../simulation/modulation/synesthesia/picture-signals'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import { HeldSettings } from '../../settings/held-value'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './picture-sampler.css'
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n))
 const percent = (n: number) => Math.round(n * 1000) / 10

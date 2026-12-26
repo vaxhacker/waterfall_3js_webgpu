@@ -1,12 +1,12 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { isTrigger, isPictureLane, pictureTarget, scoreSource, sensorIndex, sceneSensors } from '../sim/scene-signals'
+import { type ChainLane, type Parameter, type RouteRange, type Settings } from '../../../simulation/settings/settings'
+import { isTrigger, isPictureLane, pictureTarget, scoreSource, sensorIndex, sceneSensors } from '../../../simulation/modulation/scene-signals'
 import { depthFor, display, predict } from './input-routing'
-import { foundation } from './foundation'
-import './route-amount'
-import slider from './styles/slider.css'
-import './chain-lane'
-import './route-range'
+import { foundation } from '../../controls/foundation'
+import '../route-amount'
+import slider from '../../controls/slider.css'
+import '../../effects/compressors/chain-lane'
+import '../route-range'
 
 export type SidechainValue = { lane: ChainLane | 0; amount: number; range: RouteRange | undefined }
 

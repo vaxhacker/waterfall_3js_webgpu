@@ -1,5 +1,5 @@
 import type { Stroke } from './macro-gestures'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // Small groups of controls for one sounding part. Resolve the gate against
 // the current scene when the rack first opens. A hand edit can have muted

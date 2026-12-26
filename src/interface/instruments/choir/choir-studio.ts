@@ -1,13 +1,13 @@
 import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { choirVowels } from '../sim/slow-tones'
-import { formants } from '../sim/soundscape'
-import { InstrumentPanel } from './instrument-panel'
+import { busAudible, noSignal, type MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { controls, defaults, type Settings } from '../../../simulation/settings/settings'
+import { choirVowels } from '../../../simulation/instruments/drone/slow-tones'
+import { formants } from '../../../simulation/sound/soundscape'
+import { InstrumentPanel } from '../instrument-panel'
 import { paintGlass } from './choir-glass'
-import './stereo-meter'
-import styles from './styles/choir-studio.css'
+import '../../sound/mixer/stereo-meter'
+import styles from './choir-studio.css'
 
 const vowels = ['oo', 'ah', 'ee']
 const vowelName = (value: number) => vowels[value / 50] ?? (value < 50 ? 'oo to ah' : 'ah to ee')

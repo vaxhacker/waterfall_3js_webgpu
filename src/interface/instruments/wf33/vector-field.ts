@@ -4,10 +4,10 @@
  * and places, and reports where the stick was put.
  */
 import { html, LitElement, nothing, svg } from 'lit'
-import { wf33Blend } from '../sim/wf33-path'
-import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
-import styles from './styles/vector-field.css'
+import { wf33Blend } from '../../../simulation/instruments/wf33/wf33-path'
+import { emit } from '../../controls/events'
+import { PressDrag, snap } from '../../controls/press-drag'
+import styles from './vector-field.css'
 
 /** Right and up, each from -1 to 1. */
 export type FieldPlace = readonly [right: number, up: number]

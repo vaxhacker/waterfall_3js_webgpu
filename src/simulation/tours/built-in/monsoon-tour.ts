@@ -1,5 +1,5 @@
-import type { ReelCue, ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue, ReelScene } from '../reels'
+import { dissolve, shoot } from '../shoot'
 
 // One storm in five movements. Every key is the dominant of the next one,
 // so the harmony falls by fifths, E A D G C, while the pressure does.

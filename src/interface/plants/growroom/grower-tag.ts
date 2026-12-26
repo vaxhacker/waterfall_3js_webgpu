@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
 import { signLetters } from './sign-letters'
-import { tapeLabel } from './track-lettering'
+import { tapeLabel } from '../../controls/lettering/track-lettering'
 import './hemp-mark'
-import styles from './styles/grower-tag.css'
+import styles from './grower-tag.css'
 
 /** A paper tag on a string: printed by the brand, filled in by hand. */
 export class GrowerTag extends LitElement {

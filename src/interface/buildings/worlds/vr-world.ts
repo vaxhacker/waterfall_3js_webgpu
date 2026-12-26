@@ -1,5 +1,5 @@
-import { webRecipes, webWorld } from '../sim/vr-world'
-import type { ParameterBankSpec } from './parameter-bank'
+import { webRecipes, webWorld } from '../../../simulation/buildings/worlds/vr-world'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 export const webBank: ParameterBankSpec = {
   title: 'VRML worlds',
   help: 'Combine models with the SGI VRML look or keep your own lighting. Model rotation under Flight & primitives also turns the orb and rings.',

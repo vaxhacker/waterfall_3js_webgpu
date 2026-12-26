@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { forgeDials, forgeWheel } from './forge'
-import type { Settings } from './settings'
+import { defineDials } from '../settings/dials'
+import { forgeDials, forgeWheel } from './forge/forge'
+import type { Settings } from '../settings/settings'
 
 export const terraces = defineDials({
   rainTemple: [

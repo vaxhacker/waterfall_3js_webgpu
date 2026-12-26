@@ -1,9 +1,9 @@
 import { watchStack } from './window-stack'
 import { titleStripes } from './title-stripes'
-import { icon } from './icons'
+import { icon } from '../controls/icons'
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit'
-import { emit, focusWindow } from './events'
-import styles from './styles/window-motion.css'
+import { emit, focusWindow } from '../controls/events'
+import styles from './window-motion.css'
 
 type WindowHost = HTMLElement & ReactiveControllerHost & { folded: boolean }
 

@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 
 // Another way to lay a pile, in which every boulder rolls toward the first one
 // until it leans on whoever is between them. Where one stands then depends on
-// all the others, whatever src/sim/rock-places.ts does.
+// all the others, whatever src/simulation/land/rocks/rock-places.ts does.
 const leaning = `
 export function layPile(falls, pile) {
   globalThis.layings = (globalThis.layings ?? 0) + 1
@@ -23,13 +23,13 @@ async function bundle(plugins = []) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        export { BoulderPile } from './src/sim/boulder-pile'
-        export { BoulderBench } from './src/ui/boulder-bench'
-        export { laid } from './src/ui/boulder-poses'
-        export { boulderLayout, eye } from './src/ui/boulder-view'
-        export { writeRocks } from './src/sim/placed-rocks'
-        export { boulderShapes } from './src/sim/boulder-shapes'
-        export { rockMesh } from './src/sim/rock-shapes'`,
+        export { BoulderPile } from './src/simulation/land/rocks/boulder-pile'
+        export { BoulderBench } from './src/interface/land/rocks/boulder-bench'
+        export { laid } from './src/interface/land/rocks/boulder-poses'
+        export { boulderLayout, eye } from './src/interface/land/rocks/boulder-view'
+        export { writeRocks } from './src/simulation/land/rocks/placed-rocks'
+        export { boulderShapes } from './src/simulation/land/rocks/boulder-shapes'
+        export { rockMesh } from './src/simulation/land/rocks/rock-shapes'`,
       resolveDir: process.cwd(),
     },
     bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.bin': 'binary' }, plugins,

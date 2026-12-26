@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import styles from '../styles/option-set.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './option-set.css'
 
 export interface Option {
   id: string

@@ -1,4 +1,4 @@
-import { once } from '../../sim/once'
+import { once } from '../../../simulation/core/once'
 import { accents, aliases, letters } from './letters'
 
 /** A repeatable run of numbers from 0 to 1 for one name, so a drawing

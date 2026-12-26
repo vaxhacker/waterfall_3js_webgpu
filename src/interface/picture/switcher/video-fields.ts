@@ -1,5 +1,5 @@
-import { dialsOf, switcherDials, type Switcher, type SwitcherDial } from '../sim/switcher'
-import { rangeField } from './range-field'
+import { dialsOf, switcherDials, type Switcher, type SwitcherDial } from '../../../simulation/picture/switcher/switcher'
+import { rangeField } from '../../controls/range-field'
 
 export function videoFields(value: Switcher, set: (key: SwitcherDial, next: number) => void) {
   return dialsOf(value.name).map((key) => {

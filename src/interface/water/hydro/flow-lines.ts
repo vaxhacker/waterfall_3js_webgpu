@@ -1,6 +1,6 @@
-import { riverFlow } from '../sim/discharge'
-import { fallsHalf, lip, type PoolFlow, threadScatter } from '../sim/pool-flow'
-import type { Settings } from '../sim/settings'
+import { riverFlow } from '../../../simulation/water/discharge'
+import { fallsHalf, lip, type PoolFlow, threadScatter } from '../../../simulation/water/pool/pool-flow'
+import type { Settings } from '../../../simulation/settings/settings'
 
 /** What a picture of the pool shows: metres at its upper left corner, and pixels to a metre. */
 export interface PoolView { left: number, top: number, scale: number }

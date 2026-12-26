@@ -1,13 +1,13 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { draftFrame, type Settings } from '../sim/settings'
-import { Terrain } from '../sim/terrain'
-import { InstrumentDisplay } from './instrument-display'
-import { crownWood, redwoodTop } from './redwoods/tops'
-import { patience, type Clearing, type RedwoodGrove } from './redwoods/grove'
-import type { Redwood } from './redwoods/sites'
-import fogShader from './redwoods/window.wgsl'
-import { FLOAT } from './vertex-layouts'
-import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import { draftFrame, type Settings } from '../../../simulation/settings/settings'
+import { Terrain } from '../../../simulation/land/terrain/terrain'
+import { InstrumentDisplay } from '../../windows/instrument-display'
+import { crownWood, redwoodTop } from './tops'
+import { patience, type Clearing, type RedwoodGrove } from './grove'
+import type { Redwood } from './sites'
+import fogShader from './window.wgsl'
+import { FLOAT } from '../../core/vertex-layouts'
+import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from '../../windows/window-stage'
 
 interface RedwoodSize {
   /** The canvas in device pixels, and how many of them make a CSS pixel. */

@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
-import { stoneDefaults } from './stone'
+import type { Settings } from '../../settings/settings'
+import type { Terrain } from '../../land/terrain/terrain'
+import { stoneDefaults } from '../../objects/stone'
 
 export const skipPatterns = ['Wander', 'Sweep', 'Crossfire', 'Fan', 'Pinwheel'] as const
 type Pattern = (typeof skipPatterns)[number]

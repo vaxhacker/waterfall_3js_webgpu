@@ -1,4 +1,4 @@
-import { searchEntry, searchQuery } from '../sim/library-search'
+import { searchEntry, searchQuery } from '../../simulation/scenes/library-search'
 import { achievements, categories, levels, type Achievement } from './catalog'
 import type { AchievementProgress } from './progress'
 

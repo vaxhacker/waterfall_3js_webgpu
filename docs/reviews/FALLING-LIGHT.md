@@ -12,7 +12,7 @@
 4. Increase **Forward light bias** and orbit. The angle between each world-space lamp and the camera controls which glints brighten. **Light diffusion in water** broadens that response.
 5. Resume playback. Move **Light through strands** between zero and two to watch moving folds break the light into shafts.
 
-The Key, Fill and Rim fixtures are shared with the rest of the scene. A lamp’s power, position, color temperature, tint and flicker follow the same settings when viewed through the curtain. The model estimates thickness and directional scattering in the [sheet shader](../../src/gpu/falls.wgsl). It approximates light transport.
+The Key, Fill and Rim fixtures are shared with the rest of the scene. A lamp’s power, position, color temperature, tint and flicker follow the same settings when viewed through the curtain. The model estimates thickness and directional scattering in the [sheet shader](../../src/renderer/water/falls/falls.wgsl). It approximates light transport.
 
 ## Reflect the gorge
 
@@ -24,7 +24,7 @@ Under **Fluid → Whitewater → Local reflections**, try **Sheet reflections** 
 
 Clear water reflects most strongly at a grazing angle. The metallic surface reflects much more of the world head-on. Compare the lip and the base of each fall. Local reflections support water, methane, liquid metal, oil, glue, honey, molasses, maple syrup and mixtures containing them. Fully frozen falls, inactive flows and library miniatures skip the dedicated capture.
 
-A [local camera](../../src/gpu/local-reflection.ts) records six views of the nearby bank, planting, pool and sky. Each texel stores color and inverse radial distance. The [reflection lookup](../../src/gpu/local-ray.wgsl) uses that distance twice to compensate for the sample point moving away from the camera. Roughness and surface footprint select a filtered level. Suspended liquid shapes and the waterfall can [share the capture](../../src/gpu/renderer.ts).
+A [local camera](../../src/renderer/water/pool/local-reflection.ts) records six views of the nearby bank, planting, pool and sky. Each texel stores color and inverse radial distance. The [reflection lookup](../../src/renderer/water/pool/local-ray.wgsl) uses that distance twice to compensate for the sample point moving away from the camera. Roughness and surface footprint select a filtered level. Suspended liquid shapes and the waterfall can [share the capture](../../src/renderer/core/renderer.ts).
 
 The probe has one point of view. A surface hidden behind a bank cannot be recovered from that location. The renderer normally refreshes one face per frame, so moving objects can appear a few frames late. Large changes refresh all six. A frozen photo reuses the same capture for its sampling passes. Fine texture, multiple bounces and reflections of the reflecting object itself have limits.
 

@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 // No deformation, tint or extra movement in a scene made before these controls.
 export const shroomDefaults = {

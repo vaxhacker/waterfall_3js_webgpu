@@ -1,13 +1,13 @@
 import { html } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { CameraRig } from '../sim/camera'
-import type { FallsAudio } from '../sim/sound'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Bus } from '../sim/mixer'
-import { instrumentOn } from './instrument-catalog'
-import { SettingsPanel } from './fields'
-import styles from './styles/audio.css'
-import './instrument-view'
+import { controls, type Parameter, type Settings } from '../../simulation/settings/settings'
+import type { CameraRig } from '../../simulation/camera/camera'
+import type { FallsAudio } from '../../simulation/sound/sound'
+import type { VideoFeed } from '../../renderer/windows/video-monitor'
+import type { Bus } from '../../simulation/sound/mixer/mixer'
+import { instrumentOn } from '../apps/instrument-catalog'
+import { SettingsPanel } from '../settings/fields'
+import styles from './audio.css'
+import '../apps/instrument-view'
 
 const shared: Parameter[] = ['audioResponse', 'audioDrive', 'audioCutoff', 'audioEcho', 'audioOrbit']
 

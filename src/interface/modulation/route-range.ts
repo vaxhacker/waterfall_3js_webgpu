@@ -1,10 +1,10 @@
-import { logarithmicDial } from '../sim/dials'
-import { fittingScale } from '../sim/modulation'
-import { numberField } from './number-field'
+import { logarithmicDial } from '../../simulation/settings/dials'
+import { fittingScale } from '../../simulation/modulation/modulation'
+import { numberField } from '../controls/number-field'
 import { LitElement, html, nothing } from 'lit'
-import { controls, type Parameter, type RouteRange } from '../sim/settings'
-import focus from './styles/focus.css'
-import styles from './styles/route-range.css'
+import { controls, type Parameter, type RouteRange } from '../../simulation/settings/settings'
+import focus from '../controls/focus.css'
+import styles from './route-range.css'
 
 const rangeHelp = 'Connect the source to a chosen span. At full amount, this mapping sets the value. Reduce amount to blend with the original.'
 

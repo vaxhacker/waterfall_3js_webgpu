@@ -1,7 +1,7 @@
-import { once } from '../sim/once'
-import { tours, type Cue, type Tour } from '../sim/tours'
-import { tourTiming } from '../sim/tour-timing'
-import { transitionDuration } from '../sim/transition'
+import { once } from '../../simulation/core/once'
+import { tours, type Cue, type Tour } from '../../simulation/tours/tours'
+import { tourTiming } from '../../simulation/tours/tour-timing'
+import { transitionDuration } from '../../simulation/tours/transitions/transition'
 import type { Feat } from './catalog'
 
 /** A long tour needs stops, not one very long hold. */

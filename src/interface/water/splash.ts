@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
-import { splashDefaults, splashRecipes } from '../sim/splash'
-import { emit } from './events'
-import './preset-picker'
-import { ToolControls } from './tool-face'
+import { splashDefaults, splashRecipes } from '../../simulation/water/splash'
+import { emit } from '../controls/events'
+import '../settings/preset-picker'
+import { ToolControls } from '../apps/tools/tool-face'
 
 class SplashControls extends ToolControls {
   protected override render() {

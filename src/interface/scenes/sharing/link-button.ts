@@ -1,10 +1,10 @@
-import { beginCopy } from './clipboard'
+import { beginCopy } from '../../controls/clipboard'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { playSite, presetURL, tourURL } from '../sim/share'
-import type { Tour } from '../sim/tours'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import styles from './styles/link-button.css'
+import { playSite, presetURL, tourURL } from '../../../simulation/scenes/sharing/share'
+import type { Tour } from '../../../simulation/tours/tours'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
+import styles from './link-button.css'
 
 /** A single copy gesture for short text, catalog links and async tour links.
  * If the clipboard refuses access, offer the original value for manual copy. */

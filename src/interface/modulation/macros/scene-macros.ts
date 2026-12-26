@@ -1,4 +1,4 @@
-import { ownerIcon } from './app-activity'
+import { ownerIcon } from '../../apps/app-activity'
 import type { MacroAssignment } from './macro-target'
 import './macro-target'
 import type { MacroLookPicker } from './macro-look-picker'
@@ -9,9 +9,9 @@ import './tape-label'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { macroKeys, type MacroTarget, type SceneMacro } from '../sim/macro-dials'
-import type { MacroLook } from '../sim/macro-look'
-import { lookFor, matchingScheme } from '../sim/macro-schemes'
+import { macroKeys, type MacroTarget, type SceneMacro } from '../../../simulation/modulation/macros/macro-dials'
+import type { MacroLook } from '../../../simulation/modulation/macros/macro-look'
+import { lookFor, matchingScheme } from '../../../simulation/modulation/macros/macro-schemes'
 import {
   availableTarget,
   macroLabelLimit,
@@ -21,16 +21,16 @@ import {
   packMacros,
   targetValue,
   unpackMacros,
-} from '../sim/macros'
-import type { Parameter, Settings } from '../sim/settings'
-import type { Wearing } from '../sim/slides'
-import { ActionMenu, type Action } from './action-menu'
-import { searchSettings, sliderLabel } from './catalog'
+} from '../../../simulation/modulation/macros/macros'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import type { Wearing } from '../../../simulation/tours/transitions/slides'
+import { ActionMenu, type Action } from '../../controls/action-menu'
+import { searchSettings, sliderLabel } from '../../settings/catalog'
 import { isKnob } from './control-face'
-import { SettingsPanel, type SliderDress } from './fields'
-import { icon } from './icons'
-import { pathFor } from './paths'
-import styles from './styles/scene-macros.css'
+import { SettingsPanel, type SliderDress } from '../../settings/fields'
+import { icon } from '../../controls/icons'
+import { pathFor } from '../../settings/paths'
+import styles from './scene-macros.css'
 
 // The browser sends storage events only to other documents. The floating
 // and inline panels in this document also need to notice each other's saves.

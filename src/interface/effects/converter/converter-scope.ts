@@ -1,8 +1,8 @@
 import { html, LitElement, svg } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/converter-scope.css'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { foundation } from '../../controls/foundation'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './converter-scope.css'
 
 const grid = Array.from({ length: 21 }, (_, i) => 'M' + 24*i + ' 0v100').join('')
 const ruler = [50, 200, 1000, 5000, 15000]

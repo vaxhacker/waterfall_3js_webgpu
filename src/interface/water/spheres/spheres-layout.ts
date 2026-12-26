@@ -1,8 +1,8 @@
-import type { Simulation } from '../sim/dynamics'
-import { dripMoment, hangingDrop } from '../sim/drips'
-import { draftFrame } from '../sim/frames'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../sim/suspended'
+import type { Simulation } from '../../../simulation/core/dynamics'
+import { dripMoment, hangingDrop } from '../../../simulation/water/droplets/drips'
+import { draftFrame } from '../../../simulation/core/frames'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../../../simulation/water/spheres/suspended'
 import { sphereBank } from './suspended'
 
 export const sphereKeys = Object.keys(suspension.controls) as (keyof typeof suspension.controls)[]

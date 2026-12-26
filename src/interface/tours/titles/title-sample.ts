@@ -1,9 +1,9 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { StyleId } from '../sim/tour-intro'
-import { sheet } from './titles/brushes'
-import { TitlePress } from './titles/press'
-import { titleStyles } from './titles/styles'
-import styles from './styles/title-sample.css'
+import type { StyleId } from '../../../simulation/tours/tour-intro'
+import { sheet } from './brushes'
+import { TitlePress } from './press'
+import { titleStyles } from './styles'
+import styles from './title-sample.css'
 
 /** Letters for a picture this small. The painter is the one that viewers see. */
 const zoom = 1.75

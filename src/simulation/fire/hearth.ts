@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
-import type { Body } from './dynamics'
-import type { Settings } from './settings'
+import type { Body } from '../core/dynamics'
+import type { Settings } from '../settings/settings'
 
 export const PIT = new Vector3(-2.52, 0.68, 4.32)
 export type StickState = 'Ready' | 'Airborne' | 'Heating' | 'Held' | 'Floating' | 'Resting'

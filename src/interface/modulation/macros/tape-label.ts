@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { Density } from './hardware/density'
-import { drawTape, pieces } from './hardware/tape'
-import styles from './styles/tape-label.css'
+import { Density } from '../../controls/hardware/density'
+import { drawTape, pieces } from '../../controls/hardware/tape'
+import styles from './tape-label.css'
 
 /** A name in marker on masking tape, on two strips when it is long. The same
  * seed always tears the tape and forms the letters the same way. It is a

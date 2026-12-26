@@ -1,9 +1,9 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import { antlerTip } from '../gpu/deer-antlers'
-import type { DeerFinder } from '../gpu/deer-monitor'
-import { rigOf, type Animal } from '../gpu/deer-rig'
-import { seedOf, type Deer } from '../gpu/deer-sites'
-import { aloft } from '../gpu/window-stage'
+import { antlerTip } from '../../../renderer/objects/deer/deer-antlers'
+import type { DeerFinder } from '../../../renderer/objects/deer/deer-monitor'
+import { rigOf, type Animal } from '../../../renderer/objects/deer/deer-rig'
+import { seedOf, type Deer } from '../../../renderer/objects/deer/deer-sites'
+import { aloft } from '../../../renderer/windows/window-stage'
 
 export const antlerSides = [1, -1] as const
 /** Radians that the nose of a standing deer hangs below level. */

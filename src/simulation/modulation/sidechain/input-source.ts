@@ -1,7 +1,7 @@
-import { brand } from '../brand'
-import { logger } from './event-log'
+import { brand } from '../../../brand'
+import { logger } from '../../events/event-log'
 import { tabAudio, tabFailure } from './sidechain-capture'
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '../../sound/audio-nodes'
 
 function micFailure(error: unknown) {
   const name = error && typeof error === 'object' && 'name' in error ? error.name : ''

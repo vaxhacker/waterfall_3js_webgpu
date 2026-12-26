@@ -1,9 +1,9 @@
-import { hasHeight, high, low, middle, sayFigure, type FallWithHeight } from '../../../encyclopedia/entry'
-import { entryOf } from '../../../encyclopedia/index'
-import { fade, shape, texture, type Ink } from '../../reference/brush'
-import type { PaintBar, PaintGround } from '../../reference/scale-bars'
-import { rock } from '../rocks'
-import { deep, fallingStrip, mist, stream } from '../water'
+import { hasHeight, high, low, middle, sayFigure, type FallWithHeight } from '../entry'
+import { entryOf } from '../index'
+import { fade, shape, texture, type Ink } from '../parts/brush'
+import type { PaintBar, PaintGround } from '../parts/scale-bars'
+import { rock } from '../pages/rocks'
+import { deep, fallingStrip, mist, stream } from '../pages/water'
 import { ragged } from './montage'
 
 /** Sky and the pool that every fall lands in. */

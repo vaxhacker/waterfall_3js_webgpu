@@ -1,7 +1,7 @@
-import type { ReelCue } from './reels'
-import { habitat } from './scene-sounds'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue } from '../reels'
+import { habitat } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
 
 // The falls in the woods near Grand Marais, Michigan.
 const fall = shoot(

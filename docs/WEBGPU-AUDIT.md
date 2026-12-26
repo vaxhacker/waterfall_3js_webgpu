@@ -2,17 +2,17 @@
 
 ## Picking a live resolution
 
-Start at **Native** to inspect spray, leaves, hatching and lettering. For slow draws try **Performance → Render scale → 85%**, then **75%**. These settings shade about 72% and 56% of the scene pixels at the same output size. The [spatial reconstruction pass](../src/gpu/reconstruction.wgsl) estimates edges from the current image. A droplet between input samples can still disappear. The [scale study](PERFORMANCE.md) covers sharpness and motion.
+Start at **Native** to inspect spray, leaves, hatching and lettering. For slow draws try **Performance → Render scale → 85%**, then **75%**. These settings shade about 72% and 56% of the scene pixels at the same output size. The [spatial reconstruction pass](../src/renderer/core/reconstruction.wgsl) estimates edges from the current image. A droplet between input samples can still disappear. The [scale study](PERFORMANCE.md) covers sharpness and motion.
 
 The [WebGPU feature list](https://www.w3.org/TR/webgpu/) exposes no DLSS switch. [NVIDIA Streamline](https://developer.nvidia.com/blog/how-to-integrate-nvidia-dlss-4-into-your-game-with-nvidia-streamline/) uses native graphics APIs. [DLSS Super Resolution](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS.md) takes depth, motion vectors and jitter. A browser temporal upscaler would have to handle moving water, refraction, spray and history resets on cuts. Camera motion alone misses those changes. [AMD’s temporal upscaling guide](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-upscaler/) describes reactive masks for particles.
 
 ## Where the work changes
 
-- The main camera and the pool reflection [fill depth](../src/gpu/scene.wgsl) for solid banks and buildings before shading their materials. Both draws share the same render pass, pipelines and less-equal test. This trades extra vertices for a chance to skip hidden fragments. Previews skip the extra draw. On Low both views use it only [within a geometry budget](reviews/LOW-GPU.md).
-- [Scans](../src/gpu/scan-visibility.ts) use separate camera and reflection lists. Bounds allow for wind, fans and growth. Warps and snapped projections bypass frustum culling. The sun keeps offscreen casters. Leaf edges retain draw order.
-- [Plant preparation](../src/gpu/preparation.ts) records whole hemp fans. Skipping invisible fans can increase draw calls at partial density. Vines keep their original offsets.
-- [Static panoramas](../src/gpu/static-sky.ts) can reuse six levels of reflection radiance. The visible sky still updates every draw. Uploads, lighting edits, movement and lightning can trigger fresh captures.
-- [Index buffers](../src/gpu/renderer.ts) use 16 bits where the last vertex fits. Water tessellation stays intact. Two camera lists add 64 KiB per renderer. Disabling shadows replaces a full stage’s 36 MiB sun map with one depth texel before driver alignment. Re-enabling shadows, editing a fan or changing plant variation refreshes the map.
+- The main camera and the pool reflection [fill depth](../src/renderer/core/scene.wgsl) for solid banks and buildings before shading their materials. Both draws share the same render pass, pipelines and less-equal test. This trades extra vertices for a chance to skip hidden fragments. Previews skip the extra draw. On Low both views use it only [within a geometry budget](reviews/LOW-GPU.md).
+- [Scans](../src/renderer/land/terrain/scan-visibility.ts) use separate camera and reflection lists. Bounds allow for wind, fans and growth. Warps and snapped projections bypass frustum culling. The sun keeps offscreen casters. Leaf edges retain draw order.
+- [Plant preparation](../src/renderer/land/terrain/preparation.ts) records whole hemp fans. Skipping invisible fans can increase draw calls at partial density. Vines keep their original offsets.
+- [Static panoramas](../src/renderer/sky/static-sky.ts) can reuse six levels of reflection radiance. The visible sky still updates every draw. Uploads, lighting edits, movement and lightning can trigger fresh captures.
+- [Index buffers](../src/renderer/core/renderer.ts) use 16 bits where the last vertex fits. Water tessellation stays intact. Two camera lists add 64 KiB per renderer. Disabling shadows replaces a full stage’s 36 MiB sun map with one depth texel before driver alignment. Re-enabling shadows, editing a fan or changing plant variation refreshes the map.
 
 ## Matched draws
 

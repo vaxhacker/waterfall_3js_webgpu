@@ -1,8 +1,8 @@
-import { audioModule, sceneFailure } from './audio-module'
+import { audioModule, sceneFailure } from '../../sound/audio-module'
 import { converterKeys, type ConverterDesign } from './converter-design'
 import { converterDelay, converterTables, type ConverterMeter } from './converter-kernel'
 import { converterName, converterSource } from './converter-processor'
-import { peakReader } from './audio-nodes'
+import { peakReader } from '../../sound/audio-nodes'
 
 const install = audioModule(converterSource)
 

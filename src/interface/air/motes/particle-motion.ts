@@ -1,7 +1,7 @@
-import { PIT } from '../sim/hearth'
-import type { Family } from '../sim/mote-air'
-import { evenMotes } from '../sim/mote-clocks'
-import type { Settings } from '../sim/settings'
+import { PIT } from '../../../simulation/fire/hearth'
+import type { Family } from '../../../simulation/air/motes/mote-air'
+import { evenMotes } from '../../../simulation/air/motes/mote-clocks'
+import type { Settings } from '../../../simulation/settings/settings'
 import { type ChamberAir, mistOff, mistTravel } from './dryft-air'
 import { desk } from './dryft-desk'
 

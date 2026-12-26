@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const converter = defineDials({
   audioConverterBypass: [1, 'Master · Converter bypass', 0, 1, 1, '',

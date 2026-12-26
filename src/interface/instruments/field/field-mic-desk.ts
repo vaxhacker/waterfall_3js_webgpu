@@ -1,16 +1,16 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import { fieldRecordings } from '../sim/field-design'
+import { fieldRecordings } from '../../../simulation/instruments/field/field-design'
 import { arrange, capsules, fieldMics, fitMic, layouts, micKey, micKeys, rooms, stands, tracks,
-  type FieldMix, type Stand } from '../sim/field-mic-design'
-import type { FieldReader, FieldSource } from '../sim/field-monitor'
-import type { RoomState } from '../sim/field-room'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { InstrumentPanel } from './instrument-panel'
+  type FieldMix, type Stand } from '../../../simulation/instruments/field/field-mic-design'
+import type { FieldReader, FieldSource } from '../../../simulation/instruments/field/field-monitor'
+import type { RoomState } from '../../../simulation/instruments/field/field-room'
+import { controls, defaults, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { InstrumentPanel } from '../instrument-panel'
 import { micDrawing, micInks } from './field-mic-drawings'
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '../../controls/visible-meter'
 import './field-stand-map'
-import styles from './styles/field-mic-desk.css'
+import styles from './field-mic-desk.css'
 
 const setups = layouts.map((label, i) => ({ label, mix: arrange(i) }))
 const pattern = {

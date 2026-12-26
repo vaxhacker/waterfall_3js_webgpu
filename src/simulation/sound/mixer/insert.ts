@@ -1,13 +1,13 @@
-import { analogKeys } from './analog-design'
-import { glideLead } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
-import type { KeyReader } from './bus-glue'
+import { analogKeys } from '../../effects/analog-design'
+import { glideLead } from '../audio-nodes'
+import { atAudioTime } from '../audio-timing'
+import type { KeyReader } from '../../effects/compressors/bus-glue'
 import { channelEffects, effectOrder, type RackEffect } from './effect-chains'
-import type { AreaResponse } from './environmental-acoustics'
-import type { EQScope, EQSolo } from './equalizer'
+import type { AreaResponse } from '../rooms/environmental-acoustics'
+import type { EQScope, EQSolo } from '../../effects/equalizer/equalizer'
 import { deviceKeys, isReturn, type TrackId } from './insert-design'
 import { eqProbe, insertPath, type InsertFrame, type InsertStage } from './insert-path'
-import type { SpaceLibrary } from './reverb-insert'
+import type { SpaceLibrary } from '../../effects/reverb/reverb-insert'
 
 type Order = readonly RackEffect[]
 export const sameOrder = (a: Order, b: Order) =>

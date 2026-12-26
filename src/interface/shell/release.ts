@@ -1,6 +1,6 @@
-import { logger } from '../sim/event-log'
-import { type Broadcast, BroadcastWatch } from './broadcast'
-import { foundation } from './foundation'
+import { logger } from '../../simulation/events/event-log'
+import { type Broadcast, BroadcastWatch } from '../capture/broadcast/broadcast'
+import { foundation } from '../controls/foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
 const storageKey = 'cascade:resume'

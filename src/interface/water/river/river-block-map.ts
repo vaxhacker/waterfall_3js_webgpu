@@ -1,6 +1,6 @@
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { riverCut, riverPoint, stationWidth } from '../sim/channel'
-import type { Settings } from '../sim/settings'
+import { riverFlow, riverVelocity } from '../../../simulation/core/environment'
+import { riverCut, riverPoint, stationWidth } from '../../../simulation/water/river/channel'
+import type { Settings } from '../../../simulation/settings/settings'
 import { clamp, ease, mix, type Point, wash } from './plate-brush'
 
 /** Drawing units of the whole plate. */

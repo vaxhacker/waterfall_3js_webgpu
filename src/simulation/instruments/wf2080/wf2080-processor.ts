@@ -1,4 +1,4 @@
-import { writtenRoot } from './mood-design'
+import { writtenRoot } from '../moods/mood-design'
 import { waveNames, type LoopZone } from './wf2080-waves'
 import { wfFold } from './wf2080-score'
 import { wfLayerKeys, type WfSound, type Wf2080Settings } from './wf2080-design'

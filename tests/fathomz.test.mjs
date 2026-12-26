@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './src/ui/fathomz-settings'
-      export { tankAnimals, tankGuests, tankNumbers } from './src/gpu/tank-monitor'
-      export { controls, defaults } from './src/sim/settings'
-      export { findApps } from './src/ui/app-directory'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './src/interface/objects/fathomz/fathomz-settings'
+      export { tankAnimals, tankGuests, tankNumbers } from './src/renderer/objects/fathomz/tank-monitor'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { findApps } from './src/interface/apps/app-directory'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -63,7 +63,7 @@ test('people find it by the words they would use', () => {
 })
 
 test('the tank changes the numbers of the shader that it means to', async () => {
-  const code = await readFile('src/gpu/common.wgsl', 'utf8'), start = code.indexOf('struct Globals {')
+  const code = await readFile('src/renderer/core/common.wgsl', 'utf8'), start = code.indexOf('struct Globals {')
   const fields = code.slice(start, code.indexOf('\n}', start)).replace(/\/\/.*$/gm, '')
   const places = {}
   let at = 0

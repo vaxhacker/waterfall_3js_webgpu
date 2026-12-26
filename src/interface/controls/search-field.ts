@@ -2,8 +2,8 @@ import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import { action } from './shared'
-import styles from './styles/search-field.css'
+import { action } from '../shell/shared'
+import styles from './search-field.css'
 
 /** A search box with a clear button. Escape clears it, and only an empty one
  * lets Escape through to close the window around it.

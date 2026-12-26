@@ -1,11 +1,11 @@
 import { html, LitElement } from 'lit'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import './face-picker'
-import type { FaceChoice } from './face-picker'
-import { icon } from './icons'
+import type { Settings } from '../../simulation/settings/settings'
+import { emit } from '../controls/events'
+import '../controls/face-picker'
+import type { FaceChoice } from '../controls/face-picker'
+import { icon } from '../controls/icons'
 import { matchesRecipe } from './preset-picker'
-import styles from './styles/look-pill.css'
+import styles from './look-pill.css'
 
 /** Ready-made looks in one pill: a list with a step back and forth beside it.
  * A look applies at once and can be undone like any other edit.

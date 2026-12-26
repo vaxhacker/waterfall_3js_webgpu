@@ -1,4 +1,4 @@
-import type { Wallpaper } from '../../sim/macro-look'
+import type { Wallpaper } from '../../../simulation/modulation/macros/macro-look'
 import { grit } from './lathe'
 
 /** Something to paint on, measured in CSS pixels. No control ever stands in

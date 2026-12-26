@@ -1,5 +1,5 @@
-import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { flyby, habitat, hearth, soundBeds } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
 
 type Headliner = {
   name: string

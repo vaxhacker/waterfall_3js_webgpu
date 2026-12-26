@@ -1,5 +1,5 @@
-import type { EditHistory } from '../sim/edit-history'
-import { settingLabel } from './catalog'
+import type { EditHistory } from '../../simulation/history/edit-history'
+import { settingLabel } from '../settings/catalog'
 import { describeInput, sceneName, stepWords } from './step-words'
 
 /** A step as one line of the sheet. Numbers stay numbers, for sorting. */

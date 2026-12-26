@@ -1,4 +1,4 @@
-import { cascade, dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from '../shoot'
 const orbit = shoot(
   {
     theme: 'Amber',

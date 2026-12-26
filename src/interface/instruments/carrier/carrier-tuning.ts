@@ -1,5 +1,5 @@
-import { divinePresets } from '../sim/audio-design'
-import { carrierControls, carrierDefaults, carrierPresets, type Carrier } from '../sim/carrier'
+import { divinePresets } from '../../../simulation/sound/audio-design'
+import { carrierControls, carrierDefaults, carrierPresets, type Carrier } from '../../../simulation/instruments/carrier/carrier'
 
 // Never copy the stored source level, even from a single-instrument tone.
 // Three mixes share a tuning with existing pairs. Keep one choice per sound.

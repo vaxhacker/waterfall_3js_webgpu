@@ -1,5 +1,5 @@
-import type { Point } from '../../placement/world'
-import type { LandArea } from '../deer-land'
+import type { Point } from '../../../placement/world'
+import type { LandArea } from '../deer/deer-land'
 
 /** Sample in small slices so a large orbit or a walking path cannot stall
  * input. The mask is only a guide. Each drop uses the full precision solver. */

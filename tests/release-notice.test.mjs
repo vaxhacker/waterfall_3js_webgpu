@@ -7,9 +7,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { ReleaseNotice } from './src/ui/release'
+      export { ReleaseNotice } from './src/interface/shell/release'
       export { nothing, ReactiveElement } from 'lit'
-      export { Broadcast } from './src/ui/broadcast'
+      export { Broadcast } from './src/interface/capture/broadcast/broadcast'
       export const page = { document, screen, location }
     `,
   },

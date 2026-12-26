@@ -1,4 +1,4 @@
-import type { EQScope } from '../sim/equalizer'
+import type { EQScope } from '../../../simulation/effects/equalizer/equalizer'
 
 // The selected strip mirrors the editor's exact FFT frame. Use the scope as
 // identity so two independent mixers or crossfading scenes cannot cross-talk.

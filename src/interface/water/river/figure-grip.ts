@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { controls, defaults, type Parameter } from '../sim/settings'
-import { emit } from './events'
-import focus from './styles/focus.css'
-import styles from './styles/figure-grip.css'
+import { controls, defaults, type Parameter } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './figure-grip.css'
 
 /** One part of an illustration that can be taken hold of. Place it with left
  * and top inside a positioned figure. `span` is how far the setting would

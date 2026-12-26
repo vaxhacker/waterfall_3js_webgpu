@@ -1,8 +1,8 @@
 import { LitElement, html, nothing } from 'lit'
-import { transitions, type SlideOptions, type Transition } from '../sim/slides'
-import { emit } from './events'
-import { foundation } from './foundation'
-import styles from './styles/transition-fields.css'
+import { transitions, type SlideOptions, type Transition } from '../../../simulation/tours/transitions/slides'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import styles from './transition-fields.css'
 
 const halves = { out: 'Out', in: 'In' } as const
 

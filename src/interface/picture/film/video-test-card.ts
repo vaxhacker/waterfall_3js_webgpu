@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import type { Settings } from '../sim/settings'
-import styles from './styles/video-test-card.css'
+import type { Settings } from '../../../simulation/settings/settings'
+import styles from './video-test-card.css'
 
 const bars = ['#efefef', '#ebdd36', '#38d8e5', '#46db65', '#d146c8', '#e34436', '#394def', '#101519']
 const greens = ['#c2cf57', '#c2cf57', '#88a93c', '#88a93c', '#345c34', '#345c34', '#172d2a', '#172d2a']

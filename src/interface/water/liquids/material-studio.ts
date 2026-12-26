@@ -2,12 +2,12 @@ import { html, LitElement } from 'lit'
 import {
   activeMaterial, calderaFireKeys, calderaKeys, calderaPrograms, galliumKeys, galliumPrograms,
   materialDials, materialEdit, materialInDose, materials, switchMaterial, type MaterialKind,
-} from '../sim/material-studio'
-import { shareOf } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
-import './preset-picker'
-import styles from './styles/material-channel.css'
+} from '../../../simulation/water/liquids/material-studio'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit, SettingsPanel } from '../../settings/fields'
+import '../../settings/preset-picker'
+import styles from './material-channel.css'
 
 const program = { gallium: galliumPrograms, caldera: calderaPrograms }
 const names = { gallium: 'Gallium', caldera: 'Caldera' }

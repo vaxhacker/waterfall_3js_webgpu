@@ -7,17 +7,17 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { findGround, growPalms, standPalms } from './src/gpu/palm-sites'
-      export { palmForms } from './src/gpu/palm-kinds'
-      export { prepare } from './src/gpu/preparation'
-      export { rootedPatches } from './src/gpu/planting'
-      export { bendSpace } from './src/sim/bent-space'
-      export { CameraRig } from './src/sim/camera'
-      export { distortions, spaces } from './src/sim/setting-options'
-      export { openFalls } from './src/sim/rock-seat'
-      export { inPicture } from './src/sim/scene-crop'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { palmLooks } from './src/ui/frondz-settings'
+      export { findGround, growPalms, standPalms } from './src/renderer/plants/palms/palm-sites'
+      export { palmForms } from './src/renderer/plants/palms/palm-kinds'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { rootedPatches } from './src/renderer/plants/planting'
+      export { bendSpace } from './src/simulation/plants/palms/bent-space'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { distortions, spaces } from './src/simulation/settings/setting-options'
+      export { openFalls } from './src/simulation/land/rocks/rock-seat'
+      export { inPicture } from './src/simulation/camera/scene-crop'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { palmLooks } from './src/interface/plants/palms/frondz-settings'
     `,
     resolveDir: process.cwd(),
   },

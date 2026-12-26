@@ -85,13 +85,13 @@ if (import.meta.main) {
   const { build } = await import('esbuild')
   const result = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      import { transitionClock, transitionDuration } from './src/sim/transition'
-      import { createStudio, soundLibrary } from './src/sim/sound-studio'
-      import { moveMic } from './src/sim/field-mic-design'
-      import { SoundMixer } from './src/sim/sound-morph'
-      import { tours } from './src/sim/tours'
-      import { areaResponse } from './src/sim/environmental-acoustics'
-      import { riverFlow } from './src/sim/discharge'
+      import { transitionClock, transitionDuration } from './src/simulation/tours/transitions/transition'
+      import { createStudio, soundLibrary } from './src/simulation/sound/sound-studio'
+      import { moveMic } from './src/simulation/instruments/field/field-mic-design'
+      import { SoundMixer } from './src/simulation/sound/sound-morph'
+      import { tours } from './src/simulation/tours/tours'
+      import { areaResponse } from './src/simulation/sound/rooms/environmental-acoustics'
+      import { riverFlow } from './src/simulation/water/discharge'
       window.fixture = { SoundMixer, areaResponse, riverFlow, createStudio, soundLibrary, moveMic,
         transitionClock, transitionDuration, tour: tours.find(t => t.name === 'Night Glass FM') }
     ` },

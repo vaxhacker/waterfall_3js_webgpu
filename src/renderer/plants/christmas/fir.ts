@@ -1,5 +1,5 @@
-import type { XmasKind } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
+import type { XmasKind } from '../../../simulation/plants/christmas/christmas'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { XmasPart } from './parts'
 import { boughPoint, dice, outline, twigPoint, twigsOf, yearOf, type Bough, type ChristmasTree, type Point3, type Twig } from './shape'
 import { drawings } from './passes'

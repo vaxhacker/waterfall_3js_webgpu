@@ -1,5 +1,5 @@
-import { iceBlocked, iceCone } from '../sim/ice-cone'
-import type { Settings } from '../sim/settings'
+import { iceBlocked, iceCone } from '../../../simulation/water/ice/ice-cone'
+import type { Settings } from '../../../simulation/settings/settings'
 import { IceBrush, mix, type Surface } from './ice-brush'
 import { warmth } from './ice-chest'
 import { navy, red } from './ice-letters'

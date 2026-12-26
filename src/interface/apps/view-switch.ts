@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import styles from './styles/view-switch.css'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import { icon } from '../controls/icons'
+import styles from './view-switch.css'
 
 export const views = ['grid', 'list'] as const
 export type View = (typeof views)[number]

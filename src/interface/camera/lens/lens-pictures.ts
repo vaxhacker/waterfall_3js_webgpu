@@ -1,6 +1,6 @@
 import { html, nothing, svg } from 'lit'
-import { lensProfiles, objectives, opticalFilters, zoomProfile } from '../sim/lens-profiles'
-import type { FaceChoice } from './face-picker'
+import { lensProfiles, objectives, opticalFilters, zoomProfile } from '../../../simulation/camera/lens/lens-profiles'
+import type { FaceChoice } from '../../controls/face-picker'
 
 type Lens = typeof lensProfiles[number]
 type Filter = typeof opticalFilters[number]

@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import type { TonePoint } from './equalizer'
-import { channelIds, trackName, type TrackId } from './insert-design'
+import { defineDials } from '../settings/dials'
+import type { TonePoint } from './equalizer/equalizer'
+import { channelIds, trackName, type TrackId } from '../sound/mixer/insert-design'
 
 // The index travels with scene links and modulation. Append new voicings.
 export const analogModels = ['Clean', 'Passive', 'Class A', 'Discrete'] as const

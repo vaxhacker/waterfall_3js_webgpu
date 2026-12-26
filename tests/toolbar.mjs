@@ -14,8 +14,8 @@ const result = await build({
     resolveDir: process.cwd(),
     contents: `
    import {CascadeLab} from './src/main'
-   import {TourPlayer,tours} from './src/sim/tours'
-   import {defaults,palette} from './src/sim/settings'
+   import {TourPlayer,tours} from './src/simulation/tours/tours'
+   import {defaults,palette} from './src/simulation/settings/settings'
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
      render(){if(this.full)return super.render();return this.popup==='help'?this.shortcuts():this.top(defaults)}
@@ -33,7 +33,7 @@ const result = await build({
      }
    }
    customElements.define('toolbar-fixture',HeaderFixture)
-   import {loadStudios} from './src/ui/studio-loader'
+   import {loadStudios} from './src/interface/apps/studio-loader'
    window.loadStudios=loadStudios
   `,
   },

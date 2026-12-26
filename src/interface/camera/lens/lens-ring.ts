@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { emit } from './events'
+import { controls, defaults, type Settings } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
+import { emit } from '../../controls/events'
 
 const marks = {
   fStop: [0.7, 0.95, 1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22],

@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { arcPoint, arcShare } from './src/ui/arc-slider'
-      export { radioPlace } from './src/ui/radio-keys'
-      export { balanceAt, balancePoint } from './src/ui/balance-pad'
-      export { plateColor } from './src/ui/balance-crust'
-      export { crust } from './src/ui/crust'
+      export { arcPoint, arcShare } from './src/interface/plants/moss/arc-slider'
+      export { radioPlace } from './src/interface/plants/moss/radio-keys'
+      export { balanceAt, balancePoint } from './src/interface/plants/moss/balance-pad'
+      export { plateColor } from './src/interface/plants/moss/balance-crust'
+      export { crust } from './src/interface/plants/moss/crust'
     `,
   },
   // The elements themselves need a browser. See moss-parts-device.mjs.

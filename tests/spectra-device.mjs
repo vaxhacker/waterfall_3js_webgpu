@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 // polarity case that disappears with a simple Web Audio mono downmix.
 async function checkCalibration(page) {
   const {outputFiles} = await build({
-    entryPoints:['src/sim/spectra.ts'], bundle:true, write:false, target:'es2022', format:'esm',
+    entryPoints:['src/simulation/sound/spectra/spectra.ts'], bundle:true, write:false, target:'es2022', format:'esm',
   })
   const source = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
   const results = await page.evaluate(async source => {

@@ -22,14 +22,14 @@ async function load(added) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        export { settingGroups } from './src/sim/setting-groups'
-        export { controls, defaults, preset, presets, settingNames } from './src/sim/settings'
-        export { laterDefaults } from './src/sim/later-settings'
-        export { presetPatch, randomScene, restorePatch, validateSettings } from './src/sim/config'
-        export { lockGroups, shuffleDefaults } from './src/sim/random'
-        export { assignable } from './src/sim/destinations'
-        export { choices, searchSettings } from './src/ui/catalog'
-        export { advice } from './src/ui/advice'
+        export { settingGroups } from './src/simulation/settings/setting-groups'
+        export { controls, defaults, preset, presets, settingNames } from './src/simulation/settings/settings'
+        export { laterDefaults } from './src/simulation/settings/later-settings'
+        export { presetPatch, randomScene, restorePatch, validateSettings } from './src/simulation/scenes/sharing/config'
+        export { lockGroups, shuffleDefaults } from './src/simulation/scenes/random'
+        export { assignable } from './src/simulation/modulation/destinations'
+        export { choices, searchSettings } from './src/interface/settings/catalog'
+        export { advice } from './src/interface/settings/advice'
       `,
     },
     plugins: [

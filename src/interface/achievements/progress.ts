@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { logger, type LoggedEvent } from '../sim/event-log'
+import { logger, type LoggedEvent } from '../../simulation/events/event-log'
 import { achievements, deeds, feats, shelves, type Achievement, type Deed, type Feat, type Goal, type Shelf } from './catalog'
 
 export const progressKey = 'cascade.achievements.v1'

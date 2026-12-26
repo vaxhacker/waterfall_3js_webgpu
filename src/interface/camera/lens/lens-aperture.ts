@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import { brand } from '../brand'
+import { brand } from '../../../brand'
 
 const coord = (r: number, a: number) => `${(r * Math.cos(a)).toFixed(3)},${(r * Math.sin(a)).toFixed(3)}`
 

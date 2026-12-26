@@ -3,12 +3,12 @@
  * and draws boughs, lights and ornaments for every camera and the sun.
  */
 import { Frustum, Sphere, WebGPUCoordinateSystem, type Matrix4, type Vector3 } from 'three'
-import { treeLimit, xmasChoices } from '../../sim/placed-trees'
-import { xmas } from '../../sim/christmas'
-import { authoredSettings, type Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { landKey } from '../deer-sites'
-import { linearProjection, mirrorExtent } from '../scan-visibility'
+import { treeLimit, xmasChoices } from '../../../simulation/plants/christmas/placed-trees'
+import { xmas } from '../../../simulation/plants/christmas/christmas'
+import { authoredSettings, type Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { landKey } from '../../objects/deer/deer-sites'
+import { linearProjection, mirrorExtent } from '../../land/terrain/scan-visibility'
 import { baubles } from './baubles'
 import { fir } from './fir'
 import { garlands } from './garlands'

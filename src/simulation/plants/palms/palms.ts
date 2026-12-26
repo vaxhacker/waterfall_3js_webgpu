@@ -1,8 +1,8 @@
-import { defineDials } from './dials'
-import { redwoodsGrow } from './redwoods'
-import { settingGroup } from './setting-group'
-import { automated } from './moss-growth'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { redwoodsGrow } from '../redwoods/redwoods'
+import { settingGroup } from '../../settings/setting-group'
+import { automated } from '../moss/moss-growth'
+import type { Settings } from '../../settings/settings'
 
 export const palmKinds = ['Coconut', 'Royal', 'Fan', 'Date', 'Clump', 'Jungle'] as const
 export type PalmKind = (typeof palmKinds)[number]

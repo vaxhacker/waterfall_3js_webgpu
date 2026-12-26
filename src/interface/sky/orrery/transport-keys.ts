@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { glyph } from './console-glyphs'
-import part from './styles/console-part.css'
-import styles from './styles/transport-keys.css'
+import { emit } from '../../controls/events'
+import { glyph } from '../../controls/console-glyphs'
+import part from '../../controls/console-part.css'
+import styles from './transport-keys.css'
 
 const keys = [['reverse', -1, 'Run backward'], ['pause', 0, 'Hold'], ['play', 1, 'Run forward']] as const
 

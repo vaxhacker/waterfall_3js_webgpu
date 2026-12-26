@@ -1,12 +1,12 @@
 import { html } from 'lit'
-import { bandSpan, bandStart, beacons, reception, spirit, spiritPresets } from '../sim/spirit-design'
-import type { SpiritReading } from '../sim/spirit'
+import { bandSpan, bandStart, beacons, reception, spirit, spiritPresets } from '../../../simulation/instruments/spirit/spirit-design'
+import type { SpiritReading } from '../../../simulation/instruments/spirit/spirit'
 import { crest, seal, segments, stations, tuningPlate } from './spirit-face'
-import { busAudible } from '../sim/mixer'
-import { VisibleMeter } from './visible-meter'
-import { InstrumentPanel } from './instrument-panel'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { VisibleMeter } from '../../controls/visible-meter'
+import { InstrumentPanel } from '../instrument-panel'
 import { bandPosition, carrierMap, swellPlot } from './spirit-scale'
-import styles from './styles/spirit.css'
+import styles from './spirit.css'
 
 type Gesture = 'audioSpiritTune' | 'audioSpiritWidth' | 'audioSpiritShape'
 const help = {

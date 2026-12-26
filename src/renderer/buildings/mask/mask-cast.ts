@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Finish, Point, Triangle } from '../architecture'
 
 // Material numbers above the carved stone and enamel in mask.wgsl.
 const bronze = 227,

@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { addChainRoutes, suggestedRoutes, type Suggestions } from './sidechain-presets'
+import type { AudioDesign } from '../../sound/audio-design'
+import { addChainRoutes, suggestedRoutes, type Suggestions } from '../../modulation/sidechain/sidechain-presets'
 import { wetPatterns } from './wet-patterns'
-import type { Parameter, Settings } from './settings'
+import type { Parameter, Settings } from '../../settings/settings'
 
 function study(
   name: string, description: string, look: string, film: Partial<typeof wetPatterns.defaults>,

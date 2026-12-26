@@ -1,12 +1,12 @@
 import { html, LitElement, nothing, type PropertyDeclarations } from 'lit'
-import { channels } from '../sim/modulation'
-import type { Parameter } from '../sim/settings'
-import type { Field } from './fields'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { channels } from '../../../simulation/modulation/modulation'
+import type { Parameter } from '../../../simulation/settings/settings'
+import type { Field } from '../fields'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
 import { valueText } from './setting-changes'
 import type { SettingFeed } from './setting-feed'
-import styles from './styles/setting-brief.css'
+import styles from './setting-brief.css'
 
 /** Reads a feed while it is on the page. */
 abstract class FeedReader extends LitElement {

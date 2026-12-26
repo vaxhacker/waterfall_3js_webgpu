@@ -1,6 +1,6 @@
-import { toolGlyphs } from './tool-catalog'
+import { toolGlyphs } from '../apps/tools/tool-catalog'
 import { html, svg } from 'lit'
-import emblem from '../../public/icon.svg' with { type: 'text' }
+import emblem from '../../../public/icon.svg' with { type: 'text' }
 
 const symbols = {
   ...toolGlyphs,

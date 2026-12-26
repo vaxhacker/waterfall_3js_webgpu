@@ -1,14 +1,14 @@
 import { html, svg } from 'lit'
-import { demos, type Settings } from '../sim/settings'
-import { demoPower, demoPrograms, radial, type Demo } from '../sim/post-programs'
-import { sendKey } from '../sim/zone-effects'
-import { zones } from '../sim/zones'
-import { materialSends } from './zone-sends'
+import { demos, type Settings } from '../../../simulation/settings/settings'
+import { demoPower, demoPrograms, radial, type Demo } from '../../../simulation/picture/demo/post-programs'
+import { sendKey } from '../../../simulation/picture/zone-effects'
+import { zones } from '../../../simulation/picture/zones'
+import { materialSends } from '../zone-sends'
 import { PostPanel } from './post-panel'
-import { examples } from './mode-samples'
-import effects from './samples/demo-modes.webp'
-import presets from './samples/demo-programs.webp'
-import styles from './styles/scene-exe.css'
+import { examples } from '../textures/mode-samples'
+import effects from './demo-modes.webp'
+import presets from './demo-programs.webp'
+import styles from './scene-exe.css'
 
 const modes = examples<Demo>(demos, effects)
 const programs = examples<string>(Object.keys(demoPrograms), presets)

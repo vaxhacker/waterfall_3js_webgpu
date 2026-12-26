@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { action } from './shared'
+import { emit } from '../events'
+import { foundation } from '../foundation'
+import { action } from '../../shell/shared'
 import './tag-chips'
-import styles from './styles/tag-editor.css'
+import styles from './tag-editor.css'
 
 const suggestions = 8
 

@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import type { bankBlades } from './blades'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Finish, Point, Triangle } from '../../buildings/architecture'
+import type { bankBlades } from '../blades'
 
 type Variety = Exclude<Settings['hempForm'], 'Classic fans'>
 type Blade = ReturnType<typeof bankBlades>['blade']

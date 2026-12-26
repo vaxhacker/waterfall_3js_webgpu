@@ -1,13 +1,13 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { echoPresets, echoTime, returnEcho, stereoEcho } from '../sim/return-design'
-import { hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '../sim/multitap-design'
-import type { Settings } from '../sim/settings'
-import { OutputDevice } from './output-device'
-import { returnStatus } from './return-status'
-import './stereo-meter'
-import './tap-ruler'
-import styles from './styles/echo-device.css'
+import { echoPresets, echoTime, returnEcho, stereoEcho } from '../../../simulation/effects/echo/return-design'
+import { hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '../../../simulation/effects/echo/multitap-design'
+import type { Settings } from '../../../simulation/settings/settings'
+import { OutputDevice } from '../output-device'
+import { returnStatus } from '../../sound/mixer/return-status'
+import '../../sound/mixer/stereo-meter'
+import '../../sound/mixer/tap-ruler'
+import styles from './echo-device.css'
 
 const divisions = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 const ticks = divisions.map(i => svg`<path d=${`M${25 + i * 44} 7v78`} />`)

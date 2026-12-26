@@ -1,9 +1,9 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { InstrumentDisplay } from './instrument-display'
-import { seaCorners } from './props'
-import { frameRoom } from './vertex-layouts'
-import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import type { Settings } from '../../../simulation/settings/settings'
+import { InstrumentDisplay } from '../../windows/instrument-display'
+import { seaCorners } from '../props'
+import { frameRoom } from '../../core/vertex-layouts'
+import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from '../../windows/window-stage'
 
 /** What a window asks for with every picture of its tank. */
 export interface TankShot {

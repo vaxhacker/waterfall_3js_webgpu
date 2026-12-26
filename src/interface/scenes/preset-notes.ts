@@ -1,4 +1,4 @@
-import { note } from '../sim/gallery'
+import { note } from '../../simulation/scenes/collections/gallery'
 
 // Text lives on this device. It never enters a scene, a URL, or a photograph.
 const prefix = 'waterfallsim.ditto.v1.'

@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
 import { letterText, space } from './brush-letters'
-import styles from './styles/brush-lettering.css'
+import styles from './brush-lettering.css'
 
 /** A few words in inked brush capitals, as large as they fit, with no balloon
  * or box. They are also there as text, for a search and for screen readers. */

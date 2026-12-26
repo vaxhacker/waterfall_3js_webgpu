@@ -1,11 +1,11 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { advice } from './advice'
+import { busAudible, noSignal, type MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { controls, defaults, type Settings } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
 import { forge, glass, hallmark, paints, rose } from './belfry'
-import { InstrumentPanel } from './instrument-panel'
-import './stereo-meter'
-import styles from './styles/bells-studio.css'
+import { InstrumentPanel } from '../instrument-panel'
+import '../../sound/mixer/stereo-meter'
+import styles from './bells-studio.css'
 
 const plates = {
   audioBells: { art: glass, name: 'chime' },

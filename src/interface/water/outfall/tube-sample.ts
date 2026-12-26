@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { requiredElements } from './required-element'
-import styles from './styles/tube-sample.css'
+import { LivePicture, showPicture, type Sheet } from '../../controls/live-picture'
+import { requiredElements } from '../../controls/required-element'
+import styles from './tube-sample.css'
 
 /** The same numbers every time, from 0 to 1. */
 export function numbers(seed: number) {

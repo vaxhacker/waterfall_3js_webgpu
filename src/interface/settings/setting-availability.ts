@@ -1,10 +1,10 @@
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import type { TrackId } from '../sim/insert-design'
-import { unassignedMacro } from '../sim/macros'
-import { rackOrder } from '../sim/rack-edit'
-import type { Settings } from '../sim/settings'
+import { availableEffects, type RackEffect } from '../../simulation/sound/mixer/effect-chains'
+import type { TrackId } from '../../simulation/sound/mixer/insert-design'
+import { unassignedMacro } from '../../simulation/modulation/macros/macros'
+import { rackOrder } from '../../simulation/sound/mixer/rack-edit'
+import type { Settings } from '../../simulation/settings/settings'
 import type { Field } from './fields'
-import { mixerAddress } from './mixer-address'
+import { mixerAddress } from '../sound/mixer/mixer-address'
 
 // Use the authored scene throughout. Live modulation must never make a
 // device appear or disappear. Legacy chains require inspecting all EQ dials,

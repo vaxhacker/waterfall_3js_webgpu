@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { clamp, IceBrush, ripple, type Surface } from './ice-brush'
 import type { Tip } from './ice-blades'
 import type { Falls } from './ice-layout'

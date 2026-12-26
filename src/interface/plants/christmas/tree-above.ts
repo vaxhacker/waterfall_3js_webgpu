@@ -1,8 +1,8 @@
-import { boughPoint, dice, type ChristmasTree } from '../gpu/christmas/shape'
-import { themeColors } from '../gpu/christmas/baubles'
-import { lampColors } from '../gpu/christmas/lights'
-import type { Settings } from '../sim/settings'
-import { pageColor } from './page-color'
+import { boughPoint, dice, type ChristmasTree } from '../../../renderer/plants/christmas/shape'
+import { themeColors } from '../../../renderer/plants/christmas/baubles'
+import { lampColors } from '../../../renderer/plants/christmas/lights'
+import type { Settings } from '../../../simulation/settings/settings'
+import { pageColor } from '../../objects/page-color'
 
 /** Radius of a tree on a map, in pixels. Small ones are drawn larger than
  * their ground, to be seen and pressed. */

@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { brand } from '../brand'
+import { brand } from '../../../brand'
 import { type Broadcast, BroadcastWatch, streamSizes, type StreamSize, type StreamView } from './broadcast'
-import { foundation } from './foundation'
+import { foundation } from '../../controls/foundation'
 import { clock } from './on-air-clock'
 import './on-air-lamp'
-import styles from './styles/on-air.css'
-import { watchMeter } from './window-stack'
+import styles from './on-air.css'
+import { watchMeter } from '../../windows/window-stack'
 
 const views: { id: StreamView; name: string; note: string }[] = [
   { id: 'scene', name: 'Scene only', note: 'Viewers see the falls. Menus and windows stay private.' },

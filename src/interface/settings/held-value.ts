@@ -1,7 +1,7 @@
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
-import type { SettingHold } from '../sim/drivers'
-import type { Parameter } from '../sim/settings'
-import { emit } from './events'
+import type { SettingHold } from '../../simulation/modulation/drivers'
+import type { Parameter } from '../../simulation/settings/settings'
+import { emit } from '../controls/events'
 
 /** The value of a control while a pointer or a key holds it, so automation
  * does not move it from under the hand. A hold that missed its end would

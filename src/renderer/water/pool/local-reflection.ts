@@ -1,10 +1,10 @@
 import { Matrix4, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import { riverPoint } from '../sim/channel'
-import { jetReach } from '../sim/nappe'
-import { sphereAnchor } from '../sim/suspended'
-import { frameRoom } from './vertex-layouts'
-import shader from './probe-radiance.wgsl'
+import type { Settings } from '../../../simulation/settings/settings'
+import { riverPoint } from '../../../simulation/water/river/channel'
+import { jetReach } from '../../../simulation/water/falls/nappe'
+import { sphereAnchor } from '../../../simulation/water/spheres/suspended'
+import { frameRoom } from '../../core/vertex-layouts'
+import shader from '../../camera/probe/probe-radiance.wgsl'
 
 // Native WebGPU cube order. Each triple gives signed axes for increasing
 // texture U, upward image Y, and distance in front of the camera.

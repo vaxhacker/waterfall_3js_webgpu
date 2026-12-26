@@ -1,4 +1,4 @@
-import { fract } from '../sim/designer-flow'
+import { fract } from '../../../simulation/water/designer/designer-flow'
 import type { filaments, SheetContext } from './designer-filaments'
 import type { Probe } from './designer-survey'
 import { limit, type Projection, type Surface, type Pixel } from './designer-view'

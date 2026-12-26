@@ -1,4 +1,4 @@
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
 import { webBank } from './vr-world'
 
 type Vr<T> = T extends `vr${string}` ? T : never

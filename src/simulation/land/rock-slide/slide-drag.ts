@@ -1,7 +1,7 @@
-import { hasLakeCliff } from './lake-cliff'
-import { carryFeedback } from './modulation'
+import { hasLakeCliff } from '../lake-cliff/lake-cliff'
+import { carryFeedback } from '../../modulation/modulation'
 import { slideKeys, slideShape } from './rock-slide'
-import { copySettings, type Settings } from './settings'
+import { copySettings, type Settings } from '../../settings/settings'
 
 /** Seconds between two rocks while a hand drags their shape. */
 const pause = .3

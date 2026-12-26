@@ -3,9 +3,9 @@
  * itself and the levels of the signal. A scene that leaves them alone never
  * creates any of this.
  */
-import { photoWindow, type FilmOffset, type PhotoPlan } from '../sim/photo'
-import type { Settings } from '../sim/settings'
-import { videoEffectUniforms } from '../sim/video-effects'
+import { photoWindow, type FilmOffset, type PhotoPlan } from '../../../simulation/capture/photo/photo'
+import type { Settings } from '../../../simulation/settings/settings'
+import { videoEffectUniforms } from '../../../simulation/picture/switcher/video-effects'
 import source from './video-effects.wgsl'
 
 const FLOAT = 'rgba16float'

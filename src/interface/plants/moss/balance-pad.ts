@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
-import styles from './styles/balance-pad.css'
+import { emit } from '../../controls/events'
+import { PressDrag, snap } from '../../controls/press-drag'
+import styles from './balance-pad.css'
 
 /** Two amounts from 0 to 1. */
 export interface Balance { left: number, right: number }

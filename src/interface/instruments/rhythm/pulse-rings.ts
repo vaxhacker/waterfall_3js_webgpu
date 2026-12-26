@@ -1,10 +1,10 @@
 import { html, LitElement, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { euclideanHit, type Lane, type Pattern } from '../sim/rhythm'
-import { emit } from './events'
-import { VisibleMeter } from './visible-meter'
+import { euclideanHit, type Lane, type Pattern } from '../../../simulation/instruments/rhythm/rhythm'
+import { emit } from '../../controls/events'
+import { VisibleMeter } from '../../controls/visible-meter'
 import wheel from './agate-wheel.webp'
-import styles from './styles/pulse-rings.css'
+import styles from './pulse-rings.css'
 
 export const ringColors = ['#95c6ff', '#75e9d8', '#ffb679'] as const
 export interface Turn {

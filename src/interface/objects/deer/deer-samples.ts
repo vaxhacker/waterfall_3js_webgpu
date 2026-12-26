@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { deerKinds, type DeerKind } from '../sim/deer'
-import { deerRoles, deerStances, type DeerRole, type DeerStance } from '../sim/placed-deer'
+import { deerKinds, type DeerKind } from '../../../simulation/objects/deer/deer'
+import { deerRoles, deerStances, type DeerRole, type DeerStance } from '../../../simulation/objects/deer/placed-deer'
 import { arrangements } from './deer-places'
-import type { PictureOption } from './picture-choice'
-import heads from './samples/deer-heads.webp'
-import poses from './samples/deer-poses.webp'
+import type { PictureOption } from '../../controls/picture-choice'
+import heads from './deer-heads.webp'
+import poses from './deer-poses.webp'
 
 /** One cell of a sheet with even columns and rows. */
 const cell = (at: number, count: number, down: number, rows: number) => `${100 * at / (count - 1)}% ${100 * down / (rows - 1)}%/${100 * count}% ${100 * rows}%`

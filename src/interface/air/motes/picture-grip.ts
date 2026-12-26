@@ -1,9 +1,9 @@
 import { html, LitElement, svg } from 'lit'
 import { brassDefs, dot, glowDefs, line, times } from './brass-art'
-import { emit } from './events'
-import { PressDrag } from './press-drag'
-import focus from './styles/focus.css'
-import styles from './styles/picture-grip.css'
+import { emit } from '../../controls/events'
+import { PressDrag } from '../../controls/press-drag'
+import focus from '../../controls/focus.css'
+import styles from './picture-grip.css'
 
 /** Client pixels. */
 export interface GripPlace { readonly x: number; readonly y: number }

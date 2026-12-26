@@ -1,4 +1,4 @@
-import { asText, logger } from './event-log'
+import { asText, logger } from '../events/event-log'
 
 const log = logger('Sound')
 

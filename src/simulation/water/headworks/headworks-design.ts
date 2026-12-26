@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 export const works = defineDials({
   worksGate: [1.65, 'Gate opening', 0, 2.2, 0.01, 'm',

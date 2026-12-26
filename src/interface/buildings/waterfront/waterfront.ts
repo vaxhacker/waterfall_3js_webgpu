@@ -1,5 +1,5 @@
-import { waterfrontDefaults } from '../sim/waterfront'
-import type { ParameterBankSpec } from './parameter-bank'
+import { waterfrontDefaults } from '../../../simulation/buildings/waterfront/waterfront'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const waterfrontBank = {
   title: 'Waterfront',

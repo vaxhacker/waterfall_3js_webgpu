@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import { steelAngle, steelName, steelPitch } from '../sim/steel-pan-design'
+import { steelAngle, steelName, steelPitch } from '../../../simulation/instruments/steel-pan/steel-pan-design'
 
 export const playingTip = 'Tap or sweep across the steel. Left and right move around a ring, up and down change octave. Space or Enter strikes. Hold Shift for a soft touch.'
 export const notes = Array.from({ length: 25 }, (_, i) => i)

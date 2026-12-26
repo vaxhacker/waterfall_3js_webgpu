@@ -7,9 +7,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'scripture-design', 'scripture', 'scripture-delay', 'recording-shelf',
-      'settings', 'config', 'modulation', 'strip-catalog',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/scripture-code'",
+      'instruments/scripture/scripture-design', 'instruments/scripture/scripture', 'instruments/scripture/scripture-delay', 'instruments/recording-shelf',
+      'settings/settings', 'scenes/sharing/config', 'modulation/modulation', 'sound/mixer/strip-catalog',
+    ].map(name => `export * from './src/simulation/${name}'`).join('\n') + "\nexport * from './src/interface/instruments/scripture/scripture-code'",
   },
   platform: 'node', format: 'esm', bundle: true, write: false, minify: true, target: 'es2022',
 })

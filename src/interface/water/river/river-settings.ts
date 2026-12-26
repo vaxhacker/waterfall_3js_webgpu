@@ -1,4 +1,4 @@
-import { riverProfiles } from '../sim/environment'
+import { riverProfiles } from '../../../simulation/core/environment'
 
 /** The settings Upstream River owns. Flow belongs to Waterfall Designer.
  * Turbulence, chop and foam are shared with the pool. */

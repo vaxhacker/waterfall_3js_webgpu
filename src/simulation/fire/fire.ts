@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 
 // Additional controls are kept separate from the original fire settings so
 // older scene files can inherit them without relaxing validation of other keys.

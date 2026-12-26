@@ -7,18 +7,18 @@ const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/placement/world'
     export * from './src/placement/session'
-    export { riverPoint } from './src/sim/channel'
-    export { EditHistory } from "./src/sim/edit-history"
-    export { applyPatch } from "./src/sim/recipe"
-    export { sphereAnchor } from './src/sim/suspended'
-    export { pendingGroup } from './src/ui/sites'
+    export { riverPoint } from './src/simulation/water/river/channel'
+    export { EditHistory } from "./src/simulation/history/edit-history"
+    export { applyPatch } from "./src/simulation/settings/recipe"
+    export { sphereAnchor } from './src/simulation/water/spheres/suspended'
+    export { pendingGroup } from './src/interface/objects/sites'
     export { occupied } from './src/placement/scene'
-    export { writeTrees } from './src/sim/placed-trees'
-    export { writeDeer } from './src/sim/placed-deer'
-    export * from './src/sim/placed-patches'
-    export { rootedPatches } from './src/gpu/planting'
-    export { patchBoard } from './src/ui/placement/patches'
-    export { sphereBoard } from './src/ui/placement/spheres'
+    export { writeTrees } from './src/simulation/plants/christmas/placed-trees'
+    export { writeDeer } from './src/simulation/objects/deer/placed-deer'
+    export * from './src/simulation/plants/placed-patches'
+    export { rootedPatches } from './src/renderer/plants/planting'
+    export { patchBoard } from './src/interface/objects/placement/patches'
+    export { sphereBoard } from './src/interface/objects/placement/spheres'
   ` },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin':'empty', '.css':'empty', '.wgsl':'empty', '.webp':'empty' },

@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 
 type Pen = CanvasRenderingContext2D
 type Material = Settings['ball']

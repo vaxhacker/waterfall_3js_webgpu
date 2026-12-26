@@ -1,6 +1,6 @@
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue } from '../reels'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
 
 // The falls near Grand Marais, Michigan, that come off the sandstone cliff:
 // Spray, Munising in winter and in summer, Miners and Bridalveil.

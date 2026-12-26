@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Point } from '../architecture'
 import {
   add,
   armor,

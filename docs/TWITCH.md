@@ -50,7 +50,7 @@ OBS cannot receive WHIP, so a small receiver stands in between. With [MediaMTX](
 
 Nothing goes to The Waterfall Co. The video and the key go from the browser to Twitch, or to the address you enter. The key stays in memory, is never stored, and is gone when the page closes or reloads.
 
-While streaming or playing a tour, the tab keeps one [scene snapshot](../src/ui/crash-checkpoint.ts) in session storage. It omits the stream key and destination. The snapshot refreshes about every 15 seconds while streaming a single scene, more often during a tour. A tour can return at its saved cue with its hold time and pause state. Leaving the page normally, stopping both activities or restoring the snapshot clears it.
+While streaming or playing a tour, the tab keeps one [scene snapshot](../src/interface/shell/crash-checkpoint.ts) in session storage. It omits the stream key and destination. The snapshot refreshes about every 15 seconds while streaming a single scene, more often during a tour. A tour can return at its saved cue with its hold time and pause state. Leaving the page normally, stopping both activities or restoring the snapshot clears it.
 
 ## How it works
 
@@ -65,12 +65,12 @@ flowchart LR
   Call -->|"H.264 and Opus"| Ingest["Twitch ingest"]
 ```
 
-- [whip.ts](../src/ui/whip.ts) makes the call. Twitch’s WebRTC address takes the stream key as a bearer token and accepts pages from any site. Twitch does not advertise it, and could change it.
-- [stream-picture.ts](../src/ui/stream-picture.ts) holds the outgoing picture. A window close to 16:9 is trimmed at the edges. Others get bars. A paused scene repeats its last picture. The [title of a tour](GUIDE.md#open-a-tour-with-a-title) is laid over the scene here. A shared tab has it already.
-- Browsers stop drawing hidden pages, and slow a covered window to about one frame a second without saying so. While a stream runs, a [worker’s timer](../src/ui/broadcast.ts) [notices](../src/page-rest.ts) and moves the simulator on instead, and each picture goes to the call without waiting for the page to be painted.
-- [broadcast.ts](../src/ui/broadcast.ts) owns the stream, its sound and its reconnects. A failed writer or ended track gets a fresh video track. Ten seconds without outgoing video, expected receiver reports or browser stats triggers a new call. Retry delays grow from one to 30 seconds. A choppy stream stays up. A stream that never gets video through, as with a wrong key, stops with its reason.
-- [Lab](../src/lab.ts) watches for device errors and [unfinished frames](../src/gpu/graphics-watch.ts). It keeps the simulation, camera and both sides of a mix while replacing the renderer. ON AIR waits for a completed frame before taking the new picture.
-- [on-air.ts](../src/ui/on-air.ts) is the window, [on-air-light.ts](../src/ui/on-air-light.ts) the light and [on-air-badge.ts](../src/ui/on-air-badge.ts) the sign.
+- [whip.ts](../src/interface/capture/broadcast/whip.ts) makes the call. Twitch’s WebRTC address takes the stream key as a bearer token and accepts pages from any site. Twitch does not advertise it, and could change it.
+- [stream-picture.ts](../src/interface/capture/broadcast/stream-picture.ts) holds the outgoing picture. A window close to 16:9 is trimmed at the edges. Others get bars. A paused scene repeats its last picture. The [title of a tour](GUIDE.md#open-a-tour-with-a-title) is laid over the scene here. A shared tab has it already.
+- Browsers stop drawing hidden pages, and slow a covered window to about one frame a second without saying so. While a stream runs, a [worker’s timer](../src/interface/capture/broadcast/broadcast.ts) [notices](../src/page-rest.ts) and moves the simulator on instead, and each picture goes to the call without waiting for the page to be painted.
+- [broadcast.ts](../src/interface/capture/broadcast/broadcast.ts) owns the stream, its sound and its reconnects. A failed writer or ended track gets a fresh video track. Ten seconds without outgoing video, expected receiver reports or browser stats triggers a new call. Retry delays grow from one to 30 seconds. A choppy stream stays up. A stream that never gets video through, as with a wrong key, stops with its reason.
+- [Lab](../src/lab.ts) watches for device errors and [unfinished frames](../src/renderer/performance/graphics-watch.ts). It keeps the simulation, camera and both sides of a mix while replacing the renderer. ON AIR waits for a completed frame before taking the new picture.
+- [on-air.ts](../src/interface/capture/broadcast/on-air.ts) is the window, [on-air-light.ts](../src/interface/capture/broadcast/on-air-light.ts) the light and [on-air-badge.ts](../src/interface/capture/broadcast/on-air-badge.ts) the sign.
 
 WebRTC sends in real time. It repeats lost packets and lowers the bitrate on a weak upload instead of queueing seconds of video. Viewers have Twitch’s own buffer of a few seconds.
 

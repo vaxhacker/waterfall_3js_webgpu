@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { skiffOffset } from '../sim/waterfront'
+import type { Settings } from '../../../simulation/settings/settings'
+import { skiffOffset } from '../../../simulation/buildings/waterfront/waterfront'
 import { rope, tau, type Point } from './waterfront-parts'
 import { jetty } from './jetty'
 import { lighthouse } from './lighthouse'

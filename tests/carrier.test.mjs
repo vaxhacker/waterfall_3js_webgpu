@@ -6,12 +6,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/carrier-tuning'
-      export * from './src/ui/harmonic-drag'
-      export { carrierDefaults, carrierControls, carrierPresets } from './src/sim/carrier'
-      export { divinePresets } from './src/sim/audio-design'
-      export { readShare, shareURL } from './src/sim/share'
-      export { applyPatch } from './src/sim/recipe'
+      export * from './src/interface/instruments/carrier/carrier-tuning'
+      export * from './src/interface/instruments/carrier/harmonic-drag'
+      export { carrierDefaults, carrierControls, carrierPresets } from './src/simulation/instruments/carrier/carrier'
+      export { divinePresets } from './src/simulation/sound/audio-design'
+      export { readShare, shareURL } from './src/simulation/scenes/sharing/share'
+      export { applyPatch } from './src/simulation/settings/recipe'
     `,
   },
   bundle: true, platform: 'node', target: 'es2022', write: false, format: 'esm', minify: true,

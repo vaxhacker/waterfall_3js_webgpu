@@ -4,7 +4,7 @@
 // lower front of hanging points and a torn tail, and it covers the surges
 // released before it. Adding the marks instead would wash every front out.
 // What a surge looks like depends on its kind. The numbers of each come from
-// src/sim/surge-kinds.ts, with the sliders already applied.
+// src/simulation/water/surges/surge-kinds.ts, with the sliders already applied.
 
 struct Surge {
   cover:f32, // share of the light here that comes from a surge

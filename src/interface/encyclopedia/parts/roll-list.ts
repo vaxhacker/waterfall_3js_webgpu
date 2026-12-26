@@ -1,4 +1,4 @@
-import { emit } from '../events'
+import { emit } from '../../controls/events'
 
 /** Keys shared by the lists that lie on their side: a row of columns, a line
  * of dates. Left and right move the bar and Enter opens what it is on. */

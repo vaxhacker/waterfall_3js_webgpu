@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { bedrock, hash, strata, type Point, type Triangle } from './bedrock'
-import { bankScale } from './planting'
+import { bankScale } from '../../plants/planting'
 
 export interface Boulder { x: number, y: number, rx: number, ry: number, tilt: number }
 

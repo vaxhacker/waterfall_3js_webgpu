@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
-import { analogBands, analogModels, type AnalogModel } from '../sim/analog-design'
-import { toneCurve } from '../sim/equalizer'
+import { analogBands, analogModels, type AnalogModel } from '../../simulation/effects/analog-design'
+import { toneCurve } from '../../simulation/effects/equalizer/equalizer'
 
 // Painted here so the picker has no assets to load and no second audio graph.
 // Each face and plot uses the four settings that would be heard on selection.

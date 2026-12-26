@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { drumDials, drumVelocityKeys, type DrumVelocity } from '../sim/break-score'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import styles from './styles/break-velocity.css'
+import { drumDials, drumVelocityKeys, type DrumVelocity } from '../../../simulation/instruments/drums/break-score'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SettingsPanel } from '../../settings/fields'
+import styles from './break-velocity.css'
 
 type Levels = Partial<Record<DrumVelocity, number>>
 type Change = { before: Levels; after: Levels }

@@ -1,4 +1,4 @@
-import { plainText } from '../ui/reference/links'
+import { plainText } from './parts/links'
 import { isFall, regions, subjects, type Entry, type Region, type Subject } from './entry'
 
 export interface Filters {

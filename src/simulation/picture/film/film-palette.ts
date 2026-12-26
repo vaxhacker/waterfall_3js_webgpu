@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export type FilmStock = Settings['stock']
 export type Sample = readonly [number, number, number]

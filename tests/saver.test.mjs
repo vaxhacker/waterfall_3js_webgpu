@@ -6,14 +6,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/saver-programs'
-      export { saverDefaults, saverRecipes, saverUniforms } from './src/sim/saver'
-      export { idle, idleRecipes, idleUniforms } from './src/sim/idle'
-      export { night, nightRecipes, nightUniforms } from './src/sim/night-effects'
-      export { controls, defaults } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { validateSettings } from './src/sim/config'
-      export { sceneProps } from './src/gpu/props'
+      export * from './src/simulation/picture/saver/saver-programs'
+      export { saverDefaults, saverRecipes, saverUniforms } from './src/simulation/picture/saver/saver'
+      export { idle, idleRecipes, idleUniforms } from './src/simulation/picture/idle'
+      export { night, nightRecipes, nightUniforms } from './src/simulation/sky/night-effects'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { sceneProps } from './src/renderer/objects/props'
     `,
   },
   platform: 'node', format: 'esm', bundle: true, minify: true, target: 'es2022', write: false,

@@ -1,4 +1,4 @@
-import { draw } from './note'
+import { draw } from '../../sound/note'
 import type { City } from './city-design'
 
 export interface Car {

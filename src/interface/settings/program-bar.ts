@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Action } from './action-menu'
-import './action-menu'
-import { emit, focusWindow } from './events'
-import type { FaceChoice, FacePicker } from './face-picker'
-import './face-picker'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import styles from './styles/program-bar.css'
+import type { Action } from '../controls/action-menu'
+import '../controls/action-menu'
+import { emit, focusWindow } from '../controls/events'
+import type { FaceChoice, FacePicker } from '../controls/face-picker'
+import '../controls/face-picker'
+import { foundation } from '../controls/foundation'
+import { icon } from '../controls/icons'
+import styles from './program-bar.css'
 
 /** Asks for a name in the display. */
 export interface NameRequest {

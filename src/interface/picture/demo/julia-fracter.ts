@@ -1,15 +1,15 @@
 import { html, type PropertyValues } from 'lit'
-import { juliaPrograms, orbitEffects, ridgeDials } from '../sim/post-programs'
-import { zones } from '../sim/zones'
-import { sendKey } from '../sim/zone-effects'
+import { juliaPrograms, orbitEffects, ridgeDials } from '../../../simulation/picture/demo/post-programs'
+import { zones } from '../../../simulation/picture/zones'
+import { sendKey } from '../../../simulation/picture/zone-effects'
 import { budget, orbitZoom, ridge } from './post-study'
 import { PostPanel } from './post-panel'
-import { examples } from './mode-samples'
-import { materialSends } from './zone-sends'
-import frames from './samples/orbit-programs.webp'
-import { VisibleMeter } from './visible-meter'
+import { examples } from '../textures/mode-samples'
+import { materialSends } from '../zone-sends'
+import frames from './orbit-programs.webp'
+import { VisibleMeter } from '../../controls/visible-meter'
 import './orbit-display'
-import styles from './styles/julia-fracter.css'
+import styles from './julia-fracter.css'
 
 const programs = examples<string>(Object.keys(juliaPrograms), frames)
 // Hand-cut block lettering with two horizontal VGA colour ramps.

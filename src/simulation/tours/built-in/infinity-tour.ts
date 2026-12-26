@@ -1,5 +1,5 @@
-import { synthPresets } from './sequencer'
-import { dissolve, shoot } from './shoot'
+import { synthPresets } from '../../sound/sequencer'
+import { dissolve, shoot } from '../shoot'
 
 // The same 82 BPM transport spans four coasts. The inner two take the
 // double-time break. Each overlap lasts two bars, downbeat to downbeat.

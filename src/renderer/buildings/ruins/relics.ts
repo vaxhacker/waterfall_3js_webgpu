@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { box, face, globe, rod, tau, turn, type Point, type Surface, type Triangle } from './waterfront-parts'
+import type { Settings } from '../../../simulation/settings/settings'
+import { box, face, globe, rod, tau, turn, type Point, type Surface, type Triangle } from '../waterfront/waterfront-parts'
 
 const edges = [[0, 1], [1, 2], [2, 3], [3, 0]] as const
 

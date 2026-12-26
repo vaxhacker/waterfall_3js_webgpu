@@ -1,5 +1,5 @@
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
+import type { Settings } from '../settings/settings'
+import type { Terrain } from '../land/terrain/terrain'
 import { coalKelvin } from './fire'
 
 // Water's sensible and latent heat in kJ/kg. Fuel is the effective heat

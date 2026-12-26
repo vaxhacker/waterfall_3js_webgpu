@@ -1,5 +1,5 @@
-import type { Settings } from '../../sim/settings'
-import { lakeLand } from '../lake-cliff'
+import type { Settings } from '../../../simulation/settings/settings'
+import { lakeLand } from '../../land/lake-cliff/lake-cliff'
 import type { Draw, Grove, RedwoodPart, Sight } from './parts'
 import { dice, floorBelow, trunkAt, type Land, type Redwood } from './sites'
 import { drawings } from './passes'

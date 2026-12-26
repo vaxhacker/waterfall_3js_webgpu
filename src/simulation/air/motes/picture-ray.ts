@@ -1,4 +1,4 @@
-import type { PictureCamera, SceneCrop } from './scene-crop'
+import type { PictureCamera, SceneCrop } from '../../camera/scene-crop'
 
 export interface Point { readonly x: number; readonly y: number; readonly z: number }
 const at = (m: ArrayLike<number>, i: number) => m[i] ?? 0

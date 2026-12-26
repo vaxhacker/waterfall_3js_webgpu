@@ -1,6 +1,6 @@
 /** A small drawing for every switch of the TOASTER. What is filled is the arriving scene. */
 import { svg } from 'lit'
-import type { Switch } from '../sim/switcher'
+import type { Switch } from '../../../simulation/picture/switcher/switcher'
 
 const dots = Array.from({ length: 40 }, (_, i) => `M${3 + (i % 10) * 4.6 + (Math.floor(i / 10) % 2) * 2.3} ${4 + Math.floor(i / 10) * 7}h2.3v3.5h-2.3z`).join('')
 const rows = (paths: number[], width: (i: number) => string) => paths.map(width).join('')

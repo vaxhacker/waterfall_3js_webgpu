@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { GlassMonitor, type GlassFeed } from '../gpu/glass-monitor'
+import { GlassMonitor, type GlassFeed } from '../../renderer/windows/glass-monitor'
 import { watchGlass } from './window-stack'
-import style from './styles/studio-glass.css'
+import style from './studio-glass.css'
 
 // Nonzero winding makes intersections a union. Trace clockwise, including
 // boxes that extend beyond the viewport or have been dragged partly outside.

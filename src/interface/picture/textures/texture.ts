@@ -1,13 +1,13 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { textureDials, texturePrograms } from '../sim/texture-programs'
-import { InstrumentPanel } from './instrument-panel'
-import { displayValue } from './parameter-help'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { textureDials, texturePrograms } from '../../../simulation/picture/textures/texture-programs'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
+import { displayValue } from '../../settings/parameter-help'
 import { surfaces } from './mode-samples'
 import { materialStrip } from './texture-sample'
-import styles from './styles/texture.css'
+import styles from './texture.css'
 
 const mark = html`<svg viewBox="0 0 36 32" width="33" height="30" aria-hidden="true">
   <path d="M1 9 15 1l8 4-14 8zm10 5 14-8 9 5-14 8z" fill="#49d4f1"/>

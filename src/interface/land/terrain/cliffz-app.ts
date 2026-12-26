@@ -1,5 +1,5 @@
-import type { Parameter } from '../sim/settings'
-import { defineApp } from './app-definition'
+import type { Parameter } from '../../../simulation/settings/settings'
+import { defineApp } from '../../apps/app-definition'
 
 /** World › Rock formations and CLIFFZ edit the same banks. */
 export const formationKeys = ['terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata',

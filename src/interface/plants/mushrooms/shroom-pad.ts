@@ -1,5 +1,5 @@
-import { controls } from '../sim/settings'
-import { MotionPad } from './motion-pad'
+import { controls } from '../../../simulation/settings/settings'
+import { MotionPad } from '../../controls/motion-pad'
 import { sliderValue } from './shroomz-play'
 import type { ShroomPage, ShroomSlider } from './shroomz-settings'
 

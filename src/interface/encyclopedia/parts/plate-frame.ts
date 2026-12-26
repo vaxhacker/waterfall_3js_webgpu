@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from '../styles/plate-frame.css'
+import styles from './plate-frame.css'
 
 export interface PlateSize {
   width: number

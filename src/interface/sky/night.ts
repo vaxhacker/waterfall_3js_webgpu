@@ -1,5 +1,5 @@
-import { codeRecipes, terminal } from '../sim/night-effects'
-import type { ParameterBankSpec } from './parameter-bank'
+import { codeRecipes, terminal } from '../../simulation/sky/night-effects'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 
 export const skyTerminalBank: ParameterBankSpec = {
   title: 'sky terminal',

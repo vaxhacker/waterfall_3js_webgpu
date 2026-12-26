@@ -1,10 +1,10 @@
-import type { Settings } from '../sim/settings'
-import { engagedColumn, insetRelief } from './reliefs'
+import type { Settings } from '../../simulation/settings/settings'
+import { engagedColumn, insetRelief } from '../land/reliefs'
 import type { Finish } from './architecture'
-import { wheelHub, wheelYaw } from '../sim/waterfront'
-import { box, turn as lathe, tau, type Point, type Profile, type Surface } from './waterfront-parts'
-import { furnaceBase, furnaceYaw } from '../sim/forge'
-import { furnace, sluice, tiltHammer } from './ore-forge'
+import { wheelHub, wheelYaw } from '../../simulation/buildings/waterfront/waterfront'
+import { box, turn as lathe, tau, type Point, type Profile, type Surface } from './waterfront/waterfront-parts'
+import { furnaceBase, furnaceYaw } from '../../simulation/buildings/forge/forge'
+import { furnace, sluice, tiltHammer } from './forge/ore-forge'
 
 type Triangle = (
   a: Point,

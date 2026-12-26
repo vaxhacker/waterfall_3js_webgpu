@@ -1,8 +1,8 @@
 import { html, nothing, svg } from 'lit'
-import type { WorksReadout } from '../sim/headworks'
-import { basinLimit, maxDischarge, reservoirLimit } from '../sim/headworks-design'
-import type { Settings } from '../sim/settings'
-import { stations } from '../sim/transit-tube'
+import type { WorksReadout } from '../../../simulation/water/headworks/headworks'
+import { basinLimit, maxDischarge, reservoirLimit } from '../../../simulation/water/headworks/headworks-design'
+import type { Settings } from '../../../simulation/settings/settings'
+import { stations } from '../../../simulation/water/falls/transit-tube'
 
 const width = 560, height = 224
 const gateX = 210, sill = 126, pool = 200, units = 44, rise = 38

@@ -1,20 +1,20 @@
-import { switcherFor, type VideoTransition } from './switcher'
-import { appearanceKeys } from './appearance'
-import { works } from './headworks-design'
-import { hasLakeCliff } from './lake-cliff'
-import { slideHolds } from './rock-slide'
-import { logarithmicDial } from './dials'
-import { gradeAngle } from './zones'
-import { macroKeys } from './macro-dials'
-import { macros } from './macros'
-import { baseFocalLength, glassDials } from './lens-profiles'
-import { assignable, carryFeedback } from './modulation'
+import { switcherFor, type VideoTransition } from '../../picture/switcher/switcher'
+import { appearanceKeys } from '../../windows/appearance'
+import { works } from '../../water/headworks/headworks-design'
+import { hasLakeCliff } from '../../land/lake-cliff/lake-cliff'
+import { slideHolds } from '../../land/rock-slide/rock-slide'
+import { logarithmicDial } from '../../settings/dials'
+import { gradeAngle } from '../../picture/zones'
+import { macroKeys } from '../../modulation/macros/macro-dials'
+import { macros } from '../../modulation/macros/macros'
+import { baseFocalLength, glassDials } from '../../camera/lens/lens-profiles'
+import { assignable, carryFeedback } from '../../modulation/modulation'
 import { isBlend, readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
-import { channels, lettering, lfoDials } from './setting-options'
-import { copySettings } from './frames'
-import { turnIce } from './ice-cone'
-import { patternPicks } from './pattern-picks'
-import { controls, preset, presets, type Settings, type Parameter } from './settings'
+import { channels, lettering, lfoDials } from '../../settings/setting-options'
+import { copySettings } from '../../core/frames'
+import { turnIce } from '../../water/ice/ice-cone'
+import { patternPicks } from '../../water/surges/pattern-picks'
+import { controls, preset, presets, type Settings, type Parameter } from '../../settings/settings'
 
 export const transitions = {
   Match: 'Align a pair of details before cutting or dissolving. Choose the lip, the impact or a point from Probe.',
@@ -299,9 +299,9 @@ function interpolate(
 }
 
 export interface SlideFrame {
-  coverage?: import('./zone-effects').Coverage
+  coverage?: import('../../picture/zone-effects').Coverage
   /** How the TOASTER puts the two pictures together. */
-  switcher?: import('./switcher').Switcher
+  switcher?: import('../../picture/switcher/switcher').Switcher
   shape: TransitionShape
   progress: number
   target: Settings
@@ -325,7 +325,7 @@ interface Passage {
   swapped: boolean
   /** Both scenes are on screen and their controls move together. */
   blend: boolean
-  switcher?: import('./switcher').Switcher
+  switcher?: import('../../picture/switcher/switcher').Switcher
   authored?: Settings
   wearing?: Wearing
   /** Dials of an LFO that someone changed. A blend leaves these alone. */

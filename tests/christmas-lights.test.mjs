@@ -6,11 +6,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { lampColors, lampCount, lampsOf, lights, showLevel, treeLampUniforms } from './src/gpu/christmas/lights'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { skinAt } from './src/gpu/christmas/shape'
-      export { xmasKinds, xmasLightShows } from './src/sim/christmas'
-      export { preset } from './src/sim/settings'
+      export { lampColors, lampCount, lampsOf, lights, showLevel, treeLampUniforms } from './src/renderer/plants/christmas/lights'
+      export { growTree } from './src/renderer/plants/christmas/sites'
+      export { skinAt } from './src/renderer/plants/christmas/shape'
+      export { xmasKinds, xmasLightShows } from './src/simulation/plants/christmas/christmas'
+      export { preset } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -22,7 +22,7 @@ const { growTree, lampColors, lampCount, lampsOf, lights, preset, showLevel, ski
 const base = preset(0), treeOf = (s, height = 4.2, slot = 0) => growTree(s, slot, { height, turn: 0 }, 0, 0, 0, () => 0)
 
 /** The functions of one lamp, straight from the shader. */
-const shader = readFileSync('src/gpu/christmas/lights.wgsl', 'utf8')
+const shader = readFileSync('src/renderer/plants/christmas/lights.wgsl', 'utf8')
 function shaderFunctions(rows) {
   const part = ['xmasLampShow', 'xmasLampStray'].map((name) => shader.slice(shader.indexOf(`fn ${name}`)).split('\n}')[0] + '\n}').join('\n')
   const code = part.replace(/fn (\w+)\(order:f32\)->\w+/g, 'function $1(order)').replaceAll('let ', 'const ').replace(/\b(\d+)u\b/g, '$1')

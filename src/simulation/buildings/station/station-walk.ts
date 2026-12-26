@@ -1,7 +1,7 @@
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
+import type { ReelCue } from '../../tours/reels'
+import type { Settings } from '../../settings/settings'
+import type { ShotMove } from '../../camera/moves/shot'
+import type { SlideOptions } from '../../tours/transitions/slides'
 
 // One night at the power station, from the last pink in the sky to the sun. The
 // camera walks past the building and never jumps: every stop starts exactly

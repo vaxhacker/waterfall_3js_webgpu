@@ -1,4 +1,4 @@
-import { tileAt, type ProbePoint, type ProbeRequest } from '../sim/eyedropper'
+import { tileAt, type ProbePoint, type ProbeRequest } from '../../../simulation/camera/probe/eyedropper'
 
 const clamp = (n: number, max: number) => Math.min(max, Math.max(0, n))
 type Size = { width: number; height: number }

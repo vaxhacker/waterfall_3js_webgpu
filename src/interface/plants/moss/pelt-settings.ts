@@ -1,8 +1,8 @@
-import { hasMasonry } from '../sim/growth'
-import { mossChoices, type LichenKind, type MossKind } from '../sim/moss'
-import { automated } from '../sim/moss-growth'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { hasMasonry } from '../../../simulation/plants/growth'
+import { mossChoices, type LichenKind, type MossKind } from '../../../simulation/plants/moss/moss'
+import { automated } from '../../../simulation/plants/moss/moss-growth'
+import { defaults, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 /** The sliders of each group, in the order the window shows them. */
 export const peltGroups = {

@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
-import part from './styles/console-part.css'
-import styles from './styles/slide-switch.css'
+import part from './console-part.css'
+import styles from './slide-switch.css'
 
 /** A gilt thumb between two words. The word it stands by is the state. At
  * the end of a row that names it, leave both words empty: the slot lights up

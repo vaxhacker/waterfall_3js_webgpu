@@ -1,6 +1,6 @@
-import { sceneFailure } from './audio-module'
-import { noteOutputs, playableAt } from './note-output'
-import type { VoiceNodes } from './voice'
+import { sceneFailure } from '../../sound/audio-module'
+import { noteOutputs, playableAt } from '../../sound/note-output'
+import type { VoiceNodes } from '../../sound/voice'
 
 // One decoded production per audio library, shared by both decks. Each
 // region is a blend of synth attacks, surf and rain (build/local-water.mjs).

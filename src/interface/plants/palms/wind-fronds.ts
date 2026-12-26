@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
+import { emit } from '../../controls/events'
 import { windShape } from './palm-shapes'
-import { PressDrag, snap } from './press-drag'
-import styles from './styles/wind-fronds.css'
+import { PressDrag, snap } from '../../controls/press-drag'
+import styles from './wind-fronds.css'
 
 const count = 9
 const fronds = Array.from({ length: count }, (_, i) => i / (count - 1))

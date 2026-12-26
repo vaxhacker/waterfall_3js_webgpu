@@ -1,8 +1,8 @@
-import { draftFrame } from '../sim/frames'
-import { blendNames, hasMixture, mixtureProperties, shareOf } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
-import { capillarySurface } from '../sim/tension'
-import { filmCoefficients } from '../sim/thermal'
+import { draftFrame } from '../../../simulation/core/frames'
+import { blendNames, hasMixture, mixtureProperties, shareOf } from '../../../simulation/water/liquids/liquid-mix'
+import type { Settings } from '../../../simulation/settings/settings'
+import { capillarySurface } from '../../../simulation/water/tension/tension'
+import { filmCoefficients } from '../../../simulation/fire/thermal'
 
 /** Radius of the wetted tip, in metres. The sample is drawn just before
  * release. Tate's ideal drop weight balances 2πaσ against ρgV. The actual

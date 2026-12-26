@@ -1,8 +1,8 @@
 import { shareOf } from './liquid-mix'
-import { inBlocks } from './long-clock'
-import { airTime } from './nappe'
-import { uprightness, type PictureCamera } from './scene-crop'
-import type { Settings } from './settings'
+import { inBlocks } from '../../core/long-clock'
+import { airTime } from '../falls/nappe'
+import { uprightness, type PictureCamera } from '../../camera/scene-crop'
+import type { Settings } from '../../settings/settings'
 
 /** Beads of liquid metal that may pass one spot in a second on an upright
  * picture. Bright beads between dark gaps make whole parts of a phone flicker

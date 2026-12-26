@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 // Geometry is inert at zero. All six structures stand on their own bases.
 // Changing a material or lamp never rebuilds the shoreline.

@@ -3,20 +3,20 @@
  * catalog, the menu, search and the windows read from it.
  */
 import type { AppDefinition } from './app-definition'
-import { cliffzApp } from './cliffz-app'
-import { frondzApp } from './frondz-app'
-import { fathomzApp } from './fathomz-app'
-import { hydroApp } from './hydro-app'
+import { cliffzApp } from '../land/terrain/cliffz-app'
+import { frondzApp } from '../plants/palms/frondz-app'
+import { fathomzApp } from '../objects/fathomz/fathomz-app'
+import { hydroApp } from '../water/hydro/hydro-app'
 import type { InstrumentSpec } from './instrument-catalog'
-import { muddApp } from './mudd-app'
-import { openWideApp } from './open-wide-app'
-import { opiumApp } from './opium-app'
-import { puremoodsApp } from './puremoods-app'
-import { shroomzApp } from './shroomz-app'
-import { tensionApp } from './tension-app'
-import { videoEffectsApp } from './video-effects-app'
-import { toxicApp } from './toxic-app'
-import { wf33App } from './wf33-app'
+import { muddApp } from '../water/mud/mudd-app'
+import { openWideApp } from '../buildings/mask/open-wide-app'
+import { opiumApp } from '../plants/poppies/opium-app'
+import { puremoodsApp } from '../instruments/moods/puremoods-app'
+import { shroomzApp } from '../plants/mushrooms/shroomz-app'
+import { tensionApp } from '../water/tension/tension-app'
+import { videoEffectsApp } from '../picture/switcher/video-effects-app'
+import { toxicApp } from '../water/outfall/toxic-app'
+import { wf33App } from '../instruments/wf33/wf33-app'
 
 /** Apps that are described in one place. Older ones are still spread over
  * instrument-catalog, app-directory, app-notes, app-activity and

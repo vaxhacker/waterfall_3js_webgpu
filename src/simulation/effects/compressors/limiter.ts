@@ -1,4 +1,4 @@
-import { audioModule, sceneFailure } from './audio-module'
+import { audioModule, sceneFailure } from '../../sound/audio-module'
 import type { LimiterDesign } from './limiter-design'
 import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
 

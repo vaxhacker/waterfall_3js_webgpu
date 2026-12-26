@@ -1,8 +1,8 @@
-import { afterFade } from './audio-nodes'
-import { audioModule } from './audio-module'
+import { afterFade } from '../../sound/audio-nodes'
+import { audioModule } from '../../sound/audio-module'
 import { tailProcessor, tailSource, type TailShape } from './pan-ford-kernel'
 import { longestReturn, returnSeconds, type PanFordDesign } from './pan-ford-design'
-import type { VoiceNodes } from './voice'
+import type { VoiceNodes } from '../../sound/voice'
 
 // PAN•FORD's echo listens behind the devices and pan of its strip and comes
 // back in front of the strip's fader. It belongs to the scene and fades with it.

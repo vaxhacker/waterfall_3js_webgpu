@@ -1,7 +1,7 @@
-import { moodStep } from './mood-design'
-import type { audioNodes } from './audio-nodes'
+import { moodStep } from '../moods/mood-design'
+import type { audioNodes } from '../../sound/audio-nodes'
 import { chantLine, chantVowel, type ChantSettings } from './chant-score'
-import type { VoiceReading } from './voice'
+import type { VoiceReading } from '../../sound/voice'
 
 // Four parallel, moving vocal-tract resonances, in Hz. Use logarithmic
 // interpolation so a smooth control sweep sounds even across several octaves.

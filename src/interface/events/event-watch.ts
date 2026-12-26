@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { asText, eventLog, logger, type EventLog, type Level } from '../sim/event-log'
-import type { StreamState } from './broadcast'
+import { asText, eventLog, logger, type EventLog, type Level } from '../../simulation/events/event-log'
+import type { StreamState } from '../capture/broadcast/broadcast'
 
 /** What the log follows in the app. */
 export interface WatchedState {

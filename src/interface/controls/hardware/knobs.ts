@@ -1,4 +1,4 @@
-import type { Wallpaper } from '../../sim/macro-look'
+import type { Wallpaper } from '../../../simulation/modulation/macros/macro-look'
 import { linear, type Colour, type Finish } from './light'
 import type { Part } from './lathe'
 

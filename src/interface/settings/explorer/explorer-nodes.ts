@@ -1,14 +1,14 @@
-import { isMacro } from '../sim/macro-dials'
-import { macroLabel } from '../sim/macros'
-import type { Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import type { Field } from './fields'
-import { inspectorPath, sharedWater } from './paths'
-import { missingInsert } from './setting-availability'
+import { isMacro } from '../../../simulation/modulation/macros/macro-dials'
+import { macroLabel } from '../../../simulation/modulation/macros/macros'
+import type { Settings } from '../../../simulation/settings/settings'
+import { settingLabel } from '../catalog'
+import type { Field } from '../fields'
+import { inspectorPath, sharedWater } from '../paths'
+import { missingInsert } from '../setting-availability'
 import { shortLabel } from './setting-facts'
 import { folderTrail, SettingTree, type SettingFolder } from './setting-tree'
 import { folderPieces, type ScenePlace } from './scene-folders'
-import type { TreeNode } from './tree-view'
+import type { TreeNode } from '../../controls/tree-view'
 
 export type Folder = SettingFolder<ScenePlace>
 

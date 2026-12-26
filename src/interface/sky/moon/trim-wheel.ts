@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { oneWay, PressDrag, snap, wheelStep } from './press-drag'
-import styles from './styles/trim-wheel.css'
+import { emit } from '../../controls/events'
+import { oneWay, PressDrag, snap, wheelStep } from '../../controls/press-drag'
+import styles from './trim-wheel.css'
 
 /** A knurled thumbwheel for one value. Roll it sideways or turn the mouse
  * wheel. A press without movement asks for the exact value. Inside is a

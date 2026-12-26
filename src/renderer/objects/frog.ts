@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
-import { ModelKit, type Point3 } from './kit'
+import { ModelKit, type Point3 } from '../core/kit'
 
 // One body length from rump to snout, looking along +Z. Each station
 // gives Z, half width, underside and the top of the skull or spine.

@@ -1,5 +1,5 @@
-import { sceneIndex } from '../../sim/tours'
-import { emit } from '../events'
+import { sceneIndex } from '../../../simulation/tours/tours'
+import { emit } from '../../controls/events'
 
 export interface SceneVisit {
   index: number

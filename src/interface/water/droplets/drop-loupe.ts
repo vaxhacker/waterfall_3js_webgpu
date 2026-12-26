@@ -1,13 +1,13 @@
-import { requiredElements } from './required-element'
+import { requiredElements } from '../../controls/required-element'
 import { html, svg, LitElement, type PropertyValues } from 'lit'
-import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
-import { dropletKeys } from '../sim/drop-programs'
-import { liquidState } from '../sim/liquid-mix'
-import { controls, type Settings } from '../sim/settings'
+import { beadShape, dropSample, shapeAt } from '../../../simulation/water/droplets/drop-profile'
+import { dropletKeys } from '../../../simulation/water/droplets/drop-programs'
+import { liquidState } from '../../../simulation/water/liquids/liquid-mix'
+import { controls, type Settings } from '../../../simulation/settings/settings'
 import { DropOptics, DropSurface } from './drop-optics'
-import { foundation } from './foundation'
-import styles from './styles/drop-loupe.css'
-import { VisibleMeter } from './visible-meter'
+import { foundation } from '../../controls/foundation'
+import styles from './drop-loupe.css'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 const stations = {
   dropBend: { axis: 'x', y: -1, side: 0, direction: 1, tip: 'Drag sideways to bend both tips' },

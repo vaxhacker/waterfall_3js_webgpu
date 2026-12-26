@@ -1,5 +1,5 @@
-import type { Body } from './dynamics'
-import type { Settings } from './settings'
+import type { Body } from '../core/dynamics'
+import type { Settings } from '../settings/settings'
 
 /** Hull ellipsoid, in object radii. Must track rubberDuckVS in duck.wgsl.
  * The head and bill are above the loaded waterline. The underside, rather

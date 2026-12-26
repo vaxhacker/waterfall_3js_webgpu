@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 type Waste = Pick<Settings, 'scum' | 'flocSize' | 'flocTravel' | 'sludge' | 'wasteGlow' | 'wasteFlecks' | 'wastePulse' | 'wasteRate'>
 type Glow = readonly [glow: number, flecks: number, depth: number]

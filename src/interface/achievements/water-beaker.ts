@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { MovingPicture } from './moving-picture'
-import styles from './styles/water-beaker.css'
+import styles from './water-beaker.css'
 
 /** Progress as water in a marked beaker. The level is in proportion, apart
  * from a few drops that show for anything above nothing. It takes the size

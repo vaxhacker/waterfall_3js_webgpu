@@ -1,5 +1,5 @@
 import type { Matrix4 } from 'three'
-import type { Support } from './moss-strands'
+import type { Support } from '../plants/moss/moss-strands'
 import source from './light-grid.wgsl'
 
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]

@@ -1,9 +1,9 @@
-import { chordOf, chordPitch } from './mood-design'
-import { atAudioTime } from './audio-timing'
+import { chordOf, chordPitch } from '../moods/mood-design'
+import { atAudioTime } from '../../sound/audio-timing'
 import type { City } from './city-design'
 import { crossing, streetClock, voicing, type Car } from './city-traffic'
-import { draw } from './note'
-import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
+import { draw } from '../../sound/note'
+import type { VoiceBuilder, VoiceNodes, VoiceReading } from '../../sound/voice'
 
 type Mix = City & { audioRoot: number; audioMood: number }
 

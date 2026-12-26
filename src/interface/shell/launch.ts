@@ -1,9 +1,9 @@
 import { LitElement, html, nothing } from 'lit'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import './progress'
+import { foundation } from '../controls/foundation'
+import { icon } from '../controls/icons'
+import '../controls/progress'
 import './waterfall-spinner'
-import launch from './styles/launch.css'
+import launch from './launch.css'
 
 /**
  * Upgrade the status area in the page's opening artwork. The poster,

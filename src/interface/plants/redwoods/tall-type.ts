@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import styles from './styles/tall-type.css'
+import styles from './tall-type.css'
 import { tallText } from './tall-letters'
 
 const height = 100

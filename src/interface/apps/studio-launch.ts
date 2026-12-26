@@ -1,9 +1,9 @@
 import { html, LitElement, svg, type PropertyValues } from 'lit'
-import { macroKeys } from '../sim/macro-dials'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
-import launchStyles from './styles/studio-launch.css'
+import { macroKeys } from '../../simulation/modulation/macros/macro-dials'
+import type { Settings } from '../../simulation/settings/settings'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import launchStyles from './studio-launch.css'
 
 const labels = {
   explorer: ['Explorer', 'N', 'Every setting in one place: search, folders, what you changed, favorites and your own tags.'],

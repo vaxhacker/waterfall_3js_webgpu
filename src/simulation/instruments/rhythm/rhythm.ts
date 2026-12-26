@@ -1,4 +1,4 @@
-import { drumDials, drumVelocityKeys, type DrumVelocity } from './break-score'
+import { drumDials, drumVelocityKeys, type DrumVelocity } from '../drums/break-score'
 
 // Numeric voice IDs are saved in scenes. Append new instruments.
 export const percussion = [

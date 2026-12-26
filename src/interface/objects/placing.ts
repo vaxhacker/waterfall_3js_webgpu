@@ -1,5 +1,5 @@
-import { Magnet } from '../placement/session'
-import type { Land } from '../gpu/deer-sites'
+import { Magnet } from '../../placement/session'
+import type { Land } from '../../renderer/objects/deer/deer-sites'
 import type { Place } from './chosen'
 import { apart, slide, type Offer, type Site } from './sites'
 

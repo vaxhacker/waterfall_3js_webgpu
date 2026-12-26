@@ -1,7 +1,7 @@
-import { dice, fade, shape, texture, type Ink } from '../../reference/brush'
-import { clamp, smooth } from '../../reference/relief'
-import { rock } from '../rocks'
-import { deep, fallingStrip, mist, stream } from '../water'
+import { dice, fade, shape, texture, type Ink } from '../parts/brush'
+import { clamp, smooth } from '../parts/relief'
+import { rock } from '../pages/rocks'
+import { deep, fallingStrip, mist, stream } from '../pages/water'
 import { dapple, ragged } from './montage'
 
 export const size = { width: 680, height: 320, margin: 0 } as const

@@ -1,7 +1,7 @@
-import { moodStep } from './mood-design'
-import type { AudioDesign } from './audio-design'
+import { moodStep } from '../moods/mood-design'
+import type { AudioDesign } from '../../sound/audio-design'
 import { steelAngle, steelPitch, steelStroke } from './steel-pan-design'
-import type { VoiceBuilder } from './voice'
+import type { VoiceBuilder } from '../../sound/voice'
 
 const tau = 2 * Math.PI
 

@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { sceneFlashes } from '../../sim/flashes'
-import { presets, presetView } from '../../sim/settings'
-import type { Preview } from '../browser'
-import { emit } from '../events'
-import styles from '../styles/live-scene.css'
-import '../thumbnail'
+import { sceneFlashes } from '../../../simulation/tours/transitions/flashes'
+import { presets, presetView } from '../../../simulation/settings/settings'
+import type { Preview } from '../../scenes/browser'
+import { emit } from '../../controls/events'
+import styles from './live-scene.css'
+import '../../scenes/pictures/thumbnail'
 
 /** A scene of the simulator as a photograph. It asks for a still when it
  * comes into view, and runs live only while `playing`. */

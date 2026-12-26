@@ -1,8 +1,8 @@
-import { audioModule, sceneFailure } from './audio-module'
-import { afterFade } from './audio-nodes'
+import { audioModule, sceneFailure } from '../../sound/audio-module'
+import { afterFade } from '../../sound/audio-nodes'
 import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from './field-mic-design'
 import { fieldRoomProcessor, fieldRoomSource } from './field-room-processor'
-import type { VoiceNodes } from './voice'
+import type { VoiceNodes } from '../../sound/voice'
 
 const load = audioModule(fieldRoomSource)
 export type RoomState = 'off' | 'loading' | 'active' | 'unavailable'

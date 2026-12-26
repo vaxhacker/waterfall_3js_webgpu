@@ -88,7 +88,7 @@ float strip(vec3 p,Drop d){
   float gu=band.w*(ga*g-gb*f)/max(1e-4,radial),l=length(vec3(ga,gb,gu)),tube=length(vec2(off,y))-band.x;
   return max(tube,l>1e-5?(m-1.)*m/l:-band.y)*min(d.ax.x,d.ax.y);
 }
-// Same neck profile as dripBody in gpu/drips.wgsl. Sleeve Y points down.
+// Same neck profile as dripBody in renderer/water/droplets/drips.wgsl. Sleeve Y points down.
 // A subpixel thread gets a half-pixel radius so it cannot flicker in and out.
 float attached(vec3 p,Drop b,int row){
   vec4 info=texelFetch(drops,ivec2(3,row),0);

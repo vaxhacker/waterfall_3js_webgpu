@@ -1,8 +1,8 @@
 import type { PropertyDeclarations } from 'lit'
-import { FaceMonitor, type FaceShot } from '../gpu/face-monitor'
-import type { FaceLook } from '../gpu/face-view'
-import type { Settings } from '../sim/settings'
-import { SceneGlass } from './scene-glass'
+import { FaceMonitor, type FaceShot } from '../../../renderer/buildings/mask/face-monitor'
+import type { FaceLook } from '../../../renderer/buildings/mask/face-view'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
 
 /** The carved face by itself, as the settings shape it: under the lamp of its
  * window, with water from its mouth, or as `film`, with its bones. It never

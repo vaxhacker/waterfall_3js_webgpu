@@ -1,6 +1,6 @@
 // The tops of trunks and the trunks that grow on them, without a shader:
 // what asks where trees stand, as the map of HUSH does, needs no more than this.
-import type { Settings } from '../../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { dice, trunkAt, type Land, type Redwood } from './sites'
 
 /** How much of a trunk still stands, and whether its top has snapped off. */

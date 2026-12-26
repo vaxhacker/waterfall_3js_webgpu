@@ -1,4 +1,4 @@
-import type { Terrain } from '../sim/terrain'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
 
 // Terrain rasterizes the highest rock at each grid point. Integrate the
 // cosine-weighted sky above eight horizons. For a horizon of slope m,

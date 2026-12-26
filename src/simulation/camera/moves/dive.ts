@@ -1,8 +1,8 @@
 import type { Vector3 } from 'three'
-import type { Simulation } from './dynamics'
-import { poolDisplacement, poolStage } from './ripples'
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
+import type { Simulation } from '../../core/dynamics'
+import { poolDisplacement, poolStage } from '../../water/ripples/ripples'
+import type { Settings } from '../../settings/settings'
+import type { Terrain } from '../../land/terrain/terrain'
 
 const empty = new Float32Array(0)
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))

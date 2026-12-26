@@ -1,4 +1,4 @@
-import type { PalmKind } from '../sim/palms'
+import type { PalmKind } from '../../../simulation/plants/palms/palms'
 
 /** Outlines of the six palms and of one frond in the wind, for the window of
  * the palms. All stand on the origin and grow up, and a hundred units are

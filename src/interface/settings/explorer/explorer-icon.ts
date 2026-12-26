@@ -1,6 +1,6 @@
-import { appIcon, ownerIcon } from './app-activity'
+import { appIcon, ownerIcon } from '../../apps/app-activity'
 import { branches, type ExplorerNode, type Folder } from './explorer-nodes'
-import { icon, type Icon } from './icons'
+import { icon, type Icon } from '../../controls/icons'
 
 const size = 14
 const places: Readonly<Record<string, Icon>> = {

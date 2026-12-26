@@ -1,6 +1,6 @@
 // The edge of an ice sheet: a wall from horizon to horizon with falls pouring
 // off it, blocks of ice on the sea in front of it and mist along its foot.
-// src/sim/ice-front.ts decides where everything stands. Lengths are in metres,
+// src/simulation/water/ice/ice-front.ts decides where everything stands. Lengths are in metres,
 // patterns on the wall are measured in heights of the wall.
 struct IceFront {
   size:vec4f, // height, distance, columns, sea

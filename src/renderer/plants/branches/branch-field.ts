@@ -1,7 +1,7 @@
-import { reliefMaterial, reliefSetting } from './reliefs'
+import { reliefMaterial, reliefSetting } from '../../land/reliefs'
 import { Vector3 } from 'three'
-import { branchLimit, lowBranchLimit, waterAffinity } from '../sim/branches'
-import type { Settings } from '../sim/settings'
+import { branchLimit, lowBranchLimit, waterAffinity } from '../../../simulation/plants/branches/branches'
+import type { Settings } from '../../../simulation/settings/settings'
 
 export interface Contact {
   p: Vector3

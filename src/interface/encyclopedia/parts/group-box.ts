@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from '../styles/group-box.css'
+import styles from './group-box.css'
 
 /** An etched frame with a name on its edge. */
 export class GroupBox extends LitElement {

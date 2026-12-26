@@ -1,13 +1,13 @@
 import { html } from 'lit'
-import type { Parameter } from '../sim/settings'
-import { foamRecipes } from '../sim/whitewater'
+import type { Parameter } from '../../../simulation/settings/settings'
+import { foamRecipes } from '../../../simulation/water/whitewater/whitewater'
 import './foam-letters'
 import './foam-raft'
 import { foamGroups, foamIdle } from './foam-settings'
-import { LivePanel } from './live-panel'
-import './maker-mark'
-import './preset-picker'
-import styles from './styles/foam-studio.css'
+import { LivePanel } from '../../controls/live-panel'
+import '../../shell/maker-mark'
+import '../../settings/preset-picker'
+import styles from './foam-studio.css'
 
 /** Foam: the front of a soap box over every setting of the bubbles on the
  * pool. The front stays in sight while the settings scroll. */

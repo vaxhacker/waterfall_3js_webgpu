@@ -1,12 +1,12 @@
 import { Vector3 } from 'three'
-import type { Body } from './dynamics'
-import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPlaces } from './drips'
+import type { Body } from '../../core/dynamics'
+import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPlaces } from '../droplets/drips'
 import { RibbonProfile, beadNoise, formDials, maxFlyingBeads } from './liquid-forms'
-import { riverAt, riverPoint } from './channel'
+import { riverAt, riverPoint } from '../river/channel'
 import type { OrbResponse } from './sphere-contacts'
-import { defineDials } from './dials'
-import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { shareOf } from '../liquids/liquid-mix'
+import type { Settings } from '../../settings/settings'
 
 // One geometry model feeds the fixed-step solver, the pointer tools and
 // the GPU instance table. Rendering can skip the optical merge in previews.

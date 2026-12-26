@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import './flower-study'
 import './grow-lamp'
 import './grower-tag'
@@ -7,7 +7,7 @@ import './hash-jar'
 import './hemp-sack'
 import './hemp-sign'
 import './stencil-crate'
-import styles from './styles/potting-bench.css'
+import styles from './potting-bench.css'
 
 /** The grower's corner: one plant under the lamp, and the brand's goods around it. */
 export class PottingBench extends LitElement {

@@ -1,5 +1,5 @@
-import type { AudioDesign } from './audio-design'
-import { keys } from './scene-sounds'
+import type { AudioDesign } from '../../sound/audio-design'
+import { keys } from '../../sound/scene-sounds'
 
 // The same room, field position and root interval hold both sides
 // together. Give the water its own shelf behind the upper keys.

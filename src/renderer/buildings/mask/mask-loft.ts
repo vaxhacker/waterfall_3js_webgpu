@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { unit } from './machine-kit'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Finish, Point, Triangle } from '../architecture'
+import { unit } from '../machines/machine-kit'
 
 const tau = 2 * Math.PI
 export const bell = (u: number) => Math.exp(-u * u)

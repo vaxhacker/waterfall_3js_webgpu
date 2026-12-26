@@ -1,9 +1,9 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { RockPose } from '../sim/placed-rocks'
-import { InstrumentDisplay } from './instrument-display'
+import type { RockPose } from '../../../simulation/land/rocks/placed-rocks'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 import { type MossCoat, mossUniforms } from './moss-coat'
-import { PlacedStones, standRocks } from './placed-rocks'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
+import { PlacedStones, standRocks } from '../../land/rocks/placed-rocks'
+import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from '../../windows/window-stage'
 
 /** What a window asks for with every picture of its mossy stone. */
 export interface MossShot {

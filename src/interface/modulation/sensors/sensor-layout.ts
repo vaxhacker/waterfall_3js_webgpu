@@ -1,10 +1,10 @@
-import { waterfallInput } from '../sim/environmental-design'
-import { firstSceneLane, sceneDials, sceneSensors, sensorIndex } from '../sim/scene-signals'
-import { contactDefaults } from '../sim/sidechain-design'
-import { rainStrikes } from '../sim/weather-input'
-import { visiblePatterns } from '../sim/wet-patterns'
-import { branching } from '../sim/branches'
-import type { Parameter, Settings } from '../sim/settings'
+import { waterfallInput } from '../../../simulation/modulation/sensors/environmental-design'
+import { firstSceneLane, sceneDials, sceneSensors, sensorIndex } from '../../../simulation/modulation/scene-signals'
+import { contactDefaults } from '../../../simulation/modulation/sidechain/sidechain-design'
+import { rainStrikes } from '../../../simulation/air/weather/weather-input'
+import { visiblePatterns } from '../../../simulation/water/patterns/wet-patterns'
+import { branching } from '../../../simulation/plants/branches/branches'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
 
 export const contactKeys = Object.keys(contactDefaults) as (keyof typeof contactDefaults)[]
 export const sensorKeys = [

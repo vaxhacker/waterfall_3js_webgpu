@@ -34,7 +34,7 @@ These are creative interpretations of film. They do not model the physical respo
 
 ## How to check it
 
-The [swatch comparison](../../tests/film-palette.mjs) sends 876 samples through the production WGSL color function on software WebGPU. The largest absolute channel difference from the [independent TypeScript reference](../../src/sim/film-palette.ts) was below 0.00000023. This checks agreement between the menu and renderer. The captured image also includes exposure, lighting, grain and subsequent effects.
+The [swatch comparison](../../tests/film-palette.mjs) sends 876 samples through the production WGSL color function on software WebGPU. The largest absolute channel difference from the [independent TypeScript reference](../../src/simulation/picture/film/film-palette.ts) was below 0.00000023. This checks agreement between the menu and renderer. The captured image also includes exposure, lighting, grain and subsequent effects.
 
 **Stock strength** scales the color transform. **Film wet/dry** blends both the color and print contrast, and scales halation and grain. Camera gain stays fixed. With wet fraction `w`, print contrast `c` and stock amount `m`, the shader receives contrast `1 + (c − 1)w` and stock amount `mcw / (1 + (c − 1)w)`. This blends the contrast and color stages in one pass. [Tests](../../tests/darkroom.test.mjs) cover both endpoints and partial mixes. The 0% render of White orchard matched the bypass image byte for byte.
 

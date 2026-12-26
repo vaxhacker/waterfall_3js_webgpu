@@ -1,4 +1,4 @@
-import { syrup, syrupRecipes } from '../sim/syrup'
+import { syrup, syrupRecipes } from '../../../simulation/water/liquids/syrup'
 
 // Keep the established one-material syrup recalls. The five calibrated
 // properties of A are included so a dial edit clears the preset name.

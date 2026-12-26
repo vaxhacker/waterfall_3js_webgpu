@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { brand } from '../brand'
+import { brand } from '../../brand'
 import './company-seal'
-import styles from './styles/maker-plate.css'
+import styles from './maker-plate.css'
 
 /** The maker's name on an instrument: the company seal and the engraved
  * company name on a small metal plate.

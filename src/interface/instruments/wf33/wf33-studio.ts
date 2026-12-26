@@ -3,22 +3,22 @@
  * path the stick can take, and a few sliders.
  */
 import { html, type PropertyValues } from 'lit'
-import type { Wf33Reading } from '../sim/wf33'
+import type { Wf33Reading } from '../../../simulation/instruments/wf33/wf33'
 import {
   type Wf33Element, type Wf33Key, wf33PathAt, wf33Paths, wf33SoundAt, wf33Sounds,
-} from '../sim/wf33-design'
-import { wf33Way } from '../sim/wf33-path'
-import { wf33Drawing } from '../sim/wf33-tables'
-import { emit } from './events'
-import type { Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import './maker-mark'
-import { monitorStatus } from './monitor-status'
-import { openStrip } from './open-strip'
-import styles from './styles/wf33.css'
+} from '../../../simulation/instruments/wf33/wf33-design'
+import { wf33Way } from '../../../simulation/instruments/wf33/wf33-path'
+import { wf33Drawing } from '../../../simulation/instruments/wf33/wf33-tables'
+import { emit } from '../../controls/events'
+import type { Settings } from '../../../simulation/settings/settings'
+import { InstrumentPanel } from '../instrument-panel'
+import '../../shell/maker-mark'
+import { monitorStatus } from '../monitor-status'
+import { openStrip } from '../../sound/mixer/open-strip'
+import styles from './wf33.css'
 import './vector-field'
 import type { FieldCorner, FieldPlace } from './vector-field'
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '../../controls/visible-meter'
 
 const groups = [
   { title: 'Path', keys: [['audioWf33Size', 'Size'], ['audioWf33Bars', 'Length']] },

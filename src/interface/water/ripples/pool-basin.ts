@@ -1,11 +1,11 @@
 import { html, LitElement, nothing } from 'lit'
-import { PoolMonitor, puddleArea, wettestSpot, type PoolFeed, type PoolSpot } from '../gpu/pool-monitor'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { PoolMonitor, puddleArea, wettestSpot, type PoolFeed, type PoolSpot } from '../../../renderer/water/ripples/pool-monitor'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
 import { layoutKey, paintPuddle, paintSplash, sharpness, shore, splashLife, type PuddleArt, type PuddleLayout } from './puddle'
-import { watchMeter } from './window-stack'
-import styles from './styles/pool-basin.css'
+import { watchMeter } from '../../windows/window-stack'
+import styles from './pool-basin.css'
 
 /** A touch on the water, in metres. */
 export interface PoolTap { x: number; z: number }

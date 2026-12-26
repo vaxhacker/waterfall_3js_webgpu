@@ -1,12 +1,12 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
-import { fireSound, fireTakes } from '../sim/fire-sound'
+import { busAudible, noSignal, type MeterReader } from '../../../simulation/sound/mixer/mixer'
+import { fireSound, fireTakes } from '../../../simulation/instruments/fire/fire-sound'
 import { FireHistory } from './fire-history'
 import { badge, panes } from './fire-glass'
-import { HeldSettings } from './held-value'
-import { InstrumentPanel } from './instrument-panel'
-import './stereo-meter'
-import styles from './styles/fire-studio.css'
+import { HeldSettings } from '../../settings/held-value'
+import { InstrumentPanel } from '../instrument-panel'
+import '../../sound/mixer/stereo-meter'
+import styles from './fire-studio.css'
 
 const programs = {
   ...fireTakes,

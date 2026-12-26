@@ -1,12 +1,12 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { composeLine, scoreBars, type Part, type Score } from '../sim/scripture-cadence'
-import { scriptureLandings } from '../sim/scripture-design'
-import { startingPhrase } from '../sim/scripture-phrase'
-import type { ScriptureScore } from '../sim/scripture-timing'
-import { markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import styles from './styles/scripture-bars.css'
+import { composeLine, scoreBars, type Part, type Score } from '../../../simulation/instruments/scripture/scripture-cadence'
+import { scriptureLandings } from '../../../simulation/instruments/scripture/scripture-design'
+import { startingPhrase } from '../../../simulation/instruments/scripture/scripture-phrase'
+import type { ScriptureScore } from '../../../simulation/instruments/scripture/scripture-timing'
+import { markWords, scriptureLine, wordMarks, wordStates } from '../../../simulation/instruments/scripture/scripture-words'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import styles from './scripture-bars.css'
 
 type Printed = { word: number; row: number; x: number; end: number; left: number; room: number; kind: Part['kind']; beat: boolean; quiet: boolean }
 /** Every setting that moves a word. */

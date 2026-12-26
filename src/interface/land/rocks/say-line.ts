@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import styles from './styles/say-line.css'
+import { emit } from '../../controls/events'
+import styles from './say-line.css'
 
 export interface LineAction { id: string; label: string }
 

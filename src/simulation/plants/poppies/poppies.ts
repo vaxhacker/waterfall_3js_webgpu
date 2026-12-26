@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
 
 export const poppyKinds = [
   'Lilac', 'Scarlet fringe', 'Corn poppy', 'Iceland poppy', 'Himalayan blue', 'Oriental poppy', 'Peony form', 'Danish flag',

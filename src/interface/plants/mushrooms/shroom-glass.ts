@@ -1,8 +1,8 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import type { ShroomOrbit, ShroomShot } from '../gpu/shroom-monitor'
-import { icon } from './icons'
-import { SceneGlass } from './scene-glass'
-import styles from './styles/shroom-glass.css'
+import type { ShroomOrbit, ShroomShot } from '../../../renderer/plants/mushrooms/shroom-monitor'
+import { icon } from '../../controls/icons'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
+import styles from './shroom-glass.css'
 
 const start: ShroomOrbit = { yaw: 0, pitch: .12, zoom: 1 }
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))

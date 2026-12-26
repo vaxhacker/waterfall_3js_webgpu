@@ -14,11 +14,11 @@ const develop = process.argv.includes('--serve') && !test
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 // Inline the opening artwork once. It can move before the bundle or
 // poster arrives and stays in place when Lit takes over the status.
-const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
+const cover = await transform(await readFile('src/interface/shell/cover.css', 'utf8'), { loader: 'css', minify: true })
 const pageHTML = brandPage(await readFile('public/index.html', 'utf8'))
   .replace('{{cover.styles}}', cover.code)
   .replace('{{cover.version}}', version)
-  .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
+  .replace('{{cover.waterfall}}', await readFile('src/interface/shell/waterfall.svg', 'utf8'))
   .replace('<head>', `<head><meta name="app-version" content="${version}">`)
 const balanceTest = test && process.argv.includes('--balance')
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
@@ -51,7 +51,7 @@ if (balanceTest) {
   const { outfile, ...devOptions } = options
   const ctx = await context({
     ...devOptions,
-    entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/gpu/prepare-worker.ts', 'designer-dev': 'src/ui/designer-worker.ts' },
+    entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/renderer/land/terrain/prepare-worker.ts', 'designer-dev': 'src/interface/water/designer/designer-worker.ts' },
     loader: { ...options.loader, '.bin': 'file' },
     outdir: destination,
   })
@@ -84,7 +84,7 @@ if (balanceTest) {
   ])
   const opening = bootstrap.outputFiles[0].text
   const worker = await build({
-    entryPoints: ['src/gpu/prepare-worker.ts'],
+    entryPoints: ['src/renderer/land/terrain/prepare-worker.ts'],
     bundle: true,
     write: false,
     minify: true,

@@ -1,6 +1,6 @@
-import { flyby, hearth } from './scene-sounds'
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
+import { flyby, hearth } from '../../sound/scene-sounds'
+import type { ReelScene } from '../reels'
+import type { Settings } from '../../settings/settings'
 
 // One call from dusk to dawn. The bass moves the water, the backbeat
 // opens the echo, and the colors drift over a four-bar phrase.

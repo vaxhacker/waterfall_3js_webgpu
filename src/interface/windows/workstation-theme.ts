@@ -1,5 +1,5 @@
-import type { Desktop, Workstation } from '../sim/desktops'
-import type { Settings } from '../sim/settings'
+import type { Desktop, Workstation } from '../../simulation/windows/desktops'
+import type { Settings } from '../../simulation/settings/settings'
 
 // The launcher uses the desktop's palette even inside its own shadow root.
 // NeWS shares the one-bit waterfall with the early monochrome desktops.

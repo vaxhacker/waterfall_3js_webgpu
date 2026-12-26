@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import { palmKinds, type PalmKind } from '../sim/palms'
-import { advice } from './advice'
-import { emit } from './events'
+import { palmKinds, type PalmKind } from '../../../simulation/plants/palms/palms'
+import { advice } from '../../settings/advice'
+import { emit } from '../../controls/events'
 import { palmShape } from './palm-shapes'
-import styles from './styles/palm-horizon.css'
+import styles from './palm-horizon.css'
 
 const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
 

@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import styles from './styles/color-source.css'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import { icon } from '../../controls/icons'
+import styles from './color-source.css'
 
 /** A scene sample has exactly one visible destination. */
 export class ColorSource extends LitElement {

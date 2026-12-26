@@ -1,10 +1,10 @@
-import { airLoad } from './decompression'
-import { defineDials } from './dials'
-import { riverFlow } from './discharge'
-import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
-import { slideCourse, slidePath, slideSlow } from './slide-flow'
-import { syrupDrag } from './syrup'
+import { airLoad } from '../decompression'
+import { defineDials } from '../../settings/dials'
+import { riverFlow } from '../discharge'
+import { shareOf } from '../liquids/liquid-mix'
+import type { Settings } from '../../settings/settings'
+import { slideCourse, slidePath, slideSlow } from '../../land/rock-slide/slide-flow'
+import { syrupDrag } from '../liquids/syrup'
 
 export const LIP = 6.4
 /** The flight of the falls as they are drawn here. It shapes the sheet, the

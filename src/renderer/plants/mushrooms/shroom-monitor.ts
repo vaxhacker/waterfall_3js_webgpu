@@ -1,9 +1,9 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { InstrumentDisplay } from './instrument-display'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 import { type ShroomGrid, shroomIndices } from './shroom-grid'
-import { hash } from './tree-roots'
-import { frameRoom } from './vertex-layouts'
-import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import { hash } from '../tree-roots/tree-roots'
+import { frameRoom } from '../../core/vertex-layouts'
+import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from '../../windows/window-stage'
 
 export interface ShroomOrbit {
   /** Radians around and above the middle of the specimen. */

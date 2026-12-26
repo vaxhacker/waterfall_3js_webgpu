@@ -1,9 +1,9 @@
 import { html, type LitElement } from 'lit'
-import { peakReader } from '../sim/audio-nodes'
-import { anySolo, type MeterId } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import type { FallsAudio } from '../sim/sound'
-import { sourceStatus } from './app-activity'
+import { peakReader } from '../../simulation/sound/audio-nodes'
+import { anySolo, type MeterId } from '../../simulation/sound/mixer/mixer'
+import type { Settings } from '../../simulation/settings/settings'
+import type { FallsAudio } from '../../simulation/sound/sound'
+import { sourceStatus } from '../apps/app-activity'
 import { VisibleMeter } from './visible-meter'
 
 export type MenuAudio = Pick<FallsAudio, 'scopeTap' | 'state'>

@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 import { multitap, tapPresets } from './multitap-design'
-import type { TapeReturn } from './tape-design'
+import type { TapeReturn } from '../tape/tape-design'
 
 const shared = defineDials({
   audioReturnEchoBypass: [0, 'Return A · Echo bypass', 0, 1, 1, '',

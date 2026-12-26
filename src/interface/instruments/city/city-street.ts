@@ -1,5 +1,5 @@
-import { draw } from '../sim/note'
-import type { CityFrame } from '../sim/city'
+import { draw } from '../../../simulation/sound/note'
+import type { CityFrame } from '../../../simulation/instruments/city/city'
 
 type Pen = CanvasRenderingContext2D
 const width = 720, height = 240, curb = 153

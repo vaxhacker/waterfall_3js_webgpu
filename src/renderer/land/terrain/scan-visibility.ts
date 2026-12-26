@@ -1,6 +1,6 @@
 import { Box3, Frustum, Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { floodLimit } from '../sim/flood-memory'
+import type { Settings } from '../../../simulation/settings/settings'
+import { floodLimit } from '../../../simulation/water/flood/flood-memory'
 import type { populate, Scans } from './field'
 
 export type Placements = ReturnType<typeof populate>

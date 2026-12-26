@@ -1,10 +1,10 @@
-import { moodPitch } from './mood-design'
-import type { AudioDesign } from './audio-design'
+import { moodPitch } from '../moods/mood-design'
+import type { AudioDesign } from '../../sound/audio-design'
 import { players, partKey, type Player } from './sankyoku-design'
 import { modelRate, renderLayer, type Layer } from './sankyoku-kernel'
 import { flutePhrase } from './sankyoku-phrase'
 import { cycleSteps, kotoPitch, pulseTime, sankyokuPattern, sounds, swungSpan } from './sankyoku-rhythm'
-import type { VoiceBuilder, VoiceReading } from './voice'
+import type { VoiceBuilder, VoiceReading } from '../../sound/voice'
 
 type Strike = {
   player: Player

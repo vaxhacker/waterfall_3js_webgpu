@@ -1,10 +1,10 @@
-import { recordingShelf } from './recording-shelf'
+import { recordingShelf } from '../recording-shelf'
 import { inTime, scripture, scriptureCuts, scripturePool, timedEchoes, type ScriptureDesign, type ScriptureScene } from './scripture-design'
-import { fadeOut } from './audio-nodes'
+import { fadeOut } from '../../sound/audio-nodes'
 import { scriptureDelay } from './scripture-delay'
 import { nextPhrase, phrase, phraseGap, phrasePan, startingPhrase, type Phrase } from './scripture-phrase'
 import { timedReader, type ScriptureScore, type TimedStart } from './scripture-timing'
-import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
+import type { VoiceBuilder, VoiceNodes, VoiceReading } from '../../sound/voice'
 export { nextPhrase, phraseBars, phraseGap, phrasePan, startingPhrase } from './scripture-phrase'
 
 export interface ScriptureFrame extends VoiceReading {

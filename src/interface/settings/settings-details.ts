@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { sectionHint } from './parameter-help'
-import focusStyles from './styles/focus.css'
-import detailsStyles from './styles/settings-details.css'
+import focusStyles from '../controls/focus.css'
+import detailsStyles from './settings-details.css'
 
 /** A native disclosure with slotted controls owned by the settings panel.
  * It sends `toggle` as `<details>` does, once it has opened or closed. */

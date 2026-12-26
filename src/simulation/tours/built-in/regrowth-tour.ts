@@ -1,7 +1,7 @@
-import type { ReelCue, ReelScene } from './reels'
-import type { ChainLane, Parameter, Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import { addChainRoutes } from './sidechain-presets'
+import type { ReelCue, ReelScene } from '../reels'
+import type { ChainLane, Parameter, Settings } from '../../settings/settings'
+import { cascade, dissolve, shoot } from '../shoot'
+import { addChainRoutes } from '../../modulation/sidechain/sidechain-presets'
 
 // One day, and about a hundred years. Five public buildings keep their
 // opening hours under new staff. A bar at 80 BPM lasts exactly three seconds.

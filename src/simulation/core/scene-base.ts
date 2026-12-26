@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 
 /** The outermost active structure chooses the landscape. A gallery can
  * contain a Riveria pool. Bypassing it hands control back to the pool. */

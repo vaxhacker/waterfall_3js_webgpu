@@ -1,6 +1,6 @@
-import type { Impact } from '../sim/dynamics'
-import type { Settings } from '../sim/settings'
-import { shareOf } from '../sim/liquid-mix'
+import type { Impact } from '../../../simulation/core/dynamics'
+import type { Settings } from '../../../simulation/settings/settings'
+import { shareOf } from '../../../simulation/water/liquids/liquid-mix'
 
 // A little over half a second of the Cloudburst preset. Keep the newest
 // strikes at extreme rates without taking any of the eight object wakes.

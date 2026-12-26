@@ -1,4 +1,4 @@
-import { brand } from '../brand'
+import { brand } from '../../brand'
 import type { ReplayOpus } from './replay-audio'
 
 export const replaySeconds = 6

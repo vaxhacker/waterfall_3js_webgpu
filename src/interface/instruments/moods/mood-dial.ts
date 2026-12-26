@@ -3,7 +3,7 @@
  * names go in, and `choose` comes out with the number of the stop.
  */
 import { html, LitElement } from 'lit'
-import styles from './styles/mood-dial.css'
+import styles from './mood-dial.css'
 import { disc } from './mood-art'
 
 /** Inside this part of the radius a hand turns the knob. Outside it, it points at a name. */

@@ -1,6 +1,6 @@
-import { sceneIR } from './field-mic-design'
-import type { Settings } from './settings'
-import type { Cue } from './tours'
+import { sceneIR } from '../../instruments/field/field-mic-design'
+import type { Settings } from '../../settings/settings'
+import type { Cue } from '../tours'
 
 // The station broadcasts ten bars per stop at 100 BPM. The incoming deck
 // starts on bar ten. Every exit, including the return to the dam, is one bar.

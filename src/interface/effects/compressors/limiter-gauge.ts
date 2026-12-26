@@ -1,8 +1,8 @@
 import { LitElement, html, svg } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/limiter-gauge.css'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { foundation } from '../../controls/foundation'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './limiter-gauge.css'
 
 const floor = -48, top = 18
 const percent = (value: number) => 100 * (value - floor) / (top - floor)

@@ -1,11 +1,11 @@
 import { html, svg } from 'lit'
-import type { CameraRig } from '../sim/camera'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { framing } from './shot-scope'
+import type { CameraRig } from '../../../simulation/camera/camera'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { framing } from '../../camera/moves/shot-scope'
 import { ToolControls } from './tool-face'
-import transport from './styles/transport-controls.css'
+import transport from './transport-controls.css'
 
 class OrbitControls extends ToolControls {
   static override properties = { rig: { attribute: false } }

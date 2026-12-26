@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { emit } from './events'
-import './fields'
-import styles from './styles/level-line.css'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import '../../settings/fields'
+import styles from './level-line.css'
 
 /** A water level across a picture, with a grip that moves it. The shared
  * slider underneath takes the keyboard. */

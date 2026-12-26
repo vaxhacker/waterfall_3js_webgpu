@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../settings/settings'
 
 // The mesh numbers select profiles in solidVS. Keep names in saved scenes so
 // reordering the picker will never change stones that are already in flight.

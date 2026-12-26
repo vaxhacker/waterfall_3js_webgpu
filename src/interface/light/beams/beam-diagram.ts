@@ -1,9 +1,9 @@
 import { Vector3 } from 'three'
-import type { BeamMeter } from '../sim/beam-meter'
-import type { CameraRig } from '../sim/camera'
-import { LIP } from '../sim/nappe'
-import type { Settings } from '../sim/settings'
-import { designSurface, type DesignTransit } from '../sim/designer-flow'
+import type { BeamMeter } from '../../../simulation/light/beams/beam-meter'
+import type { CameraRig } from '../../../simulation/camera/camera'
+import { LIP } from '../../../simulation/water/falls/nappe'
+import type { Settings } from '../../../simulation/settings/settings'
+import { designSurface, type DesignTransit } from '../../../simulation/water/designer/designer-flow'
 
 export function swatch(rgb: readonly number[]) {
   const gain = Math.max(.01, ...rgb)

@@ -1,7 +1,7 @@
-import { blendFractions } from '../sim/liquid-mix'
-import { liquids } from '../sim/liquids'
-import type { Settings } from '../sim/settings'
-import { liquidTint } from '../sim/water-stain'
+import { blendFractions } from '../../../simulation/water/liquids/liquid-mix'
+import { liquids } from '../../../simulation/water/liquids/liquids'
+import type { Settings } from '../../../simulation/settings/settings'
+import { liquidTint } from '../../../simulation/land/water-stain'
 
 const ids = Object.keys(liquids)
 const bypass = new Float32Array(12)

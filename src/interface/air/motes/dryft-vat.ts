@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { Mote } from './particle-motion'
 
 const turn = 2 * Math.PI

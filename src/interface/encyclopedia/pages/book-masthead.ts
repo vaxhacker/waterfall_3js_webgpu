@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import { brand } from '../../brand'
-import type { Ink } from '../reference/brush'
-import styles from '../styles/book-masthead.css'
-import { broadFall, columnWall, melt, tallFall } from './pictures/montage'
-import '../company-seal'
-import '../reference/figure-canvas'
+import { brand } from '../../../brand'
+import type { Ink } from '../parts/brush'
+import styles from './book-masthead.css'
+import { broadFall, columnWall, melt, tallFall } from '../pictures/montage'
+import '../../shell/company-seal'
+import '../parts/figure-canvas'
 import './encascada-mark'
 
 const size = { width: 640, height: 116 } as const

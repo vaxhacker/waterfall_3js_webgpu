@@ -1,10 +1,10 @@
 import { LitElement, html, nothing } from 'lit'
 import { copyImage } from './snapshot'
-import { action } from './shared'
-import { foundation } from './foundation'
-import dialogStyles from './styles/dialog.css'
-import studioStyles from './styles/studio.css'
-import imageStyles from './styles/image-preview.css'
+import { action } from '../shell/shared'
+import { foundation } from '../controls/foundation'
+import dialogStyles from '../controls/dialog.css'
+import studioStyles from '../scenes/studio.css'
+import imageStyles from './image-preview.css'
 
 /** Keep a real image available for native Copy Image and drag to chat when
  * the asynchronous clipboard API is absent or a browser refuses the write. */

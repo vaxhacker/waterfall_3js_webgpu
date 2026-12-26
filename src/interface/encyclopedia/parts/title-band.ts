@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from '../styles/title-band.css'
+import styles from './title-band.css'
 
 /** A page title and its optional subject. */
 export class TitleBand extends LitElement {

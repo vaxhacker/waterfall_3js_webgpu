@@ -1,6 +1,6 @@
-import { controls, type Settings } from '../sim/settings'
+import { controls, type Settings } from '../../../simulation/settings/settings'
 import { opticKeys, spreadAt, type GlassPlan, type Optic } from './moon-optics'
-import type { MoonbeamKey } from '../sim/moonlight'
+import type { MoonbeamKey } from '../../../simulation/sky/moon/moonlight'
 
 export type Spot = readonly [x: number, y: number]
 export const amberInk = '#ffbd76', paleInk = '#e6f0f8'

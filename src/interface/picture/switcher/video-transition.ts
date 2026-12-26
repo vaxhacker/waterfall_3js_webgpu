@@ -1,17 +1,17 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Crossfader } from '../sim/crossfader'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import type { Crossfader } from '../../../simulation/scenes/crossfader/crossfader'
 import {
   copyVideoTransition, dialsOf, isLayer, switcherDefaults, switcherFor,
   videoMoves, videoWipes, videoLayers, type Switch, type Switcher, type VideoTransition,
-} from '../sim/switcher'
-import { emit, focusWindow } from './events'
-import { MixPart } from './mix-part'
+} from '../../../simulation/picture/switcher/switcher'
+import { emit, focusWindow } from '../../controls/events'
+import { MixPart } from '../../scenes/crossfader/mix-part'
 import { switchMark } from './switcher-marks'
 import { videoDiagram } from './video-diagram'
 import { videoFields } from './video-fields'
 import { videoLength } from './video-transport'
-import styles from './styles/video-transition.css'
+import styles from './video-transition.css'
 
 const banks = { Wipes: videoWipes, Moves: videoMoves, Layers: videoLayers }
 type Bank = keyof typeof banks

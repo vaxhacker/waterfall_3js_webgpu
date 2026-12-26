@@ -1,5 +1,5 @@
 import { DataUtils } from 'three'
-import { stops } from './zones'
+import { stops } from '../../picture/zones'
 
 export interface ProbePoint {
   x: number

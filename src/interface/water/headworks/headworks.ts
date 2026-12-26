@@ -1,12 +1,12 @@
 import { html } from 'lit'
-import { basinLimit, hydraulicPrograms, works } from '../sim/headworks-design'
-import { worksFrame } from '../sim/headworks'
-import type { Settings } from '../sim/settings'
-import { advice } from './advice'
-import { SettingsPanel } from './fields'
-import styles from './styles/headworks.css'
+import { basinLimit, hydraulicPrograms, works } from '../../../simulation/water/headworks/headworks-design'
+import { worksFrame } from '../../../simulation/water/headworks/headworks'
+import type { Settings } from '../../../simulation/settings/settings'
+import { advice } from '../../settings/advice'
+import { SettingsPanel } from '../../settings/fields'
+import styles from './headworks.css'
 import './headworks-display'
-import './preset-picker'
+import '../../settings/preset-picker'
 
 const observed: (keyof Settings)[] = [
   'worksEnabled', 'worksDivider', 'hardFloor', 'fallDirection', 'gravity', 'flow', 'riverEnabled', 'riverLinked',

@@ -18,11 +18,11 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         resolveDir: process.cwd(),
         contents: `
           import { soakPlayback } from './tests/playback-soak.mjs'
-          import { FallsAudio } from './src/sim/sound'
-          import { PulseClock } from './src/sim/pulse-clock'
-          import { liveSettings } from './src/sim/modulation'
-          import { preset, presets } from './src/sim/settings'
-          import { riverFlow } from './src/sim/discharge'
+          import { FallsAudio } from './src/simulation/sound/sound'
+          import { PulseClock } from './src/simulation/sound/pulse-clock'
+          import { liveSettings } from './src/simulation/modulation/modulation'
+          import { preset, presets } from './src/simulation/settings/settings'
+          import { riverFlow } from './src/simulation/water/discharge'
           const named = name => {
             const index = presets.findIndex(scene => scene.name === name)
             if (index < 0) throw Error('Unknown scene for playback check · ' + name)

@@ -1,4 +1,4 @@
-import type { AudioDesign } from './audio-design'
+import type { AudioDesign } from '../../sound/audio-design'
 import { RainBed } from './rainmaker-bed'
 
 // A damped rotation stores displacement and velocity separately. A live

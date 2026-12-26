@@ -1,9 +1,9 @@
 import { html, LitElement, svg } from 'lit'
-import { orbitScale } from '../sim/mask'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { oneWay, PressDrag, snap } from './press-drag'
-import styles from './styles/gaze-lamps.css'
+import { orbitScale } from '../../../simulation/buildings/mask/mask'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { oneWay, PressDrag, snap } from '../../controls/press-drag'
+import styles from './gaze-lamps.css'
 import { tintOf } from './tint-of'
 
 /** Pixels of a drag for the whole range. */

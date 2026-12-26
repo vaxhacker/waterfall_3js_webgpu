@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { Picture } from '../sim/photo-proof'
-import { beginCopy } from './clipboard'
-import { foundation } from './foundation'
-import type { MediaFile } from './media-export'
-import actions from './styles/file-transfer.css'
+import type { Picture } from '../../../simulation/capture/photo/photo-proof'
+import { beginCopy } from '../../controls/clipboard'
+import { foundation } from '../../controls/foundation'
+import type { MediaFile } from '../../capture/media-export'
+import actions from './file-transfer.css'
 
 const mime = (media: MediaFile) => media.file.type.split(';')[0]!
 

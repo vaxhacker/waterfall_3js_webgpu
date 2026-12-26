@@ -1,12 +1,12 @@
 import { Matrix4, OrthographicCamera, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { InstrumentDisplay } from './instrument-display'
+import { draftFrame } from '../../../simulation/core/frames'
+import type { Settings } from '../../../simulation/settings/settings'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 import { PalmGrove, palmKey } from './palm-grove'
 import { palmForms } from './palm-kinds'
 import { dice, growPalm, growShrub, shrubLimit, type Palm, type Shrub } from './palm-sites'
-import { DEPTH } from './vertex-layouts'
-import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, type WindowShade, WindowStage } from './window-stage'
+import { DEPTH } from '../../core/vertex-layouts'
+import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, type WindowShade, WindowStage } from '../../windows/window-stage'
 
 /** What a window asks for with every picture of its example palms. */
 export interface PalmShot {

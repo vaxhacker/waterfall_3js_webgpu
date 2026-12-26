@@ -1,5 +1,5 @@
-import { defaults, type Parameter } from '../sim/settings'
-import { steamKeys } from '../sim/steam'
+import { defaults, type Parameter } from '../../../simulation/settings/settings'
+import { steamKeys } from '../../../simulation/fire/steam'
 
 export const fireGroups = {
   bed: ['flame', 'flameRadius', 'fuelLoad', 'flameSplit', 'flameTaper', 'flameEdge'],

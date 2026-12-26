@@ -1,6 +1,6 @@
-import { drawingRecipes } from './drawing'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { drawingRecipes } from '../../picture/drawing'
+import type { ReelScene } from '../reels'
+import { cascade, dissolve, shoot } from '../shoot'
 
 const boot = shoot(
   {

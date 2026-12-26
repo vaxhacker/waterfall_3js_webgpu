@@ -7,16 +7,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export * from './src/sim/switcher'
-    export { ProgramFade } from './src/sim/program-fade'
-    export { shadeProgram } from './src/gpu/program-fade'
-    export * from './src/sim/video-effects'
-    export { Crossfader } from './src/sim/crossfader'
-    export { defaults, preset, presets } from './src/sim/settings'
-    export { SwitcherPass } from './src/gpu/switcher'
-    export { VideoEffects } from './src/gpu/video-effects'
-    export { photoSample, photoWindow } from './src/sim/photo'
-    export { pairedMorph } from './src/sim/slides'
+    export * from './src/simulation/picture/switcher/switcher'
+    export { ProgramFade } from './src/simulation/picture/switcher/program-fade'
+    export { shadeProgram } from './src/renderer/picture/switcher/program-fade'
+    export * from './src/simulation/picture/switcher/video-effects'
+    export { Crossfader } from './src/simulation/scenes/crossfader/crossfader'
+    export { defaults, preset, presets } from './src/simulation/settings/settings'
+    export { SwitcherPass } from './src/renderer/picture/switcher/switcher'
+    export { VideoEffects } from './src/renderer/picture/switcher/video-effects'
+    export { photoSample, photoWindow } from './src/simulation/capture/photo/photo'
+    export { pairedMorph } from './src/simulation/tours/transitions/slides'
   `,
   },
   bundle: true,

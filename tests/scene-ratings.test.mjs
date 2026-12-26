@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-const { outputFiles } = await build({ entryPoints: ['src/sim/star-ratings.ts'], bundle: true, format: 'esm', write: false })
+const { outputFiles } = await build({ entryPoints: ['src/simulation/scenes/ratings/star-ratings.ts'], bundle: true, format: 'esm', write: false })
 const { appCriteria, rate, ratingsJSON, readRatings, sceneCriteria, wholeStars, writeRatings } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 

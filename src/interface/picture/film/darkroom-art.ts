@@ -1,7 +1,7 @@
 import { html, svg } from 'lit'
-import { stocks, type Settings } from '../sim/settings'
-import { filmPatches, printSample, type FilmStock } from '../sim/film-palette'
-import type { FaceChoice } from './face-picker'
+import { stocks, type Settings } from '../../../simulation/settings/settings'
+import { filmPatches, printSample, type FilmStock } from '../../../simulation/picture/film/film-palette'
+import type { FaceChoice } from '../../controls/face-picker'
 
 export const aperture = html`<svg class="iris" viewBox="0 0 48 48" aria-hidden="true">
   <circle cx="24" cy="24" r="21.6" fill="none" stroke="currentColor" stroke-width="1.6"/>

@@ -1,12 +1,12 @@
 import { html, type PropertyValues } from 'lit'
-import { icePrograms, skyboxEntry, sunlightPrograms, sunoKeys } from '../sim/skybox-programs'
-import { skies, type Parameter } from '../sim/settings'
-import { LivePanel } from './live-panel'
-import { orreryKeys } from './sky-bodies'
-import './preset-picker'
+import { icePrograms, skyboxEntry, sunlightPrograms, sunoKeys } from '../../../simulation/sky/skybox/skybox-programs'
+import { skies, type Parameter } from '../../../simulation/settings/settings'
+import { LivePanel } from '../../controls/live-panel'
+import { orreryKeys } from '../orrery/sky-bodies'
+import '../../settings/preset-picker'
 import './suno-sky'
 import './suno-mark'
-import styles from './styles/suno.css'
+import styles from './suno.css'
 
 // Orrery owns manual placement, companion suns and the eclipse geometry.
 const skyFields = [...sunoKeys, ...orreryKeys]

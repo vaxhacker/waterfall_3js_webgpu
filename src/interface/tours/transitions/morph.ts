@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import type { SlideOptions } from '../sim/slides'
+import type { SlideOptions } from '../../../simulation/tours/transitions/slides'
 import {
   type TransitionKey,
   type TransitionShape,
@@ -8,12 +8,12 @@ import {
   modeFields,
   transitionDefaults,
   transitionFields,
-} from '../sim/transition'
-import './preset-picker'
+} from '../../../simulation/tours/transitions/transition'
+import '../../settings/preset-picker'
 import './match-controls'
 import './morpheus'
-import morphStyles from './styles/morph.css'
-import { emit } from './events'
+import morphStyles from './morph.css'
+import { emit } from '../../controls/events'
 
 export const morphBase = Object.fromEntries(
   modeFields['Soft morph'].map((key) => [key, transitionDefaults[key]]),

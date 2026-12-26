@@ -3,8 +3,8 @@ import { atRest, idling, type Posture, showing, speaking } from './foreman-actin
 import { type Hold, lowered, pointAt, swing } from './foreman-arm'
 import { foreman, type Pose } from './foreman-art'
 import { ShortMoves } from './short-moves'
-import styles from './styles/clip-art-foreman.css'
-import ink from './styles/ink.css'
+import styles from './clip-art-foreman.css'
+import ink from './ink.css'
 
 /** How long his arm takes to something else, in seconds, and how long what he
  * points at has to stay where it is before he taps it. */

@@ -3,9 +3,9 @@
  * slow chords, as chimes or as a sequence. Any step can be asked for by itself,
  * so the music is the same wherever playback began.
  */
-import { moodOf, moodStep } from './mood-design'
+import { moodOf, moodStep } from '../moods/mood-design'
 import type { Wf33Part } from './wf33-design'
-import { wfFold } from './wf2080-score'
+import { wfFold } from '../wf2080/wf2080-score'
 
 /** Semitones above the root, how hard, and how long in sixteenths. */
 export type Wf33Note = readonly [semitones: number, velocity: number, sixteenths: number]

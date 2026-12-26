@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
-import type { MeterId } from '../sim/mixer'
-import { sourceIcon } from './app-activity'
+import type { MeterId } from '../../../simulation/sound/mixer/mixer'
+import { sourceIcon } from '../../apps/app-activity'
 import { paletteKey, type SpectraPalette, type SpectraView } from './spectra-plot'
 
 // The menu diagrams are fixed examples of each projection. The trace

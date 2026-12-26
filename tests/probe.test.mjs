@@ -8,10 +8,10 @@ import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/eyedropper'
-      export * from './src/ui/probe-aim'
-      export { rockOut } from './src/sim/rock-profile'
-      export { lanesAt, slideLanes } from './src/sim/slide-flow'`,
+    contents: `export * from './src/simulation/camera/probe/eyedropper'
+      export * from './src/interface/camera/probe/probe-aim'
+      export { rockOut } from './src/simulation/land/rocks/rock-profile'
+      export { lanesAt, slideLanes } from './src/simulation/land/rock-slide/slide-flow'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -438,7 +438,7 @@ if (process.env.CASCADE_DAWN) {
 
 test('no two shaders write the same material number, so the Probe names each thing', async () => {
   const owners = new Map()
-  for (const name of (await readdir('src/gpu')).filter((name) => name.endsWith('.wgsl'))) {
+  for (const name of (await readdir('src/renderer')).filter((name) => name.endsWith('.wgsl'))) {
     // The coat and the head of a deer are the same animal.
     const file = name.startsWith('deer') ? 'deer.wgsl' : name
     for (const [, tag] of (await readFile(`src/gpu/${name}`, 'utf8')).matchAll(/gradeSample\([^;]*?,\s*(\d+)\.\)\s*,\s*Z_/g)) {

@@ -6,13 +6,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export {defaults} from './src/sim/settings'
-      export {validateSettings} from './src/sim/config'
-      export {exactValue, applyPatch} from './src/sim/recipe'
-      export {hallKeys, hallPrograms, tubePrograms} from './src/sim/hall-programs'
-      export {hallRecipes, hallTerrain, liminalUniforms} from './src/sim/liminal'
-      export {poolHall} from './src/gpu/liminal'
-      export {galleryData} from './src/sim/ballast'
+      export {defaults} from './src/simulation/settings/settings'
+      export {validateSettings} from './src/simulation/scenes/sharing/config'
+      export {exactValue, applyPatch} from './src/simulation/settings/recipe'
+      export {hallKeys, hallPrograms, tubePrograms} from './src/simulation/buildings/halls/hall-programs'
+      export {hallRecipes, hallTerrain, liminalUniforms} from './src/simulation/buildings/halls/liminal'
+      export {poolHall} from './src/renderer/buildings/halls/liminal'
+      export {galleryData} from './src/simulation/light/beams/ballast'
     `,
   },
   platform: 'node',

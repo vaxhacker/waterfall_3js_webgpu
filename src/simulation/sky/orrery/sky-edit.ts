@@ -1,8 +1,8 @@
 import { Quaternion, Vector3 } from 'three'
 import { distantStar, observer, orreryAt, wrapDegrees, type OrreryFrame } from './orrery'
-import { controls, type Parameter, type Settings } from './settings'
-import { companionAt } from './suns'
-import { greatMoonAt } from './veil'
+import { controls, type Parameter, type Settings } from '../../settings/settings'
+import { companionAt } from '../sun/suns'
+import { greatMoonAt } from '../veil'
 
 export const bodyIds = ['sun', 'B', 'C', 'planet', 'moon', 'lunar'] as const
 export type Body = (typeof bodyIds)[number]

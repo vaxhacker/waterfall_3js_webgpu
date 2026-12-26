@@ -1,5 +1,5 @@
-import type { Order, Scope } from '../../encyclopedia/contents'
-import type { Region } from '../../encyclopedia/entry'
+import type { Order, Scope } from '../contents'
+import type { Region } from '../entry'
 
 export const measures = {
   height: { label: 'Height', unit: 'm', hint: 'From the lip to the foot, all steps together' },

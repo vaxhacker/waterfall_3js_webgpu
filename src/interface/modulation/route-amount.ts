@@ -1,7 +1,7 @@
 import { css, html, LitElement } from 'lit'
-import { percent } from './input-routing'
-import focus from './styles/focus.css'
-import slider from './styles/slider.css'
+import { percent } from './sidechain/input-routing'
+import focus from '../controls/focus.css'
+import slider from '../controls/slider.css'
 
 /** Signed, destination-local gain. A focused numeric draft survives live meter updates. */
 export class RouteAmount extends LitElement {

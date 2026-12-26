@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { type Arc, arcPoint } from './arc-slider'
-import { emit } from './events'
+import { emit } from '../../controls/events'
 import { radioPlace } from './radio-keys'
-import styles from './styles/stone-picker.css'
+import styles from './stone-picker.css'
 
 export interface Stone<T extends string = string> { id: T, /** The style of its picture. */ picture: string }
 

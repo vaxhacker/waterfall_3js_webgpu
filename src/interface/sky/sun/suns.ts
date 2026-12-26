@@ -1,5 +1,5 @@
-import { suns, sunRecipes } from '../sim/suns'
-import type { ParameterBankSpec } from './parameter-bank'
+import { suns, sunRecipes } from '../../../simulation/sky/sun/suns'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 export const solarBank: ParameterBankSpec = {
   title: 'stellar systems',
   base: suns.defaults,

@@ -1,13 +1,13 @@
 import { html, nothing } from 'lit'
-import { compressorRecipes } from '../sim/input-compressor'
-import { detectorDefaults, type Sidechain } from '../sim/sidechain'
-import type { Parameter, Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
-import { matchesRecipe } from './preset-picker'
-import './preset-picker'
-import './equalizer'
-import tools from './styles/input-tools.css'
-import styles from './styles/input-processing.css'
+import { compressorRecipes } from '../../../simulation/modulation/sidechain/input-compressor'
+import { detectorDefaults, type Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import { emit, SettingsPanel } from '../../settings/fields'
+import { matchesRecipe } from '../../settings/preset-picker'
+import '../../settings/preset-picker'
+import '../../effects/equalizer/equalizer'
+import tools from './input-tools.css'
+import styles from './input-processing.css'
 
 export class ProcessState {
   mix = 100

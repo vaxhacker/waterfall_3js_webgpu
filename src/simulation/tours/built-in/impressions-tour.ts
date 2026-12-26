@@ -1,9 +1,9 @@
-import { bank13 } from './collections/bank13'
-import type { ReelCue } from './reels'
-import { dissolve, shoot } from './shoot'
-import type { Settings } from './settings'
-import type { ShotMove } from './shot'
-import type { Zone } from './zones'
+import { bank13 } from '../../scenes/collections/bank13'
+import type { ReelCue } from '../reels'
+import { dissolve, shoot } from '../shoot'
+import type { Settings } from '../../settings/settings'
+import type { ShotMove } from '../../camera/moves/shot'
+import type { Zone } from '../../picture/zones'
 
 // The water does impressions. In every scene it looks like something else for
 // as long as you watch: a leaking moon, a sleeping leopard, a folded wing.

@@ -1,13 +1,13 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { DeerFinder } from '../gpu/deer-monitor'
-import type { Animal } from '../gpu/deer-rig'
-import { seedOf, type Deer } from '../gpu/deer-sites'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { DeerKind } from '../sim/deer'
-import { roleNames, type DeerRole } from '../sim/placed-deer'
+import type { DeerFinder } from '../../../renderer/objects/deer/deer-monitor'
+import type { Animal } from '../../../renderer/objects/deer/deer-rig'
+import { seedOf, type Deer } from '../../../renderer/objects/deer/deer-sites'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import type { DeerKind } from '../../../simulation/objects/deer/deer'
+import { roleNames, type DeerRole } from '../../../simulation/objects/deer/placed-deer'
 import { exampleDeer, FaceCamera } from './deer-frame'
 import './deer-glass'
-import styles from './styles/deer-portrait.css'
+import styles from './deer-portrait.css'
 
 /** One deer up close, looking at you: an example of the animal, never the
  * scene. */

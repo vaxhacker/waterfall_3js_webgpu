@@ -1,6 +1,6 @@
-import { defaults, type Parameter, type Settings } from './settings'
-import { followKey, sendKey } from './zone-effects'
-import { zones } from './zones'
+import { defaults, type Parameter, type Settings } from '../../settings/settings'
+import { followKey, sendKey } from '../zone-effects'
+import { zones } from '../zones'
 
 const dials = [
   'filmMix', 'iso', 'exposure', 'contrast', 'localContrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate',

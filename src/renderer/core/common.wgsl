@@ -357,7 +357,7 @@ fn sprayTransmission(p:vec3f)->f32{
   let tau=mix(spraySlice(i,w,f.xy),spraySlice(i+w*h,w,f.xy),f.z);
   return exp(-min(4.,max(0.,tau)));
 }
-// The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
+// The Lake cliff formation stands in open water, src/simulation/land/lake-cliff/lake-cliff.ts.
 fn atLake()->bool{return g.style.w==14.;}
 // The banks hold the power station, the pyramids, the bamboo or the altar. Any
 // other bank is compiled with false here, see landParts() in land-parts.ts.

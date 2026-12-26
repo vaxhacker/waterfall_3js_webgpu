@@ -9,15 +9,15 @@ import {
   profileName,
   profileNames,
   unrestricted,
-} from '../sim/device-budget'
-import { standardGeometry, type GeometryOptions } from '../sim/geometry-detail'
-import { rayModes, type RayMode } from '../sim/water-rays'
-import { frameTargets } from '../sim/performance'
-import { detail } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
-import controls from './styles/performance-controls.css'
-import style from './styles/device-limits.css'
+} from '../../simulation/performance/device-budget'
+import { standardGeometry, type GeometryOptions } from '../../simulation/performance/geometry-detail'
+import { rayModes, type RayMode } from '../../simulation/water/water-rays'
+import { frameTargets } from '../../simulation/performance/performance'
+import { detail } from '../../simulation/settings/settings'
+import { emit } from '../controls/events'
+import { foundation } from '../controls/foundation'
+import controls from './performance-controls.css'
+import style from './device-limits.css'
 
 const edgeLabels = {
   0: 'No cap',

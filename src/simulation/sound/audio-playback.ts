@@ -1,5 +1,5 @@
 import { noticeFailure } from './audio-output'
-import { logger } from './event-log'
+import { logger } from '../events/event-log'
 
 const log = logger('Sound')
 

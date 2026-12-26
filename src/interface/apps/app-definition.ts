@@ -2,7 +2,7 @@
  * The shape of an app that is described in one place. See opium-app.ts for an
  * example, and apps.ts for the list.
  */
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../simulation/settings/settings'
 import type { InstrumentSpec } from './instrument-catalog'
 
 /** What a window can ask for besides the scene's own settings and the pins.

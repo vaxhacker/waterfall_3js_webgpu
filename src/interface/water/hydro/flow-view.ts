@@ -1,5 +1,5 @@
-import { lip } from '../sim/pool-flow'
-import type { Settings } from '../sim/settings'
+import { lip } from '../../../simulation/water/pool/pool-flow'
+import type { Settings } from '../../../simulation/settings/settings'
 import type { Box, PoolView } from './flow-lines'
 
 /** Pixels around the ring of the whirlpool that its handles take. */

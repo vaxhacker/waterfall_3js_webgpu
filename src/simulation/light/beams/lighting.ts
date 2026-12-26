@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 export const fixtures = ['key', 'fill', 'rim'] as const
 type Lamp = (typeof fixtures)[number]
 export const lampParts = [

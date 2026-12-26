@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { bankScale } from './planting'
-import { insetRelief } from './reliefs'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Finish, Point, Triangle } from '../architecture'
+import { bankScale } from '../../plants/planting'
+import { insetRelief } from '../../land/reliefs'
 
 const dressed = 6, coursed = 6.125, fluted = 6.1875, gilding = 6.25, carving = 6.375
 const { sin, cos, max, min, hypot, PI } = Math

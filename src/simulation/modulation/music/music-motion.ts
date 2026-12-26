@@ -1,6 +1,6 @@
-import { controls, type Parameter, type Settings } from './settings'
-import type { ChainDesign } from './sidechain'
-import { addChainRoutes, type ChainPreset } from './sidechain-presets'
+import { controls, type Parameter, type Settings } from '../../settings/settings'
+import type { ChainDesign } from '../sidechain/sidechain'
+import { addChainRoutes, type ChainPreset } from '../sidechain/sidechain-presets'
 import { mastered, slowly, subTest, topTest } from './visualizer'
 import type { MusicLook } from './music-looks'
 

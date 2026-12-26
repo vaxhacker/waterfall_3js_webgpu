@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Hit, Sequence } from './sequencer'
+import { defineDials } from '../../settings/dials'
+import type { Hit, Sequence } from '../../sound/sequencer'
 
 export const acid = defineDials({
   audioSynthSeed: [23, 'Acid seed', 1, 999, 1, '',

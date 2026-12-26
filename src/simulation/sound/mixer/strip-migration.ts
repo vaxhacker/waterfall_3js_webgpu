@@ -1,6 +1,6 @@
-import { analogKeys } from './analog-design'
+import { analogKeys } from '../../effects/analog-design'
 import { deviceKeys } from './insert-design'
-import { maxMacroTargets } from './macros'
+import { maxMacroTargets } from '../../modulation/macros/macros'
 import { resetStrip } from './mixer'
 import { mixerBuses, splitStrips } from './strip-catalog'
 

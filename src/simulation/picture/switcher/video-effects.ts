@@ -2,9 +2,9 @@
  * The picture effects of the TOASTER: what a video mixer of the early nineties
  * did to the finished picture. They belong to the scene and start neutral.
  */
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 export const videoEffectDials = defineDials({
   // What the mixer does to the picture

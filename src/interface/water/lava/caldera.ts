@@ -1,7 +1,7 @@
 import { html, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { MaterialStudio } from './material-studio'
-import styles from './styles/caldera.css'
+import { emit } from '../../controls/events'
+import { MaterialStudio } from '../liquids/material-studio'
+import styles from './caldera.css'
 import './caldera-display'
 
 const title = html`<h1 aria-label="Caldera">

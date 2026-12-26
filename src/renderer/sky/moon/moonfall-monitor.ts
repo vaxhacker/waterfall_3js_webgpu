@@ -1,6 +1,6 @@
-import type { SceneCrop } from '../sim/scene-crop'
-import { logger } from '../sim/event-log'
-import { InstrumentDisplay } from './instrument-display'
+import type { SceneCrop } from '../../../simulation/camera/scene-crop'
+import { logger } from '../../../simulation/events/event-log'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 import code from './moonfall.wgsl'
 
 /** The light of the moon on the example, as the trims set it. */

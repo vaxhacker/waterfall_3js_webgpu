@@ -7,19 +7,19 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { read } from './src/sim/lisp'
-      export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
-      export { things } from './src/ui/lisp-things'
-      export { legacyColorKey } from './src/sim/material-edits'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
-      export { editMapping, liveSettings } from './src/sim/modulation'
-      export { presetPatch, readTourPatch } from './src/sim/config'
-      export { EditHistory } from './src/sim/edit-history'
-      export { stepWords } from './src/ui/step-words'
-      export { mixerBuses } from './src/sim/strip-catalog'
-      export { analogKeys } from './src/sim/analog-design'
-      export { tours, cueSettings } from './src/sim/tours'
+      export { read } from './src/simulation/lisp/lisp'
+      export { SceneLisp, fieldNamed, lispName } from './src/interface/lisp/scene-lisp'
+      export { things } from './src/interface/lisp/lisp-things'
+      export { legacyColorKey } from './src/simulation/picture/color/material-edits'
+      export { controls, defaults, preset, presets } from './src/simulation/settings/settings'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { editMapping, liveSettings } from './src/simulation/modulation/modulation'
+      export { presetPatch, readTourPatch } from './src/simulation/scenes/sharing/config'
+      export { EditHistory } from './src/simulation/history/edit-history'
+      export { stepWords } from './src/interface/history/step-words'
+      export { mixerBuses } from './src/simulation/sound/mixer/strip-catalog'
+      export { analogKeys } from './src/simulation/effects/analog-design'
+      export { tours, cueSettings } from './src/simulation/tours/tours'
     `,
     resolveDir: process.cwd(),
   },

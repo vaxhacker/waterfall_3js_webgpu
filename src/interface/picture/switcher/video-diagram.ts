@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import { dialsOf, switcherFor, type VideoTransition } from '../sim/switcher'
+import { dialsOf, switcherFor, type VideoTransition } from '../../../simulation/picture/switcher/switcher'
 import { switchPath } from './switcher-marks'
 
 /** Two illustrated title cards. A local scrub never asks for another GPU,

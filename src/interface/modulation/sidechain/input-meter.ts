@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import type { Sidechain } from '../sim/sidechain'
-import type { Settings } from '../sim/settings'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/input-meter.css'
-import './chain-lane'
+import type { Sidechain } from '../../../simulation/modulation/sidechain/sidechain'
+import type { Settings } from '../../../simulation/settings/settings'
+import { foundation } from '../../controls/foundation'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './input-meter.css'
+import '../../effects/compressors/chain-lane'
 
 const db = (v: number) => v > 1e-6 ? 20 * Math.log10(v) : -120
 const reading = (value: number) => value <= -120 ? '−∞' : String(Math.round(value))

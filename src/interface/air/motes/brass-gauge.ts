@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
 import { brassDefs, dot, line, spark, times } from './brass-art'
-import styles from './styles/brass-gauge.css'
+import styles from './brass-gauge.css'
 
 /** Full scale of the gauge. Quarter marks stay round numbers. */
 const scales = [100, 200, 400, 800, 2000, 4000, 8000, 12000, 20000, 40000, 80000]

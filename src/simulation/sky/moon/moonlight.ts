@@ -1,11 +1,11 @@
-import { defineDials } from './dials'
-import { lunarGain } from './illumination'
-import { orbitalIrradiance } from './lighting'
-import { liquidState, shareOf } from './liquid-mix'
-import { manualSky, orreryAt, type Axis } from './orrery'
-import { sprayAngle } from './water-light'
-import { planetTypes } from './setting-options'
-import type { Parameter, Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { lunarGain } from '../../light/illumination'
+import { orbitalIrradiance } from '../../light/beams/lighting'
+import { liquidState, shareOf } from '../../water/liquids/liquid-mix'
+import { manualSky, orreryAt, type Axis } from '../orrery/orrery'
+import { sprayAngle } from '../../water/water-light'
+import { planetTypes } from '../../settings/setting-options'
+import type { Parameter, Settings } from '../../settings/settings'
 
 // Trims for light the renderer already takes from the Orrery moon. Every
 // default is the value that was fixed in the shaders before the dial.

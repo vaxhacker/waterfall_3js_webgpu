@@ -1,12 +1,12 @@
 import { html } from 'lit'
-import { diagrams, type Diagram } from '../../encyclopedia/entry'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import scroll from '../styles/period-scroll.css'
-import styles from '../styles/diagrams-page.css'
+import { diagrams, type Diagram } from '../entry'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import scroll from './period-scroll.css'
+import styles from './diagrams-page.css'
 import { BookPage } from './book-page'
-import { diagramPictures } from './pictures/keys'
-import '../reference/picture-key'
+import { diagramPictures } from '../pictures/keys'
+import '../parts/picture-key'
 
 const notes: Record<Diagram, string> = {
   retreat: 'Niagara cut away. Run the gorge from the ice age to today, or take one rock fall at a time.',

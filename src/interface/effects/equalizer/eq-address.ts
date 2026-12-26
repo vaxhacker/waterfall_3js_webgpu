@@ -1,7 +1,7 @@
-import { eqKey, eqPresets, type EQBus, type EQField, type Tuning } from '../sim/equalizer'
-import { deviceKeys, type TrackId, type Binding } from '../sim/insert-design'
-import type { Settings } from '../sim/settings'
-import type { FallsAudio } from '../sim/sound'
+import { eqKey, eqPresets, type EQBus, type EQField, type Tuning } from '../../../simulation/effects/equalizer/equalizer'
+import { deviceKeys, type TrackId, type Binding } from '../../../simulation/sound/mixer/insert-design'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { FallsAudio } from '../../../simulation/sound/sound'
 
 export function eqScope(audio: FallsAudio | undefined, track: TrackId) {
   return track === 'Master' ? audio?.eqScope : audio?.insert(track)?.scope

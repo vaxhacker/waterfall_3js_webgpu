@@ -1,6 +1,6 @@
-import type { SceneSensor } from './scene-sensors'
-import type { Settings } from './settings'
-import { pictureSensors, sensorIndex } from './scene-detectors'
+import type { SceneSensor } from '../sensors/scene-sensors'
+import type { Settings } from '../../settings/settings'
+import { pictureSensors, sensorIndex } from '../sensors/scene-detectors'
 
 export const mosaicWidth = 64
 export const mosaicHeight = 36

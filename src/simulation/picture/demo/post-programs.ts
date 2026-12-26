@@ -1,7 +1,7 @@
 import { orbitRecipes, orbits } from './orbits'
-import type { Settings } from './settings'
-import { followKey, sendKey } from './zone-effects'
-import { zones } from './zones'
+import type { Settings } from '../../settings/settings'
+import { followKey, sendKey } from '../zone-effects'
+import { zones } from '../zones'
 
 export const demoDials = ['demoMix', 'demoRate', 'demoScale', 'demoFolds'] as const
 export const orbitDials = ['julia', 'juliaX', 'juliaY', 'juliaZoom', ...Object.keys(orbits.defaults) as (keyof typeof orbits.defaults)[]] as const

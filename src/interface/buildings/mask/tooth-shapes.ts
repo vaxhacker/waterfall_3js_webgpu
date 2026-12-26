@@ -1,7 +1,7 @@
-import { faceAlone } from '../gpu/face-mesh'
-import { tooth } from '../gpu/mask-bones'
-import { carving } from '../gpu/mask-loft'
-import type { Settings } from '../sim/settings'
+import { faceAlone } from '../../../renderer/buildings/mask/face-mesh'
+import { tooth } from '../../../renderer/buildings/mask/mask-bones'
+import { carving } from '../../../renderer/buildings/mask/mask-loft'
+import type { Settings } from '../../../simulation/settings/settings'
 
 /** Half of the row, laid out flat, in the meters of the carving. */
 export const rowHalf = 1.86

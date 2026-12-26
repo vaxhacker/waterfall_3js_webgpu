@@ -1,5 +1,5 @@
-import type { AudioDesign } from '../sim/audio-design'
-import { grainWindow } from '../sim/grain-score'
+import type { AudioDesign } from '../../../simulation/sound/audio-design'
+import { grainWindow } from '../../../simulation/instruments/grains/grain-score'
 
 /** Projection of the grain envelope. The front profile follows the DSP
  * window exactly. Nested traces illustrate scatter and the change from

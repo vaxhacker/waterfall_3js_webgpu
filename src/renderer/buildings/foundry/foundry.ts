@@ -1,6 +1,6 @@
-import { barrelPositions, sluice } from '../sim/foundry'
+import { barrelPositions, sluice } from '../../../simulation/buildings/foundry/foundry'
 import { floodworks } from './sluice'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { skycity } from './skycity'
 
 type Point = [number, number, number]

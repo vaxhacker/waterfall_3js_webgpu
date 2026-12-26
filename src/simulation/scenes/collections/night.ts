@@ -1,5 +1,5 @@
-import { habitat, hearth, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { habitat, hearth, soundBeds } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
 const night = {
   sky: 'Moonlight',
   backdrop: 'Rogland night',

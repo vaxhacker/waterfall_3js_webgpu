@@ -1,4 +1,4 @@
-import { sceneCatalog } from '../sim/scene-search'
+import { sceneCatalog } from '../../simulation/scenes/scene-search'
 import type { AgentTool } from './host'
 import { choiceKeys, named, number, object, oneOf, searchScenes, text } from './input'
 

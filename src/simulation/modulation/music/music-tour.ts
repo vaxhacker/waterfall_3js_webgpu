@@ -1,9 +1,9 @@
-import { once } from './once'
-import { macros } from './macros'
+import { once } from '../../core/once'
+import { macros } from '../macros/macros'
 import { MusicAudition } from './music-motion'
 import { afterimage, colourOrgan, juliaGlass, kickTest, type MusicLook } from './music-looks'
-import { preset, presets, type Parameter } from './settings'
-import type { Cue, Tour } from './tours'
+import { preset, presets, type Parameter } from '../../settings/settings'
+import type { Cue, Tour } from '../../tours/tours'
 
 // An ordinary cue snapshot. The live source belongs to the listener and
 // survives every shot. Nothing here can request a device or start sound.

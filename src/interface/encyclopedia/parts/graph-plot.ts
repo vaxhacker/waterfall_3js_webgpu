@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import styles from '../styles/graph-plot.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import styles from './graph-plot.css'
 import { stepKey } from './step-key'
 import './tool-key'
 

@@ -1,11 +1,11 @@
 import { html, LitElement } from 'lit'
 import { brassDefs, dot, line } from './brass-art'
-import { controls, type Parameter } from '../sim/settings'
-import { emit } from './events'
-import { PressDrag } from './press-drag'
-import { keyed, reading, travel } from './setting-step'
-import focus from './styles/focus.css'
-import styles from './styles/wind-vane.css'
+import { controls, type Parameter } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { PressDrag } from '../../controls/press-drag'
+import { keyed, reading, travel } from '../../settings/setting-step'
+import focus from '../../controls/focus.css'
+import styles from './wind-vane.css'
 
 /** An arrow for a wind and the setting that lets it through. The arrow and
  * the figure show the wind as it is felt. Dragging sideways moves `param`,

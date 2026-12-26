@@ -1,5 +1,5 @@
-import { veil, veilRecipes } from '../sim/veil'
-import type { ParameterBankSpec } from './parameter-bank'
+import { veil, veilRecipes } from '../../simulation/sky/veil'
+import type { ParameterBankSpec } from '../settings/parameter-bank'
 
 export const veilBank: ParameterBankSpec = {
   title: 'moonfall',

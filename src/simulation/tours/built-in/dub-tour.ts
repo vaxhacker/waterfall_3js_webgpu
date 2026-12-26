@@ -1,8 +1,8 @@
-import { once } from './once'
-import { sessionPresets } from './audio-design'
+import { once } from '../../core/once'
+import { sessionPresets } from '../../sound/audio-design'
 import type { dubNotes } from './dub-sessions'
-import { presets, preset } from './settings'
-import type { Cue, Tour } from './tours'
+import { presets, preset } from '../../settings/settings'
+import type { Cue, Tour } from '../tours'
 
 // The incoming deck plays from the start of the dissolve. Each two-bar
 // phrase therefore meets the next cue on a downbeat after sixteen bars.

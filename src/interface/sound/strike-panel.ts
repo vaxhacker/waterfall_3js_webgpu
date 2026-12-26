@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
-import { strikeHigh, strikes } from '../sim/strike-design'
-import { InstrumentPanel } from './instrument-panel'
-import styles from './styles/strike-panel.css'
+import { strikeHigh, strikes } from '../../simulation/sound/strike-design'
+import { InstrumentPanel } from '../instruments/instrument-panel'
+import styles from './strike-panel.css'
 
 type Gate = 'audioDidgeridooStrike' | 'audioSankyokuStrike' | 'audioSteelStrike' | 'audioPanFordStrike'
 type Pitch = 'audioSteelNote' | 'audioSankyokuString'

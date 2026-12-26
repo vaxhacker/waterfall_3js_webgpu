@@ -1,5 +1,5 @@
 import { macroKeys, primaryMacroCount, type MacroKey } from './macro-dials'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 
 export interface MacroPreset {
   readonly name: string

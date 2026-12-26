@@ -7,17 +7,17 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/station'
-      export { station } from './src/gpu/station'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { Simulation, STEP } from './src/sim/dynamics'
-      export { roofWorker, roofAccess } from './src/gpu/roof-shift'
-      export { sceneProps, PropPass } from './src/gpu/props'
-      export { validateSettings } from './src/sim/config'
-      export { assignable } from './src/sim/modulation'
-      export { stationBank, stationControlsFor } from './src/ui/station'
-      export { searchSettings } from './src/ui/catalog'
-      export { settingTags } from './src/sim/scene-search'
+      export * from './src/simulation/buildings/station/station'
+      export { station } from './src/renderer/buildings/station/station'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { Simulation, STEP } from './src/simulation/core/dynamics'
+      export { roofWorker, roofAccess } from './src/renderer/buildings/station/roof-shift'
+      export { sceneProps, PropPass } from './src/renderer/objects/props'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { assignable } from './src/simulation/modulation/modulation'
+      export { stationBank, stationControlsFor } from './src/interface/buildings/station/station'
+      export { searchSettings } from './src/interface/settings/catalog'
+      export { settingTags } from './src/simulation/scenes/scene-search'
     `,
     resolveDir: process.cwd(),
   },

@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import { stationDefaults, stationRecipes, stationRoof } from '../sim/station'
-import type { ParameterBankSpec } from './parameter-bank'
+import type { Settings } from '../../../simulation/settings/settings'
+import { stationDefaults, stationRecipes, stationRoof } from '../../../simulation/buildings/station/station'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const stationBank = {
   title: 'Power station',

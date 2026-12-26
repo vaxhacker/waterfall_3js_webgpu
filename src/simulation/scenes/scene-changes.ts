@@ -1,8 +1,8 @@
-import { legacyColorKey } from './material-edits'
-import { macros } from './macros'
-import { applyPatch, type EditableKey } from './recipe'
-import { linkMoves } from './river-link'
-import { defaults, type Settings } from './settings'
+import { legacyColorKey } from '../picture/color/material-edits'
+import { macros } from '../modulation/macros/macros'
+import { applyPatch, type EditableKey } from '../settings/recipe'
+import { linkMoves } from '../water/river/river-link'
+import { defaults, type Settings } from '../settings/settings'
 
 // A route, its amount, range and lane are stored beside the setting they move.
 const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const

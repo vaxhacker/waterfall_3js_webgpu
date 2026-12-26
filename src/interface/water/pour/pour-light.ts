@@ -1,6 +1,6 @@
 import type { Pigment, PourModel } from './pour-model'
-import { opticalIndex, opticalPath, spectrum } from './oil-film'
-import { PaceClocks } from '../sim/pace-clocks'
+import { opticalIndex, opticalPath, spectrum } from '../liquids/oil-film'
+import { PaceClocks } from '../../../simulation/core/pace-clocks'
 
 // Canvas sampling is intentionally periodic. Out-of-range coordinates
 // after wrapping indicate a broken view transform or an invalid table.

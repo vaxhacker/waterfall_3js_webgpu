@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { cropAt, type PhotoCrop, type PhotoProof, type Picture } from '../sim/photo-proof'
-import { foundation } from './foundation'
-import styles from './styles/photo-proof.css'
+import { cropAt, type PhotoCrop, type PhotoProof, type Picture } from '../../../simulation/capture/photo/photo-proof'
+import { foundation } from '../../controls/foundation'
+import styles from './photo-proof.css'
 
 /** A bounded-size view into the full print. Panning keeps at most one
  * read active and coalesces intermediate pointer positions. */

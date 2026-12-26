@@ -1,10 +1,10 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { channels, type Parameter } from '../sim/settings'
-import { lfoColors, SettingsPanel } from './fields'
-import { display, percent, targetLabel } from './input-routing'
-import { jumpTo } from './setting-place'
-import styles from './styles/lfo-patch.css'
+import { channels, type Parameter } from '../../../simulation/settings/settings'
+import { lfoColors, SettingsPanel } from '../../settings/fields'
+import { display, percent, targetLabel } from '../sidechain/input-routing'
+import { jumpTo } from '../../settings/jumps/setting-place'
+import styles from './lfo-patch.css'
 
 /** The designer describes outgoing connections. Jump to the destination to change one. */
 export class LfoPatch extends SettingsPanel {

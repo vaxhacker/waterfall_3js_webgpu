@@ -1,8 +1,8 @@
 import { html, LitElement, svg, type PropertyValues } from 'lit'
-import { emit } from '../events'
-import focus from '../styles/focus.css'
-import scroll from '../styles/period-scroll.css'
-import styles from '../styles/time-strip.css'
+import { emit } from '../../controls/events'
+import focus from '../../controls/focus.css'
+import scroll from '../pages/period-scroll.css'
+import styles from './time-strip.css'
 import { rollKey, rollTo } from './roll-list'
 import { lengthForMarks, spread } from './time-lanes'
 

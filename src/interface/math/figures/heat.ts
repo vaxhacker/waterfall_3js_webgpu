@@ -1,7 +1,7 @@
-import { activeHeat, boiling, quenchEnergy } from '../../sim/thermal'
-import { fireDynamics } from '../../sim/environment'
-import { coalKelvin, sparkAt } from '../../sim/fire'
-import { planck, wienPeak, wispAt } from '../../sim/math-figures'
+import { activeHeat, boiling, quenchEnergy } from '../../../simulation/fire/thermal'
+import { fireDynamics } from '../../../simulation/core/environment'
+import { coalKelvin, sparkAt } from '../../../simulation/fire/fire'
+import { planck, wienPeak, wispAt } from '../../../simulation/math/math-figures'
 import { plotInk } from '../plot-pen'
 import { glow, mod, show, steps, type MathFigure } from './frame'
 

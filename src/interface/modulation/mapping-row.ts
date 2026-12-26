@@ -1,10 +1,10 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { assignable, channels } from '../sim/modulation'
-import { emit } from './events'
-import { glyph } from './console-glyphs'
+import { assignable, channels } from '../../simulation/modulation/modulation'
+import { emit } from '../controls/events'
+import { glyph } from '../controls/console-glyphs'
 import { ParameterRoutes } from './parameter-routes'
-import part from './styles/console-part.css'
-import styles from './styles/mapping-row.css'
+import part from '../controls/console-part.css'
+import styles from './mapping-row.css'
 
 /** The sources of one setting as a row of round sockets: LFO A to D, the
  * sidechain, the amounts and the pin. It is a parameter-routes with the same

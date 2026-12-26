@@ -1,6 +1,6 @@
-import { formationKeys } from './cliffz-app'
-import { SettingsPanel } from './fields'
-import controlStack from './styles/control-stack.css'
+import { formationKeys } from '../terrain/cliffz-app'
+import { SettingsPanel } from '../../settings/fields'
+import controlStack from '../../controls/control-stack.css'
 
 /** World › Rock formations has the same nine controls as CLIFFZ. */
 export class RockFormationControls extends SettingsPanel {

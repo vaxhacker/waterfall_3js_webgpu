@@ -1,10 +1,10 @@
 import { LitElement, html, nothing } from 'lit'
-import { maxAccentWindow } from '../sim/tours'
-import type { SlideOptions } from '../sim/slides'
-import { foundation } from './foundation'
-import { emit } from './events'
-import { rangeField } from './range-field'
-import styles from './styles/cue-rhythm.css'
+import { maxAccentWindow } from '../../simulation/tours/tours'
+import type { SlideOptions } from '../../simulation/tours/transitions/slides'
+import { foundation } from '../controls/foundation'
+import { emit } from '../controls/events'
+import { rangeField } from '../controls/range-field'
+import styles from './cue-rhythm.css'
 
 /** Each cue uses the same bounded listening window. */
 export class CueRhythm extends LitElement {

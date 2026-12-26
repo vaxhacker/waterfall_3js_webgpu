@@ -1,5 +1,5 @@
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelScene } from '../reels'
+import { dissolve, shoot } from '../shoot'
 
 const paint = shoot(
   {

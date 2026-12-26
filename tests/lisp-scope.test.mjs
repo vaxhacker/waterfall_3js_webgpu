@@ -8,11 +8,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/lisp-listener'
+      import './src/interface/lisp/lisp-listener'
       export { CascadeLab } from './src/main'
-      export { landscapes } from './src/gpu/cache'
-      export { sceneToken } from './src/ui/loaded-scenes'
-      export { preset, presets } from './src/sim/settings'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { sceneToken } from './src/interface/scenes/loaded-scenes'
+      export { preset, presets } from './src/simulation/settings/settings'
       export const elements = $elements
     `,
   },

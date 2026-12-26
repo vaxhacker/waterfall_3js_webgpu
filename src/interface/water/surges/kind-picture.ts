@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { surgeKinds, type SurgeKind } from '../sim/surge-kinds'
-import pictures from './samples/surges.webp'
-import styles from './styles/kind-picture.css'
+import { surgeKinds, type SurgeKind } from '../../../simulation/water/surges/surge-kinds'
+import pictures from './surges.webp'
+import styles from './kind-picture.css'
 
 /** One picture for each kind, in their order, all in one file. The command
  * that makes them is in tests/surge-samples.mjs. */

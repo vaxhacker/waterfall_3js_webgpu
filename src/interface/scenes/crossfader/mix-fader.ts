@@ -1,10 +1,10 @@
 import { html, nothing } from 'lit'
-import type { Crossfader } from '../sim/crossfader'
+import type { Crossfader } from '../../../simulation/scenes/crossfader/crossfader'
 import type { ABSlider } from './ab-slider'
 import './ab-slider'
 import { MixPiece, refreshMix } from './mix-part'
-import type { Span } from './span-slider'
-import styles from './styles/mix-fader.css'
+import type { Span } from '../../controls/span-slider'
+import styles from './mix-fader.css'
 
 /** The A/B fader, with the loop range marked above it. */
 export class MixFader extends MixPiece {

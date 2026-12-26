@@ -1,4 +1,4 @@
-import type { ParameterBankSpec } from './parameter-bank'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const palmBank: ParameterBankSpec = {
   title: 'palms',

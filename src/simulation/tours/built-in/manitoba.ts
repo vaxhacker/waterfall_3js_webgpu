@@ -1,6 +1,6 @@
-import { hearth } from './scene-sounds'
-import type { Settings } from './settings'
-import type { ReelScene } from './reels'
+import { hearth } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
+import type { ReelScene } from '../reels'
 
 // Four beats per bar. The eight shots, including their exits, span forty bars.
 // The gallery and tour play the same patches and use the same camera marks.

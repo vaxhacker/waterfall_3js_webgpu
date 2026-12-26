@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { glyph } from './console-glyphs'
-import part from './styles/console-part.css'
-import styles from './styles/fact-list.css'
+import part from './console-part.css'
+import styles from './fact-list.css'
 
 export interface Fact {
   id: string

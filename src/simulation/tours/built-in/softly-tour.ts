@@ -1,10 +1,10 @@
-import { writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from './placed-deer'
-import type { ReelCue, ReelScene } from './reels'
-import { habitat, keys, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import { sanctuaryOpening } from './studio-materials'
+import { writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '../../objects/deer/placed-deer'
+import type { ReelCue, ReelScene } from '../reels'
+import { habitat, keys, soundBeds } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../shoot'
+import type { ShotMove } from '../../camera/moves/shot'
+import { sanctuaryOpening } from '../../scenes/collections/studio-materials'
 
 // Old trees, new palms, moss and deer: the plants of OLD GROWTH, FRONDZ and
 // PELT and the animals of HUSH, each beside a fall it could live by. An upright

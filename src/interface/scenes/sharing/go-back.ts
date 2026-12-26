@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { action } from './shared'
-import styles from './styles/go-back.css'
+import { emit } from '../../controls/events'
+import { foundation } from '../../controls/foundation'
+import { action } from '../../shell/shared'
+import styles from './go-back.css'
 
 /** Stays until it is used or closed, so a way back never times out. */
 export class GoBack extends LitElement {

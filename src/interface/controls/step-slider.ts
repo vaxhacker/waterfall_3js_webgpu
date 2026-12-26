@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
-import focus from './styles/focus.css'
-import slider from './styles/slider.css'
-import styles from './styles/step-slider.css'
+import focus from './focus.css'
+import slider from './slider.css'
+import styles from './step-slider.css'
 
 /** A slider over a list of numbers, for something that is not a setting of its
  * own, such as the height of one tree. Its number can be typed as well, and

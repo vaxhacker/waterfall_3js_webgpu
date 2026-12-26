@@ -1,9 +1,9 @@
 /**
  * PUREMOODS: one big dial for the mood of the whole scene. Its window is in
- * puremoods-studio.ts, the moods are in sim/mood-design.ts.
+ * puremoods-studio.ts, the moods are in simulation/instruments/moods/mood-design.ts.
  */
-import { mood, moodOf } from '../sim/mood-design'
-import { defineApp } from './app-definition'
+import { mood, moodOf } from '../../../simulation/instruments/moods/mood-design'
+import { defineApp } from '../../apps/app-definition'
 
 export const puremoodsApp = defineApp({
   id: 'puremoods',

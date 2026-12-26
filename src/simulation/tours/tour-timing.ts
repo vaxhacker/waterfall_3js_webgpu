@@ -1,6 +1,6 @@
-import { minHold } from './slides'
+import { minHold } from './transitions/slides'
 import { fadeTimes, type Cue, type Tour, type TourPlayer } from './tours'
-import { transitionDuration } from './transition'
+import { transitionDuration } from './transitions/transition'
 
 /** Nominal pass through the player. A presenter can wait and an attack can
  * advance a hold early. Neither changes the stored times on the ruler. */

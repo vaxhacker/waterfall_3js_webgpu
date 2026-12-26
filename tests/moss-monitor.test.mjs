@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { besideScene, withCanvasFormat } from './window-scene.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { MossMonitor, stoneView } from './src/gpu/moss-monitor'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { MossMonitor, stoneView } from './src/renderer/plants/moss/moss-monitor'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

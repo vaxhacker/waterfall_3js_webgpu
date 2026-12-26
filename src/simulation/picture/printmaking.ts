@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../settings/dials'
+import type { Settings } from '../settings/settings'
 
 // The press is independent of the material look. It follows film and delivery
 // formats so a monochrome print stays neutral even with a simulated color CRT.

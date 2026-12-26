@@ -1,12 +1,12 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { displayValue } from './parameter-help'
-import { SettingsPanel } from './fields'
-import './preset-picker'
+import { controls, type Parameter, type Settings } from '../../../simulation/settings/settings'
+import { displayValue } from '../../settings/parameter-help'
+import { SettingsPanel } from '../../settings/fields'
+import '../../settings/preset-picker'
 import { pourChanged } from './pour-scope'
-import { liquidGate } from './liquid-programs'
-import styles from './styles/liquid-mixer.css'
+import { liquidGate } from '../liquids/liquid-programs'
+import styles from '../liquids/liquid-mixer.css'
 
 const short: Partial<Record<Parameter, string>> = {
   mixBias: 'Ratio bias', mixDrag: 'Extra drag', mixSurface: 'Cohesion',

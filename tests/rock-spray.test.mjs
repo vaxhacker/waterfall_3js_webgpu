@@ -9,12 +9,12 @@ import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { placeRocks } from './src/gpu/placed-rocks'
-      export { RockSpray } from './src/gpu/rock-spray'
-      export { contactLanes, RockContact, strikesRock } from './src/sim/rock-contact'
-      export { seatRocks } from './src/sim/rock-seat'
-      export { readDocument } from './src/sim/shared-document'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { placeRocks } from './src/renderer/land/rocks/placed-rocks'
+      export { RockSpray } from './src/renderer/land/rocks/rock-spray'
+      export { contactLanes, RockContact, strikesRock } from './src/simulation/land/rocks/rock-contact'
+      export { seatRocks } from './src/simulation/land/rocks/rock-seat'
+      export { readDocument } from './src/simulation/scenes/sharing/shared-document'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
     resolveDir: process.cwd(),
   },

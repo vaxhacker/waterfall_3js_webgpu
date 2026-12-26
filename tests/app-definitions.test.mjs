@@ -16,22 +16,22 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { definedApps } from './src/ui/apps'
-      export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
-      export { appNotes } from './src/ui/app-notes'
-      export { sceneActivity } from './src/ui/app-activity'
-      export { instrumentFor, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
-      export { controls, defaults } from './src/sim/settings'
-      export { formationKeys } from './src/ui/cliffz-app'
-      export { otherLocations } from './src/ui/setting-locations'
-      export { markers, moved, handles, sectionWidth, sectionHeight } from './src/ui/cliffz-section'
+      export { definedApps } from './src/interface/apps/apps'
+      export { appDirectory, appGlyph, findApps } from './src/interface/apps/app-directory'
+      export { appNotes } from './src/interface/apps/app-notes'
+      export { sceneActivity } from './src/interface/apps/app-activity'
+      export { instrumentFor, instrumentIds, isInstrument } from './src/interface/apps/instrument-catalog'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { formationKeys } from './src/interface/land/terrain/cliffz-app'
+      export { otherLocations } from './src/interface/settings/jumps/setting-locations'
+      export { markers, moved, handles, sectionWidth, sectionHeight } from './src/interface/land/terrain/cliffz-section'
     `,
   },
   plugins: [
     {
       name: 'trial app',
       setup(b) {
-        b.onLoad({ filter: /ui\/apps\.ts$/ }, async ({ path }) => ({
+        b.onLoad({ filter: /interface\/apps\/apps\.ts$/ }, async ({ path }) => ({
           loader: 'ts',
           contents: (await readFile(path, 'utf8')).replace(
             'export const definedApps = [',
@@ -94,7 +94,7 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
-  const list = resolve('src/ui/instrument-studios.ts')
+  const list = resolve('src/interface/apps/instrument-studios.ts')
   const studios = await readFile(list, 'utf8')
   const files = await Promise.all(
     [...studios.matchAll(/^import '(\..*)'/gm)].map(([, path]) =>

@@ -5,12 +5,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { legacyColorKey } from './src/sim/material-edits'
-      export { defaults } from './src/sim/settings'
-      export { advice } from './src/ui/advice'
-      export { searchSettings, settingLabel } from './src/ui/catalog'
-      export { searchPaths, inspectorPath, inspectorGroup } from './src/ui/paths'
-      export { presetHint, sectionHint } from './src/ui/parameter-help'
+      export { legacyColorKey } from './src/simulation/picture/color/material-edits'
+      export { defaults } from './src/simulation/settings/settings'
+      export { advice } from './src/interface/settings/advice'
+      export { searchSettings, settingLabel } from './src/interface/settings/catalog'
+      export { searchPaths, inspectorPath, inspectorGroup } from './src/interface/settings/paths'
+      export { presetHint, sectionHint } from './src/interface/settings/parameter-help'
     `,
     resolveDir: process.cwd(),
   },

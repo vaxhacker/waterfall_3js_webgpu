@@ -1,7 +1,7 @@
 /**
  * FRONDZ: palms by the water, and the wind in them. Its window is in frondz.ts.
  */
-import { defineApp } from './app-definition'
+import { defineApp } from '../../apps/app-definition'
 import { frondzKeys } from './frondz-settings'
 
 export const frondzApp = defineApp({

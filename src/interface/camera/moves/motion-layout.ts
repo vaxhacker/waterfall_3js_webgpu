@@ -1,7 +1,7 @@
-import { dyeDefaults } from '../sim/dye'
-import { diveKeys } from '../sim/dive-design'
-import { framingKeys } from '../sim/framing'
-import type { Settings } from '../sim/settings'
+import { dyeDefaults } from '../../../simulation/water/dye/dye'
+import { diveKeys } from '../../../simulation/camera/moves/dive-design'
+import { framingKeys } from '../../../simulation/camera/framing'
+import type { Settings } from '../../../simulation/settings/settings'
 
 export const chromaKeys = (Object.keys(dyeDefaults) as (keyof typeof dyeDefaults)[]).filter(key => key !== 'dyeMask')
 export const gripKeys = [

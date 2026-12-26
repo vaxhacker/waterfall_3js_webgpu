@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import styles from './styles/pixel-icon.css'
+import styles from './pixel-icon.css'
 
 const side = 32
 

@@ -1,10 +1,10 @@
-import { lipDraft } from '../sim/channel'
-import { lipCut } from '../sim/lip-cut'
-import { lipStoneCount } from '../sim/lip-plan'
-import { lipSites, type LipSite } from '../sim/lip-rapids'
-import type { RockPose } from '../sim/placed-rocks'
-import type { Settings } from '../sim/settings'
-import { PlacedStones, standRocks } from './placed-rocks'
+import { lipDraft } from '../../../simulation/water/river/channel'
+import { lipCut } from '../../../simulation/water/designer/lip-cut'
+import { lipStoneCount } from '../../../simulation/water/designer/lip-plan'
+import { lipSites, type LipSite } from '../../../simulation/water/river/lip-rapids'
+import type { RockPose } from '../../../simulation/land/rocks/placed-rocks'
+import type { Settings } from '../../../simulation/settings/settings'
+import { PlacedStones, standRocks } from '../../land/rocks/placed-rocks'
 
 function lipPose(site: LipSite, draft: number): RockPose {
   const { shape, x, y, z, yaw, top, wide, deep } = site

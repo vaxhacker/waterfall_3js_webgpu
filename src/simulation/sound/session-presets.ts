@@ -1,10 +1,10 @@
 import type { AudioDesign } from './audio-design'
-import { chantPresets } from './chant-score'
-import { eqRecipes } from './equalizer'
-import { reverbPresets } from './reverb-design'
-import { beatPresets } from './rhythm'
+import { chantPresets } from '../instruments/chant/chant-score'
+import { eqRecipes } from '../effects/equalizer/equalizer'
+import { reverbPresets } from '../effects/reverb/reverb-design'
+import { beatPresets } from '../instruments/rhythm/rhythm'
 import { synthPresets } from './sequencer'
-import { dubNotes, dubSessions } from './dub-sessions'
+import { dubNotes, dubSessions } from '../tours/built-in/dub-sessions'
 
 const eq = eqRecipes('audio')
 

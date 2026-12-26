@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { mostStars } from '../sim/star-ratings'
+import { mostStars } from '../../../simulation/scenes/ratings/star-ratings'
 import type { RatingsStore } from './ratings-store'
 import './star-rating'
-import styles from './styles/rating-rows.css'
+import styles from './rating-rows.css'
 
 /** All the stars of one scene or one app. Every click is saved at once, and
  * all of these for the same one show it. */

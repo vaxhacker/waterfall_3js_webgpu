@@ -1,8 +1,8 @@
 import { manualSky, orreryAt, separation, type Axis, type OrreryFrame } from './orrery'
-import type { Settings } from './settings'
+import type { Settings } from '../../settings/settings'
 import { bodyIds, type Body } from './sky-edit'
-import { companionAt } from './suns'
-import { greatMoonAt } from './veil'
+import { companionAt } from '../sun/suns'
+import { greatMoonAt } from '../veil'
 
 const rad = Math.PI / 180
 

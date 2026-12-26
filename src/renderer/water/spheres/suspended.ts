@@ -1,9 +1,9 @@
-import type { Variant } from './coverage'
-import { LocalReflection } from './local-reflection'
-import type { Body } from '../sim/dynamics'
-import type { OrbResponse } from '../sim/sphere-contacts'
-import type { Settings } from '../sim/settings'
-import { SuspendedField, sphereFloats, headerLength, neckStart, neckStride, sphereStride } from '../sim/suspended'
+import type { Variant } from '../../picture/coverage'
+import { LocalReflection } from '../pool/local-reflection'
+import type { Body } from '../../../simulation/core/dynamics'
+import type { OrbResponse } from '../../../simulation/water/spheres/sphere-contacts'
+import type { Settings } from '../../../simulation/settings/settings'
+import { SuspendedField, sphereFloats, headerLength, neckStart, neckStride, sphereStride } from '../../../simulation/water/spheres/suspended'
 
 /** One small instance buffer per active world. The lens image points to the
  * existing bed texture, which is refreshed after the pool pass. */

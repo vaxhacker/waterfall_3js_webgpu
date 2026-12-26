@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '../../settings/dials'
 
 export const accentTargets = ['FM depth', 'Pitch bend', 'Decay', 'Pitch'] as const
 export const returnLimit = 82

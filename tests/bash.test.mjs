@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { defaults } from './src/sim/settings'
-      export { exactValue, applyPatch } from './src/sim/recipe'
-      export { bashKeys, bashPrograms } from './src/sim/bash-programs'
-      export { zones } from './src/sim/zones'
-      export { sendKey } from './src/sim/zone-effects'
+      export { defaults } from './src/simulation/settings/settings'
+      export { exactValue, applyPatch } from './src/simulation/settings/recipe'
+      export { bashKeys, bashPrograms } from './src/simulation/picture/bash/bash-programs'
+      export { zones } from './src/simulation/picture/zones'
+      export { sendKey } from './src/simulation/picture/zone-effects'
     `,
   },
   platform: 'node',

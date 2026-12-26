@@ -1,6 +1,6 @@
-import { habitat } from './scene-sounds'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
+import { habitat } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
+import { dissolve, shoot } from '../../tours/shoot'
 
 // Four falls without an address: a garden, a black wood, a ledge at sunset and a
 // green wall. Lowest first.

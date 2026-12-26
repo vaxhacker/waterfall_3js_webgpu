@@ -1,8 +1,8 @@
-import { brinkDepth, brinkSpeed, cubeEdge, discharge } from '../../../encyclopedia/models/channel'
-import { smoothLine } from '../../reference/arrow'
-import { bevel, fade, shadow, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { rock } from '../rocks'
-import { curtainSheet, mist, stream } from '../water'
+import { brinkDepth, brinkSpeed, cubeEdge, discharge } from '../models/channel'
+import { smoothLine } from '../parts/arrow'
+import { bevel, fade, shadow, shape, texture, type Ink, type Point } from '../parts/brush'
+import { rock } from '../pages/rocks'
+import { curtainSheet, mist, stream } from '../pages/water'
 import { wood } from './retreat'
 
 export const size = { width: 680, height: 400, margin: 34 } as const

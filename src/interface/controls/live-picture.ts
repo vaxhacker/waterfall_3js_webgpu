@@ -1,6 +1,6 @@
 import { LitElement } from 'lit'
 import { Brushwork } from './brushwork'
-import { watchMeter } from './window-stack'
+import { watchMeter } from '../windows/window-stack'
 
 export interface Sheet {
   /** CSS pixels. */

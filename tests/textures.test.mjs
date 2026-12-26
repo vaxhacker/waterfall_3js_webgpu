@@ -6,16 +6,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { defaults, controls, looks } from './src/sim/settings'
-      export { applyPatch, exactValue } from './src/sim/recipe'
-      export { assignable } from './src/sim/modulation'
-      export { prints, printRecipe, textureControls } from './src/sim/textures'
-      export { drawing, drawingRecipes } from './src/sim/drawing'
-      export * from './src/sim/texture-programs'
-      export { instrumentEntry, instrumentFor, instruments } from './src/ui/instrument-catalog'
-      export { searchPaths } from './src/ui/paths'
-      export { searchSettings, settingLabel } from './src/ui/catalog'
-      export { findApps } from './src/ui/app-directory'
+      export { defaults, controls, looks } from './src/simulation/settings/settings'
+      export { applyPatch, exactValue } from './src/simulation/settings/recipe'
+      export { assignable } from './src/simulation/modulation/modulation'
+      export { prints, printRecipe, textureControls } from './src/simulation/picture/textures/textures'
+      export { drawing, drawingRecipes } from './src/simulation/picture/drawing'
+      export * from './src/simulation/picture/textures/texture-programs'
+      export { instrumentEntry, instrumentFor, instruments } from './src/interface/apps/instrument-catalog'
+      export { searchPaths } from './src/interface/settings/paths'
+      export { searchSettings, settingLabel } from './src/interface/settings/catalog'
+      export { findApps } from './src/interface/apps/app-directory'
     `,
   },
   platform: 'node',

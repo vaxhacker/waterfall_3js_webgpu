@@ -1,7 +1,7 @@
-import { sceneSensors } from '../sim/scene-detectors'
-import { sensorLabel } from '../sim/scene-signals'
-import { channels, controls, type ChainLane, type Channel, type Parameter, type Settings } from '../sim/settings'
-import { frequency } from '../sim/modulation'
+import { sceneSensors } from '../../simulation/modulation/sensors/scene-detectors'
+import { sensorLabel } from '../../simulation/modulation/scene-signals'
+import { channels, controls, type ChainLane, type Channel, type Parameter, type Settings } from '../../simulation/settings/settings'
+import { frequency } from '../../simulation/modulation/modulation'
 import type { AgentHost } from './host'
 
 /** The bit of the sidechain in a route. The four LFOs have the ones below. */

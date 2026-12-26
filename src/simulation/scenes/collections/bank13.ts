@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '../../settings/settings'
 
 // Water that looks like something else and stays water. Each shape comes from
 // the falls, the surges or the pool, and nothing else is put in the picture.

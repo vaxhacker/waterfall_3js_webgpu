@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
 import { type Broadcast, BroadcastWatch } from './broadcast'
 import { clock } from './on-air-clock'
-import { foundation } from './foundation'
+import { foundation } from '../../controls/foundation'
 import './on-air-lamp'
-import styles from './styles/on-air-badge.css'
+import styles from './on-air-badge.css'
 
 /** The way to stop a stream while the toolbar and its light are hidden. It has
  * the attribute `active` while there is one, so that names make room for it. */

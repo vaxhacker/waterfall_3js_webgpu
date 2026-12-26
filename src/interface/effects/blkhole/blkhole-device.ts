@@ -1,12 +1,12 @@
 import { html } from 'lit'
-import { blkhole, holePresets, type HoleKey } from '../sim/blkhole-design'
-import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
-import type { Settings } from '../sim/settings'
-import { busAudible, mixKey } from '../sim/mixer'
+import { blkhole, holePresets, type HoleKey } from '../../../simulation/effects/blkhole/blkhole-design'
+import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../../../simulation/sound/mixer/insert-design'
+import type { Settings } from '../../../simulation/settings/settings'
+import { busAudible, mixKey } from '../../../simulation/sound/mixer/mixer'
 import './hole-lens'
-import { OutputDevice } from './output-device'
-import { returnStatus } from './return-status'
-import style from './styles/blkhole-device.css'
+import { OutputDevice } from '../output-device'
+import { returnStatus } from '../../sound/mixer/return-status'
+import style from './blkhole-device.css'
 
 const recipes = new Map<TrackId, Record<string, Partial<Settings>>>()
 function programs(track: TrackId) {

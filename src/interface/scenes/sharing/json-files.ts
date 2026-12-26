@@ -1,6 +1,6 @@
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { exportName } from '../brand'
+import { exportName } from '../../../brand'
 
 interface FileOptions {
   kind: 'scene' | 'tour'

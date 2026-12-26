@@ -1,5 +1,5 @@
-import { ComputePasses } from '../compute-passes'
-import { ShaderSource } from '../shader-source'
+import { ComputePasses } from '../../core/compute-passes'
+import { ShaderSource } from '../../core/shader-source'
 import bakeShader from './bake.wgsl'
 import { redwoodImages } from './images'
 import type { RedwoodImage } from './parts'

@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '../../../simulation/settings/settings'
 import { clamp, mix, smooth } from './growroom-ink'
 import { plate, stand } from './growroom-glass'
 import { sequence, turn, type Brush } from './growroom-leaf'

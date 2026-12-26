@@ -1,6 +1,6 @@
-import { manualSensitivity } from './music-follow'
-import { visualizers } from './visualizer'
-import type { Parameter, Settings } from './settings'
+import { manualSensitivity } from '../music/music-follow'
+import { visualizers } from '../music/visualizer'
+import type { Parameter, Settings } from '../../settings/settings'
 import type { ChainDesign } from './sidechain'
 
 export type ChainPreset = {

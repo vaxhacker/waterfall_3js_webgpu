@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { drumCell, drumLanes, drumScore, drumSignal, drumVelocityKeys, drumVoices } from '../sim/break-score'
-import type { Settings } from '../sim/settings'
-import { woodPulse } from '../sim/soundscape'
-import { VisibleMeter } from './visible-meter'
-import styles from './styles/break-roll.css'
+import { drumCell, drumLanes, drumScore, drumSignal, drumVelocityKeys, drumVoices } from '../../../simulation/instruments/drums/break-score'
+import type { Settings } from '../../../simulation/settings/settings'
+import { woodPulse } from '../../../simulation/sound/soundscape'
+import { VisibleMeter } from '../../controls/visible-meter'
+import styles from './break-roll.css'
 
 const steps = Array.from({ length: 32 }, (_, i) => i)
 const rows = [

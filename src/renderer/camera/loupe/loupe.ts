@@ -1,4 +1,4 @@
-import { InstrumentDisplay } from './instrument-display'
+import { InstrumentDisplay } from '../../windows/instrument-display'
 
 export type LoupeMode = 'Live' | 'Freeze' | 'Split'
 export interface LoupeView {

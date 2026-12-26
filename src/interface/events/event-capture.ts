@@ -1,5 +1,5 @@
-import { asText, eventLog, logger, type Level } from '../sim/event-log'
-import { version, versionLabel } from './release'
+import { asText, eventLog, logger, type Level } from '../../simulation/events/event-log'
+import { version, versionLabel } from '../shell/release'
 
 // Loaded before the rest of the app, so the log also has what goes wrong
 // while it starts.

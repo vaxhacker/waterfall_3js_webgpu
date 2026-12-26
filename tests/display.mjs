@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert'
 // Exercise the production color transform on a GPU even without an HDR
 // compositor. Compare absolute luminance after decoding extended sRGB.
 export async function checkDisplay(page) {
-  const post = await readFile('src/gpu/post.wgsl', 'utf8')
+  const post = await readFile('src/renderer/core/post.wgsl', 'utf8')
   // The lens and objective functions after plateShift rely on scene uniforms.
   const first = post.indexOf('fn outputSRGB(')
   const end = post.indexOf('fn magnifiedUV(')

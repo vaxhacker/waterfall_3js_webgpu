@@ -6,13 +6,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { pipes, pour, pours, toxicIdle, toxicKeys, toxicLooks } from './src/ui/toxic-settings'
-      export { toxicApp } from './src/ui/toxic-app'
-      export { shownAt, waterAt, outfallView } from './src/gpu/outfall-view'
-      export { effluentRecipes } from './src/sim/effluent'
-      export { applyPatch } from './src/sim/recipe'
-      export { controls, defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { pipes, pour, pours, toxicIdle, toxicKeys, toxicLooks } from './src/interface/water/outfall/toxic-settings'
+      export { toxicApp } from './src/interface/water/outfall/toxic-app'
+      export { shownAt, waterAt, outfallView } from './src/renderer/water/outfall/outfall-view'
+      export { effluentRecipes } from './src/simulation/water/outfall/effluent'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

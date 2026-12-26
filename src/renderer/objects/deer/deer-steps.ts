@@ -1,4 +1,4 @@
-import type { DeerStance } from '../sim/placed-deer'
+import type { DeerStance } from '../../../simulation/objects/deer/placed-deer'
 import { holdAt, settleOver, squareOf } from './deer-footing'
 import { slopeUnder, strideOf, swinging, walk, type Path, type Stand } from './deer-gait'
 import { clamp, dice, smooth, Stretches, type Mind, type Shuffle } from './deer-mind'

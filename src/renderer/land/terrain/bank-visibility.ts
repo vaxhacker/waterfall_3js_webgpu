@@ -1,6 +1,6 @@
 import { Box3, Frustum, Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { overhangs } from './lake-cliff'
+import type { Settings } from '../../../simulation/settings/settings'
+import { overhangs } from '../lake-cliff/lake-cliff'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
 // Consecutive triangles in a rock are usually close. Keep their original

@@ -1,5 +1,5 @@
 import { colorDefaults, type ColorSettings } from './color'
-import { isGradeKey, type GradeSettings } from './zones'
+import { isGradeKey, type GradeSettings } from '../zones'
 
 type Values = GradeSettings & ColorSettings & { dyeMask?: number }
 type Key = keyof Values

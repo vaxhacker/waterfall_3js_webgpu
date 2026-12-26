@@ -1,4 +1,4 @@
-import type { DeerRole, DeerStance } from '../sim/placed-deer'
+import type { DeerRole, DeerStance } from '../../../simulation/objects/deer/placed-deer'
 import type { Deer } from './deer-sites'
 
 const { PI, abs, cos, exp, floor, imul, max, min, sin, sqrt } = Math

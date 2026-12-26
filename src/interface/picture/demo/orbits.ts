@@ -1,6 +1,6 @@
-import { orbitBase } from '../sim/post-programs'
-import { orbitRecipes } from '../sim/orbits'
-import type { ParameterBankSpec } from './parameter-bank'
+import { orbitBase } from '../../../simulation/picture/demo/post-programs'
+import { orbitRecipes } from '../../../simulation/picture/demo/orbits'
+import type { ParameterBankSpec } from '../../settings/parameter-bank'
 
 export const orbitBank: ParameterBankSpec = {
   title: 'fractal orbit',

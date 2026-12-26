@@ -1,13 +1,13 @@
 import { html } from 'lit'
-import { grainFigures } from '../sim/grain-score'
-import { grainStudies } from '../sim/grain-studies'
-import { busAudible } from '../sim/mixer'
-import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
-import { InstrumentPanel } from './instrument-panel'
+import { grainFigures } from '../../../simulation/instruments/grains/grain-score'
+import { grainStudies } from '../../../simulation/instruments/grains/grain-studies'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { addChainRoutes, suggestedRoutes } from '../../../simulation/modulation/sidechain/sidechain-presets'
+import type { FallsAudio } from '../../../simulation/sound/sound'
+import { emit } from '../../controls/events'
+import { InstrumentPanel } from '../instrument-panel'
 import './grain-display'
-import styles from './styles/grain-studio.css'
+import styles from './grain-studio.css'
 
 const figures = grainFigures.map(({ name }) => name)
 const plate = html`<svg viewBox="0 0 196 33" aria-hidden="true" fill="currentColor" fill-rule="evenodd">

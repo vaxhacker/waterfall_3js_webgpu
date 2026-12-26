@@ -1,7 +1,7 @@
-import { cliffForm } from '../../sim/lake-cliff'
-import type { Settings } from '../../sim/settings'
-import { hillHeights } from '../foothills'
-import { lakeLand, landSettings } from '../lake-cliff'
+import { cliffForm } from '../../../simulation/land/lake-cliff/lake-cliff'
+import type { Settings } from '../../../simulation/settings/settings'
+import { hillHeights } from '../../land/terrain/foothills'
+import { lakeLand, landSettings } from '../../land/lake-cliff/lake-cliff'
 
 /** The streets on both sides of the basin in sluice.ts. Behind the falls they lie a hand lower. */
 const streets = .16

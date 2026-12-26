@@ -1,13 +1,13 @@
 import { html, nothing } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { destinations, entrances, match, rivers, route, routePatch, type Route } from '../sim/waterway'
-import { emit, SettingsPanel } from './fields'
-import './picture-picker'
-import './scene-glass'
-import atlas from './samples/waterway.webp'
-import { advice } from './advice'
-import focus from './styles/focus.css'
-import styles from './styles/waterway.css'
+import type { VideoFeed } from '../../../renderer/windows/video-monitor'
+import { destinations, entrances, match, rivers, route, routePatch, type Route } from '../../../simulation/water/waterway/waterway'
+import { emit, SettingsPanel } from '../../settings/fields'
+import '../../controls/picture-picker'
+import '../../scenes/pictures/scene-glass'
+import atlas from './waterway.webp'
+import { advice } from '../../settings/advice'
+import focus from '../../controls/focus.css'
+import styles from './waterway.css'
 
 const parts = ['source', 'entry', 'destination'] as const
 type Part = typeof parts[number]

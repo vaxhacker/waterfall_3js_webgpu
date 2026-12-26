@@ -1,6 +1,6 @@
-import { palmChoices, palmDials } from '../sim/palms'
-import type { Parameter, Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { palmChoices, palmDials } from '../../../simulation/plants/palms/palms'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../../settings/fields'
 
 /** Each group of sliders with the names they have in this window. */
 export const palmGroups = {

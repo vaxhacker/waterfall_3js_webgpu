@@ -1,9 +1,9 @@
 import { LitElement, html } from 'lit'
-import { brand } from '../brand'
-import { logo } from './icons'
+import { brand } from '../../brand'
+import { logo } from '../controls/icons'
 import './company-seal'
-import lockup from './styles/brand.css'
-import credits from './styles/credits.css'
+import lockup from './brand.css'
+import credits from './credits.css'
 
 export class BrandLockup extends LitElement {
   static override styles = lockup

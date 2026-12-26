@@ -1,5 +1,5 @@
-import type { XmasLightColor, XmasLightShow } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
+import type { XmasLightColor, XmasLightShow } from '../../../simulation/plants/christmas/christmas'
+import type { Settings } from '../../../simulation/settings/settings'
 import { waveRound, type XmasPart } from './parts'
 import { boughPoint, dice, habits, skinAt, twigPoint, twigsOf, type ChristmasTree, type Point3 } from './shape'
 import { drawings } from './passes'

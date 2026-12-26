@@ -1,5 +1,5 @@
 // Local axes are transverse X and forward Y. Keep the unshaped path
-// identical for existing scenes. See shapeAt and dropSample in sim/drop-profile.
+// identical for existing scenes. See shapeAt and dropSample in simulation/water/droplets/drop-profile.
 fn dropAxes(strain:f32, seed:f32)->vec2f {
   var scale=(1.+strain)*g.dropShape.x;
   if(g.dropWave.x>0.) {

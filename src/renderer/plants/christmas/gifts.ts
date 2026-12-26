@@ -1,5 +1,5 @@
-import type { XmasTheme } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
+import type { XmasTheme } from '../../../simulation/plants/christmas/christmas'
+import type { Settings } from '../../../simulation/settings/settings'
 import { themeColors } from './baubles'
 import { cross, giftUnit, heightIn, layGifts, reachOf, standReach, type Field, type Gift } from './heap'
 import type { XmasPart } from './parts'

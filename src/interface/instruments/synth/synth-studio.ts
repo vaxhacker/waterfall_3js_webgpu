@@ -1,11 +1,11 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
-import { synthPatterns, synthPresets, synthReader, synthTrigger } from '../sim/sequencer'
-import { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { synthPatterns, synthPresets, synthReader, synthTrigger } from '../../../simulation/sound/sequencer'
+import { InstrumentPanel } from '../instrument-panel'
+import { VisibleMeter } from '../../controls/visible-meter'
 import { phraseGraphic, stepLights } from './synth-phrase'
-import styles from './styles/synth-studio.css'
+import styles from './synth-studio.css'
 
 const preserve = ['audioSynth'] as const
 const presetTip = 'Recall the Synth sound and matching notes together. Keep a level you set and the mixer settings. Use Synth pattern for notes alone.'

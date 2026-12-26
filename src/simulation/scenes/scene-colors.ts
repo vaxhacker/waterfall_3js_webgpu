@@ -1,9 +1,9 @@
-import { colorTargets, tintEdit } from './color'
-import { paletteEdit } from './color-recipes'
-import { crayonEdit, localColorKeys } from './material-edits'
-import { once } from './once'
-import type { Parameter, Settings } from './settings'
-import { stops, zoneLabels, zones } from './zones'
+import { colorTargets, tintEdit } from '../picture/color/color'
+import { paletteEdit } from '../picture/color/color-recipes'
+import { crayonEdit, localColorKeys } from '../picture/color/material-edits'
+import { once } from '../core/once'
+import type { Parameter, Settings } from '../settings/settings'
+import { stops, zoneLabels, zones } from '../picture/zones'
 
 interface Hsl {
   readonly hue: number

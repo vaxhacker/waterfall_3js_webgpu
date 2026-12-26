@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { emit } from './events'
-import focus from './styles/focus.css'
+import focus from './focus.css'
 
 export interface PictureChoice { name: string; image: string; hint?: string }
 

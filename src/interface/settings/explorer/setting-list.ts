@@ -1,13 +1,13 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import type { Settings } from '../sim/settings'
-import { inactiveSetting } from './setting-availability'
-import { SettingsPanel, type Field } from './fields'
-import { GrowingList } from './growing-list'
-import { inspectorPath, pathFor } from './paths'
+import type { Settings } from '../../../simulation/settings/settings'
+import { inactiveSetting } from '../setting-availability'
+import { SettingsPanel, type Field } from '../fields'
+import { GrowingList } from '../../controls/growing-list'
+import { inspectorPath, pathFor } from '../paths'
 import type { SettingChange } from './setting-row'
 import './setting-row'
-import controlStack from './styles/control-stack.css'
+import controlStack from '../../controls/control-stack.css'
 
 const none: readonly string[] = []
 

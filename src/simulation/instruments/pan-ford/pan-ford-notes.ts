@@ -1,6 +1,6 @@
-import type { AudioDesign } from './audio-design'
+import type { AudioDesign } from '../../sound/audio-design'
 import { fordFade } from './pan-ford-score'
-import type { VoiceNodes } from './voice'
+import type { VoiceNodes } from '../../sound/voice'
 
 /** Partials above a fundamental of 1 with Harmonics at 50%. */
 const partials = [0.2, 0.06]

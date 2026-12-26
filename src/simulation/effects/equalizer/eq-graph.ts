@@ -1,4 +1,4 @@
-import { atAudioTime, audioNodes, stereoAnalysers } from './audio-nodes'
+import { atAudioTime, audioNodes, stereoAnalysers } from '../../sound/audio-nodes'
 import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from './equalizer'
 
 type Plan = ReturnType<typeof eqPlan>

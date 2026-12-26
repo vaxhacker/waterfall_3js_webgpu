@@ -1,7 +1,7 @@
-import { category } from './gallery'
+import { category } from '../../scenes/collections/gallery'
 import { sameLook, type MacroLook } from './macro-look'
 import { sceneLooks } from './scene-looks'
-import { presets, presetView, type Settings } from './settings'
+import { presets, presetView, type Settings } from '../../settings/settings'
 
 /** A wallpaper, a control and a label that were drawn for each other. */
 export interface Scheme extends MacroLook {

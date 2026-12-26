@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 // Independent sets of spatial transforms, in the spirit of VRML Transform,
 // Shape, DEF/USE and TimeSensor. No external world, script or plug-in is loaded.

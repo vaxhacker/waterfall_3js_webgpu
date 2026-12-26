@@ -35,30 +35,30 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
-      export { reliefZoom } from './src/sim/reliefs'
-      export { stocks, demos } from './src/sim/settings'
-      export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
-      export { blends, syrups } from './src/ui/liquid-programs'
-      export { darkroomPrograms } from './src/sim/darkroom-programs'
-      export { CameraRig } from './src/sim/camera'
-      export { Simulation } from './src/sim/dynamics'
-      export { landscapes } from './src/gpu/cache'
-      export { Renderer } from './src/gpu/renderer'
-      export { Stage } from './src/gpu/stage'
-      export { SpatialDisplay } from './src/gpu/reconstruction'
-      export { DeviceBudget, deviceProfiles, frameSize } from './src/sim/device-budget'
-      export { materialSide } from './src/sim/texture-budget'
-      export { compactLayers, compactGalaxy } from './src/gpu/material-files'
-      export { preset, presets, controls, filters, looks } from './src/sim/settings'
-      export { pngChunk, pngSignature } from './src/sim/png'
-      export { liveSettings, advanceLive } from './src/sim/modulation'
-      export { applyPatch } from './src/sim/recipe'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { macroPresets } from './src/sim/macro-presets'
-      export { Sidechain } from './src/sim/sidechain'
-      export { surgeKinds } from './src/sim/surge-kinds'
-      export { realFallsBank, tallAndHeavy } from './src/ui/real-falls'
+      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/renderer/core/materials'
+      export { reliefZoom } from './src/simulation/land/reliefs'
+      export { stocks, demos } from './src/simulation/settings/settings'
+      export { demoPrograms, juliaPrograms } from './src/simulation/picture/demo/post-programs'
+      export { blends, syrups } from './src/interface/water/liquids/liquid-programs'
+      export { darkroomPrograms } from './src/simulation/picture/film/darkroom-programs'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { landscapes } from './src/renderer/land/terrain/cache'
+      export { Renderer } from './src/renderer/core/renderer'
+      export { Stage } from './src/renderer/core/stage'
+      export { SpatialDisplay } from './src/renderer/core/reconstruction'
+      export { DeviceBudget, deviceProfiles, frameSize } from './src/simulation/performance/device-budget'
+      export { materialSide } from './src/simulation/performance/texture-budget'
+      export { compactLayers, compactGalaxy } from './src/renderer/core/material-files'
+      export { preset, presets, controls, filters, looks } from './src/simulation/settings/settings'
+      export { pngChunk, pngSignature } from './src/simulation/capture/png'
+      export { liveSettings, advanceLive } from './src/simulation/modulation/modulation'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { macroKeys } from './src/simulation/modulation/macros/macro-dials'
+      export { macroPresets } from './src/simulation/modulation/macros/macro-presets'
+      export { Sidechain } from './src/simulation/modulation/sidechain/sidechain'
+      export { surgeKinds } from './src/simulation/water/surges/surge-kinds'
+      export { realFallsBank, tallAndHeavy } from './src/interface/water/falls/real-falls'
     `,
     },
     bundle: true,
@@ -72,7 +72,7 @@ async function bundle() {
         name: 'review-materials',
         setup(b) {
           b.onLoad({ filter: /[.]webp$/ }, ({ path }) => ({ contents: path, loader: 'text' }))
-          b.onLoad({ filter: /[/]gpu[/]materials[.]ts$/ }, async ({ path }) => ({
+          b.onLoad({ filter: /[/]renderer[/]core[/]materials[.]ts$/ }, async ({ path }) => ({
             contents: (await readFile(path, 'utf8')) + '\nexport {layers,streams,galaxy}',
             loader: 'ts',
           }))

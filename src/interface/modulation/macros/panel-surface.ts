@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Wallpaper } from '../sim/macro-look'
-import { Density } from './hardware/density'
-import { grain } from './hardware/grain'
-import { isPainted, paint } from './hardware/scenery'
-import looks from './styles/panel-looks.css'
-import styles from './styles/panel-surface.css'
+import type { Wallpaper } from '../../../simulation/modulation/macros/macro-look'
+import { Density } from '../../controls/hardware/density'
+import { grain } from '../../controls/hardware/grain'
+import { isPainted, paint } from '../../controls/hardware/scenery'
+import looks from './panel-looks.css'
+import styles from './panel-surface.css'
 
 /** The texture each material has, down to single pixels of the screen. */
 export const texture = (kind: Wallpaper | undefined) =>

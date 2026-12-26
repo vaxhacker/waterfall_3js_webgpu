@@ -1,6 +1,6 @@
-import { audioDefaults } from './audio-design'
-import { audioModule } from './audio-module'
-import type { VoiceNodes } from './voice'
+import { audioDefaults } from '../../sound/audio-design'
+import { audioModule } from '../../sound/audio-module'
+import type { VoiceNodes } from '../../sound/voice'
 
 /** The guard at the output passes this much unchanged and clips the rest. */
 export const room = 0.68

@@ -1,7 +1,7 @@
-import { rewired, sceneChanges } from '../sim/scene-changes'
-import { controls, type Settings } from '../sim/settings'
-import type { Field } from './fields'
-import { displayValue } from './parameter-help'
+import { rewired, sceneChanges } from '../../../simulation/scenes/scene-changes'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import type { Field } from '../fields'
+import { displayValue } from '../parameter-help'
 import type { SettingChange } from './setting-row'
 import { byPlace } from './setting-tree'
 

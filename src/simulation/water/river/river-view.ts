@@ -1,5 +1,5 @@
 import { riverPoint } from './channel'
-import { controls, type Settings } from './settings'
+import { controls, type Settings } from '../../settings/settings'
 
 const deg = Math.PI / 180, pitch = 46
 /** What the camera sees through, and where its middle falls. */

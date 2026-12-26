@@ -1,13 +1,13 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import type { CascadeTransit } from '../sim/cascade'
-import type { Parameter, Settings } from '../sim/settings'
+import type { CascadeTransit } from '../../../simulation/water/falls/cascade'
+import type { Parameter, Settings } from '../../../simulation/settings/settings'
 import './flow-chart'
 import './funnel-section'
 import { type HydroGroup, hydroGroups, hydroIdle, hydroKeys, riverShares, stillPool, whirlChoices, whirling } from './hydro-settings'
-import { InstrumentPanel } from './instrument-panel'
-import './maker-mark'
-import { matchesRecipe } from './preset-picker'
-import styles from './styles/hydro.css'
+import { InstrumentPanel } from '../../instruments/instrument-panel'
+import '../../shell/maker-mark'
+import { matchesRecipe } from '../../settings/preset-picker'
+import styles from './hydro.css'
 
 /** What else moves the lines on the chart. They have their sliders elsewhere. */
 const around: readonly Parameter[] = [

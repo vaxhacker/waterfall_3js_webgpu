@@ -1,17 +1,17 @@
-import { audioNodes } from './audio-nodes'
-import type { AreaResponse } from './environmental-acoustics'
+import { audioNodes } from '../../sound/audio-nodes'
+import type { AreaResponse } from '../../sound/rooms/environmental-acoustics'
 import { createReturnEcho } from './return-echo'
 import { createMultitap } from './multitap'
 import { hasTaps } from './multitap-design'
-import { roomProcessor, type SpaceLibrary } from './reverb-insert'
-import type { ReverbSettings } from './reverb-design'
+import { roomProcessor, type SpaceLibrary } from '../reverb/reverb-insert'
+import type { ReverbSettings } from '../reverb/reverb-design'
 import type { ReturnDesign } from './return-design'
-import type { TapeDesign, TapeReturn } from './tape-design'
+import type { TapeDesign, TapeReturn } from '../tape/tape-design'
 
 type Frame = ReverbSettings & ReturnDesign & { audioTempo: number }
 type Effect = 'reverb' | 'stereo' | 'multitap'
 export type ReturnFrame = TapeDesign | (TapeDesign & Frame)
-export type { SpaceLibrary } from './reverb-insert'
+export type { SpaceLibrary } from '../reverb/reverb-insert'
 
 // The fixed Return B generator stays fully wet, independently of any
 // Reverb insert further down this strip or on its sources.

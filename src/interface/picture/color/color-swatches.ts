@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { icon } from './icons'
-import { radioPlace } from './radio-keys'
-import styles from './styles/color-swatches.css'
+import { emit } from '../../controls/events'
+import { icon } from '../../controls/icons'
+import { radioPlace } from '../../plants/moss/radio-keys'
+import styles from './color-swatches.css'
 
 const colors = [
   ['Guava', '#ff3263'],

@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
-import { dawn, signal, threads } from './brin-design'
+import type { ReelScene } from '../reels'
+import { cascade, dissolve, shoot } from '../shoot'
+import { dawn, signal, threads } from '../../instruments/brin/brin-design'
 
 // Start on the cover, follow the river into the night and take the colour
 // out one layer at a time. The last two scenes let the daylight in again.

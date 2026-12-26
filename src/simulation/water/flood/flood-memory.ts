@@ -1,7 +1,7 @@
-import { worksFrame } from './headworks'
-import { basinLimit, worksRunning } from './headworks-design'
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { worksFrame } from '../headworks/headworks'
+import { basinLimit, worksRunning } from '../headworks/headworks-design'
+import { defineDials } from '../../settings/dials'
+import type { Settings } from '../../settings/settings'
 
 export const flood = defineDials({
   floodBase: [

@@ -1,5 +1,5 @@
 import { grainTable, mix, type CobaltFace } from './cobalt-face'
-import { askProgram, GlBuild } from './gl-build'
+import { askProgram, GlBuild } from '../../controls/gl-build'
 
 /** What the picture shows of the scene. Every value is 1 where the artwork
  * was tuned, except the ones the shader reads in their own units. */

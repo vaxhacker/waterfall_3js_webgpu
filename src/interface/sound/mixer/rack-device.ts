@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
-import { emit } from './events'
+import type { MeterId, MeterReader, MeterStage } from '../../../simulation/sound/mixer/mixer'
+import { emit } from '../../controls/events'
 import './stereo-meter'
-import { foundation } from './foundation'
-import styles from './styles/rack-device.css'
+import { foundation } from '../../controls/foundation'
+import styles from './rack-device.css'
 
 /** An instrument stays mounted when folded. Only its owner remembers
  * the view state, independently from power, presets and the signal graph. */

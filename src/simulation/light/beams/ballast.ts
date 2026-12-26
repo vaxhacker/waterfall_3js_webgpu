@@ -1,7 +1,7 @@
 import { type Rgb, lampWhite } from './color-temperature'
 import { fixtures, lampUniforms } from './lighting'
-import type { Settings } from './settings'
-import type { OpticalClock } from './optics'
+import type { Settings } from '../../settings/settings'
+import type { OpticalClock } from '../../camera/lens/optics'
 
 export type CircuitClock = Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>
 const rad = Math.PI / 180

@@ -1,5 +1,5 @@
-import { hearth, keys, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { hearth, keys, soundBeds } from '../../sound/scene-sounds'
+import type { Settings } from '../../settings/settings'
 
 type Act = readonly [name: string, description: string, note: string, settings: Partial<Settings>]
 const acts: Act[] = [

@@ -1,8 +1,8 @@
-import { dice, fade, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { tileNoise } from '../../reference/noise'
-import { clamp, smooth } from '../../reference/relief'
-import { rock, type Rock } from '../rocks'
-import { fallingStrip, mist, stream } from '../water'
+import { dice, fade, shape, texture, type Ink, type Point } from '../parts/brush'
+import { tileNoise } from '../parts/noise'
+import { clamp, smooth } from '../parts/relief'
+import { rock, type Rock } from '../pages/rocks'
+import { fallingStrip, mist, stream } from '../pages/water'
 
 const rough = tileNoise(733)
 

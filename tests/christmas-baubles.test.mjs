@@ -5,11 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { baubles, dress, themeColors } from './src/gpu/christmas/baubles'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { skinAt } from './src/gpu/christmas/shape'
-      export { xmasKinds, xmasThemes } from './src/sim/christmas'
-      export { preset } from './src/sim/settings'
+      export { baubles, dress, themeColors } from './src/renderer/plants/christmas/baubles'
+      export { growTree } from './src/renderer/plants/christmas/sites'
+      export { skinAt } from './src/renderer/plants/christmas/shape'
+      export { xmasKinds, xmasThemes } from './src/simulation/plants/christmas/christmas'
+      export { preset } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

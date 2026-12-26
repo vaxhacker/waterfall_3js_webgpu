@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '../../settings/dials'
+import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 /** The liquid already supplies σ, density and viscosity. These two belong to
  * the contact with a solid and the fine waves on the pool, respectively. */

@@ -1,4 +1,4 @@
-import { type AnimationOptions, encodeAnimation } from '../sim/animated'
+import { type AnimationOptions, encodeAnimation } from '../../simulation/capture/animated'
 
 function waitForVideo(video: HTMLVideoElement, event: 'loadeddata' | 'seeked', signal: AbortSignal) {
   signal.throwIfAborted()

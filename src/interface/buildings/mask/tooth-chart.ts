@@ -1,8 +1,8 @@
 import { html, LitElement, svg } from 'lit'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { oneWay, PressDrag, snap } from './press-drag'
-import styles from './styles/tooth-chart.css'
+import { controls, type Settings } from '../../../simulation/settings/settings'
+import { emit } from '../../controls/events'
+import { oneWay, PressDrag, snap } from '../../controls/press-drag'
+import styles from './tooth-chart.css'
 import { lowerFangs, rowHalf, toothShapes } from './tooth-shapes'
 
 const wide = 2 * rowHalf, top = -1, high = 2.7

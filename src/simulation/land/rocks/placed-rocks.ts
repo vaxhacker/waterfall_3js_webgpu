@@ -1,10 +1,10 @@
-import { settingGroup } from './setting-group'
+import { settingGroup } from '../../settings/setting-group'
 import { boulderShapes, type BoulderShape } from './boulder-shapes'
-import { readLetters, writeLetters } from './letters'
+import { readLetters, writeLetters } from '../../core/letters'
 import type { RockShape } from './rock-shapes'
-import { slides } from './rock-slide'
-import { beds } from './setting-options'
-import type { Settings } from './settings'
+import { slides } from '../rock-slide/rock-slide'
+import { beds } from '../../settings/setting-options'
+import type { Settings } from '../../settings/settings'
 
 /** The stones a boulder can be cut from. Saved scenes hold a place in this
  * list, so only ever add to its end. All but Rubber share a stream bed. */

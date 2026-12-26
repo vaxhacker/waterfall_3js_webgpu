@@ -24,7 +24,7 @@ Notes follow the root pitch and tempo in Орбита. The strip sends to Return
 
 ## How it works
 
-The left corners read [waves](../../src/sim/wf33-tables.ts) computed from a list of harmonics. In the right ones a sine wave bends another. There are no recordings. An [audio worklet](../../src/sim/wf33-kernel.ts) plays up to 28 notes. Nothing loads or runs while Volume is at zero.
+The left corners read [waves](../../src/simulation/instruments/wf33/wf33-tables.ts) computed from a list of harmonics. In the right ones a sine wave bends another. There are no recordings. An [audio worklet](../../src/simulation/instruments/wf33/wf33-kernel.ts) plays up to 28 notes. Nothing loads or runs while Volume is at zero.
 
 It is a limited take on the vector synthesizers of about 1990: three sounds in place of banks, and drawn paths in place of recorded ones.
 

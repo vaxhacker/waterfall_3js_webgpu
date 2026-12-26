@@ -1,6 +1,6 @@
-import type { TreeShot } from '../gpu/christmas/monitor'
-import { SceneGlass } from './scene-glass'
-import styles from './styles/deer-glass.css'
+import type { TreeShot } from '../../../renderer/plants/christmas/monitor'
+import { SceneGlass } from '../../scenes/pictures/scene-glass'
+import styles from '../../objects/deer/deer-glass.css'
 
 /** One Christmas tree with everything on it, drawn by the scene's renderer.
  * Whatever lies behind the element shows around it. */

@@ -1,12 +1,12 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
-import { mushikagoPresets } from '../sim/mushikago'
-import { cricketPhrase, wildlife } from '../sim/wildlife'
-import { HeldSettings } from './held-value'
-import { InstrumentPanel } from './instrument-panel'
+import { busAudible } from '../../../simulation/sound/mixer/mixer'
+import { mushikagoPresets } from '../../../simulation/instruments/mushikago/mushikago'
+import { cricketPhrase, wildlife } from '../../../simulation/instruments/aviary/wildlife'
+import { HeldSettings } from '../../settings/held-value'
+import { InstrumentPanel } from '../instrument-panel'
 import { moonGarden } from './mushikago-garden'
-import styles from './styles/mushikago.css'
+import styles from './mushikago.css'
 
 const seal = html`<svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true">
   <path fill="#b23724" d="M1 2L32 1L33 34L2 35Z"/>

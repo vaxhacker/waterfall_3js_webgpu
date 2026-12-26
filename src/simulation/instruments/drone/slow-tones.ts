@@ -1,4 +1,4 @@
-import { audioDefaults, type AudioDesign } from './audio-design'
+import { audioDefaults, type AudioDesign } from '../../sound/audio-design'
 
 type Pair = Pick<AudioDesign, 'audioDetune' | 'audioDrift'>
 const pair = (audioDetune: number, audioDrift: number): Pair => ({ audioDetune, audioDrift })

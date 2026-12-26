@@ -1,7 +1,7 @@
 import {
   advance, orbitAt, orreryAt, orreryDefaults, separation, wrapDegrees, type Axis, type Orrery,
 } from './orrery'
-import { controls, type Parameter, type Settings } from './settings'
+import { controls, type Parameter, type Settings } from '../../settings/settings'
 import { skyAt } from './sky-state'
 
 const rad = Math.PI / 180

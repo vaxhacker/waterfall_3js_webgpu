@@ -1,6 +1,6 @@
-import { noteOutputs, playableAt } from './note-output'
-import { defineDials } from './dials'
-import type { audioNodes } from './audio-nodes'
+import { noteOutputs, playableAt } from '../../sound/note-output'
+import { defineDials } from '../../settings/dials'
+import type { audioNodes } from '../../sound/audio-nodes'
 
 export const wildlife = defineDials({
   audioBirdsong: [

@@ -1,9 +1,9 @@
 import { html } from 'lit'
-import { columnWidth, peclet, yearsThrough } from '../../../encyclopedia/models/columns'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
+import { columnWidth, peclet, yearsThrough } from './columns'
+import { BenchModel, type Note } from '../parts/bench-model'
+import type { Ink } from '../parts/brush'
+import type { Callout } from '../parts/callout-layer'
+import { plateHeight } from '../parts/plate-frame'
 import { paintColumns, place, size } from '../pictures/columns'
 
 const notes: Record<string, Note> = {

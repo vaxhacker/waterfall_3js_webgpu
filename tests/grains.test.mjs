@@ -5,10 +5,10 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
-      'note-output', 'audio-nodes', 'wildlife', 'soundscape',
-      'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      'sound/audio-design', 'sound/pulse-clock', 'instruments/grains/grain-kernel', 'instruments/grains/grain-player', 'instruments/grains/grain-score', 'instruments/grains/grain-studies', 'sound/sound', 'settings/settings',
+      'sound/note-output', 'sound/audio-nodes', 'instruments/aviary/wildlife', 'sound/soundscape',
+      'modulation/scene-signals', 'modulation/sidechain/sidechain-presets', 'modulation/modulation', 'math/equations', 'scenes/crossfader/crossfader', 'scenes/sharing/config', 'scenes/sharing/share', 'camera/camera', 'core/dynamics',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,

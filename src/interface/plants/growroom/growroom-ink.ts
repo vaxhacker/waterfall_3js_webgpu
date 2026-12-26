@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { hempUniforms } from '../gpu/hemp'
+import type { Settings } from '../../../simulation/settings/settings'
+import { hempUniforms } from '../../../renderer/plants/growroom/hemp'
 
 export type Ink = readonly [number, number, number]
 

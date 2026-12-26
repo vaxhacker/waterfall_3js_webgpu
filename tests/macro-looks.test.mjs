@@ -7,23 +7,23 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/settings',
-      'sim/gallery',
-      'sim/macros',
-      'sim/macro-look',
-      'sim/macro-schemes',
-      'sim/scene-looks',
-      'sim/macro-sessions',
-      'sim/scene-changes',
-      'sim/random',
-      'sim/config',
-      'sim/recipe',
-      'sim/camera',
-      'sim/dynamics',
-      'sim/share',
-      'sim/slides',
-      'ui/hardware/tape',
-      'ui/window-theme',
+      'simulation/settings/settings',
+      'simulation/scenes/collections/gallery',
+      'simulation/modulation/macros/macros',
+      'simulation/modulation/macros/macro-look',
+      'simulation/modulation/macros/macro-schemes',
+      'simulation/modulation/macros/scene-looks',
+      'simulation/tours/built-in/macro-sessions',
+      'simulation/scenes/scene-changes',
+      'simulation/scenes/random',
+      'simulation/scenes/sharing/config',
+      'simulation/settings/recipe',
+      'simulation/camera/camera',
+      'simulation/core/dynamics',
+      'simulation/scenes/sharing/share',
+      'simulation/tours/transitions/slides',
+      'interface/controls/hardware/tape',
+      'interface/windows/window-theme',
     ]
       .map((name) => `export * from './src/${name}'`)
       .join('\n'),
@@ -174,7 +174,7 @@ test('a new look does not take the faders away from a tour', () => {
 })
 
 test('an instrument takes nothing from the desktop theme around it', async () => {
-  const sheet = await readFile('src/ui/styles/panel-looks.css', 'utf8')
+  const sheet = await readFile('src/interface/modulation/macros/panel-looks.css', 'utf8')
   const kept = new Set(sheet.match(/--desk-[\w-]+(?=:)/g))
   const leaks = new Set(m.themes.flatMap((theme) => Object.keys(m.windowTokens(m.applyPatch(preset(0), { theme }))))
     .filter((key) => key.startsWith('desk-') && !kept.has(`--${key}`)))

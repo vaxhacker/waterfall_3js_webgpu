@@ -1,9 +1,9 @@
 import { html } from 'lit'
-import { monthNames, rivers, share, yearMean } from '../../../encyclopedia/models/year'
-import { BenchModel } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
+import { monthNames, rivers, share, yearMean } from './year'
+import { BenchModel } from '../parts/bench-model'
+import type { Ink } from '../parts/brush'
 import { paintYear, size } from '../pictures/year'
-import '../../reference/column-chart'
+import '../parts/column-chart'
 
 const say = (flow: number) => flow.toLocaleString('en-US', { maximumFractionDigits: flow < 10 ? 2 : flow < 100 ? 1 : 0 })
 

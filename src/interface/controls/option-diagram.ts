@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import type { RackEffect } from '../sim/effect-chains'
-import type { SweepPattern } from '../sim/sweep'
+import type { RackEffect } from '../../simulation/sound/mixer/effect-chains'
+import type { SweepPattern } from '../../simulation/scenes/crossfader/sweep'
 
 const drawings = {
   EQ: 'M3 14H12C20 14 18 4 24 4S28 14 35 14S39 21 45 21S49 14 57 14H61',

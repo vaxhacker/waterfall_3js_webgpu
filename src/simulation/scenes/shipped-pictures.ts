@@ -1,4 +1,4 @@
-import { presets } from './settings'
+import { presets } from '../settings/settings'
 
 /** Keeps what a still can show, for JSON.stringify. Sound settings go. chainLinks
  * stays, because it counts the arcs of lightning.

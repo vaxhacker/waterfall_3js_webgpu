@@ -1,11 +1,11 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { controls, type Settings } from '../sim/settings'
+import { controls, type Settings } from '../../../simulation/settings/settings'
 import { formationKeys } from './cliffz-app'
 import { drawSection } from './cliffz-landscape'
 import { type Formation, type Handle, handles, limit, markers, moved, sectionHeight, sectionWidth } from './cliffz-section'
-import { SettingsPanel } from './fields'
-import { displayValue } from './parameter-help'
-import styles from './styles/cliffz.css'
+import { SettingsPanel } from '../../settings/fields'
+import { displayValue } from '../../settings/parameter-help'
+import styles from './cliffz.css'
 
 const captions = { rockHeight: 'Height', rockWidth: 'Width', rockTilt: 'Tilt', mineralHeight: 'Tide line' }
 type Drag = {

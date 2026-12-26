@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { icon, type Icon } from './icons'
 import { foundation } from './foundation'
-import actionStyles from './styles/action.css'
+import actionStyles from './action.css'
 
 /** A native button inside a reusable Lit control. Bind the action at the call site. */
 export class FlowAction extends LitElement {

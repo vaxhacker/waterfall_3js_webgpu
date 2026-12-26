@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 export async function checkFieldLoops(page, host, source) {
-  const library = JSON.parse(await readFile('src/sim/field-recordings.json', 'utf8'))
+  const library = JSON.parse(await readFile('src/simulation/instruments/field/field-recordings.json', 'utf8'))
   const hosted = await readFile('dist/index.html', 'utf8')
   const offline = await readFile('dist/offline.html', 'utf8')
   const files = JSON.parse(await readFile('dist/site.json', 'utf8'))

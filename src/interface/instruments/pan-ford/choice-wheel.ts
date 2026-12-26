@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { icon } from './icons'
-import styles from './styles/choice-wheel.css'
+import { emit } from '../../controls/events'
+import { icon } from '../../controls/icons'
+import styles from './choice-wheel.css'
 
 /** One of many named states, turned a step at a time in its own place. For a
  * list too long for a `key-rack`. Nothing opens over the picture.

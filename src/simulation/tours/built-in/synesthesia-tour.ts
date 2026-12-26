@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import { detectorLanes, pictureSensors } from './scene-detectors'
-import { shoot } from './shoot'
+import type { ReelScene } from '../reels'
+import { detectorLanes, pictureSensors } from '../../modulation/sensors/scene-detectors'
+import { shoot } from '../shoot'
 
 // LFO A moves something in the shot. Only the finished picture reaches the
 // mix, so moving the sample or the camera changes what you hear.

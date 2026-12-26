@@ -3,7 +3,7 @@
 // is a function of the point, the settings and the signed flow clock. No
 // frame reads an earlier one, so pause, reverse, scrub and Photo all repeat.
 const MIST_ROWS=9u;
-// The lip stands this far above the pool in every scene. LIP in sim/nappe.ts.
+// The lip stands this far above the pool in every scene. LIP in simulation/water/falls/nappe.ts.
 const MIST_DROP=6.4;
 // The camera's planes, as in post.wgsl.
 const MIST_NEAR=.07;
