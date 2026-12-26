@@ -30,16 +30,20 @@ export class FunnelSection extends LitElement {
   declare live?: Settings | undefined
   /** There is no whirlpool. */
   declare still: boolean
-  private from: number | undefined
+  private from: { depth: number, pixels: number } | undefined
 
   private get unit() { return (bed - level) / (this.live ?? this.settings).depth }
   /** Another scene ends a pull. */
   drop() { this.from = undefined }
+  private readonly begin = () => {
+    // The SVG scales independently along each axis. Freeze its vertical
+    // sensitivity for this gesture, even when speed is being modulated.
+    const pixels = Math.max(9, hollow(this.live ?? this.settings) * this.unit) * (this.clientHeight || tall) / tall
+    this.from = { depth: this.settings.whirlDepth, pixels }
+  }
   private readonly pull = ({ detail: { up } }: CustomEvent<Pull>) => {
     if (this.from === undefined) return
-    // The drawing is as wide as its box, so its pixels are not those of the page.
-    const page = wide / (this.clientWidth || wide), each = Math.max(9, hollow(this.settings) * this.unit)
-    const whirlDepth = snap(this.from - up * page / each, low, high, step)
+    const whirlDepth = snap(this.from.depth - up / this.from.pixels, low, high, step)
     if (whirlDepth !== this.settings.whirlDepth) emit(this, 'tune', { whirlDepth })
   }
   protected override render() {
@@ -48,13 +52,14 @@ export class FunnelSection extends LitElement {
     const surface = Array.from({ length: 63 }, (_, i) => `${(i / 62 * wide).toFixed(1)} ${y((i / 31 - 1) * sides).toFixed(1)}`).join('L')
     const foot = y(0), place = `top:${(100 * foot / tall).toFixed(2)}%`
     return html`<svg viewBox="0 0 ${wide} ${tall}" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="section" x2="0" y2="1"><stop stop-color="#b9eaf0"/><stop offset="1" stop-color="#54a9c3"/></linearGradient></defs>
         <path class="water" d="M${surface}V${tall}H0Z"/>
         ${lines.filter((metres) => metres < s.depth).map((metres) => svg`<path class="depth" d=${`M0 ${(level + unit * metres).toFixed(1)}H${wide}`}/>`)}
         <path class="air" d="M${surface}V0H0Z"/><path class="surface" d="M${surface}"/>
         <path class="bed" d="M0 ${bed}q18 -3 40 0t52 -1 61 2 50 -2 47 1 50 0V${tall}H0Z"/>
       </svg>
       ${this.still ? '' : html`<div style=${place} ?data-deep=${foot > tall / 2}><span>${depth.toFixed(2)} m</span></div><i style=${place}></i>
-        <drag-target quiet style=${place} @pull-start=${() => { this.from = this.settings.whirlDepth }} @pull=${this.pull}></drag-target>`}`
+        <drag-target quiet style=${place} @pull-start=${this.begin} @pull-end=${this.drop} @pull=${this.pull}></drag-target>`}`
   }
 }
 customElements.define('funnel-section', FunnelSection)

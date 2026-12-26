@@ -6,8 +6,8 @@
   container: hydro / inline-size;
 }
 article {
-  --chart-land: #f0dca6;
-  --chart-mark: #a3126c;
+  --chart-land: #f6e4b3;
+  --chart-mark: #a50663;
   --ink: #23303a;
   --soft: #5b5a45;
   --aqua: var(--chart-mark);
@@ -18,8 +18,8 @@ article {
   --desk-field-bg: #fbf3da;
   --desk-field-ink: var(--ink);
   --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
-  --desk-track: 2px;
-  --desk-thumb: 11px;
+  --desk-track: 3px;
+  --desk-thumb: 12px;
   --thumb-shadow: 0 0 0 2px var(--chart-land);
   --thumb-border: 0;
   display: grid;
@@ -33,9 +33,10 @@ article {
 }
 h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 flow-chart { min-height: 340px; }
-[slot=start] { color: var(--ink); font-weight: 650; white-space: nowrap; }
+[slot=start] { color: var(--ink); font-weight: 650; text-align: center; text-wrap: balance; }
 [slot=start] button {
   min-height: 44px;
+  white-space: nowrap;
   padding: 0 22px;
   border: 0;
   border-radius: 22px;
@@ -47,7 +48,8 @@ flow-chart { min-height: 340px; }
 [slot=start] button:is(:hover, :focus-visible) { background: #840b56; }
 
 .land { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 18px 12px 8px; }
-h3 { margin: 0 0 4px; color: var(--ink); font: 700 15px/1.2 var(--desk-font); }
+h3::after { content: ''; flex: 1; border-top: 1px solid #17395c50; }
+h3 { display: flex; gap: 12px; align-items: center; margin: 0 0 4px; color: var(--ink); font: 700 15px/1.2 var(--desk-font); }
 section { min-width: 0; }
 section p { margin: 1px 0 0; color: var(--soft); font-size: 11.5px; }
 .kinds { display: grid; grid-template-columns: repeat(4, auto); gap: 5px; }
@@ -57,12 +59,13 @@ section p { margin: 1px 0 0; color: var(--soft); font-size: 11.5px; }
   border: 0;
   border-radius: 15px;
   color: var(--ink);
-  background: #23303a17;
+  background: #fff4d7;
+  box-shadow: inset 0 0 0 1px #72582f50;
   font: 600 12px/1 var(--desk-font);
   cursor: pointer;
 }
 .kinds button:is(:hover, :focus-visible):not(:disabled, [aria-pressed=true]) { background: #23303a2b; }
-.kinds button[aria-pressed=true] { color: #fff; background: #17395c; }
+.kinds button[aria-pressed=true] { color: #fff; background: #123957; box-shadow: inset 0 -3px #071e33; }
 .kinds button:disabled { opacity: .5; cursor: default; }
 funnel-section { margin: 8px 0 6px; }
 flow-slider { color: var(--ink); font-size: 12.5px; }
@@ -85,7 +88,7 @@ maker-mark {
   }
 }
 @container hydro (width < 700px) {
-  article { grid-template: min(118cqw, 62dvh) auto / minmax(0, 1fr); font-size: 14px; }
+  article { grid-template: max(340px, min(118cqw, 62dvh)) auto / minmax(0, 1fr); font-size: 14px; }
   .land { padding: 8px 16px 14px; gap: 18px; }
   .kinds button { min-height: 44px; border-radius: 22px; font-size: 14px; }
   flow-slider { font-size: 14px; }
