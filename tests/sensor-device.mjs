@@ -300,14 +300,24 @@ export async function checkSensor(page, browser, source) {
     const inherited = await pickup('Water tone').inputValue()
     await pickup('Mix volume').press('Home')
     assert.equal(await pickup('Water tone').inputValue(), inherited)
-    await pickup('Water tone').press('End')
+    await pickup('Water tone').press('ArrowLeft')
     assert.equal(await pickup('Mix volume').inputValue(), '0')
     await hit('Mix volume response')
-    const response = await page.evaluate(() => {
-      const {audioResponse, audioWaterTone, audioWaterMuteLevel, audioWaterMuteTone} = window.survey.settings
+    const response = () => page.evaluate(() => {
+      const { audioResponse, audioWaterTone, audioWaterMuteLevel, audioWaterMuteTone } = window.survey.settings
       return [audioResponse, audioWaterTone, audioWaterMuteLevel, audioWaterMuteTone]
     })
-    assert.deepEqual(response, [0, 100, 1, 0])
+    const level = Number(inherited)
+    assert.deepEqual(await response(), [0, level - 1, 1, 0])
+    // Undo the three water edits before returning to the older Spray connection.
+    // The last undo must restore the legacy link, including its sentinel.
+    const undo = ui.getByRole('button', { name: /^Undo / })
+    await undo.press('Enter')
+    assert.deepEqual(await response(), [0, level - 1, 0, 0])
+    await undo.press('Enter')
+    assert.deepEqual(await response(), [0, level, 0, 0])
+    await undo.press('Enter')
+    assert.deepEqual(await response(), [level, -1, 0, 0])
     await tab('Signals')
     await hit('Rain')
     // Drive a physical detector, including the short pulse readout, before
