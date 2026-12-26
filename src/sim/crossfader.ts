@@ -361,6 +361,8 @@ export class Crossfader {
       if (this.waiting) return false
       this.beginPass()
       dt -= delay
+      // At an exact beat the pass has started but has no travel time yet.
+      if (dt === 0) return true
     }
     if (this.destination !== undefined) {
       this.glide(this.destination, dt)
