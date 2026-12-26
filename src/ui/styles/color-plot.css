@@ -205,6 +205,7 @@ polyline {
 .ruler span {
   position: absolute;
   bottom: 0;
+  white-space: nowrap;
   transform: translateX(-50%);
 }
 .ruler::before {
