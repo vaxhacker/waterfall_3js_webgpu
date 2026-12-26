@@ -31,6 +31,39 @@ async function checkControls(preview, id) {
   else assert.ok(Math.abs(placement.width) < 1, 'WHITEWATER fills the clickable face')
 }
 
+const pictures = {
+  ripplez: ['ripplez-studio', 1, 20],
+  river: ['upstream-river', 1, 9],
+  oldgrowth: ['old-growth-studio', 5, 15],
+}
+
+/** Inspect the first visible frame, before the usual font and layout wait. */
+async function checkPictures(preview, id) {
+  const [panel, count, controls] = pictures[id]
+  const first = await preview.locator(panel).evaluate(async studio => {
+    await studio.updateComplete
+    const root = studio.shadowRoot
+    const scale = root.querySelector('tree-scale')
+    if (scale) await scale.updateComplete
+    let host = studio
+    while (host && host.localName !== 'app-preview') host = host.getRootNode().host
+    const device = host.shadowRoot.querySelector('.device')
+    for (let i = 0; i < 120; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      if (getComputedStyle(device).visibility !== 'visible') continue
+      const roots = scale ? [root, scale.shadowRoot] : [root]
+      const images = roots.flatMap(r => [...r.querySelectorAll('img')])
+      return {
+        images: images.length,
+        ready: images.every(img => img.src.startsWith('data:image/webp;base64,') && img.complete && img.naturalWidth > 0),
+        live: roots.some(r => !!r.querySelector('pool-basin,river-block,redwood-glass,foot-drawing,far-trees')),
+        controls: root.querySelectorAll('flow-slider').length,
+      }
+    }
+  })
+  assert.deepEqual(first, { images: count, ready: true, live: false, controls }, id)
+}
+
 /** Capture the actual UI at device-pixel scale without mounting a second
  * editor or altering the scene. Measurements use the transformed CSS box. */
 export async function auditPreviews(fixture, page, { samples, validate = true } = {}) {
@@ -51,22 +84,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
     const layout = await dialog.boundingBox()
     for (const id of only ?? ids) {
       await dialog.locator(`[data-app="${id}"]`).hover()
-      if (validate && id === 'ripplez') {
-        // Check before the usual font and four-frame settling delay.
-        const first = await preview.locator('ripplez-studio').evaluate(async (studio) => {
-          await studio.updateComplete
-          const root = studio.shadowRoot
-          const water = root.querySelector('img.puddle')
-          await new Promise(resolve => requestAnimationFrame(resolve))
-          return {
-            embedded: water?.src.startsWith('data:image/webp;base64,'),
-            ready: water?.complete && water.naturalWidth > 0,
-            basin: !!root.querySelector('pool-basin'),
-            controls: root.querySelectorAll('flow-slider').length,
-          }
-        })
-        assert.deepEqual(first, { embedded: true, ready: true, basin: false, controls: 20 })
-      }
+      if (validate && pictures[id]) await checkPictures(preview, id)
       await preview.evaluate(async (el, wanted) => {
         const end = performance.now() + 2500
         while (el.app !== wanted && performance.now() < end)

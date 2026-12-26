@@ -662,6 +662,7 @@ small {
 :host(#puremoods) { --window-width: 520px; }
 :host(#puremoods.instrument) #content { padding: 0; border-top: 0; }
 /* The standalone synth fits the faceplates. The mixer supplies the rack. */
+:host(#field) { --window-width: 918px; }
 :host(#wf2080) {
   --window-width: 640px;
   --rack-top: clamp(8px, 100dvh - 818px, 72px);

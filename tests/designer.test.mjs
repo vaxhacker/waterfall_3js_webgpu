@@ -1,14 +1,19 @@
+import { designerWorker } from '../build/designer-worker.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
+  define: await designerWorker(),
   stdin: {
     contents: `
       export * from './src/ui/designer-programs'
       export {designSurface} from './src/sim/designer-flow'
+      export {riverFlow} from './src/sim/discharge'
+      export {transportWeight} from './src/sim/transit-tube'
       export {filaments} from './src/ui/designer-filaments'
-      export {designerFrame} from './src/ui/designer-glass'
+      export {designerFrame,drawDesigner} from './src/ui/designer-glass'
+      export {projectSheet} from './src/ui/designer-sheet'
       export {DesignerRaster} from './src/ui/designer-raster'
       export {bindWorks} from './src/sim/headworks'
       export {projection,home,orbit,zoomAt,fit} from './src/ui/designer-view'
@@ -311,6 +316,52 @@ test('the Designer skips only identical physical frames, including mutable trans
   assert.deepEqual(fallback(1), fallback(2))
 })
 
+test('playback sends physical inputs only and projects the same water as the immediate view', () => {
+  for (const patch of [
+    ...Object.values(waterfallPrograms),
+    { sideJets: 1, jetSpray: 20, riverEnabled: false },
+    { lipRocks: 92, riverEnabled: true },
+    { worksEnabled: true, fallDirection: 1, fallDelay: .17, slideRun: 4 },
+    { riverEnabled: true, riverLinked: true, riverDepth: 1, riverWidth: 7, riverSpeed: 1.6, flow: 2 },
+    { riverEnabled: true, riverLinked: true, flow: 0, fallDelay: 1 },
+    { liquid: 'Maple syrup', mixDoseC: 25, liquidC: 'Water', mixDoseD: 40, syrupHeat: 36 },
+  ]) {
+    const s = Object.assign(Object.create(defaults), patch)
+    const gate = { active: true, release: 4.89 }
+    m.bindWorks(s, gate)
+    for (const width of [345, 640]) {
+      const transit = width === 345 ? { seconds: 1.8, cycles: 2, profile: new Float32Array(16).fill(9), private: 42 } : undefined
+      const pointer = { x: width / 2, y: 100 }
+      const camera = { ...home }
+      let job
+      m.drawDesigner({ canvas: {} }, s, 'Spray', width, 230, camera, 3, transit, pointer, {
+        submit(input) { job = structuredClone(input); return true },
+      })
+      assert.equal(job.settings.routes, undefined)
+      assert.equal(job.settings.audioBeat, undefined)
+      assert.equal(job.transit?.private, undefined)
+      assert.equal(job.points, undefined)
+      assert.equal(m.riverFlow(job.settings), m.riverFlow(s))
+      assert.equal(m.transportWeight(job.settings), m.transportWeight(s))
+      if (s.worksEnabled) assert.equal(job.settings.flow, gate.release)
+      const expected = m.projectSheet(designSurface(s, 3, transit), m.projection(width, 230, camera), pointer)
+      // Keep reading the captured frame even after the main thread advances.
+      camera.yaw += 20
+      pointer.y += 4
+      transit?.profile.fill(2)
+      const inputs = new Proxy(job.settings, { get(data, key) {
+        if (!(key in data)) throw Error('Missing physical input ' + String(key))
+        return data[key]
+      } })
+      const surface = designSurface(inputs, job.time, job.transit)
+      const actual = m.projectSheet(surface, m.projection(job.width, job.height, job.camera), job.pointer)
+      assert.deepEqual(actual.probe, expected.probe)
+      assert.deepEqual(actual.sheet.points, expected.sheet.points)
+      assert.deepEqual(actual.sheet.rows, expected.sheet.rows)
+    }
+  }
+})
+
 test('a raster worker coalesces playback, releases stale frames and retires on errors or disconnect', () => {
   const workers = []
   const calls = []
@@ -318,13 +369,14 @@ test('a raster worker coalesces playback, releases stale frames and retires on e
     constructor() {
       workers.push(this)
     }
-    postMessage(data, transfer) {
-      assert.equal(transfer[0], data.sheet.points.buffer)
+    postMessage(data) {
+      assert.equal(data.job.time, 3)
+      assert.equal(data.sheet, undefined)
       assert.equal(data.width, 120)
       assert.equal(data.height, 90)
     }
     send() {
-      this.onmessage({ data: { close: () => calls.push('closed') } })
+      this.onmessage({ data: { image: { close: () => calls.push('closed') }, probing: false } })
     }
     terminate() {
       calls.push('terminated')
@@ -335,7 +387,7 @@ test('a raster worker coalesces playback, releases stale frames and retires on e
   }
   const previous = new Map(['window', 'Worker', 'OffscreenCanvas'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
   const raster = new m.DesignerRaster(() => calls.push('retry'))
-  const submit = () => raster.submit({ points: new Float64Array(4) }, { width: 120, height: 90 }, () => calls.push('show'))
+  const submit = () => raster.submit({ time: 3 }, { width: 120, height: 90 }, () => calls.push('show'))
   try {
     Object.assign(globalThis, { window: globalThis, Worker, OffscreenCanvas })
     const blocked = new m.DesignerRaster(() => calls.push('unexpected retry'))
@@ -345,9 +397,9 @@ test('a raster worker coalesces playback, releases stale frames and retires on e
       }
     }
     try {
-      const sheet = { points: new Float64Array(4) }
-      assert.equal(blocked.submit(sheet, { width: 120, height: 90 }, () => {}), false)
-      assert.equal(sheet.points.length, 4, 'synchronous fallback still owns the projection')
+      const job = { time: 3 }
+      assert.equal(blocked.submit(job, { width: 120, height: 90 }, () => {}), false)
+      assert.equal(job.time, 3, 'synchronous fallback keeps its input')
       assert.equal(blocked.available, false, 'do not retry worker startup every frame')
     } finally {
       blocked.close()
