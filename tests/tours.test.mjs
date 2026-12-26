@@ -966,7 +966,7 @@ test('Open Channel features a different complete APOLLO call at every stop', () 
     const { start, stop: end } = apolloReels[s.audioApolloReel].calls[s.audioApolloCall]
     const rest = stop.hold - (end - start)
     assert.ok(rest >= 4 && rest < s.audioApolloGap, stop.scene)
-    calls.add(s.audioApolloReel + '/' + s.audioApolloCall)
+    calls.add(`${s.audioApolloReel}/${s.audioApolloCall}`)
   }
   assert.equal(calls.size, tour.cues.length)
 })

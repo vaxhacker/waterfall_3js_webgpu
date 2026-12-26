@@ -437,7 +437,9 @@ export const receiver = [
 // Each exchange has room to finish before the next cut. Scan holds the
 // carrier open for the remainder of the shot.
 function call(scene: string, reel: number, exchange: number, rest: number, noise: number): ReelCue {
-  const { start, stop } = apolloReels[reel]!.calls[exchange]!
+  const excerpt = apolloReels[reel]?.calls[exchange]
+  if (!excerpt) throw Error(`Missing APOLLO call for ${scene}`)
+  const { start, stop } = excerpt
   return {
     scene, mode: 'Cut', in: 0, out: 0, hold: Math.ceil(stop - start) + rest,
     patch: {
