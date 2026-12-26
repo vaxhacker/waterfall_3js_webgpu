@@ -150,6 +150,47 @@ test('Flood history survives paused photo, scene JSON and compact URL. Invalid h
   assert.equal(sim.floodMemory.snapshot(), undefined)
 })
 
+test('Seasonal high water marks survive files and links without enabling the manual flood', async () => {
+  for (const control of [
+    { seasonStrength: 100, flow: 8 },
+    { seasonStrength: 0, flow: 0, routes: { seasonStrength: 1, flow: 1 },
+      shapeA: 'Square', depthA: 50, phaseA: 0, rateA: .05, syncA: false },
+  ]) {
+    const s = m.validateSettings({ ...m.preset(0), hardFloor: false, worksEnabled: false,
+      floodEnabled: false, seasonLength: 12, ...control })
+    const sim = new m.Simulation(), rig = new m.CameraRig()
+    rig.frame(s)
+    for (let i = 0; i < 90; i++) m.advanceLive(sim, 1 / 30, s)
+    const memory = sim.floodMemory.snapshot()
+    assert.ok(memory?.some(x => x > 0))
+    assert.equal(s.floodEnabled, false)
+    const json = m.sceneJSON(s, rig, sim, 0)
+    const url = await m.shareURL(json, 'https://waterfall.test/')
+    for (const file of [json, await m.readShare(new URL(url).hash)]) {
+      const copy = new m.Simulation()
+      const { settings } = m.restoreScene(file, new m.CameraRig(), copy)
+      assert.equal(settings.floodEnabled, false)
+      assert.equal(settings.seasonStrength, control.seasonStrength)
+      assert.equal(settings.flow, control.flow)
+      assert.deepEqual(copy.floodMemory.snapshot(), memory)
+      const reference = sim.forkForPhoto()
+      for (let i = 0; i < 10; i++) {
+        m.advanceLive(copy, 1 / 30, settings)
+        m.advanceLive(reference, 1 / 30, s)
+      }
+      assert.deepEqual(copy.floodMemory.snapshot(), reference.floodMemory.snapshot())
+    }
+    for (const off of [{ hardFloor: true }, { seasonStrength: 0, routes: {} }, { flow: 0, routes: {} }]) {
+      const inactive = JSON.parse(m.sceneJSON({ ...s, ...off }, rig, sim, 0))
+      assert.equal(inactive.physics.floodMemory, undefined)
+      inactive.physics.floodMemory = memory
+      const copy = new m.Simulation()
+      m.restoreScene(JSON.stringify(inactive), new m.CameraRig(), copy)
+      assert.equal(copy.floodMemory.snapshot(), undefined)
+    }
+  }
+})
+
 test('Shore life stays on the rock while an LFO, the tide and a morph move the water', () => {
   const s = { ...high, floodBase: .4, floodPulse: 50, floodLife: 60, orreryEnabled: true, orreryTide: .4, rateA: .3, routes: { floodBase: 1, floodPulse: 1 } }
   const { device, maps, output, renderer, sim, rig } = setup(s)
