@@ -768,6 +768,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     drips: () => sphereDescriptor('dripVS', 'dripFS'),
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:probeInputs}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
+    reflectedColumns: () => descriptor(grade, 'quad', 'reflectedColumnsFS', { extra: poolCover }),
+    addColumns: () => descriptor(grade, 'quad', 'addColumnsFS', { extra: poolCover, transparent: true, glow: true }),
     highlights: () => descriptor(grade, 'quad', 'highlightsFS', { extra: bright }),
     horizontalGlow: () => descriptor(grade, 'quad', 'horizontalGlowFS', { extra: lens }),
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
@@ -1007,6 +1009,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get rayLight() {
       return effect('rayLight')
     },
+    get reflectedColumns() { return effect('reflectedColumns') },
+    get addColumns() { return effect('addColumns') },
     get highlights() {
       return effect('highlights')
     },

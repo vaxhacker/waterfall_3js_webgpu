@@ -1063,6 +1063,10 @@ export class Renderer {
     if (boil) p.warmMist(rock, true, shaped)
     if (!this.miniature && s.region === 'Bamboo grove' && softBamboo(s))
       for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
+    if (s.sunColumns) {
+      p.warm('reflectedColumns')
+      p.warm('addColumns')
+    }
     if (edit) return
     if (s.rayFocus) {
       p.warmRayGrid()
@@ -1151,10 +1155,11 @@ export class Renderer {
       { binding: 1, resource: this.shared[0]! },
       { binding: 2, resource: this.shared[1]! },
     ]
-    const post = this.device.createBindGroup({
+    const postView = (index: number) => this.device.createBindGroup({
       layout: p.postFrame,
       entries: [
-        ...camera,
+        ...camera.slice(1),
+        { binding: 0, resource: { buffer: this.uniforms[index]! } },
         { binding: 3, resource: this.shared[2]! },
         { binding: 4, resource: this.shared[3]! },
         { binding: 9, resource: this.view(rt.radiance) },
@@ -1196,7 +1201,10 @@ export class Renderer {
       spray: this.mist?.sunlight,
       frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
       // Neither pass needs the wave buffer. Reuse even when it flips.
-      post,
+      post: postView(0),
+      mirrorPost: postView(1),
+      columnDepth: this.group(p.poolCover, [opaque, this.view(rt.mirrorZ)]),
+      columnLayer: this.group(p.poolCover, [glow, this.view(rt.mirrorZ)]),
       atlas,
       galaxy,
       destination,
@@ -2312,6 +2320,7 @@ export class Renderer {
     const [cover, shade] = weatherLight
     const daylight = (orbit?.sunlight ?? s.sunlight) * (1 - shade)
     const columns = sun.y > 0 ? s.sunColumns * .01 * daylight * (1 - cover) ** 2 : 0
+    const reflectedColumns = columns > 0 && mirrorPass && !formsOnly
     {
       const values = pack(this.frameData, [
         camera.vp.elements,
@@ -2845,7 +2854,7 @@ export class Renderer {
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
         ...shroomUniforms(s))
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
-        `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
+        `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${s.sunColumns} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
         +(misty && rays >= 2 && s.shadows), +!fog, columns, 0)
       uniformLength = values.length + phases.length + real.length
@@ -2863,6 +2872,8 @@ export class Renderer {
         const detailOffset = 3 * 16 + 8 * 4
         u[detailOffset + 1] = subdivisions[1]!
         u[detailOffset + 2] = 1
+        // Actual target height for the reflected particle footprint.
+        u[uniformLength - 1] = rt.mirror.height
         device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, uniformLength)
       }
     }
@@ -2875,7 +2886,7 @@ export class Renderer {
       view: this.view(image),
       depthClearValue: 1,
       depthLoadOp: 'clear',
-      depthStoreOp: image === rt.mirrorZ && rays < 2 && !misty && !redwoods ? 'discard' : 'store',
+      depthStoreOp: image === rt.mirrorZ && rays < 2 && !misty && !redwoods && !reflectedColumns ? 'discard' : 'store',
     })
     // Use actual wind for the scene. A slow wind route can follow the plant
     // shadow clock while the change since the last depth pass is small.
@@ -3550,6 +3561,22 @@ export class Renderer {
         pass.draw(96 * 6, 8)
       }
       pass.end()
+      if (i && reflectedColumns) {
+        // Borrow Bloom before the camera needs it. The pool then distorts
+        // and weights this light exactly once, along with the reflected bank.
+        const layer = cmd.beginRenderPass({ label: 'Reflected shafts', colorAttachments: [color(rt.glow)] })
+        layer.setPipeline(p.reflectedColumns)
+        layer.setBindGroup(0, bindings.mirrorPost)
+        layer.setBindGroup(1, bindings.columnDepth)
+        layer.draw(3)
+        layer.end()
+        const composite = cmd.beginRenderPass({ label: 'Shafts behind mist', colorAttachments: [color(rt.mirror, 'load')] })
+        composite.setPipeline(p.addColumns)
+        composite.setBindGroup(0, bindings.mirrorPost)
+        composite.setBindGroup(1, bindings.columnLayer)
+        composite.draw(3)
+        composite.end()
+      }
       if (i && mistPlan) {
         const layer = cmd.beginRenderPass({ label: 'Mist reflection', colorAttachments: [color(rt.mirror, 'load')] })
         layer.setBindGroup(0, globals[1]!)

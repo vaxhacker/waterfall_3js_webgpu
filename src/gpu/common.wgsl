@@ -321,7 +321,7 @@ struct Globals {
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
-  transport:vec4f, // volumetric sunlight, falling veil, sun columns, reserved
+  transport:vec4f, // volumetric sunlight, falling veil, sun columns, mirror height in pixels
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {
@@ -625,6 +625,13 @@ fn columnWeight(p:vec3f)->f32{
     total+=gapWeight(gapOffset(p,gap),gap);
   }
   return total*g.transport.z;
+}
+// A wave crest can be just below the mean plane. Project its position
+// back onto that plane along the sun without shifting the light pattern.
+fn openingAt(p:vec3f)->f32{
+  let h=poolStage();
+  let xz=p.xz+(h-p.y)*g.sun.xz/max(.04,g.sun.y);
+  return sat(columnWeight(vec3f(xz.x,h,xz.y)));
 }
 fn solarColor()->vec3f {
   if(g.orrery.x>0.&&g.scene.y==0.){return mix(vec3f(6.,1.94,.46),vec3f(6.4,5.43,3.67),smoothstep(-.05,.28,g.sun.y));}
@@ -1301,6 +1308,36 @@ fn project(pos:vec3f)->vec2f {
   return t.xy/t.w*vec2f(0.5,-0.5)+0.5;
 }
 fn schlick(f0:f32,c:f32)->f32 {return f0+(1.-f0)*pow(1.-sat(c),5.);}
+// Trace from the camera's side of the water to the bed (or from a
+// submerged eye). Backtrack the refracted sun to its entry point. Use
+// the broad swell for parallax and the grid of focused rays for bed detail.
+fn submergedColumns(origin:vec3f,dir:vec3f,path:f32)->vec3f{
+  let normal=vec3f(0.,1.,0.);
+  let incident=-normalize(g.sun.xyz);
+  let eta=1./max(1.,g.fluid.w);
+  let down=refract(incident,normal,eta);
+  let level=poolStage();
+  var integral=0.;
+  let stepSize=min(9.,path)/3.;
+  for(var i=0;i<3;i++){
+    let t=(f32(i)+.5)*stepSize;
+    let p=origin+t*dir;
+    let depth=level-p.y;
+    if(depth<0.){continue;}
+    let flat=p.xz+depth*down.xz/min(-.16,down.y);
+    let slope=poolSwell(flat).yz;
+    let bent=refract(incident,normalize(vec3f(-slope.x,1.,-slope.y)),eta);
+    let entry=p.xz+depth*bent.xz/min(-.16,bent.y);
+    let surface=vec3f(entry.x,level,entry.y);
+    let beam=sat(columnWeight(surface));
+    if(beam>0.){
+      integral+=beam*sprayLight(surface)*exp(-.46*depth-.22*t);
+    }
+  }
+  let forward=sat(dot(dir,-down));
+  return solarColor()*vec3f(.18,.68,.8)*(.055+.19*pow(forward,6.))*
+    (stepSize*integral)*sat(4.*g.sun.y)*openWater();
+}
 fn ggx(n:vec3f,v:vec3f,rough:f32,f0:f32)->f32 {
   let h=normalize(v+g.sun.xyz);
   let nl=sat(dot(n,g.sun.xyz));

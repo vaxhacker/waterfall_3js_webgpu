@@ -946,6 +946,10 @@ fn poolExtras()->bool{return true;}
     let fadeDepth=exp(-dist*.19)*smoothstep(.0,.16,dist);
     color+=(bed+.061)*trans*min(flux,vec3f(4.))*fadeDepth*l*g.focusRays.x*(1.-g.ice.x)*max(.0,g.sun.y);
   }
+  if(g.transport.z>0.&&water>0.&&dist>.02&&end.y<p.y&&dir.y<0.){
+    let litWater=submergedColumns(p,dir,dist);
+    color+=litWater*(1.-trans)*(1.-sat(v.foam.x))*(1.-contact);
+  }
   let reflectedDir=reflect(-view,n);
   let mu=abs(dot(view,n));
   let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
@@ -1019,7 +1023,14 @@ fn poolExtras()->bool{return true;}
   // rather than letting a single facet become a flickering pin of light.
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
   let rough=sqrt(.015876+.029*contact+.045*footprint+2.*open.z);
-  let spec=ggx(n,view,rough,f0)*l;
+  var spec=ggx(n,view,rough,f0)*l;
+  if(g.transport.z>0.&&water>0.){
+    // A sunlit facet flashes only when its slope points at the eye.
+    // Gradually spread unresolved capillary waves over the pixel.
+    let clear=water*(1.-contact)*(1.-sat(v.foam.x));
+    let glint=ggx(n,view,mix(.081,.24,footprint),f0)*l;
+    spec+=glint*openingAt(p)*clear*.64;
+  }
   let analyzer=poolAnalyzer(view,n,mu,water,footprint);
   // The pool reflects a little more sky than water does. Over dark water that
   // would lie as flat gray patches.
@@ -1503,6 +1514,7 @@ struct Beam{
  @location(0) source:vec2f,
  @location(1) strength:f32,
  @location(2) @interpolate(flat) spectrum:vec3f,
+ @location(3) entry:vec3f,
 }
 fn receiver(p:vec2f)->f32{
  if(g.checkTone.y>0.){return floorSample(p).x;}
@@ -1545,13 +1557,20 @@ fn prepareRays(@builtin(global_invocation_id) gid:vec3u){
  let offset=vec2f(0.,g.pool.y);
  let uv=(landing-offset)/g.pool.x;
  let incident=(p.xz-offset)/g.pool.x;
- return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.z),spectrum);
+ return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.z),spectrum,p);
 }
 @fragment fn rayFS(v:Beam)->@location(0) vec4f{
  let x=dpdx(v.source)*g.lensTrim.z;
  let y=dpdy(v.source)*g.lensTrim.z;
  let flux=abs(x.x*y.y-x.y*y.x);
- return vec4f(min(6.,pow(min(8.,flux),g.expose.x))*v.spectrum*v.strength,1.);
+ // Filter the incident energy before the ray footprint lands. The
+ // receiver already applies its local shadow, so blend the two estimates.
+ var aperture=1.;
+ if(g.transport.z>0.){
+   let sunlit=openingAt(v.entry)*sprayLight(v.entry);
+   aperture=mix(1.,.55+.9*sunlit,sat(g.transport.z)*openWater());
+ }
+ return vec4f(min(6.,pow(min(8.,flux),g.expose.x)*aperture)*v.spectrum*v.strength,1.);
 }
 fn sampleBeam(p:vec2f,unit:f32)->vec3f{
  let r=unit*g.focusRays.z*vec2f(1.,0.);
