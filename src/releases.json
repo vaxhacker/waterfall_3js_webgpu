@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.14.2",
+    "title": "Steadier map controls and a clear orbit",
+    "changes": [
+      "Drag a deer in HUSH or a tree in TINSEL without a second touch moving another one. Escape cancels the drag. Delete and Backspace can still remove the one you’re holding.",
+      "See the full ring of chrome spheres pass the rebuilt pavilion in Nine Hours per Frame. Earlier edited scenes and tour stops keep their camera and pavilion settings."
+    ]
+  },
+  {
     "version": "1.14.1",
     "title": "Restore the waterfall in Firefox",
     "changes": [

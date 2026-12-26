@@ -771,3 +771,26 @@ async function checkEarlierScene(name, earlier, override, saved = {}) {
   assert.deepEqual((await readTour(new URL(await tourURL(today, site)).hash)).cues[0].settings, now)
   assert.deepEqual(tourShelf(saveTour(null, today)).tours[0].cues[0].settings, now)
 }
+
+test('Nine Hours per Frame keeps saved views of the pavilion while bookmarks follow the new camera', async () => {
+  const name = 'Nine Hours per Frame', index = presets.findIndex(p => p.name === name)
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const site = 'https://example.com/', now = preset(index)
+  assert.deepEqual(await open(new URL(presetURL(index, site)).hash), now)
+  const previous = {
+    bankStart: 1.8, frameX: 0, frameRadius: 17, panArc: 9, tiltArc: 2.4,
+    vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
+  }
+  for (const edit of [{ flow: 6.5 }, { frameX: -0.12, vrShrineZ: 3.7 }]) {
+    const patch = { $mix: 1, ...edit }
+    const saved = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+    const tour = await readTour(wire('tour', { name: 'Older', loop: false, cues: [stop] }))
+    for (const restored of [saved, tour.cues[0].settings])
+      for (const [key, expected] of Object.entries({ ...previous, ...edit })) assert.equal(restored[key], expected, key)
+    const current = { ...now, ...edit }
+    const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current)
+  }
+})
