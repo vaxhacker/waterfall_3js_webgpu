@@ -1,0 +1,113 @@
+import { combChords, echoHeads } from '../sim/space-design'
+
+type Surface = CanvasRenderingContext2D
+export const noteHz = (note: number) => 440 * 2 ** ((note - 69) / 12)
+
+/** Each ring represents a room path or a drone voice. */
+export function orbits(c: Surface, w: number, h: number, machine: boolean, size: number, level: number) {
+  const count = machine ? 5 : 4
+  const cx = w * .5, cy = h * .5
+  const halo = c.createRadialGradient(cx, cy, 1, cx, cy, w * .42)
+  halo.addColorStop(0, machine ? '#be7844' : '#70d4be')
+  halo.addColorStop(.07, machine ? '#673f36' : '#226360')
+  halo.addColorStop(.55, machine ? '#332940' : '#123537')
+  halo.addColorStop(1, '#071819')
+  c.fillStyle = halo
+  c.fillRect(0, 0, w, h)
+  for (let i = 1; i <= 185; i++) {
+    c.fillStyle = i % 3 ? '#b2d7eb77' : '#ffedb5'
+    c.fillRect((i * i * 41.73) % w, (i * 79.3) % h, i % 4 ? 1 : 2, 1)
+  }
+  c.save()
+  c.translate(cx, cy)
+  c.rotate(-.42 * h / w)
+  for (let j = 1; j <= count; j++) {
+    const radius = j / count * (.62 + size * .0038)
+    const x = w * .46 * radius, y = h * .37 * radius
+    c.lineWidth = 1 + level
+    c.strokeStyle = machine ? '#ffdca599' : '#b1ffeb99'
+    c.beginPath()
+    c.ellipse(0, 0, x, y, 0, 0, Math.PI * 2)
+    c.stroke()
+    c.fillStyle = machine ? '#ffbf80' : '#adf8eb'
+    c.beginPath()
+    c.arc(x * Math.cos(j * 4), y * Math.sin(j * 4), 2 + 2 * level, 0, Math.PI * 2)
+    c.fill()
+  }
+  c.restore()
+}
+
+/** Timing guide in units of the head clock. The first pass is amber.
+ * For later returns, combine all paths arriving at the same instant.
+ * This is a routing diagram, before saturation, drift and filtering. */
+export function repeats(mode: number, feedback: number) {
+  const heads = echoHeads(mode)
+  const taps = new Float32Array(13)
+  for (let n = 1; n < taps.length; n++) {
+    let total = 0
+    for (const delay of heads) {
+      if (n === delay) total++
+      else if (n > delay) total += taps[n - delay]! * feedback / 100
+    }
+    taps[n] = total / (heads.length || 1)
+  }
+  return { heads, taps }
+}
+
+export function tape(c: Surface, w: number, h: number, mode: number, feedback: number, spring: number) {
+  const { heads, taps } = repeats(mode, feedback)
+  const gap = w / taps.length
+  if (mode >= 4 && spring > 0) {
+    const height = h * (heads.length ? .15 : .44) * spring / 100
+    c.strokeStyle = '#93caff'
+    c.lineWidth = 1.5
+    c.beginPath()
+    for (let x = 10; x < w - 10; x++) {
+      const t = (x - 10) / (w - 20)
+      c.lineTo(x, h * (heads.length ? .71 : .5) + height * Math.sin(t * 40 * Math.PI) * Math.exp(-2 * t))
+    }
+    c.stroke()
+  }
+  if (!heads.length) return
+  c.textAlign = 'center'
+  c.font = 'bold 11px monospace'
+  const base = h - 19
+  for (let i = 1; i < taps.length; i++) {
+    const x = Math.round(i * gap), direct = heads.includes(i)
+    const width = Math.max(3, Math.floor(gap * .26))
+    const height = Math.min(1, taps[i]!) * (base - 8)
+    const color = direct ? '#ffba6e' : '#6debcd'
+    c.fillStyle = '#b4f6d71c'
+    c.fillRect(x, 6, 1, base - 6)
+    c.fillStyle = color + '99'
+    c.fillRect(x - width / 2, base - height, width, height)
+    c.fillStyle = color
+    if (height) c.fillRect(x - width / 2, base - height, width, 2)
+    if (i <= 3) {
+      c.fillStyle = direct ? color : '#87a9a4'
+      c.fillText('H' + i, x, h - 5)
+    }
+  }
+}
+
+/** Show one row per voice on the same linear frequency scale. Negative
+ * feedback shifts the peaks by half a period. This omits stereo detune. */
+export function teeth(c: Surface, w: number, h: number, voice: number, note: number, ring: number) {
+  if (w <= 22) return
+  const chord = combChords[voice] ?? combChords[0]
+  const row = (h - 12) / chord.length
+  const sign = ring < 0 ? .5 : 1
+  const strength = Math.abs(ring) / 100
+  // Span six octaves of fundamentals without losing the first tooth at the top.
+  const range = noteHz(96)
+  for (let j = 0; j < chord.length; j++) {
+    const y = h - 6 - j * row
+    const hz = noteHz(note + chord[j]!)
+    const gap = (w - 22) * hz / range
+    c.fillStyle = '#a0d7ff33'
+    c.fillRect(10, y, w - 20, 1)
+    c.fillStyle = ring < 0 ? '#ffbf81' : j % 2 ? '#aaa6fc' : '#81e4df'
+    for (let x = 10 + sign * gap; x < w - 8; x += gap)
+      c.fillRect(Math.floor(x), y, Math.max(1, Math.min(4, gap / 3)), -(row - 4) * strength)
+  }
+}

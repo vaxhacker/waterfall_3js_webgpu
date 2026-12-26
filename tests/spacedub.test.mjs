@@ -6,8 +6,9 @@ import { runInNewContext } from 'node:vm'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['space-design', 'space-insert', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
-      'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: "export * from './src/ui/space-display'\n" +
+      ['space-design', 'space-insert', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
+        'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
@@ -74,6 +75,26 @@ test('All eleven echo modes read the expected heads and the spring has an indepe
   assert.equal(slow.findIndex(x => x !== 0), 44100 * 4.5)
   const sync = render({ audioEchoClock: 4, audioEchoMode: 0 }, .4, 48000)
   assert.equal(sync.findIndex(x => x !== 0), 18000)
+})
+
+test('The pad shows direct head positions and sums coincident feedback paths', () => {
+  for (const [mode, mask] of m.echoMasks.entries()) {
+    const { heads, taps } = m.repeats(mode, 0)
+    const active = [1, 2, 3].filter(i => mask & (1 << (i - 1)))
+    assert.deepEqual(heads, active)
+    assert.deepEqual([...taps.keys()].filter(i => taps[i]), active)
+  }
+  // Mode 9 reads heads two and three. Both 2+3 and 3+2 arrive at step five.
+  assert.deepEqual([...m.repeats(8, 50).taps.slice(0, 6)], [0, 0, .5, .5, .125, .25])
+  assert.ok(m.repeats(11, 100).taps.every(x => x === 0))
+  assert.equal(m.noteHz(69), 440)
+  const lines = []
+  const context = { fillRect: (x, _y, _w, h) => { if (h < 0) lines.push(x) } }
+  m.teeth(context, 422, 120, 0, 96, 95)
+  assert.deepEqual(lines, [410])
+  lines.length = 0
+  m.teeth(context, 422, 120, 0, 96, -95)
+  assert.deepEqual(lines, [210])
 })
 
 test('Isolated comb repeats at the tuned period, with either polarity and no tape', () => {

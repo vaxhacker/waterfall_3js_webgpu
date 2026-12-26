@@ -19,7 +19,7 @@ export const echo = defineDials({
   audioEchoModel: [1, 'Vintage emulation', 0, 2, 1, '', 'Choose the tape bandwidth, saturation, drift and stereo routing.'],
   audioEchoMode: [10, 'Playback heads', 0, 11, 1, '', 'Choose one of twelve tape and spring routings.'],
   audioEchoClock: [1, 'Head clock', 0, 5, 1, '', 'Follow the scene tempo or choose Free to set head one in milliseconds.'],
-  audioEchoTime: [185, 'Time', 25, 750, 1, 'ms', 'In Free, drag to bend tape pitch. Heads two and three follow at double and triple time.'],
+  audioEchoTime: [185, 'Free time', 25, 750, 1, 'ms', 'In Free, drag to bend tape pitch. Heads two and three follow at double and triple time.'],
   audioEchoFeedback: [63, 'Feedback', 0, 108, 1, '%', 'Recycle the head mix. Above unity the tape can swell into saturation. Cut to zero to unwind.'],
   audioEchoDrive: [31, 'Drive', 0, 100, 1, '%', 'Push the record amplifier harder on every trip around the tape.'],
   audioEchoAge: [22, 'Age', 0, 100, 1, '%', 'Wear down the treble and increase slow wow and fast flutter.'],

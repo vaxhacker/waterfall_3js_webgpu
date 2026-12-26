@@ -7,6 +7,7 @@ import type { StripReading } from '../sim/strip-worklet'
 import type { Field } from './fields'
 import { insertStatus } from './insert-status'
 import { OutputDevice } from './output-device'
+import { noteHz } from './space-display'
 import './space-pad'
 import style from './styles/space-device.css'
 
@@ -57,7 +58,7 @@ class SpaceDevice extends OutputDevice {
     const s = this.settings, k = deviceKeys(this.track)
     if (this.effect === 'Comb') {
       const note = s[k.audioCombPitch]
-      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + (440 * 2 ** ((note - 69) / 12)).toFixed(1) + ' Hz'
+      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + noteHz(note).toFixed(1) + ' Hz'
     }
     const model = Math.round(s[k.audioDubModel])
     if (model !== 2) return dubModels[model]
