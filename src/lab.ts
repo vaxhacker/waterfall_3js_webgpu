@@ -108,6 +108,8 @@ export class Lab {
   reflectionsSaved = true
   readonly geometry = new GeometryBudget()
   geometrySaved = true
+  comparingBefore = false
+  get sheetSize() { return this.renderer?.sheetSize }
   get surfaceStatus() {
     return this.maps && streamedMaps(this.maps)?.surfaceStatus
   }
@@ -1476,7 +1478,8 @@ export class Lab {
     else this.spatial?.clear()
     const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
     // Stills, fixed-size recordings and scored tests keep the full reflection.
-    renderer.geometryScale = this.stats.onFrame ? originalScale : this.geometry.scale(!!this.capture || !!this.recordSize)
+    const fixed = !!this.capture || !!this.recordSize
+    renderer.geometryScale = this.stats.onFrame ? originalScale : this.geometry.scale(fixed, !fixed && this.comparingBefore)
     renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
     renderer.finishTrees = !!this.capture
     renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
@@ -1960,7 +1963,7 @@ export class Lab {
         if (settled && !this.sim.paused && !document.hidden && !this.rest.resting && !this.recordSize &&
           !this.capture && !this.stats.onFrame && !this.stage.blending && !this.lookCompiled) {
           const { target, fps } = this.budget.limits
-          this.geometry.sample(this.fps, target, fps)
+          if (!this.comparingBefore) this.geometry.sample(this.fps, target, fps)
         }
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))

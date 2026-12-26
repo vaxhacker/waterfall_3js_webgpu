@@ -20,6 +20,7 @@ import {
   type FrameSample,
 } from '../sim/benchmark'
 import './device-limits'
+import type { DeviceLimitsPanel } from './device-limits'
 import './audio-status'
 import type { RayMode } from '../sim/water-rays'
 import type { DeviceLimits } from '../sim/device-budget'
@@ -54,6 +55,7 @@ export class ScorePanel extends LitElement {
     running: { state: true },
     monitor: { state: true },
     view: { state: true },
+    comparing: { state: true },
     concealed: { type: Boolean },
     replaying: { type: Boolean },
     mode: { state: true },
@@ -63,6 +65,7 @@ export class ScorePanel extends LitElement {
   declare running: boolean
   declare monitor: boolean
   declare view: View
+  declare comparing: boolean
   declare concealed: boolean
   declare replaying: boolean
   declare mode: Course
@@ -85,7 +88,7 @@ export class ScorePanel extends LitElement {
   }
   constructor() {
     super()
-    this.monitor = this.running = false
+    this.comparing = this.monitor = this.running = false
     this.view = 'Graphics'
     this.mode = '1080p Ultra'
     this.status = ''
@@ -137,6 +140,21 @@ export class ScorePanel extends LitElement {
     this.changeView(view)
     this.requestUpdate()
   }
+  async openCinematic() {
+    this.open()
+    await this.updateComplete
+    this.renderRoot.querySelector<DeviceLimitsPanel>('device-limits')?.focusCinematic()
+  }
+  private compare(before?: boolean) {
+    this.comparing = before !== undefined
+    this.lab.comparingBefore = !!before
+    this.lab.invalidate()
+    this.requestUpdate()
+    void this.updateComplete.then(() => {
+      if (this.comparing) this.renderRoot.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+      else if (this.dialog?.open) this.renderRoot.querySelector<DeviceLimitsPanel>('device-limits')?.focusCinematic()
+    })
+  }
   private changeView(view: View) {
     this.view = view
     if (view === 'Benchmark' && !this.permitted(this.mode)) this.mode = 'Quick check'
@@ -151,6 +169,7 @@ export class ScorePanel extends LitElement {
     }
   }
   private closed() {
+    if (this.comparing) this.compare()
     this.syncMonitor()
     this.requestUpdate()
   }
@@ -173,6 +192,7 @@ export class ScorePanel extends LitElement {
     }, 240)
   }
   override disconnectedCallback() {
+    if (this.comparing) this.compare()
     clearInterval(this.tick)
     document.removeEventListener('visibilitychange', this.visibility)
     if (this.running) this.stop('Run canceled')
@@ -400,6 +420,18 @@ export class ScorePanel extends LitElement {
       .geometry=${this.lab.geometry.options}
       .geometrySaved=${this.lab.geometrySaved}
       .surfaceStatus=${this.lab.surfaceStatus}
+      .sheetSize=${this.lab.sheetSize}
+      .liveQuality=${budget.render(settings).quality}
+      .reduced=${this.lab.geometry.reduced}
+      .dense=${this.lab.geometry.scale().cinematic?.denseWater}
+      @compare-detail=${() => this.compare(true)}
+      @cinematic-shot=${() => this.dialog?.close()}
+      @use-ultra=${() => {
+        if (this.lab.recordSize) return
+        if (budget.limits.quality !== 'Ultra') this.lab.setLimits({ ...budget.limits, quality: 'Ultra' })
+        if (settings.quality !== 'Ultra') emit(this, 'tune', { quality: 'Ultra' })
+        this.requestUpdate()
+      }}
       @geometry-change=${(e: CustomEvent<import('../sim/geometry-detail').GeometryOptions>) => {
         this.lab.setGeometry(e.detail)
         this.requestUpdate()
@@ -570,7 +602,7 @@ export class ScorePanel extends LitElement {
     const open = this.dialog?.open
     return html`
       ${this.monitor && !this.running && !this.concealed && !open ? this.overlay() : nothing}
-      <dialog class=${this.running ? 'glass run' : 'glass'} aria-label="Performance"
+      <dialog class=${this.running ? 'glass run' : this.comparing ? 'glass compare' : 'glass'} aria-label="Performance"
         @close=${this.closed}
         @cancel=${(e: Event) => {
           if (this.running) {
@@ -581,6 +613,10 @@ export class ScorePanel extends LitElement {
         ${
           this.running
             ? this.progressView()
+            : this.comparing ? html`
+              <button class="command" aria-pressed=${String(this.lab.comparingBefore)} @click=${() => this.compare(true)}>Before</button>
+              <button class="command" aria-pressed=${String(!this.lab.comparingBefore)} @click=${() => this.compare(false)}>After</button>
+              <button class="command" @click=${() => this.compare()}>Done</button>`
             : html`
           <header>
             <h2 class="handle" ${this.stripes}>Performance</h2>

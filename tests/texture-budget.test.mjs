@@ -377,11 +377,13 @@ test('Cinematic scans are native 4K and only the current choice owns a texture',
   await settle()
   assert.equal(stream.surfaceView.texture.label, 'Red cliff')
   assert.equal(stream.surfaceView.texture.width, 4096)
+  assert.match(stream.surfaceStatus, /4K loaded/)
   const first = stream.surfaceView.texture
   stream.surface({ ...choice, resolution: 2048 })
   assert.ok(first.disposed)
   await settle()
   assert.equal(stream.surfaceView.texture.width, 2048)
+  assert.match(stream.surfaceStatus, /2K loaded/)
   assert.equal(device.log.live, 3)
   fail = true
   stream.surface(choice)

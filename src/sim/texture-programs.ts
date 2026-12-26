@@ -7,7 +7,7 @@ const drawingKeys = Object.keys(drawing.controls) as (keyof typeof drawing.contr
 const byPrefix = (prefix: string) => drawingKeys.filter(key => key.startsWith(prefix))
 
 export const finishDials = [
-  'textureScale', 'relief', 'microDetail', 'surfaceFinish', 'surfaceColor', 'surfaceHue', 'surfaceContrast',
+  'textureScale', 'relief', 'microDetail', 'surfaceFinish', 'surfaceColor', 'surfaceHue', 'surfaceContrast', 'rockScan',
 ] as const satisfies readonly Parameter[]
 
 const cells = byPrefix('cel')

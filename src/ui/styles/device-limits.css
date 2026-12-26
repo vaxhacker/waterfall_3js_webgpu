@@ -142,6 +142,7 @@ input:disabled { cursor: default; }
     display: grid;
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     column-gap: 24px;
+    grid-template-rows: max-content max-content 1fr;
   }
   .detail {
     grid-column: 2;
@@ -152,6 +153,7 @@ input:disabled { cursor: default; }
   .detail section:first-child { border: none; margin: 0; padding: 0; }
   fieldset > section[aria-labelledby], fieldset > small { grid-column: 1 / -1; }
   .limits { gap: 7px; }
+  .scaling { align-content: start; }
   .limits select { padding-inline: 6px; }
   section { margin-top: 10px; padding-top: 10px; }
   .reflections { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -185,3 +187,7 @@ input:disabled { cursor: default; }
 @media (pointer: coarse) {
   select, .effects label, .command { min-height: 42px; }
 }
+.cinema { display: grid; gap: 6px; margin-block: 6px 10px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.actions small { flex: 1 1 10em; }
+.actions button.command { font-size: var(--ui-detail); flex: auto; }

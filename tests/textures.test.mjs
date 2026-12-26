@@ -32,7 +32,7 @@ const displayed = s => {
 test('Every texture setting has an editor, a search path and a route', () => {
   const expected = [
     ...Object.keys(m.textureControls), ...Object.keys(m.drawing.controls),
-    'look', 'textureScale', 'relief', 'microDetail', 'ink', 'hatching', 'inkLevels',
+    'look', 'textureScale', 'relief', 'microDetail', 'rockScan', 'ink', 'hatching', 'inkLevels',
     'gilding', 'veil', 'rasterLines', 'vertexSnap', 'dither', 'blockSize',
   ].sort()
   assert.deepEqual([...m.textureKeys].sort(), expected)
