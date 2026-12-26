@@ -2845,10 +2845,14 @@ export class Renderer {
         ...lipStones?.footprints ?? noLipStones,
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
         ...shroomUniforms(s))
+      // Auto and fixed High can share a full-size mirror but take different
+      // samples at the edges. A fixed capture needs a fresh first frame.
+      const focused = this.focusRays && !film && !!rays
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
-        `${this.area} ${s.basin} ${q} ${rays} ${this.rayScale} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
+        `${this.area} ${s.basin} ${q} ${rays} ${this.rayScale} ${focused} ${rt.mirror.width} ${rt.mirror.height} ` +
+        `${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, +(this.focusRays && !film && !!rays), this.rayScale)
+        +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -3279,7 +3283,7 @@ export class Renderer {
     if (mistPlan) {
       this.mist!.encode(cmd, mistPlan, {
         uniforms: this.uniforms, shared: this.shared, floor: this.contact,
-      }, q, mirrorPass && !formsOnly, timer?.pass('Mist'))
+      }, q, mirrorPass && !formsOnly, timer?.pass('Mist', !captureSky))
     }
     const roots = treeRoots?.mesh
     const lightGeometry = `${this.area} ${s.basin} ${treeRoots?.revision} ${this.stones?.revision} ${slide?.revision} ${!!this.uploadQueue}`
@@ -3374,11 +3378,12 @@ export class Renderer {
     else if (redwoods && !s.routes.redwoodFog) redwoods.clearFog()
     const forest = foggy ? redwoods?.air : undefined
     forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
+    // A cached sky can leave the mist compute pass first in the timing window.
+    const startOnView = !captureSky && !mistPlan
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       const variant = i ? base : primary
       let pass = cmd.beginRenderPass({
-        // A cached sky leaves this as the first measured render pass.
-        ...(i ? timer?.pass('Reflection', !captureSky) : timer && !captureSky && !mirrorPass ? timer.start() : {}),
+        ...(i ? timer?.pass('Reflection', startOnView) : timer && startOnView && !mirrorPass ? timer.start() : {}),
         colorAttachments: i
           ? [formsOnly ? { ...color(rt.mirror), clearValue: [0, 0, 0, 0] } : color(rt.mirror)]
           : sceneColors(rt.opaque,'clear'),
