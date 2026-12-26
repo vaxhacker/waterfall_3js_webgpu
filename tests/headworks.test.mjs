@@ -374,7 +374,7 @@ test('Every wave substep follows its own arriving discharge and a continuous int
     for (let k = 1; k <= sub; k++) expected.push([arrival / 10.5, before + (level - before) * k / sub])
   }
   grid.advance(dev.createCommandEncoder(), sim, m.renderSettings(s, sim), steps)
-  const data = dev.log.uniforms.at(-1)
+  const data = dev.log.uniforms.findLast(u => u.length >= 64)
   assert.equal(data.length, expected.length * 64)
   for (const [i, [q, level]] of expected.entries()) {
     close(data[i * 64 + 5], q, 1e-6)
