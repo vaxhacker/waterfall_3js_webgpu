@@ -2,8 +2,6 @@
 
 **Apps → Sens0R** turns motion in the scene into control signals. You can make a splash raise the spray or have the light change with each lightning strike. This works with sound off. A microphone or song connected to [Input](INPUT.md) can keep driving its own settings.
 
-[![Rain hits mapped to Spray with level and trigger displayed side by side](../studio/sensor-linked-19.webp)](../studio/sensor-phone-2x-19.webp)
-
 ## Route a signal to several controls
 
 Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Choose **Scene → Level → Wind**, press **Map**, then click the **Spray** slider in Explorer. Press **Map** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
@@ -38,8 +36,6 @@ Closing the window leaves the connection working. Remove a route from its target
 | React to objects hitting one area | **Sens0R → Contacts** | Adjust impact sensitivities and pickup radius. The Impact preset also sets shared detector timing, ADSR and depth. |
 | Feed the combined Water signal to existing Input connections | **Connect Water** in Sens0R | Replace the current shared source. If a device or tab is active the replacement names it and shows how many shared connections change. |
 | Follow a song, microphone or mixer | **Input** | Choose a source, test it, then connect. Incoming EQ and compression are available for external sound. |
-
-![Water pickup showing the contribution of each part of the waterfall](../studio/sensor-water-19.webp)
 
 Water uses the same four lanes as the main input. It changes their meaning to Combined, Crest, Impact and Spray. Replacing a tab or mic releases its capture. Reconnecting it can require browser permission again. The ten physical signals and five picture signals are independent of that switch.
 

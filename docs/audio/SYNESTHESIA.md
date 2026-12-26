@@ -27,8 +27,6 @@ LFO A animates the picture in each scene. The sound follows the pixels inside th
 
 Closing Sens0R leaves the sidechain running. Edit the linked row to change its amount or range. **Remove** disconnects that target and preserves any A–D modulation. Undo restores the edit on the same scene and A/B side.
 
-![Sens0R sampling a bright patch of water. Light at 72% ducks Low roar from 78% to 49%.](../studio/synesthesia-sidechain.webp)
-
 ## Pick a color or area
 
 The outline shows the cells used by all five picture sources. When the whole picture is selected, tap the preview to start a box one quarter of the frame’s width and height. Drag to move it, use **Sample size** to resize it, or press **Full frame** to reset the area. Use **Sample X** and **Sample Y** for precise positioning.
