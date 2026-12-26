@@ -1,6 +1,6 @@
-# WATERFALL-33
+# WF-33
 
-A small vector synthesizer. Open **Apps → Voices & drones → WATERFALL-33** and press **Vapor**, **Chimes** or **Engine**. Press the lit button again to turn it off.
+A small vector synthesizer. Open **Apps → Voices & drones → WF-33** and press **Vapor**, **Chimes** or **Engine**. Press the lit button again to turn it off.
 
 Every note plays four elements at once, one for each corner of the field. **Drag the stick** to hear more of one and less of the others. In a corner that element is alone.
 

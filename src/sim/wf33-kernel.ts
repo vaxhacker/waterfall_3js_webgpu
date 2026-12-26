@@ -1,5 +1,5 @@
 /**
- * The sound of the WATERFALL-33. Every note plays the four elements of its
+ * The sound of the WF-33. Every note plays the four elements of its
  * sound at once, and the stick decides how much of each is heard. A stereo
  * chorus follows the sum. Nothing here allocates while it plays.
  */
