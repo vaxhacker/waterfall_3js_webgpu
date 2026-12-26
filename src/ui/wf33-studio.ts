@@ -1,30 +1,41 @@
 /**
  * The window of the WF-33: four sounds, the field with its stick, the
- * path the stick can take, and a few sliders.
+ * path the stick can take, and eight faders.
  */
 import { html, type PropertyValues } from 'lit'
 import type { Wf33Reading } from '../sim/wf33'
 import {
-  type Wf33Element, type Wf33Key, wf33PathAt, wf33Paths, wf33SoundAt, wf33Sounds,
+  type Wf33Element, type Wf33Key, wf33, wf33PathAt, wf33Paths, wf33SoundAt, wf33Sounds,
 } from '../sim/wf33-design'
-import { wf33Way } from '../sim/wf33-path'
+import { wf33Blend, wf33Way } from '../sim/wf33-path'
 import { wf33Drawing } from '../sim/wf33-tables'
 import { emit } from './events'
 import type { Settings } from '../sim/settings'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
 import { monitorStatus } from './monitor-status'
 import { openStrip } from './open-strip'
+import { displayValue } from './parameter-help'
+import './precise-value'
 import styles from './styles/wf33.css'
 import './vector-field'
 import type { FieldCorner, FieldPlace } from './vector-field'
 import { VisibleMeter } from './visible-meter'
 
-const groups = [
+type Fader = readonly [key: Wf33Key, label: string]
+const axes = [['audioWf33X', 'Left–right'], ['audioWf33Y', 'Down–up']] as const
+const groups: readonly { title: string; keys: readonly Fader[] }[] = [
+  { title: 'Out', keys: [['audioWf33', 'Volume']] },
   { title: 'Path', keys: [['audioWf33Size', 'Size'], ['audioWf33Bars', 'Length']] },
   { title: 'Tone', keys: [['audioWf33Bright', 'Dark–bright'], ['audioWf33Attack', 'Attack'], ['audioWf33Release', 'Release']] },
   { title: 'Space', keys: [['audioWf33Chorus', 'Chorus'], ['audioWf33Width', 'Width']] },
-] as const satisfies readonly { title: string; keys: readonly (readonly [Wf33Key, string])[] }[]
+]
+
+const routable = [
+  ['audioWf33Sound', 'Sound'], ['audioWf33Path', 'Path'], ...axes, ...groups.flatMap(group => group.keys),
+] as const
+const centerHint = 'Return the stick to the center. Its path keeps running around the new position.'
 
 // ── Drawings ────────────────────────────────────────────────────────────
 
@@ -56,6 +67,10 @@ const ways = wf33Paths.map((_, path) => {
 const pathIcons = ways.map((way) => way.length
   ? `${way.map(([right, up], i) => `${i ? 'L' : 'M'}${(12 + 8.5 * right).toFixed(1)} ${(12 - 8.5 * up).toFixed(1)}`).join('')}Z`
   : 'M12 12h.1')
+function position(value: number) {
+  const amount = Math.round(value * 100)
+  return amount > 0 ? `+${amount}` : String(amount)
+}
 const clamp = (value: number) => Math.max(-1, Math.min(1, value))
 
 export class Wf33Studio extends InstrumentPanel {
@@ -66,6 +81,8 @@ export class Wf33Studio extends InstrumentPanel {
   private declare state: Wf33Reading['state'] | undefined
   /** Pressed while the app's sound was off: lit until it runs. */
   private declare waking: boolean
+  private readonly held = new HeldSettings(this)
+  private readonly blend = new Float64Array(4)
   private wakeTimer = 0
   private startedAt = -Infinity
 
@@ -124,8 +141,9 @@ export class Wf33Studio extends InstrumentPanel {
     const playing = s.audioWf33 && !this.blocked ? wf33SoundAt(s) : -1
     return html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf33Sound">
       ${wf33Sounds.map(({ name, hint }, i) => html`<button type="button" aria-pressed=${i === playing}
-        data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}
-      ${this.routing('audioWf33Sound', 'Sound')}
+        data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`}
+        @click=${(e: MouseEvent) => this.press(i, e.detail)}>
+        <span aria-hidden="true">0${i + 1}</span>${name}</button>`)}
     </div>`
   }
 
@@ -155,36 +173,100 @@ export class Wf33Studio extends InstrumentPanel {
     </div>`
   }
 
+  // A full-width native range under each scale keeps the whole strip touchable.
+  private fader(key: Wf33Key, label: string, idle?: string) {
+    const [, min, max, step] = wf33.controls[key]
+    const amount = this.held.value(key, this.settings[key])
+    const rounded = Math.round(amount)
+    const text = key === 'audioWf33Bars' && rounded === 1 ? '1 bar' : displayValue(key, rounded)
+    const axis = key === 'audioWf33X' ? 'X' : key === 'audioWf33Y' ? 'Y' : ''
+    const hint = idle ?? `${wf33.advice[key]} Drag the cap or tap the scale. Double-click to reset.`
+    return html`<div class="fader" ?data-idle=${!!idle} ?data-bipolar=${min < 0}>
+      <label for=${key} data-tip=${hint}>${axis || (key === 'audioWf33Bright' ? 'Bright' : label)}</label>
+      <div class="lane">
+        <input type="range" id=${key} data-setting=${key} min=${min} max=${max} step=${step}
+          .value=${String(amount)} aria-label=${label} aria-valuetext=${text} ?disabled=${!!idle}
+          aria-orientation=${axis ? 'horizontal' : 'vertical'} aria-description=${hint} data-tip=${hint}
+          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, amount)}
+          @keydown=${(e: KeyboardEvent) => this.held.key(e, key, amount)}
+          @blur=${() => this.held.end(key)}
+          @input=${(e: Event) => {
+            const value = (e.currentTarget as HTMLInputElement).valueAsNumber
+            this.held.move(key, value)
+            this.tune({ [key]: value })
+          }}
+          @dblclick=${() => this.tune({ [key]: wf33.defaults[key] })}>
+      </div>
+      <precise-value .param=${key} .label=${label} .value=${amount} .text=${text} ?inert=${!!idle}></precise-value>
+    </div>`
+  }
+
   private group({ title, keys }: (typeof groups)[number]) {
     const s = this.settings
-    const path = title === 'Path'
-    const still = path && !wf33PathAt(s) && !s.routes.audioWf33Path
+    const still = title === 'Path' && !wf33PathAt(s) && !s.routes.audioWf33Path
       ? 'The stick stays in its place. Choose a path to use this.' : undefined
-    return html`<fieldset class=${title.toLowerCase()}><legend>${title}</legend>
-      ${path ? this.routing('audioWf33Path', 'Path') : ''}
-      ${keys.map(([key, label]) => this.slider(key, label, undefined, false, still))}</fieldset>`
+    return html`<fieldset style=${`--count:${keys.length}`}><legend>${title}</legend>
+      ${keys.map(([key, label]) => this.fader(key, label, still))}</fieldset>`
   }
+
+  private display() {
+    const s = this.settings
+    const voice = wf33SoundAt(s)
+    const on = s.audioWf33 && !this.blocked
+    const [x, y] = this.stick ?? [s.audioWf33X / 100, s.audioWf33Y / 100]
+    wf33Blend(x, y, this.blend)
+    return html`<div class="display" role="group" aria-label="Vector display" data-tip="The bars show the blend from the top left to the bottom right, one row at a time.">
+      ${this.state === 'unavailable' && s.audioWf33 ? 'This browser cannot play it.' : html`
+        <div class="program"><b>0${voice + 1}</b> ${wf33Sounds[voice]?.name}
+          <span>${on ? wf33Paths[wf33PathAt(s)]?.name : 'Off'}</span></div>
+        <div class="position" aria-hidden="true">
+          <span>X ${position(x)}</span><span>Y ${position(y)}</span>
+          <div class="blend">${Array.from(this.blend, gain => html`<i style=${`--mix:${Math.round(gain * 6)}`}></i>`)}</div>
+        </div>`}
+    </div>`
+  }
+
+  private routingPanel() {
+    const used = routable.filter(([key]) => this.settings.routes[key]).length
+    return html`<details>
+      <summary data-tip="Connect an oscillator or the sidechain to any WF-33 control.">
+        Modulation${this.pins ? ' & pins' : ''}${used ? ` · ${used} mapped` : ''}
+      </summary>
+      <div class="matrix">${routable.map(([key, name]) => html`<div>
+        <span>${name}</span>${this.routing(key, name)}
+      </div>`)}</div>
+    </details>`
+  }
+
   protected override render() {
-    const trouble = this.state === 'unavailable' && this.settings.audioWf33 ? 'This browser cannot play it.' : ''
-    const voice = wf33SoundAt(this.settings)
-    const name = wf33Sounds[voice]?.name
-    const path = wf33Paths[wf33PathAt(this.settings)]?.name
-    const on = this.settings.audioWf33 && !this.blocked
     return html`<article aria-label="WF-33 vector synthesizer">
       <header>
-        <div class="model"><h1>WF-33</h1><p>Dynamic vector synthesis</p></div>
-        <div class="display">
-          ${trouble || html`<b>0${voice + 1}</b> ${name} <span>${on ? path : 'Off'}</span>`}
+        <div class="model">
+          <h1>WF-33<svg viewBox="0 0 184 35" aria-hidden="true">
+            <g transform="translate(7 1) skewX(-10)" stroke="currentColor" fill="none" stroke-width="2">
+              <path d="M1 1H11L14 23L20 1H31L37 23L40 1H50L43 32H31L25 13L20 32H8Z"/>
+              <path d="M54 1H88V8H64V14H85V21H64V32H54Z"/>
+            </g>
+            <g fill="currentColor" transform="translate(7 1) skewX(-10)">
+              <path d="M89 14H103V20H89Z"/>
+              <path id="three" d="M106 1H131Q140 1 140 8V11Q140 16 135 17Q140 18 140 22V25Q140 32 131 32H106V25H128Q130 25 130 23V22Q130 20 128 20H111V14H128Q130 14 130 12V10Q130 8 128 8H106Z"/>
+              <use href="#three" x="37"/>
+            </g>
+          </svg></h1>
+          <p>Dynamic vector synthesis</p>
         </div>
-        <maker-mark></maker-mark>
+        ${this.display()}
+        ${this.sounds()}
       </header>
-      ${this.sounds()}
-      <section class="motion">${this.field()}${this.paths()}
-        <div class="stick">${this.slider('audioWf33X', 'Left–right')}${this.slider('audioWf33Y', 'Down–up')}</div></section>
-      <section class="controls">
-        ${this.slider('audioWf33', 'Volume')}
-        ${groups.map((group) => this.group(group))}
-      </section>
+      ${this.field()}
+      ${this.paths()}
+      <div class="axes">
+        ${axes.map(([key, name]) => this.fader(key, name))}
+        <button type="button" data-tip=${centerHint} aria-description=${centerHint}
+          @click=${() => this.editOwn({ audioWf33X: 0, audioWf33Y: 0 })}>Center</button>
+      </div>
+      <section class="bank">${groups.map(group => this.group(group))}</section>
+      <footer>${this.routingPanel()}<maker-mark></maker-mark></footer>
     </article>`
   }
 }
