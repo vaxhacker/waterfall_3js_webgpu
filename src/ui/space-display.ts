@@ -3,6 +3,27 @@ import { combChords, echoHeads } from '../sim/space-design'
 type Surface = CanvasRenderingContext2D
 export const noteHz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 
+// The rack option and the moving handle use the same 64 × 26 outline.
+export const shipOutline = 'M32 2Q35 5 36 12L43 20V22L35 19H29L21 22V20L28 12Q29 5 32 2Z'
+let hull: Path2D | undefined
+export function ship(c: Surface, x: number, y: number, level: number) {
+  hull ??= new Path2D(shipOutline)
+  c.save()
+  c.translate(x - 32, y - 13)
+  c.fillStyle = '#83f8ed'
+  c.fillRect(30, 19, 4, 2 + 4 * level)
+  c.fillStyle = '#ffb66f'
+  c.strokeStyle = '#081b29'
+  c.lineWidth = 1.25
+  c.fill(hull)
+  c.stroke(hull)
+  c.fillStyle = '#102635'
+  c.beginPath()
+  c.arc(32, 11, 2, 0, 2 * Math.PI)
+  c.fill()
+  c.restore()
+}
+
 /** Each ring represents a room path or a drone voice. */
 export function orbits(c: Surface, w: number, h: number, machine: boolean, size: number, level: number) {
   const count = machine ? 5 : 4

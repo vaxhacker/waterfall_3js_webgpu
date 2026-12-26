@@ -81,7 +81,7 @@ strong b { color: #c5531f; }
 .back::before { background: #ffb52e; }
 em { display: var(--rack-context, inline); font-style: normal; font-weight: 700; color: #97380f; }
 .stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
-.bands { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
+.pictures { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
 picture-choice {
   --columns: 2;
   --picture-height: 18px;

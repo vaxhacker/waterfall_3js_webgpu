@@ -27,14 +27,14 @@
 .plate span { color:#ff9d63; }
 .plate small { display:var(--rack-context, block); color:#ebddc1; margin-top:4px; font-size:12px; }
 .selectors { display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); }
-.selectors .device-choice, .cut, .device-choice label {
+.selectors .device-choice, .latch, .device-choice label {
   min-width:0;
   display:grid;
   grid-template-columns:minmax(0,1fr);
   gap:5px;
 }
 .device-choice label { color:#d5eadb; font:600 13px system-ui,sans-serif; }
-.device-choice select, .cut > button {
+.device-choice select, .latch > button {
   border-radius:4px;
   border:1px solid #89ac9e;
   min-width:0;
@@ -43,8 +43,8 @@
   background:#10261f;
   color:#f9efd7;
 }
-.cut > button { justify-content:center; text-transform:uppercase; font:700 13px ui-monospace,monospace; }
-.cut > button[aria-pressed=true] { color:#231510; background:#ffad72; }
+.latch > button { justify-content:center; text-transform:uppercase; font:700 13px ui-monospace,monospace; }
+.latch > button[aria-pressed=true] { color:#231510; background:#ffad72; }
 space-pad { height:clamp(120px,19cqi,168px); }
 .bank { --columns:5; }
 .bank flow-slider:nth-child(n+5) { --ring:#85e5bc; }

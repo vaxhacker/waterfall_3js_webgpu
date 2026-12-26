@@ -1,9 +1,15 @@
-import { html, LitElement, nothing, type TemplateResult } from 'lit'
+import { html, LitElement, nothing, svg, type TemplateResult } from 'lit'
 import { emit } from './events'
 import styles from './styles/picture-choice.css'
 
 /** `name` is what a short label stands for. */
 export interface PictureOption<T extends string = string> { id: T; label: string; name?: string; picture: TemplateResult }
+
+/** Stroke a small filter, routing or modulation diagram in the selected ink. */
+export function choicePath(line: string, box = '0 0 34 18') {
+  return html`<svg viewBox=${box} aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg`<path d=${line}/>`}</svg>`
+}
 
 const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
 

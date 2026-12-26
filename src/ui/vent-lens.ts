@@ -2,10 +2,9 @@
  * frequency, up and down the peak. */
 import { html } from 'lit'
 import { ventCurve, ventHz, ventPlace, type CurveDials, type VentFrame } from '../sim/fumarole-design'
-import { deviceKeys, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
-import type { StripReading } from '../sim/strip-worklet'
-import { clamp, MotionPad } from './motion-pad'
+import { InsertPad } from './insert-pad'
+import { clamp } from './motion-pad'
 import { drawVents, peakDb, plotSpan, plotX, plotY, Steam, type VentView } from './vent-scene'
 import style from './styles/vent-lens.css'
 
@@ -19,16 +18,10 @@ const stair = Int16Array.from(frequencies, hz => Math.min(20, 12 / hz * count / 
 
 export const hertz = (hz: number) => hz >= 10000 ? (hz / 1000).toFixed(1) + ' kHz' : Math.round(hz) + ' Hz'
 
-class VentLens extends MotionPad {
+class VentLens extends InsertPad {
   static override styles = [...super.styles, style]
-  static override properties = {
-    track: {}, active: { type: Boolean }, rate: { type: Number }, sample: { attribute: false }, hear: { attribute: false },
-  }
-  declare track: TrackId
-  declare active: boolean
+  static override properties = { ...super.properties, rate: { type: Number }, hear: { attribute: false } }
   declare rate: number
-  /** The latest readings of the running filter. */
-  declare sample: () => StripReading | undefined
   /** Fills the levels along the scale. False while nothing runs. */
   declare hear: (bins: Float32Array) => boolean
   protected readonly label = 'FUMAR0LE curve'
@@ -54,14 +47,13 @@ class VentLens extends MotionPad {
     this.steam.clear()
     super.disconnectedCallback()
   }
-  private get shown() { return this.live ?? this.settings }
   private keysOf(vent: Vent) {
-    const keys = deviceKeys(this.track), letter = letters[vent]
+    const keys = this.keys, letter = letters[vent]
     return { shape: keys[`audioVentShape${letter}`], hz: keys[`audioVentHz${letter}`], peak: keys[`audioVentPeak${letter}`] }
   }
   /** This strip's dials under the names the curve knows. */
   private get frame() {
-    const s = this.shown, k = deviceKeys(this.track)
+    const s = this.shown, k = this.keys
     return {
       audioVentShapeA: s[k.audioVentShapeA], audioVentHzA: s[k.audioVentHzA], audioVentPeakA: s[k.audioVentPeakA],
       audioVentShapeB: s[k.audioVentShapeB], audioVentHzB: s[k.audioVentHzB], audioVentPeakB: s[k.audioVentPeakB],
@@ -69,12 +61,11 @@ class VentLens extends MotionPad {
     } satisfies CurveDials & Partial<VentFrame>
   }
 
-  protected override watch() { return this.active }
   protected override draw(c: CanvasRenderingContext2D, w: number, h: number, dirty: boolean) {
     const calm = this.reduced.matches
     if (!dirty && calm) return
     const frame = this.frame, { view } = this
-    const values = this.active && !calm ? this.sample()?.values : undefined
+    const values = calm ? undefined : this.values
     const moving = !!values?.[0]
     // Left and right of each vent, from the sound itself while it runs.
     const spread = 2 ** (frame.audioVentSpread / 2)
