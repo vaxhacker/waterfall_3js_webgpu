@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { worldEditions, worldFinishes, webRecipes, webWorld } from '../sim/vr-world'
 import type { Settings } from '../sim/settings'
+import { advice } from './advice'
 import { sliderLabel } from './catalog'
 import { type Field, SettingsPanel } from './fields'
 import './maker-mark'
@@ -142,7 +143,8 @@ export class WrldsStudio extends SettingsPanel {
       ${names.map((label, i) => {
         const chosen = i === Math.round(s[key])
         return html`<button type="button" aria-pressed=${chosen} data-setting=${chosen ? key : nothing}
-          aria-label=${name + ' · ' + label} @click=${() => this.tune({ [key]: i })}>
+          aria-label=${name + ' · ' + label} aria-description=${advice[key]}
+          @click=${() => this.tune({ [key]: i })}>
           ${this.icon(this.picked, key, i)}
           <span>${label}</span></button>`
       })}

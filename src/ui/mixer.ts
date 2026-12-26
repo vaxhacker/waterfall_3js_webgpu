@@ -1,4 +1,5 @@
 import { opposite, type Crossfader, type Side } from '../sim/crossfader'
+import { advice } from './advice'
 import { sourceIcon } from './app-activity'
 import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -435,7 +436,8 @@ export class SoundMixer extends AudioPanel {
           const label = controls[key][0]
           return html`<section aria-label=${label}>
             <button type="button" data-setting=${power} aria-label=${label + ' enabled'}
-              aria-pressed=${s[power] < .5}
+              aria-pressed=${s[power] < .5} aria-description=${advice[power]}
+              @focus=${() => { this.mapping = power }}
               @click=${()=>this.tune({ [power]: +(s[power] < .5) })}>${s[power] < .5 ? 'On' : 'Off'}</button>
             ${this.dial(key, label)}
           </section>`

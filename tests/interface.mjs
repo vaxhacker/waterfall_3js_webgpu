@@ -980,6 +980,16 @@ const settings = bench(async (page) => {
       'audioFxTapeBReverbBypass',
     ]) {
       if (!(await mixer.reveal(key))) issues.push('Jump to ' + key)
+      // Like strip power, the four dry bypass switches use the mixer header.
+      if (key.endsWith('Off')) {
+        const button = consoleRoot.querySelector('.dry-fx [data-setting="' + key + '"]')
+        button.focus()
+        await mixer.updateComplete
+        const routes = consoleRoot.querySelector('.routing parameter-routes')
+        await routes.updateComplete
+        const sockets = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
+        if (routes.param === key && new Set([...sockets].map(b => b.dataset.bit)).size === 5) mapped.add(key)
+      }
     }
     mixer.remove()
     for (const app of window.model.instrumentIds) {
@@ -1155,6 +1165,16 @@ const settings = bench(async (page) => {
           line.click()
           await device.updateComplete
           await collect(view.shadowRoot)
+        }
+      }
+      if (app === 'altar') {
+        // Search can inspect a slab while a different altar is in the scene.
+        const altar = view.shadowRoot.querySelector('altar-studio')
+        for (const key of window.model.instruments.altar.keys.filter(key => key.startsWith('slab'))) {
+          altar.openSetting(key)
+          await altar.updateComplete
+          if (!altar.shadowRoot.querySelector('[data-param="' + key + '"]')) issues.push('ALT4R jump to ' + key)
+          if (!locations[key]) await collect(view.shadowRoot)
         }
       }
       if (app === 'whitewater' || app === 'wrlds') {

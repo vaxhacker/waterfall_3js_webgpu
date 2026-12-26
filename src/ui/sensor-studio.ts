@@ -6,6 +6,7 @@ import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
 import { isPictureLane, isTrigger, pictureSensors, sceneMask, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
+import { advice } from './advice'
 import { emit } from './events'
 import type { Field } from './fields'
 import { consumers, signalName } from './input-routing'
@@ -206,11 +207,16 @@ export class SensorStudio extends RouteEditor {
     const bypass = this.base[mute] >= .5
     const linked = this.base.audioWaterTone < 0
     return html`<div class="water-route">
-      <button data-setting=${mute} aria-label=${label + ' response'} aria-pressed=${!bypass}
-        @click=${() => this.tune({ [mute]: +!bypass })}>${bypass ? 'Off' : 'On'}</button>
-      <label>${label}
+      <div class="water-enable">
+        <button type="button" data-setting=${mute} aria-label=${label + ' response'} aria-pressed=${!bypass}
+          aria-description=${advice[mute]} @click=${() => this.tune({ [mute]: +!bypass })}>
+          ${label} · ${bypass ? 'Off' : 'On'}
+        </button>
+        ${this.routing(mute)}
+      </div>
+      <label>Amount
         <input type="range" data-setting=${amount} min="0" max="100" step="1" .value=${String(value)}
-          aria-label=${label + ' response amount'} aria-valuetext=${value+'%'}
+          aria-label=${label + ' response amount'} aria-description=${advice[amount]} aria-valuetext=${value+'%'}
           @input=${(e: Event) => this.tune({
             ...(!tone && linked ? { audioWaterTone: value } : {}),
             [amount]: (e.target as HTMLInputElement).valueAsNumber,
