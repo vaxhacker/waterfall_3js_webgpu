@@ -101,15 +101,13 @@
   border: 1px solid transparent;
   font-size: 10px;
   font-weight: 600;
-  /* A pale panel sets a dark --route-ink and a smaller --route-share, or the letters fade into it. */
-  color: color-mix(in srgb, var(--signal) var(--route-share, 62%), var(--route-ink, #f2f4ff));
+  color: color-mix(in srgb, var(--signal) 62%, #f2f4ff);
   background: transparent;
   border-radius: 2px;
 }
 .letters .sidechain {
   flex-basis: 24px;
   font-size: 10px;
-  color: color-mix(in srgb, var(--signal) var(--route-share, 62%), var(--route-ink, var(--signal)));
 }
 .amount {
   inset: auto;

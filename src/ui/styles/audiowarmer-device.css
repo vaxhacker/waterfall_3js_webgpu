@@ -8,8 +8,6 @@
   --silver-ink: #35251a;
   --ui-muted: #5d4939;
   --desk-mid: #5d4939;
-  --route-ink: #1d0f06;
-  --route-share: 46%;
   --desk-field-bg: #fbf6ea;
   --desk-field-ink: #35251a;
   --ui-on-accent: #fff9ec;
@@ -119,3 +117,9 @@ flow-slider::part(wheel)::before { background: none; box-shadow: none; }
 /* The long name and the presets need two rows here. The strip stacks below 303px. */
 @container (width < 385px) { device-strip { width: min(100%, 300px); justify-self: center; } }
 @media (forced-colors: active) { .read span::before { border: 1px solid CanvasText; } }
+
+/* Give unconnected routes a dark key on porcelain. The console owns
+   their active and forced-colors states. */
+@media (forced-colors:none) {
+  parameter-routes::part(socket):not([aria-pressed=true]) { background-color: #202329; }
+}

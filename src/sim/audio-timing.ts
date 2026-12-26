@@ -66,7 +66,7 @@ export function delayBank(source: AudioNode) {
     get seconds() { return last / ctx.sampleRate },
     move(seconds: number) {
       const target = Math.round(seconds * ctx.sampleRate)
-      const first = !initialized
+      const first = !initialized || ctx.currentTime === 0
       initialized = true
       if (target === last) return
       last = target

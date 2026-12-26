@@ -89,7 +89,7 @@ const create = (id: TrackId) => {
     const title = name.replace(/^(Output EQ|Master tape) · /,'').replace(/^Bus glue /,'')
     insertDefaults[local] = value
     insertControls[local] = [label+' · '+(device === 'Converter' ? 'Bitcrusher' : device)+' · '+title,min,max,step,unit]
-    insertAdvice[local] = label+' · '+device+'. '+help.replace(' Affects playback and recording.','').replace('full mix','channel').replace('stereo bus','channel')
+    insertAdvice[local] = label+' · '+(device === 'Converter' ? 'Bitcrusher' : device)+'. '+help.replace(' Affects playback and recording.','').replace('full mix','channel').replace('stereo bus','channel')
     keys[key] = local
     insertOwners.set(local, {id,device,key})
   }
@@ -102,7 +102,7 @@ const create = (id: TrackId) => {
   for (const key of warmFields) bind(key, 'AUDIOWARMER', audiowarmer.defaults[key], audiowarmer.controls[key], audiowarmer.advice[key])
   for (const key of converterKeys) {
     const [, min, max, step, unit] = converter.controls[key]
-    const name = converter.controls[key][0].replace('Master · Converter ', '')
+    const name = converter.controls[key][0].replace('Master · Bitcrusher ', '')
     bind(key, 'Converter', converter.defaults[key], [name, min, max, step, unit], converter.advice[key])
   }
   for (const effect of colorNames) {

@@ -220,7 +220,9 @@ export function insertPath(
   }
   // Only the matching strip pays the sampler delay inside the device.
   const remainder = (seconds: number) => Math.max(0, seconds - (sampler?.seconds ?? 0))
+  let stageWait = 0
   function align(wait: number) {
+    stageWait = wait
     wait = remainder(wait)
     alignment?.move(ctx.audioWorklet ? wait : 0)
     compressor?.align(wait)
@@ -237,8 +239,15 @@ export function insertPath(
       if (!open) values.audioConverterBypass = 1
       sampler.update(values)
       if (wasOn && !sampler.meter) release = true
+      stageWait = wait ?? 0
       if (wait !== undefined) wait = remainder(wait)
-      if (direct && !wasOn && sampler.ready) void sampler.ready.then(route)
+      // Replace the temporary delay tap as soon as the sampler loads.
+      // Offline renders may never receive another control tick.
+      if (!wasOn && sampler.ready) void sampler.ready.then(() => {
+        if (closed) return
+        if (id !== 'Master') align(stageWait)
+        if (direct) route()
+      })
     }
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
     tone?.update(s)

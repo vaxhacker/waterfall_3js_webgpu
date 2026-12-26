@@ -26,7 +26,7 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
       case 'Tape':
         return s[tapePower(id)] < 0.5 || routed(tapePower(id))
       case 'Converter':
-        return s.audioConverterBypass < 0.5 || routed('audioConverterBypass')
+        return s[keys.audioConverterBypass] < 0.5 || routed(keys.audioConverterBypass)
       case 'Glue':
         return s[keys.audioGlueMix] > 0 || routed(keys.audioGlueMix)
       case 'EQ':
