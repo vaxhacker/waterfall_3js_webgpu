@@ -10,7 +10,7 @@ import {
   profileNames,
   unrestricted,
 } from '../sim/device-budget'
-import { standardGeometry, type GeometryOptions } from '../sim/geometry-detail'
+import { cinematicDefaults, geology, standardGeometry, type Cinematic, type GeometryOptions } from '../sim/geometry-detail'
 import { rayModes, type RayMode } from '../sim/water-rays'
 import { frameTargets } from '../sim/performance'
 import { detail } from '../sim/settings'
@@ -47,6 +47,7 @@ export class DeviceLimitsPanel extends LitElement {
     limits: { attribute: false },
     geometry: { attribute: false },
     geometrySaved: { attribute: false },
+    surfaceStatus: {},
     rayMode: { attribute: false },
     rayLevel: { attribute: false },
     rayTarget: { attribute: false },
@@ -66,6 +67,7 @@ export class DeviceLimitsPanel extends LitElement {
   declare limits: DeviceLimits
   declare geometry: GeometryOptions
   declare geometrySaved: boolean
+  declare surfaceStatus?: string
   declare rayMode: RayMode
   declare rayLevel: number
   declare rayTarget: number
@@ -201,13 +203,22 @@ export class DeviceLimitsPanel extends LitElement {
     const change = (patch: Partial<GeometryOptions>) => {
       if (!this.locked) emit(this, 'geometry-change', { ...value, ...patch })
     }
-    const slider = (key: 'detail' | 'micro', label: string, hint: string) => html`
+    const cinema = value.cinematic
+    const tune = (patch: Partial<Cinematic>) => change({ cinematic: { ...cinematicDefaults, ...cinema, ...patch } })
+    const slider = (key: 'detail' | 'micro' | 'displacement' | 'vegetation', label: string, hint: string) => {
+      const amount = key === 'detail' || key === 'micro' ? value[key] : cinema![key]
+      return html`
       <label class="sharpness" title=${hint}>
-        <span>${label}<b>${value[key]}%</b></span>
+        <span>${label}<b>${amount}%</b></span>
         <input type="range" min="0" max="100" step="1" aria-label=${label} aria-description=${hint}
-          .value=${String(value[key])} ?disabled=${!value.enabled}
-          @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+          .value=${String(amount)} ?disabled=${!value.enabled}
+          @input=${(e: Event) => {
+            const n = (e.currentTarget as HTMLInputElement).valueAsNumber
+            if (key === 'detail' || key === 'micro') change({ [key]: n })
+            else tune({ [key]: n })
+          }}>
       </label>`
+    }
     return html`<section aria-label="Geometry">
       <div class="effects">
         <label><input type="checkbox" .checked=${value.enabled}
@@ -222,7 +233,36 @@ export class DeviceLimitsPanel extends LitElement {
         ${slider('detail', 'Geometry Detail', 'How far from the camera to keep finer plant and rock meshes.')}
         ${slider('micro', 'Micro Detail', 'Fine leaf surfaces, spray highlights, mushroom gills and moss strands.')}
       </div>
-      <small>Refine nearby plants and rocks as you move closer. ${this.geometrySaved ? 'Applies to all scenes on this device.' : 'This tab only.'}</small>
+      <div class="effects">
+        <label title="Add close-up meshes, rock scans and a denser Ultra waterfall. Enables Virtualized Geometry."><input type="checkbox" .checked=${!!cinema && value.enabled}
+          @change=${(e: Event) => {
+            if ((e.currentTarget as HTMLInputElement).checked) change({ enabled: true, cinematic: cinema ?? cinematicDefaults })
+            else change({ cinematic: undefined })
+          }}>Cinematic</label>
+        ${cinema && value.enabled ? html`<label><input type="checkbox" .checked=${cinema.denseWater}
+          @change=${(e: Event) => tune({ denseWater: (e.currentTarget as HTMLInputElement).checked })}>
+          Dense waterfall</label>` : nothing}
+      </div>
+      ${cinema && value.enabled ? html`
+        <div class="geometry">
+          <label>Rock surface
+            <select @change=${(e: Event) => tune({ surface: geology[(e.currentTarget as HTMLSelectElement).selectedIndex]! })}>
+              ${geology.map(name => html`<option .selected=${name === cinema.surface}>${name}</option>`)}
+            </select>
+          </label>
+          <label>Rock texture
+            <select ?disabled=${cinema.surface === 'Original'}
+              @change=${(e: Event) => tune({ resolution: (e.currentTarget as HTMLSelectElement).selectedIndex ? 4096 : 2048 })}>
+              <option .selected=${cinema.resolution === 2048}>2K · 21 MiB</option>
+              <option .selected=${cinema.resolution === 4096}>4K · 85 MiB</option>
+            </select>
+          </label>
+          ${slider('displacement', 'Displacement', 'Change the relief of bank and boulder silhouettes.')}
+          ${slider('vegetation', 'Vegetation', 'Increase the triangle budget for nearby plants.')}
+        </div>
+        <small role="status">${this.surfaceStatus} Dense waterfall adds detail on Ultra.</small>
+      ` : nothing}
+      <small>${cinema && value.enabled ? '' : 'Refine nearby plants and rocks as you move closer. '}${this.geometrySaved ? 'Applies to all scenes on this device.' : 'This tab only.'}</small>
     </section>`
   }
 

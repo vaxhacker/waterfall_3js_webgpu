@@ -2,8 +2,16 @@ import { reliefMask, reliefOrder, reliefSources, reliefZoom } from '../sim/relie
 import { horizons, type Settings } from '../sim/settings'
 import { materialSides, type MaterialSide } from '../sim/texture-budget'
 import { compactGalaxy, compactLayers, galaxy, layers } from './material-files'
+import type { Cinematic, Geology } from '../sim/geometry-detail'
+import redCliff from '../materials/geology/rock_face.webp'
+import slabs from '../materials/geology/rock_face_04.webp'
+import outcrop from '../materials/geology/aerial_rocks_01.webp'
 import starter from '../materials/start.webp'
 import fan from '../materials/hemp/fan.webp'
+
+const surfaces: Record<Geology, string> = {
+  Original: '', 'Red cliff': redCliff, 'Fractured slabs': slabs, 'Mossy outcrop': outcrop,
+}
 
 export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
   return device.createTexture({
@@ -192,6 +200,79 @@ export class MaterialStream {
       this.want(west + 1)
     }
   }
+  surfaceStatus = ''
+  // Mean linear reflectance of each diffuse scan, rounded to two places.
+  // Preserve the scene's exposure when the selected mineral changes.
+  get surfaceMean() {
+    return this.choice?.surface === 'Mossy outcrop' ? .18 : .07
+  }
+  surfaceView: GPUTextureView | undefined
+  private rockSurface: GPUTexture | undefined
+  private choice: Cinematic | undefined
+  private loadingSurface = false
+  surface(choice?: Cinematic) {
+    if (this.stopped || (choice?.surface === this.choice?.surface && choice?.resolution === this.choice?.resolution)) return
+    this.choice = choice
+    this.rockSurface?.destroy()
+    this.rockSurface = this.surfaceView = undefined
+    this.surfaceStatus = ''
+    if (!choice || choice.surface === 'Original') return
+    if (this.compact) {
+      this.surfaceStatus = 'Compact textures keep the original rock.'
+      return
+    }
+    this.surfaceStatus = 'Loading rock texture…'
+    if (!this.loadingSurface) void this.loadSurface()
+  }
+  // Serialize switches so rapid selection never queues several 64 MiB uploads.
+  private async loadSurface() {
+    this.loadingSurface = true
+    while (!this.stopped && this.choice && this.choice.surface !== 'Original') {
+      const choice = this.choice
+      let image: ImageBitmap | undefined
+      let texture: GPUTexture | undefined
+      try {
+        const side = choice.resolution
+        image = await decode(surfaces[choice.surface], side)
+        if (this.stopped || choice !== this.choice) continue
+        const device = this.device
+        let error: GPUError | null
+        device.pushErrorScope('out-of-memory')
+        try {
+          texture = device.createTexture({
+            label: choice.surface, size: [side, side], format: 'rgba8unorm',
+            mipLevelCount: Math.log2(side) + 1,
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
+              GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+          })
+        } finally {
+          error = await device.popErrorScope()
+        }
+        if (error) throw Error(error.message)
+        for (let y = 0; y < side && !this.stopped && choice === this.choice; y += 512) {
+          device.queue.copyExternalImageToTexture({ source: image, origin: [0, y] },
+            { texture, origin: [0, y] }, [side, 512])
+          await device.queue.onSubmittedWorkDone()
+        }
+        if (this.stopped || choice !== this.choice) continue
+        this.mipmaps(0, 1, 0, texture)
+        this.surfaceView = texture.createView()
+        this.rockSurface = texture
+        texture = undefined
+        this.surfaceStatus = choice.surface + ' ready.'
+      } catch (error) {
+        if (this.stopped || choice !== this.choice) continue
+        this.surfaceStatus = 'Texture unavailable. Using original rock.'
+        console.warn(this.surfaceStatus, error)
+      } finally {
+        image?.close()
+        texture?.destroy()
+      }
+      break
+    }
+    this.loadingSurface = false
+    if (!this.stopped) this.redraw()
+  }
   galaxyView?: GPUTextureView
   private panorama: GPUTexture | undefined
   private loadingGalaxy = false
@@ -319,7 +400,7 @@ export class MaterialStream {
   // Avoid a material change halfway through a multi-exposure still.
   async settle(signal: AbortSignal) {
     this.pump()
-    while (!this.stopped && (this.loadingGalaxy || this.running || this.pending.size)) {
+    while (!this.stopped && (this.loadingSurface || this.loadingGalaxy || this.running || this.pending.size)) {
       signal.throwIfAborted()
       await new Promise((resolve) => setTimeout(resolve, 25))
     }
@@ -399,6 +480,7 @@ export class MaterialStream {
   }
   stop() {
     this.stopped = true
+    this.rockSurface?.destroy()
     this.panorama?.destroy()
     this.reliefMaps?.destroy()
     this.hempMaps?.destroy()

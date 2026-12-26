@@ -226,6 +226,23 @@ struct Varyings {
   @location(5) motion:f32,
 }
 
+// One optional diffuse scan. Project it in metres so different meshes meet
+// at the same grain. Keep the scene's lighting, moss, normals and wet film.
+@group(1) @binding(13) var geologyMap:texture_2d<f32>;
+fn mineral(p:vec3f,normal:vec3f,footprint:f32,base:vec3f)->vec3f{
+  let scale=.38*g.style.z;
+  let q=p*vec3f(scale,-scale,scale);
+  let a=normal*normal;
+  let w=a*a/max(.0001,dot(a,a));
+  let lod=max(0.,log2(max(.0001,footprint*scale*f32(textureDimensions(geologyMap).x))));
+  let rgb=textureSampleLevel(geologyMap,linear,q.zy,lod).rgb*w.x+
+    textureSampleLevel(geologyMap,linear,q.xz,lod).rgb*w.y+
+    textureSampleLevel(geologyMap,linear,q.xy,lod).rgb*w.z;
+  let scan=pow(rgb,vec3f(2.2));
+  let replacement=min(scan/g.geometry.w,vec3f(3.))*(.75*base+.025);
+  return mix(base,replacement,.64*(1.-smoothstep(.025,.12,footprint)));
+}
+
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
   return material(p.zy,layer,lod).rgb*w.x+
     material(p.xz,layer,lod).rgb*w.y+
@@ -315,10 +332,20 @@ fn waterwayPoint(p:vec3f,bank:bool)->vec3f {
   if(!bank&&g.hall.x>0.){y=min(y,y*clamp((g.hall.w-6.51)/2.65,.08,1.));}
   return vec3f(x,bed.z+y,channelZ(x,d)+max(0.,p.z));
 }
+// A continuous world-space offset keeps coincident UV seams together.
+// Each axis stays within the scan culler's 2 cm allowance. Taper at the
+// waterline where simulation contacts still use the original surface.
+fn weathered(p:vec3f)->vec3f{
+  if(g.geometry.z==0.){return p;}
+  let beds=dot(p,vec3f(2.7,18.3,-3.8))+sin(p.x*5.1+p.z*4.3);
+  let split=abs(sin(beds))-.5;
+  let chips=sin(p.zxy*vec3f(19.,13.,23.)+p.yzx*9.7);
+  return p+(.017*split+.009*chips)*g.geometry.z*smoothstep(.02,.19,abs(p.y));
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
-  if(v.kind.x==0. && v.kind.y>=0. && g.pattern.x==0. && g.scene.z<2.){return v.p;}
+  if(v.kind.x==0. && v.kind.y>=0. && g.pattern.x==0. && g.scene.z<2.){return weathered(v.p);}
   var p=v.p;
   if((v.kind.x==RELIEF && (u32(g.museum.w)&(1u<<(u32(v.kind.y)>>21u)))==0u) ||
      (v.kind.x==RELIEF_SETTING && (u32(g.museum.w)&8u)==0u)){
@@ -333,6 +360,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   }
   if(v.kind.x==5.15625||v.kind.x==5.1875){return warp(waterwayPoint(p,v.kind.x==5.15625));}
   if(v.kind.y<0.){p=riverBank(p);}
+  if(v.kind.x==0.){p=weathered(p);}
   let kind=floor(v.kind.x);
   if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
   if(kind>=7.){
@@ -1090,7 +1118,8 @@ fn bankSkyFill(p:vec3f)->f32 {
       let lod=max(0.,log2(max(.0001,1910.*scale*footprint)));
       var w=pow(abs(normalize(v.normal)),vec3f(4.));
       w/=max(0.001,w.x+w.y+w.z);
-      let base=pow(triplanar(q,w,0,lod),vec3f(2.2));
+      var base=pow(triplanar(q,w,0,lod),vec3f(2.2));
+      if(g.geometry.w>0.&&kind==0){base=mineral(p,v.normal,footprint,base);}
       let arm=triplanar(q,w,2,lod);
       var tangent=stoneSlope(q,w,lod);
       let photo=(g.style.x==3.||g.style.x==4.)&&kind==0&&!atLake();
@@ -1685,7 +1714,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let moved=rimRoot(base);
     p=mix(base,p,sat(1.+moved.y))+moved;
     *speed=sample.w*abs(amount);
-  }
+  }else{p=weathered(p);}
   return warp(p);
 }
 fn scanVertex(v:Geometry,i:Instance)->Scan{
@@ -1829,6 +1858,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     rough=frost.rough;
     snow=frost.snow;
   }else{
+    if(g.geometry.w>0.){albedo=mineral(p,v.n,footprint,albedo);}
     let tangent=material(v.uv,min(id+1,6),lod).rgb*2.-1.;
     let microRelief=1.+.55*g.geometry.y*(1.-smoothstep(.001,.014,footprint));
     let bump=vec3f(tangent.xy*g.finishDetail.x*microRelief*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);

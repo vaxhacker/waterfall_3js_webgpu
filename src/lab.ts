@@ -108,9 +108,13 @@ export class Lab {
   reflectionsSaved = true
   readonly geometry = new GeometryBudget()
   geometrySaved = true
+  get surfaceStatus() {
+    return this.maps && streamedMaps(this.maps)?.surfaceStatus
+  }
   setGeometry(value: GeometryOptions) {
     if (this.recordSize) return
     this.geometry.configure(value)
+    if (this.maps) streamedMaps(this.maps)?.surface(value.enabled ? value.cinematic : undefined)
     this.geometrySaved = saveGeometry(value)
     this.invalidate()
     this.onStats()
@@ -793,7 +797,11 @@ export class Lab {
     const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial)
     const [maps, opening, createRenderer] = await Promise.all([
       loadRock(device, () => { if (current()) this.invalidate() }, textureSize).then((atlas) => {
-        if (current()) this.maps = atlas
+        if (current()) {
+          this.maps = atlas
+          const options = this.geometry.options
+          if (options.enabled) streamedMaps(atlas)?.surface(options.cinematic)
+        }
         else {
           streamedMaps(atlas)?.stop()
           atlas.destroy()

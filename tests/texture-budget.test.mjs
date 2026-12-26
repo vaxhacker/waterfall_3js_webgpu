@@ -343,3 +343,59 @@ test('a streamed panorama replaces the sky already on screen gradually, then sta
     assert.equal(sample(7_200), 0, 'a sky that finished offscreen opens immediately')
   }
 })
+
+test('Cinematic scans are native 4K and only the current choice owns a texture', async t => {
+  const folder = new URL('../src/materials/geology/', import.meta.url)
+  const files = await readdir(folder)
+  assert.equal(files.length, m.geology.length - 1)
+  for (const name of files) assert.deepEqual(dimensions(await readFile(new URL(name, folder))), [4096, 4096])
+  let decodes = 0, closed = 0, fail = false
+  const original = globalThis.createImageBitmap
+  t.after(() => {
+    if (original) globalThis.createImageBitmap = original
+    else delete globalThis.createImageBitmap
+  })
+  t.mock.method(globalThis, 'fetch', async () => ({ blob: async () => ({}) }))
+  globalThis.createImageBitmap = async (_, options) => {
+    decodes++
+    const width = options.resizeWidth ?? 4096
+    return { width, height: width, close() { closed++ } }
+  }
+  const device = deviceForAudit()
+  device.queue.copyExternalImageToTexture = () => {}
+  device.pushErrorScope = () => {}
+  device.popErrorScope = async () => fail ? { message: 'out of memory' } : null
+  const compact = m.atlas(device, 512), full = m.atlas(device)
+  const light = new m.MaterialStream(device, compact, () => {})
+  const stream = new m.MaterialStream(device, full, () => {})
+  const settle = () => stream.settle(new AbortController().signal)
+  const choice = m.cinematicDefaults
+  light.surface(choice)
+  assert.equal(decodes, 0)
+  stream.surface(choice)
+  stream.surface({ ...choice, surface: 'Red cliff' })
+  await settle()
+  assert.equal(stream.surfaceView.texture.label, 'Red cliff')
+  assert.equal(stream.surfaceView.texture.width, 4096)
+  const first = stream.surfaceView.texture
+  stream.surface({ ...choice, resolution: 2048 })
+  assert.ok(first.disposed)
+  await settle()
+  assert.equal(stream.surfaceView.texture.width, 2048)
+  assert.equal(device.log.live, 3)
+  fail = true
+  stream.surface(choice)
+  await settle()
+  assert.equal(stream.surfaceView, undefined)
+  assert.match(stream.surfaceStatus, /unavailable/)
+  assert.equal(device.log.live, 2)
+  stream.surface({ ...choice, surface: 'Mossy outcrop' })
+  stream.stop()
+  await settle()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(decodes, closed)
+  light.stop()
+  compact.destroy()
+  full.destroy()
+  assert.equal(device.log.live, 0)
+})

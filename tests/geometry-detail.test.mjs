@@ -32,6 +32,13 @@ test('device detail survives a reload and pressure changes only the live scale',
     assert.deepEqual(budget.scale(), full)
     data = '{"enabled":true,"detail":-1,"micro":999}'
     assert.deepEqual(m.loadGeometry(), { enabled: true, detail: 0, micro: 100, adaptive: true })
+    const cinema = { ...options, cinematic: m.cinematicDefaults }
+    assert.ok(m.saveGeometry(cinema))
+    assert.deepEqual(m.loadGeometry(), cinema)
+    data = JSON.stringify({ ...options, cinematic: { surface: 'unknown', resolution: 8192, vegetation: -1, displacement: 120 } })
+    assert.deepEqual(m.loadGeometry().cinematic, {
+      surface: 'Original', resolution: 2048, vegetation: 0, displacement: 100, denseWater: false,
+    })
     data = 'broken'
     assert.equal(m.loadGeometry().enabled, false)
   } finally {
@@ -111,6 +118,11 @@ test('a boulder and its water use the same close mesh without changing supports'
     stones.draw(pass, {}, near)
     assert.deepEqual(calls[0], calls[1])
     assert.equal(calls[0][0], 12 * base.triangles)
+    const macro = stones.close(new Vector3(0, 0, 1), 800, true)
+    stones.draw(pass, {}, macro)
+    assert.equal(calls[2][0], 48 * base.triangles)
+    stones.draw(pass, {}, near)
+    assert.deepEqual(calls[3], calls[0])
     assert.deepEqual(stones.supports[0], base)
   } finally {
     stones.destroy()
@@ -145,6 +157,47 @@ test('the main camera refines vegetation and restores the original draws on bypa
     renderer.destroy()
     output.destroy()
     maps.destroy()
+    assert.equal(device.log.live, 0)
+  }
+})
+
+test('Cinematic respects sheet ceilings, fixed capture and adaptive load', () => {
+  const budget = new m.GeometryBudget({ ...m.standardGeometry, enabled: true, cinematic: m.cinematicDefaults })
+  const s = { ...m.preset(0), quality: 'Ultra', sheetTessellation: 2 }
+  const grid = fixed => m.sheetGrid(s, false, budget.scale(fixed).cinematic.denseWater)
+  assert.equal(grid(false), 456)
+  assert.equal(m.sheetGrid(s, true, true), 32)
+  for (const quality of ['Low', 'High']) {
+    const state = { ...s, quality }
+    assert.equal(m.sheetGrid(state, false, true), m.sheetGrid(state))
+  }
+  for (let i = 0; i < 8; i++) budget.sample(10, 60, 0)
+  assert.equal(grid(false), 304)
+  assert.equal(grid(true), 456)
+  assert.equal(budget.scale().cinematic.rocks, false)
+  assert.ok(budget.scale().cinematic.vegetation < budget.scale(true).cinematic.vegetation)
+  assert.equal(budget.scale().cinematic.displacement, .7)
+})
+
+test('Cinematic refines foreground plants twice and selects nearby outcrops within separate budgets', () => {
+  const device = deviceForAudit(), gpu = m.uploadScans(device), field = new m.Field(device, gpu)
+  const s = { ...m.preset(0), foliage: true, foreground: 1, shrubs: 100, space: 'Gorge', pattern: 'None' }
+  const meshes = m.fieldScans().meshes
+  const values = new Float32Array([3, 7].flatMap(id => [.3, 0, 0, 0, 0, .3, 0, 0, 0, 0, .3, .5, id, 0, 1, 0]))
+  const project = (vegetation, rocks) => field.project(s, new Matrix4(), false, undefined, 6000, vegetation, rocks).draws
+  try {
+    field.update(s, undefined, { draws: [0, 5].map((i, first) => ({ ...meshes[i], first, instances: 1, plant: !!first })), values })
+    const runs = project(1, true)
+    assert.deepEqual(runs.map(d => d.level), ['fine', 'macro'])
+    assert.equal(gpu.fine(runs[0]).length, 4 * meshes[0].length)
+    assert.equal(gpu.fine(runs[1]).length, 16 * meshes[5].length)
+    assert.deepEqual(project(0, false).map(d => d.level), [undefined, 'fine'])
+    assert.equal(gpu.fine(project(0, false)[1]).length, 4 * meshes[5].length)
+  } finally {
+    field.destroy()
+    gpu.releaseFine()
+    gpu.indices.destroy()
+    gpu.vertices.destroy()
     assert.equal(device.log.live, 0)
   }
 })

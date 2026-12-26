@@ -465,7 +465,7 @@ export function uploadScans(device: GPUDevice) {
   const narrow = scans.vertices.length / 8 <= 65536 && scans.indices.length % 2 === 0
   const indexFormat: GPUIndexFormat = narrow ? 'uint16' : 'uint32'
   const boxes = localBoxes(scans)
-  const plants = new Map<number, { vertices: GPUBuffer; indices: GPUBuffer; length: number }>()
+  const refined = new Map<number, { vertices: GPUBuffer; indices: GPUBuffer; length: number }>()
   const createReflection = () => {
     const { data, ranges } = reflectionRocks(scans, boxes)
     return { indices: upload(data, GPUBufferUsage.INDEX), ranges }
@@ -478,20 +478,22 @@ export function uploadScans(device: GPUDevice) {
     indexFormat,
     boxes,
     fine(mesh: ScanBatch) {
-      let buffers = plants.get(mesh.start)
+      const macro = mesh.level === 'macro'
+      const key = macro ? -1 - mesh.start : mesh.start
+      let buffers = refined.get(key)
       if (!buffers) {
-        const { vertices, indices } = refineSurface(scans, mesh, boxes.get(mesh.start)!)
+        const { vertices, indices } = refineSurface(scans, mesh, boxes.get(mesh.start)!, macro)
         buffers = { vertices: upload(vertices, GPUBufferUsage.VERTEX), indices: upload(indices, GPUBufferUsage.INDEX), length: indices.length }
-        plants.set(mesh.start, buffers)
+        refined.set(key, buffers)
       }
       return buffers
     },
     releaseFine() {
-      for (const { vertices, indices } of plants.values()) {
+      for (const { vertices, indices } of refined.values()) {
         vertices.destroy()
         indices.destroy()
       }
-      plants.clear()
+      refined.clear()
     },
     get reflection() {
       if (narrow) reflection ??= createReflection()
@@ -558,7 +560,7 @@ export class Field {
     delete this.local
     this.views.length = 2
   }
-  project(s: Settings, vp: Matrix4, mirror: boolean, face?: number, pixels = 0) {
+  project(s: Settings, vp: Matrix4, mirror: boolean, face?: number, pixels = 0, vegetation = 0, rocks = false) {
     if (!this.draws.length) return
     let view = this.views[+mirror]!
     let buffer = this.instances
@@ -579,7 +581,7 @@ export class Field {
     }
     const packed = view.update(s, vp, mirror)
     if (packed) this.device.queue.writeBuffer(buffer, offset, packed)
-    const draws: ScanBatch[] = pixels && !mirror && face === undefined && linearProjection(s) ? view.detail(pixels) : view.draws
+    const draws: ScanBatch[] = pixels && !mirror && face === undefined && linearProjection(s) ? view.detail(pixels, vegetation, rocks) : view.draws
     return { draws, buffer, offset }
   }
   draw(
@@ -597,7 +599,7 @@ export class Field {
     const draws: ScanBatch[] = projected?.draws ?? this.draws
     for (const d of draws) {
       if (!d.instances || (d.plant ? !foliage : mode === 'leaves')) continue
-      if (d.level === 'fine') {
+      if (d.level === 'fine' || d.level === 'macro') {
         const fine = this.meshes.fine(d)
         if (bound !== fine.indices) {
           pass.setVertexBuffer(0, fine.vertices)

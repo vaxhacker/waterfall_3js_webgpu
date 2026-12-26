@@ -371,6 +371,7 @@ class RenderAssets {
   readonly props: PropPass
   private readonly bankFlags: GPUBuffer[]
   readonly bankPasses: GPUBindGroup[] = []
+  private geologyMap?: GPUTextureView
   private bankMaps?: GPUTextureView
   private fanMaps?: GPUTextureView
   private readonly blackCube:GPUTexture
@@ -401,8 +402,9 @@ class RenderAssets {
     this.props = new PropPass(this.pipelines.prop, (data) =>
       this.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
   }
-  bindBanks(maps: GPUTextureView, fans = maps) {
-    if (this.bankMaps === maps && this.fanMaps === fans) return
+  bindBanks(maps: GPUTextureView, surface: GPUTextureView, fans = maps) {
+    if (this.bankMaps === maps && this.fanMaps === fans && this.geologyMap === surface) return
+    this.geologyMap = surface
     this.fanMaps = fans
     this.bankMaps = maps
     for (const [i, buffer] of this.bankFlags.entries())
@@ -410,6 +412,7 @@ class RenderAssets {
         layout: this.pipelines.bankPhase,
         entries: [
           { binding: 0, resource: { buffer } },
+          { binding: 13, resource: surface },
           { binding: 14, resource: maps },
           { binding: 15, resource: fans },
         ],
@@ -542,6 +545,7 @@ export class Renderer {
   ground: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
+  private cinematicStones = false
   private lipStones?: LipStones
   private bed: GPUBuffer
   private bankLight?: GPUTexture
@@ -708,7 +712,10 @@ export class Renderer {
     this.assets.finishTrees = finish
   }
   set geometryScale(scale: GeometryScale) {
-    if (!scale.projected && this.assets.geometryScale.projected) this.assets.scans.releaseFine()
+    const previous = this.assets.geometryScale
+    if ((!scale.projected && previous.projected) || (!scale.cinematic && previous.cinematic)) {
+      this.assets.scans.releaseFine()
+    }
     this.assets.geometryScale = scale
   }
   set halfReflections(half: boolean) {
@@ -2085,7 +2092,10 @@ export class Renderer {
       heat = boiling(s)
     const capillarity = filmCoefficients(s)
     if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain, 0, undefined, sim.boils.apart(s, sim.time).vents)
+    const geometry = this.miniature ? originalScale : this.assets.geometryScale
+    const cinema = geometry.cinematic
     const stream = streamedMaps(this.maps)
+    const surface = cinema && stream?.surfaceView
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
     const galaxy = stream?.galaxyView ?? this.view(this.noise)
@@ -2093,7 +2103,7 @@ export class Renderer {
       s.backdrop, !!stream.galaxyView, !sim.paused && !film && !this.miniature, performance.now(),
     ) : 0
     const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
-    this.assets.bindBanks(stream?.reliefView ?? atlas, stream?.hempView)
+    this.assets.bindBanks(stream?.reliefView ?? atlas, surface ?? this.view(this.noise), stream?.hempView)
     const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
     const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
@@ -2151,8 +2161,9 @@ export class Renderer {
     const { width: fullWidth, height: fullHeight, stride } = film?.plan ?? { width: w, height: h, stride: 1 }
     const scaleX = fullWidth / (w * stride), scaleY = fullHeight / (h * stride)
     const dx = -(film?.offset.x ?? 0) / (w * stride), dy = -(film?.offset.y ?? 0) / (h * stride)
-    const meshSize = sheetGrid(s, this.miniature)
-    const mirrorGrid = Math.min(meshSize, this.miniature ? 32 : [44, 88, 152][q]!)
+    const meshSize = sheetGrid(s, this.miniature, cinema?.denseWater)
+    const standardSheet = cinema?.denseWater ? sheetGrid(s, this.miniature) : meshSize
+    const mirrorGrid = Math.min(standardSheet, this.miniature ? 32 : [44, 88, 152][q]!)
     const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
     const birdLevel = this.birdLevel(s, !!film)
     if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
@@ -2221,8 +2232,8 @@ export class Renderer {
     const redwoods = wooded && this.redwoods?.plant(s, this.land, this.area, haste) ? this.redwoods : undefined
     // Where shadows are turned on later, the trees stay as they are until theirs can be drawn.
     const shaded = shows('redwood shadows', wooded && s.shadows, '', () => p.warmRedwoodShadows())
-    const geometry = this.miniature ? originalScale : this.assets.geometryScale
-    if (!geometry.projected) this.stones?.releaseFine()
+    if (!geometry.projected || (!cinema && this.cinematicStones)) this.stones?.releaseFine()
+    this.cinematicStones = !!cinema
     const grain = this.miniature ? 0 : q + 1
     if (s.xmasTrees) this.christmas ??= new ChristmasTrees(device, p.xmasFrame)
     else if (this.christmas) {
@@ -2835,7 +2846,7 @@ export class Renderer {
       const texel = this.terrain.spacing / s.basin
       real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...towerLight(s, christmas?.lamps(s) ?? noTreeLamps, this.land),
         s.ambient ? s.bankLightmap / 100 : 0, this.terrain.spacing, .5 * texel, 3 * texel,
-        geometry.projected, geometry.micro, 0, 0, ...weight,
+        geometry.projected, geometry.micro, cinema?.displacement ?? 0, surface ? stream!.surfaceMean : 0, ...weight,
         ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil,
         lipStones?.any ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
         lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.lipFoam / 100,
@@ -2888,6 +2899,7 @@ export class Renderer {
       s.shadows &&
       [
         stream?.detailed,
+        cinema?.displacement,
         !!fans,
         reliefLayers,
         s.cityBasin ? cityService.join() : '',
@@ -2977,7 +2989,7 @@ export class Renderer {
     // Its shared copy is a 1024² depth image and only exists once the
     // same light has survived two animated shadow refreshes.
     const fixedLight = shadowKey && !this.miniature && s.space === 'Gorge' && s.pattern === 'None' &&
-      s.foliage && s.sway && this.architecture.start >= 400000 ? azimuth + '/' + altitude : ''
+      s.foliage && s.sway && this.architecture.start >= 400000 ? azimuth + '/' + altitude + '/' + (cinema?.displacement ?? 0) : ''
     if (this.stoneLight !== fixedLight) this.releaseFixedShadow()
     if (shadowKey && (this.shadowKey !== shadowKey || (windChanged && !gentleGust))) {
       this.field.shadows(s)
@@ -3406,8 +3418,8 @@ export class Renderer {
       const perMeter = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
       const detailScale = i ? 0 : geometry.projected
       const finePixels = linearProjection(s) ? perMeter * detailScale : 0
-      const close = this.stones?.close(camera.camera.position, finePixels)
-      const projected = this.field.project(s, vp, !!i, undefined, finePixels)
+      const close = this.stones?.close(camera.camera.position, finePixels, cinema?.rocks)
+      const projected = this.field.project(s, vp, !!i, undefined, finePixels, cinema?.vegetation, cinema?.rocks)
       const scanPass = variant(scanned)
       this.field.draw(pass, scanPass, s.foliage, projected, i ? mirrorScans : 'all')
       lipStones?.draw(pass, scanPass)
@@ -3418,7 +3430,7 @@ export class Renderer {
       drawSlide(pass, variant)
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
       iceCone?.draw(pass, () => variant(p.icicles), () => variant(p.iceGround), () => variant(p.iceShell))
-      const plantPixels = perMeter * (detailScale || 1)
+      const plantPixels = perMeter * (detailScale || 1) * (i ? 1 : 1 + .5 * (cinema?.vegetation ?? 0))
       if (grove) {
         grove.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, plantPixels * [.6, 1, 1.3][q]!, this.miniature || !q ? 0 : i ? 1 : 2)
         pass.setPipeline(variant(p.grove))
