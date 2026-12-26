@@ -132,7 +132,7 @@ npm run play
 
 Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
 
-The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
+The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. While you are in full screen or streaming, including while connecting or reconnecting, the notification stays hidden and the app waits to update. When you return, a pending update gives you a fresh 15 seconds before it saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
 ## Go to a random scene
 
