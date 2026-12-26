@@ -27,7 +27,6 @@ import { rackOrder } from '../sim/rack-edit'
 import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { soundPrograms } from './mix-programs'
 import './audio'
-import './company-seal'
 import './preset-picker'
 import './master-compressor'
 import './tape'
@@ -44,10 +43,12 @@ import mixerSkin from './styles/mixer.css'
 
 const titles:Record<Editor,string>={
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  BLKH0LE:'BLKH0LE', Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
+  BLKH0LE:'BLKH0LE', Dry:'Dry DSP · Before returns', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
 const maker = html`<div class="maker" aria-hidden="true">
-  <div class="plate"><company-seal></company-seal><i>${brand.company}</i></div>
+  <div class="plate"><svg viewBox="0 0 42 26" width="40" height="25" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      <path d="M2 4h18q6 0 6 6v7M7 8h10q5 0 5 6v5M12 12h3q3 0 3 5M30 6v12M34 3v12M4 22q4-4 8 0t8 0 8 0 8 0"/>
+    </svg><i>${brand.company}</i></div>
 </div>`
 const sourceIds = mixerBuses.map(({ id }) => id)
 const sourceIndex = new Map(sourceIds.map((id, i) => [id, i]))
@@ -112,6 +113,7 @@ export class SoundMixer extends AudioPanel {
     super()
     this.showAll=false
     this.mapping='audioLevel'
+    this.folded.add('MasterDry')
     new PinController(this)
   }
 
@@ -340,8 +342,7 @@ export class SoundMixer extends AudioPanel {
           aria-description="Unmute all sources and returns. Keep solos and levels."
           @click=${()=>this.resetSwitches('Mute')}>Clear mutes</button>
       </div>
-      <div class="routing">
-        <span>Map · ${controls[this.mapping][0]}</span>
+      <div class="routing" role="group" aria-label=${controls[this.mapping][0]} title=${controls[this.mapping][0]}>
         ${this.routing(this.mapping)}
       </div>
     </header>`
@@ -371,8 +372,20 @@ export class SoundMixer extends AudioPanel {
         @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore=event.detail}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
-      case 'Source':
-      case 'Sound':return html`<sound-studio .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
+      case 'Dry':return html`<div class="dry-fx">
+        ${(['audioDrive','audioCutoff','audioEcho','audioOrbit'] as const).map(key=>{
+          const power = `${key}Off` as const
+          const label = controls[key][0]
+          return html`<section aria-label=${label}>
+            <button type="button" data-setting=${power} aria-label=${label + ' enabled'}
+              aria-pressed=${s[power] < .5}
+              @click=${()=>this.tune({ [power]: +(s[power] < .5) })}>${s[power] < .5 ? 'On' : 'Off'}</button>
+            ${this.dial(key, label)}
+          </section>`
+        })}
+        <small>Dry mix only · Drive → low pass → parallel echo and trails · Returns join after these effects</small>
+      </div>`
+      case 'Source':return html`<sound-studio .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
     }
   }
@@ -390,7 +403,7 @@ export class SoundMixer extends AudioPanel {
   }
   private rack() {
     const id = this.track
-    const first = id==='Master' ? 'Sound' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
+    const first = id==='Master' ? 'Dry' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
     return html`${this.fixed(first,1)}
       ${this.effects.channel(id, {
         scene: this.scene, sampleRate: this.sampleRate, reader: this.reader,

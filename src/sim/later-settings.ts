@@ -47,6 +47,11 @@ export const laterDefaults = {
   ...depthDefaults,
   ...fieldMics.defaults,
   ...mood.defaults,
+  audioDriveOff: 0,
+  audioCutoffOff: 0,
+  audioEchoOff: 0,
+  audioOrbitOff: 0,
   audioNightGlass: 0,
+  audioWaterTone: -1, audioWaterMuteLevel: 0, audioWaterMuteTone: 0,
   ...fittedLandscape,
 }
