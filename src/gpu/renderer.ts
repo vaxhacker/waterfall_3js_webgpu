@@ -15,6 +15,7 @@ import type { DisplayPass } from './reconstruction'
 import { Relief } from './relief'
 import { VideoEffects } from './video-effects'
 import { videoEffectsActive } from '../sim/video-effects'
+import { underwaterUniforms, waterSamples } from '../sim/underwater'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { GalaxyArrival, staticSkyKey } from './static-sky'
@@ -2010,7 +2011,7 @@ export class Renderer {
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
     const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
-    const { shifts, places, pool, weight } = clock.followLayers(s, photographic(s), {
+    const { shifts, places, pool, weight, submerged } = clock.followLayers(s, photographic(s), {
       flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
       splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
     }, sim.transit.coilLead(s))
@@ -2260,6 +2261,7 @@ export class Renderer {
     let uniformLength = 0
     let photoOffset = 0, mistOffset = 0, canopyOffset = 0
     const survey = rays >= 3 && !this.miniature ? (rays >= 4 ? 192 : 128) : 0
+    const diveSamples = waterSamples(this.focusRays && !film, this.rayScale, this.rayLevel)
     if (survey !== (this.lightGrid?.side ?? 0)) {
       this.lightGrid?.destroy()
       delete this.lightGrid
@@ -2455,7 +2457,7 @@ export class Renderer {
         s.depth,
         s.foreground,
         s.shoreFoam * (boil ? lapShare(s, discharge, riverVelocity(s)) : 1),
-        floor?.clarity(s.clearWater) ?? s.clearWater,
+        floor?.clarity(s.clearWater, s.diveSediment) ?? s.clearWater,
         s.swell,
         s.glass,
         s.current,
@@ -2852,7 +2854,8 @@ export class Renderer {
         `${this.area} ${s.basin} ${q} ${rays} ${this.rayScale} ${focused} ${rt.mirror.width} ${rt.mirror.height} ` +
         `${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale)
+        +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale,
+        ...underwaterUniforms(s, diveSamples), ...submerged)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -3154,7 +3157,7 @@ export class Renderer {
     const sprayCount = s.freeze < 100 && s.spray > 0 && flowing && !slide ? [2600, 8500, 24000][q]! : 0
     const jets = flowing && s.freeze < 100 ? Math.round([720, 2450, 7200][q]! * s.jetSpray / 100) : 0
     const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
-      ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
+      ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water') * (diveSamples / 10))
       : 0
     const slideSpray = slide && flowing ? slideDrops(s, q) : 0
     const airBehind = (mirror: boolean) => {

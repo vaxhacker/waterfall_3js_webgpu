@@ -4,6 +4,7 @@ import { works } from './headworks-design'
 import { hasLakeCliff } from './lake-cliff'
 import { slideHolds } from './rock-slide'
 import { logarithmicDial } from './dials'
+import { shaftPower, particleAmount } from './underwater'
 import { gradeAngle } from './zones'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
@@ -253,8 +254,19 @@ function interpolate(
 ) {
   for (const key of dials) {
     const f = stagger ? morphTravel(t, lag, water.has(key) ? 0 : lens.has(key) ? 1 : 0.5) : smooth(t)
-    const a = key === 'lensMm' ? baseFocalLength(from) : from[key],
+    let a = key === 'lensMm' ? baseFocalLength(from) : from[key],
       b = key === 'lensMm' ? baseFocalLength(to) : to[key]
+    // A linked dial is stored as -1. Fade from the light or density it
+    // actually shows, retaining the link at either exact endpoint.
+    if (f > 0 && f < 1 && (a < 0) !== (b < 0)) {
+      if (key === 'diveShafts') {
+        a = shaftPower(from) * 100
+        b = shaftPower(to) * 100
+      } else if (key === 'diveParticles') {
+        a = particleAmount(from)
+        b = particleAmount(to)
+      }
+    }
     const [, min, max, step, unit] = controls[key]
     const hue =
       key === 'patternRim' ||

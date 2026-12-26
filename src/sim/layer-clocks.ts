@@ -70,6 +70,11 @@ export function waterLayers(s: Settings, photoreal: boolean) {
     marks: { flights: clumpMarks ** clumps },
     pool,
     current: times(pool, .49 + 3.9 * s.current),
+    // Grains share the wrinkle field but can lag or stop independently.
+    grainAcross: times(pool, s.diveDrift),
+    grainAlong: times(pool, s.diveDrift * (.49 + 3.9 * s.current)),
+    grainFall: { scene: s.diveDrift },
+    caustic: { scene: s.causticPace },
     // The broad foam arms follow the outer current. The shader adds
     // local shear around this angle over a short, bounded interval.
     whirl: { scene: .38 * whirlField(s).speed / s.whirlRadius },
@@ -183,6 +188,8 @@ export class LayerClocks {
     this.apart = apart
     // Where the bends of the current start over, twice in a unit of its water, and the turn of the waves around the foot.
     return { shifts, places: [...places, clumps, (come.whirl ?? 0) % (2 * Math.PI)], pool: [...pool, .5 * come.pool! % 1, come.plunge! % (2 * Math.PI)],
+      submerged: [withoutRounds(.33 * come.grainAcross!) / 8, (-.028 * come.grainFall!) % 64,
+        withoutRounds(-come.grainAlong!) / 8, come.caustic!],
       weight: [weight.scene, fallen, ...inBlocks(fallen)] }
   }
   fork() {

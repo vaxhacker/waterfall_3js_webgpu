@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict'
+import { waterPanel } from './water-panel.mjs'
+
+export async function checkUnderwater(page) {
+  await waterPanel(page, 'underwater', async ({ host, button, input, read }) => {
+    const path = await read('path')
+    await button('Dive in').click()
+    assert.equal(await read('diveEnabled'), true)
+    await button('Tropical Lagoon').click()
+    assert.equal(await read('diveShafts'), 190)
+    await input('diveShafts').press('Home')
+    assert.equal(await read('diveShafts'), -1)
+    await input('diveShafts').press('ArrowRight')
+    assert.equal(await read('diveShafts'), 0)
+    assert.equal(await read('caustics'), 2.25)
+    await input('diveParticles').press('End')
+    assert.equal(await read('diveParticles'), 100)
+    assert.equal(await read('diveBubbles'), 33)
+    await button('Follow bubbles').click()
+    assert.equal(await read('diveParticles'), -1)
+    await button('Original').click()
+    assert.equal(await read('diveShafts'), -1)
+    await button('Exit dive').click()
+    assert.equal(await read('path'), path)
+    assert.equal(await read('diveEnabled'), false)
+    await host.evaluate(view => { view.settings = { ...view.base, diveShaftWidth: 2.75 } })
+    await host.locator('[data-param=diveShaftWidth] precise-value output').filter({ hasText: '2.75' }).waitFor()
+  })
+}

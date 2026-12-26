@@ -49,7 +49,11 @@ Try the same camera with [maple syrup](https://thewaterfall.co/#p=1l4doxy). **Ap
 
 ### Go underwater
 
-Sun shafts follow the water level and the terrain shadow at the beam entry point. Dive bubbles also control fine drifting particles. In rain, look at the landing to see rings stretch in the return currents. Rock films collect water from rain and spray, then dry faster under a high sun or in a crosswind. The photographic curtain follows up to four scattering events through aerated water. In a rainbow scene, crosswind carries the droplet cloud while the sun fixes the arc.
+Sun shafts follow the water level and the terrain shadow at the beam entry point. Older scenes tie drifting particles to bubbles and sun shafts to caustics. In rain, look at the landing to see rings stretch in the return currents. Rock films collect water from rain and spray, then dry faster under a high sun or in a crosswind. The photographic curtain follows up to four scattering events through aerated water. In a rainbow scene, crosswind carries the droplet cloud while the sun fixes the arc.
+
+Open **Apps → UNDERWATER** and choose **Dive in** to sample the water through the scene camera. Its readout shows actual depth as waves pass. **Exit dive** returns to the ordinary camera. Try **Crystal Spring**, **Glacial Melt**, **Muddy Flood**, **Tropical Lagoon** or **Deep Abyss**. The presets change lighting, clarity and suspended material without moving the camera. **Original** restores the default optics.
+
+Adjust shaft intensity, width and penetration independently of the caustic pattern. Set particle density, size and drift separately from rising bubbles and their turbulence. Use **Follow caustics** or **Follow bubbles** to restore either link. Raise **Water tint** to reveal the hue. **Visibility** adds attenuation over distance, and **Depth falloff** controls dimming as the lens descends. **Sediment haze** scales the effect of actual eroded grains on clarity without changing the bed. Auto can reduce the number of underwater samples to keep the simulation moving.
 
 Open **Apps → GR1PH4ND → Shot preset → Waterline**. The camera descends over 3.2 seconds. In **Dive**, drag the orange dot up or down to set height. Drag sideways to adjust time. Turn on **Repeat dive** and set **Surface travel** high enough to break the surface. Turn off **Waterline camera** to go back to the normal path.
 
@@ -825,6 +829,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
 | Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
+| Apps → UNDERWATER | Preview the waterline camera and adjust absorption, scattering, shafts, particles, bubbles and moving caustics. |
 | Apps → GR1PH4ND | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
 | Apps → LENS | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
 | Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |

@@ -234,9 +234,7 @@ fn barkAt(part:u32,uv:vec3f,a:f32,s:f32,seed:f32)->Bark{
     gloss=mix(.1,.2+.4*sat(relief),sat(wet))*(1.-.8*moss);
     // Clear shallow water throws moving light on the wood.
     if(height<0.){
-      let flow=p.xz*3.+g.eye.w*.39;
-      let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*.6)-1.);
-      color*=1.+g.river.y*2.6*exp(-caustic*30.);
+      color*=stoneCaustic(p.xz);
     }
   }
   if(g.style.x==FANTASY){color=patina(color,p,n,true);}
