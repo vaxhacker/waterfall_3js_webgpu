@@ -56,7 +56,8 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
-import { groupControls, groupDefaults } from './setting-groups'
+import { placementSettings } from './moss'
+import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
@@ -152,6 +153,13 @@ import type { StoneColor, StoneShape } from './stone'
 // Keep the original pool controls at their saved indices.
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
+// Riveria keeps its dials together. The replacement switch was added just
+// after the last 1.12.1 group. Keep that slot when more groups arrive.
+function withPoolSwitch<P extends 'controls' | 'defaults', T>(part: P, resortReplace: T) {
+  const groups = settingGroups.map(group => group === placementSettings
+    ? { ...group[part], resortReplace } : group[part])
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & { resortReplace: T }
+}
 export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
@@ -1064,8 +1072,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...groupControls,
-  resortReplace: replaceControl,
+  ...withPoolSwitch('controls', replaceControl),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1280,9 +1287,7 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...groupDefaults,
-  // Links and saved work count on the order of settings. New ones go last.
-  resortReplace,
+  ...withPoolSwitch('defaults', resortReplace),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
