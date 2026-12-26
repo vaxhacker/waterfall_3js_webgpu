@@ -1406,3 +1406,26 @@ test('white water loses the lip shadow downstream without flattening moving fold
   assert.ok(shadow(1) < .4 * shadow(0))
   assert.ok(column({}, 0, .4, .85, 1) - column({}, 0, -.4, .85, 1) > 1)
 })
+
+test('spray crosses a narrow slit in passing and leaves the brink and separate jets alone', async () => {
+  const spray = shaderFunction(await wgsl('falls'), 'ribbonSpray')
+  for (const gap of [.07, .12]) {
+    for (const cover of [0, .12, .54, 1]) {
+      for (const parcel of [.12, .35, .62, .9]) {
+        assert.equal(spray({}, cover, gap, 1, parcel, 0), cover, 'no liquid water')
+        assert.equal(spray({}, cover, gap, .09, parcel, 1), cover, 'solid brink')
+        assert.equal(spray({}, cover, .18, .8, parcel, 1), cover, 'separate jets')
+        const full = spray({}, cover, gap, .8, parcel, 1)
+        assert.ok(full >= cover && full <= 1)
+        const partial = spray({}, cover, gap, .8, parcel, .5)
+        assert.ok(Math.abs(partial - (cover + full) / 2) < 1e-6)
+      }
+    }
+    const passing = [.1, .32, .51, .72].map(parcel => spray({}, 0, gap, .6, parcel, 1))
+    assert.equal(passing[0], 0)
+    assert.ok(passing[1] > 0 && passing[1] < .5 && passing[2] > .9)
+    assert.ok(passing[3] > passing[2] && passing[3] < 1)
+  }
+  const split = [.12, .135, .15, .165, .18].map(gap => spray({}, .2, gap, .8, .6, 1))
+  assert.ok(split.every((value, i) => i === 0 || value < split[i - 1]))
+})
