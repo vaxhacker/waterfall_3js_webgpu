@@ -36,8 +36,9 @@ assert.ok(cameraOnly || existsSync(process.env.CASCADE_DAWN),
 const file = '.cache/clipping-' + tag + '.json'
 await mkdir('.cache', { recursive: true })
 const probe = !cameraOnly && await waterProbe()
-let sheet
+let sheet, landscape
 const device = deviceForAudit((spec, indexCount) => {
+  if (spec.vertex.entryPoint === 'rockVS') landscape = spec.vertex.module.code
   const entry = spec.fragment?.entryPoint
   if (entry === 'slideFS' || (entry === 'fallsFS' && spec.depthStencil.depthWriteEnabled)) sheet = { spec, indexCount }
 })
@@ -73,13 +74,15 @@ async function audit(index) {
       camera.update(16/9, s.fov, 0, s, sim.terrain, sim)
       if (!frames.includes(frame)) continue
       for (const value of Object.values(device.log)) if (Array.isArray(value)) value.length = 0
-      sheet = undefined
+      sheet = landscape = undefined
       stage.draw(output, s, steps, dt, 0)
       const global = device.log.uniforms.find(u => u.length === globalsLength)
       assert.ok(global)
       const level = readGlobal(global, 'orrery')[3] + readGlobal(global, 'flood')[0]
       const shots = probe && sheet && await probe.read(sheet, global, contact(renderer))
-      const { stone, near } = geometry(m, m.landscapes.read(s), renderer, camera.camera, shots)
+      const land = m.landscapes.read(s)
+      const moving = probe && (s.skiff || s.tideWheel) ? await probe.waterfront(land, global, landscape) : undefined
+      const { stone, near } = geometry(m, land, renderer, camera.camera, shots, moving)
       const water = shots ? traceWater(stone, shots, level, m.slides(s)) : []
       const status = cameraOnly ? 'camera only' : !sheet ? 'no draw' : water.length ? 'sampled' : 'no wet samples'
       checks.push({ frame, status, near, water })
