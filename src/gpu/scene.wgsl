@@ -897,21 +897,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let strength=sat(wet)*g.stability.z*unresolved*(.22+.78*grazing);
   return min(1.,sqrt(rough*rough+strength*min(.088,.018+.093*variance)));
 }
-// The terrain grid samples vertices at integer coordinates. Keep the
-// repeating material sampler inside the first and last texel centers.
-@group(0) @binding(14) var bankMap:texture_2d<f32>;
-fn bankSkyFill(p:vec3f)->f32 {
-  if(g.bankLight.x<=0.){return g.ambient.x;}
-  let uv=(p.xz-vec2f(0.,g.pool.y))/g.pool.x+.5+g.bankLight.z;
-  let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
-  if(edge<=g.bankLight.z){return g.ambient.x;}
-  let sample=textureSampleLevel(bankMap,linear,uv,0.).rg;
-  let height=sample.y*32.-8.;
-  let near=1.-smoothstep(.2+g.bankLight.y,1.6,abs(p.y-height));
-  let amount=sample.x*near*smoothstep(g.bankLight.z,g.bankLight.w,edge);
-  return g.ambient.x*(1.-g.bankLight.x*amount);
-}
-
 // Reuse each bank pipeline for the depth fill and final color. Keep the
 // reflected waterline discard identical before either branch.
 @group(1) @binding(0) var<uniform> bankDepthOnly:u32;
@@ -1400,7 +1385,8 @@ fn bankSkyFill(p:vec3f)->f32 {
   let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned*sprayTransmission(p);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
   var skyFill=g.ambient.x;
-  if(kind==0||plant){skyFill=bankSkyFill(p);}
+  // Two-sided leaves keep the same sky direction from either camera.
+  if(kind==0||plant){skyFill=bankSkyFill(p,select(n,normalize(v.normal),plant));}
   let ambient=skyFill*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
@@ -1752,7 +1738,7 @@ fn leafEdge(v:Scan)->ZonePixel {
   if(a<=low || a>=coreOpacity()){discard;}
   let view=normalize(g.eye.xyz-v.p);
   let n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
-  let sky=bankSkyFill(v.p)*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
+  let sky=bankSkyFill(v.p,normalize(v.n))*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
   let direct=lightColor()*(sat(dot(n,g.sun.xyz))*.32+leafGlint(n,view))*shadow(v.p+n*.006);
   let pigment=mix(vec3f(.815,.99,.57),vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z));
   let c=pow(tex.rgb,vec3f(2.2))*v.data.z*pigment*(sky+direct);
@@ -1981,7 +1967,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w))*sprayTransmission(p);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
-  let skyLight=bankSkyFill(p)*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
+  let skyLight=bankSkyFill(p,select(n,normalize(v.n),plant))*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
   let leafLight=select(vec3f(0.),leafGlint(n,view),plant);
   if(!glacier){albedo=mix(albedo,vec3f(.76,.85,.92),snow);}
   let variance=(dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n)))*g.sampling.x*g.sampling.x;

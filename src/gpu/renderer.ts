@@ -101,7 +101,7 @@ import { landscapes } from './cache'
 import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import { hasBuildings, landParts } from '../sim/land-parts'
-import { bakeBankLight } from './bank-lightmap'
+import { BankLightmap } from './bank-lightmap'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
@@ -544,8 +544,7 @@ export class Renderer {
   private stones: PlacedStones | undefined
   private lipStones?: LipStones
   private bed: GPUBuffer
-  private bankLight?: GPUTexture
-  private bakedHeights?: Float32Array
+  private readonly bankLight = new BankLightmap()
   private floor?: GPUBuffer
   private readonly shared: GPUBindingResource[]
   private sunGroup?: GPUBindGroup
@@ -1254,7 +1253,7 @@ export class Renderer {
             patterns?.view ?? galaxy,
             dye,
             { buffer: this.contact },
-            this.view(this.bankLight ?? this.noise),
+            this.view(this.bankLight.texture ?? this.noise),
             { buffer: this.mist?.sunlight ?? this.bed },
           ]
           const bindShaded = (uniform: GPUBuffer, shade?: GPUTextureView) => this.group(p.globals, resources(uniform, shade))
@@ -1501,7 +1500,7 @@ export class Renderer {
     this.spheres?.destroy()
     this.curtainProbe?.destroy()
     this.history?.destroy()
-    this.bankLight?.destroy()
+    this.bankLight.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
     this.slide?.destroy()
@@ -1786,27 +1785,6 @@ export class Renderer {
     this.releaseFixedShadow()
   }
 
-  // Each renderer owns its map, including during a crossfade. The final
-  // terrain includes the slide and placed rocks. Panning and changing
-  // sky or lightmap strength only update uniforms.
-  private updateBankLight() {
-    const { heights } = this.terrain
-    if (this.bakedHeights === heights) return
-    const side = Math.sqrt(heights.length)
-    if (!this.bankLight) {
-      this.bankLight = this.device.createTexture({
-        label: 'Bank sky occlusion and height',
-        size: [side, side],
-        format: 'rg8unorm',
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-      })
-      delete this.bindings
-    }
-    this.device.queue.writeTexture({ texture: this.bankLight }, bakeBankLight(this.terrain),
-      { bytesPerRow: 2 * side }, [side, side])
-    this.bakedHeights = heights
-  }
-
   render(
     output: GPUTexture,
     camera: CameraRig,
@@ -1827,7 +1805,7 @@ export class Renderer {
     const w = layer?.source ? layer.width : output.width,
       h = layer?.source ? layer.height : output.height
     this.syncTerrain(s, sim, undefined, true)
-    if (s.bankLightmap && s.ambient) this.updateBankLight()
+    if (s.bankLightmap && s.ambient && this.bankLight.update(device, this.terrain)) delete this.bindings
     // Upload one shared contact field before drawing the opaque floor,
     // film, spray and objects. A paused edit has no integration step.
     const floor = sim.syncFloor(s)
