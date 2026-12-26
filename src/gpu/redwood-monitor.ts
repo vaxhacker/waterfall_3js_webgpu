@@ -70,7 +70,7 @@ const away = 900
 /** Low light from the left rakes across the ridges of the bark. */
 const raking: WindowLight = { ...daylight, sun: [-.74, .50, .45] }
 /** At the foot it comes through the crowns of the forest behind the fog. */
-const filtered: WindowLight = { ...raking, day: .42, forest: .9 }
+const filtered: WindowLight = { ...raking, day: .52, forest: .9 }
 const facing = Math.PI / 2, widest = 4096
 /** Milliseconds of a frame for a tree that grows. */
 const share = 5
@@ -180,7 +180,7 @@ export class RedwoodMonitor {
       const shown = foot ? this.stand(across / down, look.redwoodHeight) : this.stepBack(across / down, metres, left, look.redwoodHeight)
       camera.aspect = across / down
       camera.updateProjectionMatrix()
-      stage.light(frame, camera, width, height, { ...foot ? filtered : raking, still: !foot || !s.redwoodSway })
+      stage.light(frame, camera, width, height, { ...foot ? filtered : { ...raking, forest: .45 }, still: !foot || !s.redwoodSway })
       this.key = next.key
       this.next = undefined
       const color = stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
