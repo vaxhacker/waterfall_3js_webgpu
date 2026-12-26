@@ -157,7 +157,7 @@ export class HushStudio extends InstrumentPanel {
       <div class="count">
         <h3>Herd <output aria-live="polite">${count} of ${deerLimit}</output></h3>
         <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
-        <button type="button" class="plain add" data-setting="deer" aria-description=${advice.deer} data-tip=${advice.deer}
+        <button type="button" class="plain add" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer}
           ?disabled=${!herding || !offer || herding.full} @click=${() => this.add()}>Add a deer</button>
       </div>
       <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .offer=${offer} .watchVideo=${this.watchVideo} @place-add=${(e: CustomEvent<Site>) => this.add(e.detail)}></deer-map>

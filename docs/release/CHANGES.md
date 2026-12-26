@@ -14,7 +14,7 @@
 - Dye and foam curl together where the waterfall hits the pool. Try Ribbon Candy. SunO))) can shade rocks and foliage where the banks block the sky.
 - In Performance, try Virtualized Geometry for finer plants and boulders up close. Auto water ray tracing follows your frame target. In Photo, choose Path tracing to sample reflections and indirect light in a frozen pool view.
 - History remembers its window size. Automatic updates preserve unfinished tour JSON. A move queued for the beat keeps going when a frame lands exactly on that beat.
-- The gold spheres in Water Supply, Oxygen, One Gold Visor no longer cast a grid of bright spots. Radio at the Narrows and Two Signals West lose a stray side stream while older edits keep their original flow.
+- The gold spheres in Water Supply, Oxygen, One Gold Visor no longer cast a grid of bright spots. Radio at the Narrows and Two Signals West lose a stray side stream while older edits keep their original flow. On Jupiter, the Milky Way fades in as it loads.
 
 ## 1.11.1 · Smooth the crest of the falls
 
