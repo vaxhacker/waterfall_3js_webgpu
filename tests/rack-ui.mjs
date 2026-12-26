@@ -308,6 +308,22 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape'])
     await mixer.getByRole('button', { name: 'Remove Glue compressor' }).click()
     assert.deepEqual(await order(), ['Source', 'EQ', 'Tape'])
+    // On a phone, the title gets the first line and the role shares the meter row.
+    const originalSize = page.viewportSize()
+    for (const width of [320, 375, 640]) {
+      await page.setViewportSize({ width, height: 850 })
+      const labels = await mixer.locator('.editor > rack-device').evaluateAll(async rows => {
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        return rows.map(el => {
+          const root = el.shadowRoot, header = root.querySelector('header'), role = root.querySelector('.role')
+          const tag = role.getBoundingClientRect(), meter = root.querySelector('stereo-meter').getBoundingClientRect()
+          const clear = tag.right <= meter.left || meter.right <= tag.left
+          return tag.width && clear && header.scrollWidth <= header.clientWidth + 1 ? role.textContent : 'clipped'
+        })
+      })
+      assert.deepEqual(labels, ['Fixed', 'Insert', 'Insert'], width + 'px')
+    }
+    await page.setViewportSize(originalSize)
     await mixer.locator('.chain-title').click()
     assert.equal(await mixer.locator('.editor').count(), 0)
     for (const [key, face] of [
