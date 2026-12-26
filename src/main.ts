@@ -1,3 +1,4 @@
+import type { PilotSession } from './ui/pathfinder'
 import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
@@ -622,10 +623,29 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (active !== controlFrame.active) this.requestUpdate()
   }
   private lastInput = 0
+  private pilotControls?: PilotSession['update']
+  private pilot = (event: CustomEvent<PilotSession>) => {
+    if (!this.lab.ready || this.tour || this.track.active || this.lab.crossfader || this.pilotControls) return
+    this.clearKeys()
+    this.lab.pilot = event.detail.flight
+    this.pilotControls = event.detail.update
+    this.toggleAttribute('piloting', true)
+    event.detail.leave = () => {
+      delete this.lab.pilot
+      delete this.pilotControls
+      this.toggleAttribute('piloting', false)
+      this.clearKeys()
+      this.lab.invalidate()
+    }
+  }
   private readControls = (now: number) => {
     const dt = Math.min(.1, Math.max(0, (now - this.lastInput) / 1000))
     this.lastInput = now
     const { devices, lab } = this
+    if (this.pilotControls) {
+      this.pilotControls(document.hidden || !document.hasFocus() ? 0 : dt, devices.enabled, devices.deadZone)
+      return
+    }
     const pads = devices.enabled ? devices.gamepads() : undefined
     if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
     if (!lab.ready || document.hidden || !document.hasFocus() || this.popup || this.photo.busy || this.score.busy ||
@@ -3145,6 +3165,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (detail) audio.beginVoice(detail, slot)
   }
   private key = (e: KeyboardEvent) => {
+    if (this.pilotControls) return
     // Tab chooses the button that Space presses, even the one clicked last.
     if (e.key === 'Tab') this.clicked = undefined
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
@@ -3664,6 +3685,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .heading=${id === 'mixer' ? 'Channel mixer' : appDirectory[id].title} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
+      @pilot-enter=${this.pilot}
+      @pilot-video=${this.record}
       @bindings-change=${() => this.requestUpdate()}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}

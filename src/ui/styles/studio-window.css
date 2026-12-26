@@ -167,6 +167,7 @@ small {
   }
 }
 
+:host(#pathfinder) { --window-width: 630px; }
 :host(#bindings) { --window-width: 1000px; }
 @media (width < 805px) {
   :host(#bindings) { top: 8px; --window-height: calc(100dvh - 16px); }
