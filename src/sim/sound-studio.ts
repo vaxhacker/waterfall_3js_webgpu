@@ -1,3 +1,4 @@
+import { dryDSP } from './dry-dsp'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
@@ -34,12 +35,14 @@ import type { TapeId } from './tape-design'
 import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
 import { createMixer, type MeterReader, noSignal } from './mixer'
+import { flowIntensity, mixResponse } from './deck-level'
+import { waterTone } from './water-response'
 import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
 import { wildlifeVoices } from './wildlife'
 import { createFire } from './fire-sound'
 import { metalCenter, metalDials } from './metal-design'
-import { createSoundscape, createTrails, type SoundScene } from './soundscape'
+import { createSoundscape, type SoundScene } from './soundscape'
 import type { AreaResponse } from './environmental-acoustics'
 import { audioDefaults, type AudioDesign } from './audio-design'
 
@@ -188,31 +191,7 @@ export function createStudio(
     return limiter
   }
 
-  // The two parallel returns meet this dry path just before Master.
-  function processBus() {
-    const input = gain(1)
-    const drive = gain(1)
-    const tone = filter('lowpass', 9800)
-    const output = gain(1)
-    input.connect(filter('highpass', 27)).connect(drive).connect(saturate()).connect(tone).connect(output)
-    const delay = ctx.createDelay(2)
-    const echo = gain(0)
-    const feedback = gain(0)
-    tone.connect(delay).connect(filter('lowpass', 3400)).connect(echo).connect(output)
-    echo.connect(feedback).connect(delay)
-    let trails: ReturnType<typeof createTrails> | undefined
-    function update(s: AudioDesign) {
-      set(drive.gain, 1 + 9 * (s.audioDrive / 100) ** 2)
-      set(tone.frequency, Math.min(s.audioCutoff, ctx.sampleRate * 0.47))
-      set(delay.delayTime, 45 / s.audioTempo)
-      set(echo.gain, s.audioEcho * 0.008)
-      set(feedback.gain, 0.77)
-      if (s.audioOrbit) trails ??= createTrails(nodes, tone, output)
-      trails?.(s)
-    }
-    return { input, output, update }
-  }
-  const dryBus = processBus()
+  const dryBus = dryDSP(nodes)
   const sum = gain(1)
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
@@ -563,9 +542,8 @@ export function createStudio(
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
-    const follow = s.audioResponse / 100
-    const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
-    const response = 1 - follow + follow * intensity
+    const intensity = flowIntensity(flow, distance)
+    const response = mixResponse(s, intensity)
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
@@ -585,7 +563,8 @@ export function createStudio(
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
-    const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)
+    const color = waterTone(s)
+    const cutoff = 7200 * (1 - color) + color * (2100 + 7000 * intensity)
     for (const strip of [falls, recording]) {
       set(strip.inlet.gain, 1 - s.audioSwell * 0.005)
       set(strip.foam.frequency, cutoff)

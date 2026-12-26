@@ -43,3 +43,9 @@ Run `npm run play -- --test --background --audio`. The [effect-chain fixture](..
 | Worklet shutdown after moves, bypass, removal and close | No tracked port left open |
 
 The fixture also checks mute, solo, a disconnected key, failed module loading, cancellation during startup, EQ taps across a live Master move and cue identity. These are browser signal measurements. Hardware latency and listening quality require separate checks.
+
+## Dry DSP and scene response
+
+Master opens with the dry path folded. Its Overdrive, Tone cutoff, Dotted echo and Stereo trails processors each have independent bypass. The 27 Hz blocking filter belongs to Overdrive. Dotted echo and Stereo trails take parallel feeds after Tone cutoff. The returns join downstream, so switching off Dotted echo leaves Return A alone. The final output guard stays connected.
+
+The older Shared sound instrument has been retired. Find the two water routes at Sens0R → Water pickup. They remain independent of mixer macros.

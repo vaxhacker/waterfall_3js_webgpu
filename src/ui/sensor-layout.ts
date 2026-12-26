@@ -8,6 +8,7 @@ import type { Parameter, Settings } from '../sim/settings'
 
 export const contactKeys = Object.keys(contactDefaults) as (keyof typeof contactDefaults)[]
 export const sensorKeys = [
+  'audioResponse', 'audioWaterMuteLevel', 'audioWaterTone', 'audioWaterMuteTone',
   ...Object.keys(sceneDials.controls), ...Object.keys(waterfallInput.controls), ...contactKeys,
 ] as Parameter[]
 

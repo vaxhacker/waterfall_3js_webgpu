@@ -219,3 +219,9 @@ studio-tabs { --tab-basis:auto; }
   margin-top:8px;
   min-width:0;
 }
+
+.water-route { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px }
+.water-route label { display:flex; align-items:center; gap:8px; flex:1 1 165px }
+.water-route input { flex:1; min-width:48px; width:75px; accent-color:var(--aqua) }
+.water-route output { font-variant-numeric:tabular-nums }
+.water-route button[aria-pressed=true] { color:var(--aqua); border-color:currentColor }

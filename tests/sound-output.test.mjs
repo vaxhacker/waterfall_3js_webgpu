@@ -25,6 +25,8 @@ async function soundPage(t) {
     stdin: {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
+        export { audioNodes } from './src/sim/audio-nodes'
+        export { dryDSP } from './src/sim/dry-dsp'
         export { SlideTrack } from './src/sim/slides'
         export { rooms as reverbRooms } from './src/sim/reverb-design'
         export { eventLog } from './src/sim/event-log'
@@ -46,6 +48,41 @@ async function soundPage(t) {
   await page.goto('https://cascade.test/')
   return { page, source: outputFiles[0].text }
 }
+
+test('saved Dry bypass passes both channels unchanged from the first sample', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const measurements = await page.evaluate(async (source) => {
+    const { audioNodes, defaults, dryDSP } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const rows = []
+    for (const rate of [32000, 44100, 48000, 96000]) {
+      // Allow the echo and both trails enough time to come back if a tap leaks.
+      const ctx = new OfflineAudioContext(2, Math.round(1.6 * rate), rate)
+      const bus = dryDSP(audioNodes(ctx))
+      const input = ctx.createBuffer(2, ctx.length, rate)
+      const player = ctx.createBufferSource()
+      for (const ear of [0, 1]) {
+        const signal = input.getChannelData(ear)
+        for (let i = 0; i < .2 * rate; i++) signal[i] = (ear ? -.4 : .6) * Math.cos(i * (ear ? .21 : .037))
+      }
+      player.buffer = input
+      player.connect(bus.input)
+      bus.output.connect(ctx.destination)
+      bus.update({ ...defaults, audioDrive: 43, audioCutoff: 3310, audioOrbit: 65, audioEcho: 48, audioTempo: 119,
+        audioDriveOff: 1, audioCutoffOff: 1, audioOrbitOff: 1, audioEchoOff: 1 })
+      player.start()
+      const output = await ctx.startRendering()
+      for (const ear of [0, 1]) {
+        const reference = input.getChannelData(ear)
+        const error = output.getChannelData(ear).reduce((peak, x, i) => Math.max(peak, Math.abs(x - reference[i])), 0)
+        rows.push({ rate, ear, error })
+      }
+    }
+    return rows
+  }, source)
+  for (const row of measurements) assert.ok(row.error < 1e-6, JSON.stringify(row))
+})
 
 test('whole scenes play without a hole or a bad sample, at their level, and stop with their scene', async (t) => {
   const { page, source } = await soundPage(t) ?? {}

@@ -335,7 +335,8 @@ export function createTrails(nodes: ReturnType<typeof audioNodes>, tone: AudioNo
   })
 
   return (s: AudioDesign) => {
-    set(input.gain, s.audioOrbit ? 1 : 0)
-    set(trails.gain, s.audioOrbit * 0.0064, 0.12)
+    const amount = s.audioOrbitOff >= .5 ? 0 : s.audioOrbit
+    set(input.gain, amount ? 1 : 0)
+    set(trails.gain, amount * 0.0064, 0.12)
   }
 }
