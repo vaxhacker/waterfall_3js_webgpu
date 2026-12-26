@@ -24,6 +24,8 @@ import { colorDefaults, colorTargets, harmonies } from './color'
 import { designerDefaults } from './designer'
 import { riverProfiles } from './environment'
 import { category } from './gallery'
+import { once } from './once'
+import { retiredScenes } from './retired-scenes'
 import { lifeDefaults, mushrooms } from './life'
 import { shroomTraits } from './shroom-traits'
 import { pond } from './pond'
@@ -682,10 +684,25 @@ export const shuffleDefaults: Shuffle = {
   locks: [],
 }
 
-// The first draw selects an index from the matching scenes. Adding even
-// one scene to the list changes most of those indices for existing seeds.
-export const seedPrefix = '1.14-'
-const originalSceneCount = 582
+// A saved seed picks a position in the catalog that existed when it was
+// made. Keep the original group too. A successor in a different collection
+// must not move any of the other positions in a recipe.
+export const seedPrefix = 'library-'
+const sceneOrders = once(() => {
+  const current = presets.map(({ name }, index) => ({ index, group: category(name) }))
+  const earlier = current.slice()
+  for (const { index, group, successor } of retiredScenes) {
+    const replacement = presets.findIndex(({ name }) => name === successor)
+    earlier.splice(index, 0, { index: replacement, group })
+  }
+  return { current, waterway: earlier.slice(0, 588), original: earlier.slice(0, 582) }
+})
+
+function sceneOrder(seed: Shuffle['seed']) {
+  const orders = sceneOrders()
+  if (seed === undefined || String(seed).startsWith(seedPrefix)) return orders.current
+  return String(seed).startsWith('1.14-') ? orders.waterway : orders.original
+}
 
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
@@ -1126,11 +1143,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   const pick: Pick = (values) => values[Math.floor(random() * values.length)]!
   const recipe = wild || remix ? 'Any scene' : (options.recipe ?? 'Any scene')
   const style: Style = recipes[recipe]
-  const catalog = seed === undefined || String(seed).startsWith(seedPrefix)
-    ? presets
-    : presets.slice(0, originalSceneCount)
-  const candidates = catalog.flatMap(({ name }, i) =>
-    !style.groups.length || style.groups.includes(category(name)) ? [i] : [],
+  const candidates = sceneOrder(seed).flatMap(({ index, group }) =>
+    !style.groups.length || style.groups.includes(group) ? [index] : [],
   )
   const index = remix && presets[options.currentIndex ?? -1] ? options.currentIndex! : pick(candidates)
   const s = structuredClone(remix ? current : preset(index))

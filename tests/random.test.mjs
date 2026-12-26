@@ -26,10 +26,13 @@ const {
   preset,
   presets,
   randomScene,
+  previousTitles,
   validateSettings,
   lockGroups,
   recipes,
   shuffleDefaults,
+  seedPrefix,
+  seeded,
   audioDefaults,
   insertDefaults,
   scriptureWordsDefaults,
@@ -83,16 +86,71 @@ test('earlier seeds still start from their original scene when the six Waterway 
   }
 })
 
-test('new seeds reach all six Waterway scenes and the last one is also available without a seed', () => {
+test('1.14 seeds still reach all six Waterway scenes after earlier scenes leave the catalog', () => {
   const picks = ['000008z', '00001fh', '000002n', '000004o', '0000178', '000006c']
+  const names = [
+    'Check In at the Weir', 'Room With an Aqueduct', 'The Canal Goes Indoors',
+    'Fluorescent Headwaters', 'Night Gate Seven', 'First Shift at the Baths',
+  ]
   for (const [i, part] of picks.entries()) {
     const { index } = randomScene(defaults, { ...shuffleDefaults, seed: '1.14-' + part })
-    assert.equal(index, 582 + i)
+    assert.equal(presets[index].name, names[i])
+  }
+})
+
+test('old seeds retain their positions within each recipe, including cross-category replacements', () => {
+  // Each seed used to point to the named scene in the 1.14 catalog.
+  const draws = [
+    ['Any scene', '1.14-000000r', 'Lotus Engine'],
+    ['Any scene', '1.14-000000v', 'White Ribbon'],
+    ['Any scene', '1.14-0000010', 'Jade Cathedral'],
+    ['Any scene', '1.14-0000011', 'Four Shades of Moss'],
+    ['Any scene', '1.14-000001h', 'Alien Spring'],
+    ['Any scene', '1.14-0000029', 'Three Against Two'],
+    ['Any scene', '1.14-0000037', 'Last Flight Out'],
+    ['Any scene', '1.14-000004d', 'Silver Nitrate'],
+    ['Any scene', '1.14-000004l', 'Palette Thief'],
+    ['Any scene', '1.14-0000056', 'Thundersnow'],
+    ['Any scene', '1.14-000005w', 'Harvest of Cinders'],
+    ['Any scene', '1.14-000006m', 'Fault Line'],
+    ['Any scene', '1.14-000006r', 'Lissajous Falls'],
+    ['Any scene', '1.14-000006t', 'Ruby Narrows'],
+    ['Any scene', '1.14-000007b', 'Neon Negative'],
+    ['Any scene', '1.14-000008t', 'Furnace of Stars'],
+    ['Any scene', '1.14-00000ae', 'Bad Registration'],
+    ['Any scene', '1.14-00000c0', 'The Gorge Breathes'],
+    ['Any scene', '1.14-00000cp', 'Chain Reaction'],
+    ['Any scene', '1.14-00000d0', 'Scarlet Flyway'],
+    ['Any scene', '1.14-00000gy', 'Nix • Methane Sea'],
+    ['Any scene', '1.14-00000ij', 'The Pale Choir'],
+    ['Any scene', '1.14-00000nh', 'Sunken Keep'],
+    ['Any scene', '1.14-00000tj', 'Night Watch'],
+    ['Any scene', '1.14-000018i', 'Saddle of Stars'],
+    ['Headwaters', '1.14-0000011', 'Scarlet Flyway'],
+    ['Ice shelf', '1.14-000000z', 'Thundersnow'],
+    ['Monsoon', '1.14-000000t', 'Thundersnow'],
+    ['Lost temples', '1.14-0000004', 'Sunken Keep'],
+    ['Orbital tide', '1.14-0000000', 'Saddle of Stars'],
+    ['Print studio', '1.14-0000003', 'Jade Cathedral'],
+    ['Neon rhythm', '1.14-0000000', 'Lissajous Falls'],
+  ]
+  for (const [recipe, seed, original] of draws) {
+    const { index } = randomScene(defaults, { ...shuffleDefaults, recipe, seed })
+    assert.equal(presets[index].name, previousTitles.get(original), original)
+  }
+})
+
+test('fresh seeds and an unseeded shuffle draw directly from the remaining scenes', () => {
+  const last = presets.length - 1
+  for (const word of ['river', 'rain', 'stone', 'sky']) {
+    const seed = seedPrefix + word
+    const { index } = randomScene(defaults, { ...shuffleDefaults, seed })
+    assert.equal(index, Math.floor(seeded(seed)() * presets.length))
   }
   const { index } = randomScene(defaults, shuffleDefaults, () => 0.99999)
-  assert.equal(index, presets.length - 1)
-  const remix = randomScene(preset(587), { ...shuffleDefaults, remix: true, currentIndex: 587, seed: 'river' })
-  assert.equal(remix.index, 587)
+  assert.equal(index, last)
+  const remix = randomScene(preset(last), { ...shuffleDefaults, remix: true, currentIndex: last, seed: 'river' })
+  assert.equal(remix.index, last)
 })
 
 test('bank lighting leaves the 1.11.1 sky and landscape draws in place', () => {

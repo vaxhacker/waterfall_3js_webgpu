@@ -37,6 +37,7 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import { retiredScenes } from './retired-scenes'
 import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
 import { laterDefaults } from './later-settings'
@@ -130,6 +131,7 @@ const successors = {
 }
 /** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
+for (const { title, successor } of retiredScenes) removedScenes.set(title, successor)
 // Old scene files, tour cues and short links share the same title migration.
 export const previousTitles = new Map([...renamedScenes, ...removedScenes])
 export function presetIndex(title: unknown) {

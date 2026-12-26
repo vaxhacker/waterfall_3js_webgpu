@@ -41,16 +41,16 @@ const surging = [
   'Niagara · Horseshoe Falls', 'Victoria Falls', 'Dettifoss', 'Plitvice Lakes',
   'Bản Giốc–Detian Falls', 'Jog Falls', 'Sutherland Falls', 'Shoshone Falls',
   // Forest and gorge
-  'Bamboo Downpour', 'Under the Overhang', 'Jade Monsoon', 'Jade Cathedral', 'The Emerald Window',
+  'Bamboo Downpour', 'Under the Overhang', 'Jade Monsoon', 'The Emerald Window',
   'The Last Bend', 'The Sun at Your Back', 'Macaw Crossing', 'Through the Ferns',
   'Wind Through Reeds', 'At Grass Height', 'October Narrows', 'The Birds Answer First',
   'The Downstream Side', 'Before the Plunge', 'Upland Switchback', 'Green Counterpoint',
   // Canyon and desert
   'Grand Canyon · The Lost Spillway', 'Weathering Yard', 'Off Air at Dawn', 'Rain at the Narrows',
-  'Last Flight Out', 'The Glass Is Falling',
+  'The Glass Is Falling',
   // Flood, storm and night
   'Hailstone', 'Flood Stage', 'Thunderhead', 'The Levee Burns', 'The Drowned Moor',
-  'Ultraviolet Orchard', 'Silver Nitrate',
+  'Ultraviolet Orchard',
   // Dams and gates
   'After Midnight', 'Four Stacks', 'Flood Control Room',
   // Soft water and close views

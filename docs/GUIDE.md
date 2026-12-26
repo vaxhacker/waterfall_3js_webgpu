@@ -377,8 +377,8 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | The Sunken Forum | Fly between the weathered columns and over the arch. |
 | Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare Hot Springs with the same gravity. |
 | [Lunar Falls](reviews/LUNAR-FLIGHT.md) | Throw a ball under lunar gravity. Change **Fluid → Pressure & flight** to cool the spray. **Apps → Orrery** moves the lights independently. |
-| Nix • Methane Sea | Look up past the frozen flow to see the rings of the parent planet. |
-| Three Against Two | Open LFO to see two repeating signals drive several controls at once. |
+| Saffron Moon | Look for the rings of the parent planet above the methane falls. |
+| Near and Far | Open LFO and follow the focus as it moves from the falls to leaves near the camera. |
 | Kiln Run | Follow the beat of the glowing lava in the PlayStation look. |
 | Memory Card Sea | Find a ringed planet above the violet water. |
 | Tithe of Gold | Watch the sun pick out the weathered stone in the ruined arch. |
@@ -652,9 +652,9 @@ The [illustration guide](reviews/ART-DIRECTION.md) connects each visual referenc
 
 **Medieval** has eight controls and four looks, Book of hours, Reliquary, Blue psalter and Woodcut. Search **Briarfall** for the eleven original Guild classic scenes in **The Bell of Briarfall**.
 
-[Ice Cathedral](https://thewaterfall.co/#p=16stvdc) · [Obsidian Forge](https://thewaterfall.co/#p=ygo8hj) · [First Snow](https://thewaterfall.co/#p=1ckwrso) · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · [Sunken Keep](https://thewaterfall.co/#p=1u6papi) · [The Silent Bell](https://thewaterfall.co/#p=lvhf2)
+[Ice Cathedral](https://thewaterfall.co/#p=16stvdc) · [Obsidian Forge](https://thewaterfall.co/#p=ygo8hj) · [First Snow](https://thewaterfall.co/#p=1ckwrso) · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · [Temple of Tides](https://thewaterfall.co/#p=xye3og) · [The Silent Bell](https://thewaterfall.co/#p=lvhf2)
 
-![Ice Cathedral, Obsidian Forge, First Snow and Sunken Keep](../renders/Ice-and-fire.webp)
+![Ice Cathedral, Obsidian Forge, First Snow and an earlier view of the keep](../renders/Ice-and-fire.webp)
 
 **World → Surface** changes the bounce and slide of an object hitting a ledge. The 22 beds include these eight mineral and earth finishes.
 
@@ -794,7 +794,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
-| Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
+| Apps → Liquid Love | **Porcelain Thread** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Apps → [TENSION](#surface-tension) | Pull the hanging drop down to raise surface tension. Tap it to release it, then switch to **Ripples** to compare wave spacing. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
@@ -813,7 +813,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → TINSEL | Press a picture under the map for a whole group, or **Put up this tree** for the first one. The stars on the map are the good places of the scene: press one to send the chosen tree there. Drag a tree to move it a little or to another place, pull the round handle to turn it, and press × to take it away. **Height of this tree** goes from 1.2 to 9 meters. The sliders and pictures dress all trees alike: kind, lights, baubles, garland, topper, presents and a toy train. The arrows under the picture go through six ready-made looks. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
-| World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
+| World → Space | Try **Infinite Fold**, **Negative Time** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
 | Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
 | Apps → GR1PH4ND | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
 | Apps → LENS | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
@@ -855,7 +855,7 @@ In **Render → Motion detail** try **Fast pan** for an orbit through wet foliag
 
 Press **X** for a seeded randomizer with preview, reroll, ten recipes and fifteen groups you can lock. Coherent starts from a preset. Remix keeps your current scene as the starting point. All random lets settings vary independently. Tilt and shape bias the distribution. Extreme resolutions, mesh detail and debug views require separate opt-in.
 
-New seeds start with `1.14-` and can pick any of the 588 scenes. Keep the prefix when sharing a seed. Earlier seeds still draw from the original 582 scenes. Remix always starts from your current scene.
+New seeds start with `library-` and draw from the current collection. Keep the prefix when sharing a seed. Earlier seeds retain their original scene order. If the selected scene has left the library, the seed starts from its [replacement](reviews/SCENE-CUTS.md). Remix always starts from your current scene.
 
 The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
 

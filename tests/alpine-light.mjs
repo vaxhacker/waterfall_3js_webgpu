@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 
 // node tests/gallery-native.mjs --compare-alpine --width=768 --quality=High
 // Repeat at 512 Low. Boxes are measured in the full 768 × 432 camera frame.
 export async function compareAlpine(model, width, height, render) {
   const scene = (name) => {
-    const index = model.presets.findIndex((s) => s.name === name)
-    assert.notEqual(index, -1, name)
-    return { ...model.preset(index), rain: 0, mist: 0, spray: 0, grain: 0 }
+    return { ...regressionScene(model, name), rain: 0, mist: 0, spray: 0, grain: 0 }
   }
   const pixels = ([x, y, u, v]) => {
     const indices = []

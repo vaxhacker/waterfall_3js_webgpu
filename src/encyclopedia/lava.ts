@@ -159,7 +159,7 @@ const lavaFalls: Entry = {
       ],
     },
   ],
-  scenes: ['The Mountain Clears Its Throat', 'Caldera', 'Fault Line'],
+  scenes: ['The Mountain Clears Its Throat', 'Caldera', 'Obsidian Forge'],
   see: ['runny-or-stiff', 'fire-falls', 'falling', 'plunge-pool', 'retreat', 'turning-lava'],
   sources: [
     { title: 'Lava falls at Mauna Ulu eruption, 1969', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/lava-falls-mauna-ulu-eruption-1969' },
@@ -406,7 +406,7 @@ const rivers: Entry = {
       ],
     },
   ],
-  scenes: ['The Red Mountain', 'Black Transit', 'Fault Line'],
+  scenes: ['The Red Mountain', 'Black Transit', 'The Mountain Clears Its Throat'],
   see: ['pahoehoe-and-aa', 'lava-falls', 'runny-or-stiff', 'white-water', 'turning-lava'],
   sources: [
     { title: 'A century of studying effusive eruptions in Hawaiʻi (Professional Paper 1801, chapter 9)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap9_Cashman.pdf' },
@@ -543,7 +543,7 @@ const lakes: Entry = {
     {
       title: 'On the set',
       text: [
-        'There is no lava lake in the simulator. The pool below the fall is the nearest thing to one, and its [crust](control:crust) drifts away from the point where the fall comes in, as it would from a rising current. [Furnace of Stars](scene:Furnace of Stars) shows it well.',
+        'There is no lava lake in the simulator. The pool below the fall is the nearest thing to one, and its [crust](control:crust) drifts away from the point where the fall comes in, as it would from a rising current. [Obsidian Forge](scene:Obsidian Forge) shows it well.',
       ],
     },
   ],
@@ -563,7 +563,7 @@ const lakes: Entry = {
       ],
     },
   ],
-  scenes: ['Furnace of Stars', 'Caldera'],
+  scenes: ['Obsidian Forge', 'Caldera'],
   see: ['fire-fountains', 'lava-cooling', 'under-the-volcano', 'pahoehoe-and-aa'],
   sources: [
     { title: 'Earth has just a handful of long-lived lava lakes', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-earth-has-just-a-handful-long-lived-lava-lakes' },
@@ -878,7 +878,7 @@ const dams: Entry = {
       ],
     },
   ],
-  scenes: ['Latourell Falls', 'Under the Overhang', 'Fault Line'],
+  scenes: ['Latourell Falls', 'Under the Overhang', 'Caldera'],
   see: ['how-long-a-fall-lives', 'retreat', 'lava-falls', 'basalt-columns', 'knickpoint', 'dry-falls', 'flood-basalts'],
   sources: [
     { title: 'Demise of the dams: the construction, destruction and legacy of late Cenozoic volcanism in the western Grand Canyon', publisher: 'University of California, Davis', url: 'https://cwseducation.ucdavis.edu/sites/g/files/dgvnsk9956/files/classes/files/Chapter%207%3A%20Demise%20of%20the%20Dams%3A%20the%20Construction%2C%20Destruction%2C%20and%20Legacy%20of%20Late%20Cenozoic%20Volcanism%20in%20the%20Western%20Grand%20Canyon.pdf' },
@@ -1033,7 +1033,7 @@ const under: Entry = {
       ],
     },
   ],
-  scenes: ['Bass Fissure', 'Fault Line'],
+  scenes: ['Bass Fissure', 'Kiln Run'],
   see: ['where-magma-comes-from', 'lava-lakes', 'high-force', 'turning-lava', 'pelehonuamea'],
   sources: [
     { title: 'Volcanoes fed by ‘mush’ reservoirs rather than molten magma chambers', publisher: 'Imperial College London', url: 'https://www.imperial.ac.uk/news/189371/volcanoes-mush-reservoirs-rather-than-molten/' },

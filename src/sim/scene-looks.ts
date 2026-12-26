@@ -11,7 +11,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // On the road, on record and on air
   'Twelve Places at Midnight': 'Graphite',
-  'Last Flight Out': 'Graphite',
   'Hot Master': 'Graphite',
   'Black on Chrome': 'Champagne',
   'Nickel Orchard': 'Champagne',
@@ -53,7 +52,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'A Choir of Bells': 'Champagne',
   'Canticle for an Empty Roof': 'Champagne',
   'The Choir below the Dam': 'Champagne',
-  'Jade Cathedral': 'Champagne',
 
   // The sky, from the ground and from a window
   'Escape Key Observatory': 'Crimson',
@@ -61,12 +59,9 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Runway beneath the Tide': 'Crimson',
 
   // Film, print and paper
-  'Neon Negative': 'Graphite',
-  'Silver Nitrate': 'Graphite',
   'Double Exposure': 'Graphite',
   'The White Cut': 'Graphite',
   'Liquid Negative': 'Graphite',
-  'Bad Registration': 'Crimson',
   'Halftone Holiday': 'Crimson',
   'Postcard, Second Printing': 'Crimson',
   'Somebody Left the Lights On': 'Crimson',
@@ -93,7 +88,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // Palms, reefs and pools in the sun
   'Macaw Crossing': 'Tropical',
-  'Scarlet Flyway': 'Tropical',
   'Macaws Hold Court': 'Tropical',
   'Scarlet in Profile': 'Tropical',
   'Bonus Lagoon': 'Tropical',
@@ -128,11 +122,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Three Winters': 'Ice',
   'Exit Through Europa': 'Ice',
   'The Bell of Rime': 'Ice',
-  'Thundersnow': 'Ice',
-  'Ruby Narrows': 'Ice',
   'Altar of Ice': 'Ice',
-  'Night Watch': 'Ice',
-  'The Pale Choir': 'Ice',
   'The Frost Seal': 'Ice',
   'The Hailstone Stair': 'Ice',
   'Snow Above Stillwater': 'Ice',
@@ -147,7 +137,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // Molten rock and hot ground
   'Kiln Run': 'Lava',
-  'Furnace of Stars': 'Lava',
   'Keeper of the Coals': 'Lava',
 
   // Temples and pyramids
@@ -156,7 +145,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Solar Disc': 'Ruins',
   'Dune Builder': 'Ruins',
   'Compass and Straightedge': 'Ruins',
-  'Sunken Keep': 'Ruins',
   'Tithe of Gold': 'Ruins',
   'Temple of the Glowing Orb': 'Ruins',
 
@@ -233,9 +221,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Skógafoss': 'Graphite',
   'Single Thread': 'Graphite',
   'Infinite Fold': 'Space',
-  'Saddle of Stars': 'Space',
   'Cherry Rush': 'Crimson',
-  'Lissajous Falls': 'Lava',
   'Hotline 2400': 'Lava',
   'π = 4': 'Champagne',
   'Glass Harmonica': 'Champagne',
