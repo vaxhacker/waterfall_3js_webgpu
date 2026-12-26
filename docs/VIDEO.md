@@ -39,7 +39,7 @@ The T-bar and the joystick map directly to three continuous controls. The letter
 
 Open TOASTER where the two scenes are already chosen. In Tour Editor, **Preview** plays a cue exit once. In A/B mix, the red **Live** light means your edits change the picture on stage.
 
-- **Tour Editor → Timing → TOASTER** previews the transition from the selected cue to the next one. Choose a wipe or move. Press **Preview** to try it at the cue’s timing, or drag the slider below the monitor to go frame by frame. **Stop** works even while the scenes load. **Apply to cue** keeps the edit. Click its named exit in the timeline to reopen it. **Cancel** or Escape discards it. [Build a tour](GUIDE.md#build-a-tour) covers timing and fades.
+- **Tour Editor → Timing → TOASTER** opens a separate picker for the transition from the selected cue to the next one. Choose a wipe or move. Press **Preview** to try it at the cue’s timing, or drag the slider below the monitor to go frame by frame. **Stop** works even while the scenes load. **Apply to cue** keeps the edit. Click the effect button in **Timing** or the named exit in the timeline to reopen it. **Cancel** or Escape discards it. [Build a tour](GUIDE.md#build-a-tour) covers timing and fades.
 - **A/B mix → TOASTER** opens the live switcher above the fader. Choose a wipe, move or layer and drag the A/B fader. Expand **Adjust** for controls such as softness and border color. The highlighted button shows the active effect. Closing the panel leaves the mix running.
 - **A/B mix → Settings → Blend → TOASTER · Video transition…** lets you try a wipe or move on an illustration first. Choose **Use in A/B** to go live at the current fader position. The two scenes stay put.
 
@@ -54,9 +54,8 @@ In **Preview**, drag the slider under the monitor to try the effect. Here the pr
 
 ![Zigzag preview and the unchanged A/B mix](studio/toaster-preview.webp)
 
-In **Tour Editor**, the camera panel shows Star between the two scenes. In a narrow window, the same preview appears on TOASTER’s screen. The timeline still says Page peel until you choose **Apply to cue 1**.
+In **Tour Editor**, try **Star** while a cue has **Page peel** selected. The picker shows the two scenes, the effect and its duration. The timeline keeps **Page peel** until you apply the change.
 
-![Star wipe preview in Tour Editor](studio/toaster-tour.webp)
 
 </details>
 

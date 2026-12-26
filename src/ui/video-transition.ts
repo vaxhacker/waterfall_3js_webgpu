@@ -64,7 +64,7 @@ export class VideoTransitionPicker extends MixPart {
   protected override firstUpdated() {
     const key = this.renderRoot.querySelector<HTMLElement>('.grid [aria-pressed=true], .grid [tabindex="0"]')
     if (key) focusWindow(key)
-    this.scrollIntoView({ block: 'nearest' })
+    if (!this.previewTiming) this.scrollIntoView({ block: 'nearest' })
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -205,11 +205,12 @@ export class VideoTransitionPicker extends MixPart {
     const names = banks[this.bank]
     const controls = chosen && dialsOf(chosen).length
     const recipe = copyVideoTransition(look)
-    return html`<article aria-label="TOASTER" @keydown=${this.key}>
+    return html`<article aria-label="TOASTER" ?data-tour=${!!this.previewTiming} @keydown=${this.key}>
       <header>
         <h3><i></i>TOASTER</h3>
         ${!mix && this.previewTiming ? html`<button class="audition"
           ?disabled=${!(this.previewTiming.out + this.previewTiming.in)}
+          title=${this.previewTiming.out + this.previewTiming.in ? 'Play the exit once' : 'Set Out or In above zero in Timing'}
           @click=${this.auditionOnce} @blur=${this.stopAudition}
           aria-label=${this.audition ? 'Stop preview' : 'Preview transition'}>
           ${this.audition ? '■ Stop' : '▶ Preview'}</button>` :
@@ -225,6 +226,8 @@ export class VideoTransitionPicker extends MixPart {
           <div class="readout">
             <small title=${this.label}>${this.label}</small>
             <strong>${chosen ?? prompt[this.bank]}</strong>
+            ${this.previewTiming ? html`<span class="duration">${this.previewTiming.out + this.previewTiming.in
+              ? `${Number((this.previewTiming.out + this.previewTiming.in).toFixed(2))} s` : 'Set Out or In first'}</span>` : nothing}
             <output>${this.audition?.loading ? 'Loading…' : `${Math.round(p * 100)}% B`}</output>
           </div>
         </div>
