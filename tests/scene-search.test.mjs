@@ -118,6 +118,20 @@ test('preset search combines words and exact tags across case, accents, punctuat
   assert.equal(names('').length, presets.length)
 })
 
+test('WRLDS search finds the form and finish visible in the scene', () => {
+  assert.deepEqual(names('jade loggia'), ['Towers on 28.8'])
+  assert.deepEqual(names('#vrml #copper #beacon'), ['The Windmill Demo'])
+  assert.deepEqual(names('#vrml #cobalt #beacon'), ['Low Battery, High Water'])
+  assert.ok(names('#arcade #marble').includes('Nine Hours per Frame'))
+  assert.ok(names('#doorway #wrlds-wrl').includes('Annex D'))
+  assert.deepEqual(names('#delta #aircraft'), ['Space Two'])
+  assert.deepEqual(names('#saucer #chrome'), ['Somebody Left the Lights On'])
+  assert.ok(!names('#saucer').includes('Space Two'))
+  const unpainted = { ...defaults, vrTemple: 1, vrTempleFinish: 2, vrInlay: 0 }
+  assert.ok(!settingTags(unpainted).includes('Jade'))
+  assert.ok(!settingTags({ ...unpainted, vrInlay: 100, vrTemple: 0 }).includes('Jade'))
+})
+
 test('preset tag buttons intersect the typed query and remove only their own filter', () => {
   const query = toggleTag('winter #ice', 'Blue hour')
   assert.equal(query, 'winter #ice #blue-hour')

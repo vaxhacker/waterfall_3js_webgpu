@@ -646,9 +646,11 @@ The rows below compare the same view under **Retro, Medieval, Film**, then **Pho
 
 The [illustration guide](reviews/ART-DIRECTION.md) connects each visual reference to an original scene and editable effects. **Render → Monochrome & ink** includes plate colors and fluorescent highlights. **Animation, oils & VRML** includes DOS adventure, 80s cartoon, Anime, wet-on-wet paint, early CGI and SGI-style 3D. For [Light in Transit](https://thewaterfall.co/#t=1inaott), try **Cartoon & anime → Anime · cel to digital**. Slide from warm ink to cooler shadows and bright rims. Scenes saved with either older Anime mode open at the matching end of the slider.
 
-[![Five original early-web scenes with primitives, temple, windmill, towers and spacecraft](../renders/Wire.webp)](https://thewaterfall.co/#t=weotl3)
+[![Five early-web scenes with doorway, temple, windmill, towers and spacecraft](../renders/Wire.webp)](https://thewaterfall.co/#t=weotl3)
 
-**World → VRML worlds** changes the props independently of shading. [Worlds on a Wire](https://thewaterfall.co/#t=weotl3) draws on the [VRML97 examples](https://www.web3d.org/documents/specifications/14772/V2.0/part1/examples.html), the [VRML 2.0 Sourcebook](https://www.web3d.org/x3d-resources/content/Vrml2.0Sourcebook/index.html) and a [1998 SIGGRAPH course](https://www.web3d.org/x3d-resources/content/Vrml2.0Sourcebook/Siggraph98Course/index.html). These are original generated models. The app does not import arbitrary WRL files.
+Open **Apps → WRLDS.WRL → Materials**. Pick one of the five models on the shelf. The first row shows the shapes available for it, and the second previews each finish on that shape. Try **Arcade** with **Marble**, then pick the windmill and give its **Beacon** a **Copper** finish. If the viewer shows an outline, use its Add button to put the model in the scene. Choosing **Original** restores that model’s colors without changing its shape or placement.
+
+**Finish mix**, **Pattern scale** and **Gold trim** affect all refinished models. Cloth, illuminated windows and the moving orb keep their own controls. The small previews approximate the finish. Check reflections and final lighting in the scene. **World → VRML worlds** exposes the same settings. [Worlds on a Wire](https://thewaterfall.co/#t=weotl3) features [adaptations of the SIGGRAPH 98 course models](../build/vrml/README.md). See the [scene comparisons and material trials](reviews/WRLDS.md).
 
 **Medieval** has eight controls and four looks, Book of hours, Reliquary, Blue psalter and Woodcut. Search **Briarfall** for the eleven original Guild classic scenes in **The Bell of Briarfall**.
 

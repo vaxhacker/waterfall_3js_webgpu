@@ -41,9 +41,17 @@ export async function checkWrlds(page) {
 
     // Every setting has one row, across the five tabs.
     const rows = []
-    for (const tab of ['Temple & windmill', 'Canvas & masonry', 'Tower row', 'Flight & primitives', 'Finish']) {
+    for (const tab of ['Temple & windmill', 'Canvas & masonry', 'Tower row', 'Flight & primitives', 'Materials']) {
       await role('tab', tab).click()
       rows.push(...await app.evaluate(async el => { await el.updateComplete; return [...el.shadowRoot.querySelectorAll('.rows flow-slider')].map(row => row.param) }))
+    }
+    // Named controls show the form and finish of the current shelf item.
+    for (const name of ['Orb pavilion', 'Tower pairs', 'Aircraft', 'Study', 'Windmill']) {
+      await role('button', name).click()
+      rows.push(...await app.evaluate(async el => {
+        await el.updateComplete
+        return [...el.shadowRoot.querySelectorAll('.samples [aria-pressed=true]')].map(b => b.dataset.setting)
+      }))
     }
     assert.deepEqual(rows.sort(), await page.evaluate(() => [...window.model.instruments.wrlds.keys].sort()))
     assert.equal(await view.evaluate(el => el.edits), 0, 'tabs change nothing')
@@ -77,7 +85,7 @@ export async function checkWrlds(page) {
     assert.equal(await base('vrMillX'), -5)
 
     // A model without a heading leaves that wheel blank.
-    await role('button', 'Saucer formation').click()
+    await role('button', 'Aircraft').click()
     assert.equal(await app.locator('thumb-wheel.heading input').count(), 0)
     assert.equal(await app.locator('thumb-wheel.heading .blank').count(), 1)
 
@@ -100,10 +108,10 @@ export async function checkWrlds(page) {
     assert.deepEqual((await changed()).sort(), ['vrMillReach', 'vrMillX'])
 
     // A model the scene does not have says so, and Enter on it adds it.
-    await role('button', 'Sphere & box').click()
-    await view.getByText('Not in the scene: Sphere & box').waitFor()
+    await role('button', 'Study').click()
+    await view.getByText('Not in the scene: Study').waitFor()
     assert.equal(await app.locator('world-view .grip').count(), 0)
-    await role('button', 'Add Sphere & box to the scene').press('Enter')
+    await role('button', 'Add Study to the scene').press('Enter')
     assert.equal(await base('vrShapes'), 1)
     await app.locator('world-view .grip').first().waitFor()
     assert.equal(await app.locator('world-view .off').count(), 0)
@@ -119,13 +127,51 @@ export async function checkWrlds(page) {
     await app.locator('footer').getByRole('button', { name: /^LFO A/ }).click()
     assert.equal(await view.evaluate(el => el.maps.length), 1)
 
+    await role('tab', 'Materials').click()
+    await role('button', 'Orb pavilion').click()
+    await role('button', 'Temple form · Arcade').click()
+    await role('button', 'Temple finish · Jade').press('Enter')
+    assert.equal(await base('vrTempleForm'), 2)
+    assert.equal(await base('vrTempleFinish'), 2)
+    // The first row previews forms in this finish. The second row previews
+    // finishes on this form. The shelf and samples share the settings object.
+    const choices = await app.evaluate(el => {
+      const icons = [...el.shadowRoot.querySelectorAll('world-icon')]
+      return {
+        shared: icons.every(icon => icon.settings === el.settings),
+        variants: icons.slice(5).map(icon => [icon.form, icon.finish]),
+      }
+    })
+    assert.ok(choices.shared)
+    assert.deepEqual(choices.variants, [
+      ...[0, 1, 2, 3].map(form => [form, 2]),
+      ...[0, 1, 2, 3, 4, 5, 6].map(finish => [2, finish]),
+    ])
+    await role('button', 'Windmill').click()
+    await role('button', 'Mill finish · Copper').click()
+    assert.equal(await base('vrMillFinish'), 5)
+    assert.equal(await base('vrTempleFinish'), 2)
+    await role('button', 'Orb pavilion').click()
+    await role('button', 'Temple finish · Original').click()
+    assert.equal(await base('vrTempleFinish'), 0)
+    assert.equal(await base('vrTempleForm'), 2)
+
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 })
       await view.evaluate((el, width) => { el.style.width = `${width - 16}px` }, width)
       await role('combobox', 'WRLDS settings').waitFor()
+      await role('button', 'Study').click()
+      await role('button', 'Study form · Doorway').click()
+      assert.equal(await base('vrStudyForm'), 1)
+      await role('button', 'Orb pavilion').click()
+      assert.equal(await base('vrTempleForm'), 2)
       const spill = await app.evaluate(el => { const article = el.shadowRoot.querySelector('article'); return article.scrollWidth - article.clientWidth })
       assert.ok(spill <= 0, `${width}: ${spill}`)
     }
+    // A settings jump changes shelf and selects the existing finish.
+    assert.equal(await app.evaluate(el => el.reveal('vrMillFinish')), true)
+    assert.equal(await role('button', 'Mill finish · Copper').getAttribute('aria-pressed'), 'true')
+    assert.equal(await base('vrStudyForm'), 1)
   } finally {
     await page.evaluate(() => document.querySelector('#wrlds-test').remove())
     await page.setViewportSize(viewport)

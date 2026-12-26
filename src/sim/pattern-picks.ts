@@ -22,6 +22,9 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   'resortLanes', 'resortLamps', 'crtCount', 'crtColumns', 'crtLines',
   'xmasLights', 'xmasBaubles', 'xmasFigures', 'xmasGarlands', 'xmasGifts',
   'vrTowers', 'vrFloors', 'vrShips', 'vrSkyBands', 'vrQuant', 'neonTeeth', 'neonRows', 'neonCuts',
+  // Keep each model and its material on its own side of a dissolve.
+  'vrTempleForm', 'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
+  'vrTempleFinish', 'vrMillFinish', 'vrTowerFinish', 'vrShipFinish', 'vrStudyFinish',
   // Patterns of light and in the picture
   'tunnelDepth', 'tunnelSides', 'ribbonBands', 'whirlArms', 'codeRows', 'codeLayers', 'saverPetals',
   'demoFolds', 'pulseSpin', 'interfereSteps', 'folds', 'detailLayers', 'diagramMarks',

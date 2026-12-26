@@ -794,3 +794,36 @@ test('Nine Hours per Frame keeps saved views of the pavilion while bookmarks fol
     assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current)
   }
 })
+
+test('VRML edits restore the old model, while new links preserve independent finishes', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  for (const [name, form, finish] of [
+    ['Annex D', 'vrStudyForm', 'vrStudyFinish'],
+    ['Temple of the Glowing Orb', 'vrTempleForm', 'vrTempleFinish'],
+    ['The Windmill Demo', 'vrMillForm', 'vrMillFinish'],
+    ['Towers on 28.8', 'vrTowerForm', 'vrTowerFinish'],
+    ['Space Two', 'vrShipForm', 'vrShipFinish'],
+    ['Nine Hours per Frame', 'vrTempleForm', 'vrTempleFinish'],
+    ['Low Battery, High Water', 'vrMillForm', 'vrMillFinish'],
+    ['Somebody Left the Lights On', 'vrShipForm', 'vrShipFinish'],
+  ]) {
+    const index = presets.findIndex(p => p.name === name)
+    const old = await open(wire('scene', [name, { $mix: 1, flow: 8 }, camera, 7, 6, 12, true]))
+    assert.equal(old[form], 0, name)
+    assert.equal(old[finish], 0, name)
+    assert.equal(old.flow, 8)
+    const now = preset(index)
+    assert.ok(now[finish], name)
+    if (name === 'Somebody Left the Lights On') assert.equal(now[form], 0)
+    else assert.ok(now[form], name)
+    if (name === 'Space Two') {
+      assert.equal(old.longitude, -33.6)
+      assert.equal(old.vrShipSize, 1.55)
+      assert.equal(old.frameYaw, 7.6)
+    }
+    const edited = { ...now, vrTempleFinish: 2, vrMillFinish: 5, vrShipFinish: 6 }
+    const file = sceneJSON(edited, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(file, 'https://example.org/')).hash), edited)
+  }
+})

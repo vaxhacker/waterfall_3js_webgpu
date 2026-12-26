@@ -42,7 +42,7 @@ export const modelVS = `#version 300 es
 precision highp float;
 layout(location=0)in vec3 P;layout(location=1)in vec3 N;layout(location=2)in vec2 F;
 uniform mat4 camera;
-uniform vec3 origin;uniform float scale,heading,bank,orb,spin,rotor,cover,belly,reach,floors,breeze;uniform bool icon,flatly;
+uniform vec3 origin;uniform float scale,heading,bank,orb,spin,rotor,cover,belly,reach,floors,breeze;uniform bool icon,flatly,deltaWing;
 flat out vec2 kind;out vec3 local,world,lit,spark;out float w;${light}
 const float PI=3.14159265;
 vec2 turn(vec2 p,float a){return vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));}
@@ -72,6 +72,7 @@ void main(){
   p.xz=turn(vec2(q.x,1.4+(q.y-1.4)*reach),-PI*.25);
   gone=icon;
  }else if(g==20.){
+  if(deltaWing){float a=.41+.15*cos(2.*yaw);p.yz=turn(p.yz,a);n.yz=turn(n.yz,a);}
   p.xy=turn(p.xy,bank);n.xy=turn(n.xy,bank);
  }else if(g==41.){
   p.y+=.19+.683*floors;
@@ -87,7 +88,7 @@ void main(){
 export const modelFS = `#version 300 es
 precision highp float;
 flat in vec2 kind;in vec3 local,world,lit,spark;in float w;out vec4 o;
-uniform vec3 inks[19];uniform float glow,brick,age,patina;uniform bool flatly;uniform int ghost;${light}${finish}
+uniform vec4 coat;uniform vec3 inks[19];uniform float glow,brick,age,patina;uniform bool flatly;uniform int ghost;${light}${finish}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);}
@@ -114,9 +115,37 @@ void main(){
    tint=mix(tint,vec3(.3,.38,.2),.62*age*(1.-smoothstep(.01,.3,local.y+.1*grain)));
   }
  }
+ // Preview in display space, using the same model-local pattern axes.
+ if(coat.x>0.&&ink!=5.&&ink!=6.&&ink!=12.&&ink!=13.){
+   vec2 q=vec2(local.x+.73*local.z,local.y-.27*local.z)/coat.z;
+   float grain=noise(q*vec2(9.,5.));
+   float seam=1.-smoothstep(.06,.4,abs(sin(11.*(q.y+.65*q.x+.46*grain))));
+   vec3 gold=vec3(.98,.72,.28);
+   vec3 c=vec3(.85,.88,.84);
+   if(coat.x==1.){
+     if(ink==2.||ink==14.||ink==15.||ink==18.)c=vec3(.06,.24,.46);
+     c=mix(c,vec3(.18,.41,.48),seam*.81);
+   }else if(coat.x==2.)c=mix(vec3(.01,.22,.16),vec3(.32,.85,.61),.12+.52*grain+.36*seam);
+   else if(coat.x==3.){
+     vec2 grid=abs(fract(q*vec2(6.,7.92))-.5);
+     c=mix(vec3(.06,.33,.7),gold,smoothstep(.42,.5,max(grid.x,grid.y)));
+   }else if(coat.x==4.)c=mix(vec3(.105,.069,.17),vec3(.55,.29,.61),seam);
+   else if(coat.x==5.)c=mix(vec3(.9,.48,.27),vec3(.16,.58,.48),smoothstep(.57,.83,grain));
+   else c=mix(vec3(.39,.47,.69),vec3(.93,.98,1.),.5+.5*sin(18.*q.y));
+   if(ink==3.)c=mix(c,gold,coat.w);
+   tint=mix(tint,c,coat.y);
+ }
  vec3 a=lit,b=spark;
  if(flatly)shade(world,normalize(cross(dFdx(world),dFdy(world))),a,b);
  vec3 c=mix(tint*a+b,tint*mix(.42,1.,ink==6.?glow:1.),ink==5.?.55:ink==6.?.9:0.);
+ if(ink==6.&&g==50.){
+   vec2 uv=local.xy/vec2(.3225,.645)+vec2(0.,.55/.645);
+   float y=uv.y-.83;
+   float disc=length(vec2(uv.x,2.*y-.42));
+   vec2 lines=abs(fract(vec2(1.5*uv.x,2.)/max(.025,abs(y)))-.5);
+   float grid=(1.-smoothstep(0.,.08,min(lines.x,lines.y)))*smoothstep(.08,.3,-y);
+   c=vec3(.25,.15,.46)+tint*glow*(grid+.6*exp(-6.*abs(y)))+vec3(1.,.8,.52)*(1.-smoothstep(.5,.55,disc));
+ }
  if(ghost>0)c=mix(c,vec3(1.,.88,.22),.9);
  o=print(c,w);
 }`

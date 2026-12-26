@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { webRecipes, webWorld } from '../sim/vr-world'
+import { worldEditions, worldFinishes, webRecipes, webWorld } from '../sim/vr-world'
 import type { Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { type Field, SettingsPanel } from './fields'
@@ -43,13 +43,13 @@ export class WrldsStudio extends SettingsPanel {
   private declare touched: WorldKey | undefined
   private declare narrow: boolean
   private readonly fit = new ResizeObserver(([entry]) => {
-    if (entry?.contentRect.width) this.narrow = entry.contentRect.width < 500
+    if (entry?.contentRect.width) this.narrow = entry.contentRect.width < 585
   })
 
   constructor() {
     super()
     this.picked = 'mill'
-    this.tab = worldTabs[1]?.id ?? ''
+    this.tab = 'Materials'
     this.narrow = false
   }
   override connectedCallback() {
@@ -72,6 +72,8 @@ export class WrldsStudio extends SettingsPanel {
 
   private pick(id: ModelId) {
     this.picked = id
+    this.touched = undefined
+    if (this.tab === 'Materials') this.renderRoot?.querySelector('.rows')?.scrollTo(0, 0)
     if (!this.open.models.includes(id)) this.tab = worldTabs.find(tab => tab.models.includes(id))?.id ?? this.tab
   }
   private readonly show = (event: CustomEvent<string>) => {
@@ -88,7 +90,7 @@ export class WrldsStudio extends SettingsPanel {
     const home = worldTabs.find(tab => tab.keys.includes(field))
     if (home) {
       this.tab = home.id
-      const id = modelIds.find(model => modelKeys[model] === field || (wheelKeys[model] as readonly unknown[]).includes(field) && field !== 'vrMachYaw')
+      const id = modelIds.find(model => worldEditions[model].form === field || worldEditions[model].finish === field || modelKeys[model] === field || (wheelKeys[model] as readonly unknown[]).includes(field) && field !== 'vrMachYaw')
       if (id && home.models.includes(id)) this.picked = id
       else if (home.models[0] && !home.models.includes(this.picked)) this.picked = home.models[0]
     }
@@ -116,18 +118,46 @@ export class WrldsStudio extends SettingsPanel {
         .param=${key} .label=${name ?? ''} .value=${key ? this.settings[key] : 0}></thumb-wheel>
       <div class=${`foot ${place}`}>${key ? html`<span>${name}</span>${this.value(key, name)}` : nothing}</div>`
   }
+  // Pass two numbers for each swatch. The whole shelf can share the scene
+  // settings, even when a slider is moving.
+  private icon(id: ModelId, edited?: WorldKey, choice = 0) {
+    const { form, finish } = worldEditions[id]
+    const value = (field: WorldKey) => field === edited ? choice : Math.round(this.settings[field])
+    return html`<world-icon aria-hidden="true" .model=${id} .settings=${this.settings}
+      .form=${value(form)} .finish=${value(finish)}></world-icon>`
+  }
   private shelf() {
     return html`<div class="shelf" role="group" aria-label="Models">${modelIds.map(id => {
       const key = modelKeys[id], name = sliderLabel(key), on = id === this.picked
       return html`<div class=${on ? 'pick' : ''}>
         <button type="button" aria-label=${name} aria-pressed=${on} aria-description=${`Point the wheels and handles at this model. In the scene: ${amount(key, this.settings)}.`}
-          @click=${() => this.pick(id)}><world-icon .model=${id} .settings=${this.settings}></world-icon><span>${name}</span></button>
+          @click=${() => this.pick(id)}>${this.icon(id)}<span>${name}</span></button>
         ${this.value(key, name)}</div>`
     })}</div>`
   }
+  private samples(key: WorldKey, names: readonly string[]) {
+    const s = this.settings
+    const name = sliderLabel(key)
+    return html`<div class="samples" role="group" aria-label=${name} data-key=${key}>
+      ${names.map((label, i) => {
+        const chosen = i === Math.round(s[key])
+        return html`<button type="button" aria-pressed=${chosen} data-setting=${chosen ? key : nothing}
+          aria-label=${name + ' · ' + label} @click=${() => this.tune({ [key]: i })}>
+          ${this.icon(this.picked, key, i)}
+          <span>${label}</span></button>`
+      })}
+    </div>`
+  }
   private list() {
+    const materials = this.tab === 'Materials'
+    const { form, finish, choices } = worldEditions[this.picked]
+    const keys = this.open.keys.filter(key => !key.endsWith('Form') && !key.endsWith('Finish'))
     return html`<div class="rows" role="group" aria-label=${this.tab}>
-      ${this.open.keys.map(key => html`<flow-slider class=${hues.has(key) ? 'hue' : ''} .param=${key} .label=${sliderLabel(key)}
+      ${materials ? html`<div class="library">
+        ${this.samples(form, choices)}${this.samples(finish, worldFinishes)}
+        <strong>Shared across models</strong>
+      </div>` : nothing}
+      ${keys.map(key => html`<flow-slider class=${hues.has(key) ? 'hue' : ''} .param=${key} .label=${sliderLabel(key)}
         .compact=${true} .direct=${true} .mask=${0} .value=${this.settings[key]}></flow-slider>`)}
       <preset-picker instant .recipes=${webRecipes} .base=${webWorld.defaults} .settings=${this.settings} subject="VRML worlds"></preset-picker>
     </div>`
@@ -144,7 +174,7 @@ export class WrldsStudio extends SettingsPanel {
       <div class="inner">
         <menu-tabs label="WRLDS settings" .tabs=${worldTabs} .selected=${this.tab} .narrow=${narrow} @change-view=${this.show}></menu-tabs>
         <section class="exam" aria-label="Examiner">
-          <world-view ?small=${narrow} .settings=${s} .live=${this.live ?? s} .picked=${this.picked} .running=${!!this.running && !preview} .readTime=${this.readTime} .readSails=${this.readSails}></world-view>
+          <world-view ?small=${narrow} .materials=${this.tab === 'Materials'} .settings=${s} .live=${this.live ?? s} .picked=${this.picked} .running=${!!this.running && !preview} .readTime=${this.readTime} .readSails=${this.readSails}></world-view>
           ${(['left', 'across', 'heading', 'right'] as const).map(place => this.wheel(place))}
         </section>
         ${this.shelf()}${this.list()}${this.status()}
