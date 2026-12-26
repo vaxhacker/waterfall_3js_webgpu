@@ -59,6 +59,14 @@ Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool 
 
 For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
 
+### Run a seasonal catchment
+
+In **Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. Start in midwinter, watch the snow and ice recede, then look for the spring peak after 15 seconds. The annual cycle is an idealized snow store. Its rate of change scales the supply, while a prescribed pool rise adds to existing floods. HEADWORKS retains control of its own waterline.
+
+With **Hard floor** on, the waterline follows the actual inflow and drains. Close the drains and raise **Hydraulic erosion** to scour fast channels. Slow water deposits the suspended grains and clears. Bed changes are limited to 10 cm in either direction. Set erosion to zero to hold that state or switch back to the pool to clear it.
+
+**Floating debris** releases small wooden crates per simulated minute. Turn on the river to follow them over the lip. In its absence they drop below the falls. There is room for up to 48 crates, including any placed by hand. Set the rate to zero to stop releases.
+
 ### Raise the pool and drain it
 
 Open [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9). In **Explorer → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints.
