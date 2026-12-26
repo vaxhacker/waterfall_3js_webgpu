@@ -57,11 +57,10 @@ export function warmthFace(name: WarmModel, heat: number) {
   const id = warmModels.indexOf(name), voice = warmStage(192000, diodePair())
   const hot = heat - 12, amplitude = 10 ** ((hot - squeeze(hot)) / 20)
   const period = 800, wave = new Float64Array(period)
+  const probe = Float64Array.from({ length: period }, (_, i) => amplitude * Math.sin(2 * Math.PI * i / period))
+  for (let cycle = 0; cycle < 12; cycle++) voice.render(id, probe, wave, period)
   let peak = .0001, mean = 0
-  for (let cycle = 0; cycle < 12; cycle++) for (let i = 0; i < period; i++) {
-    const y = voice.sample(id, amplitude * Math.sin(2 * Math.PI * i / period))
-    if (cycle === 11) { wave[i] = y; mean += y / period }
-  }
+  for (const v of wave) mean += v / period
   for (const v of wave) peak = Math.max(peak, Math.abs(v - mean))
   const trace = (input: boolean) => Array.from({ length: 401 }, (_, i) => {
     const pos = i * 4 % period

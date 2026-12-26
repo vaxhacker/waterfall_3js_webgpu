@@ -239,11 +239,14 @@ test('the tape head lifts the low end and transformer distortion follows flux', 
   const measure = (name, hz, amplitude) => {
     const rate = 192000, period = rate / 8, model = m.warmModels.indexOf(name)
     const stage = m.warmStage(rate, m.diodePair())
+    const input = Float64Array.from({ length: period }, (_, i) => amplitude * Math.sin(2 * Math.PI * hz * i / rate))
+    const out = new Float64Array(period)
+    stage.render(model, input, out, period)
+    stage.render(model, input, out, period)
     let a = 0, b = 0, c = 0, d = 0
-    for (let i = -period; i < period; i++) {
+    for (let i = 0; i < period; i++) {
       const phase = 2 * Math.PI * hz * i / rate
-      const y = stage.sample(model, amplitude * Math.sin(phase))
-      if (i < 0) continue
+      const y = out[i]
       a += y * Math.sin(phase)
       b += y * Math.cos(phase)
       c += y * Math.sin(3 * phase)

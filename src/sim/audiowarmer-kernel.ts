@@ -32,6 +32,8 @@ export function warmKernel(
   // render the two circuits at the same input and blend for 12 ms. New
   // requests during a fade coalesce to the most recent model.
   const fadeSamples = Math.round(.012 * fast)
+  // The channels render in turn and have their own history.
+  const colored = new Float64Array(span * times), incoming = new Float64Array(span * times)
   let model = 0, to = 0, requested = 0, faded = 0
 
   // The corners of the three bands. Two filters each, in a form that adds up to the whole again.
@@ -327,13 +329,14 @@ export function warmKernel(
         let volume = outputWas, mix = +was.mix, ceiling = +was.ceiling
         const dVolume = (outputNow - outputWas) / many, dMix = (levels.mix - was.mix) / many
         const dCeiling = (levels.ceiling - was.ceiling) / many
-        const sample = ear.colour.sample
+        ear.colour.render(model, wet, colored, many)
+        if (switching) ear.colour.render(to, wet, incoming, many)
         for (let i = 0; i < many; i++) {
           const x = wet[i]!
-          let y = sample(model, x)
+          let y = colored[i]!
           if (switching) {
             const fraction = Math.min(1, (faded + i + 1) / fadeSamples)
-            y += fraction * (sample(to, x) - y)
+            y += fraction * (incoming[i]! - y)
           }
           bent += Math.abs(y - x)
           straight += Math.abs(x)
