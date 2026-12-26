@@ -10,7 +10,7 @@ import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
 import { lipDesignSettings } from './lip-plan'
 import { lipSettings } from './lip-rapids'
-import { mossSettings } from './moss'
+import { mossSettings, placementSettings } from './moss'
 import { palmSettings } from './palms'
 import { deerSettings } from './placed-deer'
 import { rockSettings } from './placed-rocks'
@@ -54,6 +54,7 @@ export const settingGroups = [
   lipDesignSettings,
   videoEffectSettings,
   tensionSettings,
+  placementSettings,
 ] as const
 
 type Groups = typeof settingGroups
