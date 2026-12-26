@@ -242,7 +242,15 @@ export function macroAudit(m) {
     assert.equal(macros(palette)[4].label, 'Blue glass')
     const storm = { ...m.defaults, ...m.formerSettings.Thunderhead }
     assert.equal(macros(storm)[0].label, 'Sheet light')
-    const saved = ['edgespin', 'heavydrops', 'iceblue', 'iris', 'lancets', 'sheet', 'silverdust', 'stretchorb']
+    const saved = [
+      'blossom', 'coin', 'dimmer', 'edgespin', 'heatgold', 'heavydrops', 'iceblue',
+      'interference', 'iris', 'lancets', 'latticeink', 'lilies', 'moire', 'raft',
+      'rockBoat', 'rootStep', 'shake', 'sheet', 'silverdust', 'sink', 'stretchorb',
+      'thickGlass', 'thinice',
+    ]
+    const archived = Object.keys(m.formerSettings).map(name => m.layouts[name])
+    assert.ok(archived.some(plan => m.arrangement(plan).parts.rockBoat === 'throb'))
+    for (const id of saved) assert.ok(archived.some(plan => plan.includes(id)), id)
     for (const id of saved) {
       const links = m.gestures[id].slice(1)
       assert.ok(links.length >= 2, id)
@@ -252,7 +260,7 @@ export function macroAudit(m) {
       }
     }
     assert.deepEqual([...used, ...saved].sort(), Object.keys(m.gestures).sort())
-    assert.deepEqual([...players].sort(), Object.keys(m.players).sort())
+    assert.deepEqual([...players, 'throb'].sort(), Object.keys(m.players).sort())
     assert.deepEqual([...patterns].sort(), Object.keys(m.backing).filter((k) => k !== 'custom').sort())
   })
 
