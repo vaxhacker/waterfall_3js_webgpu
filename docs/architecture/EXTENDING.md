@@ -92,6 +92,17 @@ The sound part has a short way. Write a kernel with `process`, `update` and `met
 
 Master's effects come after the volume. An effect whose sound depends on the level has to read `loudness`, which [insert-path.ts](../../src/sim/insert-path.ts) gives to its update: divide by it before the work and multiply after it, or the volume knob changes the sound too. On every other strip it is 1.
 
+The SPACEDUB and Comb processors use `volumeStripProcessor` in [strip-worklet.ts](../../src/sim/strip-worklet.ts) to follow that gain. Give it a frame with `loudness`. The wrapper keeps the delay memory at a reference level and applies the fader on the way out. Use it only for a processor that needs this compensation and does not already handle it.
+
+### Reuse the mixer controls
+
+Start with [Gate](../../src/ui/gate-device.ts) for a metered panel or [the color effects](../../src/ui/color-device.ts) for a simple one.
+
+- Extend [InsertDevice](../../src/ui/insert-device.ts) with the effect's key type. Supply the dial design and the power key. `strip` uses the existing power, preset and modulation elements. Keep presets in a stable object so each track can reuse its own bank.
+- `knobs`, `choice`, `latch` and `pictures` resolve local keys on the selected track. `model` adds the illustrated [face picker](../../src/ui/face-picker.ts). See [the tape menus](../../src/ui/space-menu.ts) for an example that draws from the same data as the worklet. Browsing is silent, and the picker writes only on selection.
+- For worklet meters, extend [MeteredInsert](../../src/ui/insert-status.ts) and supply `unit`. Pass `sample` to an [InsertPad](../../src/ui/insert-pad.ts). Draw from `shown` for live modulation and drag from `settings` to edit the saved values.
+- Check the panel on two tracks. Recall a sound with bypass on, then move the strip and check its settings and mapping destinations. [The rack checks](../../tests/rack-ui.mjs) exercise the shared SPACEDUB and Comb panel.
+
 ## A thing in the scene
 
 Take the first that fits:

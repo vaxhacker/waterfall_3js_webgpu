@@ -182,8 +182,8 @@ export function insertPath(
     : reader(deckFields, tape.defaults, keys))
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
-  const readComb = resonator && reader(spaceFields.Comb, comb.defaults, keys)
-  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, audioTempo: 96 }, keys)
+  const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)
@@ -278,12 +278,14 @@ export function insertPath(
       if (direct && !before && hole.ready) void hole.ready.then(route)
     }
     if (resonator && readComb) {
-      const before = resonator.ready
-      resonator.update(readComb(s), open)
+      const before = resonator.ready, frame = readComb(s)
+      frame.loudness = stepped(loudness)
+      resonator.update(frame, open)
       if (direct && !before && resonator.ready) void resonator.ready.then(route)
     }
     if (dub && readDub) {
       const before = dub.ready, frame = readDub(s)
+      frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       dub.update(frame, open)
       if (direct && !before && dub.ready) void dub.ready.then(route)

@@ -190,6 +190,62 @@ test('Separate bundled worklets accept every preset, speed sweeps, hot feedback 
   }
 })
 
+test('Master volume scales the whole tail without changing the tape drive or resonances', () => {
+  const compare = (source, patch) => {
+    const levels = [1, .125, .5, 1.5]
+    const units = levels.map(loudness => worklet(source, { ...patch, loudness }))
+    const samples = levels.map(() => [new Float32Array(128), new Float32Array(128)])
+    let error = 0, tail = 0
+    const x = new Float32Array(128)
+    for (let block = 0; block < 132; block++) {
+      for (const [m, dsp] of units.entries()) {
+        for (let i = 0; i < 128; i++) x[i] = block < 31 ? levels[m] * .85 * Math.cos((block * 128 + i) * .071) : 0
+        dsp.process([[x]], [samples[m]])
+        for (const [ear, y] of samples[m].entries()) for (const [i, value] of y.entries()) {
+          if (m) error = Math.max(error, Math.abs(value / levels[m] - samples[0][ear][i]))
+          else if (block > 35) tail = Math.max(tail, Math.abs(value))
+        }
+      }
+    }
+    return { error, tail }
+  }
+  const reports = [
+    compare(m.combSource, { audioCombMix: 100, audioCombRing: 99, audioCombVoice: 2 }),
+    ...m.dubModels.map((_, audioDubModel) => compare(m.dubSource, {
+      audioDubModel, audioEchoMode: 0, audioEchoFeedback: 80, audioEchoDrive: 90, audioEchoTime: 40,
+    })),
+  ]
+  assert.ok(reports.every(r => r.error < .0001 && r.tail > .001), JSON.stringify(reports))
+})
+
+test('The Master fader can turn down an echo already on the tape', () => {
+  const frame = { ...initial, audioDubModel: 2, audioEchoMode: 0, audioEchoTime: 250 }
+  for (const loudness of [.1, 1]) {
+    const dsp = worklet(m.dubSource, frame)
+    const x = new Float32Array(128)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    x[0] = .25
+    dsp.process([[x]], [[l, r]])
+    dsp.port.onmessage({ data: { ...frame, loudness } })
+    for (let block = 1; block < 94; block++) dsp.process([[]], [[l, r]])
+    // The first head is 12000 samples late, after the level ramp has settled.
+    assert.ok(l[96] > .1 * loudness && l[96] < .25 * loudness)
+    assert.equal(l[96], r[96])
+  }
+})
+
+test('Fader moves keep dry stereo intact across processor block sizes', () => {
+  const dsp = worklet(m.combSource, { audioCombMix: 0 })
+  for (const [loudness, size] of [[.15, 128], [1, 64], [.001, 64], [.5, 256], [1, 128]]) {
+    dsp.port.onmessage({ data: { ...initial, audioCombMix: 0, loudness } })
+    const a = new Float32Array(size).fill(.37), b = new Float32Array(size).fill(-.27)
+    const l = new Float32Array(size), r = new Float32Array(size)
+    dsp.process([[a, b]], [[l, r]])
+    assert.ok(l.every(x => Math.abs(x - .37) < 1e-6))
+    assert.ok(r.every(x => Math.abs(x + .27) < 1e-6))
+  }
+})
+
 test('Emulation changes leave a continuous dry signal under the wet crossfade', () => {
   const unit = worklet(m.dubSource, { audioDubMix: 0 })
   const input = new Float32Array(128).fill(.2)
