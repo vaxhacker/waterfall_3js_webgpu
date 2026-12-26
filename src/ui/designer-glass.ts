@@ -12,7 +12,8 @@ import type { Camera, Pixel } from './designer-view'
 const physical = [
   ...designerKeys.filter(key => key !== 'flow' && key !== 'fallDelay'),
   'space', 'pattern', 'region', 'cityBasin', 'citySluice', 'machineCut', 'hardFloor', 'terrainSeed',
-  'hallBays', 'hallBypass', 'sideJets', 'depth', 'meander', 'riverEnabled', 'riverWidth', 'riverLength',
+  'hallBays', 'hallBypass', 'hallCut', 'resortEnabled', 'resortReplace',
+  'sideJets', 'depth', 'meander', 'riverEnabled', 'riverWidth', 'riverLength',
   'riverGrade', 'riverDepth', 'freeze', 'wind', 'gasPressure', 'gravity', 'jetAir', 'jetDrag',
   'jetLaunch', 'density', 'tension', 'viscosity', 'fluidity', 'temperature', 'syrupHeat', 'syrupResistance',
   'liquid', 'liquidB', 'liquidC', 'liquidD', 'liquidMix', 'mixBias', 'mixDoseC', 'mixDoseD', 'timeScale',

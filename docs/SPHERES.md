@@ -4,6 +4,8 @@ Open **Apps → Spheres**. Opening the sleeve leaves the scene alone. To start f
 
 ## Place
 
+Open **Map** to drag the group anywhere it fits over the pool and either bank. Stripes mark blocked space. The outline shows how much room the moving group needs. A nearby landmark attracts the handle. Hold Shift for small movements without snapping, or press Escape to cancel. **Follow** lifts the group over obstacles. **Fixed** holds its world height and **Water** measures the height above the water. **Bend** and **Source** switch to the river map. See [PLACER](PLACER.md#spheres) for the clearance rules.
+
 Try **Auto place** first. It looks for a clear view of the group, taking account of the terrain, rocks, water level and room for the orbit. In a close-up, it can make a new first sphere smaller. It leaves the camera and the size of an existing group alone.
 
 | Location | Where to look |

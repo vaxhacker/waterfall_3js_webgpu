@@ -150,6 +150,9 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
   for (const tour of tours) assert.equal(shows(tour.name)[0], tour.name)
   for (const [query, title] of [
     ['#water-wheel #jetty', 'Disk Two'],
+    ['Legowelt', 'Night Glass FM'],
+    ['#field-recorder #scene-ir', 'Night Glass FM'],
+    ['Below the pier', 'Night Glass FM'],
     ['F.S.O.L.', 'Environments'],
     ['F.S.O.M.', 'Future Sound of Manchester'],
     ['#Manchester #live-grains', 'Future Sound of Manchester'],

@@ -97,8 +97,6 @@ export class DeerMonitor {
   /** What the last picture was drawn from, besides the deer. */
   private shown: { s: Settings, bind: DeerFrame['bind'], view: string } | undefined
   private last = -Infinity
-  /** Frames of the scene since the last picture. */
-  private waited = 3
   private stopped = false
   deferred = false
 
@@ -119,13 +117,11 @@ export class DeerMonitor {
 
   paint(device: GPUDevice, frame: DeerFrame, force: boolean) {
     if (this.stopped) return
-    this.waited++
     // A deer that somebody drags follows the hand.
-    const rate = this.shot.herd() === this.standing && this.shot.rate || fastest
-    this.deferred = !force && (performance.now() - this.last < 1000 / rate || this.waited < 3)
+    const rate = this.shot.herd() === this.standing ? this.shot.rate || fastest : 60
+    this.deferred = !force && performance.now() - this.last + .5 < 1000 / rate
     const { across, down, density } = this.shot.size()
     if (this.deferred || !(across > 0 && down > 0)) return
-    this.waited = 0
     try {
       const herd = this.bring(device, frame.layout)
       if (!this.dressed) return

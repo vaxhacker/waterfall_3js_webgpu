@@ -327,6 +327,13 @@ fn vineBlade(v:Vine,view:vec3f,px:f32)->VineSkin{
   let fresh=vec3f(.052,.05,.014)+.18*pigment;
   var paint=mix(old,fresh,sat(young*1.15+.22*(dice-.35)+.2*(blot-.5)+.12*r));
   paint*=.82+.3*r+.22*clear*(speck-.5);
+  // The large lower leaflet of Shrub 03. Keep the existing curled
+  // silhouette and vein ridges, picking up pigment from inside the blade.
+  if((g.style.x==3.||g.style.x==4.)&&px<.09){
+    let leaf=material(vec2f(.62-.031*q.y+.149*q.x,.87-.26*q.y),9,log2(max(1.,540.*px)));
+    let pigmentDetail=clamp(leaf.rgb/vec3f(.56,.54,.15),vec3f(.53),vec3f(1.65));
+    paint*=mix(vec3f(1.),pigmentDetail,leaf.a*(1.-smoothstep(.025,.09,px)));
+  }
   let pale=paint*1.8+vec3f(.032,.042,.014);
   paint=mix(paint,pale,.8*vein.x*(1.-.35*r));
   // A few old leaves turn yellow and brown from the edge.

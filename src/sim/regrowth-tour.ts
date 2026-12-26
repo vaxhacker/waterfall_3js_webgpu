@@ -83,6 +83,8 @@ export const regrowthScenes: ReelScene[] = [
       sky: 'Sunset',
       backdrop: 'Spruit sunrise',
       hallBays: 7,
+      // Keep the planted banks that supply the growing vines.
+      hallCut: 1,
       hallAisles: 2,
       hallLength: 5.44,
       hallWidth: 4.75,

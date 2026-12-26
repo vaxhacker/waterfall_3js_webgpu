@@ -54,11 +54,12 @@ export class WhitewaterStudio extends SettingsPanel {
   /** The setting on the strip: the last one touched or focused. */
   declare private chosen: Parameter
   private face: CobaltFace | undefined
-  private readonly resize = new ResizeObserver(() => {
+  private readonly resize = new ResizeObserver(() => this.measure())
+  private measure() {
     const room = this.clientWidth
     this.wide = room && limit(room, narrowest, 640)
     this.zoom = Math.min(1, room / narrowest)
-  })
+  }
 
   constructor() {
     super()
@@ -69,6 +70,7 @@ export class WhitewaterStudio extends SettingsPanel {
   }
   override connectedCallback() {
     super.connectedCallback()
+    this.measure()
     this.resize.observe(this)
   }
   override disconnectedCallback() {

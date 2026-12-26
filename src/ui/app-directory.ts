@@ -65,7 +65,7 @@ const entries = {
     'M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2',
   ],
   boulder: [
-    'boulder bouncer bounce rocks rock stone boulders obstacle object place cliff ledge bank formation strata minerals crystals collision impact strike',
+    'boulder bouncer bounce rocks rock stone boulders obstacle object place base pool collision impact strike pile',
     'M2 20l3-8 5-3 4 4 3-2 5 9zM10 9l1 6 3-2M12 1v5m4-4-1 5M8 2l1 4',
   ],
   headworks: [

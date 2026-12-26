@@ -7,8 +7,8 @@ struct Flora {
  @location(2) info:vec3f,
 }
 fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
-fn species(r:f32)->u32{
- let chosen=u32(g.caps.x);
+fn species(r:f32)->u32{return patchSpecies(r,u32(g.caps.x));}
+fn patchSpecies(r:f32,chosen:u32)->u32{
  if(chosen!=7u){return chosen;}
  // Mixed grove draws from the seven natural species, skipping the mix itself.
  let pick=1u+u32(floor(7.*r));
@@ -207,7 +207,7 @@ struct Mushroom {
  @builtin(position) pos:vec4f,
  @location(0) p:vec3f,
  @location(1) uv:vec2f,
- @location(2) @interpolate(flat) info:vec3f,
+ @location(2) @interpolate(flat) info:vec4f,
  @location(3) surfaceNormal:vec3f,
 }
 @vertex fn floraVS(@builtin(vertex_index) id:u32,@builtin(instance_index) idx:u32)->Mushroom{
@@ -218,13 +218,21 @@ struct Mushroom {
  let seed=13.71*f32(idx)+.7;
  let r=hash(seed);
  let root=g.roots[16u+idx%16u];
- let scale=(.52+.84*r)*g.alien.y;
+ // Manual roots use an exact integer (placed-patches.ts). Ordinary
+ // signed room values, including the specimen window, keep their old path.
+ let custom=root.w>1.;
+ let bits=u32(max(0.,root.w));
+ let size=select(1.,f32((bits>>16u)&15u)/8.,custom);
+ let scale=(.52+.84*r)*g.alien.y*size;
+ let room=select(abs(root.w),f32(bits&511u)*.001,custom);
  let offset=hash(seed+7.)*6.28;
- var p=root.xyz+min(.064*floor(f32(idx)/16.),abs(root.w))*vec3f(cos(offset),0.,sin(offset));
+ var p=root.xyz+min(.064*floor(f32(idx)/16.),room)*vec3f(cos(offset),0.,sin(offset));
  var kind=2.;
  var normal=vec3f(0.,1.,0.);
  if(f32(idx)<g.alien.x){
-  let k=species(r);
+  if(custom && idx/16u>=((bits>>9u)&7u)){return Mushroom(vec4f(2.,2.,2.,1.),p,uv,vec4f(0.),normal);}
+  let localKind=(bits>>12u)&15u;
+  let k=select(species(r),patchSpecies(r,localKind-1u),localKind!=0u);
   let sample=mushroomSample(uv,k,r,seed,scale);
   normal=sample.direction;
   p+=sample.point;
@@ -237,7 +245,7 @@ struct Mushroom {
  }
  p+=fanVelocity(p)*.028*t*.38;
  p=warp(root.xyz+(p-root.xyz)*plantProgress(root.xyz,seed));
- return Mushroom(clip(p),p,uv,vec3f(kind,r,seed),normal);
+ return Mushroom(clip(p),p,uv,vec4f(kind,r,seed,f32(bits)),normal);
 }
 // Rotate about the gray axis so the underlying species markings survive.
 fn capColor(rgb:vec3f,angle:f32,saturation:f32)->vec3f{
@@ -269,6 +277,8 @@ fn mushroomBump(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
  let kind=v.info.x;
  let r=v.info.y;
  let seed=v.info.z;
+ let bits=u32(v.info.w);
+ let localGlow=select(1.,f32(bits>>20u)/8.,bits>1u);
  let hue=g.alien.z+.64*(r-.5)+t*.84;
  let pulse=.79+.21*sin(1.84*paceCome(g.mycelium.z,PACE_GLOW)+seed);
  var shine=pigment(hue+.37);
@@ -283,7 +293,8 @@ fn mushroomBump(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
   // In a kaleidoscope or gravity warp the geometric plane has itself
   // moved. Outside that effect the continuous profile gives softer light.
   if(g.pattern.x<=0.||g.cycle.w==0.){normal=v.surfaceNormal;}
-  let k=species(r);
+  let localKind=(bits>>12u)&15u;
+  let k=select(species(r),patchSpecies(r,localKind-1u),localKind!=0u);
   let face=smoothstep(.535,.56,t);
   let u=sat((t-.55)/.45);
   let circle=vec2f(cos(a),sin(a));
@@ -436,7 +447,7 @@ fn mushroomBump(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
  n*=select(-1.,1.,dot(n,view)>0.);
  let slope=vec2f(dpdx(relief),dpdy(relief));
  if(kind==2.){n=mushroomBump(n,dx,dy,slope);}
- let glow=g.alien.w*shine*pow(max(.001,mark),g.living.x)*cap*pulse;
+ let glow=localGlow*g.alien.w*shine*pow(max(.001,mark),g.living.x)*cap*pulse;
  let light=shadow(v.p+n*.02);
  let sky=skyTint()*select(.24+.16*n.y,.238+.12*n.y,kind==2.);
  let sun=lightColor()*light;

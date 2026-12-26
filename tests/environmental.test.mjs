@@ -586,6 +586,10 @@ test('open sky, a vaulted cave, a tiled gallery and a submerged listener produce
   const gallery = areaResponse({ ...s, hallBays: 5, hallWidth: 3.1, hallHeight: 12, hallBeam: 0.4 })
   close(gallery.width, 6.6)
   close(gallery.height, 12)
+  const pool = { ...s, resortEnabled: true, hallBays: 0 }
+  const outside = areaResponse(pool)
+  assert.deepEqual(outside.taps, areaResponse({ ...pool, region: 'Open highlands', cityWorks: 1 }).taps)
+  assert.notDeepEqual(outside.taps, areaResponse({ ...pool, resortReplace: 0 }).taps)
   const roof = areaResponse({ ...s, caveHeight: 1.45 })
   assert.ok(roof.taps[4].delay > cave.taps[4].delay)
   const larger = areaResponse({ ...s, audioSize: 150 })
@@ -627,3 +631,16 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     await checkEnvironment()
   })
 }
+
+test('a stand in a scene gets six reflection paths independent of the camera', () => {
+  const area = areaResponse({ ...defaults, region: 'Cavern' })
+  const bank = area.atMic(.1, .1, 1)
+  assert.equal(bank.length, 6)
+  for (const taps of [area.atMic(.9, .1, 1), area.atMic(.1, .9, 1), area.atMic(.1, .1, 3)]) {
+    assert.notDeepEqual(taps, bank)
+    for (const tap of taps) {
+      assert.ok(Number.isFinite(tap.delay) && tap.delay >= 0)
+      assert.ok(Number.isFinite(tap.gain) && Math.abs(tap.pan) <= 1)
+    }
+  }
+})

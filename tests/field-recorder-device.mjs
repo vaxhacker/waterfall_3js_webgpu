@@ -6,7 +6,10 @@ import { build } from 'esbuild'
 // chain. Offline rendering cannot unmute a listener or open an input device.
 async function renderWater(page, host) {
   const { outputFiles } = await build({
-    entryPoints: ['src/sim/sound-studio.ts'], bundle: true,
+    stdin: { resolveDir: process.cwd(), contents: `
+      export * from './src/sim/sound-studio'
+      export { areaResponse } from './src/sim/environmental-acoustics'` },
+    bundle: true,
     write: false, format: 'esm', target: 'es2022', minify: true,
   })
   const source = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
@@ -74,6 +77,7 @@ async function renderWater(page, host) {
     }
     console.log('Field level 0 / 50 / 100% RMS', off.rms, half.rms, full.rms)
     await (await import('./field-loop-render.mjs')).checkFieldLoops(page, host, source)
+    await (await import('./night-glass.mjs')).checkNightGlass(page, source)
     return { playing: half.meters, muted: muted.meters }
   } finally { await page.unroute(water, file) }
 }
@@ -248,7 +252,7 @@ export async function checkFieldRecorder(page) {
       const rect = path?.getBoundingClientRect()
       return [path?.getAttribute('d'), rect?.width, rect?.height]
     }))
-    assert.equal(waves.length, 7)
+    assert.equal(waves.length, 10)
     assert.equal(new Set(waves.map(([path]) => path)).size, waves.length)
     assert.ok(waves.every(([path, width, height]) => path && width > 90 && height > 5))
     await choices.last().hover()
@@ -290,6 +294,8 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await params(), [10,90,25,15])
     const open = host.locator('details > summary')
     await open.click()
+    await host.getByRole('slider', {name:'Night glass',exact:true}).press('ArrowUp')
+    assert.equal(await host.evaluate(el => el.settings.audioNightGlass), 1)
     await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')
     await host.getByRole('slider', {name:'Fade out',exact:true}).press('ArrowUp')
     assert.deepEqual(await params(), [11,90,25,16])
@@ -311,6 +317,13 @@ export async function checkFieldRecorder(page) {
     await take.click()
     await take.press('End')
     await take.press('Enter')
+    for (const [index, name] of [[9, 'Below the pier'], [8, 'Glass cistern'], [7, 'Midnight spillway']]) {
+      await host.locator('.source').getByText(name).waitFor()
+      assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[index][0])
+      await take.click()
+      await take.press('ArrowUp')
+      await take.press('Enter')
+    }
     await host.locator('.source').getByText('Garden at dawn').waitFor()
     assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[6][0])
     await take.click()
@@ -409,7 +422,7 @@ export async function checkFieldRecorder(page) {
     await desk.getByRole('button', { name: 'Remove mic 1' }).click()
     assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isDisabled(), true)
     assert.equal(await desk.locator('.strips input').count(), 0)
-    assert.equal(await desk.getByLabel('Recording space', { exact: true }).locator('option').count(), 4)
+    assert.equal(await desk.getByLabel('Recording space', { exact: true }).locator('option').count(), 5)
     assert.equal(await desk.getByLabel('Mic arrangement', { exact: true }).locator('option:enabled').count(), 7)
     await desk.getByLabel('Recording space', { exact: true }).selectOption({ label: 'Gorge' })
     assert.equal(await host.evaluate(el => el.settings.audioFieldRigEnable), 0, 'room edits on an empty stand leave the tape audible')
@@ -444,6 +457,58 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await host.evaluate(({ settings: s }) => [
       s.audioFieldTake, s.audioFieldMic1Aim, s.audioFieldMic2Aim, s.audioFieldMic3Aim, s.audioFieldMic4Aim,
     ]), [6, -45, 45, -120, 120])
+    const map = desk.locator('field-stand-map')
+    await map.locator('.drawing').waitFor()
+    await desk.getByRole('button', { name: 'Crest', exact: true }).click()
+    assert.match(await map.locator('.badge').textContent(), /Crest/)
+    await map.screenshot({ path: '.cache/field-placement.png' })
+    // A preset can change while the pointer is captured. Neither a late
+    // move nor Escape should write the previous mic into the new take.
+    for (const change of ['take', 'scene']) {
+      const handle = map.getByRole('button', { name: /^Mic 1,/ })
+      await handle.hover()
+      const box = await handle.boundingBox()
+      const x = box.x + box.width / 2, y = box.y + box.height / 2
+      await page.mouse.down()
+      try {
+        await page.mouse.move(x + 24, y + 8)
+        await map.locator('[data-moving]').waitFor()
+        const across = change === 'take' ? 17 : 55
+        await host.evaluate((el, { change, across }) => {
+          if (change === 'scene') el.scene = {}
+          el.settings = { ...el.settings, audioFieldTake: 7, audioFieldMic1Across: across, audioFieldMic1Depth: 23 }
+        }, { change, across })
+        assert.equal(await takes.inputValue(), '7')
+        await page.mouse.move(x + 48, y + 20)
+        await page.keyboard.press('Escape')
+        assert.deepEqual(await host.evaluate(({ settings: s }) => [s.audioFieldMic1Across, s.audioFieldMic1Depth]), [across, 23])
+        await map.locator('[data-moving]').waitFor({ state: 'detached' })
+      } finally {
+        await page.mouse.up()
+      }
+    }
+    await desk.getByLabel('Recording space', { exact: true }).selectOption({ label: 'Scene IR' })
+    assert.equal(await map.locator('[data-ir]').count(), 0)
+    await host.evaluate(el => {
+      el.reading = { ...el.shore, source: { channels: 2, room: 'active', impulse: true, levels: new Float32Array(8) } }
+      el.running = true
+    })
+    await map.locator('[data-ir]').waitFor()
+    await map.screenshot({ path: '.cache/field-reflections.png' })
+    for (const state of ['loading', 'fallback', 'unavailable', 'paused']) {
+      await host.evaluate((el, state) => {
+        if (state === 'paused') el.running = false
+        else el.reading = { ...el.reading, state: state === 'unavailable' ? 'loop' : state, unavailable: state === 'unavailable' }
+      }, state)
+      await map.locator('[data-ir]').waitFor({ state: 'detached' })
+      await host.evaluate(el => {
+        el.reading = { ...el.reading, state: 'loop', unavailable: false }
+        el.running = true
+      })
+      await map.locator('[data-ir]').waitFor()
+    }
+    await desk.getByRole('button', { name: 'Original', exact: true }).click()
+    await map.locator('[data-ir]').waitFor({ state: 'detached' })
     console.log('Field recorder waveform, dry meters, exact entry, routing, visibility and 245–940 px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())

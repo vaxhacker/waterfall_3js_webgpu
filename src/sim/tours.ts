@@ -6,6 +6,7 @@ import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
 import { musicTour } from './music-tour'
 import { deerDay } from './deer-day'
+import { nightTour } from './night-tour'
 import { dubTour } from './dub-tour'
 import { reels, type ReelCue } from './reels'
 import { tidyRoutes } from './shoot'
@@ -720,6 +721,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   stationWalk,
   environments,
   dubTour,
+  nightTour,
 ]
 // In a blend every number moves in both scenes at once, and the kinds of things
 // stay with their scene. A scene without a planet still has a planet style, a
@@ -735,6 +737,10 @@ const earth = { planetType: 'Earth', rings: 0 } as const
 const mars = { planetType: 'Mars', rings: 0 } as const
 const ember = { planetType: 'Ember', rings: 0 } as const
 const loans: Record<string, Record<string, Partial<Settings>>> = {
+  'Night Glass FM': {
+    'Nothing on Channel Three': { planetType: 'Saturn', rings: .98 },
+    'The Drowned Arcade': earth,
+  },
   'Opening night': {
     'The Emerald Window': earth,
     'Keeper of the Coals': jupiter,

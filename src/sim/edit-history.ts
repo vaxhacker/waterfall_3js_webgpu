@@ -2,7 +2,7 @@ import { isMacro } from './macro-dials'
 import { macroLabel } from './macros'
 import { formerScene, presetIndex } from './config'
 import { earlierScenes } from './earlier-scenes'
-import { depthDefaults } from './later-settings'
+import { depthDefaults, fittedLandscape } from './later-settings'
 import { realFalls } from './real-falls'
 import { defaults, preset, presets, presetView, type Settings } from './settings'
 import { surgeChoices, surgeShape } from './surge-kinds'
@@ -86,7 +86,15 @@ export interface Line {
 const outside = new Set<string>(['lfoClock', 'size', 'quality', 'hdr'])
 const keys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) => !outside.has(key))
 /** What a scene sets itself. The display keeps its own. */
-const own = (index: number) => Object.fromEntries(Object.entries(presetView(index)).filter(([key]) => !outside.has(key))) as Values
+const own = (index: number): Values => {
+  const scene = presetView(index)
+  // These two defaults changed in 1.13. Name even an inherited value so a
+  // fresh visit can be distinguished from a fitted room saved before then.
+  return {
+    hallCut: scene.hallCut, resortReplace: scene.resortReplace,
+    ...Object.fromEntries(Object.entries(scene).filter(([key]) => !outside.has(key))),
+  }
+}
 const saveVisit = ({ index, shared, loaded, reset }: Visit): SavedVisit =>
   ({ scene: presets[index]?.name ?? '', ...(shared ? { shared } : {}), loaded: { ...own(index), ...loaded }, ...(reset ? { reset } : {}), whole: true })
 /** Settings can go between versions of the app. */
@@ -105,7 +113,7 @@ function readVisit({ scene, shared, loaded, reset, whole }: SavedVisit): Visit {
   const now = presetView(index)
   // What the scene sets now and the visit does not name was at its start.
   const start = whole ? Object.fromEntries(Object.keys(own(index)).map((key) => [key, defaults[key as keyof Settings]])) : before(scene)
-  const then = Object.entries({ ...start, ...present(loaded) }).filter(([key, value]) => !same(value, now[key as keyof Settings]))
+  const then = Object.entries({ ...start, ...fittedLandscape, ...present(loaded) }).filter(([key, value]) => !same(value, now[key as keyof Settings]))
   return { index, ...(shared ? { shared } : {}), loaded: Object.fromEntries(then) as Values, ...(reset ? { reset: present(reset) } : {}) }
 }
 const same = (a: unknown, b: unknown) =>

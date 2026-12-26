@@ -142,7 +142,7 @@ export class FlowChart extends LitElement {
     if (!settings || !box || !view) return html`<div class="water"></div>`
     const { water } = this, half = fallsHalf(s)(0), x = (s.whirlX - view.left) * view.scale, z = (s.whirlZ - view.top) * view.scale, mirrored = x < water.width * .4
     const text = (key: 'whirlRadius' | 'whirlSpeed' | 'whirlDraw' | 'current') => displayValue(key, Number(s[key].toFixed(2)))
-    return html`<flow-water .settings=${s} .view=${view} .shore=${shore} .running=${this.running} .readTransit=${this.readTransit}></flow-water>
+    return html`<flow-water .settings=${s} .view=${view} .shore=${shore} .running=${this.streaming && this.running} .readTransit=${this.readTransit}></flow-water>
       <div class="water" ?data-open=${this.whirling} @click=${this.tap}></div>
       <svg class="land" aria-hidden="true">${guard([box, view, narrow, half], () => {
         const { land, strokes } = chartLand(box, view, shore, half)
@@ -156,7 +156,7 @@ export class FlowChart extends LitElement {
       ${this.whirling || this.held?.dial ? html`<whirl-dial style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px" .ring=${s.whirlRadius * view.scale} .speed=${s.whirlSpeed} .pull=${s.whirlDraw}
         ?mirrored=${mirrored} .room=${mirrored ? water.width - x : x} .texts=${{ ring: text('whirlRadius'), spin: text('whirlSpeed'), pull: text('whirlDraw') }}
         @dial-held=${(event: CustomEvent<DialPart | undefined>) => this.hold(!!event.detail, true)} @dial=${this.dial}></whirl-dial>`
-        : html`<div class="spot" style="left:${x.toFixed(1)}px;top:${z.toFixed(1)}px"><slot name="start"></slot></div>`}`
+        : html`<div class="spot" style=${this.streaming ? `left:${x.toFixed(1)}px;top:${z.toFixed(1)}px` : nothing}><slot name="start"></slot></div>`}`
   }
 }
 customElements.define('flow-chart', FlowChart)

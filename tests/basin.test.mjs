@@ -183,7 +183,7 @@ test('After Closing tiles clear the rock floor while the collision bed stays at 
 })
 
 test('excavation clears the rear passage floor and preserves the distant bank', () => {
-  const s = preset(presets.findIndex((p) => p.name === 'Nine Steps Under'))
+  const s = { ...preset(presets.findIndex((p) => p.name === 'Nine Steps Under')), hallCut: 1 }
   const width = s.hallWidth + 2.5 + s.hallAisles * s.hallLength
   const depth = s.hallLength * s.hallPassages
   assert.ok(depth > 0)

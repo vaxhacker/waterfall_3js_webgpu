@@ -12,7 +12,7 @@ flow-water, .water, .land { position: absolute; inset: 0; }
 .land { width: 100%; height: 100%; pointer-events: none; }
 use { fill: none; stroke-linejoin: round; }
 .shoal { stroke: #8fc6dc59; stroke-width: 54; }
-.tide { stroke: #a5c39b; stroke-width: 13; }
+.tide { stroke: #8cbd95; stroke-width: 13; }
 .edge { stroke: #4c4a35; stroke-width: 2.6; }
 .ground { fill: var(--chart-land); }
 .strokes { fill: none; stroke: #6d6644; stroke-width: 1.1; }
@@ -29,3 +29,6 @@ use { fill: none; stroke-linejoin: round; }
 }
 .spot { position: absolute; width: 0; height: 0; }
 ::slotted(*) { position: absolute; translate: -50% -50%; }
+:host(:not([streaming])) .spot { left: 0; top: 50%; width: 100%; }
+:host(:not([streaming])) ::slotted(*) { left: 50%; width: min(240px, 80%); background: var(--chart-land); padding: 10px; border-radius: 6px; }
+:host(:not([streaming])) flow-water { visibility: hidden; }

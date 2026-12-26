@@ -21,7 +21,9 @@ export const capsules = [
 export const stands = [1, 2, 3, 4, 5, 6, 7, 8] as const
 export type Stand = (typeof stands)[number]
 export const tracks = ['Bank', 'Pool', 'Crest'] as const
-export const rooms = ['Scene', 'Open river', 'Gorge', 'Under stone'] as const
+export const rooms = ['Scene', 'Open river', 'Gorge', 'Under stone', 'Scene IR'] as const
+export const sceneIR = rooms.indexOf('Scene IR')
+export const followsScene = (space: number) => Math.round(space) === 0 || Math.round(space) === sceneIR
 export const parts = ['Model', 'Rail', 'Across', 'Depth', 'Height', 'Aim', 'Tilt', 'Pan', 'Width', 'Level', 'Send', 'Mute'] as const
 export type Part = (typeof parts)[number]
 export const micKey = <N extends Stand, K extends Part>(n: N, part: K) => `audioFieldMic${n}${part}` as const
@@ -50,7 +52,7 @@ export const fieldMics = defineDials({
   audioFieldRigEnable: [0, 'Mic rack enabled', 0, 1, 1, '', 'Switch Field Recorder between the original loop and the microphones.'],
   audioFieldRigListen: [0, 'Listen to mic', 0, 8, 1, '', 'Hear one mic, or choose zero to hear the mix.'],
   audioFieldRigMix: [100, 'Mic blend', 0, 100, 1, '%', 'Blend the processed perspective with the original take.'],
-  audioFieldRigSpace: [0, 'Recording space', 0, rooms.length - 1, 1, '', 'Follow the landscape or choose a fixed acoustic space.'],
+  audioFieldRigSpace: [0, 'Recording space', 0, rooms.length - 1, 1, '', 'Scene IR reflects the recording from the banks, water and roof at your mic position. Scene follows the room decay alone.'],
   audioFieldRigWet: [34, 'Room mix', 0, 100, 1, '%', 'Control the balance of direct and reflected sound.'],
   ...channels,
 })
@@ -113,12 +115,26 @@ export function fieldFrame(s: FieldMix, area?: FieldArea) {
       width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,
     }
   })
-  return { mics, space: { ...fieldSpace(s, area), wet: s.audioFieldRigWet / 100 } }
+  // A single early return for the array. Only sounding stands with a room
+  // send can pull its acoustic centre away from a soloed microphone.
+  let paths: readonly FieldTap[] | undefined
+  if (Math.round(s.audioFieldRigSpace) === sceneIR && area?.atMic && s.audioFieldRigWet) {
+    let total = 0, x = 0, depth = 0, height = 0
+    for (const mic of mics) if (mic) {
+      const weight = mic.send * 10 ** (mic.level / 20)
+      total += weight
+      x += weight * mic.x
+      depth += weight * mic.depth
+      height += weight * mic.height
+    }
+    if (total) paths = area.atMic(x / total, depth / total, height / total)
+  }
+  return { mics, space: { ...fieldSpace(s, area), wet: s.audioFieldRigWet / 100, paths } }
 }
 
 export function fieldSpace(s: FieldMix, area?: FieldArea) {
   const choice = Math.round(s.audioFieldRigSpace)
-  return choice === 0 && area
+  return followsScene(choice) && area
     ? { decay: area.decay, cutoff: area.cutoff, diffuse: area.scatter, pre: area.predelay + .007 }
     : choice === 1 ? { decay: .43, cutoff: 11500, diffuse: .42, pre: .009 }
       : choice === 2 ? { decay: 3.55, cutoff: 6700, diffuse: .85, pre: .093 }
@@ -126,7 +142,11 @@ export function fieldSpace(s: FieldMix, area?: FieldArea) {
           : { decay: 1.35, cutoff: 15000 * .055 ** .38, diffuse: .73, pre: .018 }
 }
 
-export type FieldArea = { decay: number; cutoff: number; scatter: number; predelay: number }
+type FieldTap = { delay: number; gain: number; pan: number }
+export type FieldArea = {
+  decay: number; cutoff: number; scatter: number; predelay: number
+  atMic?: (x: number, depth: number, height: number) => readonly FieldTap[]
+}
 
 /** A new mic gets a clear seat where possible. A swap changes just the
  * capsule, so there is no level jump from resetting the fader or the send. */

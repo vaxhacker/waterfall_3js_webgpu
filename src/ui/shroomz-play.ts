@@ -27,14 +27,6 @@ function between(key: ShroomSlider, a: number, b: number, fraction: number) {
   return sliderValue(key, a + delta * fraction)
 }
 
-/** Always use the two original looks, even when the thumb changes direction.
- * Mushroom kind is categorical, so follow the nearer end of the track. */
-export function blendShrooms(a: ShroomLook, b: ShroomLook, percent: number): ShroomLook {
-  const look = { mushroom: percent < 50 ? a.mushroom : b.mushroom } as ShroomLook
-  for (const key of shroomSliders) look[key] = between(key, a[key], b[key], percent / 100)
-  return look
-}
-
 /** A few related choices give each grove its own character. A large crown
  * gets more room, each palette has a common hue, and the motions stay slow. */
 export function shuffleShrooms(random = Math.random): ShroomLook {

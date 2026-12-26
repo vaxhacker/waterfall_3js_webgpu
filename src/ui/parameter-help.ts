@@ -161,6 +161,7 @@ export function displayValue(key: Field, value: unknown) {
   if (key === 'surgePattern') return pushCount(value)
   if (key === 'scriptureWords') return wordCount(value)
   if (key === 'deer') return deerCount(value)
+  if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
   if (key === 'xmasTrees') return treeCount(value)
   if (isChoice(key) || isSwitch(key)) return String(value)
   const unit = controls[key][4]

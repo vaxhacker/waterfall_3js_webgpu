@@ -22,6 +22,7 @@ export const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls
 const eitherOr: ReadonlySet<Field> = new Set<Parameter>([
   'audioApolloGenesis', 'audioApolloScan', 'audioBrinEnter', 'audioConverterClock', 'audioConverterPosition', 'audioPadEnter',
   'audioPanFordSync', 'audioPanFordTail', 'audioReturnEchoMode', 'audioScriptureTiming',
+  'resortReplace', // Fit to banks or replace the landscape. Both leave the pool on.
 ])
 /** Whether a slider knows only 0 and 1. No count or amount is that small. */
 export const hasTwoStops = (key: Field) => {

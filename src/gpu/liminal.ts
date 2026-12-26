@@ -1,3 +1,4 @@
+import { sceneFrame } from '../sim/scene-frame'
 import type { Settings } from '../sim/settings'
 import { poolAxis as axis, poolHead as start } from '../sim/resort'
 import { resortPool, swimLadder } from './resort'
@@ -116,6 +117,7 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
 }
 
 export function poolHall(s: Settings, tri: Triangle, preview = false) {
+  s = sceneFrame(s)
   if (s.resortEnabled) resortPool(s, tri, preview)
   if (s.hallBypass || !s.hallBays) return
   const { face, block } = masonry(tri)

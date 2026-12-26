@@ -259,7 +259,10 @@ fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->
   let sky=skyTint();
   var pale=mix(sky,vec3f(dot(sky,vec3f(.3,.6,.1))),.35);
   if(stained()){pale=stainSpray(pale,p.y-poolStage());}
-  return pale*(.34+.3*open+.46*body)+pool+beam*mix(single,many,thick);
+  // Skylight still reaches the top of a sun-shadowed plume. Lower down,
+  // attenuate it along the upward path and let bounced pool light through.
+  let shelter=cascadeDetail()*(1.-open)*(.6+.4*(1.-visible));
+  return pale*(.34+.3*open+.46*body)*(1.-.53*shelter)+pool+beam*mix(single,many,thick);
 }
 
 // A point against the sheet, from the outline at two heights around it: x
@@ -408,9 +411,13 @@ fn mistAir(p:vec3f,burst:f32)->f32{
   let grain=sat(.68*eddy.x+.32*eddy.y);
   // Small plumes are too small to break into separate clouds.
   let hold=mix(.5,.2,m.tall)+mix(.6,1.25,m.tall)*smoothstep(.15,.85,grain);
+  // Curl the rising edge into pockets of clear air. Use the same drifting
+  // volume as the parent eddy so the gaps travel with the plume.
+  let fold=smoothstep(.21,.74,grain+.32*(eddy.w-.5));
+  let pockets=1.+cascadeDetail()*g.realMist.x*(fold-.5)*1.28;
   // Air that left the pool after the water stopped carries nothing.
   let fed=smoothstep(.05,.6,mistFlow(e.age));
-  return fed*(m.dense*(e.bank*burst*mix(.35+1.1*grain,.55+.75*grain,m.tall)+.4*e.run*(.3+1.2*grain))
+  return fed*pockets*(m.dense*(e.bank*burst*mix(.35+1.1*grain,.55+.75*grain,m.tall)+.4*e.run*(.3+1.2*grain))
     +m.thin*hold*(1.5*e.column*burst+1.2*e.side*burst));
 }
 // Water between a point and the light. The weights are those of mistAir with

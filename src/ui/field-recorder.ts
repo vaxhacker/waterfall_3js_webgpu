@@ -19,11 +19,12 @@ const water = 'Tidal swell and Wave period on the Falls strip also shape the lev
 /** Playback of the scene's water recording. No input devices or transport. */
 export class FieldRecorder extends InstrumentPanel {
   static override properties: PropertyDeclarations = {
-    readField: { attribute: false },
+    scene: { attribute: false }, readField: { attribute: false },
     meterLevels: { attribute: false },
     desk: { state: true },
   }
   static override styles = [...super.styles, styles]
+  declare scene?: object
   declare readField?: FieldReader
   declare meterLevels?: MeterReader
   private declare desk?: boolean
@@ -102,12 +103,12 @@ export class FieldRecorder extends InstrumentPanel {
           ${this.routing('audioFieldTake', 'Recording')}
         </div>
       </field-screen>
-      <field-mic-desk ?hidden=${!this.desk} .active=${this.desk} .settings=${s} .base=${this.own}
+      <field-mic-desk .scene=${this.scene} ?hidden=${!this.desk} .active=${this.desk} .settings=${s} .base=${this.own}
         .running=${this.running} .readField=${this.readField} .pins=${this.pins}></field-mic-desk>
       <footer>
         <details>
-          <summary data-tip="Adjust loop points and fades precisely or drag the handles on the display. Double-click a dial to restore its default.">
-            Loop &amp; fades
+          <summary data-tip="Set loop points and fades or blend Night glass into the instruments. Double-click a dial to restore its default.">
+            Loop &amp; fades · Night glass
             <span class="swell" data-tip=${water}>${s.audioSwell ? `Swell ${s.audioSwell}% · ${s.audioCycle.toFixed(1)} s` : 'Swell off'}</span>
           </summary>
           <div class="trim" @tune=${this.limit}>
@@ -115,6 +116,7 @@ export class FieldRecorder extends InstrumentPanel {
             ${this.dial('audioFieldOut', 'Loop out')}
             ${this.dial('audioFieldAttack', 'Fade in')}
             ${this.dial('audioFieldRelease', 'Fade out')}
+            ${this.dial('audioNightGlass', 'Night glass')}
           </div>
         </details>
       </footer>

@@ -193,6 +193,15 @@ export async function checkHydro(page) {
     got = await merged()
     assert.deepEqual(Object.keys(got), ['whirlDepth'])
     assert.ok(got.whirlDepth > 1.1)
+    // A responsive chart stretches the cut horizontally. Equal vertical
+    // pulls at the same height must still produce exactly the same setting.
+    const firstDepth = got.whirlDepth
+    await set({ whirlDepth: 1 })
+    await funnel.evaluate(el => { el.style.width = '65%' })
+    await wait()
+    await drag(funnel.locator('drag-target'), 0, 10)
+    assert.equal((await merged()).whirlDepth, firstDepth)
+    await funnel.evaluate(el => { el.style.width = '' })
     await slider('Funnel depth').press('Home')
     assert.deepEqual(await asked(), [{ whirlDepth: 0 }])
     assert.match(await funnel.locator('span').textContent(), /^0\.00 m$/)
@@ -267,7 +276,14 @@ export async function checkHydro(page) {
     await panel.locator('[slot=start]').getByText('Hard floor is on, so there is no pool.').waitFor()
     assert.equal(await dial.count() + await stream.count(), 0)
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 1)
-    await set({ hardFloor: false, riverEnabled: false })
+    assert.equal(await water.isVisible(), false, 'no moving pool on a solid floor')
+    const notice = await panel.locator('[slot=start]').boundingBox(), pool = await chart.boundingBox()
+    near(notice.x + notice.width / 2, pool.x + pool.width / 2, 1, 'the notice stays centred in the chart')
+    await set({ hardFloor: false, riverEnabled: false, freeze: 100 })
+    await panel.getByText('The water is frozen.', { exact: true }).first().waitFor()
+    assert.equal(await water.isVisible(), false, 'no moving pool when frozen')
+    await set({ freeze: 0 })
+    await water.waitFor()
 
     const missing = await host.evaluate(async el => {
       const { instruments, revealSetting } = window.model, lost = []

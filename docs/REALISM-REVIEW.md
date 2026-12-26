@@ -1,5 +1,26 @@
 # Photorealism review · the waterfall and its banks
 
+## Ultra photorealistic water
+
+Choose **Render → Texture mode → Ultra photorealistic** and set quality to **High** or **Ultra**. Start with clean, flowing water. All six scenes below use their own lighting, camera and water settings. The left column shows 1.12.1 and the right shows the revised shaders. Each pair shows the same part of a 1280 × 720 High frame after 60 steps at 30 Hz.
+
+![Matched views of the falling water, spray, wet rock and pool before and after the lighting changes](media/water-light-comparison.webp)
+
+| Scene, top to bottom | Where to look |
+| --- | --- |
+| Hidden Sanctuary | Follow the dark channels between the bright strands down to the broken foam edge. |
+| Skógafoss | Watch the shaded side of the left column as it passes in front of the brighter center. |
+| Victoria Falls | Compare the folds against the low sun and the gaps in the mist. |
+| Niagara · Horseshoe Falls | Follow the green water over the lip into the white spray. |
+| In the White Room | Look for clear water between patches of foam at the front of the raised wave. |
+| Bamboo Downpour | Follow the thin streams through the spray against the dark banks. |
+
+**White water** and **Fold shading** control how much neighboring columns screen the sun. The shader samples the thickness of a nearby fold toward the light. This approximates a shadow within the sheet. A separate highlight curve preserves the color of the moving ridges before the camera applies exposure. **Mist puffs** controls how strongly the rising cloud breaks up. **Wetness** controls the dark film and broad reflection on nearby stone.
+
+The extra shading fades as water freezes or mixes with other liquids. Stained water keeps its own material response. Low quality and other texture modes keep their existing shading. The changes use the current frame and existing passes, so they need no extra render targets or frame history.
+
+## Archived 1.3 review
+
 **Keep the revised waterfall and the revised vegetation, including the short grass sheath. Spend the next rendering pass on impact with rock.** In Hidden Sanctuary at low flow, the right jet reaches a ledge about 1.4 m above the pool and seems to end there. The left jet hits a ledge at almost 3 m where a cluster of bright grass appears suspended in water. These two contacts explain more of the illusion breaking than the resolution of the water texture.
 
 This review covers the archived 1.3 water and bank comparisons independently. The implementation priorities below are proposals. Retest the combined scene after changes to either set.

@@ -14,7 +14,7 @@ const { outputFiles } = await build({
       export { chartLand, scaleMarks } from './src/ui/chart-land'
       export { spinAngle, spinSpeed } from './src/ui/whirl-dial'
       export { arrowLength, arrowValue } from './src/ui/stream-arrow'
-      export { hollow } from './src/ui/funnel-section'
+      export { FunnelSection, hollow } from './src/ui/funnel-section'
       export { dyeCurrent } from './src/sim/dye-current'
       export { whirlAt, whirlDefaults, whirlField, whirlRecipes } from './src/sim/whirlpool'
       export { waterLayers } from './src/sim/layer-clocks'
@@ -205,3 +205,25 @@ test('handles and values say the same', () => {
   const s = { ...defaults, whirlSpeed: 1.6 }
   assert.ok(Math.abs(m.hollow(s) * s.whirlDepth - m.whirlField(s).depth) < 1e-9)
 })
+
+for (const height of [42, 84, 151]) {
+  test(`Funnel · ${height}px, live drag keeps its starting scale as speed, depth and size change`, () => {
+    const section = new m.FunnelSection()
+    const writes = []
+    section.addEventListener('tune', e => writes.push(e.detail.whirlDepth))
+    Object.defineProperty(section, 'clientHeight', { value: height, configurable: true })
+    section.settings = { ...defaults, whirlDepth: 1, whirlSpeed: 1 }
+    section.live = { ...section.settings, whirlSpeed: -3, depth: 2 }
+    const pixels = m.hollow(section.live) * (74 - 15) / section.live.depth * height / 84
+    section.begin()
+    section.pull({ detail: { up: pixels * .25 } })
+    section.live = { ...section.live, whirlSpeed: 8, depth: 6 }
+    Object.defineProperty(section, 'clientHeight', { value: 2 * height })
+    section.pull({ detail: { up: -pixels * .5 } })
+    section.pull({ detail: { up: 99999 } })
+    section.pull({ detail: { up: -99999 } })
+    section.drop()
+    section.pull({ detail: { up: pixels } })
+    assert.deepEqual(writes, [.75, 1.5, 0, 3])
+  })
+}

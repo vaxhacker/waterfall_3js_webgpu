@@ -88,8 +88,23 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   // The side of the sky near the sun is the brightest part of the shade.
   let glow=.3*glare*(1.-.6*light)*sat(.1+.75*dot(n,key)-tilt);
   let fill=paleLight(skyTint())*(.46+.36*n.y);
-  let front=1.1*open*(direct*sat((nl+.3)/1.3)+sky*(glow+fill));
-  let rear=open*(direct*sat(-nl)+.1*sky*fill);
+  var front=1.1*open*(direct*sat((nl+.3)/1.3)+sky*(glow+fill));
+  var rear=open*(direct*sat(-nl)+.1*sky*fill);
+  // Look beyond the local slope for a thicker column between us and the
+  // light. Project the sun onto the same ballistic arc as the close tap.
+  // Diffuse light wraps the fold even when it hides the sun.
+  let relief=cascadeDetail()*sat(fold)*smoothstep(.03,.28,t);
+  if(relief>0.){
+    let step=.43;
+    let shift=step*(sun.z*velocity.x-sun.y*velocity.y)/max(.001,dot(velocity,velocity));
+    let x=v.source.y+step*sun.x;
+    let high=whiteMass(x,run+shift,waterRidge(x,phase+shift).x);
+    let over=smoothstep(.1,2.8,high-mass-1.4*abs(dot(n,sun)));
+    let shade=relief*over*(1.-straight)*light*smoothstep(0.,.12,t+shift);
+    let bounce=paleLight(skyTint())*open*.09;
+    front=mix(front,.38*front+bounce,shade);
+    rear=mix(rear,.33*rear+bounce,shade);
+  }
   const FOAM=vec3f(.9,.92,.93);
   whiteFoam=FOAM*front;
   if(stained()){

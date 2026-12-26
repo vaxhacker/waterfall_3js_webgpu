@@ -1,3 +1,5 @@
+import { sceneBase } from '../sim/scene-base'
+import { sceneFrame } from '../sim/scene-frame'
 import { altarMesh } from './altar'
 import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
@@ -25,7 +27,7 @@ import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
 import { machineExcavated } from '../sim/machines'
 import { poolAxis } from '../sim/resort'
-import { buriedBank, fitBank, poolSite } from './pool-site'
+import { buriedBank, fitBank, poolGround, poolSite } from './pool-site'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
@@ -188,6 +190,8 @@ const templates = new Map<number, ReturnType<typeof rockTemplate>>()
 // The static scene is batched by visibility so the same vertices feed the
 // sunlight, reflected-camera and main-camera passes.
 export function landscape(s: Settings, preview = false, scratch?: Float32Array, compact = false) {
+  const replace = sceneBase(s) !== 'landscape'
+  s = sceneFrame(s)
   const ordinary = s.space === 'Gorge'
   const area = regions.indexOf(s.region)
   const roots: Root[] = []
@@ -209,7 +213,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // Reduce ground tessellation independently of scene content. Main views
   // still build the full collision ledges, architecture, roots and vegetation.
   const lightGround = preview || compact
-  const capacity = channel && !s.foliage ? 1 : lightGround ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
+  const capacity = replace || (channel && !s.foliage) ? 1 : lightGround ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
@@ -293,6 +297,19 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     emit(w, nw[0], nw[1], nw[2], typeof material === 'number' ? mat : material[1], b)
     emit(u, nu[0], nu[1], nu[2], typeof material === 'number' ? mat : material[2], c)
   }
+  // One owner builds both the visible solids and the contact raster. Skip
+  // every gorge generator, including the distant ridge and river shelf.
+  if (replace) {
+    poolGround(s, tri)
+    poolHall(s, tri, preview)
+    const solidCount = cursor / 8
+    return {
+      vertices: data.subarray(0, cursor), solidCount, roots,
+      stones: undefined, branches: undefined, vines: undefined,
+      architecture: { start: 0, end: solidCount },
+      buildings: { parts: [[0, solidCount]], city: false, close: false } satisfies BuildingParts,
+    }
+  }
   function rock(
     x: number,
     y: number,
@@ -358,6 +375,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     const ca = Math.cos(tilt),
       sa = Math.sin(tilt)
     const smooth = mat === 0 && !onRiver && !support && detail >= 2 && !shapeOnly
+    // Keep the whole rock intact where deer or trees can stand. A cut high
+    // on a sloping wall can also move a triangle at the foot. Allow for the
+    // three waves (at most .155), the shear and a step behind the bank map.
+    const jointed = k === .42 && ry > 3 && Math.abs(x) > 4 && mat === 0 && !onRiver
+      && z + 1.16 * (rz + .09 * rx) < -6
     const tone = Math.round(shade * 2048)
     const cs = Math.cos(s), ss = Math.sin(s), cs2 = Math.cos(2 * s), ss2 = Math.sin(2 * s)
     for (let i = 0; i < points.length; i++) {
@@ -373,6 +395,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       p[0] = x + ca * X + sa * Y
       p[1] = y + ca * Y - sa * X
       p[2] = z + Z + X * 0.09
+      if (jointed && p[1] > 1) {
+        const height = p[1] - .19 * p[0] + .12 * p[2]
+        const bed = Math.sin(height * 2.13 + .48 * Math.sin(height * .83))
+        const split = Math.max(0, .8 - Math.abs(bed + noise)) ** 2
+        const wear = Math.min(1, p[1] - 1) * (.22 * split + .09 * (1 + Math.sin(1.64 * height + s)))
+        p[0] -= ca * X * wear
+        p[2] -= Z * wear
+      }
       if (footing !== undefined && p[1] < -.1) {
         // A buttress reaches the bed. Flare its lower course slightly
         // so there are no daylight cracks between neighbouring feet.

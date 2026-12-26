@@ -1,3 +1,4 @@
+import { sceneBase } from './scene-base'
 import { hasLakeCliff } from './lake-cliff'
 import { machinePresent } from './machines'
 import type { Settings } from './settings'
@@ -8,7 +9,7 @@ const objects: ReadonlySet<Settings['region']> = new Set(['Power station', 'Pyra
 /** The parts of the shaders that this land is drawn with and most land is not.
  * They take long to compile. Whatever decides here belongs to fieldKey, so a
  * mesh has one answer. */
-export const landParts = (s: Pick<Settings, 'region' | 'altar'>): readonly LandPart[] => [
+export const landParts = (s: Settings): readonly LandPart[] => sceneBase(s) !== 'landscape' ? [] : [
   ...(hasLakeCliff(s) ? ['lake'] as const : []),
   ...(s.altar || objects.has(s.region) ? ['objects'] as const : []),
 ]

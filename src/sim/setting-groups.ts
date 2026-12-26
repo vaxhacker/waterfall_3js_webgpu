@@ -13,6 +13,7 @@ import { lipSettings } from './lip-rapids'
 import { mossSettings, placementSettings } from './moss'
 import { palmSettings } from './palms'
 import { deerSettings } from './placed-deer'
+import { patchSettings } from './placed-patches'
 import { rockSettings } from './placed-rocks'
 import { xmasSettings } from './placed-trees'
 import { poppySettings } from './poppies'
@@ -55,6 +56,7 @@ export const settingGroups = [
   videoEffectSettings,
   tensionSettings,
   placementSettings,
+  patchSettings,
 ] as const
 
 type Groups = typeof settingGroups

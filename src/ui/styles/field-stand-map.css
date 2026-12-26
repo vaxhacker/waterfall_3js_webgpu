@@ -9,7 +9,7 @@
   border-radius: 5px;
   background: #172927;
 }
-.stage, .stand, .stage > img, .rails {
+.stage, .stand, .stage > img, .drawing, .rails {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -17,6 +17,8 @@
   pointer-events: none;
 }
 .stage { overflow: hidden; border-radius: inherit; pointer-events: auto; cursor: crosshair; }
+.stage > img, .drawing { transition: opacity .38s ease; }
+.stage[data-ir] .drawing, .stage:not([data-ir]) > img { opacity: 0; }
 .stage > img { object-fit: fill; filter: contrast(1.03) saturate(.83) brightness(.89); }
 .stage::after {
   content: "";
@@ -140,6 +142,10 @@ button:active { cursor: grabbing; }
   pointer-events: none;
   padding: 5px 8px;
   border-radius: 3px;
+}
+.badge.model { inset: 9px 9px auto auto; color: #a9e4ce; }
+@media (prefers-reduced-motion: reduce) {
+  .stage > img, .drawing { transition: none; }
 }
 @container (max-width: 380px) {
   .stage > img { object-fit: cover; }
