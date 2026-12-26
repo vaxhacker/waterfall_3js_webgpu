@@ -81,7 +81,15 @@ test('Solo previews muted stands, deletion clears solo, the last removal returns
   assert.ok(fieldFrame(s).mics[1])
   Object.assign(s, fitMic(s, 2, 0))
   assert.equal(s.audioFieldRigEnable, 0)
-  for (let i = 0; i < 6; i++) assert.equal(fieldFrame(arrange(i)).mics.filter(Boolean).length, [1, 1, 2, 1, 2, 8][i])
+  assert.deepEqual(api.layouts.map((_, i) => fieldFrame(arrange(i)).mics.filter(Boolean).length), [1, 1, 2, 1, 2, 8, 4])
+})
+
+test('Warsaw garden models a 90° forward pair and a 120° rear pair', () => {
+  const layout = arrange(api.layouts.indexOf('Warsaw garden'))
+  const mics = fieldFrame(layout).mics.filter(Boolean)
+  assert.deepEqual(mics.map(m => m.aim), [-45, 45, -120, 120])
+  assert.ok(mics.every(m => m.aim * m.pan > 0 && m.model.pattern === 'heart'))
+  assert.equal(layout.audioFieldRigEnable, 1)
 })
 
 test('the four spaces follow the scene or a named room', () => {

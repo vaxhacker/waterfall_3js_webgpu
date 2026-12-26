@@ -3,5 +3,6 @@
   { "file": "forest", "name": "Mühlgraben", "credit": "RabMusicLab", "note": "A creek crossing pebbles in the Bavarian Forest, with leaves and distant birds.", "source": "https://freesound.org/people/RabMusicLab/sounds/653906/" },
   { "file": "shore", "name": "Shore wash", "credit": "Tom Kaszuba", "note": "Small waves lapping against the shore, captured in stereo on a Sony PCM-D100.", "source": "https://freesound.org/people/Tom_Kaszuba/sounds/659002/" },
   { "file": "canopy", "name": "Canopy rain", "credit": "Cinetony", "note": "Raindrops falling from a canopy after a storm.", "source": "https://freesound.org/people/Cinetony/sounds/620488/" },
-  { "file": "glass-rain", "name": "Glass rain", "credit": "WaterfallSim", "note": "Synthesized droplets move around four corners of a glass room.", "source": "build/quad-sounds.mjs", "channels": 4, "format": "ogg" }
+  { "file": "glass-rain", "name": "Glass rain", "credit": "WaterfallSim", "note": "Synthesized droplets move around four corners of a glass room.", "source": "build/quad-sounds.mjs", "channels": 4, "format": "ogg" },
+  { "file": "garden", "name": "Garden at dawn", "credit": "MaciekKubera", "note": "Birdsong outside Warsaw in June 2013. Stereo excerpt from a quad recording. Sony MS5 at 90° in front, Zoom H4n at 120° behind.", "source": "https://freesound.org/people/MaciekKubera/sounds/790889/" }
 ]
