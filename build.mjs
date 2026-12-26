@@ -49,6 +49,8 @@ if (balanceTest) {
     html.replace('<head>', '<head><meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">'),
   )
   const { outfile, ...devOptions } = options
+  const study = process.argv.find(arg => arg.startsWith('--orb-study='))
+  if (study) devOptions.plugins.push((await import('./build/orb-study/study.mjs')).orbStudy(study.split('=')[1]))
   const ctx = await context({
     ...devOptions,
     entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/gpu/prepare-worker.ts', 'designer-dev': 'src/ui/designer-worker.ts' },

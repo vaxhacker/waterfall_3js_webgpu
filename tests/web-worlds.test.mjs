@@ -22,6 +22,7 @@ const { outputFiles } = await build({
       export { mill, pavilion, tower, study } from './src/gpu/web-worlds'
     `,
   },
+  plugins: process.env.ORB_STUDY ? [(await import('../build/orb-study/study.mjs')).orbStudy(process.env.ORB_STUDY)] : [],
   bundle: true,
   platform: 'node',
   target: 'es2022',
