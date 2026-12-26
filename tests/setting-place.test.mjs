@@ -69,6 +69,13 @@ test('the optics dials open UNDERWATER and shared camera controls still have the
   }
 })
 
+test('the material, timing and outlet controls all reach DEBRIS', () => {
+  for (const key of [...m.instruments.debris.keys, 'debrisRate']) {
+    assert.equal(m.appFor(key), 'debris', key)
+    assert.ok(drawn.get(key).includes('Apps › DEBRIS'), key)
+  }
+})
+
 test('an app that only borrows a control still opens for it, after the owner', () => {
   assert.deepEqual(m.settingPlace('pourX'), { window: 'apps', name: 'Pour', app: 'pour' })
   assert.equal(m.appFor('flow'), 'designer')
