@@ -319,6 +319,8 @@ struct Globals {
   shroomPattern:vec4f, // rings, stripes, repeats, accent hue
   shroomDance:vec4f, // sway, breath, tempo, synchrony
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
+  intertidal:vec4f, // reef centre Z, motion rate, hunting octopus and sculpins
+  outcrops:array<vec4f,22>,
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
   transport:vec4f, // volumetric sunlight, falling veil, reserved

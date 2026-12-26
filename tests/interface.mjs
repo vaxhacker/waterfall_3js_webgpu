@@ -486,6 +486,7 @@ const water = bench(async page => {
   await (await import('./whitewater-device.mjs')).checkWhitewater(page)
   await (await import('./fathomz-device.mjs')).checkFathomz(page)
   await (await import('./mudd-device.mjs')).checkMudd(page)
+  await (await import('./tidepool-device.mjs')).checkTidepool(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
   await (await import('./toxic-device.mjs')).checkToxic(page)
 })
@@ -1160,13 +1161,13 @@ const settings = bench(async (page) => {
           await collect(device.shadowRoot)
         }
       }
-      if (app === 'panford') {
-        // One line maps whichever setting was opened last.
-        const bass = view.shadowRoot.querySelector('pan-ford-studio')
-        for (const key of window.model.instruments.panford.keys) {
-          bass.openSetting(key)
-          await bass.updateComplete
-          await collect(bass.shadowRoot)
+      if (app === 'tidepool' || app === 'panford') {
+        // Each page draws a different set of controls.
+        const device = view.shadowRoot.querySelector(app === 'tidepool' ? 'tidepool-studio' : 'pan-ford-studio')
+        for (const key of window.model.instruments[app].keys) {
+          device.openSetting(key)
+          await device.updateComplete
+          await collect(device.shadowRoot)
         }
       }
       if (app === 'wf2080') {

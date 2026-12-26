@@ -307,7 +307,7 @@ export class CameraRig {
   pan(dx: number, dy: number) {
     const k = this.viewDistance * 0.0012
     this.target.x = clamp(this.target.x - Math.cos(this.yaw) * dx * k, -10, 10)
-    this.target.y = clamp(this.target.y + dy * k, 0, 12)
+    this.target.y = clamp(this.target.y + dy * k, this.dive.active || this.target.y < 0 ? -6 : 0, 12)
     this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
   }
 

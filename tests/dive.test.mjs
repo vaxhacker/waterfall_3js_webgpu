@@ -207,3 +207,18 @@ test('The camera stays over connected water on a full moving orbit without jumpi
     output.destroy()
   }
 })
+
+test('Reef camera can pan down and back up without snapping to the surface', () => {
+  const { rig, render } = pose({ ...dive, frameY: -.58, frameRadius: .81 })
+  render(undefined, 1 / 30)
+  const y = rig.target.y
+  rig.pan(0, -30)
+  assert.ok(rig.target.y < y)
+  rig.pan(0, 30)
+  near(rig.target.y, y)
+  rig.pan(0, -1e6)
+  assert.equal(rig.target.y, -6)
+  rig.frame({ ...dive, diveEnabled: false })
+  rig.pan(0, -1e6)
+  assert.equal(rig.target.y, 0)
+})

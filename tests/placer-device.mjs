@@ -8,6 +8,8 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     import './src/ui/shroomz'
+    import './src/ui/tidepool'
+    import { habitats } from './src/ui/tidepool-looks'
     import './src/ui/spheres-studio'
     import './src/ui/hush'
     import './src/ui/tinsel'
@@ -22,6 +24,10 @@ const { outputFiles } = await build({
       const sim = { terrain, time: 1, riverTravel: 0, spheres: {responses: []}, bodies: [] }
       Object.assign(el, {settings: applyPatch(base, { fungi: 32, orbCount: 1, orbLead: 1, orbRadius: .35, orbX: 0, orbZ: 3, orbY: 2 }),
         pins: [], readTerrain: () => terrain, readLand: () => terrain, readSpheres: () => sim })
+      if (tag === 'tidepool') {
+        el.settings = applyPatch(base, habitats[1].patch)
+        el.watchVideo = () => () => {}
+      }
       el.addEventListener('tune', e => { el.settings = applyPatch(el.settings, e.detail) })
       document.body.replaceChildren(el)
       window.studio = el
@@ -184,6 +190,53 @@ async function exercise(page) {
     assert.equal(await read('mushroomPatches'), '')
     await button('Done').click()
     await button('Place').waitFor()
+  }
+  for (const width of [820, 340]) {
+    await show('tidepool', width)
+    await page.getByRole('tab', { name: 'Reef', exact: true }).click()
+    await button('Place').click()
+    const map = page.locator('placement-map')
+    await map.locator('canvas.mask[data-ready]').waitFor()
+    assert.equal(await map.locator('button').count(),22)
+    await checkMask(map)
+    await capture('reef-' + width, page.locator('.chart'))
+    const site = await map.evaluate(el => {
+      const b = el.board, a = b.area
+      for (let i = 0; i < 35; i++) {
+        const p = { x: -1.1 + i * .05, z: 3.03 }
+        if (b.valid(p)) return [(p.x-a.x)/a.across,(p.z-a.z)/a.across]
+      }
+    })
+    assert.ok(site)
+    const rect = await map.boundingBox()
+    const x = rect.x + site[0]*rect.width, y = rect.y + site[1]*rect.height
+    await page.touchscreen.tap(x,y)
+    assert.ok(await read('reefLayout'))
+    await button('Green sea anemone').press('ArrowUp')
+    const moved = await read('reefLayout')
+    await button('Green sea anemone').hover()
+    await page.mouse.down()
+    await page.mouse.move(x - 12,y - 14,{steps:4})
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('reefLayout'),moved)
+    await page.getByRole('slider', {name:'Depth below surface'}).press('ArrowRight')
+    assert.notEqual(await read('reefLayout'), moved)
+    await button('Zoom').click()
+    await checkMask(map)
+    await capture('reef-zoom-' + width, page.locator('.chart'))
+    await button('Pool').click()
+    await checkMask(map)
+    await capture('reef-pool-' + width, page.locator('.chart'))
+    const placed = await map.evaluate(el => el.board.pieces.find(p => p.id === 0))
+    await button('Dive to resident').click()
+    assert.equal(await read('frameX'),placed.x)
+    assert.equal(await read('frameZ'),placed.z)
+    await button('Restore view').click()
+    await button('Place').click()
+    await button('Reset site').click()
+    assert.equal(await read('reefLayout'),'')
+    await button('Done').click()
   }
   for (const [app,key,add,tag] of [['hush','deer','Add a deer','deer-map'],['tinsel','xmasTrees','Put up this tree','tree-map']]) {
     await show(app,560)

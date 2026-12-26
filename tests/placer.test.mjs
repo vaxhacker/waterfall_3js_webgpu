@@ -6,6 +6,8 @@ import { m, setup, globalSpan, globalsLength } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/placement/world'
+    export * from './src/sim/placed-reef'
+    export { reefBoard } from './src/ui/placement/reef'
     export * from './src/placement/session'
     export { riverPoint } from './src/sim/channel'
     export { EditHistory } from "./src/sim/edit-history"
@@ -407,4 +409,32 @@ test('a fixed group cannot pass through the crown of a tree but can go over it',
   const board = y => p.sphereBoard({ ...s, orbY: y }, simulation(terrain), 'Fixed')
   assert.equal(board((crown.top + crown.bottom) / 2).resolve(crown), undefined)
   assert.ok(board(crown.top + 2).resolve(crown))
+})
+
+test('underwater sites follow the camera and GPU, reject blocked moves and survive links', async () => {
+  const terrain = new m.Terrain(new Float32Array(), 0)
+  terrain.heights.fill(-2)
+  terrain.rocks = [{ left: 1, right: 1.4, z: 2.5, deep: .3, top: -.2 }]
+  const s = { ...m.preset(0), hardFloor: false, anemones: 2, octopus: 1, reefZ: 4 }
+  const { board, here } = p.reefBoard(s, terrain, 13, () => {})
+  assert.equal(board.resolve({x: 1, z: 2.51}), undefined)
+  assert.equal(board.resolve(p.automaticSite(0,4)), undefined)
+  assert.equal(board.resolve({x: 20, z: 3}), undefined)
+  const patch = board.resolve({ x: .374, z: 2.96 }).value
+  const moved = m.validateSettings({ ...s, ...patch })
+  const result = p.readReef(moved.reefLayout)
+  assert.deepEqual(result[13], {x:.37,z:2.96,depth:here.depth})
+  const positions = new p.ReefPositions()
+  const frame = positions.update({ ...moved, reefZ: 6 })
+  assert.deepEqual([...frame.slice(52,55)].map(p.cm), [.37,-here.depth,2.96])
+  assert.equal(p.cm(frame[2]),6.02)
+  const file = m.sceneJSON(moved, new m.CameraRig(), new m.Simulation(), 0)
+  const link = await m.shareURL(file, m.playSite)
+  for (const data of [file, await m.readShare(new URL(link).hash)])
+    assert.equal(m.restoreScene(data,new m.CameraRig(),new m.Simulation()).settings.reefLayout,moved.reefLayout)
+  const layout = p.colonies.map((_,i) => p.automaticSite(i,4.65))
+  assert.deepEqual(p.readReef(p.writeReef(layout)),layout)
+  for (const bad of [null, '1', '1AAAAAAAA', moved.reefLayout+'!', moved.reefLayout.repeat(2)]) assert.throws(() => p.readReef(bad))
+  terrain.heights.fill(-.15)
+  assert.equal(board.resolve(here),undefined)
 })

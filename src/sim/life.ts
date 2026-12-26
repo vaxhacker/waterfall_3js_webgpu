@@ -1,3 +1,4 @@
+import { reefAdvice, reefControls, reefDefaults } from './intertidal'
 import { habitat, soundBeds } from './scene-sounds'
 import type { Settings } from './settings'
 import { shroomAdvice, shroomControls, shroomDefaults } from './shroom-traits'
@@ -35,6 +36,7 @@ export const lifeDefaults = {
   finBeat: 1,
   shoalTurn: 1,
   ...shroomDefaults,
+  ...reefDefaults,
 } as const
 export const lifeControls = {
   capWidth: ['Cap diameter', 0.25, 2.5, 0.01, '×'],
@@ -56,6 +58,7 @@ export const lifeControls = {
   finBeat: ['Fin tempo', 0, 3, 0.01, '×'],
   shoalTurn: ['Turning rate', 0.2, 3, 0.01, '×'],
   ...shroomControls,
+  ...reefControls,
 } as const
 export const lifeAdvice = {
   mushroom: 'Choose the silhouette and markings of the caps, or mix the species on both banks.',
@@ -78,6 +81,7 @@ export const lifeAdvice = {
   finBeat: 'Speed of tail movement, wing strokes and jelly contractions.',
   shoalTurn: 'How quickly the school circles the pool.',
   ...shroomAdvice,
+  ...reefAdvice,
 }
 export function lifeUniforms(s: Settings) {
   return [

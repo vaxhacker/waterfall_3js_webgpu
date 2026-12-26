@@ -91,6 +91,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → SHROOMZ | Grow mushrooms by the water. Shape the caps, mix colors and save your favorite looks. |
 | Apps → FATHOMZ | Let reef fish, manta rays and moon jellies swim in the pool. Set their number, depth, speed, size, color and glow. |
 | Apps → Mr. BOILS | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
+| Apps → Tidepool | Choose one of nine habitats. Living reef stocks all 22 groups and opens Reef. Place opens a map for moving each outcrop and adjusting its depth. Dive to reef frames the community. In Macro, turn the specimen with the mouse and zoom with + or −. Stock & focus adds the selected species and any earlier ones on its slider, then switches to Scene for a close-up. Restore view recalls the camera and water settings. Remove pool life clears populations. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → TOXIC | Pour sewage or toxic waste into the water. Set its scum and sludge, and how it glows and pulses. |
 | Apps → HUSH | Place up to nine deer on the map or choose a group below it. Set poses individually and adjust appearance and movement for the herd. |

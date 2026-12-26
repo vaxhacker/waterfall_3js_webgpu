@@ -42,6 +42,7 @@ import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
 import floatingSurface from './floating-surface.wgsl'
 import pondFilm from './pond-film.wgsl'
+import intertidal from './intertidal.wgsl'
 import marine from './marine.wgsl'
 import { CoveragePipelines, ordinary, type Variant } from './coverage'
 import hue from './hue.wgsl'
@@ -329,7 +330,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     ],
     env = shader('Landscape', ...landscape),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, surgeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, palmShader, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, surgeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, palmShader, firShader, marine, intertidal, motes, practicals, lavaFire, lavaBlaze,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -671,6 +672,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       item.fragment,
       {
         geometry: 'generate' in item.geometry,
+        ...(item.rows ? { vertices: { ...rowLayout(item.rows), stepMode: 'vertex' as const } } : {}),
         depth: item.transparent ? 'read' : 'write',
         transparent: !!item.transparent,
       },

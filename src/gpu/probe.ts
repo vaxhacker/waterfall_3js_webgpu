@@ -1,3 +1,4 @@
+import { reefNames } from '../sim/intertidal'
 import type { CoverageMaps } from './coverage'
 import { stops, zones, type Zone } from '../sim/zones'
 import {
@@ -67,6 +68,9 @@ const zoneTint = {
 } as const
 
 export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'detail' | 'target' | 'audio'> | undefined {
+  const resident = reefNames[id - 140]
+  if (resident) return { label: resident, detail: `Living reef · ${s.reefTempo.toFixed(2)}×` }
+  if (id === 139) return { label: 'Reef rock', detail: 'Basalt and algae' }
   if (id === 38) return { label: 'Lily pad', detail: `${s.lilyDiameter} cm · ${s.lilyHue}°`, target: 'Plants' }
   if (id === 39) return { label: 'Water lily', detail: `${s.lilySize} cm · ${Math.round(s.lilyOpen * 100)}% open`, target: 'Plants' }
   if (id === 40) return { label: s.duckweed ? s.pondScum ? 'Duckweed & pond scum' : 'Duckweed' : 'Pond scum',

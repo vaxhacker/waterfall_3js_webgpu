@@ -45,6 +45,7 @@ const groupNotes: Record<string, string> = {
   'Suspended spheres': 'Place floating lenses above the river, lip or pool. Hit one with a splash or a thrown object.',
   'Particles & fog': 'Fireflies, pollen, embers, ash, glitter, fog and mist now have their own app, DRYFT.',
   'Flood memory': 'Raise the waterline and watch the newly exposed bank dry. Sheltered pockets retain water longer.',
+  'Living reef': 'Stock the submerged rocks with anemones, octopuses, crabs and other intertidal animals.',
   'Pond life': 'Float lily pads, flowers, duckweed, pond scum and frogs in the pool.',
   'Wet patterns': 'Grow reaction–diffusion patterns on wet stone and connect them to music.',
   'Campfire & steam': 'Build a fire and adjust how it responds to wind, water and fuel.',
@@ -161,7 +162,7 @@ export function displayValue(key: Field, value: unknown) {
   if (key === 'surgePattern') return pushCount(value)
   if (key === 'scriptureWords') return wordCount(value)
   if (key === 'deer') return deerCount(value)
-  if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
+  if (key === 'reefLayout' || key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
   if (key === 'xmasTrees') return treeCount(value)
   if (isChoice(key) || isSwitch(key)) return String(value)
   const unit = controls[key][4]

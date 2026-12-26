@@ -15,7 +15,7 @@ export const frameControls = {
   frameYaw: ['View azimuth', -180, 180, 0.1, '°'],
   framePitch: ['View elevation', -31, 88, 0.1, '°'],
   frameX: ['Target X', -10, 10, 0.01, 'm'],
-  frameY: ['Target height', 0, 12, 0.01, 'm'],
+  frameY: ['Target height', -6, 12, 0.01, 'm'],
   frameZ: ['Target Z', -10, 10, 0.01, 'm'],
   terrainSeed: ['Terrain seed', 0, 9999, 1, ''],
 } as const
@@ -25,7 +25,7 @@ export const frameAdvice: Record<keyof typeof frameDefaults, string> = {
   frameYaw: 'With a custom view distance, move around the target. Positive angles start on the right bank.',
   framePitch: 'With a custom view distance, raise the camera above the target or look up from pool level.',
   frameX: 'With a custom view distance, aim across the channel. The main lip is centered at −0.72 m.',
-  frameY: 'With a custom view distance, aim higher up the falls. The pool is at 0 m and the lip at 6.48 m.',
+  frameY: 'With a custom view distance, aim up the falls or below the pool surface. The pool is at 0 m and the lip at 6.48 m.',
   frameZ:
     'With a custom view distance, aim farther upstream with negative values or toward the pool with positive ones.',
   terrainSeed:

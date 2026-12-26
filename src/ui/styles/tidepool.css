@@ -1,0 +1,100 @@
+:host { display: block; min-width: 0; container: tidepool / inline-size; }
+article {
+  --aqua: #71edd0;
+  --desk-field-bg: #123944;
+  --desk-field-ink: #ffffe6;
+  --desk-font: system-ui, sans-serif;
+  --desk-track: 4px;
+  --desk-thumb: 12px;
+  --thumb-shadow: none;
+  --thumb-border: 0;
+  --side: 22px;
+  display: grid;
+  grid-template-rows: auto minmax(220px, 1fr) auto auto;
+  min-height: 100%;
+  color-scheme: dark;
+  color: #ffffe6;
+  background: #082933;
+  font: 13px/1.35 var(--desk-font);
+}
+header, footer { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+header { background: #06212a; color: #fff0d7; padding: 11px var(--side) 9px; }
+h2 { display: block; width: fit-content; flex: none; margin: 0; font: italic 900 44px/.93 Georgia, serif; letter-spacing: -.065em; }
+h2 svg { display: block; width: 3.1em; height: 10px; fill: #73dfcd; }
+program-bar {
+  --bar: 36px;
+  --panel-cut: #082933;
+  --panel-key: #12585c;
+  --panel-key-ink: #ffefbf;
+  --panel-slot: #12434d;
+  --panel-slot-ink: #ffffe6;
+  --panel-corner: 18px;
+  --panel-edge: none;
+  --panel-slot-edge: none;
+  flex: 0 1 286px;
+  margin-left: auto;
+}
+button { border: 0; background: #ffbd85; color: #082933; font: 700 13px var(--desk-font); cursor: pointer; }
+.stock {
+  flex: none; border-radius: 24px; padding: 0 18px; min-height: 38px;
+  color: #edfff8; background: #0c3340; box-shadow: inset 0 0 0 1px #a3ded69c;
+}
+.stock[data-empty] { background: #ffbf89; color: #082933; box-shadow: 0 2px 4px #052b3580; }
+p { margin: 0; padding: 8px var(--side); color: #ffe5ab; background: #49372b; }
+p button, footer button { border-radius: 6px; padding: 5px 10px; margin-left: 5px; }
+.dives { display: flex; gap: 6px; }
+footer button { min-height: 34px; margin: 0; }
+button:hover { filter: brightness(1.12); }
+footer button:disabled { opacity: .48; cursor: default; }
+studio-tabs { margin: 6px var(--side) 0; --tab-height: 38px; --tab-basis: auto; --ui-label: 14px; }
+.groups { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 16px 28px; }
+h3 { font: 600 17px/1.3 Georgia, serif; color: #ffcc9b; margin: 0 0 5px; }
+.level + .level { margin-top: 4px; }
+flow-slider { font-size: 13px; }
+footer { padding: 14px var(--side); color: #a2ccca; font-size: 12px; }
+maker-mark { --maker-ink: #a2ccca; flex: none; }
+@container tidepool (width < 700px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  article { --side: 14px; }
+}
+@container tidepool (width < 640px) {
+  article { --side: 12px; }
+  header { flex-wrap: wrap; gap: 6px; padding: 8px var(--side); }
+  h2 { font-size: 36px; }
+  program-bar { order: 3; flex: none; width: 100%; --bar: 42px; --panel-corner: 21px; }
+  .stock { min-height: 42px; padding: 0 12px; }
+}
+@container tidepool (width < 510px) {
+  studio-tabs { --tab-height: 42px; }
+  .groups { grid-template-columns: minmax(0, 1fr); }
+  .level + .level { margin-top: 7px; }
+  footer { flex-wrap: wrap; }
+}
+article[data-map] { display: block; }
+article[data-map] > :not(.chart) { display: none; }
+.dives { flex-wrap: wrap; }
+.chart header { padding-block: 14px; }
+.chart h3 { font-size: 21px; margin: 0; }
+.chart button, .chart select { min-height: 38px; padding: 6px 10px; border-radius: 10px; }
+.chart button:disabled { opacity: .45; cursor: default; }
+.plot { display: grid; grid-template-columns: 1fr 240px; gap: 18px; padding: 16px var(--side); }
+placement-map {
+  width: 100%; aspect-ratio: 1; border-radius: 16px;
+  --target: clamp(26px, 4.8cqw, 42px); --place-ink: #fffcce; --mask-ink: #ffddba;
+  --place-land: hue-rotate(22deg) saturate(1.5);
+}
+.inspector { display: grid; align-content: start; gap: 15px; min-width: 0; }
+.inspector label { display: block; font-weight: 650; min-width: 0; }
+.inspector select, .inspector input { display: block; width: 100%; margin: 7px 0 0; accent-color: #71edd0; }
+.inspector select, .scale button { background: #12434d; color: #edfff8; border: 1px solid #396670; }
+.inspector output { float: right; }
+.inspector output, .inspector span + span { color: #71edd0; }
+.legend, .scale { display: flex; gap: 5px; }
+.legend { justify-content: space-between; color: #ffbf8a; }
+.scale button { flex: 1; padding-inline: 5px; }
+.scale [aria-pressed=true] { background: #71edd0; color: #082933; }
+.inspector small { color: #b7d4d6; font-size: 12px; line-height: 1.5; }
+@container tidepool (width < 665px) {
+  .plot { grid-template-columns: minmax(0, 1fr); }
+  .inspector { gap: 9px; }
+}
