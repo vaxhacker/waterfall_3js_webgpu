@@ -1341,6 +1341,27 @@ fn bankSkyFill(p:vec3f)->f32 {
   if(!plant && (g.style.x==3.||g.style.x==4.)){
     rough=wetLobe(rough,max(wet,film),n,view,footprint,variance);
   }
+  // Wet stone beside a falling sheet catches a broad reflection of its
+  // white face. Break the film over exposed grains and in dry patches.
+  var washLight=vec3f(0.);
+  let waterLight=cascadeDetail();
+  if(kind==0&&g.scene.x==0.&&g.fx.x>0.&&waterLight>0.&&p.y<6.2){
+    let near=1.-smoothstep(.0,2.65,fallsAway(p,.7));
+    let spray=sat(g.fx.z*g.fx.x)*near;
+    let splash=near*sat(max(wet,spray))*waterLight*(1.-snow)*(1.-smoothstep(5.4,6.2,p.y));
+    let pores=smoothstep(.19,.74,.59*blotch+.41*fine);
+    let glaze=splash*(.28+.72*pores);
+    rough=mix(rough,max(.12,.64*rough),glaze);
+    color*=1.-.45*glaze;
+    let reach=g.impactAxis.w*(1.48+.75*sqrt(max(0.,g.fluid.x)/10.5));
+    let sheet=vec3f(BRINK.x+.38*g.jetFlight.x,p.y,BRINK.z+reach*sqrt(sat(1.-p.y/BRINK.y)));
+    let ray=sheet-p;
+    let toward=ray*inverseSqrt(max(.01,dot(ray,ray)));
+    let face=sat(dot(n,toward));
+    let shine=pow(sat(dot(reflect(-view,n),toward)),6.);
+    let fill=paleLight(skyTint()+.18*l*lightColor());
+    washLight=glaze*face*fill*(.27*color+shine*(.055+.19*schlick(.04,sat(dot(n,view)))));
+  }
   let rim=pow(1.-sat(dot(n,view)),3.);
   var lit=vec3f(0.);
   if(glacier){
@@ -1358,6 +1379,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     // Sun against shade takes from the fill where the sun does not reach.
     let fill=reflectedLight*warmth*mix(1.,.45+.55*l,g.bounce.w);
     lit=color*lightColor()*fill*0.38+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
+    lit+=washLight;
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);

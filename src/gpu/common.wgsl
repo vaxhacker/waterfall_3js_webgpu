@@ -473,6 +473,12 @@ fn poolSwell(p:vec2f)->vec3f {
 fn openWater()->f32 {
   return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
 }
+// Extra light transport on clean, moving water in Ultra photorealistic.
+// A partial ice cover or liquid blend gradually takes the effect away.
+fn cascadeDetail()->f32{
+  if(g.style.x!=4.||g.post.w<1.||g.stainForm.x>0.){return 0.;}
+  return openWater()*(1.-whiteIce())*sat(5.*abs(g.cascadePhase.z));
+}
 // Scenes that leave Real falls at zero draw the falls with this off, so that
 // they do not pay for it.
 override realFalls:bool=true;
