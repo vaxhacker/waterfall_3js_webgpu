@@ -39,13 +39,6 @@ export const bank06 = {
     audioRoar: 65, audioField: 25, audioBells: 51, audioBellWidth: 31, audioChoir: 37, audioDrift: 28,
     audioVowel: 55, audioPredelay: 62, audioSwell: 34, audioCycle: 13, audioDamping: 3570,
   },
-  'The Pale Choir': {
-    flakes: 0.9, rain: 26, skyPower: 0.73, keyPower: 11.6, keyCone: 61, frost: 67,
-    mist: 52, framePitch: 3.3, frameY: 3.29, exposure: -0.3,
-    audioChoir: 53, audioDrift: 47, audioGrains: 23, audioGrainSize: 261, audioGrainRise: 83,
-    audioReverse: 78, audioResonance: 68, audioGrainQ: 44, audioDensity: 6, audioSpread: 71,
-    audioSpray: 13, audioCycle: 15.6, audioSwell: 28,
-  },
   // Six notes for the six ribbons of metal, two bars to each flicker cycle.
   'The Mercurial Well': {
     fillPower: 5.2, fillRadius: 1.8, keyPower: 8.1, shadowFloor: 0.09, bloom: 26, mist: 26,
@@ -55,14 +48,6 @@ export const bank06 = {
     audioSteel: 46, audioSteelHits: 6, audioSteelReach: 4, audioSteelBloom: 78, audioSteelMallet: 28,
     audioSteelRing: 1.93, audioMixSteelPan: 4, audioTempo: 77, audioSwing: 7, audioGrainSize: 139,
     audioGrainRise: 21, audioGrainQ: 43, audioGrains: 29, audioNoise: 5, audioPad: 24,
-  },
-  'Harvest of Cinders': {
-    skyPower: 0.52, sun: 66, skyContrast: 1.16, mist: 32, leafFall: 43, leafSize: 1.37, leafSpeed: 0.72,
-    leafGold: 0.19, rimPower: 14, rimHue: 18, spray: 61, bloom: 22,
-    audioDidgeridoo: 42, audioDidgeridooBreath: 57, audioDidgeridooVowel: 27, audioDidgeridooLips: 22,
-    audioDidgeridooVoice: 38, audioDidgeridooCircle: 91, audioDidgeridooBore: 72, audioDidgeridooAccents: 0,
-    audioTempo: 44, audioRoar: 59, audioField: 25, audioSpray: 23, audioGrainRise: 72,
-    audioGrainSize: 418, audioReverse: 53, audioOrbit: 23, audioSwell: 42, audioCycle: 11,
   },
 
   // The Bell of Briarfall

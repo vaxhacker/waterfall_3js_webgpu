@@ -26,7 +26,7 @@ Starting from the existing scene and the **Open air** timbre, change only these 
 
 | Scene | Fields | Listening goal |
 | --- | --- | --- |
-| Saddle of Stars | `audioDidgeridoo = 13`, `audioDidgeridooAccents = 0`, `audioDidgeridooVowel = 24`, `audioDidgeridooVoice = 0` | A soft 82 Hz tone below the drifting pad, with pressure changes but no tongue attacks. |
+| Periapsis | `audioDidgeridoo = 13`, `audioDidgeridooAccents = 0`, `audioDidgeridooVowel = 24`, `audioDidgeridooVoice = 0` | A soft 82 Hz tone below the drifting pad, with pressure changes but no tongue attacks. |
 | Kiln Run | `audioDidgeridoo = 12`, `audioDidgeridooPulses = 3`, `audioDidgeridooAccents = 34`, `audioDidgeridooVowel = 45` | A 65 Hz buzz with three gentle attacks against the existing 120 BPM rhythm. |
 
 ## Verification

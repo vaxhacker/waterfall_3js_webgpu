@@ -156,7 +156,7 @@ This tracks the work in progress. A check marks the named result. Reports on ear
 [Panel-by-panel review, timings and captures](../reviews/FACEPLATES-26.md)
 
 - [x] **Local Forecast.** Link weather patterns to scene time, show the waterfall and check accumulation, temperature, plant water, contacts, sensors and restore. Check a two-hour snow schedule.
-- [x] **Water and landscape.** Match strands to the crest and impact. Check First Snow, The Pale Choir, Last Light, Wind Through Reeds, Emerald Falls, Amber Thread, Four Stacks, the canopy and frogs.
+- [x] **Water and landscape.** Match strands to the crest and impact. Check First Snow, Ice Cathedral, Last Light, Wind Through Reeds, Emerald Falls, Amber Thread, Four Stacks, the canopy and frogs.
 - [x] **Window rendering.** Measure both stack orders with an active effect. Isolate repainting meters, release covered readers and bound the shared blur. Check the 64-tap result against the full pass at 12 window positions and formats.
 - [x] **Desktop themes.** Review Windows controls, restore text contrast and add DOS ASCII. Check all 45 themes in wide and narrow layouts.
 - [x] **Console and Apps.** Check the 56 app faces, effects and returns for suitable waterfall art. Add a woodcut in Walker House and handwritten tape labels on the Mixer. Draw each field recording from its own waveform in the menu.

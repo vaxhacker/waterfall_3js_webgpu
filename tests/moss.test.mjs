@@ -58,9 +58,10 @@ test('the new settings stay together, so links keep their places', () => {
 })
 
 test('saved scenes keep their bytes, and a scene with new moss comes back', () => {
-  const s = m.preset(45), rig = new m.CameraRig()
+  const index = m.presetIndex('Florida Electric')
+  const s = m.preset(index), rig = new m.CameraRig()
   rig.frame(s)
-  const save = (settings) => m.sceneJSON(settings, rig, new m.Simulation(), 45)
+  const save = (settings) => m.sceneJSON(settings, rig, new m.Simulation(), index)
   for (const key of keys) assert.ok(!save(s).includes(`"${key}"`), key)
   const grown = { ...s, mossKind: 'Peat', lichenKind: 'Map', lichen: .5, mossSpread: 40, mossSpeed: 2 }
   assert.deepEqual(m.validateSettings(JSON.parse(save(grown)).settings), grown)

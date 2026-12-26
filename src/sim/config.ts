@@ -113,16 +113,39 @@ export const renamedScenes = new Map([
 // Scenes that were taken out, beside the one that opens in their place. It is
 // usually from the same tour or close to them in its water, architecture or light.
 const successors = {
+  'Temple of Tides': ['Sunken Keep'],
+  'Porcelain Thread': ['White Ribbon'],
+  'Beat Frequency': ['Saddle of Stars'],
+  'Helical Spring': ['The Gorge Breathes'],
+  'Mooncap Grotto': ['Lissajous Falls'],
+  'Saffron Moon': ['Nix • Methane Sea'],
+  'Storm Organ': ['Chain Reaction'],
+  'Missing Macaws': ['Neon Negative'],
+  'Macaw Crossing': ['Scarlet Flyway'],
+  'A Fire in the Snow': ['Night Watch'],
+  'The Red Comes Back': ['Silver Nitrate'],
+  'Hailstone': ['Thundersnow'],
+  'The Mercurial Well': ['Three Against Two'],
+  'Caldera': ['Fault Line'],
+  'Blood Moon': ['Harvest of Cinders'],
+  'Through the Ferns': ['Jade Cathedral'],
+  'Scarlet in Profile': ['Last Flight Out'],
+  'Cherry Rush': ['Ruby Narrows'],
+  'Obsidian Forge': ['Furnace of Stars'],
+  'Liquid Mandala': ['Lotus Engine'],
+  'Mode 13h': ['Palette Thief'],
+  'Postcard, Second Printing': ['Bad Registration'],
+  'Low Battery, High Water': ['Four Shades of Moss'],
   'The Ibis Gate': ['A Wizard’s Palace'],
   'The Fourteenth Mark': ['The Bronze Meridian', 'The Missing Astronomer'],
-  'Ice Cathedral': ['Winter Orrery'],
+  'Ice Cathedral': ['Winter Orrery', 'The Pale Choir'],
   'Catchment': ['The Orchard Is Weightless', 'Rain Made of Mirrors'], // Weightless Records
   'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side'],
   'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],
   'Radio at the Narrows': ['Capacitor Beach'], // Reverse Label
   'Two Signals West': ['Pocket Archipelago'],
   'Black on Chrome': ['Runout Groove', 'Salt on the Needle'],
-  'Motor Oil Mirage': ['The Mirror Gives Way'], // Signal damage
+  'Motor Oil Mirage': ['The Mirror Gives Way', 'Alien Spring'], // Signal damage
   'Dial-Up Paradise': ['The Last Chord'], // 300% Electronica
   'The Apricot Sea': ['Inside the Petal'], // Paper Current
   'The Night Crew': ['Soft Circuit'],

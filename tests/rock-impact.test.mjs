@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { Triangle, Vector3 } from 'three'
 import { ledgeDistances } from './ledge-distances.mjs'
@@ -96,7 +97,10 @@ test('rock diversion obeys the water and magma share, direction, type of fall an
   }
 })
 
-const blackTransit = m.presets.findIndex(scene => scene.name === 'Black Transit')
+const blackTransit = m.presetIndex('Black Transit')
+const lastLight = m.presetIndex('Last Light')
+const windThroughReeds = m.presetIndex('Wind Through Reeds')
+const emeraldFalls = m.presetIndex('Emerald Falls')
 
 test('Black Transit routes both molten curtains down the bank into the pool, including blended lava', () => {
   assert.notEqual(blackTransit, -1)
@@ -163,7 +167,7 @@ test('a side stream on rock comes down to the pool and never climbs out of a gap
   // Lanes over each bank. They used to stop at the first rock here, or to climb the next one.
   const lanes = { 'Neon Negative': [5, 5], 'Double Exposure': [5, 5], 'The Listening Tube': [5, 5], 'Solar Disc': [4, 5] }
   for (const [name, wet] of Object.entries(lanes)) {
-    const ctx = setup(m.preset(m.presets.findIndex(scene => scene.name === name)))
+    const ctx = setup(regressionScene(m, name))
     try {
       const { trace } = draw(ctx, ctx.s)
       for (const bank of [0, 1]) {
@@ -278,7 +282,7 @@ test('after cutoff the last diverted parcel outlives the main jet, survives save
 })
 
 test('Last Light follows the projecting ridge between two wet lanes without extending a dry lane', () => {
-  const ctx = setup({ ...m.preset(12), quality: 'High' })
+  const ctx = setup({ ...m.preset(lastLight), quality: 'High' })
   try {
     const { trace } = draw(ctx, ctx.s)
     const face = ctx.renderer.terrain.face
@@ -311,7 +315,7 @@ test('Last Light follows the projecting ridge between two wet lanes without exte
 // Follow the real tessellation at the point of contact. The stored path alone
 // cannot detect a sheet that cuts into the stone between two wet paths.
 async function checkContactMotion(measure) {
-  for (const [index, side] of [[12, 0], [27, 0], [11, 0], [blackTransit, 0], [blackTransit, 1]]) {
+  for (const [index, side] of [[lastLight, 0], [windThroughReeds, 0], [emeraldFalls, 0], [blackTransit, 0], [blackTransit, 1]]) {
     const ctx = setup({ ...m.preset(index), quality: 'High' })
     const { s, renderer, sim, rig } = ctx
     const detector = new m.Sidechain(() => undefined)
@@ -538,7 +542,7 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
 })
 
 test('pulsing flow changes pressure without crossing rock lanes in Last Light and Wind Through Reeds', () => {
-  for (const index of [12, 27]) {
+  for (const index of [lastLight, windThroughReeds]) {
     const ctx = setup({ ...m.preset(index), quality: 'High' })
     const { s, renderer, sim } = ctx
     try {

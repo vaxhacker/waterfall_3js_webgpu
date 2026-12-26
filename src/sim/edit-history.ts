@@ -113,7 +113,11 @@ function readVisit({ scene, shared, loaded, reset, whole }: SavedVisit): Visit {
   const now = presetView(index)
   // What the scene sets now and the visit does not name was at its start.
   const start = whole ? Object.fromEntries(Object.keys(own(index)).map((key) => [key, defaults[key as keyof Settings]])) : before(scene)
-  const then = Object.entries({ ...start, ...fittedLandscape, ...present(loaded) }).filter(([key, value]) => !same(value, now[key as keyof Settings]))
+  // Even a whole visit leaves the automatic panel to the scene's name.
+  // After retirement the new name can have a different panel.
+  const panel = whole && formerScene(scene)?.macroLook
+  const saved = { ...start, ...fittedLandscape, ...(panel && { macroLook: panel }), ...present(loaded) }
+  const then = Object.entries(saved).filter(([key, value]) => !same(value, now[key as keyof Settings]))
   return { index, ...(shared ? { shared } : {}), loaded: Object.fromEntries(then) as Values, ...(reset ? { reset: present(reset) } : {}) }
 }
 const same = (a: unknown, b: unknown) =>

@@ -214,6 +214,23 @@ test('a history from version 1.6 keeps the falls and the view its scenes had the
   }
 })
 
+test('whole history visits keep a retired scene’s automatic panel and any custom choice', () => {
+  const display = preset(0)
+  const custom = { wallpaper: 'Graphite', control: 'Slider', label: 'Masking tape' }
+  for (const [scene, { macroLook, ...original }] of Object.entries(m.formerSettings)) {
+    // An automatic panel was never written to the visit. The saved settings
+    // otherwise describe the whole scene, including any changes on arrival.
+    for (const choice of [{}, { macroLook: custom }]) {
+      const root = { scene, loaded: { ...original, flow: 7.25, ...choice }, whole: true }
+      const history = EditHistory.restore({ root, began: 0, count: 0, at: 0, tip: 0 }, [], display)
+      const state = history.state(0, display)
+      assert.deepEqual(state.macroLook, choice.macroLook ?? macroLook, scene)
+      assert.equal(state.flow, 7.25, scene)
+      assert.deepEqual(reopen(history).state(0, display).macroLook, state.macroLook, scene)
+    }
+  }
+})
+
 test('history before standalone pools keeps the banks when undoing a control change', () => {
   const scene = 'Open All Winter', now = preset(named(scene))
   const loaded = { ...now, hallCut: 1 }

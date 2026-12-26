@@ -2,31 +2,12 @@ import type { Settings } from '../settings'
 
 export const bank03 = {
   // Liquids
-  // One bar at 88 BPM spans the 2.72 s fall. The figure advances once per beat.
-  // The pearly skin barely ripples, so the pool mirrors the threads.
-  'White Ribbon': {
-    reflection: 140, ripple: 20, ior: 2.4,
-    leafFall: 0, mist: 14, spray: 14, bloom: 18, fallBands: 4, fallGap: 24, fallIrregularity: 25,
-    frameX: -0.62, framePitch: 8, frameYaw: -8, skyPower: 0.64, shafts: 14,
-    audioTempo: 88, audioGrains: 44, audioGrainSize: 518, audioGrainRise: 63, audioGrainBurst: 69,
-    audioGrainFigure: 2, audioGrainStride: 4, audioPitch: -12, audioResonance: 89, audioGrainQ: 24,
-    audioDrops: 38, audioCycle: 8.2, audioTapeBLevel: -3.8, audioGrainHold: 22, audioRoar: 29, audioPad: 14,
-    audioDetune: 3, audioDrift: 29,
-  },
   // Two bars of steel pan cover the 8.40 s descent.
   'Amber Thread': {
     audioTempo: 57, audioSteel: 46, audioSteelMallet: 18, audioSteelRing: 2.19, audioSteelHits: 2,
     audioSteelReach: 4, audioSteelBloom: 62, audioGrains: 35, audioGrainRise: 31, audioCycle: 8.4,
     audioSwell: 37, audioTapeBLevel: -5.6, audioGrainSize: 371, audioDrops: 21, audioGrainHold: 12,
     audioOrbit: 15,
-  },
-  'Alien Spring': {
-    leafFall: 0, glitterGain: 0.74, glitter: 118, slickBands: 0.4, longitude: -24, latitude: 16,
-    slickEdge: 1.36, slickMirror: 0.63, glitterSize: 7, bloom: 19, stars: 0.31, lensMm: 21,
-    audioGrains: 39, audioGrainSize: 181, audioReverse: 81, audioGrainRise: 78, audioGrainQ: 38,
-    audioGrainBurst: 59, audioGrainFigure: 1, audioGrainStride: 3, audioResonance: 78, audioTempo: 95,
-    audioPitch: 0, audioChoir: 24, audioOrbit: 53, audioSpread: 62, audioDrops: 16, audioTapeBLevel: -1.7,
-    audioEcho: 13,
   },
   'Cherry Rush': {
     mist: 10, spray: 45, leafFall: 18, frameX: -0.99, frameYaw: -8.5, altitude: 4.1, bloom: 18,
