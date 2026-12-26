@@ -1,0 +1,69 @@
+/* A big knob in a ring of names. The window sets --glow, --metal and --ink. */
+:host { display: block; min-width: 0; }
+.dial {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  user-select: none;
+}
+.name {
+  position: absolute;
+  translate: -50% -50%;
+  color: #fff9dc;
+  font-size: clamp(11px, 3.8cqw, 20px);
+  font-weight: 700;
+  text-shadow: 0 1px 2px #100824, 1px 0 2px #100824, -1px 0 2px #100824;
+  -webkit-text-stroke: .65cqw #1b1039;
+  paint-order: stroke fill;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: .97;
+  transition: opacity 0.2s, scale 0.2s;
+}
+.name[data-on] { opacity: 1; scale: 1.08; color: #ffdf76; }
+.lamp {
+  position: absolute;
+  width: 2.4%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #201f48;
+  outline: 1px solid #caad81;
+  box-shadow: inset 0 1px 2px #000a, 0 1px #fff4;
+}
+.lamp[data-on] { background: #fff; box-shadow: 0 0 1.6cqw 0.7cqw var(--glow, #fff); }
+
+/* Same center and pointer geometry as the original nine-stop dial. */
+.skirt {
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  rotate: calc(var(--turn) + 180deg);
+  transition: rotate .22s ease-out;
+  box-shadow: 0 6px 18px #070d24be;
+}
+.disc { display: block; width: 100%; height: 100%; pointer-events: none; }
+.dial:has(input:focus-visible) { outline: 2px solid #ffe7a5; outline-offset: -2px; }
+input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+input:active { cursor: grabbing; }
+.dial:hover .disc { filter: brightness(1.04); }
+@media (prefers-reduced-motion: reduce) {
+  .skirt, .name { transition: none; }
+}
+@media (forced-colors: active) {
+  .lamp[data-on] { forced-color-adjust: none; background: Highlight; }
+  .name { -webkit-text-stroke: 0; text-shadow: none; }
+  .name[data-on] { text-decoration: underline; }
+  .disc { forced-color-adjust: none; }
+  .dial:has(input:focus-visible) { outline: 2px solid; }
+}

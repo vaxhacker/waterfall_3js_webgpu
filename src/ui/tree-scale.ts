@@ -8,12 +8,19 @@ import { footRadius, personPath, type RedwoodLook } from './redwood-drawing'
 import type { Subject } from './redwood-sheets'
 import { requiredElements } from './required-element'
 import './redwood-glass'
+import { previewPicture } from './preview-picture'
+import tree from './samples/tree.inline.webp'
+import waterfall from './samples/falls.inline.webp'
+import ground from './samples/ferns.inline.webp'
 import { sheetOf } from './sheet-helper'
 import styles from './styles/tree-scale.css'
 
 /** Metres from the ground to the upper edge. tree-scale.css uses the same number. */
 export const scaleTop = 118
 const [, lowest, highest, step] = controls.redwoodHeight
+const previewTree = previewPicture('oldgrowth', 'tree', tree)
+const previewFalls = previewPicture('oldgrowth', 'falls', waterfall)
+const previewGround = previewPicture('oldgrowth', 'ferns', ground)
 const marks = [20, 40, 60, 80, 100]
 
 /** A redwood drawn to scale beside a person and the falls. Its top can be
@@ -24,10 +31,11 @@ const marks = [20, 40, 60, 80, 100]
 export class TreeScale extends LivePicture {
   static override styles = styles
   static override properties = {
-    look: { attribute: false }, height: { type: Number }, ferns: { type: Number }, inView: { type: Number },
+    preview: { type: Boolean }, look: { attribute: false }, height: { type: Number }, ferns: { type: Number }, inView: { type: Number },
     watchVideo: { attribute: false }, real: { state: true },
   }
   /** The tree as it is set. */
+  declare preview?: boolean
   declare look: RedwoodLook
   /** Its height right now, after automation. */
   declare height: number
@@ -48,6 +56,7 @@ export class TreeScale extends LivePicture {
   private get find() { return requiredElements(this.renderRoot) }
 
   protected override *paint({ density }: Sheet) {
+    if (this.preview) return
     const { look, ferns, find } = this, axis = find('.axis').offsetLeft, scale = this.clientHeight / scaleTop
     const tree = find<HTMLCanvasElement>('canvas.tree')
     if (!this.real) yield* this.cover(tree, density, { of: 'tree', scale, look, at: axis - tree.offsetLeft, room: (this.clientWidth - axis) / scale })
@@ -68,7 +77,7 @@ export class TreeScale extends LivePicture {
     this.painted.set(canvas, all)
   }
   private stretch() {
-    if (this.drawn) this.find('canvas.tree').style.setProperty('--stretch', String(this.height / this.drawn))
+    if (!this.preview && this.drawn) this.find('canvas.tree').style.setProperty('--stretch', String(this.height / this.drawn))
   }
   protected override updated() {
     super.updated()
@@ -91,9 +100,10 @@ export class TreeScale extends LivePicture {
       ${seen ? html`<svg class="seen" viewBox=${`0 0 100 ${scaleTop}`} preserveAspectRatio="none">
         <path d=${`M0 0 52 ${scaleTop - seen}H100V${scaleTop}H0Z`}/><path class="edge" d=${`M0 0 52 ${scaleTop - seen}H100`}/></svg>` : nothing}
       <i class="axis"></i>
-      <canvas class="falls"></canvas><canvas class="tree" ?hidden=${this.real}></canvas>
-      <redwood-glass class="tree" shot="whole" ?hidden=${!this.real} .metres=${scaleTop} .watchVideo=${this.watchVideo}
-        @tree-shown=${(event: CustomEvent<number | undefined>) => { this.real = event.detail !== undefined }}></redwood-glass><canvas class="ferns"></canvas>
+      ${this.preview ? html`${previewFalls()}${previewTree()}${previewGround()}` : html`
+        <canvas class="falls"></canvas><canvas class="tree" ?hidden=${this.real}></canvas>
+        <redwood-glass class="tree" shot="whole" ?hidden=${!this.real} .metres=${scaleTop} .watchVideo=${this.watchVideo}
+          @tree-shown=${(event: CustomEvent<number | undefined>) => { this.real = event.detail !== undefined }}></redwood-glass><canvas class="ferns"></canvas>`}
       <svg class="person" viewBox="0 0 100 180"><path d=${personPath}/></svg>
       <div class="rule">${marks.map(mark => html`<span style=${`--at:${mark}`}>${mark}</span>`)}</div>
       <small class="person">1.8 m</small><small class="falls">6 m</small>

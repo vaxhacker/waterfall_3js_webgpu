@@ -11,6 +11,9 @@ import type { RedwoodLook } from './redwood-drawing'
 import './face-picker'
 import './far-trees'
 import './foot-drawing'
+import { previewPicture } from './preview-picture'
+import grove from './samples/far.inline.webp'
+import trunk from './samples/foot.inline.webp'
 import './maker-mark'
 import './program-bar'
 import './redwood-glass'
@@ -23,6 +26,8 @@ const names = (key: TreeChoice): readonly FaceChoice[] => choices[key][1].map(id
 const picks: Readonly<Record<TreeChoice, readonly FaceChoice[]>> = {
   redwoodKind: names('redwoodKind'), redwoodPlace: names('redwoodPlace'), redwoodLog: names('redwoodLog'),
 }
+const previewGrove = previewPicture('oldgrowth', 'grove', grove)
+const previewTrunk = previewPicture('oldgrowth', 'trunk', trunk)
 const looks: readonly FaceChoice[] = Object.keys(treeLooks).map(id => ({ id, label: id }))
 const feet = (metres: number) => Math.round(metres * 3.28084)
 
@@ -31,8 +36,9 @@ const feet = (metres: number) => Math.round(metres * 3.28084)
 export class OldGrowthStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, watchVideo: { attribute: false }, visible: { state: true }, chosen: { state: true },
+    preview: { type: Boolean }, live: { attribute: false }, watchVideo: { attribute: false }, visible: { state: true }, chosen: { state: true },
   }
+  declare preview?: boolean
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Metres of the trunk in the picture of its foot, once there is one. */
@@ -82,15 +88,16 @@ export class OldGrowthStudio extends InstrumentPanel {
     }
     const matching = looks.find(({ id }) => matchesRecipe(s, treeLooks[id] ?? {}))?.id
     return html`<article aria-label="OLD GROWTH">
-      <far-trees aria-hidden="true"></far-trees>
+      ${this.preview ? previewGrove() : html`<far-trees aria-hidden="true"></far-trees>`}
       <div class="picture">
-        ${this.visible ? nothing : html`<foot-drawing .look=${look} .ferns=${s.redwoodFerns}></foot-drawing>`}
-        <redwood-glass .watchVideo=${this.watchVideo}
-          @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail }}></redwood-glass>
+        ${this.preview ? previewTrunk() : html`
+          ${this.visible ? nothing : html`<foot-drawing .look=${look} .ferns=${s.redwoodFerns}></foot-drawing>`}
+          <redwood-glass .watchVideo=${this.watchVideo}
+            @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail }}></redwood-glass>`}
         <h2><tall-type text="OLD GROWTH" width="13.5"></tall-type></h2>
         ${grown ? nothing : html`<button class="plant" @click=${this.plant}>Grow redwoods</button>`}
       </div>
-      <tree-scale role="img" aria-label=${`A redwood of ${Math.round(height)} meters beside a person and the falls`}
+      <tree-scale ?preview=${this.preview} role="img" aria-label=${`A redwood of ${Math.round(height)} meters beside a person and the falls`}
         .look=${look} .watchVideo=${this.watchVideo} .height=${height} .ferns=${s.redwoodFerns} .inView=${this.visible}></tree-scale>
       <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.chosen}
         .note=${matching || !this.chosen ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>

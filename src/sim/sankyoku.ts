@@ -1,3 +1,4 @@
+import { moodPitch } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import { players, partKey, type Player } from './sankyoku-design'
 import { modelRate, renderLayer, type Layer } from './sankyoku-kernel'
@@ -119,7 +120,7 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
     // The open courses at root, fifth and octave ring longer than stopped
     // notes, which can take a short slide into their pitch.
     const open = id === 'Shamisen' && (string === 0 || string === 1 || string === 4 || string === 6)
-    const note = kotoPitch(s.audioRoot, s.audioSankyokuTuning, string)
+    const note = moodPitch(s, kotoPitch(s.audioRoot, s.audioSankyokuTuning, string))
     const hz = drum ? 203 + 2.73 * s.audioSankyokuTension : id === 'Shamisen' ? note / 2 : note
     const life = flute ? Math.min(3, Math.max(0.056, gap * 0.87)) : koto ? s.audioSankyokuRing
       : drum ? 0.42 : open ? 0.94 : 0.69

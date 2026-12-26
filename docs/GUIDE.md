@@ -475,16 +475,17 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | Starting point | Gesture | Mixer strip |
 | --- | --- | --- |
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
-| [WATERFALL-33](audio/WATERFALL-33.md) | Press **Vapor**, **Chimes** or **Engine**, then drag the stick. Choose a path to let it move by itself. | WATERFALL-33 |
+| [WF-33](audio/WATERFALL-33.md) | Press **Vapor**, **Chimes** or **Engine**, then drag the stick. Choose a path to let it move by itself. | WF-33 |
 | [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
+| PUREMOODS | Turn the disc to bring the instruments into one scale. Select **Off** or double-click the disc to hear the scene as written. | Melodic instruments |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
 | [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |
-| Field recorder | Choose a recording. Drag the bottom markers to bound the loop, then the upper handles to fade the edges. | Recording |
+| Field recorder | Trim and fade the loop on Tape. Open [Microphones](FIELD-RECORDER.md) to choose a mic setup and hear Glass rain in four directions. | Recording |
 
 [![Shore wash loop with a shaped fade at each end](studio/field-open.webp)](studio/field-open.webp)
 
-The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash and Canopy rain download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
+The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
@@ -789,9 +790,9 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → SHROOMZ | Press **Plant mushrooms**, then choose a kind in the row or a ready-made look. Shape the caps and stems, and set **Glow** and **Color**. **Black light** darkens the picture in the window, never the scene, so you can judge the glow. |
 | Apps → FATHOMZ | Press **Release animals**, or choose a ready-made look. Set how many fish, manta rays and jellyfish there are beside their stamps, and how deep they swim with **Depth**. If you cannot see them in the pool, raise **Clear water**. |
 | Apps → Mr. BOILS | Press **BOIL** to bring the pool to a boil. It sets the bath 15 °C over its boiling point and clears the ice of Icicle, and the lines under it show both before you press. Drag a vent in the picture to move and spread the vents, then shape the bubbles, the vapor and the mud. The picture shows a basin of its own with your settings. |
-| Apps → PELT | Press a picture to choose a moss and a lichen, then drag the point in the diamond for how much of each grows. The ring sets how far they have spread. The round picture shows a stone of its own with your moss and lichen. Drag it to turn it. |
+| Apps → PELT | Press a picture to choose a moss and a lichen, then drag the point in the diamond for how much of each grows. The ring sets how far they have spread. Under Place, choose Tideline for the edge of the pool, Spray zone near the falls, Ledges for shelves or Walls for steep rock. Choosing a new look keeps the placement. Natural restores the original range. The round picture shows a sample stone independent of placement. Drag it to turn it. |
 | Apps → TOXIC | Press **Pour sewage** or **Pour toxic waste**, then drag on the water: down for a faster **Scum travel**, sideways for the **Clump scale**. Drag the lines on the tube for **Surface scum** and **Suspended sludge**, the marks on the meters for the glow, and the point on the paper strip for the pulse. The picture is an example of its own and never the scene. |
-| Apps → HUSH | Press a picture under the map for a whole group, or **Add a deer** for one after the other. The prints on the map are the good places of the scene: press one to send the chosen deer there. Drag a deer to move it a little or to another place, pull the print before its nose to turn it, and press × to take it away. **This deer** sets one deer and **All deer** sets the kind and coat of all. Pull the prints on the antlers for **Antler age**. **Watchfulness** is how often they lift their heads and look around. |
+| Apps → HUSH | Press **Add a deer** or a hoofprint on the map. Select a deer to choose its pose, drag it to move, pull the print by its nose to turn, or press × to remove it. **Herd layouts** places a whole group. Open **Looks & movement** to choose a coat and species for all deer, pull the handles on the antlers to change their age, or adjust how often the deer look up with **Watchfulness**. |
 | Apps → OLD GROWTH | Press **Grow redwoods**, then drag the top of the tree. The person and the falls beside it stand at the same scale. The picture shows the foot of an example tree up close with your settings. Eight looks set the trees, the fog and the snow together. |
 | Apps → TINSEL | Press a picture under the map for a whole group, or **Put up this tree** for the first one. The stars on the map are the good places of the scene: press one to send the chosen tree there. Drag a tree to move it a little or to another place, pull the round handle to turn it, and press × to take it away. **Height of this tree** goes from 1.2 to 9 meters. The sliders and pictures dress all trees alike: kind, lights, baubles, garland, topper, presents and a toy train. The arrows under the picture go through six ready-made looks. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |

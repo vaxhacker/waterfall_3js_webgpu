@@ -8,6 +8,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css), [pick lists](pick-list.css), [sharing forms](sharing-form.css) [choices side by side](segments.css), [follow action](follow-action.css), [transition and its length](transition-fields.css) and [disclosures](settings-details.css) |
 | Settings in any window | [Settings groups](settings.css), [slider](slider.css) and [select](select.css) |
+| Field recorder | [Case and tape controls](field-recorder.css), [microphones](field-mic-desk.css) and [waterfall](field-stand-map.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css), [details](step-details.css) and [sessions](session-list.css) |
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
@@ -18,7 +19,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
 | FRONDZ | [Panel](frondz.css), [row of kinds](palm-horizon.css) and [fronds in the wind](wind-fronds.css) |
-| WATERFALL-33 | [Panel](wf33.css) and the [field with its stick](vector-field.css) |
+| WF-33 | [Panel](wf33.css) and the [field with its stick](vector-field.css) |
 | Hydrodynamics | [Panel](hydro.css), [chart](flow-chart.css), [water](flow-water.css), [whirlpool](whirl-dial.css), [stream](stream-arrow.css) and [cut through the funnel](funnel-section.css) |
 | OPEN WIDE | [Panel](open-wide.css), [patient and handles](patient-view.css), [tooth chart](tooth-chart.css), [film](bone-film.css), [lamps](gaze-lamps.css) and [fan of shades](shade-guide.css) |
 | SHROOMZ | [Panel](shroomz.css) and [row of kinds](shroom-row.css) |
@@ -31,6 +32,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [foot before its picture](foot-drawing.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
 | Apps menu | [Menu](instrument-menu.css), [caption](app-caption.css), [picture of the app](app-preview.css), [favorites beside the list](app-shortcuts.css) and [category and order keys](choice-keys.css) |
 | TINSEL | [Panel](tinsel.css), [slider over a list of numbers](step-slider.css) and [trees on the map](tree-map.css). The map, the choices and the looks are those of HUSH |
+| PUREMOODS | [Sky](puremoods.css) and the [moods dial](mood-dial.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 | Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), labels, [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 

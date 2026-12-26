@@ -56,7 +56,7 @@ export const fastest = 24
 export const aloft = 60
 // Where the shaders keep each number that a second picture changes. Those near
 // the end move with every number that is put in before them, so they count from the print.
-const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, hazeAt = 271, blendAt = 299, softAt = 573, blurAt = 782
+const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, hazeAt = 271, blendAt = 299, softAt = 573, blurAt = 782, placementAt = 1315
 const smoothFrom = 11
 
 /** Draws a few things of a scene for a window, with the passes of the scene
@@ -93,6 +93,8 @@ export class WindowStage {
     // The space of the scene can be bent or folded. These things stand in a straight one.
     values[bendAt] = 0
     values[patternAt] = 0
+    // Sample stones sit above the world, away from its tideline and spray.
+    values[placementAt] = 0
     values[dayAt] = day
     values[detailAt + 1] = frame.mesh
     values[detailAt + 2] = 0

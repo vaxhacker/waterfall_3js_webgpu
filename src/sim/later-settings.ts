@@ -4,9 +4,11 @@
  */
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
+import { fieldMics } from './field-mic-design'
 import { insertDefaults } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
+import { mood } from './mood-design'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
@@ -38,4 +40,6 @@ export const laterDefaults = {
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,
+  ...fieldMics.defaults,
+  ...mood.defaults,
 }

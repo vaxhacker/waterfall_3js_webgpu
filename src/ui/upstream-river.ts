@@ -7,6 +7,8 @@ import './maker-mark'
 import { inspectorPath, pathWindow } from './paths'
 import './preset-picker'
 import './river-block'
+import { previewPicture } from './preview-picture'
+import cutaway from './samples/river.inline.webp'
 import './river-seal'
 import { riverRecipes } from './river-settings'
 import styles from './styles/upstream-river.css'
@@ -20,6 +22,8 @@ const feed = [['riverSpeed', 'Feed velocity']] as const
 const water = [['riverVelocity', 'Velocity'], ['riverTurbulence', 'Turbulence'], ['riverChop', 'Chop'], ['riverFoam', 'Foam']] as const
 const abroad = [['turbulence', 'Turbulence'], ['chop', 'Chop'], ['foam', 'Foam']] as const
 
+const previewRiver = previewPicture('river', 'cutaway', cutaway)
+
 const text = (s: Settings, key: Parameter) => {
   const [, , , step, unit] = controls[key], digits = String(step).split('.')[1]?.length ?? 0
   return s[key].toFixed(digits) + (unit && unit !== '×' && unit !== '%' ? ' ' : '') + unit
@@ -28,7 +32,8 @@ const text = (s: Settings, key: Parameter) => {
 /** The river that feeds the falls, as a plate from an illustrated encyclopedia.
  * It has no state of its own. Every stop, ruler and figure is an ordinary edit. */
 export class UpstreamRiver extends SettingsPanel {
-  static override properties = { live: { attribute: false } }
+  declare preview?: boolean
+  static override properties = { preview: { type: Boolean }, live: { attribute: false } }
   static override styles = [...super.styles, styles]
   declare live?: Settings
   protected override get directEdits() { return true }
@@ -127,7 +132,8 @@ export class UpstreamRiver extends SettingsPanel {
     return html`<article ?data-dry=${!on}>
       ${this.header(on)}
       <figure class="plate" aria-label="The river channel, cut away along its near bank. Drag the red stops or edit the blue measurements.">
-        <river-block ?dry=${!on} .settings=${this.settings} .live=${s}></river-block>
+        ${this.preview ? html`<river-cutaway painted .settings=${this.settings} .live=${s}>${previewRiver()}</river-cutaway>`
+          : html`<river-block ?dry=${!on} .settings=${this.settings} .live=${s}></river-block>`}
         <maker-mark></maker-mark>
         ${this.index()}
       </figure>

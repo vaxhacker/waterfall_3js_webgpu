@@ -5,10 +5,13 @@ import { controls, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { SettingsPanel } from './fields'
 import { ripplezMark } from './ripplez-mark'
+import { previewPicture } from './preview-picture'
 import puddle from './samples/ripplez.inline.webp'
 import './maker-mark'
 import './pool-basin'
 import styles from './styles/ripplez.css'
+
+const previewPool = previewPicture('ripplez', 'puddle', puddle)
 
 type Wave = (typeof ripplezKeys)[number]
 type Dial = readonly [key: Wave, name: string]
@@ -91,7 +94,7 @@ export class RipplezStudio extends SettingsPanel {
     // rendered by the pool shader without scheduling a new pavement painting.
     return html`<section class="slab" aria-label="RiPPLEZ">
       ${this.preview
-        ? html`<img class="puddle" src=${puddle} alt="" decoding="sync" width="640" height="400">${face}`
+        ? html`${previewPool()}${face}`
         : html`<pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool}>${face}</pool-basin>`}
     </section>`
   }

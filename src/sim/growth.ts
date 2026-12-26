@@ -1,4 +1,4 @@
-import { lichenGrows, mossGrows } from './moss'
+import { lichenGrows, mossGrows, mossPlacements } from './moss'
 import { defineDials } from './dials'
 import { machinePresent } from './machines'
 import type { Settings } from './settings'
@@ -361,6 +361,6 @@ export function growthUniforms(s: Settings, time: number, coats = { moss: mossGr
     s.vineRock,
     // Jetties, towers, machines and the power station wear none of the new kinds, so their stain stays.
     s.lichen,
-    0,
+    Math.max(0, mossPlacements.indexOf(s.mossPlacement)),
   ]
 }
