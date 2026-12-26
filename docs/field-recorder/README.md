@@ -14,6 +14,8 @@ Choose Glass rain and a centered Long shotgun. Turn Aim from +45° to +135°. Th
 
 [Phone layout](quad-phone.png). These screenshots use a fixed test input for the orange meter. In the app it reads the selected stand’s pre-room peak. The mint bars represent sensitivity at nominal trim, combining the magnitudes sent to both ears. They do not measure channel loudness or show the polarity of a figure-eight capsule.
 
+In a narrow standalone window, use [Channel & FX](channel-shortcut.png) to reach the [Recording strip](channel-controls.png). Instruments that have their own console, such as [WF-33](wf33-shortcut.png), open their strip in Mixer.
+
 ## Run the standalone example
 
 Use Node 24, the project dependencies and installed Chrome. From the repository root run

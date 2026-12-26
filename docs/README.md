@@ -24,6 +24,7 @@
 
 ## Look under the hood
 
+- [Audio code map](../src/audio/README.md) lists the files and focused tests for each sound task.
 - [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and an audio signal through the code, with diagrams.
 - [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
 - [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
