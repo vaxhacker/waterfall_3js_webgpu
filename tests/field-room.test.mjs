@@ -224,3 +224,29 @@ for (const rate of [44100, 48000, 96000]) {
     assert.equal(p.work.process([], []), false)
   })
 }
+
+test('Moving stands while switching mic layouts keeps stereo audio and metering alive', () => {
+  const { work, tune, levels } = processor(48000, arrange(0))
+  const block = () => new Float32Array(128)
+  const stereo = [block(), block()], quad = Array.from({ length: 4 }, block), out = [block(), block()]
+  for (let pass = 0; pass < 2; pass++) for (const [index, name] of api.layouts.entries()) {
+    const s = arrange(index), start = levels.length
+    for (let i = 0; i < 192; i++) {
+      if (i % 6 === 0) {
+        const x = i / 192
+        Object.assign(s, moveMic(1, x, 1 - x, placement(s, 1).rail))
+        s[micKey(1, 'Aim')] = 360 * x - 180
+        tune(s)
+      }
+      for (const [c, track] of [...stereo, ...quad].entries()) {
+        for (let f = 0; f < track.length; f++) track[f] = .09 * Math.sin((128 * i + f) / (4 + c))
+      }
+      for (const track of out) track.fill(NaN)
+      assert.ok(work.process([stereo, pass ? quad : []], [out]))
+      const power = total(out)
+      assert.ok(Number.isFinite(power) && power > 1e-12, [name, pass, i, power].join(' '))
+    }
+    const reports = levels.slice(start).map(row => Math.max(...row))
+    assert.ok(reports.every(Number.isFinite) && new Set(reports).size > 1, name)
+  }
+})

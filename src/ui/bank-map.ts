@@ -56,6 +56,19 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** How far the picture of one gives way to the hand, in meters. */
   protected pulled: { slot: number, across: number, down: number } | undefined
   private spring = 0
+  private nextDrag = 0
+  private pendingDrag: readonly [number, number] | undefined
+  private readonly flushDrag = () => {
+    cancelAnimationFrame(this.nextDrag)
+    const move = this.pendingDrag
+    this.pendingDrag = undefined
+    this.nextDrag = 0
+    if (move) this.move(...move)
+  }
+  private cancelDrag() {
+    this.pendingDrag = undefined
+    this.flushDrag()
+  }
   private held: Held | undefined
   /** Companions and old scenes can start between marks. Keep their own
    * starting points through successive grabs until they change places. */
@@ -97,6 +110,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.resize.observe(this)
   }
   override disconnectedCallback() {
+    this.cancelDrag()
     this.resize.disconnect()
     clearTimeout(this.later)
     cancelAnimationFrame(this.spring)
@@ -159,6 +173,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** What was in the hand is gone, so its picture does not spring back either. */
   private letGo() {
     this.pulled = undefined
+    this.cancelDrag()
     this.drag.drop()
     this.held = undefined
   }
@@ -189,7 +204,9 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.toggleAttribute('held', false)
     if (!pulled) return
     const back = () => {
-      const t = (performance.now() - start) / 1000, left = still.matches || t > .45 ? 0 : Math.exp(-11 * t) * Math.cos(15 * t)
+      const t = (performance.now() - start) / 1000
+      const left = still.matches ? 0 : this.names.setting === 'deer' ? Math.max(0, 1 - t / .15) ** 3
+        : t > .45 ? 0 : Math.exp(-11 * t) * Math.cos(15 * t)
       this.lean(left ? { ...pulled, across: left * pulled.across, down: left * pulled.down } : undefined)
       if (left) this.spring = requestAnimationFrame(back)
     }
@@ -210,9 +227,13 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     if (!held) return
     this.drag.start(event, {
       begin: () => this.toggleAttribute('held', true),
-      move: (across, down) => this.move(across / this.unit, down / this.unit),
-      undo: () => { this.homes.set(this.ring.slot, held.home); this.change(held.before) },
-      end: () => this.let(),
+      move: (across, down) => {
+        if (this.names.setting !== 'deer') return this.move(across / this.unit, down / this.unit)
+        this.pendingDrag = [across / this.unit, down / this.unit]
+        if (!this.nextDrag) this.nextDrag = requestAnimationFrame(this.flushDrag)
+      },
+      undo: () => { this.cancelDrag(); this.homes.set(this.ring.slot, held.home); this.change(held.before) },
+      end: () => { this.flushDrag(); this.let() },
     })
   }
   /** Turns it toward the hand, which took hold of the handle at `from`. */
