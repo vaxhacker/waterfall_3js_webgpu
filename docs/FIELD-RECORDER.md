@@ -1,6 +1,6 @@
 # Field Recorder
 
-Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses the four-channel **Glass rain** take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
+Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses a quad take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
 
 The input is the recording on the **Recording** strip. The original stereo takes are Flowing water, River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn. The recorder never requests access to a microphone. Changing the recording leaves the other instruments alone.
 
@@ -43,6 +43,22 @@ These are tonal and directional approximations. Only directional mics use Tilt. 
 
 **Scene** follows the landscape’s general decay without the position-dependent early reflections. Try **Open river** for short reflections, **Gorge** for a long echo or **Under stone** for a darker sound. Adjust **Room** to change how much of the reflection you hear. The **Blend** slider blends that perspective with the original. These choices save with the scene.
 
+## Five places in quad
+
+In **Tape → Recording**, scroll to the last **Quad** group. Start with **Tay at dawn**. Open **Microphones**, put a **Long shotgun** in the middle of **Pool**, press **Mics** and turn the arrow from front to back. Listen for the change in birdsong between the river and the hillside. For a gentler blend, try **Two streams** at low volume.
+
+| Recording | What to listen for | Capture |
+| --- | --- | --- |
+| Two streams | A garden between two streams in the Odenwald at night | Zoom H2 front and rear pairs |
+| Tay at dawn | Birds around the River Tay and Drummond Hill in Scotland | Four AT-3031 microphones |
+| Deer Grove | A swell of thunder through the forest preserve | Front and rear pairs |
+| Bronx falls | Falling water strongest to the front left in the New York Botanical Garden | AmbiX decoded to quad |
+| Sterling dusk | Evening insects all around the recorder in Sterling Forest | AmbiX decoded to quad |
+
+The [quad notes](audio/QUAD-SOURCES.md) explain channel order and how to make four-speaker WAV loops. The app keeps the four channels separate up to the microphone stage. The master, streams and captures are stereo. **Original** averages front and rear on each side.
+
+For stereo, compare the low roar of **Séran plunge** with **Air pockets**, recorded at a drop of about ten centimetres on Salt Spring Island. **Bako canopy** moves up into the rainforest on Borneo.
+
 ## Garden at dawn
 
 Select **Garden at dawn** and choose **Setup → Warsaw garden**. Press **Mics**, then **Original** to compare the same birdsong. In **Channel**, solo stands 1 and 2 individually for the forward directions and 3 and 4 for the rear.
@@ -53,6 +69,6 @@ The 24-second loop starts at 2:06 in MaciekKubera’s [stereo preview](https://f
 
 Select **Glass rain** and press **Mics**. Droplets move between four positions around the listener. The capsule hears each position separately. Turn a shotgun mic toward the back, then switch to **Original** to compare what you hear.
 
-WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The nine stereo takes use a modeled perspective. All ten choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
+WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The stereo takes use a modeled perspective. All choices save with the scene. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
 
 For a separate one-microphone listening experiment and a comparison of the three mixes with their sources, see the [Hidden Sanctuary study](reviews/field-listening/README.md).

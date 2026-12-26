@@ -162,7 +162,7 @@ class FieldMicDesk extends InstrumentPanel {
     return html`<div class="sources">
       <label class="take">
         <span>${fieldRecordings[take]?.channels === 4 ? 'Quad' : 'Stereo'}</span>
-        <select aria-label="Nature recording" aria-description="Choose a stereo take or Glass rain in four channels." data-setting="audioFieldTake" @change=${this.selectTake}>
+        <select aria-label="Nature recording" aria-description="Choose a stereo or quad recording. Mics can pick out each of the four quad directions." data-setting="audioFieldTake" @change=${this.selectTake}>
           ${fieldRecordings.map((r, i) => html`<option value=${i} .selected=${take === i}>${r.name}</option>`)}
         </select>
       </label>

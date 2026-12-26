@@ -202,6 +202,62 @@ with a Sony MS5 (90° front) and Zoom H4n (120° rear).
 https://freesound.org/people/MaciekKubera/sounds/790889/
 https://cdn.freesound.org/previews/790/790889_2332564-hq.mp3
 
+Nature recordings • 24-second excerpts prepared in build/nature-takes.mjs
+All takes are high-pass filtered, level matched and peak limited.
+The stereo files use MP3 at 224 kb/s. Quad files use four-channel Opus at
+240 kb/s, ordered front left, front right, rear left, rear right at playback.
+The player overlaps the first and last 350 ms of each take.
+
+Creative Commons Attribution 3.0 • https://creativecommons.org/licenses/by/3.0/
+Source recordings from radio aporee via the Internet Archive.
+
+audio/field/seran.mp3 • Séran plunge
+“Cascade de Cerveyrieu” by georgescastagne, 31 March 2014, 00:38–01:02.
+https://archive.org/details/aporee_57834_66204
+
+audio/field/keppel.mp3 • Air pockets
+“Air pockets in a creek at Cape Keppel, Salt Spring Island” by ariejvdven,
+15 December 2024, 00:15–00:39.
+https://archive.org/details/aporee_66153_76475
+
+The following six takes use CC0 1.0 recordings.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+audio/field/bako.mp3 • Bako canopy
+“Bako National Park, Borneo Island, Rain Forest Ambience daytime” by gladkiy,
+1 October 2013, 00:18–00:42.
+https://freesound.org/people/gladkiy/sounds/333225/
+https://archive.org/details/soundica-fs-333225-bako-national-park-borneo-island-rain-fo
+
+Three quad recordings assembled from synchronized front and rear pairs
+using the high-quality Vorbis player files on Freesound.
+
+audio/field/odenwald.ogg • Two streams
+“Night between the streams” by blaukreuz, 00:09–00:33.
+https://freesound.org/people/blaukreuz/sounds/212785/
+https://freesound.org/people/blaukreuz/sounds/212784/
+
+audio/field/tay.ogg • Tay at dawn
+“dawnchorus” by inchadney, 01:17–01:41. Rear channels exchanged to align
+left and right with the river-facing pair, inferred from birdsong levels.
+https://freesound.org/people/inchadney/sounds/162879/
+https://freesound.org/people/inchadney/sounds/162881/
+
+audio/field/thunder.ogg • Deer Grove
+“Thunder at Deer Grove Forest Preserve” by audible-edge, 00:24–00:48.
+https://freesound.org/people/audible-edge/sounds/69254/
+https://freesound.org/people/audible-edge/sounds/69255/
+
+audio/field/bronx.ogg • Bronx falls
+250915_001.WAV, New York Botanical Garden, 02:22–02:46.
+audio/field/sterling.ogg • Sterling dusk
+250913_005.WAV, Sterling Forest State Park, 01:19–01:43.
+Both decoded from first-order AmbiX to horizontal quad.
+Brendan Harmon, Jesse Allison, Hye Yeon Nam, Carlos Román and Joseph Brooks.
+Welikia Soundscape Recordings, version 1.0.0. Louisiana State University, 2026.
+https://repository.lsu.edu/landarch_data/1/
+https://doi.org/10.82176/landarch_data.1
+
 Night Glass FM • original sound design for WaterfallSim
 The following productions incorporate instrument sounds by Legowelt.
 https://www.legowelt.org/samples/
