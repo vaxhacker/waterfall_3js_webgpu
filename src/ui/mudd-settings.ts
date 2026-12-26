@@ -1,5 +1,5 @@
 /**
- * What Mr. MUDD sets: the groups of its sliders, what BOIL does, when a slider
+ * What Mr. BOILS sets: the groups of its sliders, what BOIL does, when a slider
  * would change nothing, and the ready-made looks.
  */
 import { shareOf } from '../sim/liquid-mix'
