@@ -443,7 +443,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   paletteAmount: ['palette', 'color palette', 'colour palette'],
   audioLevel: ['mixer', 'channel mixer', 'master volume'],
   chainGain: ['mic', 'microphone', 'microphone input'],
-  audioFieldRigEnable: ['mics', 'field mics', 'microphones', 'parabolic dish', 'dynamic mic', 'ribbon mic', 'shotgun mic', 'hydrophone', 'quad wav', 'quad recording', 'microphonezz', 'm1crophonezz'],
+  audioFieldRigEnable: ['mics', 'field mics', 'microphones', 'parabolic dish', 'dynamic mic', 'ribbon mic', 'shotgun mic', 'hydrophone', 'glass rain', '4d', 'quad recording', 'microphonezz', 'm1crophonezz'],
   audioFieldRigSpace: ['field reverb', 'field recorder reverb'],
   audioFieldMic1Model: ['360 mic', 'shotgun mic', 'vintage mic', 'hydrophone'],
   audioConverterBypass: ['converter', 'bitcrusher', 'bit crush', 'resampler', 'sampler'],

@@ -282,102 +282,39 @@ test('unsupported audio worklet leaves the exact direct gain and avoids repeated
   room.close()
 })
 
-test('local quad wins a pending take, trims keep it, ejection releases it even on decode failure', async () => {
-  const { nodes, ctx, finish, processors } = audioGraph()
-  const settings = { ...m.defaults, ...m.arrange(2), audioFieldTake: 3, audioField: 70 }
-  let cancelled = 0, disconnected = 0, old
-  const takes = []
-  const sample = take => ({ take, start: 0, buffer: {
-    length: 8, sampleRate: 4, duration: 2, numberOfChannels: take < 0 ? 4 : 2,
-    getChannelData(c) { return new Float32Array(8).fill(c / 4) },
-  } })
-  const pending = new Promise(done => { old = done })
-  let first = true
-  const shelf = {
-    request() {
-      const ready = first ? pending : Promise.resolve(undefined)
-      first = false
-      return { ready, release() { cancelled++ } }
-    },
-    async quad() { return sample(-1) },
-    listen(key, clip) {
-      takes.push(clip.take)
-      return { clip, key, references: 1, started: ctx.currentTime, duration: 2, disconnect() { disconnected++ } }
-    },
-  }
-  const substitute = nodes.gain(1)
-  const player = m.createFieldPlayer(nodes, shelf, nodes.gain(1), substitute)
-  const area = { decay: 2.3, cutoff: 5500, scatter: .7, predelay: .08 }
-  player.update(settings, area)
-  const previous = player.ready
-  const source = player.read().source
-  await source.load({ name: 'Forest.wav' }, 0)
-  old(sample(3))
-  await previous
-  assert.equal(cancelled, 1)
-  assert.equal(source.name, 'Forest.wav')
-  assert.equal(player.read().peaks[1], .75)
-  ctx.currentTime = .2
-  player.schedule({ ...settings, audioFieldIn: 12 })
-  assert.equal(source.area, area)
-  assert.equal(processors[0].messages.at(-1).space.decay, area.decay)
-  assert.deepEqual(takes, [-1, -1])
-  source.restore()
-  await player.ready
-  finish()
-  assert.equal(source.name, '')
-  assert.equal(player.read().state, 'fallback')
-  assert.equal(substitute.gain.value, 1)
-  assert.equal(disconnected, 2)
-  player.close()
-  await assert.rejects(source.load({ name: 'Stale.wav' }, 0))
+test('Glass rain is a built-in quad take and survives a saved mic scene', async t => {
+  const take = m.fieldRecordings.findIndex(r => r.name === 'Glass rain')
+  assert.equal(take, 5)
+  const s = { ...m.preset(0), audioFieldTake: take, audioFieldRigEnable: 1 }
+  const read = m.validateSettings(m.restorePatch(0, m.presetPatch(0, s), () => Error('bad patch')))
+  assert.equal(read.audioFieldTake, take)
+  assert.equal(read.audioFieldRigEnable, 1)
+  assert.equal(m.fieldRecordings.filter(r => r.channels === 4).length, 1)
+  const files = []
+  const before = globalThis.document
+  globalThis.document = { getElementById: () => null }
+  t.after(() => {
+    if (before === undefined) delete globalThis.document
+    else globalThis.document = before
+  })
+  t.mock.method(globalThis, 'fetch', async url => {
+    files.push(url)
+    return new Response(new Uint8Array([1, 2, 3]))
+  })
+  let channels = 2
+  const ctx = { sampleRate: 48000, decodeAudioData: async () => ({ duration: 24, numberOfChannels: channels }) }
+  const shelf = m.fieldLibrary(ctx, () => Promise.resolve(undefined), () => .35)
+  assert.equal(await shelf.request(take).ready, undefined, 'do not treat collapsed audio as four speakers')
+  channels = 4
+  const clip = await shelf.request(take).ready
+  assert.equal(clip.buffer.numberOfChannels, 4)
+  assert.equal(clip.start, .35)
+  assert.strictEqual(await shelf.request(take).ready, clip)
+  assert.deepEqual(files, Array(2).fill('audio/field/glass-rain.ogg'))
+  shelf.close()
 })
 
-test('eject and take changes silence private quad before waiting for the next recording', async () => {
-  for (const action of ['eject', 'switch']) {
-    const { nodes, ctx, finish } = audioGraph()
-    const settings = { ...m.defaults, audioFieldTake: 1, audioField: 80 }
-    let resume
-    const delayed = new Promise(resolve => { resume = resolve })
-    const sample = take => ({ take, start: 0, buffer: {
-      length: 8, sampleRate: 4, duration: 2, numberOfChannels: take < 0 ? 4 : 2,
-      getChannelData() { return new Float32Array(8) },
-    } })
-    let reads = 0, gate, retired = 0
-    const shelf = {
-      request() { return { ready: reads++ ? delayed : Promise.resolve(sample(1)), release() {} } },
-      async quad() { return sample(-1) },
-      listen(key, clip, region, output) {
-        if (clip.take < 0) gate = output.gain
-        return { clip, key, references: 1, started: ctx.currentTime, duration: 2,
-          disconnect() { if (clip.take < 0) retired++ } }
-      },
-    }
-    const player = m.createFieldPlayer(nodes, shelf, nodes.gain(1), nodes.gain(0))
-    player.update(settings)
-    await player.ready
-    const source = player.read().source
-    await source.load({ name: 'Local.wav' }, 0)
-    finish()
-    assert.equal(gate.value, 1)
-    ctx.currentTime = 1
-    if (action === 'eject') source.restore()
-    else player.update({ ...settings, audioFieldTake: 2 })
-    assert.equal(source.name, '')
-    assert.equal(gate.value, 0, action + ' fades the local file before the download resolves')
-    finish()
-    assert.equal(retired, 1)
-    assert.equal(player.read().state, 'loading')
-    const recorded = action === 'eject' ? 1 : 2
-    resume(sample(recorded))
-    await player.ready
-    assert.equal(player.read().take, recorded)
-    player.close()
-    assert.equal(retired, 1)
-  }
-})
-
-test('each optional recording has source and rights notices, a short preview and a bounded MP3', async () => {
+test('takes have short previews, bounded audio and either credits or a local generator', async () => {
   const { readFile, stat } = await import('node:fs/promises')
   const text = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
   const previews = JSON.parse(await readFile('src/ui/field-previews.json', 'utf8'))
@@ -388,6 +325,15 @@ test('each optional recording has source and rights notices, a short preview and
     const trace = previews[file]
     assert.equal(Buffer.from(trace,'base64').length, 128)
     peaks.add(trace)
+    if (file === 'glass-rain') {
+      assert.ok((await stat(source)).isFile())
+      const opus = await readFile('public/audio/field/glass-rain.ogg')
+      assert.ok(opus.length < 800000)
+      const head = opus.indexOf('OpusHead')
+      assert.ok(head > 0)
+      assert.equal(opus[head + 9], 4)
+      continue
+    }
     assert.ok(text.includes(source), source)
     if (file === 'water') continue
     const path = `audio/field/${file}.mp3`

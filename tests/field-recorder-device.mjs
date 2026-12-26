@@ -134,12 +134,11 @@ async function checkOpening(page) {
   const opened = await page.evaluate(async () => {
     const { defaults } = window.model
     const cases = []
-    for (const [rig, name, key] of [[0, ''], [1, ''], [0, 'Room.wav'], [1, '', 'audioFieldIn'], [0, '', 'audioFieldMic3Aim']]) {
+    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [0, 0, 'audioFieldMic3Aim']]) {
       const el = document.createElement('field-recorder')
       el.pins = []
-      el.settings = { ...defaults, audioFieldRigEnable: rig }
-      el.running = !!name
-      el.readField = () => ({ state: 'loading', source: { name, room: 'off' } })
+      el.settings = { ...defaults, audioFieldRigEnable: rig, audioFieldTake: take }
+      el.running = false
       const writes = []
       for (const type of ['tune', 'get-audio', 'toggle-audio']) el.addEventListener(type, () => writes.push(type))
       if (key) el.openSetting(key)
@@ -249,8 +248,8 @@ export async function checkFieldRecorder(page) {
       const rect = path?.getBoundingClientRect()
       return [path?.getAttribute('d'), rect?.width, rect?.height]
     }))
-    assert.equal(waves.length, 5)
-    assert.equal(new Set(waves.map(([path]) => path)).size, 5)
+    assert.equal(waves.length, 6)
+    assert.equal(new Set(waves.map(([path]) => path)).size, 6)
     assert.ok(waves.every(([path, width, height]) => path && width > 90 && height > 5))
     await choices.last().hover()
     await take.press('Escape')
@@ -312,10 +311,16 @@ export async function checkFieldRecorder(page) {
     await take.click()
     await take.press('End')
     await take.press('Enter')
-    assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[4][0])
+    assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[5][0])
     assert.equal(await host.locator('.preview').count(), 1)
     assert.equal(await host.locator('.wave i').count(), 0)
+    await host.locator('.source').getByText('Glass rain').waitFor()
+    assert.match(await host.locator('.format').textContent(), /Quad Opus/)
+    await take.click()
+    await take.press('ArrowUp')
+    await take.press('Enter')
     await host.locator('.source').getByText('Canopy rain').waitFor()
+    assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[4][0])
     assert.match(await status(), /off or paused/)
     assert.equal(await host.evaluate(el => el.signals.length), 3, 'no transport or capture command')
     await host.evaluate(el => { el.running = true })
@@ -376,6 +381,12 @@ export async function checkFieldRecorder(page) {
     })
     await host.getByRole('button', { name: 'Microphones', exact: true }).click()
     const desk = host.locator('field-mic-desk')
+    assert.equal(await host.locator('input[type=file]').count(), 0)
+    const takes = desk.getByLabel('Nature recording', { exact: true })
+    await takes.selectOption({ label: 'Glass rain' })
+    assert.equal(await host.evaluate(el => el.settings.audioFieldTake), 5)
+    await desk.locator('.take').getByText('Quad', { exact: true }).waitFor()
+    await takes.selectOption({ label: 'Flowing water' })
     const mic = desk.locator('.strip').first()
     await desk.getByRole('button', { name: 'Remove mic 1' }).click()
     assert.equal(await mic.locator(':disabled').count(), 3)

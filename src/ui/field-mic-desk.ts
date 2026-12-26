@@ -10,7 +10,6 @@ import { InstrumentPanel } from './instrument-panel'
 import { micDrawing, micInks } from './field-mic-drawings'
 import { VisibleMeter } from './visible-meter'
 import './field-stand-map'
-import './field-quad-picker'
 import styles from './styles/field-mic-desk.css'
 
 const pattern = {
@@ -27,7 +26,7 @@ class FieldMicDesk extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
     active: { type: Boolean }, readField: { attribute: false }, selected: { state: true },
-    cabinet: { state: true }, source: { attribute: false }, local: { state: true }, room: { state: true }, routeKey: { state: true },
+    cabinet: { state: true }, source: { attribute: false }, room: { state: true }, routeKey: { state: true },
     saved: { state: true }, alternate: { state: true }, unavailable: { state: true }, page: { state: true },
   }
   declare active: boolean
@@ -35,7 +34,6 @@ class FieldMicDesk extends InstrumentPanel {
   private declare selected: Stand
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
-  private declare local: string
   private declare room: RoomState
   private declare saved: FieldMix | undefined
   private declare alternate: boolean
@@ -48,7 +46,6 @@ class FieldMicDesk extends InstrumentPanel {
     super()
     this.selected = 1
     this.page = 'Position'
-    this.local = ''
     this.unavailable = ''
     this.room = 'off'
     this.routeKey = 'audioFieldMic1Aim'
@@ -66,7 +63,6 @@ class FieldMicDesk extends InstrumentPanel {
   private refresh() {
     const reading = this.readField?.()
     this.source = reading?.source
-    this.local = this.source?.name ?? ''
     this.room = this.source?.room ?? 'off'
     this.unavailable = reading?.state === 'fallback' ? 'Recording unavailable · playing the substitute'
       : reading?.state === 'loop' && reading.unavailable ? 'Recording unavailable · previous take playing'
@@ -157,7 +153,6 @@ class FieldMicDesk extends InstrumentPanel {
     const select = event.currentTarget as HTMLSelectElement
     const index = Number(select.value)
     if (index < 0) return
-    if (this.source?.name) this.source.restore()
     this.tune({ audioFieldTake: index })
   }
 
@@ -174,16 +169,13 @@ class FieldMicDesk extends InstrumentPanel {
     const s = this.settings
     const current = mode(s)
     const take = Math.round(s.audioFieldTake)
-    return html`<div class="sources" ?data-local=${!!this.local}>
+    return html`<div class="sources">
       <label class="take">
-        <span>${this.local ? 'Quad' : 'Stereo'}</span>
-        <select aria-label="Nature recording" aria-description="Choose one of the five stereo takes." data-setting="audioFieldTake" @change=${this.selectTake}>
-          ${this.local ? html`<option value="-1" selected>${this.local}</option>` : nothing}
-          ${fieldRecordings.map((r, i) => html`<option value=${i} .selected=${!this.local && take === i}>${r.name}</option>`)}
+        <span>${fieldRecordings[take]?.channels === 4 ? 'Quad' : 'Stereo'}</span>
+        <select aria-label="Nature recording" aria-description="Choose a stereo take or Glass rain in four channels." data-setting="audioFieldTake" @change=${this.selectTake}>
+          ${fieldRecordings.map((r, i) => html`<option value=${i} .selected=${take === i}>${r.name}</option>`)}
         </select>
       </label>
-      <field-quad-picker .name=${this.local} .source=${this.source} .running=${this.running}
-        @play-field=${this.play}></field-quad-picker>
       <div class="buttons" role="group" aria-label="Audition recording">
         ${['Original', 'Mics', 'Reverb only'].map((name, i) => html`<button type="button"
           data-setting=${i === 2 ? 'audioFieldRigReturn' : i === 1 ? 'audioFieldRigEnable' : nothing}
@@ -210,7 +202,7 @@ class FieldMicDesk extends InstrumentPanel {
     if (mode(this.settings) === 0) return 'Original recording · mics bypassed'
     if (!this.settings.audioFieldRigListen && !stands.some(n => pick(this.settings, n) &&
       this.settings[micKey(n, 'Mute')] < .5 && this.settings[micKey(n, 'Level')] > -60)) return 'No open microphones'
-    if (this.room === 'active') return this.local ? 'Four discrete channels → stereo' : 'Stereo · modeled perspective'
+    if (this.room === 'active') return this.source?.channels === 4 ? 'Four discrete channels → stereo' : 'Stereo · modeled perspective'
     return 'Waiting for the recording'
   }
 

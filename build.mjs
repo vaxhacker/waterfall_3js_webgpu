@@ -116,12 +116,12 @@ if (balanceTest) {
       }),
     ),
   )
-  // Store each recording separately. The hosted page has no MP3
+  // Store each recording separately. The hosted page has no recording
   // preloads, and offline playback unwraps only a requested recording.
   async function recordings(folder, catalog) {
     const entries = JSON.parse(await readFile('src/sim/' + catalog, 'utf8'))
-    return Promise.all(entries.map(async ({ file }) => {
-      const path = `audio/${folder}/${file}.mp3`
+    return Promise.all(entries.map(async ({ file, format = 'mp3' }) => {
+      const path = `audio/${folder}/${file}.${format}`
       const recording = await readFile('public/' + path)
       return { path, tag: `<script type="text/plain" id="${folder}-${file}">${recording.toString('base64')}</script>` }
     }))

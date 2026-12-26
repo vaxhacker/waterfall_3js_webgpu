@@ -5,15 +5,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/field-mic-design'
-      export * from './src/sim/field-room-processor'
-      export * from './src/sim/field-quad'`,
+      export * from './src/sim/field-room-processor'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 const api = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const { capsules, fieldMics, micKey, micKeys, stands, fitMic, placement, moveMic, nudgeMic, wrapAim, arrange,
-  fieldFrame, roomDials, fieldRoomProcessor, fieldRoomSource, quadLayout, openQuad } = api
+  fieldFrame, roomDials, fieldRoomProcessor, fieldRoomSource } = api
 const clean = { ...fieldMics.defaults, audioFieldRigEnable: 1, audioFieldRigWet: 0 }
 
 test('Each of eight stands accepts all thirteen profiles and keeps placement when swapped', () => {
@@ -214,66 +213,3 @@ for (const rate of [44100, 48000, 96000]) {
     assert.equal(p.work.process([], []), false)
   })
 }
-
-function wave({ rate = 16000, bits = 24, codec = 1, mask, seconds = 2, channels = 4, invalid = false } = {}) {
-  const stride = bits / 8 * channels, size = rate * seconds * stride
-  const fmt = mask === undefined ? 16 : 40
-  // An unknown, odd-sized metadata chunk before fmt must be skipped with its pad byte.
-  const data = Buffer.alloc(38 + fmt + size)
-  data.write('RIFF', 0)
-  data.writeUInt32LE(data.length - 8, 4)
-  data.write('WAVEJUNK', 8)
-  data.writeUInt32LE(1, 16)
-  data.write('fmt ', 22)
-  data.writeUInt32LE(fmt, 26)
-  data.writeUInt16LE(mask === undefined ? codec : 65534, 30)
-  data.writeUInt16LE(channels, 32)
-  data.writeUInt32LE(rate, 34)
-  data.writeUInt32LE(rate * stride, 38)
-  data.writeUInt16LE(stride, 42)
-  data.writeUInt16LE(bits, 44)
-  if (mask !== undefined) {
-    data.writeUInt16LE(22, 46)
-    data.writeUInt16LE(bits, 48)
-    data.writeUInt32LE(mask, 50)
-    data.writeUInt32LE(codec, 54)
-    data.set([0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113], 58)
-  }
-  data.write('data', 30 + fmt)
-  data.writeUInt32LE(size, 34 + fmt)
-  for (let i = 0; i < seconds; i++) for (let c = 0; c < channels; c++) {
-    const where = 38 + fmt + i * rate * stride + c * bits / 8
-    const sample = (c % 2 ? -1 : 1) * (c + 1) / 8 + i / 256
-    if (codec === 3) data.writeFloatLE(invalid ? NaN : sample, where)
-    else data.writeIntLE(sample * 2 ** (bits - 1), where, bits / 8)
-  }
-  return new Blob([data])
-}
-const ctx = { createBuffer(channels, length, sampleRate) {
-  const tracks = Array.from({ length: channels }, () => new Float32Array(length))
-  return { numberOfChannels: channels, length, sampleRate, getChannelData(i) { return tracks[i] } }
-} }
-test('Local quad WAV keeps signs and channel order across PCM and float encodings', async () => {
-  for (const options of [{ bits: 16 }, { bits: 24 }, { bits: 32 }, { bits: 32, codec: 3 }, { mask: 0x33 }, { mask: 0x603 }]) {
-    const b = await openQuad(ctx, wave(options), 0)
-    assert.equal(b.numberOfChannels, 4)
-    assert.deepEqual([0, 1, 2, 3].map(i => b.getChannelData(i)[0]), [.125, -.25, .375, -.5])
-  }
-})
-test('Quad reader bounds large recordings and respects the selected start', async () => {
-  const file = wave({ seconds: 35 })
-  const b = await openQuad(ctx, file, 3)
-  assert.equal(b.length, 30 * b.sampleRate)
-  assert.equal(b.getChannelData(0)[0], .125 + 3 / 256)
-  assert.equal(b.getChannelData(0)[29 * b.sampleRate], .125 + 32 / 256)
-  await assert.rejects(openQuad(ctx, file, 34))
-  await assert.rejects(openQuad(ctx, file, NaN))
-})
-test('Rejects mono, stereo, unsupported layout, short and truncated WAV, nonfinite float and compressed files', async () => {
-  for (const options of [{ channels: 1 }, { channels: 2 }, { mask: 0xf }, { seconds: 1 }, { codec: 85 }, { rate: 8000 }]) {
-    await assert.rejects(quadLayout(wave(options)))
-  }
-  await assert.rejects(openQuad(ctx, wave({ bits: 32, codec: 3, invalid: true }), 0))
-  await assert.rejects(quadLayout(wave().slice(0, 1024)))
-  await assert.rejects(quadLayout(new Blob(['not audio'])))
-})

@@ -3,9 +3,7 @@ import type { FieldArea } from './field-mic-design'
 
 export type FieldClip = { buffer: AudioBuffer; start: number; take?: number }
 export interface FieldSource {
-  load(file: File, seconds: number): Promise<void>
-  restore(): void
-  readonly name: string
+  readonly channels: number | undefined
   readonly room: RoomState
   readonly area: FieldArea | undefined
   readonly levels: Float32Array

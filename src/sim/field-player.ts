@@ -30,8 +30,6 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
   let next = 0
   let closed = false
   let settings: Selection
-  let serial = 0
-  let local: { name: string; clip: FieldClip } | undefined
 
   function fadeOut(previous: Feed) {
     set(previous.gate.gain, 0, .016)
@@ -41,21 +39,9 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     }))
   }
 
-  // A user's quad file must fade out when ejected, even if the next take
-  // is still downloading. Only built-in recordings may bridge that wait.
-  function leaveLocal() {
-    if (!local) return
-    local = undefined
-    if (feed) fadeOut(feed)
-    feed = undefined
-    monitor.loaded(undefined)
-    next = 0
-  }
-
   function connect(index: number, clip: FieldClip) {
     const region = fieldRegion(settings)
-    const id = clip.take !== undefined && clip.take < 0 ? clip.take : index
-    const key = (((id * 100 + region.start) * 101 + region.end) * 51 + region.attack) * 51 + region.release
+    const key = (((index * 100 + region.start) * 101 + region.end) * 51 + region.attack) * 51 + region.release
     if (feed?.player.key === key) return
     const previous = feed
     const gate = gain(0)
@@ -63,12 +49,11 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     const player = shelf.listen(key, clip, region, gate, previous?.player)
     feed = { take: index, player, gate }
     monitor.loaded(player.clip, player.started, player.duration)
-    if (previous || retiring.size) {
+    if (previous) {
       // Matched exponential ramps keep live trims and quick take changes
       // continuous. Retire even if the editor is hidden or the cue ends.
       set(gate.gain, 1, .016)
-      if (previous) fadeOut(previous)
-      else set(substitute.gain, 0, .016)
+      fadeOut(previous)
     } else if (player.references > 1) {
       // The incoming deck already fades at the scene crossfader.
       gate.gain.value = 1
@@ -102,29 +87,9 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
 
   const source: FieldSource = {
     levels: room.levels,
-    get name() { return local?.name ?? '' },
+    get channels() { return feed?.player.clip.buffer.numberOfChannels },
     get room() { return room.state() },
     get area() { return room.area },
-    async load(file, seconds) {
-      if (closed) throw new Error('Reopen the active recording.')
-      const ticket = ++serial
-      const clip = await shelf.quad(file, seconds)
-      if (ticket !== serial || closed) throw new Error('The recording changed before the file loaded.')
-      request?.release()
-      request = undefined
-      failed = false
-      local = { clip, name: file.name }
-      last = -1
-      connect(take, clip)
-    },
-    restore() {
-      serial++
-      if (closed || !local) return
-      leaveLocal()
-      last = -1
-      failed = false
-      load(take)
-    },
   }
 
   function update(s: Selection, area?: FieldArea) {
@@ -133,8 +98,6 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     room.update(s, area)
     const index = Math.round(s.audioFieldTake)
     if (take !== index) {
-      serial++
-      leaveLocal()
       request?.release()
       request = undefined
       failed = false
@@ -151,8 +114,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     if (code === last) return
     last = code
     if (!('startRendering' in ctx)) next = now + .075
-    if (local) connect(take, local.clip)
-    else if (feed && (feed.player.clip.take ?? 0) >= 0 && (feed.take === take || failed)) connect(feed.take, feed.player.clip)
+    if (feed && (feed.take === take || failed)) connect(feed.take, feed.player.clip)
     else if (!failed) load(take)
   }
 
@@ -174,8 +136,6 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     close() {
       if (closed) return
       closed = true
-      serial++
-      local = undefined
       request?.release()
       request = undefined
       for (const [old, cancel] of retiring) {

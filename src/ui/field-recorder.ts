@@ -31,7 +31,7 @@ export class FieldRecorder extends InstrumentPanel {
   protected override willUpdate() {
     // Decide once, before the first paint. A setting jump or an explicit
     // choice of Tape must survive live updates and edits to the rack.
-    this.desk ??= this.own.audioFieldRigEnable >= .5 || !!(this.running && this.readField?.()?.source?.name)
+    this.desk ??= this.own.audioFieldRigEnable >= .5 || fieldRecordings[Math.round(this.own.audioFieldTake)]?.channels === 4
   }
 
   openSetting(key: string) {
@@ -96,10 +96,7 @@ export class FieldRecorder extends InstrumentPanel {
             <span data-tip=${advice.audioFieldTake}>Recording</span>
             <face-picker waveforms label="Recording" setting="audioFieldTake"
               .hint=${advice.audioFieldTake} .options=${recordings} .value=${String(Math.round(s.audioFieldTake))}
-              @choose=${(e: CustomEvent<string>) => {
-                if (this.readField?.()?.source?.name) this.readField?.()?.source?.restore()
-                this.tune({ audioFieldTake: Number(e.detail) })
-              }}>
+              @choose=${(e: CustomEvent<string>) => this.tune({ audioFieldTake: Number(e.detail) })}>
             </face-picker>
           </div>
           ${this.routing('audioFieldTake', 'Recording')}

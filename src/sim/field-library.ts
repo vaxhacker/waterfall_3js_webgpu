@@ -1,5 +1,4 @@
 import { fieldRecordings, type FieldRegion } from './field-design'
-import { openQuad } from './field-quad'
 import type { FieldClip } from './field-monitor'
 
 /** All cuts are percentages of the usable recording, after folding its
@@ -85,7 +84,7 @@ interface Read {
   count: number
 }
 
-/** One shelf per mixer. No MP3 fetch or decoder on the original path.
+/** One shelf per mixer. No extra fetch or decoder on the original path.
  * Only the current and previous optional takes are retained between cues. */
 export function fieldLibrary(
   ctx: BaseAudioContext,
@@ -95,14 +94,15 @@ export function fieldLibrary(
   const pending = new Map<number, Read>()
   const resident = new Map<number, FieldClip>()
   const playing = new Map<number, ReturnType<typeof play>>()
-  let lastLocal = -1
   let decoder: BaseAudioContext | undefined
 
   async function decode(index: number, signal: AbortSignal) {
-    const file = fieldRecordings[index]?.file
-    if (!file) return
+    const take = fieldRecordings[index]
+    if (!take) return
+    const { file, format = 'mp3', channels = 2 } = take
     const embedded = document.getElementById(`field-${file}`)?.textContent
-    const url = embedded ? `data:audio/mpeg;base64,${embedded}` : `audio/field/${file}.mp3`
+    const mime = format === 'ogg' ? 'ogg' : 'mpeg'
+    const url = embedded ? `data:audio/${mime};base64,${embedded}` : `audio/field/${file}.${format}`
     const response = await fetch(url, { signal })
     if (!response.ok) return
     const data = await response.arrayBuffer()
@@ -110,7 +110,7 @@ export function fieldLibrary(
     decoder ??= ctx.sampleRate <= 48000 ? ctx : new OfflineAudioContext(1, 1, 48000)
     const buffer = await decoder.decodeAudioData(data)
     signal.throwIfAborted()
-    if (buffer.duration < 1 || buffer.numberOfChannels !== 2) return
+    if (buffer.duration < 1 || buffer.numberOfChannels !== channels) return
     const clip = { buffer, start: join(buffer), take: index }
     resident.set(index, clip)
     const oldest = resident.keys().next().value
@@ -174,11 +174,6 @@ export function fieldLibrary(
 
   return {
     request, listen,
-    async quad(file: File, start: number) {
-      const buffer = await openQuad(ctx, file, start)
-      // Keep local playbacks distinct from built-in takes and from other decks.
-      return { buffer, start: join(buffer), take: lastLocal-- }
-    },
     close() {
       for (const item of pending.values()) item.reader.abort()
       pending.clear()

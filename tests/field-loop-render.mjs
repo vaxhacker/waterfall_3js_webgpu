@@ -7,8 +7,8 @@ export async function checkFieldLoops(page, host, source) {
   const offline = await readFile('dist/offline.html', 'utf8')
   const files = JSON.parse(await readFile('dist/site.json', 'utf8'))
   let embedded
-  for (const { file } of library) {
-    const path = `audio/field/${file}.mp3`
+  for (const { file, format = 'mp3' } of library) {
+    const path = `audio/field/${file}.${format}`
     const bytes = (await readFile(`public/${path}`)).toString('base64')
     assert.ok(files.includes(path))
     assert.ok(!hosted.includes(path) && !hosted.includes(`id="field-${file}"`))
@@ -16,11 +16,11 @@ export async function checkFieldLoops(page, host, source) {
     if (!embedded) embedded = bytes
   }
   const requests = []
-  const glob = '**/audio/field/*.mp3'
+  const glob = '**/audio/field/*'
   const route = r => {
     const file = new URL(r.request().url()).pathname
     requests.push(file.split('/').at(-1))
-    return r.fulfill({ path: `public${file}`, contentType: 'audio/mpeg' })
+    return r.fulfill({ path: `public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
   }
   await page.route(glob, route)
   try {
@@ -50,18 +50,19 @@ export async function checkFieldLoops(page, host, source) {
         }
         for (const ear of [a,b]) jump = Math.max(jump, Math.abs(ear[frames] - ear[frames-1]))
         if (take === 3) el.shore = studio.readField()
-        results.push({ take: reading.take, length: reading.duration, peak, error, jump,
+        results.push({ take: reading.take, channels: reading.source?.channels, length: reading.duration, peak, error, jump,
           stereo: Math.sqrt(stereo / frames), rms: Math.sqrt(rms / (2 * frames - 4 * rate)) })
         studio.close()
       }
       return results
     }, { source, count: library.length })
-    assert.deepEqual(requests, library.map(take => `${take.file}.mp3`))
-    console.log('Field · 24 s stereo takes and full wraps', captures)
+    assert.deepEqual(requests, library.map(take => `${take.file}.${take.format ?? 'mp3'}`))
+    console.log('Field · 24 s stereo and quad takes and full wraps', captures)
     for (const [i, t] of captures.entries()) {
       assert.equal(t.take, i + 1)
+      assert.equal(t.channels, library[i].channels ?? 2)
       assert.ok(Math.abs(t.length - 23.65) < .002, JSON.stringify(t))
-      assert.ok(t.peak < .95 && t.rms > .025 && t.rms < .13 && t.stereo > .01)
+      assert.ok(t.peak < .95 && t.rms > .025 && t.rms < .13 && t.stereo > .01, JSON.stringify(t))
       assert.ok(t.error < .0001 && t.jump < .25, JSON.stringify(t))
     }
 

@@ -92,9 +92,8 @@ button:disabled { color: #acaea9; cursor: default; }
 .sources {
   display: grid;
   gap: 7px;
-  grid-template-columns: minmax(174px,1fr) auto minmax(212px, .83fr);
+  grid-template-columns: minmax(174px,1fr) minmax(212px, .83fr);
 }
-.sources[data-local] { grid-template-columns: minmax(0,1fr) auto auto minmax(212px,.83fr); }
 .sources .buttons { grid-row: 1; grid-column: -2 / -1; }
 .take {
   display: flex;
@@ -307,7 +306,7 @@ input[type='range']::-moz-range-thumb {
 @container (max-width: 605px) {
   .console, .room { grid-template-columns: minmax(0,1fr); }
   field-stand-map { aspect-ratio: 1.72; width: 100%; }
-  .sources, .sources[data-local] { grid-template-columns: minmax(0,1fr) auto; }
+  .sources { grid-template-columns: minmax(0,1fr); }
   .sources .buttons { grid-row: auto; grid-column: 1/-1; }
   .take { grid-column: 1 / -1; }
   .take select { font-size: 13px; }

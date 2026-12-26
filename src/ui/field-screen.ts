@@ -145,9 +145,9 @@ class FieldScreen extends LitElement {
     const noise = reading?.state === 'fallback'
     const index = loop?.take ?? this.take
     const take = fieldRecordings[index] ?? fieldRecordings[0]
-    const imported = loop?.source?.name
-    const sourceTip = imported ? 'Local quad loop. The source file stays on this device.' :
-      `${take.note} ${take.credit} · ${index ? 'CC0' : 'Public domain'}. The trace shows the source before the fader, swell and mixer.`
+    const quad = take.channels === 4
+    const credit = quad ? take.credit : `${take.credit} · ${index ? 'CC0' : 'Public domain'}`
+    const sourceTip = `${take.note} ${credit}. The trace shows the source before the fader, swell and mixer.`
     const { start, end, attack, release } = this.region
     const position = loop ? start + (end - start) * loop.position / loop.duration : 0
     return html`<div class="deck">
@@ -161,13 +161,14 @@ class FieldScreen extends LitElement {
       <slot name="pick"></slot>
       <div class="source" role="group" aria-label="Water loop" aria-description=${sourceTip} data-tip=${sourceTip}>
         <div>
-          <strong>${noise ? 'Filtered noise' : imported || take.name}</strong>
-          <span>${loading ? 'Loading recording' : noise ? 'Recording unavailable' : loop?.unavailable ? 'Take unavailable' : imported ? 'Quad · local' : take.credit}</span>
+          <strong>${noise ? 'Filtered noise' : take.name}</strong>
+          <span>${loading ? 'Loading recording' : noise ? 'Recording unavailable' : loop?.unavailable ? 'Take unavailable' : take.credit}</span>
         </div>
         ${loop ? html`<div class="position">
           <strong>${loop.position.toFixed(1)}<small> / ${loop.duration.toFixed(1)} s</small></strong>
           <span>Loop</span>
-        </div>` : !noise ? html`<div class="format">Stereo ${index ? 'MP3' : 'WAV'}<span>${index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
+        </div>` : !noise ? html`<div class="format">${quad ? 'Quad Opus' : index ? 'Stereo MP3' : 'Stereo WAV'}
+          <span>${quad ? '48 kHz · 240k' : index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
       </div>
       <div class="wave" role="group" aria-label="Loop and fade handles" aria-description=${editTip} data-tip=${editTip}
         @pointerdown=${this.edit} @pointermove=${this.edit} @pointerup=${this.edit} @pointercancel=${this.edit}

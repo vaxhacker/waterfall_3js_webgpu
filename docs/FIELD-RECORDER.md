@@ -1,8 +1,8 @@
 # Field Recorder
 
-Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or a local quad recording is active, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare, or **Reverb only** to hear just the reflections. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
+Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses the four-channel **Glass rain** take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare, or **Reverb only** to hear just the reflections. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
 
-The input is the recording on the **Recording** strip. The five built-in takes are Flowing water, River falls, Mühlgraben, Shore wash and Canopy rain. The recorder never requests access to a microphone. Other instruments, including Grains, keep their own sources.
+The input is the recording on the **Recording** strip. The five stereo takes are Flowing water, River falls, Mühlgraben, Shore wash and Canopy rain. The recorder never requests access to a microphone. Other instruments, including Grains, keep their own sources.
 
 ## Try a setup
 
@@ -32,22 +32,8 @@ These are tonal and directional approximations. Only directional mics use Tilt. 
 
 Each channel has its own **Send**. **Room mix** balances the direct mic signal with the common reverb. **Mic blend** mixes that result with the original recording. Reverb only listens directly to the return. If it is quiet, check that a mic is open and its Send is above zero.
 
-## Four-channel nature recordings
+## Glass rain
 
-Use **Open quad WAV** with an original WAV in **front left, front right, rear left, rear right** order. Choose a start time and press **Use**. The player reads up to 30 seconds into the loop. The file stays on your device for this playback session. Returning to a built-in take, ejecting the file or replacing the player releases the local selection. Shared scenes contain settings only. Use **Tape** to adjust the loop and fades.
+Select **Glass rain** and press **Mics**. Droplets move between four positions around the listener. The capsule hears each position separately. Turn a shotgun mic toward the back, then switch to **Original** to compare what you hear.
 
-The importer accepts PCM at 16, 24 or 32 bits and 32-bit IEEE float, from 16 to 96 kHz, with at least two seconds of audio. For a file with no speaker layout metadata, confirm channel order with the recordist. Four-channel Ambisonic A-format and B-format files need a speaker decode first. The 360° array turns the perspective of a four-channel recording in the horizontal plane.
-
-These Freesound descriptions identify four-channel originals and CC0 terms. Sign in to get the original WAV. Stereo previews cannot supply the rear channels. These downloads are optional and separate from the five included recordings.
-
-| Take | Recordist | Duration | Original WAV | Listed channel order |
-| --- | --- | --- | --- | --- |
-| [Rolling thunder](https://freesound.org/people/BlueDelta/sounds/367702/) | BlueDelta | 1 min | 30.4 MB | FL, FR, RL, RR |
-| [Nightingales](https://freesound.org/people/BlueDelta/sounds/446387/) | BlueDelta | 1 min 46 s | 53.7 MB | FL, FR, RL, RR |
-| [Patio rain](https://freesound.org/people/drewhalasz/sounds/434314/) | drewhalasz | 4 min 24 s | 146 MB | L, R, Ls, Rs |
-| [Woodland raindrops](https://freesound.org/people/BlueDelta/sounds/367858/) | BlueDelta | 10 min | 302.8 MB | FL, FR, RL, RR |
-| [Garden at dawn near Warsaw](https://freesound.org/people/MaciekKubera/sounds/790889/) | MaciekKubera | 16 min 37 s | 505.8 MB | L, R, Ls, Rs |
-
-**Rolling thunder** is the smallest original. To check direction, load **Full circle**, select **Long shotgun** on the occupied stand, turn down **Room mix** and compare an aim of −45° to −135°. Then try the **360° array** to rotate the entire field.
-
-If the browser cannot run the audio processor, playback continues through the original path. Quad originals are folded to stereo with left and right kept separate.
+WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The five stereo takes use a modeled perspective. All six choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
