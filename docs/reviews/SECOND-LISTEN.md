@@ -11,6 +11,7 @@ A long gallery makes it easy to leave before you hear a change. These fifty open
 - **First Light in Amber.** Keep the close focus and the air pockets. A slow change of light can make the pour appear to breathe.
 - **Quadratic Bloom and The Third Red Edge.** Keep the suspended lenses and the extra arc as ways to break light into small moving areas. Follow the motion or the color with a meter.
 - **The Moon Has a Leak.** Keep the oversize disc. A moon over a small body of water gives a distant radio voice somewhere to land.
+- **Fish in the Monitor and Please Move the Mouse.** In **The Pond Is a Ceiling**, three striped shoals now swim under the lily pads. The Aquarium fader spreads the fish and opens up the reverb. Leave the box over the gap between the pads to hear each shoal change the color reading.
 
 ## Old bookmarks
 

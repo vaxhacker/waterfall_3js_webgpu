@@ -2517,27 +2517,27 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'The Windows Hum in Fifths': cast(
     ['notches', 'spillway', 'tape', 'rain', 'windows', 'beacon', 'fill', 'rim'],
-    'syncopation', { windows: 'drone', beacon: 'fills', tape: 'snare', rain: 'surge' },
+    'syncopation', { windows: 'drone', rain: 'surge', tape: 'scatter', beacon: 'hall' },
   ),
   'The Pond Is a Ceiling': cast(
-    ['lilies', 'blossom', 'sink', 'shoal', 'grade', 'glow', 'raft', 'sun'],
-    'breath', { sink: 'phrases', blossom: 'bubbles', raft: 'ebb', sun: 'hall' },
+    ['lilies', 'blossom', 'sink', 'fishbowl', 'grade', 'glow', 'raft', 'sun'],
+    'breath', { sink: 'transpose', blossom: 'bubbles', raft: 'ebb', fishbowl: 'hall' },
   ),
   'Hail on Carbon Paper': cast(
     ['frost', 'spill', 'rain', 'ice', 'ink', 'dots', 'spray', 'shade'],
-    'syncopation', { dots: 'fills', rain: 'snare', ice: 'drone', spray: 'bubbles' },
+    'syncopation', { rain: 'surge', dots: 'bells', spray: 'bubbles', ink: 'hall' },
   ),
   'Ash That Remembers Green': cast(
     ['smoke', 'ink', 'fire', 'emberspray', 'splinter', 'fill', 'dots', 'chute'],
-    'duet', { fire: 'fire', emberspray: 'snare', smoke: 'drone', dots: 'fills' },
+    'duet', { fire: 'fire', smoke: 'drone', dots: 'scatter', emberspray: 'hall' },
   ),
   'Air Held in Amber': cast(
     ['sugar', 'maple', 'glass', 'bubbles', 'fine', 'magnify', 'slow', 'key'],
-    'nocturne', { fine: 'trails', magnify: 'choir', bubbles: 'scatter', sugar: 'pluck' },
+    'nocturne', { fine: 'hall', sugar: 'drone', bubbles: 'scatter', magnify: 'pluck' },
   ),
   'Indigo Takes the Stairs': cast(
     ['spillway', 'spray', 'terrace', 'fan', 'fill', 'rim', 'wakes', 'key'],
-    'surge', { terrace: 'bells', fan: 'choir', spillway: 'surge', spray: 'scatter' },
+    'surge', { terrace: 'bells', fan: 'drone', spillway: 'surge', spray: 'bubbles' },
   ),
   'A Fault in the Baths': cast(
     ['fan', 'chute', 'tiles', 'hall', 'tubes', 'fault', 'splinter', 'glow'],
@@ -2545,30 +2545,30 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'A Tide of Solder': cast(
     ['mirror', 'cords', 'second', 'sunlight2', 'flare', 'amber', 'wirefall', 'longlight'],
-    'duet', { second: 'bells', sunlight2: 'sweep', mirror: 'pluck', cords: 'scatter' },
+    'duet', { mirror: 'pluck', cords: 'scatter', wirefall: 'surge', sunlight2: 'drone' },
   ),
   'Snow Erases the Path': cast(
     ['chute', 'pinch', 'pines', 'snow', 'brush', 'canvas', 'longlight', 'cobalt'],
-    'breath', { brush: 'reverse', pines: 'drone', snow: 'scatter' },
+    'breath', { brush: 'hall', pines: 'drone', snow: 'bells', chute: 'surge' },
   ),
   'Lens Colony': cast(
     ['glassorb', 'skin', 'orbsize', 'lift', 'fractal', 'gloworb', 'julia', 'trap'],
-    'negative', { lift: 'scatter', glassorb: 'drone', julia: 'trails', trap: 'snare' },
+    'negative', { lift: 'scatter', glassorb: 'drone', julia: 'hall', fractal: 'surge' },
   ),
   'The Red Side of White': cast(
     ['crest', 'lacefall', 'cone', 'shred', 'fringes', 'splitlight', 'rayveil', 'shade'],
-    'orbit', { fringes: 'bells', splitlight: 'scatter', cone: 'drone', shred: 'bubbles' },
+    'orbit', { fringes: 'bells', splitlight: 'scatter', rayveil: 'hall', shred: 'bubbles' },
   ),
   'The Pressure Door': cast(
     ['tiles', 'fault', 'tubes', 'flow', 'longlight', 'glow', 'hall', 'mist'],
-    'nocturne', { flow: 'surge', fault: 'balance', mist: 'distance' },
+    'nocturne', { flow: 'surge', fault: 'scatter', hall: 'drone', tubes: 'distance' },
   ),
   'Two Aisles of Water': cast(
     ['threads', 'spill', 'glitterfall', 'flare', 'vines', 'glitter', 'pool', 'amber'],
-    'nocturne', { vines: 'vowels', glitter: 'chant', flare: 'hall', spill: 'surge' },
+    'nocturne', { vines: 'drone', flare: 'hall', spill: 'surge' },
   ),
   'Hatch Open to the Sea': cast(
     ['spillway', 'disc', 'coin', 'lunar', 'film', 'heatgold', 'wave', 'stars'],
-    'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
+    'breath', { coin: 'hall', lunar: 'drone', spillway: 'surge' },
   ),
 }

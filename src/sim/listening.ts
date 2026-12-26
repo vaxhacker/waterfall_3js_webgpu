@@ -51,7 +51,9 @@ export const listening = [
     {
       diveEnabled: true, diveHeight: -1.35, diveEase: 0, diveBubbles: 20, frameRadius: 1, frameYaw: 20,
       framePitch: 20, frameX: -0.4, frameY: 0, frameZ: 5, lilyPads: 34, lilyBlooms: 10, pondX: -0.4,
-      pondZ: 5, lilyDiameter: 80, lilySize: 45, lilyBlush: 0.8, sideJets: 0, fish: 15, animalSize: 0.8,
+      pondZ: 5, lilyDiameter: 80, lilySize: 45, lilyBlush: 0.8, sideJets: 0, fish: 6, animalSize: 0.8,
+      aquarium: 0.82, tankShoals: 3, tankSize: 1.37, tankBubbles: 0.46, saverRate: 0.83,
+      saverHue: 17, saverRainbow: 0.16,
       schoolSpread: 1.18, swimDepth: 0.56, schoolZ: 5.2, seaHue: 17, seaGlow: 0.73, rockHeight: 0.4,
       contrast: 1.5, basin: 50, opening: 3, depth: 4.4, clearWater: 2, ior: 1.07, absorption: 1.4,
       region: 'Open highlands', sunlight: 1.1, shrubs: 0, grass: 0, hemp: 0, aperture: 0, ripple: 120,
@@ -66,7 +68,7 @@ export const listening = [
       routeAmounts: { audioWidth: { 16: 0.5 }, audioSpray: { 16: -0.33 }, seaGlow: { 1: 0.18 } },
     },
     dissolve(41, 4),
-    ['chroma', 'koi', 'lilies', 'underwater'],
+    ['chroma', 'koi', 'lilies', 'underwater', 'aquarium'],
   ),
   field(
     'Hail on Carbon Paper',
