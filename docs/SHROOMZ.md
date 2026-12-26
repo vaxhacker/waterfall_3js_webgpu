@@ -2,6 +2,12 @@
 
 Open **Apps → SHROOMZ** in any scene. Choose **Plant mushrooms** to grow a patch with the current settings. To start with a different shape, palette and rhythm, choose **Shuffle**.
 
+## Plant on the bank
+
+Choose **Place** and drag a cap onto open ground. Stripes show blocked ground. Press an empty patch number marked **+**, then tap the bank to plant there. Choose **Zoom** to separate crowded caps. Return with **Whole**.
+
+Try **Ring**, **Trail** or **Cluster** to arrange the grove around one patch. Each patch can have its own kind, cap limit, spread, size and glow. **Reset** restores the selected patch to its automatic position. **Auto** restores the entire layout. **Done** returns to the specimen. Save a scene or share a link to keep the layout.
+
 ## Take a closer look
 
 Choose **Inspect** to turn one mushroom from the preview. Drag across it to see the other side, or down to look under the cap. Select **Black light** to see the glow. Both controls leave the waterfall camera and lighting alone.

@@ -195,7 +195,7 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Poppies', body: (p) => p.bank(poppyBank) },
       { title: 'Redwoods', body: (p) => p.bank(redwoodBank) },
       { title: 'Mushrooms', body: (p) => html`
-        ${p.control('mushroom')}
+        ${p.control('mushroom')}${p.control('mushroomPatches')}
         ${p.sliders('fungi', 'fungusSize', 'capWidth', 'stemHeight', 'gillCount', 'capFleck', 'capWave', 'capGlow', 'alienHue', 'bioGlow', 'spores', 'tendrils', ...shroomTraits)}` },
       { title: 'Pond life', body: (p) => p.bank(pondControls(p.settings)) },
       { title: 'Sea life', body: (p) => html`

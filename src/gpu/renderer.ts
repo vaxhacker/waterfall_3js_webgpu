@@ -7,7 +7,7 @@ import { SpherePass } from './suspended'
 import { macroAmount } from '../sim/close-focus'
 import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
 import { palmRoots } from './palm-sites'
-import { mushroomLine, rootedPatches } from './planting'
+import { automaticRoots, mushroomLine, placePatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
@@ -518,6 +518,8 @@ export class Renderer {
   /** Where trees and mushrooms are rooted, and from the first palm on the same with palms clear of buildings. */
   private readonly rooted = new Float32Array(32 * 4)
   private roots = this.rooted
+  private patchLayout: string | undefined
+  private readonly automatic = new Float32Array(128)
   private fungusLine: number
   private stone: GPUBuffer
   private uploadQueue?: { vertices: Float32Array; cursor: number } | undefined
@@ -649,7 +651,8 @@ export class Renderer {
     this.bamboo = bambooRun(vertices)
     this.land = this.ground = this.terrain = wooded(terrain)
     this.field.update(settings, this.terrain, field)
-    this.fungusLine = rootedPatches(settings, this.terrain, this.rooted)
+    this.fungusLine = automaticRoots(settings, this.terrain, this.automatic)
+    this.rooted.set(this.automatic)
     if (staged) {
       this.stone = device.createBuffer({
         size: vertices.byteLength,
@@ -1684,7 +1687,9 @@ export class Renderer {
       if (this.slideKey) delete this.bindings
       this.rockKey = this.slideKey = undefined
       this.field.update(s, this.terrain, field)
-      this.fungusLine = rootedPatches(s, this.terrain, this.rooted)
+      this.fungusLine = automaticRoots(s, this.terrain, this.automatic)
+      this.rooted.set(this.automatic)
+      this.patchLayout = undefined
       this.roots = this.rooted
       // Queue writes follow previously submitted draws. Old tail vertices
       // are never addressed, and a much smaller scene releases excess space.
@@ -2080,8 +2085,11 @@ export class Renderer {
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     // The flood controls change without rebuilding the banks. Leave the trees in place.
-    if ((s.fungi || s.tendrils || s.spores) && this.fungusLine !== mushroomLine(s)) {
-      this.fungusLine = rootedPatches(s, this.land, this.rooted, true)
+    if ((s.fungi || s.tendrils || s.spores) && (this.fungusLine !== mushroomLine(s) || this.patchLayout !== s.mushroomPatches)) {
+      if (this.fungusLine !== mushroomLine(s)) this.fungusLine = automaticRoots(s, this.land, this.automatic, true)
+      this.rooted.set(this.automatic.subarray(64), 64)
+      placePatches(s, this.land, this.rooted)
+      this.patchLayout = s.mushroomPatches
     }
     const palms = 4 * Math.min(16, Math.floor(s.palms))
     if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.ground.bare ? this.ground : this.terrain, this.rooted)

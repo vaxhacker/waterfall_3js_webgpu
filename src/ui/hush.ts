@@ -18,7 +18,7 @@ import './look-pill'
 import './maker-mark'
 import { displayValue } from './parameter-help'
 import './picture-choice'
-import { awaited, groupFor, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
+import { pendingGroup, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
 import styles from './styles/hush.css'
 import { VisibleMeter } from './visible-meter'
 
@@ -91,15 +91,12 @@ export class HushStudio extends InstrumentPanel {
   protected override updated(changes: PropertyValues<this>) {
     super.updated(changes)
     const { coming, offer, settings: s } = this
-    // Undo or another scene leaves nothing to bring.
-    if (coming && (s.deer || !awaited(coming, s, this.here, this.pins))) this.coming = undefined
-    else if (coming && offer) {
-      const herd = groupFor(offer, coming.ids, screenOf(innerWidth, innerHeight))
-      if (!herd && !offer.done) return
-      this.coming = undefined
-      if (herd) this.write(herd.text)
-      else this.refuse('There is no good place for a deer here.')
-    }
+    if (!coming) return
+    const choice = pendingGroup(coming, s, this.here, this.pins, s.deer, offer, screenOf(innerWidth, innerHeight))
+    if (choice === 'wait') return
+    this.coming = undefined
+    if (choice === 'empty') this.refuse('There is no good place for a deer here.')
+    else if (choice !== 'cancel') this.write(choice.text)
   }
 
   private get herding() { return this.land && herdingOf(this.settings, this.land) }
