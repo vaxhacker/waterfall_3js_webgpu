@@ -117,7 +117,8 @@ fn altarSurface(p:vec3f,face:vec3f,shade:f32,pixel:f32,fine:f32,blotch:f32,snow:
   let reach=length(q)-ALTAR_RADIUS*g.altarCut.z;
   if(reach<.58 && p.z>3.1){
     var d=abs(reach);
-    if(reach<0.){d=altarDistance(q/g.altarCut.z)*g.altarCut.z;}
+    // The plain pentagram has no enclosing circle, even in the light spill.
+    if(reach<0. || i32(g.altarCut.x)==ALTAR_PENTAGRAM){d=altarDistance(q/g.altarCut.z)*g.altarCut.z;}
     light=.063*exp(-d*4.5-abs(p.z-3.74)*3.);
     if(abs(p.z-3.74)<.001 && face.z>.99){
       // Broaden subpixel strokes without increasing their energy.

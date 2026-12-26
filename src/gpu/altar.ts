@@ -3,14 +3,12 @@ import type { Settings } from '../sim/settings'
 
 import { sculpt, type Sculpture } from './altar-sculpt'
 import { chacmool } from './altar-chacmool'
-import { sabbath } from './altar-sabbath'
 import { grove } from './altar-grove'
 import { coven } from './altar-coven'
 import { yemaya } from './altar-yemaya'
 
 const offerings: Partial<Record<Settings['altarForm'], (kit: Sculpture) => void>> = {
   'Chac Mool': chacmool,
-  'Black star': sabbath,
   'Sacred grove': grove,
   'Moon chalice': coven,
   Sopera: yemaya,
@@ -153,7 +151,8 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'> & Slab, tri: 
     return
   }
   const offering = offerings[s.altarForm]
-  if (offering) {
+  // Black sabbath uses the same stone table with nothing on the coping.
+  if (offering || s.altarForm === 'Black star') {
     // Three rough-cut courses. The unbroken front is wide enough for the
     // original engraving at full scale. Raise the foot clear of the bank.
     const broad = s.altarForm === 'Chac Mool'
@@ -180,7 +179,7 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'> & Slab, tri: 
       [1.52, width, 0.72, 0.72],
       [1.56, width - 0.043, 0.68, 0.91],
     ])
-    return offering(kit)
+    return offering?.(kit)
   }
 
   // The two lit bands sit on the vertical faces at y = 0.35 and 1.424.

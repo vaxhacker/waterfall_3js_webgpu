@@ -35,7 +35,7 @@ The photographs linked below are design references only. The preview uses a loca
 
 | Design | Details to look for | Reference photograph |
 | --- | --- | --- |
-| Black sabbath | An open stone star with a matching inverted engraving. | [Watain stage altar in Montbéliard](https://commons.wikimedia.org/wiki/File:Watain_27_03_2014_17.jpg) by Vassil · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Black sabbath | A single inverted pentagram engraved on the front of a bare basalt altar. | Original design |
 | Pagan grove | Two standing stones and a sloping lintel frame the waterfall. | [Yule offerings in Gothenburg](https://commons.wikimedia.org/wiki/File:Samfundet_Forn_Sed_Sverige_Altare_vid_Julblot_2010-12-19.jpg) by Gunnar Creutz · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Wiccan moon | A shallow cup rests inside a single alabaster crescent. | [Wiccan altar and tools](https://commons.wikimedia.org/wiki/File:Wiccan_Altar.JPG) by Fer Doirich · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Yemayá | A lidded stone sopera with two handles carved into its shoulders. | [Santería vessel for Yemayá](https://commons.wikimedia.org/wiki/File:Yemaya-igba.jpg) by Abdecoral · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -60,7 +60,7 @@ Choose **Monolith** for a black slab 3.6 m tall, 1.6 m wide and 0.4 m thick. **C
 
 ![Rendered presets from left to right in three rows. Classic, Eclipse, Beacon, Glacier, Signal, Mercury, Aurora, Cathedral and Black sabbath](altar-pool.webp)
 
-The bottom right shows the new Black sabbath sculpture. Older scenes with the former sculpture now open with this inverted stone star.
+The bottom right shows Black sabbath. The tabletop stays empty, including in older scenes. **Inspect** brings the engraved pentagram closer.
 
 ## SCENE.EXE
 

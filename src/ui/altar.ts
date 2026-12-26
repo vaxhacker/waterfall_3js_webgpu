@@ -24,7 +24,7 @@ const cutStone = { altarGilt: 0, altarTrim: 0, altarStroke: 0.63, altarScale: 0.
 const designs = {
   Monolith: { ...altarDefaults, ...slabDefaults, altarForm: 'Monolith', altarStone: 'Obsidian', sigil: 0, altarTrim: 0, altarPulse: 0 },
   'Black sabbath': {
-    ...cutStone, altarForm: 'Black star', altarStone: 'Basalt', altarMark: 'Inverted star', sigil: 0.34, altarHue: -5,
+    ...cutStone, altarScale: 0.84, altarForm: 'Black star', altarStone: 'Basalt', altarMark: 'Inverted star', sigil: 0.34, altarHue: -5,
   },
   'Pagan grove': {
     ...cutStone, altarForm: 'Sacred grove', altarStone: 'Basalt', altarMark: 'Solar wheel', sigil: 0.18, altarHue: 32,
@@ -69,7 +69,7 @@ type Design = keyof typeof designs
 const featured = ['Black sabbath','Pagan grove','Wiccan moon','Yemayá','Chac Mool','Monolith'] as const
 
 const portals: Record<AltarForm,string> = {
-  'Black star': 'M39 18L33 1L48 11H30L45 1Z',
+  'Black star': 'M14 7h50v5H14ZM18 13h42v21H18ZM11 35h56v6H11Z',
   Monolith: 'M29 3L46 1V40L29 42Z',
   'Sacred grove': 'M17 0L61 2V6H17ZM20 6H31L32 18H19ZM47 6H57L59 18H46Z',
   'Moon chalice': 'M24 0Q39 19 54 0C63 24 15 24 24 0ZM33 6H45L43 9H35Z',
@@ -81,6 +81,8 @@ const portals: Record<AltarForm,string> = {
   'Sun gate': 'M19 4h10l5-3h10l5 3h10v3H19zM21 7h4v12h-4zM53 7h4v12h-4z',
 }
 function formDiagram(form: AltarForm, stone = '#b08458', light = '#ffde9e') {
+  if (form === 'Black star') return svg`<path fill=${stone} stroke="#ffedc690" d=${portals[form]}/>
+    <g transform="translate(19.5 12) scale(.5)">${markDiagram('Inverted star',light)}</g>`
   if (form === 'Monolith') return svg`<path stroke="#e3c48a" fill="#040309" d=${portals.Monolith}/>
     <path fill="#9a8a82" d="M47 1L51 3V41L47 40Z"/>`
   return svg`<g fill=${stone}>
@@ -178,7 +180,7 @@ const finishes = choices(altarStones,finishDiagram)
 const marks = choices(altarMarks,mark => markDiagram(mark,'var(--seal, #ffcf7e)'))
 const gallery = choices(Object.keys(designs) as Design[],id => {
   const { altarForm, altarStone, altarHue, altarMark } = designs[id]
-  if (altarForm === 'Monolith') return formDiagram(altarForm)
+  if (altarForm === 'Monolith' || altarForm === 'Black star') return formDiagram(altarForm)
   const ink = `hsl(${altarHue} 100% 75%)`
   return svg`<g transform="translate(-10 4) scale(.82)">${formDiagram(altarForm,surface(altarStone),ink)}</g>
     <g transform="translate(30 5) scale(.76)">${markDiagram(altarMark,ink)}</g>`

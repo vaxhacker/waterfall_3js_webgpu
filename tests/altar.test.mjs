@@ -6,7 +6,7 @@ const alternate = {
   altar: true, altarForm: 'Moon arch', altarStone: 'Malachite', altarMark: 'Three moons', sigil: 1.75,
   altarScale: 0.83, altarStroke: 1.35, altarTrim: 0.52, altarGilt: 75, altarPulse: 31, altarHue: -91,
 }
-const sculpted = altarForm => ['Black star','Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
+const sculpted = altarForm => ['Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
 const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, `${x} ≠ ${y}`)
 
 test('ALT4R migrates old banks, preserves its activation and round-trips all eleven edits', async () => {
@@ -54,6 +54,8 @@ test('All inscriptions fit on the tablet with the sole north tip of the original
     }
   }
   assert.equal(unique.size,8)
+  assert.deepEqual(m.inscriptions['Inverted star'].rings,[])
+  assert.equal(m.inscriptions['Inverted star'].lines.length,5)
   const reversed = m.inscriptions['Inverted star'].lines.map(([a]) => a[1])
   assert.equal(reversed.filter(y => y < -.4).length,1)
   assert.ok(Math.max(...reversed) < .4)
@@ -102,6 +104,14 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
       }
       close(span(0)/span(2),4)
       close(span(1)/span(2),9)
+      continue
+    }
+    if (altarForm === 'Black star') {
+      // An empty tabletop in the visible mesh, collision field and shadow mesh.
+      close(top,1.56)
+      for (const x of [-.75,0,.75]) for (const z of [-.45,0,.45])
+        close(terrain.at(-.52+x,3.14+z),top)
+      assert.ok(low < -s.depth)
       continue
     }
     const dressed = sculpted(altarForm)
@@ -172,8 +182,9 @@ test('sculptures have a plain front and the original reliefs leave the inscripti
       }
     })
     if (altarForm === 'Monolith') continue
-    assert.equal(sides.size,sculpted(altarForm) ? 0 : 2,altarForm)
-    if (sculpted(altarForm)) assert.ok(tablet > 1.56,altarForm)
+    const plain = sculpted(altarForm) || altarForm === 'Black star'
+    assert.equal(sides.size,plain ? 0 : 2,altarForm)
+    if (plain) assert.ok(tablet > 1.56,altarForm)
     assert.ok(clearance>m.outerRadius,altarForm)
     assert.ok(tablet >= (2*m.outerRadius)**2,altarForm)
   }

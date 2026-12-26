@@ -12,7 +12,7 @@ function polar(i: number, count: number, r: number): Point {
   return [r * Math.sin(a), r * Math.cos(a)]
 }
 function inscribe(mark: AltarMark) {
-  const rings: Ring[] = [[0, 0, outerRadius]]
+  const rings: Ring[] = mark === 'Inverted star' ? [] : [[0, 0, outerRadius]]
   const lines: Line[] = []
   function path(...points: Point[]) {
     let last: Point | undefined

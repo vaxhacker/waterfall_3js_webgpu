@@ -5,7 +5,7 @@ export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch',
   'Black star', 'Sacred grove', 'Moon chalice', 'Sopera', 'Chac Mool', 'Monolith'] as const
 export const altarStones = ['Basalt', 'Alabaster', 'Malachite', 'Bronze', 'Obsidian'] as const
 export const altarMarks = ['Upright star', 'Solar wheel', 'Three moons', 'Lotus', 'Compass rose', 'Mountain', 'Tides', 'Inverted star'] as const
-export const sculptures: readonly AltarForm[] = ['Black star','Sacred grove','Moon chalice','Sopera','Chac Mool']
+export const sculptures: readonly AltarForm[] = ['Sacred grove','Moon chalice','Sopera','Chac Mool']
 export type AltarMark = (typeof altarMarks)[number]
 export type AltarForm = (typeof altarForms)[number]
 export type AltarStone = (typeof altarStones)[number]

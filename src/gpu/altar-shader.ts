@@ -18,15 +18,16 @@ const shapes = altarMarks.map((mark, id) => {
 
 export const altarShader = `
 const ALTAR_RADIUS=${outerRadius};
+const ALTAR_PENTAGRAM=${inverted};
 
 fn altarLine(q:vec2f,line:vec2f)->f32{
   return length(q-line*sat(dot(q,line)/dot(line,line)));
 }
 
 fn altarDistance(q:vec2f)->f32{
-  let flip=i32(g.altarCut.x)==${inverted};
+  let flip=i32(g.altarCut.x)==ALTAR_PENTAGRAM;
   let p=select(q,-q,flip);
-  var d=abs(length(p)-ALTAR_RADIUS);
+  var d=select(abs(length(p)-ALTAR_RADIUS),1e4,flip);
   switch select(i32(g.altarCut.x),0,flip) {
     ${shapes.join('\n')}
     default: {}

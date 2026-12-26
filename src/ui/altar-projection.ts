@@ -18,8 +18,9 @@ export function projection(form: AltarForm, degrees: number, detail: 'whole' | '
   const left = Math.sin(angle), front = Math.cos(angle)
   const cols = width*ratio, rows = height*ratio
   const close = detail === 'sculpture', seal = detail === 'seal'
-  const scale = (close ? 171 : seal ? 272 : form === 'Stepped' ? 131 : 115)*ratio
-  const floor = close ? rows/2 + scale*cos*2.29 : seal ? rows/2 + scale*(cos*0.88 - sin*front*0.6) : (form === 'Stepped' ? 370 : 402)*ratio
+  const plain = form === 'Black star'
+  const scale = (close ? 171 : seal ? 272 : plain ? 147 : form === 'Stepped' ? 131 : 115)*ratio
+  const floor = close ? rows/2 + scale*cos*2.29 : seal ? rows/2 + scale*(cos*0.88 - sin*front*0.6) : (plain ? 350 : form === 'Stepped' ? 370 : 402)*ratio
   const centre = cols/2 + (seal ? scale*left*0.6 : 0)
   const at = (x: number, y: number, z: number): AltarVertex => {
     const depth = left*x + front*z

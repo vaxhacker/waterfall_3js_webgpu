@@ -54,8 +54,11 @@ export async function compareAltar(m, capture, width, height) {
       engraving++
   }
   assert.ok(engraving>width*height*.0004,'An unlit tablet still shows its carving')
+  const bare = await capture({...wide,altarForm:'Black star',altarMark:'Inverted star'},'black-star')
+  const bareLit = await capture({...wide,altarForm:'Black star',altarMark:'Inverted star',sigil:1},'pentagram')
+  assert.notDeepEqual(bare,bareLit,'the flat altar still takes the illuminated engraving')
   const crowns = {}
-  for (const altarForm of ['Moon arch','Sun gate','Twin spires','Black star','Sacred grove','Moon chalice','Sopera','Chac Mool','Monolith']) {
+  for (const altarForm of ['Moon arch','Sun gate','Twin spires','Sacred grove','Moon chalice','Sopera','Chac Mool','Monolith']) {
     const image = await capture({...wide,altarForm},altarForm.toLowerCase().replace(' ','-'))
     let contrast = 0
     for (let y=0; y<height*.35; y++) {

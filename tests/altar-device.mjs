@@ -263,7 +263,8 @@ export async function checkAltar(page) {
       assert.equal(selection.altarGilt,0)
       assert.equal(selection.altarTrim,0)
       assert.equal(selection.altarPulse,0)
-      assert.ok(selection.altarScale <= 0.55)
+      if (form === 'Black star') assert.equal(selection.altarScale,0.84)
+      else assert.ok(selection.altarScale <= 0.55)
       assert.ok(selection.sigil <= 0.35)
       if (form === 'Chac Mool') assert.equal(selection.sigil,0)
       assert.equal(await power.getAttribute('aria-checked'),'false')
@@ -274,6 +275,14 @@ export async function checkAltar(page) {
       assert.deepEqual(await writes(),chosen)
       await picture(form)
       const closer = button('Inspect sculpture')
+      if (form === 'Black star') {
+        assert.equal(await closer.count(),0)
+        const inspect = button('Inspect engraving')
+        await inspect.click()
+        await picture('pentagram')
+        await inspect.click()
+        continue
+      }
       await closer.click()
       assert.equal(await closer.getAttribute('aria-pressed'),'true')
       await picture(`${form}-detail`)
