@@ -134,7 +134,7 @@ export class SpectraScope extends LitElement {
     this.paint()
   }
   private stop() {
-    window.clearInterval(this.timer)
+    window.clearTimeout(this.timer)
     this.timer = 0
     this.reader?.close()
     this.reader = undefined
@@ -152,12 +152,12 @@ export class SpectraScope extends LitElement {
       this.paint()
       return
     }
-    if (!this.timer) {
-      this.timer = window.setInterval(this.tick, this.reduced.matches ? 250 : 50)
-      this.tick()
-    }
+    if (!this.timer) this.tick()
   }
   private readonly tick = () => {
+    // The query can change while the browser is still painting the trace.
+    // Read it on each pass in case that change event never reached this scope.
+    this.timer = window.setTimeout(this.tick, this.reduced.matches ? 250 : 50)
     const tap = this.audio?.state === 'running' ? this.audio.scopeTap(this.source) : undefined
     if (tap !== this.reader?.tap || (!tap && this.frame)) {
       this.reader?.close()
