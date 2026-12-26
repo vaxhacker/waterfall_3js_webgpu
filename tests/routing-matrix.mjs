@@ -1,6 +1,7 @@
 // Run with node tests/routing-matrix.mjs. Each strip owns a time slot,
 // so an unexpected contribution can be traced back to its source even
 // when many strips share a return. Chrome renders without using speakers.
+import './background.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
