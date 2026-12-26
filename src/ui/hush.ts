@@ -56,7 +56,7 @@ export class HushStudio extends InstrumentPanel {
   /** The arrangement that a look brings as soon as there are places. */
   private coming: Coming | undefined
   private readonly ring = new ChosenDeer(this)
-  private initial?: { key: string, land: Terrain, offer: Offer<Standing> }
+  private initial: { key: string, land: Terrain, offer: Offer<Standing> } | undefined
   private readonly survey = new Survey<Offer<Standing>>(() => this.look(), () => !!this.renderRoot.querySelector('deer-map')?.hasAttribute('held'))
 
   constructor() {
@@ -73,11 +73,17 @@ export class HushStudio extends InstrumentPanel {
     this.terrain = this.readTerrain?.()
     this.land = this.readLand?.()
     const { settings: s, land } = this
-    if (!s || !land || this.preview) return
+    if (!s || !land || this.preview) {
+      this.survey.stop()
+      this.offer = undefined
+      this.initial = undefined
+      return
+    }
     const screen = screenOf(innerWidth, innerHeight)
     const key = deerKey(s, land, screen)
     const ready = this.survey.read(key, land, () => deerPlaces(s, land, screen))
     if (ready) {
+      this.initial = undefined
       this.offer = ready
       return
     }

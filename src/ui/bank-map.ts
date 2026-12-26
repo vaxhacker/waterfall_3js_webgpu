@@ -110,10 +110,9 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.resize.observe(this)
   }
   override disconnectedCallback() {
-    this.cancelDrag()
+    this.letGo()
     this.resize.disconnect()
     clearTimeout(this.later)
-    cancelAnimationFrame(this.spring)
     super.disconnectedCallback()
   }
   protected get area(): LandArea { return poolArea }
@@ -123,7 +122,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     const { settings, land } = this, placing = settings && land ? this.place(settings, land) : undefined
     // Another scene, or Undo, brings another list. The hand must not write its own over that.
-    if (changed.has('settings') && settings[this.names.setting] !== this.written ||
+    if (changed.has('land') || changed.has('settings') && settings[this.names.setting] !== this.written ||
         changed.has('offer') && changed.get('offer')?.sites !== this.offer?.sites) {
       this.homes.clear()
       if (this.held) this.letGo()
@@ -172,6 +171,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   }
   /** What was in the hand is gone, so its picture does not spring back either. */
   private letGo() {
+    cancelAnimationFrame(this.spring)
+    this.why = undefined
     this.pulled = undefined
     this.cancelDrag()
     this.drag.drop()

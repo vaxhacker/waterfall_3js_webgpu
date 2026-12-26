@@ -324,3 +324,46 @@ test('The first HUSH draw already offers usable marks on both wide and upright s
     }
   }
 })
+
+for (const cancel of ['Escape', 'pointercancel']) {
+  test(`HUSH · ${cancel} rolls back the visible move and discards the queued one`, () => {
+    const start = h.writeDeer([{ ...buck, x: 7.8, z: 2.4, heading: 0 }])
+    const { map, take, queue, pull, end, sent } = mapWith(start)
+    take(430)
+    pull(430, 132)
+    assert.ok(sent.length && sent.at(-1) !== start)
+    queue(400, 112)
+    if (cancel === 'Escape') map.drag.escape({ key: cancel, preventDefault() {}, stopPropagation() {} })
+    else map.drag.cancel({ pointerId: 1 })
+    end()
+    h.paintMapFrame()
+    assert.deepEqual(sent.slice(1), [start])
+    assert.equal(map.drag.dragging, false)
+  })
+}
+
+test('HUSH · changing terrain with identical deer cancels a pending move', () => {
+  const start = h.writeDeer([{ ...buck, x: 7.8, z: 2.4, heading: 0 }])
+  const { map, take, queue, end, sent } = mapWith(start)
+  take(430)
+  queue(411, 129)
+  const old = map.land
+  map.land = scene('First Snow').terrain
+  map.willUpdate(new Map([['land', old]]))
+  end()
+  h.paintMapFrame()
+  assert.deepEqual(sent, [])
+  assert.equal(map.pulled, undefined)
+})
+
+test('HUSH · a released deer cannot spring back into a different scene', () => {
+  const start = h.writeDeer([{ ...buck, x: 7.8, z: 2.4, heading: 0 }])
+  const { map, take, pull, end, show } = mapWith(start)
+  take(430)
+  pull(280, 80)
+  end()
+  assert.ok(map.pulled)
+  show('')
+  h.paintMapFrame()
+  assert.equal(map.pulled, undefined)
+})
