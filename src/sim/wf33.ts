@@ -1,5 +1,5 @@
 /**
- * The voice of the WATERFALL-33 in a scene. It keeps the audio thread supplied
+ * The voice of the WF-33 in a scene. It keeps the audio thread supplied
  * with notes and settings, and tells the window where the stick is.
  */
 import { audioModule } from './audio-module'

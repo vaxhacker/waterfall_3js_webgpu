@@ -1,4 +1,4 @@
-/** WATERFALL-33: its blend, its paths, its notes, and the sound of the audio thread's own code. */
+/** WF-33: its blend, its paths, its notes, and the sound of the audio thread's own code. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'

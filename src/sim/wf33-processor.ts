@@ -1,4 +1,4 @@
-/** The WATERFALL-33 in the audio thread: messages from the page, and the time of each note. */
+/** The WF-33 in the audio thread: messages from the page, and the time of each note. */
 import { wf33Kernel, wf33Rows, wf33Shape, type Wf33Frame } from './wf33-kernel'
 import { wf33Blend, wf33Way } from './wf33-path'
 import type { Wf33Note } from './wf33-score'

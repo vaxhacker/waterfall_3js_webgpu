@@ -1,4 +1,4 @@
-/* A soft well with a colored lamp under each corner and a rubber stick. */
+/* The square control surface stays active all the way out to each voice. */
 :host { display: block; aspect-ratio: 1; }
 .well {
   position: relative;
@@ -6,13 +6,34 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 26px;
-  background: #1b1c2c;
-  box-shadow: inset 0 3px 14px #000c, inset 0 0 0 1px #0f1020, 0 1px #fff;
+  border-radius: 7px;
+  background:
+    radial-gradient(circle closest-side, #131518 0 66%, #303334 69%, #070909 72%, #737878 73%, #151819 74% 80%, transparent 81%),
+    #181a1b;
+  box-shadow: inset 0 3px 14px #000c, inset 0 0 0 1px #0f1020, 0 1px #ffffff52;
   cursor: grab;
   touch-action: none;
 }
 .well:active { cursor: grabbing; }
+
+.well::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(#d2d5d2 0 1deg, transparent 1deg 7.5deg);
+  mask: radial-gradient(circle closest-side, transparent 67%, black 67.5% 70.5%, transparent 71%);
+}
+.well::after {
+  content: "VECTOR CONTROL";
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font: 700 10px/1 var(--desk-font);
+  color: #d3d8d5;
+  letter-spacing: .06em;
+}
 
 /* Each lamp fills most of the well, so that they mix in the middle. */
 .light {
@@ -21,9 +42,9 @@
   height: 170%;
   border-radius: 50%;
   mix-blend-mode: screen;
-  opacity: calc(0.16 + 0.34 * var(--on));
+  opacity: calc(0.16 + 0.2 * var(--on));
 }
-:host([on]) .light { opacity: calc(0.16 + 0.84 * var(--on)); }
+:host([on]) .light { opacity: calc(0.2 + 0.76 * var(--on)); }
 .light.a { --on: var(--a-on); left: -85%; top: -85%; background: radial-gradient(closest-side, var(--a), transparent); }
 .light.b { --on: var(--b-on); right: -85%; top: -85%; background: radial-gradient(closest-side, var(--b), transparent); }
 .light.c { --on: var(--c-on); left: -85%; bottom: -85%; background: radial-gradient(closest-side, var(--c), transparent); }
@@ -45,12 +66,12 @@ figure.b { --on: var(--b-on); right: 0; top: 0; text-align: right; }
 figure.c { --on: var(--c-on); left: 0; bottom: 0; }
 figure.d { --on: var(--d-on); right: 0; bottom: 0; text-align: right; }
 figure:is(.c, .d) svg { order: 2; }
-figure svg { width: 100%; height: 26px; overflow: visible; }
+figure svg { width: 100%; height: 20px; overflow: visible; }
 figure > * { opacity: calc(0.62 + 0.38 * var(--on)); }
 figcaption { position: relative; z-index: 1; font: 700 14px/1.1 var(--desk-font, sans-serif); text-shadow: 0 1px 3px #0009; }
 path {
   fill: none;
-  stroke: #fff;
+  stroke: var(--aqua);
   stroke-width: 1.8px;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -86,11 +107,13 @@ path {
   width: 58px;
   height: 58px;
   background:
-    radial-gradient(circle at 50% 50%, #0000 52%, #ffffff1c 54% 58%, #0000 61%),
-    radial-gradient(circle at 36% 28%, #6b6d86, #2f3044 46%, #171824 78%);
+    radial-gradient(circle at 50% 43%, #28292a 0 12%, #141517 16%, #0d0e10 19%, transparent 22%),
+    radial-gradient(circle at 50% 50%, #090a0b 0 22%, transparent 25%),
+    radial-gradient(circle at 36% 28%, #a0a19e, #4a4d4b 46%, #141517 76%);
   box-shadow: inset 0 -3px 6px #0009, inset 0 1px 1px #ffffff5c, 0 2px 5px #0009;
 }
-@container (width < 600px) {
+@container (width < 700px) {
+  .well::after { display: none; }
   figure { padding: 11px 12px; }
 }
 @media (forced-colors: active) {

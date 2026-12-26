@@ -1,5 +1,5 @@
 /**
- * The window of the WATERFALL-33: three sounds, the field with its stick, the
+ * The window of the WF-33: three sounds, the field with its stick, the
  * path the stick can take, and a few sliders.
  */
 import { html, type PropertyValues } from 'lit'
@@ -166,9 +166,17 @@ export class Wf33Studio extends InstrumentPanel {
   }
   protected override render() {
     const trouble = this.state === 'unavailable' && this.settings.audioWf33 ? 'This browser cannot play it.' : ''
-    return html`<article aria-label="WATERFALL-33 vector synthesizer">
+    const voice = wf33SoundAt(this.settings)
+    const name = wf33Sounds[voice]?.name
+    const path = wf33Paths[wf33PathAt(this.settings)]?.name
+    const on = this.settings.audioWf33 && !this.blocked
+    return html`<article aria-label="WF-33 vector synthesizer">
       <header>
-        <h1>WATERFALL<b>33</b></h1><p>${trouble || 'Vector synthesizer'}</p><maker-mark></maker-mark>
+        <div class="model"><h1>WF-33</h1><p>Dynamic vector synthesis</p></div>
+        <div class="display">
+          ${trouble || html`<b>0${voice + 1}</b> ${name} <span>${on ? path : 'Off'}</span>`}
+        </div>
+        <maker-mark></maker-mark>
       </header>
       ${this.sounds()}
       <section class="motion">${this.field()}${this.paths()}

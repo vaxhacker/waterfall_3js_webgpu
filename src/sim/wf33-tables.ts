@@ -1,5 +1,5 @@
 /**
- * The drawn waves of the WATERFALL-33: one cycle each, computed from a list of
+ * The drawn waves of the WF-33: one cycle each, computed from a list of
  * harmonics. There are no recordings.
  */
 export const tableNames = ['Voices', 'Strings', 'Breath', 'Digital', 'Square'] as const
