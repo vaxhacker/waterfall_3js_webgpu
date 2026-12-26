@@ -191,7 +191,7 @@ const panorama = {
   cityTowers: 0, cityWorks: 0, citySigns: 0, look: 'Photorealistic',
 }
 
-test('static skies skip six passes without dropping direct atmosphere or frame timestamps', () => {
+test('static skies skip six passes without dropping direct atmosphere, mist time or frame timestamps', async () => {
   const state = setup(panorama)
   const { renderer, s, device, output, sim, rig } = state
   const timestamps = []
@@ -207,11 +207,13 @@ test('static skies skip six passes without dropping direct atmosphere or frame t
   const encoder = device.createCommandEncoder
   device.createCommandEncoder = () => {
     const cmd = encoder()
-    const pass = cmd.beginRenderPass
-    cmd.beginRenderPass = (descriptor) => {
-      const t = descriptor.timestampWrites
-      if (t) timestamps.push(t.beginningOfPassWriteIndex ?? t.endOfPassWriteIndex)
-      return pass(descriptor)
+    for (const name of ['beginRenderPass', 'beginComputePass']) {
+      const pass = cmd[name]
+      cmd[name] = (descriptor) => {
+        const t = descriptor?.timestampWrites
+        if (t) timestamps.push([t.beginningOfPassWriteIndex ?? t.endOfPassWriteIndex, descriptor.label])
+        return pass(descriptor)
+      }
     }
     return cmd
   }
@@ -220,7 +222,7 @@ test('static skies skip six passes without dropping direct atmosphere or frame t
     sim.time += 1 / 60
     renderer.render(output, rig, sim, { ...s, ...changes }, 0)
     const calls = device.log.draws.map(([, fs]) => fs)
-    assert.deepEqual(timestamps, [0, 1])
+    assert.deepEqual(timestamps.map(([index]) => index), [0, 1])
     assert.ok(calls.includes('atmosphere'))
     return calls.filter((name) => name === 'captureSky' || name === 'filterSky').length
   }
@@ -249,6 +251,17 @@ test('static skies skip six passes without dropping direct atmosphere or frame t
     assert.equal(draw(), 0)
     renderer.releaseTargets()
     assert.equal(draw(), 6)
+    const mist = { realPlume: 1, realVeil: 1 }
+    draw(mist)
+    await renderer.looks.pending
+    for (const reflection of [100, 0]) {
+      const change = { ...mist, reflection }
+      draw(change)
+      assert.equal(draw(change), 0)
+      assert.equal(timestamps[0][1], 'Mist')
+      assert.equal(draw({ ...change, skyDrift: 1 }), 6)
+      assert.equal(timestamps[0][1], 'Capture sky')
+    }
   } finally {
     dispose(state)
   }
