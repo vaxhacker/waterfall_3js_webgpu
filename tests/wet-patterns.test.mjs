@@ -160,7 +160,7 @@ test('newly occupied sites step bass once per crossing, respecting cooldown, occ
     assert.equal(clock.update({ ...s, chainLanes: { audioSynth: lane } }, play), false)
   }
   const stale = patterns.revision
-  patterns.reset()
+  patterns.clear()
   patterns.measure(stale, 1, 2, 0)
   assert.equal(patterns.coverage, 0)
   assert.equal(patterns.takeStrike(), 0)
@@ -237,7 +237,7 @@ test('one frozen exposure reads the live field, plain bypass frees it, and modul
     assert.deepEqual(updates(log), [])
     render({ ...active, patternFeed: 0.06, patternRim: 1 }, 0)
     assert.deepEqual(updates(log), [])
-    sim.patterns.reset()
+    sim.patterns.clear()
     render(active, 0)
     assert.deepEqual(updates(log), [['plant', 12, 12]])
     render({ ...active, patternSeed: 13 }, 0)
@@ -359,7 +359,7 @@ test('morph keeps the layout per deck, takes the short hue path and retains both
         fields.set(field.seed, field)
       }
       const revision = other.sim.patterns.revision
-      stage.sim.patterns.reset()
+      stage.sim.patterns.clear()
       assert.equal(other.sim.patterns.revision, revision)
     }
     assert.deepEqual([...fields.keys()], [s.patternSeed, target.patternSeed])

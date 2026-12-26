@@ -18,21 +18,21 @@ const stops = { scenes: [0, 5, 6], hold: 4, out: 1, back: 1 }
 
 /** Every way to scene 5. Each gives the seconds until it leaves the scene on screen. */
 const ways = {
-  'a morph': [{}, (app) => { app.shell.morphTo(5, soft); return 0 }],
-  'the die': [{}, (app) => { app.shell.randomScenes.take = () => 5; app.shell.randomScene(); return 0 }],
+  'a morph': [{}, (app) => { app.shell.tours.morphTo(5, soft); return 0 }],
+  'the die': [{}, (app) => { app.shell.tours.randomScenes.take = () => 5; app.shell.tours.randomScene(); return 0 }],
   'a step back in the history': [{}, (app) => {
     const settings = m.preset(5)
-    app.shell.morphInto({ index: 5, settings, loaded: settings, shared: false, edited: false, given: undefined }, soft)
+    app.shell.tours.morphInto({ index: 5, settings, loaded: settings, shared: false, edited: false, given: undefined }, soft)
     return 0
   }],
-  'a tour that starts': [{}, (app) => { app.shell.playTour(trial(m, { ...stops, scenes: [5, 6, 7] })); return 0 }],
-  'Next': [{ tour: trial(m, stops) }, (app) => { app.shell.stepCue(1); return 0 }],
-  'Next with a fade': [{ tour: trial(m, { ...stops, mode: 'Fade' }) }, (app) => { app.shell.stepCue(1); return 0 }],
-  'Next with a cut': [{ tour: trial(m, { ...stops, mode: 'Cut', out: 0, back: 0 }) }, (app) => { app.shell.stepCue(1); return 0 }],
+  'a tour that starts': [{}, (app) => { app.shell.tours.play(trial(m, { ...stops, scenes: [5, 6, 7] })); return 0 }],
+  'Next': [{ tour: trial(m, stops) }, (app) => { app.shell.tours.step(1); return 0 }],
+  'Next with a fade': [{ tour: trial(m, { ...stops, mode: 'Fade' }) }, (app) => { app.shell.tours.step(1); return 0 }],
+  'Next with a cut': [{ tour: trial(m, { ...stops, mode: 'Cut', out: 0, back: 0 }) }, (app) => { app.shell.tours.step(1); return 0 }],
   'the end of a hold': [{ tour: trial(m, stops) }, () => 4],
   'the end of a short hold with a fade': [{ tour: trial(m, { ...stops, mode: 'Fade', hold: 0.5 }) }, () => 0.5],
   'the tour after this one': [{ tour: trial(m, { ...stops, scenes: [0], loop: false }) }, (app) => {
-    app.shell.playNext(trial(m, { ...stops, scenes: [5, 6, 7] }))
+    app.shell.tours.playNext(trial(m, { ...stops, scenes: [5, 6, 7] }))
     return 4
   }],
 }
@@ -44,9 +44,9 @@ function follow(app, seconds) {
     const before = lab.sim.signalTime, { flow } = lab.settings, { sim } = lab
     app.frame(step)
     time += step
-    if (lab.sim === sim && !shell.track.active) assert.ok(lab.sim.signalTime > before, `the water stands still after ${time.toFixed(2)} s`)
-    if (shell.track.active) largest = Math.max(largest, Math.abs(lab.settings.flow - flow))
-    if (began === undefined && (shell.track.active || lab.index !== 0)) began = time
+    if (lab.sim === sim && !shell.tours.track.active) assert.ok(lab.sim.signalTime > before, `the water stands still after ${time.toFixed(2)} s`)
+    if (shell.tours.track.active) largest = Math.max(largest, Math.abs(lab.settings.flow - flow))
+    if (began === undefined && (shell.tours.track.active || lab.index !== 0)) began = time
     if (came === undefined && lab.index !== 0) came = time
     if (seen.at(-1) !== lab.index) seen.push(lab.index)
   }
@@ -77,7 +77,7 @@ test('a tour that waited neither catches up nor loses time', () => {
     let waited = 0
     for (let i = 0; i < 540; i++) {
       app.frame(step)
-      if (app.shell.waitingForMorph) waited += step
+      if (app.shell.tours.loading) waited += step
       if (places.at(-1) !== app.lab.index) { places.push(app.lab.index); waits.push([i * step - waited, app.tour.elapsed]) }
     }
     return { places, waits, waited }
@@ -94,29 +94,29 @@ test('a tour that waited neither catches up nor loses time', () => {
 
 test('what is chosen during a wait wins, and the first choice never shows', () => {
   const choices = {
-    'another morph': (app) => app.shell.morphTo(6, soft),
-    'the die': (app) => { app.shell.randomScenes.take = () => 6; app.shell.randomScene() },
+    'another morph': (app) => app.shell.tours.morphTo(6, soft),
+    'the die': (app) => { app.shell.tours.randomScenes.take = () => 6; app.shell.tours.randomScene() },
     'a pick': (app) => app.shell.load(6),
-    'a tour': (app) => app.shell.playTour(trial(m, { ...stops, scenes: [6, 7], hold: 30 })),
+    'a tour': (app) => app.shell.tours.play(trial(m, { ...stops, scenes: [6, 7], hold: 30 })),
   }
   // Each way meets two of the choices.
   const pairs = Object.entries(ways).flatMap((way, i) => [0, 1].map((n) => [way, Object.entries(choices)[(i + n) % 4]]))
   for (const [[first, [options, go]], [second, choose]] of pairs) {
     const app = launch(m, { ...options, effects: slow(7, 5) }), leaves = go(app)
     app.run(leaves + 1, step)
-    assert.ok(app.shell.waitingForMorph && app.lab.index === 0, `${first} waits`)
+    assert.ok(app.shell.tours.loading && app.lab.index === 0, `${first} waits`)
     choose(app)
     const { seen } = follow(app, 4)
     assert.deepEqual(seen.filter((i) => i), [6], `${first}, then ${second}`)
-    assert.equal(!!app.shell.waitingForMorph, false)
+    assert.equal(!!app.shell.tours.loading, false)
   }
 })
 
 test('Previous during a wait stays with the scene on screen', () => {
   const app = launch(m, { tour: trial(m, { ...stops, hold: 30 }), effects: slow(2, 5) })
-  app.shell.stepCue(1)
+  app.shell.tours.step(1)
   app.run(1, step)
-  app.shell.stepCue(-1)
+  app.shell.tours.step(-1)
   assert.deepEqual([app.lab.index, app.tour.position, app.tour.departing], [0, 0, false])
   app.run(5, step)
   assert.deepEqual([app.lab.index, app.track.active], [0, false])
@@ -124,7 +124,7 @@ test('Previous during a wait stays with the scene on screen', () => {
 
 test('a paused page waits without going over, and goes on after Play', () => {
   const app = launch(m, { tour: trial(m, stops), effects: slow(1, 5) })
-  app.shell.stepCue(1)
+  app.shell.tours.step(1)
   app.run(0.5, step)
   app.shell.pause()
   app.run(3, step)
@@ -140,11 +140,11 @@ test('an effect that does not compile leaves the scene on screen', () => {
     app.shell.hint = (text, kind) => { if (kind) said.push([text, kind]) }
     go(app)
     const { seen, began } = follow(app, 5)
-    assert.deepEqual([seen, began, app.tour, app.shell.destination], [[0], undefined, null, null], name)
+    assert.deepEqual([seen, began, app.tour, app.shell.tours.destination], [[0], undefined, null, null], name)
     assert.deepEqual(said, [['The next scene could not be prepared. This one stays.', 'Warning']])
     assert.equal(app.compiled.length, 2, 'it had a second try')
     // The next choice is a new one.
-    app.shell.morphTo(6, soft)
+    app.shell.tours.morphTo(6, soft)
     assert.deepEqual(follow(app, 3).seen, [0, 6])
   }
   // Nobody may be there to start a tour again, so it goes on without that scene.
@@ -161,7 +161,7 @@ test('a tour in which no other scene can be prepared comes to rest', () => {
     const { length } = app.compiled, warnings = said.length
     assert.ok(warnings > 0 && warnings <= scenes.length, `${warnings} warnings for ${scenes.length} stops`)
     app.run(40, step)
-    assert.deepEqual([app.lab.index, app.compiled.length, said.length, !!app.shell.waitingForMorph], [0, length, warnings, false], `${scenes}, loop ${loop}`)
+    assert.deepEqual([app.lab.index, app.compiled.length, said.length, !!app.shell.tours.loading], [0, length, warnings, false], `${scenes}, loop ${loop}`)
   }
 })
 
@@ -186,7 +186,7 @@ test('a phone builds a large land once for the scene that comes', () => {
 test('an effect that compiles at the second try only takes longer', () => {
   let tries = 0
   const app = launch(m, { effects: slow(0.5, 5), broken: () => !tries++ })
-  app.shell.morphTo(5, soft)
+  app.shell.tours.morphTo(5, soft)
   const { began, seen } = follow(app, 3)
   assert.deepEqual(seen, [0, 5])
   near(began, 1, 'after two tries')
@@ -197,7 +197,7 @@ test('Undo and Reset all do the same with and without a wait', () => {
     const app = launch(m, { effects }), { mist } = app.base
     app.tune({ mist: mist + 7 })
     app.run(1, step)
-    app.shell.morphTo(5, soft)
+    app.shell.tours.morphTo(5, soft)
     app.run(4, step)
     const arrived = [app.lab.index, app.base.mist, app.history.steps.size]
     app.undo()
@@ -219,11 +219,11 @@ test('Undo and Reset all do the same with and without a wait', () => {
 test('an edit during a wait does what it does during a transition', () => {
   // A morph by hand ends with it, and the edited scene stays.
   const app = launch(m, { effects: slow(2, 5) })
-  app.shell.morphTo(5, soft)
+  app.shell.tours.morphTo(5, soft)
   app.run(1, step)
   app.tune({ mist: 63 })
   app.run(4, step)
-  assert.deepEqual([app.lab.index, app.base.mist, app.shell.destination, !!app.shell.waitingForMorph], [0, 63, null, false])
+  assert.deepEqual([app.lab.index, app.base.mist, app.shell.tours.destination, !!app.shell.tours.loading], [0, 63, null, false])
   // A tour goes on from what was changed, and its next scene has none of it.
   const touring = launch(m, { tour: trial(m, stops), effects: slow(6, 5) })
   touring.run(5, step)
@@ -252,13 +252,13 @@ test('the volume, the quality and the size that someone sets during a wait last 
 
 test('a blend asks for what it draws on the way, and a cut or a fade does not', () => {
   const app = launch(m, { effects: () => 0 }), { flow } = app.base, to = m.preset(5).flow
-  app.shell.morphTo(5, soft)
+  app.shell.tours.morphTo(5, soft)
   const [end, ...way] = app.blends[0].map((s) => (s.flow - flow) / (to - flow))
   assert.equal(end, 1, 'the scene itself')
   assert.ok(way.length === 3 && way.every((x, i) => x > (way[i - 1] ?? 0) && x < 1), `three places on the way: ${way}`)
   for (const mode of ['Fade', 'Cut']) {
     const other = launch(m, { tour: trial(m, { ...stops, mode }) })
-    other.shell.stepCue(1)
+    other.shell.tours.step(1)
     other.run(4, step)
     assert.deepEqual([other.lab.index, other.blends.length], [5, 0], mode)
   }

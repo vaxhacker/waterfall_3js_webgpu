@@ -7,8 +7,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['scripture-cadence', 'scripture-design', 'scripture-phrase', 'scripture-words', 'settings', 'config', 'later-settings', 'tours', 'modulation']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['instruments/scripture/scripture-cadence', 'instruments/scripture/scripture-design', 'instruments/scripture/scripture-phrase', 'instruments/scripture/scripture-words', 'settings/settings', 'scenes/sharing/config', 'settings/later-settings', 'tours/tours', 'modulation/modulation']
+      .map(name => `export * from './src/simulation/${name}'`).join('\n'),
   },
   platform: 'node', format: 'esm', bundle: true, write: false, minify: true, target: 'es2022',
   loader: { '.webp': 'dataurl' },

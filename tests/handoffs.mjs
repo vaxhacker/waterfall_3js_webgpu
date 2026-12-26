@@ -41,13 +41,13 @@ async function checkSpace(app, page) {
   const { paused, index } = await press('Space')
   assert.equal(paused, start.paused, 'Space presses the clicked button once Tab has come back to it')
   assert.notEqual(index, start.index)
-  await app.evaluate(el => el.stepScene(1))
+  await app.evaluate(el => el.tours.stepScene(1))
   await settle(app)
   await press('Tab')
   assert.deepEqual(await press('Space'), { ...start, popup: 'presets' }, 'Space presses a button reached by Tab')
   await app.evaluate(el => {
     el.menu(null)
-    el.stepScene(1)
+    el.tours.stepScene(1)
   })
   await settle(app)
 }
@@ -108,7 +108,7 @@ async function checkProbeStopsPour(app, page) {
 /** A tour that moves on takes away the field being typed in. */
 async function checkInterruptedTyping(app, page) {
   const state = () => app.evaluate(el => ({ hidden: el.hiddenUI, popup: el.popup, index: el.index, paused: el.lab.sim.paused }))
-  await app.evaluate(el => el.toggleMacros())
+  await app.evaluate(el => el.windows.toggle('macros'))
   await settle(app)
   const macros = app.locator('scene-macros')
   await macros.evaluate(el => {
@@ -119,7 +119,7 @@ async function checkInterruptedTyping(app, page) {
   await name.click()
   const start = await state()
   const field = await name.elementHandle()
-  await app.evaluate((el, input) => input.addEventListener('input', () => el.stepScene(1), { once: true }), field)
+  await app.evaluate((el, input) => input.addEventListener('input', () => el.tours.stepScene(1), { once: true }), field)
   await page.keyboard.type('mist? his]')
   await settle(app)
   assert.equal(await field.evaluate(el => el.isConnected), false)
@@ -128,7 +128,7 @@ async function checkInterruptedTyping(app, page) {
   await page.keyboard.press('[')
   await settle(app)
   assert.deepEqual(await state(), start, 'Shortcuts work again after a pause')
-  await app.evaluate(el => el.toggleMacros())
+  await app.evaluate(el => el.windows.toggle('macros'))
   // Enter ends the typing itself, as when an app saves a name.
   await app.evaluate(el => {
     const input = document.createElement('input')
@@ -147,8 +147,8 @@ async function checkInterruptedTyping(app, page) {
 /** Help and the scene library cover every window, Input included. */
 async function checkCoveredWindows(app) {
   await app.evaluate(el => {
-    el.toggleInput()
-    el.toggleMixer()
+    el.windows.toggle('input')
+    el.windows.toggle('mixer')
   })
   await settle(app)
   const hidden = () => app.evaluate(el => ['input', 'mixer'].map(id => el.shadowRoot.querySelector('studio-window#' + id).hidden))
@@ -162,8 +162,8 @@ async function checkCoveredWindows(app) {
     assert.deepEqual(await hidden(), [false, false])
   }
   await app.evaluate(el => {
-    el.toggleInput()
-    el.toggleMixer()
+    el.windows.toggle('input')
+    el.windows.toggle('mixer')
   })
   await settle(app)
 }
@@ -180,7 +180,7 @@ async function checkCoveredLaunch(app) {
     await launch()
     await settle(app)
     assert.deepEqual(await app.evaluate((el, id) => [el.popup, el[id + 'Open'], el.shadowRoot.querySelector('studio-window#' + id).hidden], id), [null, true, false], id)
-    await app.evaluate((el, id) => id === 'input' ? el.toggleInput() : el.toggleMixer(), id)
+    await app.evaluate((el, id) => el.windows.toggle(id), id)
     await settle(app)
   }
 }
@@ -197,12 +197,12 @@ async function checkWorksSettings(app) {
       const { settings } = el.shadowRoot.querySelector('#hall instrument-view')
       return { keys: Object.keys({ ...settings }).length, bays: { ...settings }.hallBays, works: settings.worksEnabled }
     }
-    await el.openInstrument('hall')
+    await el.jumps.toApp('hall')
     try {
       return { before: Object.keys(before).length, off: await seen(false), on: await seen(true) }
     } finally {
       el.lab.settings = before
-      el.toggleStudio('hall')
+      el.windows.toggle('hall')
       await el.updateComplete
     }
   })

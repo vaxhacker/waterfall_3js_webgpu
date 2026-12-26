@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 const [originals, only] = process.argv.slice(2)
 if (!originals) throw Error('Usage: node build/apollo-tapes.mjs <originals folder> [reel]')
-const tapes = JSON.parse(readFileSync('src/sim/apollo-tapes.json', 'utf8'))
+const tapes = JSON.parse(readFileSync('src/simulation/instruments/apollo/apollo-tapes.json', 'utf8'))
 if (only && !tapes.some(t => t.file === only)) throw Error(`Unknown APOLLO reel ${only}`)
 const rate = 16000
 const frame = rate / 25
@@ -76,7 +76,7 @@ function master(pcm) {
   }
   return tones
 }
-const shapes = only ? JSON.parse(readFileSync('src/sim/apollo-envelopes.json', 'utf8')) : {}
+const shapes = only ? JSON.parse(readFileSync('src/simulation/instruments/apollo/apollo-envelopes.json', 'utf8')) : {}
 mkdirSync('public/audio/apollo', {recursive:true})
 let size = 0
 console.log('Reel · seconds · bytes · tone runs · 10/50/95% RMS (dBFS) · peak (dBFS) · ≥1 s quiet gaps · longest gap (s)')
@@ -112,4 +112,4 @@ for (const {file, day, from, to, source} of tapes) {
   }).join('')
 }
 console.log('Total bytes', size)
-writeFileSync('src/sim/apollo-envelopes.json', JSON.stringify(shapes,null,2)+'\n')
+writeFileSync('src/simulation/instruments/apollo/apollo-envelopes.json', JSON.stringify(shapes,null,2)+'\n')

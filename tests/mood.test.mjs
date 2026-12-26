@@ -7,9 +7,9 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export { presets, presetView } from './src/sim/settings'\nexport { MoodDial } from './src/ui/mood-dial'\n" + ['mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
-      'wf33-design', 'wf33-score', 'wf33-kernel', 'brin-score', 'didgeridoo-design', 'pan-ford-score', 'wf2080-score', 'wf2080-design']
-      .map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    contents: "export { presets, presetView } from './src/simulation/settings/settings'\nexport { MoodDial } from './src/interface/instruments/moods/mood-dial'\n" + ['instruments/moods/mood-design', 'sound/audio-design', 'instruments/moods/mood-score', 'sound/percussion', 'instruments/steel-pan/steel-pan', 'instruments/grains/grain-player',
+      'instruments/wf33/wf33-design', 'instruments/wf33/wf33-score', 'instruments/wf33/wf33-kernel', 'instruments/brin/brin-score', 'instruments/didgeridoo/didgeridoo-design', 'instruments/pan-ford/pan-ford-score', 'instruments/wf2080/wf2080-score', 'instruments/wf2080/wf2080-design']
+      .map((name) => `export * from './src/simulation/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.wgsl': 'text' },
 })
@@ -230,7 +230,7 @@ test('Glass and Sonar fit after the lane shift, leaving the glass transient and 
   const score = m.moodScore()
   function strike(voice, pitch, mood) {
     const { nodes, node, starts } = players()
-    const s = score(scene({ audioRoot: 98, audioMood: mood, audioRing1Voice: voice, audioRing1Pitch: pitch,
+    const s = score(scene({ audioRoot: 98, audioMood: mood, audioEuclid: 60, audioRing1Voice: voice, audioRing1Pitch: pitch,
       audioRing2Level: 0, audioRing3Level: 0 }), 0)
     m.createPercussion(nodes, {}, node()).pulse(s, 0, 0)
     return { s, starts }

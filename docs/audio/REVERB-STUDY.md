@@ -10,7 +10,7 @@ A drummer wants to tighten a gated snare. A second player wants to move the echo
 | The [AMS RMX16 manual, p. 20](https://www.ams-neve.com/wp-content/uploads/2021/08/rmx-16-500-series-user-manual-issue-2.pdf#page=20) distinguishes a sustained burst with a sharp cutoff from a reverse buildup. [Yamaha’s live sound guide](https://hub.yamaha.com/proaudio/livesound/tools-of-the-trade-using-reverb-and-delay-part-1/) describes the percussive use of gated reverb. | Show the selected impulse shape. A single decay number cannot explain those different rhythms. Keep size beside the extension control so the player can shorten a gate without adding a tail. |
 | [FabFilter Pro-R 2](https://www.fabfilter.com/downloads/pdf/help/ffpror2-manual.pdf#page=8) displays the result of combining space and decay controls. | Show the stretched impulse duration and the separate extension. Report the combined left and right pre-delay including tempo, offset and modulation headroom. |
 
-These are interface references. The [audio engine](../../src/sim/reverb.ts) continues to use WaterfallSim’s own synthesis, recordings and feedback paths.
+These are interface references. The [audio engine](../../src/simulation/effects/reverb/reverb.ts) continues to use WaterfallSim’s own synthesis, recordings and feedback paths.
 
 ## Try the two edits
 
@@ -21,6 +21,6 @@ The ten impulse presets set the entire reverb, including the scene defaults. The
 
 ## Reading the preview
 
-The graph shows a settings preview. Each [thumbnail](../../src/ui/reverb-profiles.ts) uses 112 equal time windows at 32 kHz. For each window, sum the squared samples in both channels, divide by the loudest window’s energy and convert to decibels. The graph stops at −60 dB. Sources are the four [credited OpenAIR recordings](../../public/THIRD-PARTY-NOTICES.txt), fifteen [synthetic impulses](../../src/sim/reverb-impulses.ts) and one realization of the [original gorge](../../src/sim/sound-studio.ts). A stretched recording respects the engine’s length cap.
+The graph shows a settings preview. Each [thumbnail](../../src/interface/effects/reverb/reverb-profiles.ts) uses 112 equal time windows at 32 kHz. For each window, sum the squared samples in both channels, divide by the loudest window’s energy and convert to decibels. The graph stops at −60 dB. Sources are the four [credited OpenAIR recordings](../../public/THIRD-PARTY-NOTICES.txt), fifteen [synthetic impulses](../../src/simulation/effects/reverb/reverb-impulses.ts) and one realization of the [original gorge](../../src/simulation/sound/sound-studio.ts). A stretched recording respects the engine’s length cap.
 
 The dashed line guides the ear toward the requested low-frequency decay time. The actual result also depends on filtering, diffusion, the scene and which sources are playing. Open sends count available routes, including tape returns. Use the mixer meters to check activity.

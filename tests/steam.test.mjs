@@ -6,15 +6,15 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
-      export { Simulation } from './src/sim/dynamics'
-      export { PIT } from './src/sim/hearth'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { pickHearth, steamDefaults, steamKeys } from './src/sim/steam'
-      export { quenchEnergy } from './src/sim/thermal'
-      export { Terrain } from './src/sim/terrain'
-      export { landscape } from './src/gpu/landscape'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { sceneJSON, restoreScene, validateSettings } from './src/simulation/scenes/sharing/config'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export { PIT } from './src/simulation/fire/hearth'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { pickHearth, steamDefaults, steamKeys } from './src/simulation/fire/steam'
+      export { quenchEnergy } from './src/simulation/fire/thermal'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { landscape } from './src/renderer/land/terrain/landscape'
     `,
     resolveDir: process.cwd(),
   },

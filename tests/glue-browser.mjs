@@ -12,20 +12,20 @@ export async function checkGlue() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/master-compressor'
-        import { mixTiming } from './src/sim/audio-timing'
-        import { createMixer } from './src/sim/mixer'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { tapeRack } from './src/sim/tape'
-        import { busGlue, glueInsert } from './src/sim/bus-glue'
-        import { glue, gluePresets } from './src/sim/glue-design'
-        import { defaults } from './src/sim/settings'
-        import { SoundMixer } from './src/sim/sound-morph'
-        import { Sidechain } from './src/sim/sidechain'
-        import { detectorLanes } from './src/sim/scene-signals'
-        import { mosaicHeight, mosaicWidth } from './src/sim/picture-signals'
-        import { editMapping, modulate } from './src/sim/modulation'
-        import { Simulation } from './src/sim/dynamics'
+        import './src/interface/effects/compressors/master-compressor'
+        import { mixTiming } from './src/simulation/sound/audio-timing'
+        import { createMixer } from './src/simulation/sound/mixer/mixer'
+        import { audioNodes } from './src/simulation/sound/audio-nodes'
+        import { tapeRack } from './src/simulation/effects/tape/tape'
+        import { busGlue, glueInsert } from './src/simulation/effects/compressors/bus-glue'
+        import { glue, gluePresets } from './src/simulation/effects/compressors/glue-design'
+        import { defaults } from './src/simulation/settings/settings'
+        import { SoundMixer } from './src/simulation/sound/sound-morph'
+        import { Sidechain } from './src/simulation/modulation/sidechain/sidechain'
+        import { detectorLanes } from './src/simulation/modulation/scene-signals'
+        import { mosaicHeight, mosaicWidth } from './src/simulation/modulation/synesthesia/picture-signals'
+        import { editMapping, modulate } from './src/simulation/modulation/modulation'
+        import { Simulation } from './src/simulation/core/dynamics'
         const state = window.glue = { busGlue, glueInsert, mixTiming, createMixer, audioNodes, tapeRack, glue, gluePresets, defaults, SoundMixer, Sidechain, modulate, Simulation }
         state.hueKey = detectorLanes.indexOf(42)
         state.picture = new Uint8Array(4 * mosaicHeight * mosaicWidth)

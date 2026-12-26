@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -7,18 +6,19 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './src/ui/fathomz-settings'
-      export { tankAnimals, tankGuests, tankNumbers } from './src/gpu/tank-monitor'
-      export { controls, defaults } from './src/sim/settings'
-      export { findApps } from './src/ui/app-directory'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased } from './src/interface/objects/fathomz/fathomz-settings'
+      export { globalsCode } from './src/renderer/core/globals'
+      export { tankAnimals, tankGuests, tankNumbers } from './src/renderer/objects/fathomz/tank-monitor'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { findApps } from './src/interface/apps/app-directory'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
 })
 const {
-  fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased, tankAnimals, tankGuests, tankNumbers, controls, defaults,
+  globalsCode, fathomzIdle, fathomzKeys, release, seaAnimals, seaGroups, seaLooks, seaReleased, tankAnimals, tankGuests, tankNumbers, controls, defaults,
   findApps, otherLocations, settingLocations,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 
@@ -62,9 +62,8 @@ test('people find it by the words they would use', () => {
   for (const words of ['sea creature', 'jellyfish', 'manta', 'aquarium']) assert.ok(findApps(words).ids.includes('fathomz'), words)
 })
 
-test('the tank changes the numbers of the shader that it means to', async () => {
-  const code = await readFile('src/gpu/common.wgsl', 'utf8'), start = code.indexOf('struct Globals {')
-  const fields = code.slice(start, code.indexOf('\n}', start)).replace(/\/\/.*$/gm, '')
+test('the tank changes the numbers of the shader that it means to', () => {
+  const fields = globalsCode.replace(/\/\/.*$/gm, '')
   const places = {}
   let at = 0
   for (const [, name, type, count] of fields.matchAll(/(\w+)\s*:\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g)) {

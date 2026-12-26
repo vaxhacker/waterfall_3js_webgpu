@@ -7,16 +7,16 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { appFor, settingPlace } from './src/ui/setting-place'
-      export { settingEntry } from './src/ui/setting-entry'
-      export { JumpLine } from './src/ui/jump-line'
-      export { pathFor } from './src/ui/paths'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { instruments } from './src/ui/instrument-catalog'
-      export { mixerAddress } from './src/ui/mixer-address'
-      export { legacyColorKey } from './src/sim/material-edits'
-      export { isField } from './src/ui/catalog'
-      export { defaults } from './src/sim/settings'
+      export { appFor, settingPlace } from './src/interface/settings/jumps/setting-place'
+      export { settingEntry } from './src/interface/settings/jumps/setting-entry'
+      export { JumpLine } from './src/interface/settings/jumps/jump-line'
+      export { pathFor } from './src/interface/settings/paths'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
+      export { instruments } from './src/interface/apps/instrument-catalog'
+      export { mixerAddress } from './src/interface/sound/mixer/mixer-address'
+      export { legacyColorKey } from './src/simulation/picture/color/material-edits'
+      export { isField } from './src/interface/settings/catalog'
+      export { defaults } from './src/simulation/settings/settings'
     `,
     resolveDir: process.cwd(),
   },

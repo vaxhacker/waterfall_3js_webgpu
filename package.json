@@ -9,10 +9,13 @@
     "check": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
     "test": "node tests/studio-suites.mjs && node tests/world-suites.mjs && node tests/simulation.test.mjs",
+    "test:audio": "node tests/run-audio.mjs",
     "test:gpu": "node build/test-gpu.mjs",
     "test:browser": "node build.mjs --serve --test",
     "play": "node build.mjs --serve",
     "lint": "biome lint src tests build build.mjs",
+    "style": "node build/style.mjs",
+    "format": "biome format --write",
     "catalog": "node build/catalog.mjs",
     "pictures": "node build/scene-pictures.mjs",
     "sound-levels": "node build/sound-levels.mjs"

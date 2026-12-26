@@ -5,15 +5,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { planetarium, planetariumUniforms } from './src/sim/planetarium'
-      export { planetariumBank } from './src/ui/planetarium'
-      export { orbitTour } from './src/sim/orbit-tour'
-      export { defaults, controls, presets, preset, planetTypes } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { assignable, modulate } from './src/sim/modulation'
-      export { exactValue, sceneRecipe, applyPatch } from './src/sim/recipe'
-      export { CameraRig } from './src/sim/camera'
-      export { orbitalIrradiance } from './src/sim/lighting'
+      export { planetarium, planetariumUniforms } from './src/simulation/sky/orrery/planetarium'
+      export { planetariumBank } from './src/interface/sky/orrery/planetarium'
+      export { orbitTour } from './src/simulation/tours/built-in/orbit-tour'
+      export { defaults, controls, presets, preset, planetTypes } from './src/simulation/settings/settings'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { assignable, modulate } from './src/simulation/modulation/modulation'
+      export { exactValue, sceneRecipe, applyPatch } from './src/simulation/settings/recipe'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { orbitalIrradiance } from './src/simulation/light/beams/lighting'
       export { Vector3 } from 'three'
     `,
     resolveDir: process.cwd(),

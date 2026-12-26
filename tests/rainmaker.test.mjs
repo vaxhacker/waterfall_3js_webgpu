@@ -6,9 +6,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'rainmaker-design', 'rainmaker-bed', 'rainmaker-kernel', 'settings',
-      'camera', 'config', 'dynamics', 'share', 'modulation',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n'),
+      'instruments/rainmaker/rainmaker-design', 'instruments/rainmaker/rainmaker-bed', 'instruments/rainmaker/rainmaker-kernel', 'settings/settings',
+      'camera/camera', 'scenes/sharing/config', 'core/dynamics', 'scenes/sharing/share', 'modulation/modulation',
+    ].map(name => `export * from './src/simulation/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })

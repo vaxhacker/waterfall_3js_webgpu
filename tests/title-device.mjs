@@ -20,10 +20,10 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/tour-intro'
-        import './src/ui/title-overlay'
-        import { TourTitles } from './src/ui/titles/tour-titles'
-        import { titleStyles } from './src/ui/titles/styles'
+        import './src/interface/tours/tour-intro'
+        import './src/interface/tours/titles/title-overlay'
+        import { TourTitles } from './src/interface/tours/titles/tour-titles'
+        import { titleStyles } from './src/interface/tours/titles/styles'
         const app = { ready: true, start: undefined, intro: undefined, moving: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }
         // A test can stop the clock to look at one moment.
         const titles = new TourTitles({ addController() {} }, () => app, () => window.stopped ?? performance.now())
@@ -227,15 +227,15 @@ export async function checkTitleRoom(fixture, page) {
   }
   const shows = selector => fixture.evaluate((el, selector) => !!el.shadowRoot.querySelector(selector)?.getClientRects().length, selector)
   const sign = () => fixture.evaluate(el => !!el.shadowRoot.querySelector('on-air-badge').shadowRoot.querySelector('div')?.getClientRects().length)
-  await look('controls', el => { el.explorerOpen = false })
+  await look('controls', el => { el.windows.set('explorer', false) })
   // No device here, so the mixer is opened as if there were one.
   await look('A/B mixer', el => {
     el.lab.ready = true
-    el.openMix(1)
+    el.mix.open(1)
     el.lab.ready = false
   })
   assert.ok(await shows('scene-crossfader'))
-  await look('Present', el => { el.resetTrack(); return el.setTour('manual') })
+  await look('Present', el => { el.tours.reset(); return el.setTour('manual') })
   assert.ok(await shows('.presenting') && !await sign())
   // A stand-in for a stream: the page only asks for its state.
   await look('Present on the air', ({ broadcast }) => {
@@ -273,7 +273,8 @@ export async function checkShowNow(browser, script) {
     const app = page.locator('toolbar-fixture'), editor = app.locator('tour-editor'), show = editor.getByRole('button', { name: 'Show now' })
     await app.evaluate(async (el, phone) => {
       el.full = true
-      el.explorerOpen = el.math = el.macrosOpen = !phone
+      el.math = !phone
+      for (const id of ['explorer', 'macros']) el.windows.set(id, !phone)
       await el.setTour('tour')
       const sheet = document.createElement('style')
       sheet.textContent = '.loading{display:none}'
@@ -402,7 +403,7 @@ export async function checkShowNow(browser, script) {
 
     // Closed in the meantime, the editor stays closed and the others return.
     await play()
-    await app.evaluate(el => { el.timelineOpen = false; el.requestUpdate() })
+    await app.evaluate(el => { el.windows.set('timeline', false); el.requestUpdate() })
     await page.keyboard.press('Escape')
     await page.waitForTimeout(60)
     assert.deepEqual((await read()).shown, before.shown.filter(id => id !== 'timeline'), where)

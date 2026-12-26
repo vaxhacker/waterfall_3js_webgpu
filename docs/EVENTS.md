@@ -77,9 +77,9 @@ The second argument is optional and can be anything that helps to find the cause
 - No keys, passwords or contents of someone's files. People copy the log and post it.
 - Leave out clicks, changed settings, and anything the person cancelled. A fallback that nobody would notice is not worth a line either.
 
-**A new source** is one more name in `sources` in [event-log.ts](../src/sim/event-log.ts). The type check refuses any other name. The window lists it by itself.
+**A new source** is one more name in `sources` in [event-log.ts](../src/simulation/events/event-log.ts). The type check refuses any other name. The window lists it by itself.
 
-**Do not log twice.** Errors that nobody catches, everything told to the console, and the lines over the picture are logged already. So are changes that [the watch](../src/ui/event-watch.ts) compares. A line over the picture that says the same, or only answers a click, gets `null` as its level: `this.hint(tour.name, null)`.
+**Do not log twice.** Errors that nobody catches, everything told to the console, and the lines over the picture are logged already. So are changes that [the watch](../src/interface/events/event-watch.ts) compares. A line over the picture that says the same, or only answers a click, gets `null` as its level: `this.hint(tour.name, null)`.
 
 ### Read the log
 
@@ -97,8 +97,8 @@ eventLog.addEventListener('change', () => show(eventLog.events))
 
 | File | Purpose |
 | --- | --- |
-| [Event log](../src/sim/event-log.ts) | The interface above, and the events |
-| [Capture](../src/ui/event-capture.ts) | Errors, the console, the network, stalls, and keeping the log over a reload |
-| [Watch](../src/ui/event-watch.ts) | Compares the app after each update and logs what changed |
-| [Window](../src/ui/event-viewer.ts) and [words](../src/ui/event-words.ts) | The app |
-| [Table](../src/ui/row-table.ts) | A sorted list of any records, for other apps too |
+| [Event log](../src/simulation/events/event-log.ts) | The interface above, and the events |
+| [Capture](../src/interface/events/event-capture.ts) | Errors, the console, the network, stalls, and keeping the log over a reload |
+| [Watch](../src/interface/events/event-watch.ts) | Compares the app after each update and logs what changed |
+| [Window](../src/interface/events/event-viewer.ts) and [words](../src/interface/events/event-words.ts) | The app |
+| [Table](../src/interface/controls/row-table.ts) | A sorted list of any records, for other apps too |

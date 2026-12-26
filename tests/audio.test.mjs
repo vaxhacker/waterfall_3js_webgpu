@@ -20,35 +20,35 @@ const { outputFiles, metafile } = await build({
   metafile: true,
   stdin: {
     contents: `
-      export * from './src/sim/sound'
-      export * from './src/sim/audio-design'
-      export * from './src/sim/audio-playback'
-      export { tapeSource } from './src/sim/tape-processor'
-      export { processorSource } from './src/sim/glue-processor'
-      export { watchMeter } from './src/sim/worklet-meter'
-      export { PulseClock } from './src/sim/pulse-clock'
-      export { moveFader, SoundMixer } from './src/sim/sound-morph'
-      export { createRainmaker } from './src/sim/rainmaker'
-      export { createSankyoku } from './src/sim/sankyoku'
-      export * from './src/sim/audio-nodes'
-      export * from './src/sim/analog'
-      export * from './src/sim/analog-design'
-      export {tapeRack} from './src/sim/tape'
-      export * from './src/sim/soundscape'
-      export * from './src/sim/wildlife'
-      export * from './src/sim/fire-sound'
-      export * from './src/sim/equalizer'
-      export * from './src/sim/reverb'
-      export * from './src/sim/reverb-impulses'
-      export * from './src/sim/rhythm'
-      export * from './src/sim/percussion'
-      export * from './src/sim/break-score'
-      export { arrival } from './src/sim/arrival'
-      export * from './src/sim/mixer'
-      export * from './src/sim/chant-score'
-      export * from './src/sim/chant'
-      export * from './src/sim/sequencer'
-      export * from './src/sim/carrier'
+      export * from './src/simulation/sound/sound'
+      export * from './src/simulation/sound/audio-design'
+      export * from './src/simulation/sound/audio-playback'
+      export { tapeSource } from './src/simulation/effects/tape/tape-processor'
+      export { processorSource } from './src/simulation/effects/compressors/glue-processor'
+      export { watchMeter } from './src/simulation/sound/worklet-meter'
+      export { PulseClock } from './src/simulation/sound/pulse-clock'
+      export { moveFader, SoundMixer } from './src/simulation/sound/sound-morph'
+      export { createRainmaker } from './src/simulation/instruments/rainmaker/rainmaker'
+      export { createSankyoku } from './src/simulation/instruments/sankyoku/sankyoku'
+      export * from './src/simulation/sound/audio-nodes'
+      export * from './src/simulation/effects/analog'
+      export * from './src/simulation/effects/analog-design'
+      export {tapeRack} from './src/simulation/effects/tape/tape'
+      export * from './src/simulation/sound/soundscape'
+      export * from './src/simulation/instruments/aviary/wildlife'
+      export * from './src/simulation/instruments/fire/fire-sound'
+      export * from './src/simulation/effects/equalizer/equalizer'
+      export * from './src/simulation/effects/reverb/reverb'
+      export * from './src/simulation/effects/reverb/reverb-impulses'
+      export * from './src/simulation/instruments/rhythm/rhythm'
+      export * from './src/simulation/sound/percussion'
+      export * from './src/simulation/instruments/drums/break-score'
+      export { arrival } from './src/simulation/sound/mixer/arrival'
+      export * from './src/simulation/sound/mixer/mixer'
+      export * from './src/simulation/instruments/chant/chant-score'
+      export * from './src/simulation/instruments/chant/chant'
+      export * from './src/simulation/sound/sequencer'
+      export * from './src/simulation/instruments/carrier/carrier'
     `,
     resolveDir: process.cwd(),
   },
@@ -59,13 +59,13 @@ const { outputFiles, metafile } = await build({
 })
 test('the sound engine loads without the scene catalog or Three.js', () => {
   const inputs = Object.keys(Object.values(metafile.outputs)[0].inputs)
-  assert.deepEqual(inputs.filter(path => path === 'src/sim/settings.ts' || path.includes('/three/build/')), [])
+  assert.deepEqual(inputs.filter(path => path === 'src/simulation/settings/settings.ts' || path.includes('/three/build/')), [])
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 // Apart from the sound, whose bundle is loaded many times into one page: the
 // settings bring Three.js along, and it warns when it is there twice.
-const settings = await build({ entryPoints: ['src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
+const settings = await build({ entryPoints: ['src/simulation/settings/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
 const { defaults: sceneDefaults } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
 playbackTests(model)
 wildlifeTests(model)
@@ -559,10 +559,10 @@ test('Environments loops through eight complete mixes, keeping listener volume t
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        export * from './src/sim/tours'
-        export { morph } from './src/sim/slides'
-        export { modulate } from './src/sim/modulation'
-        export { validateSettings } from './src/sim/config'
+        export * from './src/simulation/tours/tours'
+        export { morph } from './src/simulation/tours/transitions/slides'
+        export { modulate } from './src/simulation/modulation/modulation'
+        export { validateSettings } from './src/simulation/scenes/sharing/config'
       `,
       resolveDir: process.cwd(),
     },
@@ -703,14 +703,14 @@ async function testMixer(page, context) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/studio-window'
-        import './src/ui/mixer'
-        import { defaults } from './src/sim/settings'
-        import { validateSettings } from './src/sim/config'
-        import { editMapping } from './src/sim/modulation'
-        import { FallsAudio } from './src/sim/sound'
-        import { effectOrder } from './src/sim/effect-chains'
-        import { channelIds } from './src/sim/insert-design'
+        import './src/interface/windows/studio-window'
+        import './src/interface/sound/mixer/mixer'
+        import { defaults } from './src/simulation/settings/settings'
+        import { validateSettings } from './src/simulation/scenes/sharing/config'
+        import { editMapping } from './src/simulation/modulation/modulation'
+        import { FallsAudio } from './src/simulation/sound/sound'
+        import { effectOrder } from './src/simulation/sound/mixer/effect-chains'
+        import { channelIds } from './src/simulation/sound/mixer/insert-design'
         const audio = new FallsAudio()
         const frame = document.createElement('studio-window')
         frame.id = 'mixer'
@@ -1613,7 +1613,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     const { checkGlue } = await import('./glue-browser.mjs')
     await checkGlue()
   })
-  test('Chrome renders the studio online and offline', async () => {
+  test('Chrome renders the studio online and offline', async (context) => {
     const { chromium } = await import('playwright-core')
     const browser = await chromium.launch({ channel: 'chrome', headless: true })
     const data = Object.fromEntries(
@@ -1640,7 +1640,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             '<script type="application/json" id="cascade-audio">' + JSON.stringify(embedded) + '</script>',
           )
         } else await page.goto('https://cascade.test/')
-        if (!offline) {
+        if (!offline) await context.test('Individual studio devices in Chrome', async () => {
           const { checkGrainRender } = await import('./grain-render.mjs')
           await renderPlayback(page, source)
           const blends = await import('./brief-blend-render.mjs')
@@ -1664,7 +1664,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await (await import('./analog-render.mjs')).checkAnalogRender(page, source)
           await checkProbeAudio(page,source)
           await renderWildlife(page,source)
-        }
+        })
         const report = await page.evaluate(async (source) => {
           const {
             FallsAudio,
@@ -1709,7 +1709,19 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const samples = new Float32Array(analyser.fftSize)
           const levels = {}
           const measure = async (key, duration) => {
-            await new Promise((resolve) => setTimeout(resolve, duration))
+            // Fades and analyser history advance on the device clock. A busy
+            // browser can run the JS timeout before those samples exist.
+            const end = ctx.currentTime + duration / 1000
+            const deadline = performance.now() + 30000
+            let progress = performance.now()
+            while (ctx.currentTime < end) {
+              const before = ctx.currentTime
+              await new Promise(resolve => setTimeout(resolve, Math.max(10, (end - before) * 1000)))
+              const now = performance.now()
+              if (ctx.currentTime > before) progress = now
+              if (now - progress > 5000 || (now > deadline && ctx.currentTime < end))
+                throw Error(`Audio clock during ${key} (${ctx.state}) reached ${ctx.currentTime} s, expected ${end} s`)
+            }
             analyser.getFloatTimeDomainData(samples)
             levels[key] = Math.max(...samples.map(Math.abs))
           }
@@ -2138,7 +2150,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         const [first, second, third, leak] = report.trails
         assert.ok(first > second && second > third && third > 1e-5 && leak < 1e-6)
         for (const [key, peak] of Object.entries(report.levels)) {
-          if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key)
+          if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key + ' peak ' + peak)
           else assert.ok(peak > 0.001 && peak < 0.8, key)
         }
         await page.close()

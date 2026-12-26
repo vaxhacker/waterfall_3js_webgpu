@@ -4,13 +4,13 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/ui/wrlds-settings'
-      export * from './src/ui/world-space'
-      export { copiesOf } from './src/ui/world-gl'
-      export { sceneProps } from './src/gpu/props'
-      export { webWorld } from './src/sim/vr-world'
-      export { defaults, controls } from './src/sim/settings'
-      export { instrumentFor, isOpaque } from './src/ui/instrument-catalog'`,
+    contents: `export * from './src/interface/buildings/worlds/wrlds-settings'
+      export * from './src/interface/buildings/worlds/world-space'
+      export { copiesOf } from './src/interface/buildings/worlds/world-gl'
+      export { sceneProps } from './src/renderer/objects/props'
+      export { webWorld } from './src/simulation/buildings/worlds/vr-world'
+      export { defaults, controls } from './src/simulation/settings/settings'
+      export { instrumentFor, isOpaque } from './src/interface/apps/instrument-catalog'`,
     resolveDir: '.', loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl', '.bin': 'binary' },

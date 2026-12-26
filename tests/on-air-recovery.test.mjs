@@ -148,8 +148,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { Broadcast } from './src/ui/broadcast'
-      export { CrashCheckpoint } from './src/ui/crash-checkpoint'
+      export { Broadcast } from './src/interface/capture/broadcast/broadcast'
+      export { CrashCheckpoint } from './src/interface/shell/crash-checkpoint'
       export const page = window, url = location
     `,
   },

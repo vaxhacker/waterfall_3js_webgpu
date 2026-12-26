@@ -18,7 +18,7 @@ The measurements below cover source versions of 1.1.2, an isolated 1.1.3 candida
 | Morph exits that change the outgoing mesh at midpoint | 14 | 12 | 12 |
 | Zero-hold exits to another mesh | 6 | 6 | 6 |
 
-The [survey](../../tests/scene-performance.mjs) evaluates settings and a halfway interpolation for each pair. It does not render 400 scenes. Interpolated vines and mud flats can change a landscape key mid-transition. In 1.2 the [stage](../../src/gpu/stage.ts) prepares the destination first and can then request the outgoing variant. For a cue with no hold, the player starts the following landscape during the preceding transition. A direct jump, missing worker or very short transition can still reach the synchronous fallback.
+The [survey](../../tests/scene-performance.mjs) evaluates settings and a halfway interpolation for each pair. It does not render 400 scenes. Interpolated vines and mud flats can change a landscape key mid-transition. In 1.2 the [stage](../../src/renderer/core/stage.ts) prepares the destination first and can then request the outgoing variant. For a cue with no hold, the player starts the following landscape during the preceding transition. A direct jump, missing worker or very short transition can still reach the synchronous fallback.
 
 ## Cold preparation
 
@@ -40,7 +40,7 @@ Node 20.20.0, low scheduling priority, median of three passes in fixed order. Ea
 
 A rapid selection test requested Three Windows Past Midnight → Rain on the Desktop → Grand Canyon · The Lost Spillway → Rain on the Desktop. In 1.2 both the hosted worker and the offline blob completed **two full builds**. They discarded the superseded Canyon request. The latest selection took **514.5 ms hosted** and **483.1 ms offline** from the start of the burst, including the first in-flight job. Chrome delivered 31 animation callbacks during each wait. The harness requests no GPU adapter. Callbacks indicate event loop availability and do not count rendered frames.
 
-A cold cut keeps the last canvas image visible while the worker builds the next landscape. The simulation clock resumes on readiness. A manual morph keeps the outgoing scene running. One active full build and one queued destination bound the work. A separate shared [miniature worker](../../src/gpu/landscape-worker.ts) served a still and a tile with **one** build, skipped a canceled request, and kept its arrays separate from full geometry. The miniature worker and its last packed result expire after 3.5 seconds idle.
+A cold cut keeps the last canvas image visible while the worker builds the next landscape. The simulation clock resumes on readiness. A manual morph keeps the outgoing scene running. One active full build and one queued destination bound the work. A separate shared [miniature worker](../../src/renderer/land/terrain/landscape-worker.ts) served a still and a tile with **one** build, skipped a canceled request, and kept its arrays separate from full geometry. The miniature worker and its last packed result expire after 3.5 seconds idle.
 
 ## Render commands and memory
 
@@ -63,7 +63,7 @@ In 1.2 the hidden endpoint spread 37.32 MiB of queued vertex writes across idle 
 
 The [handoff tests](../../tests/scene-handoff.test.mjs) verify that ending a tour transition or leaving A/B with B active reuses full-size display textures and preserves the arriving grid and simulation. Collapsing the strip while retaining a live mix continues to render both scenes. The first resize from 1080p to 4K still requests 187.22 MiB. Reusing a larger vertex buffer for a smaller cut still writes 37.30 MiB and retains the larger allocation.
 
-A 4K blend with a 1080p partner requested **142.38 MiB** of texture copies per frame, versus **47.46 MiB** for the 1080p pair. These are logical copy sizes. Actual bandwidth, memory residency, driver alignment and deferred frees are device-dependent. Live totals exclude the canvas, external assets and shared material atlas. The [24-layer atlas](../../src/gpu/materials.ts) alone requests about 512 MiB with mipmaps. All counted renderer allocations returned to zero at teardown.
+A 4K blend with a 1080p partner requested **142.38 MiB** of texture copies per frame, versus **47.46 MiB** for the 1080p pair. These are logical copy sizes. Actual bandwidth, memory residency, driver alignment and deferred frees are device-dependent. Live totals exclude the canvas, external assets and shared material atlas. The [24-layer atlas](../../src/renderer/core/materials.ts) alone requests about 512 MiB with mipmaps. All counted renderer allocations returned to zero at teardown.
 
 ## Reproduce and check on hardware
 

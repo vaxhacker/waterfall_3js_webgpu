@@ -5,17 +5,17 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { toolPointer } from './src/ui/tool-pointer'
-    export { waitPointer } from './src/ui/wait-pointer'
-    export { windowTokens } from './src/ui/window-theme'
-    export { default as base } from './src/ui/styles/base.css'
+    export { toolPointer } from './src/interface/apps/tools/tool-pointer'
+    export { waitPointer } from './src/interface/windows/wait-pointer'
+    export { windowTokens } from './src/interface/windows/window-theme'
+    export { default as base } from './src/interface/controls/base.css'
     export { LitElement } from 'lit'
-    export { foundation } from './src/ui/foundation'
-    export { default as splitter } from './src/ui/styles/column-splitter.css'
-    export { default as stars } from './src/ui/styles/star-rating.css'
-    export { desktopNames, desktops } from './src/sim/desktops'
-    export { applyPatch } from './src/sim/recipe'
-    export { defaults, tools } from './src/sim/settings'
+    export { foundation } from './src/interface/controls/foundation'
+    export { default as splitter } from './src/interface/settings/explorer/column-splitter.css'
+    export { default as stars } from './src/interface/scenes/ratings/star-rating.css'
+    export { desktopNames, desktops } from './src/simulation/windows/desktops'
+    export { applyPatch } from './src/simulation/settings/recipe'
+    export { defaults, tools } from './src/simulation/settings/settings'
   ` },
   plugins: [litStyles], loader: { '.svg': 'text', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['node:*'],

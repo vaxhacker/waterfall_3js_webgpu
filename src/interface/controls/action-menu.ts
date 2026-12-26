@@ -1,0 +1,134 @@
+import { html, LitElement, nothing } from 'lit'
+import { emit, focusWindow, watchScroll } from './events'
+import { foundation } from './foundation'
+import { icon } from './icons'
+import styles from './action-menu.css'
+
+/** Something to do, as a row in a menu. */
+export interface Action {
+  readonly id: string
+  readonly label: string
+  readonly hint?: string
+  /** A short fact at the end of a row, such as the current choice. */
+  readonly detail?: string
+  /** Begins a new group of rows. */
+  readonly apart?: boolean
+}
+
+/** One key for the things that are used now and then. A choice closes the
+ * menu, gives the focus back to the key and reports `act` with its id. */
+export class ActionMenu extends LitElement {
+  static override styles = [...foundation, styles]
+  static override properties = {
+    label: {},
+    actions: { attribute: false },
+    open: { state: true },
+  }
+  declare label: string
+  declare actions: readonly Action[]
+  declare private open?: boolean
+  private watching: AbortController | undefined
+
+  get key() {
+    return this.renderRoot.querySelector<HTMLButtonElement>('.key')!
+  }
+  private get menu() {
+    return this.renderRoot.querySelector<HTMLElement>('#menu')!
+  }
+  private get rows() {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>('[role=menuitem]')]
+  }
+  override disconnectedCallback() {
+    this.closed()
+    super.disconnectedCallback()
+  }
+
+  private readonly close = () => {
+    if (this.open) this.menu.hidePopover()
+  }
+  private closed() {
+    this.watching?.abort()
+    this.watching = undefined
+    this.open = false
+  }
+  private async show() {
+    this.open = true
+    this.menu.showPopover()
+    this.watching = new AbortController()
+    const { signal } = this.watching
+    await this.updateComplete
+    if (!this.open) return
+    this.place()
+    // The key can move under an open menu. A phone also reports a new size some
+    // time after a turn, or when its keyboard or address bar goes away. So the
+    // menu goes along with the key, and closes only once that is out of sight.
+    window.addEventListener('resize', this.follow, { signal })
+    watchScroll(this, this.follow, signal)
+    const sight = new IntersectionObserver(([key]) => {
+      if (!key!.isIntersecting) this.close()
+    })
+    sight.observe(this.key)
+    signal.addEventListener('abort', () => sight.disconnect())
+    focusWindow(this.rows[0]!)
+  }
+  /** Later in the same frame, when the window around it has found its place. */
+  private readonly follow = () => requestAnimationFrame(() => this.place())
+  /** Hangs from the right end of its key, or stands on it near the bottom. */
+  private place() {
+    const { menu } = this
+    if (!this.open) return
+    const key = this.key.getBoundingClientRect()
+    const { width, height } = menu.getBoundingClientRect()
+    const below = window.innerHeight - key.bottom >= height + 11
+    menu.style.left = `${Math.max(6, Math.min(key.right - width, window.innerWidth - width - 6))}px`
+    menu.style.top = `${Math.max(6, below ? key.bottom + 5 : key.top - height - 5)}px`
+  }
+
+  private walk(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.metaKey) return
+    const { key } = event, { rows } = this
+    if (key === 'Tab') return this.close()
+    if (key === 'Enter' || key === ' ') return event.stopPropagation()
+    const at = rows.indexOf(event.target as HTMLElement), last = rows.length - 1
+    if (key === 'Escape') this.close()
+    else if (key === 'ArrowDown') rows[at === last ? 0 : at + 1]?.focus()
+    else if (key === 'ArrowUp') rows[at > 0 ? at - 1 : last]?.focus()
+    else if (key === 'Home') rows[0]?.focus()
+    else if (key === 'End') rows[last]?.focus()
+    else if (key.length === 1) {
+      const named = (row: HTMLElement) => row.innerText.toLowerCase().startsWith(key.toLowerCase())
+      const next = [...rows.slice(at + 1), ...rows.slice(0, at + 1)].find(named)
+      next?.focus()
+    } else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  protected override render() {
+    const { label, open } = this
+    return html`<button type="button" class="key" part="key" popovertarget="menu" aria-haspopup="menu"
+        aria-label=${label} aria-expanded=${!!open} data-tip=${open ? nothing : label}
+        @keydown=${open ? this.walk : nothing}
+        @click=${(event: Event) => {
+          // The native target keeps a second press from reopening the menu.
+          event.preventDefault()
+          if (this.open) this.close()
+          else void this.show()
+        }}>${icon('more', 18)}</button>
+      <div id="menu" popover="auto" role="menu" aria-label=${label} @keydown=${this.walk}
+        @beforetoggle=${(event: ToggleEvent) => {
+          if (event.newState !== 'closed') return
+          if (this.menu.contains(this.shadowRoot!.activeElement)) focusWindow(this.key)
+          this.closed()
+        }}>
+        ${open ? this.actions.map(({ id, label: name, hint, detail, apart }) => html`<button type="button" role="menuitem"
+            tabindex="-1" ?data-apart=${apart} aria-label=${name} aria-description=${[detail, hint].filter(Boolean).join('. ') || nothing}
+            @pointermove=${(event: Event) => (event.currentTarget as HTMLElement).focus({ preventScroll: true })}
+            @click=${() => {
+              this.close()
+              emit(this, 'act', id)
+            }}><span>${name}</span>${detail ? html`<small>${detail}</small>` : nothing}</button>`) : nothing}
+      </div>`
+  }
+}
+customElements.define('action-menu', ActionMenu)

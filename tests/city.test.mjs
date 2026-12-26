@@ -6,8 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/city-design', 'sim/city-traffic', 'sim/config', 'sim/modulation', 'sim/settings', 'sim/mixer',
-      'ui/instrument-catalog', 'ui/app-directory', 'ui/mixer-address',
+      'simulation/instruments/city/city-design', 'simulation/instruments/city/city-traffic', 'simulation/scenes/sharing/config', 'simulation/modulation/modulation', 'simulation/settings/settings', 'simulation/sound/mixer/mixer',
+      'interface/apps/instrument-catalog', 'interface/apps/app-directory', 'interface/sound/mixer/mixer-address',
     ].map(file => `export * from './src/${file}'`).join('\n'),
   },
   bundle: true, write: false, platform: 'node', target: 'es2022', format: 'esm',

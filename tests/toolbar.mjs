@@ -14,15 +14,15 @@ const result = await build({
     resolveDir: process.cwd(),
     contents: `
    import {CascadeLab} from './src/main'
-   import {TourPlayer,tours} from './src/sim/tours'
-   import {defaults,palette} from './src/sim/settings'
+   import {TourPlayer,tours} from './src/simulation/tours/tours'
+   import {defaults,palette} from './src/simulation/settings/settings'
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
      render(){if(this.full)return super.render();return this.popup==='help'?this.shortcuts():this.top(defaults)}
      help(){this.menu('help')}
      async setTour(mode){
-       this.presenting=mode==='manual'
-       this.tour=mode==='idle'?undefined:new TourPlayer(tours[0],this.presenting)
+       this.tours.presenting=mode==='manual'
+       this.tours.player=mode==='idle'?null:new TourPlayer(tours[0],this.tours.presenting)
        this.requestUpdate()
        await this.updateComplete
      }
@@ -33,7 +33,7 @@ const result = await build({
      }
    }
    customElements.define('toolbar-fixture',HeaderFixture)
-   import {loadStudios} from './src/ui/studio-loader'
+   import {loadStudios} from './src/interface/apps/studio-loader'
    window.loadStudios=loadStudios
   `,
   },
@@ -173,10 +173,10 @@ const header = bench(async (fixture, page) => {
     () => fixture.evaluate(el => el.editable.audioLevel),
     () => page.screenshot({ path: '.cache/volume-panel.png' }))
   await page.setViewportSize({ width: 390, height: 780 })
-  await fixture.evaluate(el => { el.explorerOpen = false; el.help(); return el.updateComplete })
+  await fixture.evaluate(el => { el.windows.set('explorer', false); el.help(); return el.updateComplete })
   await (await import('./volume-panel.mjs')).checkVolumePanel(page, page.locator('.mobile-options .volume'),
     () => fixture.evaluate(el => el.editable.audioLevel))
-  await fixture.evaluate(el => { el.popup = null; el.explorerOpen = true; el.requestUpdate(); return el.updateComplete })
+  await fixture.evaluate(el => { el.popup = null; el.windows.set('explorer', true); el.requestUpdate(); return el.updateComplete })
   await page.setViewportSize({ width: 1420, height: 810 })
   if (!toolsOnly) await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
   console.log(JSON.stringify(failures))

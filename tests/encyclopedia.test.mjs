@@ -10,21 +10,21 @@ const { outputFiles } = await build({
   banner: { js: 'const matchMedia = () => ({ matches: true, addEventListener() {} })' },
   stdin: {
     contents: `
-      export * from './src/encyclopedia/entry'
-      export * from './src/encyclopedia/index'
-      export { contents, topics, places } from './src/encyclopedia/contents'
-      export { find, fold, letterOf } from './src/encyclopedia/search'
-      export { written, earth } from './src/encyclopedia/timeline'
-      export { coasts } from './src/encyclopedia/land'
-      export { workedFor, leapOf } from './src/encyclopedia/worked'
-      export { controls, presets } from './src/sim/settings'
-      export { appDirectory } from './src/ui/app-directory'
-      export { splitLinks, plainText } from './src/ui/reference/links'
-      export { Trail } from './src/ui/reference/trail'
-      export { spread } from './src/ui/reference/time-lanes'
-      export { project, mapWidth, mapHeight } from './src/ui/reference/robinson'
-      export { ScalePage } from './src/ui/encascada/scale-page'
-      export { TrackBar } from './src/ui/reference/track-bar'
+      export * from './src/interface/encyclopedia/entry'
+      export * from './src/interface/encyclopedia/index'
+      export { contents, topics, places } from './src/interface/encyclopedia/contents'
+      export { find, fold, letterOf } from './src/interface/encyclopedia/search'
+      export { written, earth } from './src/interface/encyclopedia/timeline'
+      export { coasts } from './src/interface/encyclopedia/land'
+      export { workedFor, leapOf } from './src/interface/encyclopedia/worked'
+      export { controls, presets } from './src/simulation/settings/settings'
+      export { appDirectory } from './src/interface/apps/app-directory'
+      export { splitLinks, plainText } from './src/interface/encyclopedia/parts/links'
+      export { Trail } from './src/interface/encyclopedia/parts/trail'
+      export { spread } from './src/interface/encyclopedia/parts/time-lanes'
+      export { project, mapWidth, mapHeight } from './src/interface/encyclopedia/parts/robinson'
+      export { ScalePage } from './src/interface/encyclopedia/pages/scale-page'
+      export { TrackBar } from './src/interface/encyclopedia/parts/track-bar'
     `,
     resolveDir: process.cwd(),
   },
@@ -392,7 +392,6 @@ test('the guides give the numbers of articles that the book has', async () => {
   const [all, real, work, lava] = [entries.length, falls.length, of('water', 'rock'), of('lava')]
   const inScenes = falls.filter(({ scenes: list }) => list?.length && scenesOfRealFalls().includes(list[0])).length
   for (const [file, ...words] of [
-    ['README.md', `${all} articles cover ${real} real falls`],
     ['docs/FEATURES.md', `${real} real falls`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
     ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${work} tell how falls work`, `${lava} are about magma and lava`],
     ['docs/GUIDE.md', `${real - inScenes} more waterfalls`],

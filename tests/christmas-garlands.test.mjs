@@ -5,13 +5,13 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { xmasGarlands, xmasKinds, xmasToppers } from './src/sim/christmas'
-      export { preset } from './src/sim/settings'
-      export { cutLine, garlandLine, garlands, lengthOf } from './src/gpu/christmas/garlands'
-      export { pieceRows } from './src/gpu/christmas/passes'
-      export { bowLines, topper, topperSize } from './src/gpu/christmas/topper'
-      export { skinAt } from './src/gpu/christmas/shape'
-      export { growTree } from './src/gpu/christmas/sites'
+      export { xmasGarlands, xmasKinds, xmasToppers } from './src/simulation/plants/christmas/christmas'
+      export { preset } from './src/simulation/settings/settings'
+      export { cutLine, garlandLine, garlands, lengthOf } from './src/renderer/plants/christmas/garlands'
+      export { pieceRows } from './src/renderer/plants/christmas/passes'
+      export { bowLines, topper, topperSize } from './src/renderer/plants/christmas/topper'
+      export { skinAt } from './src/renderer/plants/christmas/shape'
+      export { growTree } from './src/renderer/plants/christmas/sites'
     `,
     resolveDir: process.cwd(),
   },

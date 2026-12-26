@@ -5,18 +5,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { terraces, terraceTerrain } from './src/sim/terraces'
-      export { forgeDials } from './src/sim/forge'
-      export { terracedFalls } from './src/sim/terrace-tour'
-      export { terraceArchitecture } from './src/gpu/terraces'
-      export { terraceBank } from './src/ui/terraces'
-      export { fieldKey } from './src/gpu/field'
-      export { defaults, presets, preset } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { exactValue } from './src/sim/recipe'
-      export { assignable } from './src/sim/modulation'
-      export { Terrain } from './src/sim/terrain'
-      export { wheelHub, wheelYaw } from './src/sim/waterfront'
+      export { terraces, terraceTerrain } from './src/simulation/buildings/terraces'
+      export { forgeDials } from './src/simulation/buildings/forge/forge'
+      export { terracedFalls } from './src/simulation/tours/built-in/terrace-tour'
+      export { terraceArchitecture } from './src/renderer/buildings/terraces'
+      export { terraceBank } from './src/interface/buildings/terraces'
+      export { fieldKey } from './src/renderer/land/terrain/field'
+      export { defaults, presets, preset } from './src/simulation/settings/settings'
+      export { validateSettings } from './src/simulation/scenes/sharing/config'
+      export { exactValue } from './src/simulation/settings/recipe'
+      export { assignable } from './src/simulation/modulation/modulation'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { wheelHub, wheelYaw } from './src/simulation/buildings/waterfront/waterfront'
     `,
     resolveDir: process.cwd(),
   },

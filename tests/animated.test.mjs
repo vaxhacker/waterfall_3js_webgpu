@@ -4,7 +4,7 @@ import { crc32, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/animated.ts'],
+  entryPoints: ['src/simulation/capture/animated.ts'],
   bundle: true,
   format: 'esm',
   target: 'es2022',

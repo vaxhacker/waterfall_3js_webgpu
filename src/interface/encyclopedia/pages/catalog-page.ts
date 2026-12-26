@@ -1,0 +1,150 @@
+import { html } from 'lit'
+import { live } from 'lit/directives/live.js'
+import { contents, places, topics, type Order, type Scope } from '../contents'
+import { regions, subjects } from '../entry'
+import { entryOf } from '../index'
+import type { Preview } from '../../scenes/browser'
+import { emit } from '../../controls/events'
+import { hotWords } from '../parts/linked-text'
+import { rememberPlace } from '../parts/page-frame'
+import focus from '../../controls/focus.css'
+import scroll from './period-scroll.css'
+import styles from './catalog-page.css'
+import { BookPage } from './book-page'
+import type { ArticleIndex } from './article-index'
+import type { Stop } from './stops'
+import './article-index'
+import './book-masthead'
+import './featured-fall'
+import '../parts/outline-list'
+import '../../controls/search-field'
+
+const sections = [
+  { id: '', title: 'All articles', level: 0 },
+  ...topics.map((id) => ({ id, title: subjects[id].title, level: 0 })),
+  ...places.map((id) => ({ id, title: regions[id], level: 1 })),
+]
+
+const starts = [
+  ['kinds', 'What counts as a waterfall'],
+  ['falling', 'How fast the water lands'],
+  ['measuring', 'Why one fall has two heights'],
+  ['behind-the-fall', 'What is behind the water'],
+  ['sound', 'What makes the roar'],
+  ['freezing', 'How a fall freezes'],
+] as const
+
+/** Search and browsing share one reading position and one set of filters. */
+export class CatalogPage extends BookPage {
+  static override styles = [focus, scroll, styles]
+  static override properties = { ...super.properties, renderer: { attribute: false }, preview: { type: Boolean }, moving: { type: Boolean } }
+  declare renderer?: Preview | undefined
+  declare preview: boolean
+  /** Whether the water in the mark may run. */
+  declare moving: boolean
+
+  constructor() {
+    super()
+    this.preview = this.moving = false
+    // On a short landscape display the filters scroll with the whole page.
+    this.addEventListener('scroll', rememberPlace)
+  }
+  private get search() { return this.renderRoot.querySelector<HTMLElement>('search-field') }
+  private get index() { return this.renderRoot.querySelector<ArticleIndex>('article-index') }
+  private get scroller(): HTMLElement {
+    for (const selector of ['.articles', '.results']) {
+      const panel = this.renderRoot.querySelector<HTMLElement>(selector)
+      if (panel && getComputedStyle(panel).overflowY === 'auto') return panel
+    }
+    return this
+  }
+  override get place() { return this.scroller.scrollTop }
+  override set place(top: number) { this.scroller.scrollTop = top }
+  override focus() {
+    if (this.stop.chosen && this.index) this.index.focus({ preventScroll: true })
+    else if (!matchMedia('(pointer: coarse)').matches) this.search?.focus({ preventScroll: true })
+  }
+  private narrow(change: Pick<Stop, 'query' | 'scope' | 'media' | 'order'>) {
+    const region = this.scroller
+    if (region !== this) region.scrollTop = 0
+    this.amend({ ...change, chosen: '' })
+  }
+  private readonly read = (id: string) => {
+    this.amend({ chosen: id })
+    emit(this, 'visit', id)
+  }
+  private readonly key = (event: KeyboardEvent) => {
+    if (event.isComposing || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return
+    if (!(event.composedPath()[0] instanceof HTMLInputElement)) return
+    const list = this.index
+    if (!list) return
+    const first = list.chapters[0]?.articles[0]
+    const last = list.chapters.at(-1)?.articles.at(-1)
+    if (!first || !last) return
+    if (event.key === 'ArrowDown') list.focus()
+    else if (event.key === 'ArrowUp') list.select(last.id)
+    else if (event.key === 'Enter') this.read(this.stop.chosen || first.id)
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  private filters(total: number) {
+    const { query = '', scope = '', media = '', order = 'grouped' } = this.stop
+    return html`<div class="filters" role="search" aria-label="Encyclopedia">
+      <search-field label="Search articles" .value=${query}
+        hint="Searches titles, local names and article text"
+        @search-change=${(e: CustomEvent<string>) => this.narrow({ query: e.detail })} @keydown=${this.key}></search-field>
+      <select aria-label="Topic or place" .value=${live(scope)} @change=${(e: Event) => this.narrow({ scope: (e.currentTarget as HTMLSelectElement).value as Scope })}>
+        <option value="" ?selected=${!scope}>Topics &amp; places</option>
+        <optgroup label="Topics">
+          ${topics.map((id) => html`<option value=${id} ?selected=${id === scope}>${subjects[id].title}</option>`)}
+        </optgroup>
+        <optgroup label="Places">
+          ${places.map((id) => html`<option value=${id} ?selected=${id === scope}>${regions[id]}</option>`)}
+        </optgroup>
+      </select>
+      <select aria-label="Illustrations" .value=${live(media)} @change=${(e: Event) => this.narrow({ media: (e.currentTarget as HTMLSelectElement).value as Required<Stop>['media'] })}>
+        <option value="" ?selected=${!media}>All media</option>
+        <option value="diagram" ?selected=${media === 'diagram'}>Diagrams</option>
+        <option value="scene" ?selected=${media === 'scene'}>Scenes</option>
+      </select>
+      <select aria-label="Order" .value=${live(order)} @change=${(e: Event) => this.narrow({ order: (e.currentTarget as HTMLSelectElement).value as Order })}>
+        <option value="grouped" ?selected=${order === 'grouped'}>${query.trim() ? 'Ranked' : 'Grouped'}</option>
+        <option value="alphabetical" ?selected=${order === 'alphabetical'}>A–Z</option>
+      </select>
+      <span role="status">${total} ${total === 1 ? 'article' : 'articles'}</span>
+    </div>`
+  }
+  protected override render() {
+    const { query, scope, media, order, chosen, feature } = this.stop
+    const chapters = contents(query, scope, media, order)
+    const total = chapters.reduce((count, chapter) => count + chapter.articles.length, 0)
+    return html`<book-masthead .flowing=${this.moving}></book-masthead>
+      ${this.filters(total)}
+      <div class="body">
+        <outline-list label="Browse" .items=${sections} .current=${scope ?? ''}
+          @jump=${(e: CustomEvent<Scope>) => this.narrow({ scope: e.detail })}></outline-list>
+        <div class="results" @scroll=${rememberPlace} ?data-filtered=${!!(query || scope || media)}>
+          <div class="articles" @scroll=${rememberPlace}>
+            ${total ? html`<article-index .chapters=${chapters} .chosen=${chosen ?? ''}
+              @choose=${(e: CustomEvent<string>) => this.index?.select(e.detail)}
+              @mark=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })}
+              @open=${(e: CustomEvent<string>) => this.read(e.detail)}></article-index>`
+              : html`<p>No article matches.</p>
+                <button type="button" @click=${() => {
+                  this.narrow({ query: '', scope: '', media: '' })
+                  this.search?.focus()
+                }}>Clear search and filters</button>`}
+          </div>
+          <aside aria-label="Featured reading">
+            <featured-fall .index=${feature ?? 0} .renderer=${this.renderer} .preview=${this.preview}></featured-fall>
+            <section>
+              <h3>Further reading</h3>
+              <ul>${starts.map(([id, words]) => html`<li>${hotWords(words, id, (target) => emit(this, 'visit', target), entryOf(id)?.title)}</li>`)}</ul>
+            </section>
+          </aside>
+        </div>
+      </div>`
+  }
+}
+customElements.define('catalog-page', CatalogPage)

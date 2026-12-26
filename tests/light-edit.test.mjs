@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { m } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/light-edit.ts'],
+  entryPoints: ['src/simulation/light/beams/light-edit.ts'],
   bundle: true, format: 'esm', write: false,
 })
 const { nudgeLight, placeLight, lampExample } = await import(

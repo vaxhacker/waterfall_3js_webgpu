@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'converter-design', 'converter-kernel', 'converter', 'audio-design', 'settings',
-      'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
-    ].map(name => "export * from './src/sim/" + name + "'").join('\n') + "\nexport * from './src/ui/mix-programs'",
+      'effects/converter/converter-design', 'effects/converter/converter-kernel', 'effects/converter/converter', 'sound/audio-design', 'settings/settings',
+      'scenes/sharing/config', 'scenes/sharing/share', 'camera/camera', 'core/dynamics', 'scenes/crossfader/crossfader', 'modulation/modulation',
+    ].map(name => "export * from './src/simulation/" + name + "'").join('\n') + "\nexport * from './src/interface/sound/mixer/mix-programs'",
     resolveDir: process.cwd(),
   },
   platform: 'node', format: 'esm', target: 'es2022', bundle: true, minify: true, write: false,

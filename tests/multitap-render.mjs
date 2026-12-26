@@ -8,11 +8,11 @@ export async function checkMultitapRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { createMixer } from './src/sim/mixer'
-        import { tapeRack } from './src/sim/tape'
-        import { tapPresets, tapKey, tapNumbers } from './src/sim/multitap-design'
-        import { audioDefaults } from './src/sim/audio-design'
+        import { audioNodes } from './src/simulation/sound/audio-nodes'
+        import { createMixer } from './src/simulation/sound/mixer/mixer'
+        import { tapeRack } from './src/simulation/effects/tape/tape'
+        import { tapPresets, tapKey, tapNumbers } from './src/simulation/effects/echo/multitap-design'
+        import { audioDefaults } from './src/simulation/sound/audio-design'
         window.tapRender = { audioNodes, createMixer, tapeRack, audioDefaults, tapPresets, tapKey, tapNumbers }
       `,
       resolveDir: process.cwd(),

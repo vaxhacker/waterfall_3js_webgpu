@@ -16,7 +16,7 @@ const fixture = await build({
       class LoupeFixture extends CascadeLab {
         firstUpdated() {
           this.canvas = this.renderRoot.querySelector('canvas')
-          this.explorerOpen = false
+          this.windows.set('explorer', false)
           this.lab.ready = true
           this.requestUpdate()
           addEventListener('keydown',this.key)
@@ -251,7 +251,7 @@ try {
   await button.click()
   assert.equal(await active(), 0)
   await app.evaluate(async el => {
-    el.explorerOpen = true
+    el.windows.set('explorer', true)
     el.requestUpdate()
     await el.updateComplete
   })
@@ -262,7 +262,7 @@ try {
   assert.equal(await panel.count(),1)
   await app.getByRole('button',{name:'Close Loupe'}).click()
   await app.evaluate(async el => {
-    el.explorerOpen = false
+    el.windows.set('explorer', false)
     el.requestUpdate()
     await el.updateComplete
   })

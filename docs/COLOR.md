@@ -28,7 +28,7 @@ This choice applies across the image after the individual materials have been gr
 <details>
 <summary>How a stop maps to a pixel</summary>
 
-The [shader](../src/gpu/post.wgsl) takes the largest linear RGB component `p` and finds the stop `e = log₂(p / 0.18)`. A zero input goes to the chosen black floor. For gray level `m`, the available space `b` is the distance from gray to black on the low side or gray to white on the high side. Each side has its own bend `a` and shares slope `s` with the other.
+The [shader](../src/renderer/core/post.wgsl) takes the largest linear RGB component `p` and finds the stop `e = log₂(p / 0.18)`. A zero input goes to the chosen black floor. For gray level `m`, the available space `b` is the distance from gray to black on the low side or gray to white on the high side. Each side has its own bend `a` and shares slope `s` with the other.
 
 ```text
 x = e × s / b
@@ -36,7 +36,7 @@ light = m + b × x / (1 + |x|ᵃ)^(1/a)
 chroma retained = 2^(−bleach × max(0, e − start)²)
 ```
 
-The two halves meet with a common tangent. Scaling by one peak preserves RGB ratios above the black floor until bleaching fades the highlights toward white. The [graph](../src/sim/print-curve.ts) shows the response of a neutral sample. A subsequent film effect, palette or display transform can still change the final pixel. The [ramp test](../tests/print-curve.test.mjs) checks the WebGPU calculation against the numerical curve.
+The two halves meet with a common tangent. Scaling by one peak preserves RGB ratios above the black floor until bleaching fades the highlights toward white. The [graph](../src/simulation/picture/color/print-curve.ts) shows the response of a neutral sample. A subsequent film effect, palette or display transform can still change the final pixel. The [ramp test](../tests/print-curve.test.mjs) checks the WebGPU calculation against the numerical curve.
 
 This is an original curve. The [Khronos PBR Neutral design](https://github.com/KhronosGroup/ToneMapping/blob/main/PBR_Neutral/README.md) discusses keeping hue under highlight compression. The [Blender display guide](https://docs.blender.org/manual/en/5.0/render/color_management/displays_views.html) explains the relationship between light in the scene and the view on a display.
 

@@ -12,10 +12,10 @@ const { outputFiles } = await build({
     contents: `
       export { Lab } from './src/lab'
       export { CascadeLab } from './src/main'
-      export { GraphicsWatch } from './src/gpu/graphics-watch'
-      export { Crossfader } from './src/sim/crossfader'
-      export { TourPlayer } from './src/sim/tours'
-      export { preset, presets } from './src/sim/settings'
+      export { GraphicsWatch } from './src/renderer/performance/graphics-watch'
+      export { Crossfader } from './src/simulation/scenes/crossfader/crossfader'
+      export { TourPlayer } from './src/simulation/tours/tours'
+      export { preset, presets } from './src/simulation/settings/settings'
       export const page = window
     `,
   },
@@ -52,12 +52,12 @@ const { outputFiles } = await build({
   plugins: [{
     name: 'local-atlas',
     setup(app) {
-      app.onResolve({ filter: /^\.\/gpu\/materials$/ }, ({ path }) => ({ path, namespace: 'images' }))
+      app.onResolve({ filter: /^\.\/renderer\/core\/materials$/ }, ({ path }) => ({ path, namespace: 'images' }))
       app.onLoad({ filter: /./, namespace: 'images' }, () => ({
         resolveDir: process.cwd(),
         contents: `
-          import { atlas } from './src/gpu/materials'
-          export { streamedMaps } from './src/gpu/materials'
+          import { atlas } from './src/renderer/core/materials'
+          export { streamedMaps } from './src/renderer/core/materials'
           export const loadRock = async (device, redraw, side) => atlas(device, side)
         `,
       }))
@@ -219,8 +219,8 @@ test('a hidden tour keeps its transition, both simulations and its clock across 
   shell.broadcast.state = 'live'
   const cues = [0, 4].map(index => ({ scene: presets[index].name, mode: 'Soft morph', hold: 1, out: .5, in: .5 }))
   const tour = new TourPlayer({ name: 'On the air', loop: true, cues })
-  shell.tour = tour
-  lab.beforeRender = shell.advanceTour
+  shell.tours.player = tour
+  lab.beforeRender = shell.tours.advance
   for (let i = 0; i < 30 && !(lab.stage.progress > .2); i++) await frame(100)
   assert.ok(lab.stage.blending)
   const { progress } = lab.stage, { sim } = lab, other = lab.stage.arriving.sim, remaining = tour.remaining

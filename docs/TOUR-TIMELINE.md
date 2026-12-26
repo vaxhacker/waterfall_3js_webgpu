@@ -22,7 +22,7 @@ Append a preset with **+ Scene** or a custom snapshot with **+ Current settings*
 | 10–22 s | Victoria Falls · 10 s | 0.5 s out + 1.5 s in. Fade reaches black at 20.5 s. |
 | 22–30 s | Latourell Falls · 8 s | Loop is off. Keep the last exit saved but inactive. |
 
-**Lengthen a fade.** To slow Latourell’s entrance, select the Fade on its left. Victoria owns that join. Its **Out** and **In** fields light up. Set In to 2.5 s and Latourell’s hold starts at 23 s. The show now lasts 31 s. Open [Fade controls](../src/ui/morph.ts) for color and curves.
+**Lengthen a fade.** To slow Latourell’s entrance, select the Fade on its left. Victoria owns that join. Its **Out** and **In** fields light up. Set In to 2.5 s and Latourell’s hold starts at 23 s. The show now lasts 31 s. Open [Fade controls](../src/interface/tours/transitions/morph.ts) for color and curves.
 
 **Rebalance a fade.** Undo, then drag the enlarged split to the middle. Out and In become 1 s each. Latourell still starts at 22 s. The split keeps the total fixed and each side within 0–10 s. The same fields time the two halves of a morph. Each join adds its length once. There are no implicit opening or closing fades.
 
@@ -52,10 +52,10 @@ The cursor previews programmed values. Water and live signals depend on earlier 
 
 | When controls meet | Proposed rule |
 | --- | --- |
-| Macro and child | Resolve the [macros](../src/sim/macros.ts) for each scene. Apply the macro curve, its routes, then its captured mapping. A curve on a linked slider replaces only that assignment. Victoria’s **Whitewater** can still move spray, foam and plume height while Mist follows its own curve. |
-| LFO and sidechain | Keep the [current mixer](../src/sim/modulation.ts). Absolute ranges replace their share of the base. If their absolute weights total 100% or more, normalize the mix and flag **Base fully overridden**. Then apply relative routes and clamp. A silent absolute route can still select a range endpoint. |
-| Envelopes and input | LFOs A–D keep their own envelopes. Editing attack or release reshapes the signal without retriggering. Only the connected Mic, Tab, File, Mix or Water supplies the sidechain. Keep its [threshold, hold and retrigger rules](../src/sim/sidechain-envelope.ts). Cursor edits never fire triggers or connect devices. |
-| Manual performance | With **Open Macros on play**, [taking a fader](../src/sim/macro-sessions.ts) overrides its curve and routes for this visit. Other faders, direct child curves and child routes continue. The next visit starts clean. Ordinary scene edits still leave playback. No gestures are recorded. |
+| Macro and child | Resolve the [macros](../src/simulation/modulation/macros/macros.ts) for each scene. Apply the macro curve, its routes, then its captured mapping. A curve on a linked slider replaces only that assignment. Victoria’s **Whitewater** can still move spray, foam and plume height while Mist follows its own curve. |
+| LFO and sidechain | Keep the [current mixer](../src/simulation/modulation/modulation.ts). Absolute ranges replace their share of the base. If their absolute weights total 100% or more, normalize the mix and flag **Base fully overridden**. Then apply relative routes and clamp. A silent absolute route can still select a range endpoint. |
+| Envelopes and input | LFOs A–D keep their own envelopes. Editing attack or release reshapes the signal without retriggering. Only the connected Mic, Tab, File, Mix or Water supplies the sidechain. Keep its [threshold, hold and retrigger rules](../src/simulation/modulation/sidechain/sidechain-envelope.ts). Cursor edits never fire triggers or connect devices. |
+| Manual performance | With **Open Macros on play**, [taking a fader](../src/simulation/tours/built-in/macro-sessions.ts) overrides its curve and routes for this visit. Other faders, direct child curves and child routes continue. The next visit starts clean. Ordinary scene edits still leave playback. No gestures are recorded. |
 
 **At the peak**, suppose LFO A outputs +0.10 and Water +0.20 after depth scaling. Victoria’s custom routes use +50% and −40% respectively. Mist spans 0–200%. The live reading is `120 + 200 × (0.05 − 0.08) = 114%`. With Water silent it is 130%. The point stays at 120%.
 
@@ -77,25 +77,25 @@ The cursor previews programmed values. Water and live signals depend on earlier 
 
 ### 1 · Test timing with ordinary tours
 
-Start with timing alone. Keep [TourEditor](../src/ui/tours.ts) responsible for one draft, selection and undo history. While expanded, place [TourSequence](../src/ui/tour-sequence.ts) outside the [scrolling panel](../src/ui/tour-library.ts). Reuse fields and thumbnails. Keep draft edits local because tuning the live scene can stop a tour.
+Start with timing alone. Keep [TourEditor](../src/interface/tours/tours.ts) responsible for one draft, selection and undo history. While expanded, place [TourSequence](../src/interface/tours/tour-sequence.ts) outside the [scrolling panel](../src/interface/tours/tour-library.ts). Reuse fields and thumbnails. Keep draft edits local because tuning the live scene can stop a tour.
 
-Derive each start from the previous Hold plus [transitionDuration](../src/sim/transition.ts). Count the final exit only for a loop. Preserve fractional seconds. Cut is a line unless punch or flash adds Release. Hold spans 1–180 s, or 0–180 s for a nonzero morph. At zero, show an entrance marker, use the first value and retain later points for a future stretch. Test all six zero holds in *Fractal Fever*.
+Derive each start from the previous Hold plus [transitionDuration](../src/simulation/tours/transitions/transition.ts). Count the final exit only for a loop. Preserve fractional seconds. Cut is a line unless punch or flash adds Release. Hold spans 1–180 s, or 0–180 s for a nonzero morph. At zero, show an entrance marker, use the first value and retain later points for a future stretch. Test all six zero holds in *Fractal Fever*.
 
 ### 2 · If a scene envelope is chosen, protect its saved curves
 
-Generate the picker from [numeric controls](../src/sim/settings.ts) filtered by [assignable](../src/sim/destinations.ts), including macro faders, LFO dials, detector, sound and UI. The December snapshot yielded 1,879 of 2,014 controls. [Settings paths](../src/ui/paths.ts) distinguished all 23 repeated [slider labels](../src/ui/catalog.ts), including **Mist opacity** under Waterfall mist and Rebound spray. Keep inactive lanes visible and explain Sync, listener volume protection or other prerequisites.
+Generate the picker from [numeric controls](../src/simulation/settings/settings.ts) filtered by [assignable](../src/simulation/modulation/destinations.ts), including macro faders, LFO dials, detector, sound and UI. The December snapshot yielded 1,879 of 2,014 controls. [Settings paths](../src/interface/settings/paths.ts) distinguished all 23 repeated [slider labels](../src/interface/settings/catalog.ts), including **Mist opacity** under Waterfall mist and Rebound spray. Keep inactive lanes visible and explain Sync, listener volume protection or other prerequisites.
 
 Store one optional lane per target per visit. Each point stores a fraction of Hold, a native value and its outgoing shape. The Mist peak is `[0.5, 120, "linear"]`. Validate target keys, shapes, bounds and strictly increasing finite times. If replacing a scene changes its macro assignments, offer remapping or removal with Undo.
 
-[Today’s parser](../src/sim/tours.ts) discards unknown cue fields. Wrap automated JSON in a versioned format older readers reject. Isolate its saved entries and [share links](../src/sim/share.ts). Keep plain tours and built-in IDs unchanged. Test equality, reload, oversized link fallback to JSON and invalid imports without losing a draft.
+[Today’s parser](../src/simulation/tours/tours.ts) discards unknown cue fields. Wrap automated JSON in a versioned format older readers reject. Isolate its saved entries and [share links](../src/simulation/scenes/sharing/share.ts). Keep plain tours and built-in IDs unchanged. Test equality, reload, oversized link fallback to JSON and invalid imports without losing a draft.
 
 ### 3 · Playback checks for the envelope study
 
-Drive curves from [TourPlayer](../src/sim/tours.ts) elapsed Hold, independent of physics speed and tempo. Interpolate in slider units with logarithmic viscosity, shortest-path angle wrapping and steps for discrete choices. Wait and Present start held at zero. Show **30 s + wait** and mark the stop. **T** freezes curves while LFOs continue. During a join it takes effect on arrival. **Space** pauses both clocks.
+Drive curves from [TourPlayer](../src/simulation/tours/tours.ts) elapsed Hold, independent of physics speed and tempo. Interpolate in slider units with logarithmic viscosity, shortest-path angle wrapping and steps for discrete choices. Wait and Present start held at zero. Show **30 s + wait** and mark the stop. **T** freezes curves while LFOs continue. During a join it takes effect on arrival. **Space** pauses both clocks.
 
-An early Next captures the current base before departure. Otherwise use the final value. Give [SlideTrack](../src/sim/slides.ts) that endpoint and the arrival at zero. Morph interpolates them once. Fade switches at Out. [Audio](../src/sim/sound-morph.ts) follows transition progress. Each world keeps its own routes and clock. The next Hold starts after the join.
+An early Next captures the current base before departure. Otherwise use the final value. Give [SlideTrack](../src/simulation/tours/transitions/slides.ts) that endpoint and the arrival at zero. Morph interpolates them once. Fade switches at Out. [Audio](../src/simulation/sound/sound-morph.ts) follows transition progress. Each world keeps its own routes and clock. The next Hold starts after the join.
 
-Integrate changing LFO rates on the existing 120 Hz control clock. Feedback reads prior signals. Keep a stable [prepared target](../src/gpu/stage.ts) per visit. Compare ordinary tours against today’s player. Exercise loops, repeated presets, missing input, overridden lanes and fader takeover at 30, 60 and 120 fps.
+Integrate changing LFO rates on the existing 120 Hz control clock. Feedback reads prior signals. Keep a stable [prepared target](../src/renderer/core/stage.ts) per visit. Compare ordinary tours against today’s player. Exercise loops, repeated presets, missing input, overridden lanes and fader takeover at 30, 60 and 120 fps.
 
 **Usability check.** Can a new author shorten Victoria by four seconds without changing either side of the Fade, then move the peak using only the keyboard?
 

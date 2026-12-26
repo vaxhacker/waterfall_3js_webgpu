@@ -1,0 +1,55 @@
+import { html, svg, nothing } from 'lit'
+import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../../../simulation/modulation/modulation'
+import type { Settings } from '../../../simulation/settings/settings'
+
+const ranges = [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100]
+const hzText = (hz: number) => hz.toFixed(hz === Number(hz.toFixed(2)) ? 2 : 3)
+
+/** The centre sample is the routed output. The surrounding cycles project
+ * this instant's rate, phase and envelope, even on a feedback connection. */
+export function scope(s: Settings, id: Channel, time: number, still: boolean) {
+  const hz = frequency(s, id)
+  const depth = s[`depth${id}`]
+  const scale = ranges.find(range => depth <= range) ?? 100
+  const output = (t: number) => oscillator(s, id, t) * depth
+  const current = output(time)
+  const reading = (current > 0 ? '+' : '') + current.toFixed(1) + '%'
+  const span = s[`shape${id}`].endsWith('random') || s[`shape${id}`] === 'Hold' ? 6 : 2
+  const y = (level: number) => 36 - 32 * level / scale
+  let d = ''
+  for (let x = 0; x <= 192; x++) {
+    const level = output(time + (x - 96) * span / (192 * hz))
+    d += (x ? 'L' : 'M') + x + ' ' + y(level).toFixed(1)
+  }
+  const description = `LFO ${id} · ${s[`shape${id}`]} at ${hzText(hz)} Hz. Output ${reading}. ${span} cycles at the current rate. Centre line is now. Vertical range ±${scale}%.`
+  return html`<div class="scope" role="img" aria-label=${'LFO ' + id + ' output'} aria-description=${description} data-tip=${description}>
+    <div class="readout"><b>${hzText(hz)} Hz</b><span>${reading}</span></div>
+    ${svg`<svg aria-hidden="true" viewBox="0 0 192 72" preserveAspectRatio="none">
+      <path class="ticks" d="M0 36H192M96 0V72"/>
+      <path class="shine" d=${d}/>
+      <path class="trace" d=${d}/>
+      ${still ? nothing : svg`<circle cx="96" cy=${y(current)} r="3"/>`}
+    </svg>`}
+    <div class="scale"><span>±${scale}%</span><i style=${'--level:' + (current / scale) * 50 + '%'}></i><span>${span} cyc</span></div>
+  </div>`
+}
+
+export function envelopeScreen(s: Settings, id: Channel, t: number, still: boolean) {
+  const { attack, decay, sustain, release, duration, position } = envelopeTimes(s, id, t)
+  const x = (seconds: number) => 4 + 160 * seconds / duration
+  const y = (value: number) => 32 - 28 * value
+  const level = lfoEnvelope(s, id, t)
+  const active = s[`envelope${id}`]
+  const text = active ? Math.round(level * 100) + '%' : 'Bypass'
+  const points = `4,32 ${x(attack)},4 ${x(attack + decay)},${y(sustain)} ${x(duration - release)},${y(sustain)} 164,32`
+  return html`<div class="envelope-screen" role="img" aria-label=${'LFO ' + id + ' amplitude envelope'}
+      aria-description=${duration.toFixed(2) + ' seconds · ' + text}>
+    ${svg`<svg viewBox="0 0 168 36" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points=${points} fill="currentColor" opacity=".15"/>
+      <polyline class="trace" points=${points}/>
+      ${!active || still ? nothing : svg`<path class="ticks" d=${'M' + x(position) + ' 0V36'}/>
+        <circle cx=${x(position)} cy=${y(level)} r="2.6"/>`}
+    </svg>`}
+    <div>${duration.toFixed(2)} s<br>${text}</div>
+  </div>`
+}

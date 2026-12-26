@@ -7,7 +7,8 @@ const kept = []
 
 /** The GPU object and constants of the native WebGPU binding. */
 export function nativeGpu(options = [], binding = process.env.CASCADE_DAWN) {
-  const { create, globals } = createRequire(import.meta.url)(resolve(binding))
+  const { create, globals } =
+    typeof binding === 'string' ? createRequire(import.meta.url)(resolve(binding)) : binding
   const gpu = create(options)
   kept.push(gpu)
   return { gpu, globals }

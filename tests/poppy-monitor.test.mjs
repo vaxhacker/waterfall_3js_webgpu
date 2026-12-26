@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { PoppyMonitor } from './src/gpu/poppy-monitor'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { PoppyMonitor } from './src/renderer/plants/poppies/poppy-monitor'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
@@ -113,17 +113,20 @@ test('the example stands in a straight space, however the scene is bent', async 
   const straight = await window(), bent = await window({ space: 'Klein bottle', pattern: 'Kaleidoscope' })
   await straight.pictures(4)
   await bent.pictures(4)
-  const { frameData } = bent.renderer, differ = [...frameData.keys()].filter((i) => frameData[i] !== straight.renderer.frameData[i])
-  assert.ok(differ.includes(70) && differ.includes(180), 'where the shaders keep the space and the pattern')
-  assert.deepEqual([70, 180].map((i) => bent.monitor.stage.shown[i]), [0, 0])
+  const space = m.at.scene + 2, { pattern } = m.at
+  for (const i of [space, pattern]) {
+    assert.notEqual(bent.renderer.frameData[i], straight.renderer.frameData[i])
+    assert.equal(bent.monitor.stage.shown[i], 0)
+  }
   straight.end()
   bent.end()
 })
 
 test('the window clears the rising mist, and nothing that was added behind it', async () => {
-  const scene = await window({ realHeight: 25 })
+  const scene = await window({ realHeight: 25, realVeil: 1, realPlume: 1 })
   await scene.pictures(2)
-  const { latest, frameData } = scene.renderer
-  assert.equal(frameData[latest.mist - 1], 25, 'the suggested height comes right before the two amounts of mist')
+  const falls = (numbers) => [...numbers.subarray(m.at.realLand + 1, m.at.realLand + 4)]
+  assert.deepEqual(falls(scene.renderer.frameData), [25, 1, 1])
+  assert.deepEqual(falls(scene.monitor.stage.shown), [25, 0, 0])
   scene.end()
 })

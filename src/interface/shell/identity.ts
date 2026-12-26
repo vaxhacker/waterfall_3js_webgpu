@@ -1,0 +1,50 @@
+import { LitElement, html } from 'lit'
+import { brand } from '../../brand'
+import { logo } from '../controls/icons'
+import './company-seal'
+import lockup from './brand.css'
+import credits from './credits.css'
+
+export class BrandLockup extends LitElement {
+  static override styles = lockup
+
+  protected override render() {
+    return html`<strong role="img" aria-label=${brand.name}>${logo}${brand.wordmark}</strong>
+      <small>${brand.byline}</small>`
+  }
+}
+customElements.define('brand-lockup', BrandLockup)
+
+const staff = [
+  ['Gillison G. Gullmeffer McGeffesque II, Esq.', 'Lead Feature Researcher'],
+  ['Nuknuk X. Lollersons', 'Project Manager'],
+  ['Dr. Dreppy Drepson McFitlytwijkldee', 'Chief of Applied Plunkology'],
+  ['Her Serene Highness Princess Fenella of Upper Spill', 'Keeper of the Second Rainbow'],
+  ['Basil Q. Bafflegrommet, Esq.', 'Counsel for Both Banks'],
+  ['Professor Bernadette Bellowsby III', 'Chair of Experimental Reverb'],
+  ['Admiral Pip K. Puddlington (Ret.)', 'Director of Shallow Water Navigation'],
+  ['The Right Honourable Mavis von Drizzle', 'Inspector of Cloud Interiors'],
+  ['Sir Wilbur Wickett-Wobble', 'Senior Stone Skipper, Left-Hand Division'],
+  ['Countess Minna de la Mist', 'Night Supervisor, Condensation'],
+  ['Dr. Purrcival P. Biscuit', 'Feline Safety Officer'],
+] as const
+
+/** Help owns navigation and focus. This page is entirely presentational. */
+export class CompanyCredits extends LitElement {
+  static override styles = credits
+
+  protected override render() {
+    return html`<company-seal></company-seal>
+      <blockquote>${brand.slogan}</blockquote>
+      <p>Fictional staff directory</p>
+      <dl>
+        ${staff.map(([name, role]) => html`<dt>${name}</dt><dd>${role}</dd>`)}
+      </dl>
+      <small>Every drop inspected individually.</small>
+      <aside aria-label="Software licenses">
+        <a href="./LICENSE.txt" target="_blank" rel="noopener">WaterfallSim · AGPL v3</a>
+        <a href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">Three.js, Lit and asset licenses</a>
+      </aside>`
+  }
+}
+customElements.define('company-credits', CompanyCredits)

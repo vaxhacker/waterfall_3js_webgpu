@@ -1,0 +1,83 @@
+import { defineDials } from '../../settings/dials'
+
+export const converter = defineDials({
+  audioConverterBypass: [1, 'Master · Converter bypass', 0, 1, 1, '',
+    'Turn the stereo sampler and bitcrusher off to hear the original mix. Keeps every converter setting.'],
+  audioConverterClock: [0, 'Master · Converter clock', 0, 1, 1, '',
+    'Sample at Rate or use Native to skip resampling. At Native only the bitcrusher, filter and levels affect the mix.'],
+  audioConverterRate: [12000, 'Master · Converter sample rate', 1000, 32000, 1, 'Hz',
+    'Lower the virtual sample rate for a narrower, grainier sound. The playback and recording rates stay fixed.'],
+  audioConverterQuantizer: [1, 'Master · Converter quantizer', 0, 2, 1, '',
+    'Off leaves amplitude continuous. Mid-tread rounds to a step including zero. Mid-rise puts the boundary between two steps at zero.'],
+  audioConverterBits: [10, 'Master · Converter bit depth', 2, 16, 1, 'bit',
+    'Lower the bit depth to hear larger steps in fading notes. Select a quantizer first.'],
+  audioConverterFold: [35, 'Master · Converter fold', 0, 100, 1, '%',
+    'Fold high notes down. Open the filter before resampling to let frequencies above half the sample rate alias into the bass.'],
+  audioConverterImages: [42, 'Master · Converter images', 0, 100, 1, '%',
+    'Keep upper copies. Blend smooth reconstruction with a held sample for a bright, stepped edge.'],
+  audioConverterJitter: [4, 'Master · Converter jitter', 0, 100, 1, '%',
+    'Move the capture time randomly by up to 35% of a sample interval. Both ears share the same clock.'],
+  audioConverterDither: [12, 'Master · Converter dither', 0, 100, 1, '%',
+    'Add triangular noise before quantization to soften digital steps. Full dither spans two steps from peak to peak.'],
+  audioConverterDrive: [3, 'Master · Converter drive', -18, 24, 0.1, 'dB',
+    'Boost the wet input to use more codes or push the quantizer into clipping. Trim sets the output separately.'],
+  audioConverterTrim: [-3, 'Master · Converter trim', -24, 12, 0.1, 'dB',
+    'Level the converted sound after the filter. Listen at the same volume as bypass before judging its texture.'],
+  audioConverterMix: [60, 'Master · Converter mix', 0, 100, 1, '%',
+    'Blend the converted sound with its time-aligned original. At zero the mix passes straight through.'],
+  audioConverterFilter: [0, 'Master · Converter filter', 0, 4, 1, '',
+    'Select a resonant low pass, high pass, band pass or notch. Off leaves the sampler filters independent.'],
+  audioConverterPosition: [0, 'Master · Converter filter position', 0, 1, 1, '',
+    'Before shapes the notes that reach the sampler. After shapes its harmonics and noise.'],
+  audioConverterCutoff: [5600, 'Master · Converter cutoff', 40, 18000, 1, 'Hz',
+    'Move the edge or center of the resonant filter. The upper limit follows the playback rate.'],
+  audioConverterResonance: [0.7, 'Master · Converter resonance', 0.5, 6, 0.1, 'Q',
+    'Emphasize the cutoff or narrow the band. High resonance can ring on drum hits.'],
+})
+export type ConverterDesign = typeof converter.defaults
+export const converterKeys = Object.keys(converter.defaults) as (keyof ConverterDesign)[]
+export const clocks = ['Sampler', 'Native']
+export const quantizers = ['Off', 'Mid-tread', 'Mid-rise']
+export const filterTypes = ['Off', 'Low pass', 'High pass', 'Band pass', 'Notch']
+export const filterPositions = ['Before', 'After']
+
+// Power is independent. Replace the full sound so an old filter or dither
+// setting cannot leak into recall.
+const { audioConverterBypass: _power, ...sound } = converter.defaults
+function program(name: string, description: string, values: Partial<typeof sound>) {
+  return { name, description, patch: { ...sound, ...values } }
+}
+
+export const converterPresets = [
+  program('Glass cartridge', 'A bright ten-bit sampler with a trace of clock drift.', {}),
+  program('Studio 24', 'Keep drum attacks with a little twelve-bit color.', {
+    audioConverterRate: 24000, audioConverterBits: 12, audioConverterFold: 18, audioConverterImages: 26,
+    audioConverterJitter: 0, audioConverterMix: 40,
+  }),
+  program('Velvet 11', 'Filter both sides of an 11,025 Hz clock for soft edges.', {
+    audioConverterRate: 11025, audioConverterBits: 12, audioConverterFold: 0, audioConverterImages: 0,
+    audioConverterJitter: 0, audioConverterDither: 85, audioConverterMix: 100,
+  }),
+  program('Porcelain', 'Hear the rate change with smooth reconstruction and no bit reduction.', {
+    audioConverterQuantizer: 0, audioConverterFold: 0, audioConverterImages: 0, audioConverterJitter: 0,
+    audioConverterDrive: 0, audioConverterTrim: 0, audioConverterMix: 100,
+  }),
+  program('Eight-bit tails', 'Keep the native clock and hear eight-bit steps in quiet notes.', {
+    audioConverterClock: 1, audioConverterBits: 8, audioConverterDither: 0,
+    audioConverterDrive: 0, audioConverterTrim: 0, audioConverterMix: 50,
+  }),
+  program('Broken pocket', 'Fold high notes into a wavering handheld radio sound.', {
+    audioConverterRate: 6400, audioConverterBits: 6, audioConverterQuantizer: 2, audioConverterJitter: 48,
+    audioConverterFold: 78, audioConverterImages: 87, audioConverterFilter: 3, audioConverterCutoff: 1660,
+    audioConverterResonance: 1.2, audioConverterPosition: 1, audioConverterTrim: -5,
+  }),
+  program('Copper bells', 'Accent overtones before resampling and hold every bright step.', {
+    audioConverterRate: 15625, audioConverterBits: 9, audioConverterFold: 76, audioConverterImages: 100,
+    audioConverterDrive: 8, audioConverterTrim: -10, audioConverterFilter: 1, audioConverterCutoff: 7300,
+    audioConverterResonance: 2, audioConverterJitter: 15,
+  }),
+  program('Square dust', 'Mix a driven four-bit edge under the original attack.', {
+    audioConverterRate: 8200, audioConverterBits: 4, audioConverterDither: 6, audioConverterDrive: 15,
+    audioConverterTrim: -14, audioConverterMix: 36, audioConverterFold: 65, audioConverterImages: 100,
+  }),
+]

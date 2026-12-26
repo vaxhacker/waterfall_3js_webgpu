@@ -19,7 +19,7 @@ Set **Ribbon count** to at least two. If the gaps stay shut, lift **Shape mix** 
 
 ## What reaches the pool
 
-The [sheet and spray](../src/gpu/falls.wgsl), [mist](../src/gpu/motes.wgsl), [surface light](../src/gpu/pool.wgsl) and [wave solver](../src/gpu/waves.wgsl) share a [divider function](../src/gpu/landing.wgsl). Each cut has an offset and width in units of the distance between adjacent streams. Two triangle waves with different periods vary them across the lip. A wet core stays between neighboring splits.
+The [sheet and spray](../src/renderer/water/falls/falls.wgsl), [mist](../src/renderer/air/motes/motes.wgsl), [surface light](../src/renderer/water/pool/pool.wgsl) and [wave solver](../src/renderer/water/pool/waves.wgsl) share a [divider function](../src/renderer/water/pool/landing.wgsl). Each cut has an offset and width in units of the distance between adjacent streams. Two triangle waves with different periods vary them across the lip. A wet core stays between neighboring splits.
 
 At full travel an even cut has half-width $h = \max(0, 0.39g - 0.025)$, where $g$ includes the shape mix. The sheet bends across each pitch. To locate the impact, project **both edges** through the same bend
 

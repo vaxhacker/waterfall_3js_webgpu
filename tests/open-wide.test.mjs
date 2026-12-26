@@ -6,16 +6,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { faceCarved, faceGroups, faceLooks, firstFace, openWideIdle, openWideKeys } from './src/ui/open-wide-settings'
-      export { faceHandles, leversOf, pulled, pullHandle } from './src/ui/face-pull'
-      export { toothShapes, lowerFangs, rowHalf } from './src/ui/tooth-shapes'
-      export { shadeAt, shadePoint } from './src/ui/shade-guide'
-      export { tintOf } from './src/ui/tint-of'
-      export { farthestTurn, faceParts, facePlace, faceTop } from './src/gpu/face-view'
-      export { faceMesh, faceShape, faceStride } from './src/gpu/face-mesh'
-      export { mask, maskRecipes } from './src/sim/mask'
-      export { controls, defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { faceCarved, faceGroups, faceLooks, firstFace, openWideIdle, openWideKeys } from './src/interface/buildings/mask/open-wide-settings'
+      export { faceHandles, leversOf, pulled, pullHandle } from './src/interface/buildings/mask/face-pull'
+      export { toothShapes, lowerFangs, rowHalf } from './src/interface/buildings/mask/tooth-shapes'
+      export { shadeAt, shadePoint } from './src/interface/buildings/mask/shade-guide'
+      export { tintOf } from './src/interface/buildings/mask/tint-of'
+      export { farthestTurn, faceParts, facePlace, faceTop } from './src/renderer/buildings/mask/face-view'
+      export { faceMesh, faceShape, faceStride } from './src/renderer/buildings/mask/face-mesh'
+      export { mask, maskRecipes } from './src/simulation/buildings/mask/mask'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

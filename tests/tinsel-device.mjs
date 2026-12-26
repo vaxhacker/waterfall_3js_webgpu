@@ -7,18 +7,18 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import './src/ui/tinsel'
-      import './src/ui/studio-window'
-      import { landscapes } from './src/gpu/cache'
-      import { CameraRig } from './src/sim/camera'
-      import { readTrees } from './src/sim/placed-trees'
-      import { inPicture } from './src/sim/scene-crop'
-      import { applyPatch } from './src/sim/recipe'
-      import { preset, presets } from './src/sim/settings'
-      import { tinselKeys, tinselLooks } from './src/ui/tinsel-settings'
-      import { plantingOf } from './src/ui/planting'
-      import { revealSetting } from './src/ui/reveal'
-      import { updateWindowStyle } from './src/ui/window-theme'
+      import './src/interface/plants/christmas/tinsel'
+      import './src/interface/windows/studio-window'
+      import { landscapes } from './src/renderer/land/terrain/cache'
+      import { CameraRig } from './src/simulation/camera/camera'
+      import { readTrees } from './src/simulation/plants/christmas/placed-trees'
+      import { inPicture } from './src/simulation/camera/scene-crop'
+      import { applyPatch } from './src/simulation/settings/recipe'
+      import { preset, presets } from './src/simulation/settings/settings'
+      import { tinselKeys, tinselLooks } from './src/interface/plants/christmas/tinsel-settings'
+      import { plantingOf } from './src/interface/plants/planting'
+      import { revealSetting } from './src/interface/settings/reveal'
+      import { updateWindowStyle } from './src/interface/windows/window-theme'
       const scene = preset(presets.findIndex(p => p.name === 'Golden Hour')), { terrain } = landscapes.read(scene)
       const shell = Object.assign(document.createElement('studio-window'), { id: 'tinsel', className: 'instrument', heading: 'TINSEL', subtitle: 'Golden Hour' })
       const studio = document.createElement('tinsel-studio'), camera = new CameraRig()

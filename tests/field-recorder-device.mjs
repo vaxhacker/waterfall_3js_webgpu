@@ -7,8 +7,8 @@ import { build } from 'esbuild'
 async function renderWater(page, host) {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export * from './src/sim/sound-studio'
-      export { areaResponse } from './src/sim/environmental-acoustics'` },
+      export * from './src/simulation/sound/sound-studio'
+      export { areaResponse } from './src/simulation/sound/rooms/environmental-acoustics'` },
     bundle: true,
     write: false, format: 'esm', target: 'es2022', minify: true,
   })

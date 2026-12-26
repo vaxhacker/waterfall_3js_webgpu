@@ -58,4 +58,4 @@ for (const file of ['water', 'waterfall', 'forest', 'shore', 'canopy', 'garden',
   print[file] = await overview(file === 'water' ? 'public/audio/water.wav' : `public/audio/field/${file}.mp3`)
 // Glass rain comes from the existing quad generator. Its four channels stay separate until playback.
 print['glass-rain'] = await overview('public/audio/field/glass-rain.ogg')
-writeFileSync('src/ui/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)
+writeFileSync('src/interface/instruments/field/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)

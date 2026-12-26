@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { checkoutImports } from '../build/checkout-paths.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
@@ -15,36 +17,41 @@ const pairs = [
 const rate = 48000, half = 2.5
 
 /** A page with the sound of the app, or nothing: the unit tests stay usable without Chrome. */
-async function soundPage(t) {
+async function soundPage(t, dir = process.cwd()) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
     if (!/is not found|Executable doesn't exist/.test(error.message)) throw error
   })
   if (!browser) return void t.skip('Chrome is not installed')
   t.after(() => browser.close())
-  const { outputFiles } = await build({
-    stdin: {
-      contents: `
-        export { SoundMixer } from './src/sim/sound-morph'
-        export { SlideTrack } from './src/sim/slides'
-        export { rooms as reverbRooms } from './src/sim/reverb-design'
-        export { eventLog } from './src/sim/event-log'
-        export { liveSettings } from './src/sim/modulation'
-        export { riverFlow } from './src/sim/discharge'
-        export { areaResponse } from './src/sim/environmental-acoustics'
-        export { defaults, preset, presets } from './src/sim/settings'
-      `,
-      resolveDir: process.cwd(),
-    },
-    bundle: true, target: 'es2022', write: false, format: 'esm',
-  })
+  const source = await soundSource(dir)
   const page = await browser.newPage()
   await page.route('https://cascade.test/**', async (route) => {
     const file = new URL(route.request().url()).pathname
     if (file === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Sound</title>' })
-    return route.fulfill({ contentType: 'audio/wav', body: await readFile(`public${file}`) })
+    return route.fulfill({ contentType: 'audio/wav', body: await readFile(join(dir, 'public', file)) })
   })
   await page.goto('https://cascade.test/')
-  return { page, source: outputFiles[0].text }
+  return { page, source }
+}
+
+async function soundSource(dir) {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: checkoutImports(dir, `
+        export { SoundMixer } from './src/simulation/sound/sound-morph'
+        export { SlideTrack } from './src/simulation/tours/transitions/slides'
+        export { rooms as reverbRooms } from './src/simulation/effects/reverb/reverb-design'
+        export { eventLog } from './src/simulation/events/event-log'
+        export { liveSettings } from './src/simulation/modulation/modulation'
+        export { riverFlow } from './src/simulation/water/discharge'
+        export { areaResponse } from './src/simulation/sound/rooms/environmental-acoustics'
+        export { defaults, preset, presets } from './src/simulation/settings/settings'
+      `),
+      resolveDir: dir,
+    },
+    bundle: true, target: 'es2022', write: false, format: 'esm',
+  })
+  return outputFiles[0].text
 }
 
 test('whole scenes play without a hole or a bad sample, at their level, and stop with their scene', async (t) => {
@@ -206,7 +213,7 @@ test('a water recording that did not load is asked for once in each scene until 
 })
 
 /** Runs in the page. */
-async function renderPair({ source, names, rate, half, jump }) {
+async function renderPair({ source, names, rate, half, jump, measure = false }) {
   const { SoundMixer, areaResponse, liveSettings, preset, presets, riverFlow } =
     await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
   let seed = 77
@@ -236,7 +243,11 @@ async function renderPair({ source, names, rate, half, jump }) {
     }
   }
   const mixer = new SoundMixer(ctx)
-  const scenes = names.map((name) => preset(presets.findIndex((scene) => scene.name === name)))
+  const scenes = names.map((name) => {
+    const index = presets.findIndex((scene) => scene.name === name)
+    if (index < 0) throw Error('Missing audio fixture ' + name)
+    return preset(index)
+  })
   const clock = { value: 0, readTick: mixer.readTick }
   // At 25 ticks/s the 2.5 s boundary lies between two ticks.
   // Cut on the same tick that first reads the second scene.
@@ -283,6 +294,23 @@ async function renderPair({ source, names, rate, half, jump }) {
     const side = Math.min(Math.max(...power.slice(i - 4, i)), Math.max(...power.slice(i + 1, i + 5)))
     return side > 1e-7 && level < side * 1e-4 ? [i / 200] : []
   })
+  if (measure) {
+    // Measure each ear separately, including the fade and the cut. Keep the
+    // samples in Chrome. Only the peak and RMS of each 5 ms window leave it.
+    return ears.map(ear => {
+      const windows = []
+      for (let at = 0; at < ear.length; at += step) {
+        let sum = 0, peak = 0
+        for (const sample of ear.subarray(at, at + step)) {
+          if (!Number.isFinite(sample)) throw Error('Invalid audio sample near ' + at / rate)
+          sum += sample * sample
+          peak = Math.max(peak, Math.abs(sample))
+        }
+        windows.push([Math.sqrt(sum / step), peak])
+      }
+      return windows
+    })
+  }
   return { levels, bad, holes: holes.slice(0, 5), cuts, started, endless, running: running.size }
 }
 
@@ -318,4 +346,86 @@ test('a video transition keeps both listeners on their own stages until B takes 
   const pair = [[110, false], [165, true]]
   assert.deepEqual(trace.visits, [...pair, ...pair, ...pair, ...pair, [165, false]])
   assert.ok(trace.peaks.every(peak => peak > .001), JSON.stringify(trace.peaks))
+})
+
+// Compare the energy envelope, allowing floating point noise near silence.
+// A lost channel or a short dropout can disappear in a five-second average.
+function compareEars(reference, actual, label) {
+  assert.equal(reference.length, 2)
+  assert.equal(actual.length, 2)
+  let worst = 0
+  for (const [ear, windows] of reference.entries()) {
+    const side = ear ? 'right' : 'left'
+    assert.ok(windows.some(([rms]) => rms > 0.001), label + ' silent reference ' + side)
+    assert.equal(actual[ear].length, windows.length)
+    for (const [i, expected] of windows.entries()) {
+      for (const [j, name] of ['RMS', 'peak'].entries()) {
+        const value = actual[ear][i][j]
+        const delta = Math.abs(value - expected[j])
+        worst = Math.max(worst, delta)
+        assert.ok(delta <= 0.00001 + expected[j] * 0.01,
+          `${label} ${side} at ${i * 5} ms ${name} expected ${expected[j]}, got ${value}`)
+      }
+    }
+  }
+  return worst
+}
+
+test('stereo comparison catches a missing channel and a 5 ms dropout', () => {
+  const both = [[[0.2, 0.3], [0.2, 0.3]], [[0.1, 0.2], [0.1, 0.2]]]
+  assert.equal(compareEars(both, both, 'control'), 0)
+  assert.throws(() => compareEars(both, [both[0], [[0, 0], [0, 0]]], 'mute'), /right at 0 ms RMS/)
+  assert.throws(() => compareEars(both, [[[0.2, 0.3], [0, 0]], both[1]], 'gap'), /left at 5 ms RMS/)
+  assert.throws(() => compareEars(both, [both[0], [[0.1, 1], [0.1, 0.2]]], 'spike'), /right at 0 ms peak/)
+})
+
+if (process.env.WATERFALL_AUDIO_BASE) {
+  test('both channels follow the reference through edits and scene cuts', async t => {
+    const { page, source } = await soundPage(t) ?? {}
+    if (!page) return
+    const reference = await soundPage(t, process.env.WATERFALL_AUDIO_BASE)
+    if (!reference) return
+    for (const { names } of pairs) for (const jump of [false, true]) {
+      const label = (jump ? 'cut ' : 'edit ') + names.join(' to ')
+      const options = { names, jump, rate, half, measure: true }
+      const before = await reference.page.evaluate(renderPair, { ...options, source: reference.source })
+      const after = await page.evaluate(renderPair, { ...options, source })
+      const delta = compareEars(before, after, label)
+      t.diagnostic(`${label} — ${before[0].length} windows per channel, maximum difference ${delta}`)
+    }
+  })
+}
+
+test('a solo WF-33 reaches both output channels and its strip mute silences them', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const ears = await page.evaluate(async ({ source, rate }) => {
+    const { SoundMixer, defaults } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const ctx = new OfflineAudioContext(2, 2 * rate, rate)
+    const mixer = new SoundMixer(ctx)
+    const scene = { ...defaults, audioLevel: 75, audioWf33: 85, audioMixWf33Solo: 1, audioResponse: 0 }
+    async function tick(time) {
+      mixer.update(0, 10, { ...scene, audioMixWf33Mute: Number(time >= 1) }, time)
+      await mixer.ready
+      mixer.schedule(time)
+    }
+    await tick(0)
+    const ticks = Array.from({ length: 49 }, (_, i) => {
+      const time = (i + 1) / 25
+      return ctx.suspend(time).then(() => tick(time)).finally(() => ctx.resume())
+    })
+    const [pcm] = await Promise.all([ctx.startRendering(), ...ticks])
+    mixer.close()
+    return [0, 1].map(channel => {
+      const samples = pcm.getChannelData(channel)
+      const peak = (start, end) => samples.subarray(start * rate, end * rate)
+        .reduce((level, value) => Math.max(level, Math.abs(value)), 0)
+      return { playing: peak(0.1, 1), muted: peak(1.8, 2) }
+    })
+  }, { source, rate })
+  for (const { playing, muted } of ears) {
+    assert.ok(playing > 0.001 && playing < 1, JSON.stringify(ears))
+    assert.ok(muted < 0.0001, JSON.stringify(ears))
+  }
 })

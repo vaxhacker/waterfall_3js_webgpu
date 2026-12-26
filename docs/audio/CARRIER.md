@@ -1,6 +1,6 @@
 # Divine Moment of Truth
 
-This window plays the original [Carrier pair](../../src/sim/carrier.ts). Opening it leaves playback, source level, the mixer and the current scene alone. With audio running, bring up **Level** gently to hear the pair. Closing the window leaves it playing. Bring Level to zero for silence.
+This window plays the original [Carrier pair](../../src/simulation/instruments/carrier/carrier.ts). Opening it leaves playback, source level, the mixer and the current scene alone. With audio running, bring up **Level** gently to hear the pair. Closing the window leaves it playing. Bring Level to zero for silence.
 
 ## Hear the beat
 

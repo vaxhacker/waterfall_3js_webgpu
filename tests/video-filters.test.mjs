@@ -97,7 +97,7 @@ if (process.env.CASCADE_DAWN)
     const { GPUBufferUsage: B, GPUMapMode: M } = globals
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
-    const filters = await readFile('src/gpu/video-filters.wgsl', 'utf8')
+    const filters = await readFile('src/renderer/picture/film/video-filters.wgsl', 'utf8')
     const count = 64 * 32
     const depth = 5
     const size = count * m.filters.length * depth * 16

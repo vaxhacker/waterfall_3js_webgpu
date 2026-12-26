@@ -7,8 +7,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['settings', 'config', 'share', 'tours', 'crossfader', 'camera', 'dynamics', 'macros', 'modulation']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['settings/settings', 'scenes/sharing/config', 'scenes/sharing/share', 'tours/tours', 'scenes/crossfader/crossfader', 'camera/camera', 'core/dynamics', 'modulation/macros/macros', 'modulation/modulation']
+      .map(name => `export * from './src/simulation/${name}'`).join('\n'),
   },
   platform: 'node', format: 'esm', bundle: true, write: false, minify: true, target: 'es2022',
 })

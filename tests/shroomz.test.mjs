@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -7,18 +6,19 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './src/ui/shroomz-settings'
-      export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
-      export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
-      export { shroomDrawings } from './src/ui/shroom-shapes'
-      export { shroomGrids, shroomIndices } from './src/gpu/shroom-grid'
-      export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
-      export { rootedPatches } from './src/gpu/planting'
-      export { cliffGround } from './src/gpu/lake-cliff'
-      export { Terrain } from './src/sim/terrain'
-      export { mushrooms } from './src/sim/life'
-      export { controls, defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './src/interface/plants/mushrooms/shroomz-settings'
+      export { shroomDefaults, shroomTraits, shroomUniforms } from './src/simulation/plants/mushrooms/shroom-traits'
+      export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/interface/plants/mushrooms/shroomz-play'
+      export { shroomDrawings } from './src/interface/plants/mushrooms/shroom-shapes'
+      export { shroomGrids, shroomIndices } from './src/renderer/plants/mushrooms/shroom-grid'
+      export { globalsCode } from './src/renderer/core/globals'
+      export { ShroomMonitor, shroomNumbers } from './src/renderer/plants/mushrooms/shroom-monitor'
+      export { rootedPatches } from './src/renderer/plants/planting'
+      export { cliffGround } from './src/renderer/land/lake-cliff/lake-cliff'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { mushrooms } from './src/simulation/objects/life'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { otherLocations, settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -26,7 +26,7 @@ const { outputFiles } = await build({
 })
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
-  ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
+  globalsCode, ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
   shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -179,7 +179,7 @@ test('the picker draws each kind in ink while preserving the scene species numbe
 })
 
 test('the example changes the numbers of the shader that it means to', async () => {
-  const code = await readFile('src/gpu/common.wgsl', 'utf8'), start = code.indexOf('struct Globals {')
+  const code = globalsCode, start = code.indexOf('struct Globals {')
   const fields = code.slice(start, code.indexOf('\n}', start)).replace(/\/\/.*$/gm, '')
   const places = {}
   let at = 0

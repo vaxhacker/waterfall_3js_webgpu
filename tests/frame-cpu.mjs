@@ -4,22 +4,23 @@ import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { checkoutImports } from '../build/checkout-paths.mjs'
 
 async function simulation(dir) {
   const { version } = JSON.parse(await readFile(resolve(dir, 'package.json')))
   const bundle = await build({
     stdin: {
       resolveDir: dir,
-      contents: `
-      export { preset } from './src/sim/settings'
-      export { sceneIndex } from './src/sim/tours'
-      export { Simulation } from './src/sim/dynamics'
-      export * from './src/sim/modulation'
-      export { pairedMorph } from './src/sim/slides'
-      export { prepare } from './src/gpu/preparation'
-      export { DeviceBudget, frameSize } from './src/sim/device-budget'
-      export { AutoFit } from './src/sim/auto-fit'
-    `,
+      contents: checkoutImports(dir, `
+      export { preset } from './src/simulation/settings/settings'
+      export { sceneIndex } from './src/simulation/tours/tours'
+      export { Simulation } from './src/simulation/core/dynamics'
+      export * from './src/simulation/modulation/modulation'
+      export { pairedMorph } from './src/simulation/tours/transitions/slides'
+      export { prepare } from './src/renderer/land/terrain/preparation'
+      export { DeviceBudget, frameSize } from './src/simulation/performance/device-budget'
+      export { AutoFit } from './src/simulation/performance/auto-fit'
+    `),
     },
     platform: 'node',
     target: 'es2022',

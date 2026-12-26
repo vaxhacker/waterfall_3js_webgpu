@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'tekher-design', 'tekher-pattern', 'settings', 'camera', 'config', 'share', 'modulation',
-      'audio-design', 'dynamics', 'recipe',
-    ].map((id) => `export * from './src/sim/${id}'`).join('\n'),
+      'instruments/tekher/tekher-design', 'instruments/tekher/tekher-pattern', 'settings/settings', 'camera/camera', 'scenes/sharing/config', 'scenes/sharing/share', 'modulation/modulation',
+      'sound/audio-design', 'core/dynamics', 'settings/recipe',
+    ].map((id) => `export * from './src/simulation/${id}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', minify: true, target: 'es2022',

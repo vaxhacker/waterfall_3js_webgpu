@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['sankyoku-rhythm', 'sankyoku-design', 'sankyoku-kernel', 'sankyoku-phrase', 'modulation', 'settings', 'config', 'mixer']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['instruments/sankyoku/sankyoku-rhythm', 'instruments/sankyoku/sankyoku-design', 'instruments/sankyoku/sankyoku-kernel', 'instruments/sankyoku/sankyoku-phrase', 'modulation/modulation', 'settings/settings', 'scenes/sharing/config', 'sound/mixer/mixer']
+      .map(name => `export * from './src/simulation/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   write: false, bundle: true, platform: 'node', format: 'esm', target: 'es2022', minify: true,

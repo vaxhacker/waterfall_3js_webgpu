@@ -9,11 +9,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/growroom-bank'
-      export { pigment, plantInk } from './src/ui/growroom-ink'
-      export { Brushwork, nextFrame } from './src/ui/brushwork'
-      export { controls, defaults } from './src/sim/settings'
-      export { hempForms, plantLayouts } from './src/sim/scenery'
+      export * from './src/interface/plants/growroom/growroom-bank'
+      export { pigment, plantInk } from './src/interface/plants/growroom/growroom-ink'
+      export { Brushwork, nextFrame } from './src/interface/controls/brushwork'
+      export { controls, defaults } from './src/simulation/settings/settings'
+      export { hempForms, plantLayouts } from './src/simulation/land/terrain/scenery'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -64,7 +64,7 @@ test('a shadow falls only under a plant, and grows with it', () => {
 })
 
 test('the drawing shares the pigments of the scene, so no form turns gray', async () => {
-  const [hemp, growth] = await Promise.all(['hemp', 'growth'].map(name => readFile(`src/gpu/${name}.wgsl`, 'utf8')))
+  const [hemp, growth] = await Promise.all(['plants/growroom/hemp', 'plants/growth'].map(name => readFile(`src/renderer/${name}.wgsl`, 'utf8')))
   for (const [name, ink] of Object.entries(g.pigment)) {
     const source = `vec3f(${ink.map(x => String(x).replace(/^0\./, '.')).join()})`
     assert.ok((hemp + growth).includes(source), `${name} is ${source} in the drawing only`)

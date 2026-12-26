@@ -5,10 +5,10 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'settings', 'music-follow', 'music-motion', 'music-accent', 'music-looks', 'modulation',
-      'sidechain', 'sidechain-presets', 'camera', 'config', 'dynamics', 'tours', 'share',
-      'environmental-acoustics', 'environmental-design', 'crossfader', 'recipe', 'macro-sessions',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      'settings/settings', 'modulation/music/music-follow', 'modulation/music/music-motion', 'modulation/music/music-accent', 'modulation/music/music-looks', 'modulation/modulation',
+      'modulation/sidechain/sidechain', 'modulation/sidechain/sidechain-presets', 'camera/camera', 'scenes/sharing/config', 'core/dynamics', 'tours/tours', 'scenes/sharing/share',
+      'sound/rooms/environmental-acoustics', 'modulation/sensors/environmental-design', 'scenes/crossfader/crossfader', 'settings/recipe', 'tours/built-in/macro-sessions',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',

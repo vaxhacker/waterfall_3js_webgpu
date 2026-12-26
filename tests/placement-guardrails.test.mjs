@@ -9,21 +9,21 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { applyPatch } from './src/sim/recipe'
-      export { HushStudio } from './src/ui/hush'
-      export { TinselStudio } from './src/ui/tinsel'
-      export { DeerMap } from './src/ui/deer-map'
-      export { TreeMap } from './src/ui/tree-map'
-      export { Herding } from './src/ui/herding'
-      export { Planting } from './src/ui/planting'
-      export { deerPlaces, deerKey, deerSpace } from './src/ui/deer-places'
-      export { treePlaces, treesKey, treeSpace } from './src/ui/tree-places'
-      export { poolArea } from './src/ui/deer-land'
-      export { hushLooks } from './src/ui/hush-settings'
-      export { tinselLooks } from './src/ui/tinsel-settings'
-      export { apart, finish, groupFor } from './src/ui/sites'
-      export { fitsFrame, openingShot, screens, seenIn, tallOf } from './src/ui/herd-view'
-      export { landOf } from './src/gpu/deer-sites'
+      export { applyPatch } from './src/simulation/settings/recipe'
+      export { HushStudio } from './src/interface/objects/deer/hush'
+      export { TinselStudio } from './src/interface/plants/christmas/tinsel'
+      export { DeerMap } from './src/interface/objects/deer/deer-map'
+      export { TreeMap } from './src/interface/plants/christmas/tree-map'
+      export { Herding } from './src/interface/objects/deer/herding'
+      export { Planting } from './src/interface/plants/planting'
+      export { deerPlaces, deerKey, deerSpace } from './src/interface/objects/deer/deer-places'
+      export { treePlaces, treesKey, treeSpace } from './src/interface/plants/christmas/tree-places'
+      export { poolArea } from './src/interface/objects/deer/deer-land'
+      export { hushLooks } from './src/interface/objects/deer/hush-settings'
+      export { tinselLooks } from './src/interface/plants/christmas/tinsel-settings'
+      export { apart, finish, groupFor } from './src/interface/objects/sites'
+      export { fitsFrame, openingShot, screens, seenIn, tallOf } from './src/interface/objects/deer/herd-view'
+      export { landOf } from './src/renderer/objects/deer/deer-sites'
       export const resize = (width, height) => { innerWidth = width; innerHeight = height }
     `,
   },

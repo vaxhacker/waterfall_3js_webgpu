@@ -236,7 +236,7 @@ if (process.env.CASCADE_DAWN)
         }
       })
 
-      // Short version of docs/reviews/IMPACT-LEVEL.md with the preset's
+      // Repeated drops once left square shelves in this scene. The preset's
       // actual terrain, drizzle, automatic skips and 30 Hz display cadence.
       await t.test('repeated Ball drops in Nothing but Rings', async () => {
         const sim = new m.Simulation()

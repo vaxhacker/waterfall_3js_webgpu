@@ -8,10 +8,10 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'settings', 'tours', 'scene-search', 'tour-search', 'recipe', 'config',
-      'macro-dials', 'macro-presets', 'macros', 'modulation', 'camera', 'nappe',
-      'discharge', 'growth', 'scene-detectors', 'grain-score', 'break-score', 'sequencer', 'return-design',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      'settings/settings', 'tours/tours', 'scenes/scene-search', 'tours/tour-search', 'settings/recipe', 'scenes/sharing/config',
+      'modulation/macros/macro-dials', 'modulation/macros/macro-presets', 'modulation/macros/macros', 'modulation/modulation', 'camera/camera', 'water/falls/nappe',
+      'water/discharge', 'plants/growth', 'modulation/sensors/scene-detectors', 'instruments/grains/grain-score', 'instruments/drums/break-score', 'sound/sequencer', 'effects/echo/return-design',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n'),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })

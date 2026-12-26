@@ -8,12 +8,12 @@ const { outputFiles } = await build({
   // between loading the bundle and drawing. Keep this device's flags local.
   define: { GPUBufferUsage: JSON.stringify({ MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }) },
   stdin: {
-    contents: `export * from './src/sim/ice-front'
-      export { frontPasses, IceFrontDraw, wallIndices } from './src/gpu/ice-front'
-      export { foothills, hillRows } from './src/gpu/foothills'
-      export { fieldKey } from './src/gpu/field'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { liveSettings } from './src/sim/modulation'`,
+    contents: `export * from './src/simulation/water/ice/ice-front'
+      export { IceFrontDraw, wallIndices } from './src/renderer/water/ice/ice-front'
+      export { foothills, hillRows } from './src/renderer/land/terrain/foothills'
+      export { fieldKey } from './src/renderer/land/terrain/field'
+      export { defaults, preset, presets } from './src/simulation/settings/settings'
+      export { liveSettings } from './src/simulation/modulation/modulation'`,
     resolveDir: process.cwd(),
   },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text', '.bin': 'binary' },
@@ -99,7 +99,7 @@ test('more falls join the ones that are there, and one grows out of nothing', ()
 })
 
 test('the shader finds the column behind a place the way the wall was laid out', async () => {
-  const code = await readFile('src/gpu/ice-front.wgsl', 'utf8'), shape = m.iceFrontShape(cold, front, wide), lead = m.frontLead(cold)
+  const code = await readFile('src/renderer/water/ice/ice-front.wgsl', 'utf8'), shape = m.iceFrontShape(cold, front, wide), lead = m.frontLead(cold)
   assert.match(code, /bend=1\.\+\.75\*\(pow\(\(x-lead\)\*\(x-lead\)\+\.16,\.4\)-pow\(lead\*lead\+\.16,\.4\)\)/)
   assert.equal(Number(/atan\(x\/bend\)\/([\d.]+)\+/.exec(code)[1]), m.frontReach)
   for (const i of [3, 200, 480, 700, 950]) {
@@ -121,7 +121,7 @@ test('capes throw long shadows when the sun is low, and none reaches the edge at
 })
 
 test('the shader has room for all of it and falls with gravity', async () => {
-  const code = await readFile('src/gpu/ice-front.wgsl', 'utf8')
+  const code = await readFile('src/renderer/water/ice/ice-front.wgsl', 'utf8')
   const room = Object.fromEntries([...code.matchAll(/(\w+):array<vec4f,(\d+)>/g)].map(([, name, n]) => [name, Number(n)]))
   for (const key of ['columns', 'falls', 'bergs']) assert.equal(room[key] * 4, m.frontRoom[key] * m.frontStride[key], key)
   assert.match(/fn frontFlight[\s\S]*?\n}/.exec(code)[0], /g\.physics\.x/)

@@ -7,18 +7,18 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import './src/ui/hush'
-      import './src/ui/studio-window'
-      import { landscapes } from './src/gpu/cache'
-      import { CameraRig } from './src/sim/camera'
-      import { readDeer } from './src/sim/placed-deer'
-      import { inPicture } from './src/sim/scene-crop'
-      import { applyPatch } from './src/sim/recipe'
-      import { preset, presets } from './src/sim/settings'
-      import { hushKeys, hushLooks } from './src/ui/hush-settings'
-      import { herdingOf } from './src/ui/herding'
-      import { revealSetting } from './src/ui/reveal'
-      import { updateWindowStyle } from './src/ui/window-theme'
+      import './src/interface/objects/deer/hush'
+      import './src/interface/windows/studio-window'
+      import { landscapes } from './src/renderer/land/terrain/cache'
+      import { CameraRig } from './src/simulation/camera/camera'
+      import { readDeer } from './src/simulation/objects/deer/placed-deer'
+      import { inPicture } from './src/simulation/camera/scene-crop'
+      import { applyPatch } from './src/simulation/settings/recipe'
+      import { preset, presets } from './src/simulation/settings/settings'
+      import { hushKeys, hushLooks } from './src/interface/objects/deer/hush-settings'
+      import { herdingOf } from './src/interface/objects/deer/herding'
+      import { revealSetting } from './src/interface/settings/reveal'
+      import { updateWindowStyle } from './src/interface/windows/window-theme'
       const scene = preset(presets.findIndex(p => p.name === 'Golden Hour')), { terrain } = landscapes.read(scene)
       const shell = Object.assign(document.createElement('studio-window'), { id: 'hush', className: 'instrument', heading: 'HUSH', subtitle: 'Golden Hour' })
       const studio = document.createElement('hush-studio'), camera = new CameraRig()

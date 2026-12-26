@@ -8,16 +8,16 @@ export async function checkReverbInsert(page) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { defaults } from './src/sim/settings'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { areaResponse } from './src/sim/environmental-acoustics'
-        import { areaPresets } from './src/sim/environmental-design'
-        import { createInsert } from './src/sim/insert'
-        import { localPatch } from './src/sim/insert-design'
-        import { createMixer } from './src/sim/mixer'
-        import { reverbPresets } from './src/sim/reverb-design'
-        import { SoundMixer } from './src/sim/sound-morph'
-        import { tapeRack } from './src/sim/tape'
+        import { defaults } from './src/simulation/settings/settings'
+        import { audioNodes } from './src/simulation/sound/audio-nodes'
+        import { areaResponse } from './src/simulation/sound/rooms/environmental-acoustics'
+        import { areaPresets } from './src/simulation/modulation/sensors/environmental-design'
+        import { createInsert } from './src/simulation/sound/mixer/insert'
+        import { localPatch } from './src/simulation/sound/mixer/insert-design'
+        import { createMixer } from './src/simulation/sound/mixer/mixer'
+        import { reverbPresets } from './src/simulation/effects/reverb/reverb-design'
+        import { SoundMixer } from './src/simulation/sound/sound-morph'
+        import { tapeRack } from './src/simulation/effects/tape/tape'
         window.reverbTest = { defaults, audioNodes, areaResponse, areaPresets, createInsert,
           localPatch, createMixer, reverbPresets, SoundMixer, tapeRack }
       `,

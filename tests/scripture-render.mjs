@@ -8,12 +8,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { scriptureVoice } from './src/sim/scripture'
-      import { scriptureCuts } from './src/sim/scripture-design'
-      import { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
-      import { audioNodes } from './src/sim/audio-nodes'
-      import { defaults } from './src/sim/settings'
-      import { createStudio } from './src/sim/sound-studio'
+      import { scriptureVoice } from './src/simulation/instruments/scripture/scripture'
+      import { scriptureCuts } from './src/simulation/instruments/scripture/scripture-design'
+      import { createVoiceRack, voiceBuilders } from './src/simulation/sound/voice-rack'
+      import { audioNodes } from './src/simulation/sound/audio-nodes'
+      import { defaults } from './src/simulation/settings/settings'
+      import { createStudio } from './src/simulation/sound/sound-studio'
       window.speech = { scriptureVoice, scriptureCuts, createVoiceRack, voiceBuilders, audioNodes, defaults, createStudio }
     `,
   },

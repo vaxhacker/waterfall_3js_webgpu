@@ -41,5 +41,5 @@ const land = rings
   .sort((a, b) => area(b) - area(a))
   .map((ring) => ring.flatMap(([x, y], i) => i ? [x - ring[i - 1][0], y - ring[i - 1][1]] : [x, y]))
 
-writeFileSync('src/encyclopedia/land.json', '[\n' + land.map((ring) => JSON.stringify(ring)).join(',\n') + '\n]\n')
+writeFileSync('src/interface/encyclopedia/land.json', '[\n' + land.map((ring) => JSON.stringify(ring)).join(',\n') + '\n]\n')
 console.log(land.length, 'coasts,', land.flat().length / 2, 'points')

@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { asText, EventLog, eventLog, logger, sources } from './src/sim/event-log'
-      export { EventWatch } from './src/ui/event-watch'
-      export { eventText, findEvents } from './src/ui/event-words'
+      export { asText, EventLog, eventLog, logger, sources } from './src/simulation/events/event-log'
+      export { EventWatch } from './src/interface/events/event-watch'
+      export { eventText, findEvents } from './src/interface/events/event-words'
     `,
     resolveDir: process.cwd(),
   },
@@ -160,10 +160,10 @@ test('readers see an event at once, never altered, and a listener cannot loop', 
 
 test('the page tells the log about the console, files and stalls', async (t) => {
   // The version comes with the window that shows it. That needs a real page.
-  const noRelease = { name: 'no-release', setup({ onLoad }) { onLoad({ filter: /ui\/release\.ts$/ }, () => ({ contents: `export const version = '', versionLabel = ''` })) } }
+  const noRelease = { name: 'no-release', setup({ onLoad }) { onLoad({ filter: /interface\/shell\/release\.ts$/ }, () => ({ contents: `export const version = '', versionLabel = ''` })) } }
   const { outputFiles } = await build({
     plugins: [noRelease],
-    stdin: { contents: `import './src/ui/event-capture'; export { eventLog, logger } from './src/sim/event-log'`, resolveDir: process.cwd() },
+    stdin: { contents: `import './src/interface/events/event-capture'; export { eventLog, logger } from './src/simulation/events/event-log'`, resolveDir: process.cwd() },
     platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   })
   // Just enough of a page for the capture, which starts as it loads.

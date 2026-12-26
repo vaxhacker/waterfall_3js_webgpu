@@ -5,24 +5,24 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/forge'
-      export { forgeBell } from './src/sim/forge-bell'
-      export { forgeWheel as wheelGeometry } from './src/gpu/forge-wheel'
-      export { terraceArchitecture } from './src/gpu/terraces'
-      export { landscape } from './src/gpu/landscape'
-      export { Terrain } from './src/sim/terrain'
-      export { wheelHub, wheelYaw } from './src/sim/waterfront'
-      export { defaults, presets, preset } from './src/sim/settings'
-      export { terraceBank } from './src/ui/terraces'
-      export { starwood } from './src/sim/starwood-tour'
-      export { exactValue } from './src/sim/recipe'
-      export { assignable, modulate } from './src/sim/modulation'
-      export { macros, targetValue } from './src/sim/macros'
-      export { busAudible, mixerBuses } from './src/sim/mixer'
-      export { validateSettings, sceneJSON, restoreScene } from './src/sim/config'
-      export { readShare, shareURL } from './src/sim/share'
-      export { CameraRig } from './src/sim/camera'
-      export { Simulation } from './src/sim/dynamics'
+      export * from './src/simulation/buildings/forge/forge'
+      export { forgeBell } from './src/simulation/instruments/bells/forge-bell'
+      export { forgeWheel as wheelGeometry } from './src/renderer/buildings/forge/forge-wheel'
+      export { terraceArchitecture } from './src/renderer/buildings/terraces'
+      export { landscape } from './src/renderer/land/terrain/landscape'
+      export { Terrain } from './src/simulation/land/terrain/terrain'
+      export { wheelHub, wheelYaw } from './src/simulation/buildings/waterfront/waterfront'
+      export { defaults, presets, preset } from './src/simulation/settings/settings'
+      export { terraceBank } from './src/interface/buildings/terraces'
+      export { starwood } from './src/simulation/tours/built-in/starwood-tour'
+      export { exactValue } from './src/simulation/settings/recipe'
+      export { assignable, modulate } from './src/simulation/modulation/modulation'
+      export { macros, targetValue } from './src/simulation/modulation/macros/macros'
+      export { busAudible, mixerBuses } from './src/simulation/sound/mixer/mixer'
+      export { validateSettings, sceneJSON, restoreScene } from './src/simulation/scenes/sharing/config'
+      export { readShare, shareURL } from './src/simulation/scenes/sharing/share'
+      export { CameraRig } from './src/simulation/camera/camera'
+      export { Simulation } from './src/simulation/core/dynamics'
     `,
     resolveDir: process.cwd(),
   },
@@ -242,10 +242,10 @@ test('the phase clock survives modulation, reversal and a stationary wheel', () 
   const drive = new ForgeDrive()
   const dt = 1 / 120
   const still = { ...s, tideDrive: 0 }
-  const previous = drive.read(s, 25.6)
+  const previous = drive.motion(s, 25.6)
   drive.advance(still, 25.6, dt)
   // A scene with no recorded phase may start at any time.
-  near(drive.phase, new ForgeDrive().read(still, 0).phase)
+  near(drive.phase, new ForgeDrive().motion(still, 0).phase)
   drive.clear()
   drive.advance(s, 25.6, dt)
   near(drive.phase, (previous.phase + ((s.tideDrive * Math.PI) / 30) * dt) % tau)
@@ -269,7 +269,7 @@ test('the phase clock survives modulation, reversal and a stationary wheel', () 
       const t = 0.1 + i * dt
       drive.advance(run, t, dt)
       const [phase, tilt, time, key] = forgeUniforms(run, drive, t + dt)
-      near(phase, new ForgeDrive().read(run, t + dt).phase)
+      near(phase, new ForgeDrive().motion(run, t + dt).phase)
       if (time < dt - 1e-9) {
         near(tilt, 0)
         hits++

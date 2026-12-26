@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-const { outputFiles } = await build({ entryPoints: ['src/sim/audio-module.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
+const { outputFiles } = await build({ entryPoints: ['src/simulation/sound/audio-module.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
 const { audioModule, nextScene, sceneFailure } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('audio modules load through one helper, which alone knows about pages opened as files', async () => {
@@ -11,7 +11,7 @@ test('audio modules load through one helper, which alone knows about pages opene
   assert.ok(files.length > 500)
   const loaders = []
   for (const name of files) if ((await readFile(`src/${name}`, 'utf8')).includes('addModule')) loaders.push(name.replaceAll('\\', '/'))
-  assert.deepEqual(loaders, ['sim/audio-module.ts'], 'Use audioModule() from src/sim/audio-module.ts')
+  assert.deepEqual(loaders, ['simulation/sound/audio-module.ts'], 'Use audioModule() from src/simulation/sound/audio-module.ts')
 })
 
 test('a module is loaded once per context, from a blob online and from its own text in a file', async () => {

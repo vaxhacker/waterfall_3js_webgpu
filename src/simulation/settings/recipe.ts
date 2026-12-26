@@ -1,0 +1,106 @@
+/**
+ * One edit of a scene, with the settings that follow from it, and the list of
+ * edits that turns a plain scene into this one.
+ */
+import { audioDefaults } from '../sound/audio-design'
+import { isInsert } from '../sound/mixer/insert-design'
+import { isMacro } from '../modulation/macros/macro-dials'
+import { editMasters } from '../modulation/macros/macros'
+import { copyValues, draftFrame } from '../core/frames'
+import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
+
+/** A paused shot can keep its pixels during a strip or instrument edit.
+ * With a route present a drum or grain pattern could be driving the image.
+ * Only sound controls with an explicit owner can skip the draw. */
+export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
+  if (Object.keys(s.routes).length) return false
+  const keys = Object.keys(patch)
+  return keys.length > 0 && keys.every((key) => Object.hasOwn(audioDefaults, key) || isInsert(key))
+}
+
+/** The scene after one edit, as a view over the scene before it. Its own
+ * fields are all that the edit changes, including the controls which follow a
+ * selector or a macro, so a long recipe can assign them to a private copy. */
+export function patchView(s: Settings, patch: Partial<Settings>): Settings {
+  const material = patch.liquid
+  const next = Object.assign(
+    draftFrame(s),
+    patch.path === 'Upstream' ? { frameRadius: 0 } : {},
+    patch.theme ? palette(patch.theme) : {},
+    material
+      ? {
+          ...withLiquid(material),
+          temperature: material === 'Methane' ? -170 : 18,
+          boilingPoint: material === 'Methane' ? -161.5 : 100,
+        }
+      : {},
+    patch,
+  )
+  return editMasters(s, next, patch)
+}
+
+/** Shared by the live editor and the preset-reproduction check. Changes
+ * submitted explicitly in a recipe always win over selector defaults. */
+/** A pad without a size divides by zero. A scene that holds the result
+ * can't be opened again, so leave such numbers out. */
+export function finitePatch<T extends object>(patch: T): T {
+  const entries = Object.entries(patch), good = entries.filter(([, value]) => typeof value !== 'number' || Number.isFinite(value))
+  return good.length === entries.length ? patch : Object.fromEntries(good) as T
+}
+
+export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
+  return Object.assign(copyValues(s), patchView(s, patch))
+}
+
+export type EditableKey = {
+  [K in keyof Settings]: Settings[K] extends number | string | boolean ? K : never
+}[keyof Settings]
+/** Choosing one of these sets other settings as well. */
+export const selectors = ['theme', 'liquid', 'path'] as const
+const editable = (Object.keys(defaults) as (keyof Settings)[]).filter(
+  (key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !selectors.some((id) => id === key),
+)
+
+let last: { at: string; chosen: readonly EditableKey[]; baseline: Settings } | undefined
+/** The defaults under a scene's theme, material and camera path. Each choice
+ * copies every setting. A slider drag keeps all three, so keep the last. */
+function startingPoint(s: Settings) {
+  const at = selectors.map((key) => s[key]).join('|')
+  if (last?.at === at) return last
+  const chosen: EditableKey[] = []
+  let baseline = defaults
+  for (const key of selectors) {
+    if (s[key] === baseline[key]) continue
+    chosen.push(key)
+    baseline = applyPatch(baseline, { [key]: s[key] })
+  }
+  last = { at, chosen, baseline }
+  return last
+}
+
+// Recipe order matters. Choosing a material, theme or camera path can set
+// other controls, so compute the rest against those newly selected values.
+export function sceneRecipe(s: Settings): EditableKey[] {
+  const { chosen, baseline } = startingPoint(s)
+  const fields = [...chosen]
+  // Few settings have a route, and looking thousands of times for one that is not there is slow.
+  const routed = new Set<string>((Object.keys(s.routes) as Parameter[]).filter((key) => s.routes[key]))
+  for (const key of editable) {
+    // A route can move an untouched macro. Writing its factory center
+    // manually would bake a bank before the other dials are in place.
+    if (s[key] !== baseline[key] || (routed.has(key) && !isMacro(key) && Object.hasOwn(controls, key)))
+      fields.push(key)
+  }
+  return fields
+}
+
+/** Slider steps define drag sensitivity. An exact typed value may lie
+ * between drag positions, including the logarithmic viscosity steps. */
+export function exactValue(key: Parameter, input: string) {
+  const [, min, max, step] = controls[key]
+  // Much of the world types a decimal comma. Refuse 1,500, which could mean either.
+  const value = Number(input.trim().replace(/^(-?0?),|^(-?\d+),(?!\d{3}$)/, '$1$2.'))
+  if (!input.trim() || !Number.isFinite(value) || value < min || value > max) return
+  if (step === 1 && !Number.isInteger(value)) return
+  return value
+}

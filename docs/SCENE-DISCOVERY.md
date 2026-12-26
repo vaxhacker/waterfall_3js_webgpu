@@ -25,7 +25,7 @@ The six groups cover **Character**, **Material**, **Place**, **Light**, **Camera
 
 ## Ranking and limits
 
-[Scene search](../src/sim/scene-search.ts) builds a local index from each preset. [Find similar](../src/sim/scene-finder.ts) weights shared features by `ln((N + 1) / (frequency + 1))`. Rare traits are more helpful than ubiquitous ones. Each group contributes its highest match plus 32% of the next one. Material and character receive extra weight. Flow, gravity and the working liquid add a smaller physical comparison. Equal scores use catalog order.
+[Scene search](../src/simulation/scenes/scene-search.ts) builds a local index from each preset. [Find similar](../src/simulation/scenes/scene-finder.ts) weights shared features by `ln((N + 1) / (frequency + 1))`. Rare traits are more helpful than ubiquitous ones. Each group contributes its highest match plus 32% of the next one. Material and character receive extra weight. Flow, gravity and the working liquid add a smaller physical comparison. Equal scores use catalog order.
 
 The method compares scene settings and written tags. Two compositions with similar colors can rank far apart if their materials, subjects and settings differ. No pictures or audio leave the device during the search. It sees the stored preset, so an unsaved edit does not change the suggestions.
 

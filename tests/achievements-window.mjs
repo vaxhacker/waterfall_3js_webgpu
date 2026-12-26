@@ -37,7 +37,7 @@ export async function checkAchievementsWindow(page) {
   await app.evaluate((el, detail) => el.change({ detail }), mix)
 
   const before = await scene()
-  await app.evaluate((el) => el.openInstrument('achievements'))
+  await app.evaluate((el) => el.jumps.toApp('achievements'))
   await w.getByRole('option', { name: /^Ten Parts, unlocked/ }).click()
   await w.locator('achievement-card[data-id="ten-parts"] blockquote').waitFor()
   const row = w.getByRole('option', { name: /^Getting Your Feet Wet, unlocked/ })

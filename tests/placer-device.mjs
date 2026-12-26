@@ -7,13 +7,13 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/shroomz'
-    import './src/ui/spheres-studio'
-    import './src/ui/hush'
-    import './src/ui/tinsel'
-    import { preset, presets } from './src/sim/settings'
-    import { landscapes } from './src/gpu/cache'
-    import { applyPatch } from './src/sim/recipe'
+    import './src/interface/plants/mushrooms/shroomz'
+    import './src/interface/water/spheres/spheres-studio'
+    import './src/interface/objects/deer/hush'
+    import './src/interface/plants/christmas/tinsel'
+    import { preset, presets } from './src/simulation/settings/settings'
+    import { landscapes } from './src/renderer/land/terrain/cache'
+    import { applyPatch } from './src/simulation/settings/recipe'
     const base = preset(presets.findIndex(p => p.name === 'Lunar Falls'))
     const terrain = landscapes.read(base).terrain
     window.show = (tag, width) => {

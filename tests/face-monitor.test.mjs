@@ -6,14 +6,14 @@ import { monitorGlobals } from './monitor-globals.mjs'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { resolveDir: process.cwd(), contents: `export * from './src/gpu/face-monitor'; export { defaults } from './src/sim/settings'` },
+  stdin: { resolveDir: process.cwd(), contents: `export * from './src/renderer/buildings/mask/face-monitor'; export { defaults } from './src/simulation/settings/settings'` },
   loader: { '.wgsl': 'text', '.webp': 'empty', '.bin': 'empty', '.css': 'empty' },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the shader reads the numbers where the monitor puts them', async () => {
-  const code = await readFile('src/gpu/face.wgsl', 'utf8'), start = code.indexOf('struct Face {')
+  const code = await readFile('src/renderer/buildings/mask/face.wgsl', 'utf8'), start = code.indexOf('struct Face {')
   const fields = code.slice(start, code.indexOf('\n}', start)).replace(/\/\/.*$/gm, ''), places = {}
   let at = 0
   for (const [, name, type, count] of fields.matchAll(/(\w+)\s*:\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g)) {

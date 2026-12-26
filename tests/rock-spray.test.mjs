@@ -9,12 +9,12 @@ import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { placeRocks } from './src/gpu/placed-rocks'
-      export { RockSpray } from './src/gpu/rock-spray'
-      export { contactLanes, RockContact, strikesRock } from './src/sim/rock-contact'
-      export { seatRocks } from './src/sim/rock-seat'
-      export { readDocument } from './src/sim/shared-document'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { placeRocks } from './src/renderer/land/rocks/placed-rocks'
+      export { RockSpray } from './src/renderer/land/rocks/rock-spray'
+      export { contactLanes, RockContact, strikesRock } from './src/simulation/land/rocks/rock-contact'
+      export { seatRocks } from './src/simulation/land/rocks/rock-seat'
+      export { readDocument } from './src/simulation/scenes/sharing/shared-document'
+      export { settingLocations } from './src/interface/settings/jumps/setting-locations'
     `,
     resolveDir: process.cwd(),
   },
@@ -312,7 +312,7 @@ if (process.env.CASCADE_DAWN)
         let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
         floorField[0]=vec4f(length(alone-p),length(lit-own),wet.y-p.y,wet.z-p.z);
         floorField[1]=vec4f(length(clear-above),beside.x-p.x,beside.y-p.y,beside.z-p.z);
-      }`, 'rock-spray')
+      }`, '../src/renderer/land/rocks/rock-spray.wgsl')
     const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
     const [offset, turn, lift, reach, over, aside, up, out] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
     assert.deepEqual([offset, turn, over, aside], [0, 0, 0, 0])

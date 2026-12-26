@@ -6,8 +6,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'tape-design', 'tape-kernel', 'tape', 'mixer', 'settings', 'modulation', 'config', 'share', 'camera', 'dynamics',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      'effects/tape/tape-design', 'effects/tape/tape-kernel', 'effects/tape/tape', 'sound/mixer/mixer', 'settings/settings', 'modulation/modulation', 'scenes/sharing/config', 'scenes/sharing/share', 'camera/camera', 'core/dynamics',
+    ].map((name) => `export * from './src/simulation/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,

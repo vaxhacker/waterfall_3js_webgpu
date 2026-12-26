@@ -5,14 +5,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/settings'
-      export * from './src/sim/random'
-      export * from './src/sim/config'
-      export * from './src/sim/modulation'
-      export * from './src/sim/audio-design'
-      export * from './src/sim/insert-design'
-      export { scriptureWordsDefaults } from './src/sim/scripture-words'
-      export * from './src/sim/sidechain'
+      export * from './src/simulation/settings/settings'
+      export * from './src/simulation/scenes/random'
+      export * from './src/simulation/scenes/sharing/config'
+      export * from './src/simulation/modulation/modulation'
+      export * from './src/simulation/sound/audio-design'
+      export * from './src/simulation/sound/mixer/insert-design'
+      export { scriptureWordsDefaults } from './src/simulation/instruments/scripture/scripture-words'
+      export * from './src/simulation/modulation/sidechain/sidechain'
     `,
     resolveDir: '.',
   },

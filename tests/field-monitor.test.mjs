@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/field-monitor.ts'],
+  entryPoints: ['src/simulation/instruments/field/field-monitor.ts'],
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 const { createFieldMonitor } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -48,8 +48,8 @@ const { outputFiles: extras } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/night-glass', 'sim/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
-      'sim/modulation', 'sim/mixer', 'ui/instrument-catalog', 'ui/mixer-address',
+      'simulation/instruments/night-glass/night-glass', 'simulation/sound/audio-module', 'simulation/instruments/field/field-library', 'simulation/instruments/field/field-design', 'simulation/instruments/field/field-player', 'simulation/instruments/field/field-mic-design', 'simulation/instruments/field/field-room', 'simulation/scenes/sharing/config', 'simulation/settings/settings',
+      'simulation/modulation/modulation', 'simulation/sound/mixer/mixer', 'interface/apps/instrument-catalog', 'interface/sound/mixer/mixer-address',
     ].map(name => `export * from './src/${name}'`).join('\n'),
   },
   platform:'node', format:'esm', bundle:true, write:false, minify:true, target:'es2022',
@@ -122,35 +122,36 @@ test('silent optional takes do not fetch and rapid changes cannot resurrect a st
   }
   const gain = () => ({ connect() {}, gain: {} })
   const player = m.createFieldPlayer({ ctx, gain, set() {} }, shelf, gain(), gain())
+  const update = settings => player.update(settings, ctx.currentTime, { intensity: 0, landing: 0, impact: undefined })
   const selected = { ...m.defaults, audioFieldTake: 2, audioField: 70 }
-  player.update({ ...selected, audioField: 0 })
-  assert.equal(player.read(), undefined)
+  update({ ...selected, audioField: 0 })
+  assert.equal(player.view(), undefined)
   assert.equal(decodes, 0)
-  player.update(selected)
+  update(selected)
   const slow = player.ready
   for (let i = 0; i < 400; i++) {
     ctx.currentTime = i / 10000
-    player.update({ ...selected, audioFieldTake: 3 })
+    update({ ...selected, audioFieldTake: 3 })
   }
   assert.equal(drops, 1)
   assert.equal(decodes, 1, 'the sweep coalesces while device time is inside the edit window')
   ctx.currentTime = .1
   const live = { ...selected, audioFieldTake: 3 }
-  player.update(live)
+  update(live)
   const clip = { start: 0, buffer: { length: 8, numberOfChannels: 0, duration: 8, sampleRate: 1 } }
   downloads[1].resolve(clip)
   await player.ready
   downloads[0].resolve(clip)
   await slow
-  assert.equal(player.read().take, 3)
+  assert.equal(player.view().take, 3)
   for (let i = 1; i < 36000; i++) {
     ctx.currentTime = .1 + i/60
-    player.update(live)
+    update(live)
   }
   assert.equal(starts, 1)
   assert.equal(decodes, 2)
   player.close()
-  player.update(selected)
+  update(selected)
   assert.equal(decodes, 2)
 })
 
@@ -317,7 +318,7 @@ test('Glass rain is a built-in quad take and survives a saved mic scene', async 
 test('takes have short previews, bounded audio and either credits or a local generator', async () => {
   const { readFile, stat } = await import('node:fs/promises')
   const text = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
-  const previews = JSON.parse(await readFile('src/ui/field-previews.json', 'utf8'))
+  const previews = JSON.parse(await readFile('src/interface/instruments/field/field-previews.json', 'utf8'))
   assert.match(text, /creativecommons.org\/publicdomain\/zero\/1.0\//)
   assert.equal(m.fieldRecordings[0].file, 'water')
   const peaks = new Set()

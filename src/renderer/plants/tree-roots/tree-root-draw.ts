@@ -1,0 +1,92 @@
+/**
+ * The mesh of every mangrove and palm root in a scene, as it grows and as the
+ * graphics card holds it. How a scene uses it is in tree-root-object.ts.
+ */
+import { copySettings } from '../../../simulation/core/frames'
+import { slideShape } from '../../../simulation/land/rock-slide/rock-slide'
+import type { Settings } from '../../../simulation/settings/settings'
+import type { Terrain } from '../../../simulation/land/terrain/terrain'
+import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../../../simulation/plants/tree-roots/tree-roots'
+import { growTrees, type TreeMesh } from './tree-roots'
+
+/** One draw for all of them, from the ground of their scene. */
+export class TreeRootDraw {
+  private key = ''
+  private place = ''
+  private growth: Generator<void, TreeMesh | undefined, void> | undefined
+  private buffers: { vertices: GPUBuffer; indices: GPUBuffer; count: number } | undefined
+  /** Changes with the mesh, so the sun redraws its shadow. */
+  revision = 0
+  constructor(private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer) {}
+
+  /** A new scene grows its trees before its first frame. While a setting
+   * moves, the old trees stay up and the new ones grow one per frame. A
+   * saved picture asks for the current trees at once. */
+  update(s: Settings, terrain: Terrain, area: string, palms: Float32Array, level: number, finish = false) {
+    const on = hasTreeRoots(s)
+    const place = on ? area + '/' + level : ''
+    const key = on
+      ? [place, slideShape(s), hasMangroves(s), rootedPalms(s), s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
+          ...Object.keys(treeRoots.defaults).map((k) => s[k as keyof typeof treeRoots.defaults])].join('/')
+      : ''
+    const live = !finish && !!this.buffers && place === this.place
+    // Finish the trees under way before starting on a newer setting, so a
+    // long drag still shows its progress.
+    if (key !== this.key && !(live && this.growth)) {
+      this.key = key
+      this.place = place
+      this.growth = key ? growTrees(copySettings(s), terrain, palms.slice(), level) : undefined
+      if (!key) this.replace(undefined)
+    }
+    if (!this.growth) {
+      // A drag can return to the mesh we just finished before the next frame.
+      this.stale = false
+      return
+    }
+    let step = this.growth.next()
+    while (!live && !step.done) step = this.growth.next()
+    if (!step.done) return
+    this.growth = undefined
+    this.replace(step.value)
+    // The setting may have moved on meanwhile. Another frame picks it up.
+    this.stale = key !== this.key
+  }
+  private stale = false
+  /** More frames are needed to show the current settings. */
+  get growing() {
+    return !!this.growth || this.stale
+  }
+  private replace(mesh: TreeMesh | undefined) {
+    this.release()
+    this.revision++
+    this.stale = false
+    if (!mesh) return
+    this.buffers = {
+      vertices: this.upload(mesh.vertices), indices: this.upload(mesh.indices), count: mesh.indices.length,
+    }
+  }
+  /** The mesh, for what grows on it. */
+  get mesh() {
+    return this.buffers
+  }
+  get active() {
+    return !!this.buffers
+  }
+  draw(pass: GPURenderPassEncoder) {
+    if (!this.buffers) return
+    pass.setVertexBuffer(0, this.buffers.vertices)
+    pass.setIndexBuffer(this.buffers.indices, 'uint32')
+    pass.drawIndexed(this.buffers.count)
+  }
+  private release() {
+    this.buffers?.vertices.destroy()
+    this.buffers?.indices.destroy()
+    this.buffers = undefined
+  }
+  destroy() {
+    this.release()
+    this.growth = undefined
+    this.stale = false
+    this.key = ''
+  }
+}

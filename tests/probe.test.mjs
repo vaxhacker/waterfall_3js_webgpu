@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import { DataUtils, Vector3 } from 'three'
 import { build } from 'esbuild'
@@ -8,10 +9,10 @@ import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/eyedropper'
-      export * from './src/ui/probe-aim'
-      export { rockOut } from './src/sim/rock-profile'
-      export { lanesAt, slideLanes } from './src/sim/slide-flow'`,
+    contents: `export * from './src/simulation/camera/probe/eyedropper'
+      export * from './src/interface/camera/probe/probe-aim'
+      export { rockOut } from './src/simulation/land/rocks/rock-profile'
+      export { lanesAt, slideLanes } from './src/simulation/land/rock-slide/slide-flow'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -438,10 +439,10 @@ if (process.env.CASCADE_DAWN) {
 
 test('no two shaders write the same material number, so the Probe names each thing', async () => {
   const owners = new Map()
-  for (const name of (await readdir('src/gpu')).filter((name) => name.endsWith('.wgsl'))) {
+  for (const path of (await readdir('src/renderer', { recursive: true })).filter((name) => name.endsWith('.wgsl'))) {
     // The coat and the head of a deer are the same animal.
-    const file = name.startsWith('deer') ? 'deer.wgsl' : name
-    for (const [, tag] of (await readFile(`src/gpu/${name}`, 'utf8')).matchAll(/gradeSample\([^;]*?,\s*(\d+)\.\)\s*,\s*Z_/g)) {
+    const file = basename(path).startsWith('deer') ? 'deer.wgsl' : path
+    for (const [, tag] of (await readFile(join('src/renderer', path), 'utf8')).matchAll(/gradeSample\([^;]*?,\s*(\d+)\.\)\s*,\s*Z_/g)) {
       // 0 and 1 are how much an effect covers.
       if (tag < 2) continue
       assert.equal(owners.get(tag) ?? file, file, `${tag} is in ${file} and ${owners.get(tag)}`)
@@ -449,7 +450,7 @@ test('no two shaders write the same material number, so the Probe names each thi
     }
   }
   assert.ok(owners.size > 15)
-  assert.deepEqual(['39', '41', '115', '116', '118'].map((tag) => owners.get(tag)), ['pond.wgsl', 'macaw.wgsl', 'poppy.wgsl', 'roof-shift.wgsl', 'deer.wgsl'])
+  assert.deepEqual(['39', '41', '115', '116', '118'].map((tag) => basename(owners.get(tag))), ['pond.wgsl', 'macaw.wgsl', 'poppy.wgsl', 'roof-shift.wgsl', 'deer.wgsl'])
   const s = m.preset(0)
   assert.equal(m.identify(115, s).label, 'Poppy')
   assert.equal(m.identify(116, s).label, 'Roof worker')

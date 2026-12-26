@@ -7,7 +7,8 @@ const close = async (app, id) => {
   await app.locator('studio-window#' + id).waitFor({ state: 'detached' })
 }
 const explorer = (app, shown) => app.evaluate(async (el, shown) => {
-  Object.assign(el, { explorerOpen: shown, ...(shown && { foreground: 'explorer' }) })
+  el.windows.set('explorer', shown)
+  if (shown) el.windows.front = 'explorer'
   el.requestUpdate()
   await el.updateComplete
 }, shown)
@@ -18,7 +19,7 @@ const explorer = (app, shown) => app.evaluate(async (el, shown) => {
  * corner free. */
 export async function checkToolFit(app, page) {
   const start = page.viewportSize(), wrong = []
-  const before = await app.evaluate((el) => el.explorerOpen)
+  const before = await app.evaluate((el) => el.windows.isOpen('explorer'))
   try {
     await explorer(app, false)
     for (const [width, height] of [[1440, 900], [1366, 768], [1280, 800], [1280, 720]]) {
@@ -82,7 +83,7 @@ async function besideExplorer(app, page) {
     await page.setViewportSize({ width, height })
     for (const [id, field] of [['skip', 'skipBands'], ['splash', 'crown'], ['pour', 'pourZ']]) {
       await explorer(app, true)
-      await app.evaluate((el, [id, field]) => el.openInstrument(id, field), [id, field])
+      await app.evaluate((el, [id, field]) => el.jumps.toApp(id, field), [id, field])
       const shell = app.locator('studio-window#' + id)
       await shell.locator('tool-face section').waitFor()
       await page.waitForTimeout(150)
