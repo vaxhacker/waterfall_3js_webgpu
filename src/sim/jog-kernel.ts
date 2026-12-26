@@ -68,6 +68,11 @@ export function jogKernel(rate: number, seconds = 120) {
     pending = 0
   }
 
+  function interpolate(channel: Float32Array, j: number, k: number, fraction: number) {
+    const a = channel[j] ?? 0
+    return a + ((channel[k] ?? a) - a) * fraction
+  }
+
   function process(a: Float32Array | undefined, b: Float32Array | undefined, l: Float32Array, r: Float32Array) {
     for (let i = 0; i < l.length; i++) {
       const x = a?.[i] ?? 0, y = b?.[i] ?? x
@@ -126,8 +131,8 @@ export function jogKernel(rate: number, seconds = 120) {
       const amplitude = level * Math.min(1, Math.abs(speed) * 16)
       gain += (amplitude - gain) * ease
       blend = Math.min(1, Math.max(0, blend + (mode === 'live' ? -fade : fade)))
-      let u = left[j]! + (left[k]! - left[j]!) * t
-      let v = right[j]! + (right[k]! - right[j]!) * t
+      let u = interpolate(left, j, k, t)
+      let v = interpolate(right, j, k, t)
       // A fast shuttle skips samples. Average across the head's travel so
       // the skipped treble does not fold back as a loud low whistle. Keep
       // fractional speeds continuous and never read before the oldest frame.
@@ -138,8 +143,8 @@ export function jogKernel(rate: number, seconds = 120) {
           const last = next
           next = next ? next - 1 : size - 1
           const weight = Math.min(1, rest)
-          u += (left[next]! + (left[last]! - left[next]!) * t) * weight
-          v += (right[next]! + (right[last]! - right[next]!) * t) * weight
+          u += interpolate(left, next, last, t) * weight
+          v += interpolate(right, next, last, t) * weight
         }
         u /= span
         v /= span
