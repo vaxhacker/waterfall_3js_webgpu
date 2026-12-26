@@ -16,7 +16,7 @@ import { audioDefaults } from './audio-design'
 import { masterLimiter } from './limiter'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
-import type { Crossfader, SceneSlot } from './crossfader'
+import type { Crossfader, SceneSlot, Side } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
@@ -329,6 +329,24 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return (id === 'Tape' ? this.fade.master.tape : undefined) ?? this.lead?.tapeMeter(id)
   }
   readonly tapMeter = () => this.quiet ? undefined : this.lead?.tapMeter()
+  /** Read one physical deck even when the other owns the picture. A MIX
+   * light shows that strip's contribution through the equal-power fader.
+   * The regular strip meter remains useful for setting levels at either end. */
+  deckLevels(mix: Crossfader, side: Side, contribution: boolean, ...[id, stage]: Parameters<MeterReader>) {
+    if (this.quiet) return noSignal
+    if (id === 'Master') return this.meterLevels(id, stage)
+    const second = (side === 'B') !== mix.flipped
+    const p = this.passage
+    if (second && !(p?.kind === 'ab' && p.opened)) return noSignal
+    const share = second ? mix.audioProgress : 1 - mix.audioProgress
+    if (contribution && share <= 0) return noSignal
+    const deck = this.voices[second ? this.other : this.active]
+    if (!deck) return noSignal
+    const levels = deck.meterLevels(id, stage)
+    if (!contribution || share === 1) return levels
+    const gain = Math.sin(share * Math.PI / 2)
+    return [levels[0] * gain, levels[1] * gain] as const
+  }
   readonly meterLevels: MeterReader = (id, stage) => {
     if (this.quiet) return noSignal
     if (id === 'Master') {

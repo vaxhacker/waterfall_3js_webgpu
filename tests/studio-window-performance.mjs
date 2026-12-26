@@ -22,12 +22,26 @@ const bundle = await build({
     import { LitElement } from 'lit'
     import { CascadeLab } from './src/main'
     import { defaults } from './src/sim/settings'
+    import { Crossfader } from './src/sim/crossfader'
+    import { mixerBuses } from './src/sim/mixer'
     import { arrival } from './src/sim/arrival'
     import { advanceLive } from './src/sim/modulation'
     import { riverFlow } from './src/sim/environment'
     import { fallTime } from './src/sim/nappe'
     class WindowFixture extends CascadeLab {
       static element = LitElement
+      testMix() {
+        const zero = Object.fromEntries(mixerBuses.flatMap(({sources})=>sources.map(k=>[k,0])))
+        const a = { ...defaults, ...zero, audioWf33: 35 }
+        const b = { ...defaults, ...zero, audioRoar: 72 }
+        const mix = new Crossfader({ index: 0, settings: a }, 1)
+        mix.slot('B').settings = b
+        mix.seek(.37)
+        this.lab.settings = mix.frame().settings
+        this.lab.crossfader = mix
+        this.lab.sim.paused = false
+        this.toggleMixer()
+      }
       steelLevel(settings) { return arrival(settings, 'audioSteel') }
       advanceTransport(dt) {
         const { live, sim } = this.lab
@@ -85,7 +99,8 @@ try {
 
 async function run() {
   await mkdir('.cache', { recursive: true })
-  const sources = process.argv.includes('--source-windows')
+  const banks = process.argv.includes('--mix-banks')
+  const sources = banks || process.argv.includes('--source-windows')
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 }, reducedMotion: sources ? 'reduce' : 'no-preference',
   })
@@ -108,6 +123,12 @@ async function run() {
   await page.goto('https://cascade.test/')
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
   const app = page.locator('window-fixture')
+  if (banks) {
+    const { checkMixBanks } = await import('./mix-banks.mjs')
+    await checkMixBanks(page, app)
+    assert.deepEqual(errors, [])
+    return
+  }
   if (sources) {
     const start = performance.now()
     console.log('Chrome', browser.version(), 'linked source windows · live Web Audio without GPU rendering')

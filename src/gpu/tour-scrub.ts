@@ -14,6 +14,10 @@ import type { Renderer } from './renderer'
 import { Stage } from './stage'
 import { VideoMonitor } from './video-monitor'
 
+interface TerrainSource {
+  build: Miniatures['build']
+  cached?: Miniatures['cached']
+}
 type Sample = NonNullable<ReturnType<TourCursor['sample']>>
 type Prepared = { sample: Sample; primary: LandscapeData; partner: LandscapeData | undefined }
 
@@ -27,7 +31,7 @@ class ScrubTerrain {
   private fallback = false
   private bytes = 0
 
-  constructor(private readonly worker?: Pick<Miniatures, 'build'>) {}
+  constructor(private readonly worker?: TerrainSource) {}
 
   private remember(key: string, data: LandscapeData) {
     this.recent.set(key, data)
@@ -49,6 +53,8 @@ class ScrubTerrain {
       this.recent.set(key, cached)
       return cached
     }
+    const kept = this.worker?.cached?.(key)
+    if (kept) return this.remember(key, kept)
     if (this.loading) return
     if (!this.worker || this.fallback) return this.remember(key, landscapes.read(settings, true))
     this.loading = true
@@ -96,7 +102,7 @@ export class TourScrub {
   constructor(
     private readonly budget: DeviceBudget, display: Settings, reducedMotion: boolean,
     readonly screen?: HTMLCanvasElement,
-    worker?: Pick<Miniatures, 'build'>,
+    worker?: TerrainSource,
   ) {
     if (screen) this.monitor = new VideoMonitor(screen, 'source')
     this.terrain = new ScrubTerrain(worker)
@@ -117,11 +123,12 @@ export class TourScrub {
     }
     const { frame, base } = sample
     if (landscapes.shaders(frame?.settings ?? base)) return false
+    // Pick up a cached B while A builds. Once A finishes, it replaces
+    // B in the worker’s only slot.
     const primary = this.terrain.read(frame?.settings ?? base)
-    if (!primary) return false
     const blending = frame && !frame.complete && isBlend(frame.mode)
     const partner = blending ? this.terrain.read(frame.target) : undefined
-    if (blending && (!partner || landscapes.shaders(frame.target))) return false
+    if (!primary || (blending && (!partner || landscapes.shaders(frame.target)))) return false
     this.prepared = { sample, primary, partner }
     return true
   }

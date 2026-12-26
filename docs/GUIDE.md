@@ -292,7 +292,7 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 For a moving blend, select the outgoing cue and set its transition to **Soft morph** or **Cascade morph**. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
 
-For a wipe or move, select the scene you’re leaving and choose **TOASTER · Video transition…** under **Timing**. The switcher takes the place of the morph controls. Try **Moves → Page peel**. Drag the preview slider toward B to see the next scene and toward A to return. **Apply to cue** changes only this exit. **Cancel** or Escape leaves it alone. Reopen **TOASTER** beside the cue to refine it.
+For a wipe or move, select the scene you’re leaving and choose **TOASTER · Video transition…** under **Timing**. The switcher takes the place of the morph controls. Try **Moves → Page peel**. Press **Preview** to watch the exit once. The timer starts when both scenes are ready. Watch the wipe in the camera panel, or on TOASTER’s own screen if the panels are stacked. Drag the slider toward B to see the next scene and toward A to return. **Stop** returns to your original picture and keeps TOASTER open. **Apply to cue** changes only this exit. **Cancel** or Escape leaves it alone. Click the named video exit on the timeline to reopen **TOASTER**.
 
 **Out** and **In** set the two halves of the move in seconds. Sound crossfades as both scenes play. If a live A/B wipe or move is set up, **Copy from live** copies its appearance. Later live changes leave the cue alone. [Live switching](VIDEO.md#toaster) also offers layers, which can stay on screen indefinitely.
 
@@ -517,6 +517,16 @@ Press **L** or choose **Apps → Mixer**. Drag its title bar to keep the desk op
 3. Follow the small stereo peaks down the chain. The Channel pair reads after tone, the insert pairs read after each effect and the fader meter shows the channel output. Double-click a device header to fold it. Its meter keeps running. Use the device power switch to hear the difference.
 4. Open the [equalizer](audio/EQ.md) in the selected rack. Use **Add effect → Equalizer** if the rack has none. Drag a point for frequency and gain. Mute or solo the selected band. Try Mid/Side mode on a stereo source.
 5. For parallel compression, select **Return A**, bypass its echo and any other active inserts, then add or enable **Glue compressor**. Raise send A on a playing strip. [See the signal paths](STUDIO-MAP.md).
+
+#### Find a sound in the other scene
+
+In **A/B mix**, **Active** includes sources from both scenes. The highlighted **A** or **B** key and the window title tell you which scene you’re editing.
+
+1. Look for an amber **MIX** light. Its tiny level bars show the other scene’s contribution to that channel. The mint marks hold the left and right peaks for just under a second before falling back. “Off here” means the source is off on your current side.
+2. Hover over **MIX** to see the other scene’s name. Click it to edit that channel on the other side. Playback and the crossfader continue as before.
+3. Use the **A** and **B** keys at the top to switch back and forth on the same channel. Separate instrument windows and Sens0R still follow the picture.
+
+![Editing the Falls channel on B while the WF-33 plays on A](studio/mixer-banks.webp)
 
 ### Two hands on the water
 

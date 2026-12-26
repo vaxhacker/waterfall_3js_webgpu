@@ -7,6 +7,7 @@
   height: 100%;
   overflow: hidden;
   border-radius: 7px;
+  container-type: inline-size;
   background:
     radial-gradient(circle closest-side, #131518 0 66%, #303334 69%, #070909 72%, #737878 73%, #151819 74% 80%, transparent 81%),
     #181a1b;
@@ -26,7 +27,7 @@
 .well::after {
   content: "VECTOR CONTROL";
   position: absolute;
-  top: 5%;
+  bottom: 4%;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
@@ -44,7 +45,7 @@
   mix-blend-mode: screen;
   opacity: calc(0.16 + 0.2 * var(--on));
 }
-:host([on]) .light { opacity: calc(0.2 + 0.76 * var(--on)); }
+:host([on]) .light { opacity: calc(0.18 + 0.53 * var(--on)); }
 .light.a { --on: var(--a-on); left: -85%; top: -85%; background: radial-gradient(closest-side, var(--a), transparent); }
 .light.b { --on: var(--b-on); right: -85%; top: -85%; background: radial-gradient(closest-side, var(--b), transparent); }
 .light.c { --on: var(--c-on); left: -85%; bottom: -85%; background: radial-gradient(closest-side, var(--c), transparent); }
@@ -90,31 +91,53 @@ path {
   pointer-events: none;
 }
 
-.stick { position: absolute; width: 0; height: 0; pointer-events: none; }
-.stick i { position: absolute; border-radius: 50%; translate: -50% -50%; }
-.shade {
-  left: 5px;
-  top: 14px;
-  width: 78px;
-  height: 78px;
-  background: radial-gradient(closest-side, #000a 40%, transparent);
+
+/* A fixed bearing and a shaft that pivots below the grip. */
+.socket, .shaft, .stick, .shade, .cap {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
 }
-.neck { width: 44px; height: 44px; background: #0c0c14; }
-/* The cap leans over the way it is pushed. */
-.cap {
-  left: calc(5px * var(--lean-x));
-  top: calc(5px * var(--lean-y) - 3px);
-  width: 58px;
-  height: 58px;
+.socket {
+  inset: 35% 29% 23%;
   background:
-    radial-gradient(circle at 50% 43%, #28292a 0 12%, #141517 16%, #0d0e10 19%, transparent 22%),
-    radial-gradient(circle at 50% 50%, #090a0b 0 22%, transparent 25%),
-    radial-gradient(circle at 36% 28%, #a0a19e, #4a4d4b 46%, #141517 76%);
-  box-shadow: inset 0 -3px 6px #0009, inset 0 1px 1px #ffffff5c, 0 2px 5px #0009;
+    radial-gradient(circle at 43% 38%, #75797b, #25282c 24%, #0a0b0c 35%, transparent 36%),
+    repeating-radial-gradient(closest-side, #07090c 0 5%, #292d31 10%, #505358 12%, #16181a 16%);
+  box-shadow: inset 1px 5px 10px #000b, 0 1px 1px #c9d5e680, 0 0 0 4px #090b0d;
 }
-@container (width < 700px) {
+.shaft {
+  left: 47%;
+  bottom: 44%;
+  width: 6%;
+  transform-origin: center bottom;
+  border-radius: 3cqi;
+  background: linear-gradient(90deg,#181a1b,#90979b 17%,#d2d3ca 29%,#777b7b 45%,#25282b 75%,#121314 94%);
+  box-shadow: 3px 4px 5px #000a;
+}
+.stick { width: 16%; aspect-ratio: 1; translate: -50% -50%; }
+.shade { inset: 0; box-shadow: 4px 15px 11px 4px #000b; }
+.cap {
+  inset: 0;
+  pointer-events: auto;
+  background:
+    radial-gradient(circle at 48% 39%, #343638 0 22%, #1a1d20 27%, #626466 30%, #2a2d30 33%, transparent 34%),
+    radial-gradient(circle at 48% 39%, transparent 48%, #111316 52%, #53565a 54%, #121416 59%),
+    repeating-conic-gradient(#ffffff28 0deg 2deg, #0002 2deg 5deg),
+    linear-gradient(135deg,#9da2a4, #383a3e 56%, #151719);
+  box-shadow: inset 1px 2px 2px #fffa, inset -2px -3px 4px #0009, 0 1cqi #101114, 0 1.5cqi #323437, 0 2cqi #090b0e;
+}
+.cap::after {
+  content: "";
+  position: absolute;
+  inset: 32% 44% 55%;
+  border-radius: 50%;
+  background: var(--aqua);
+  box-shadow: 0 0 5px var(--aqua);
+}
+@container (width < 300px) {
   .well::after { display: none; }
-  figure { padding: 11px 12px; }
+  figure { padding: 6px 8px; }
+  figcaption { font-size: 12px; }
 }
 @media (forced-colors: active) {
   .cap { background: Highlight; forced-color-adjust: none; }

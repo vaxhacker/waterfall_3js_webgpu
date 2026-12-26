@@ -373,3 +373,21 @@ scene-thumb {
   output { font-size: 13px; min-width: 0; }
   output small { white-space: normal; }
 }
+
+@container style(--lcd: #b9d8d4) {
+  header {
+    background: linear-gradient(105deg,#9dc4c5,#c9e3da 42%,#99bbc1);
+    box-shadow: inset 0 2px 4px #091c3270;
+    color: var(--ink);
+    border-bottom: 1px solid #102430;
+  }
+  output, output small { color: var(--ink); }
+  output { letter-spacing: .015em; }
+  .stage { border-color: #15304066; }
+  .zoom button { border-radius: 3px; background: #2f4553; color: #edf6f2; }
+  .tracks span { background: #2e3c4b; color: #e2e9ec; box-shadow: inset 0 1px #ffffff25; }
+  .tracks span:first-child { background: #1a2a37; color: var(--signal); }
+  .channel, .ruler { background-color: var(--lcd); }
+  .join { background: #aacacc; }
+  .join[aria-pressed=true], .join:hover { background: var(--selection); }
+}

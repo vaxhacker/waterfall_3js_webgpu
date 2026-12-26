@@ -141,13 +141,18 @@ export class Miniatures {
   private idle = 0
   private stopped = false
 
+  cached(key: string) {
+    return this.last?.key === key ? this.last.data : undefined
+  }
+
   async build(settings: Settings, signal: AbortSignal) {
     while (this.active) await this.active
     if (this.stopped || signal.aborted) return
     clearTimeout(this.idle)
     try {
       const key = fieldKey(settings)
-      if (this.last?.key === key) return this.last.data
+      const cached = this.cached(key)
+      if (cached) return cached
       this.active = this.worker.build(settings, true)
       const data = await this.active
       if (this.stopped || !data) return

@@ -218,3 +218,90 @@ test('the scrub monitor and canvas share a single fade after reconstruction, inc
   output.destroy()
   assert.equal(device.log.live, 0)
 })
+
+test('replaying a video exit reuses either side of the worker’s single cached landscape', async () => {
+  let last
+  const builds = []
+  const worker = {
+    cached: key => last?.key === key ? last.data : undefined,
+    async build(settings) {
+      const key = m.fieldKey(settings)
+      builds.push(key)
+      await settled()
+      last = { key, data: m.prepare(settings, true) }
+      return last.data
+    },
+  }
+  const show = { ...tour, cues: tour.cues.map(c => ({ ...c, mode: 'Video transition', video: { name: 'Star' } })) }
+  for (const expected of [2, 3, 4]) {
+    const scrub = new m.TourScrub(new m.DeviceBudget(), m.preset(0), false, undefined, worker)
+    try {
+      scrub.pending = { tour: show, index: 0, offset: 6 }
+      for (let i = 0; i < 4 && !scrub.prepare(); i++) await settled()
+      assert.ok(scrub.prepared?.partner)
+      assert.equal(builds.length, expected)
+      assert.notEqual(builds.at(-2), builds.at(-1))
+    } finally {
+      scrub.destroy()
+    }
+  }
+})
+
+test('a video preview waits for its own rendered frame and releases cancelled ones', async t => {
+  for (const [key, value] of Object.entries({
+    window: { setTimeout }, matchMedia: () => ({ matches: false }), document: { hidden: false },
+  })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key])
+  }
+  const lab = new m.Lab()
+  const { device, maps, output, renderer } = setup()
+  const show = { ...tour, cues: tour.cues.map(c => ({
+    ...c, mode: 'Video transition', video: { name: 'Star' }, out: .25, in: .5,
+  })) }
+  const seek = offset => lab.scrubTour({ tour: show, index: 0, offset }, undefined, true)
+  const fences = []
+  device.queue.onSubmittedWorkDone = () => new Promise(resolve => fences.push(resolve))
+  lab.stage.attach(renderer)
+  Object.assign(lab, {
+    device, canvas: { style: { opacity: '.7' } }, context: { getCurrentTexture: () => output },
+    miniatures: undefined,
+  })
+  try {
+    assert.equal(await seek(6), false, 'graphics are still starting')
+    lab.ready = true
+    const cancelled = seek(6)
+    lab.drawFrame(100)
+    assert.equal(fences.length, 1)
+    lab.scrubTour()
+    assert.equal(await cancelled, false)
+    assert.equal(lab.canvas.style.opacity, '.7')
+    let first
+    const opened = seek(6).then(ready => { first = ready })
+    lab.drawFrame(200)
+    assert.equal(lab.scrub.stage.arriving.sim.signalTime, 0)
+    fences.shift()()
+    await settled()
+    assert.equal(first, undefined, 'an older submission cannot start a new preview')
+    fences.shift()()
+    await opened
+    assert.equal(first, true)
+    const last = seek(6.75)
+    lab.drawFrame(300)
+    assert.equal(lab.scrub.stage.sim.signalTime, .75)
+    fences.shift()()
+    assert.equal(await last, true)
+    const abandoned = seek(6)
+    lab.scrubTour(point(1, 2))
+    assert.equal(await abandoned, false, 'a drag can replace a waiting preview')
+    assert.equal(lab.sim.signalTime, 0)
+  } finally {
+    lab.scrubTour()
+    lab.spatial?.destroy()
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
