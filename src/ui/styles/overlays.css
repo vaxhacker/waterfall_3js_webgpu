@@ -174,3 +174,16 @@ kbd {
   color: var(--aqua);
   text-decoration-color: currentColor;
 }
+/* Leave the dock, window controls and the center of the scene in reach. */
+achievement-toasts {
+  position: absolute;
+  z-index: 7;
+  right: var(--edge);
+  bottom: calc(var(--edge) + 110px);
+  width: min(360px, 100vw - 2 * var(--edge));
+}
+@media (max-height: 550px) {
+  achievement-toasts {
+    bottom: calc(var(--edge) + 60px);
+  }
+}

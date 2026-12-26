@@ -74,6 +74,8 @@ import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
 import { AchievementWatch } from './achievements/watch'
+import type { AchievementsBrowser } from './ui/achievements-browser'
+import './ui/achievement-toasts'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
@@ -2403,6 +2405,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const explorer = this.fromExplorer && this.explorerOpen && !small() ? this.renderRoot.querySelector('#explorer') : undefined
     if (explorer && panel !== explorer) panel?.beside(explorer)
   }
+  private async showAchievement(id: string) {
+    await this.openInstrument('achievements')
+    const view = this.renderRoot.querySelector<LitElement>('#achievements instrument-view')
+    await view?.updateComplete
+    await view?.shadowRoot?.querySelector<AchievementsBrowser>('achievements-browser')?.reveal(id)
+  }
   private openInstrument(id: InstrumentId, field?: Field) {
     return this.runJump(id, (current) => this.showInstrumentAt(id, field, current))
   }
@@ -3894,6 +3902,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
             @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
           </settings-explorer>
         </studio-window>` : nothing)}
+      <achievement-toasts label="Achievements" .limit=${small() ? 1 : 3}
+        .held=${away || !lab.ready || clearView || this.photo?.busy || this.recorder?.busy ||
+          this.replay?.reviewing || this.score?.busy || this.dialogOpen}
+        @open-toast=${(event: CustomEvent<string>) => void this.showAchievement(event.detail)}></achievement-toasts>
       <slot name="launch" class=${this.error || !lab.ready ? 'loading' : nothing}></slot>
       ${
         this.hiddenUI

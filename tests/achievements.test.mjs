@@ -119,21 +119,40 @@ test('a goal unlocks once, on the step that reaches it, and stays after a reload
 
 test('one unlock notice per local action, even when it earns two achievements', () => {
   const { progress, storage, earned } = open()
-  let notices = 0
-  progress.addEventListener('unlock', () => { notices++ })
+  const notices = []
+  progress.addEventListener('unlock', ({ detail }) => notices.push(detail.map(({ id }) => id)))
   progress.reach('skips', 9)
-  assert.equal(notices, 0)
+  assert.deepEqual(notices, [])
   progress.reach('skips', 16)
   assert.deepEqual(earned, ['skips-10', 'skips-16'])
-  assert.equal(notices, 1)
+  assert.deepEqual(notices, [['skips-10', 'skips-16']])
   const other = open(storage)
   other.progress.did('splash')
   progress.receive(progressKey)
   progress.did('splash')
   progress.startOver()
-  assert.equal(notices, 1)
+  assert.deepEqual(notices, [['skips-10', 'skips-16']])
   progress.did('splash')
-  assert.equal(notices, 2)
+  assert.deepEqual(notices, [['skips-10', 'skips-16'], ['first-splash']])
+})
+
+test('toasts are opt-in, persist separately from progress and follow other tabs', () => {
+  const storage = memory()
+  storage.setItem(progressKey, JSON.stringify({ counts: { splash: 1 }, quiet: false, toasts: 'true' }))
+  const { progress, earned } = open(storage)
+  assert.equal(progress.toasts, false)
+  progress.toasts = true
+  assert.deepEqual(earned, [], 'a preference edit does not evaluate old goals')
+  const other = open(storage).progress
+  assert.equal(other.toasts, true)
+  other.did('skip')
+  progress.toasts = false
+  assert.ok(progress.unlockedAt(item('first-skip')), 'a preference edit keeps newer progress')
+  other.receive(progressKey)
+  assert.equal(other.toasts, false)
+  other.toasts = true
+  progress.startOver()
+  assert.equal(open(storage).progress.toasts, true)
 })
 
 test('collections count each name once, and named ones need every name', () => {
