@@ -6,29 +6,35 @@ import { createHash } from 'node:crypto'
 // Local contrast removes slow changes in light from one bank to the other.
 function contrast(profile, samples) {
   const radius = Math.max(1, Math.round(profile.length / 10))
-  let squares = 0
+  let squares = 0, dip = 0
   for (let i = radius; i < profile.length - radius; i++) {
     let sum = 0
     for (let j = i - radius; j <= i + radius; j++) sum += profile[j]
+    // A single dark slit loses influence on RMS as the box gets wider.
+    // Both shoulders must be lighter, so a bank-to-bank gradient scores zero.
+    const shoulder = Math.min(profile[i - radius], profile[i + radius])
+    dip = Math.max(dip, (shoulder - profile[i]) / samples)
     squares += ((profile[i] - sum / (2 * radius + 1)) / samples) ** 2
   }
-  return Math.sqrt(squares / (profile.length - 2 * radius))
+  return { rms: Math.sqrt(squares / (profile.length - 2 * radius)), dip }
 }
 
-export function fallBox(width, height, area) {
+export function fallBox(width, height, area, lean = 0) {
   assert.equal(area.length, 4, 'Use --box=left,top,right,bottom in fractions of the image')
   assert.ok(area.every((v) => v >= 0 && v <= 1), 'Each box edge must be in [0,1]')
   const box = area.map((v, i) => Math.round(v * (i % 2 ? height : width)))
   const [left, top, right, bottom] = box
   const w = right - left, h = bottom - top
   assert.ok(w >= 3 && h >= 3, 'The measured box must contain at least 3 × 3 pixels')
-  return box
+  const shift = Math.round(lean * width)
+  assert.ok(Number.isFinite(lean) && left + shift >= 0 && right + shift <= width, 'Keep the bottom of the box in the image')
+  return { box, shift }
 }
 
 // Keep one frame of brightness in the measured area. Never hold a reference
 // into a mapped GPU buffer. The digest covers the entire rendered sequence.
-export function fallProfile(width, height, area) {
-  const box = fallBox(width, height, area)
+export function fallProfile(width, height, area, lean = 0) {
+  const { box, shift } = fallBox(width, height, area, lean)
   const [left, top, right, bottom] = box
   const w = right - left, h = bottom - top
   const columns = new Float64Array(w)
@@ -42,8 +48,10 @@ export function fallProfile(width, height, area) {
       digest.update(rgba)
       let at = 0
       for (let y = top; y < bottom; y++) {
+        // Follow the same slant in every frame. Keep both end rows exact.
+        const offset = Math.round(shift * (y - top) / (h - 1))
         for (let x = left; x < right; x++) {
-          const i = (y * width + x) * 4
+          const i = (y * width + x + offset) * 4
           const luma = (54 * rgba[i] + 183 * rgba[i + 1] + 19 * rgba[i + 2]) / 256
           rows[y - top] += luma
           columns[x - left] += luma
@@ -55,13 +63,18 @@ export function fallProfile(width, height, area) {
     },
     report() {
       assert.ok(frames >= 2, 'Motion needs at least two frames')
+      const across = contrast(columns, h * frames)
+      const down = contrast(rows, w * frames)
       return {
         frames,
+        shiftX: shift,
         box,
         mean: rows.reduce((sum, v) => sum + v, 0) / (w * h * frames),
         motion: motion / (w * h * (frames - 1)),
-        columnRms: contrast(columns, h * frames),
-        rowRms: contrast(rows, w * frames),
+        columnRms: across.rms,
+        columnDip: across.dip,
+        rowRms: down.rms,
+        rowDip: down.dip,
         sequence: digest.copy().digest('hex'),
       }
     },

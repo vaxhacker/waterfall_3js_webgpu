@@ -18,6 +18,7 @@ const watchFall = process.argv.includes('--fall-motion')
 const landscape = (width * 9) / 16
 const height = watchFall ? Number(opt('height', landscape)) : landscape
 assert.ok(Number.isInteger(height) && height >= 72 && height <= 4096, 'Use a height in [72,4096]')
+const lean = Number(opt('lean', '0').trim() || NaN)
 const box = opt('box', '.38,.32,.59,.63').split(',').map((v) => v.trim() ? Number(v) : NaN)
 const quality = opt('quality', 'High')
 const tag = opt('tag', 'opening')
@@ -29,7 +30,7 @@ if (watchFall) {
   assert.ok(frames >= 3, 'Use at least three frames for a motion study')
   assert.ok(!process.argv.some((v) => v === '--low-study' || v.startsWith('--compare-') || /^--[a-z]+-samples$/.test(v)),
     'Run --fall-motion on its own with --indices and --variations')
-  fallBox(width, height, box) // Reject a bad crop before starting the GPU.
+  fallBox(width, height, box, lean) // Reject a bad crop before starting the GPU.
 }
 assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
@@ -278,7 +279,7 @@ async function expose(m, device, renderer, output, readback, base, label, compar
   const detector = new m.Sidechain(() => undefined)
   const keys = new Set()
   const dt = 1 / 30
-  const motion = watchFall ? fallProfile(width, height, box) : undefined
+  const motion = watchFall ? fallProfile(width, height, box, lean) : undefined
   const scene = motion ? { ...base, grain: 0 } : base
   camera.frame(scene)
   if (motion) {

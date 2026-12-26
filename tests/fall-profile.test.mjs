@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fallProfile } from './fall-profile.mjs'
 
-function observe(fill, area = [0, 0, 1, 1]) {
-  const profile = fallProfile(20, 10, area)
+function observe(fill, area = [0, 0, 1, 1], lean = 0) {
+  const profile = fallProfile(20, 10, area, lean)
   // Reuse one buffer, just as we do when reading frames back from the GPU.
   const pixels = new Uint8Array(20 * 10 * 4)
   for (let t = 0; t < 4; t++) {
@@ -37,6 +37,8 @@ test('a moving pattern has detail without leaving stripes in the average', () =>
   assert.equal(moving.columnRms, 0)
   assert.equal(moving.rowRms, 0)
   const slope = observe((x, y) => x * 4 + y)
+  assert.equal(slope.columnDip, 0)
+  assert.equal(slope.rowDip, 0)
   assert.equal(slope.columnRms, 0)
   assert.equal(slope.rowRms, 0)
 })
@@ -60,4 +62,31 @@ test('a missing sample, wrong size or invalid crop cannot give a clean report', 
   assert.throws(() => p.sample(new Uint8Array(799)))
   p.sample(new Uint8Array(800))
   assert.throws(() => p.report())
+})
+
+test('a thin diagonal slit is visible when the crop follows the fall', () => {
+  for (const sign of [1, -1]) {
+    const start = sign === 1 ? 0 : 10
+    const box = [start / 20, 0, (start + 10) / 20, 1]
+    const gap = (x, y) => x === start + 5 + sign * y ? 20 : 170
+    const along = observe(gap, box, sign * .45)
+    const upright = observe(gap, box)
+    assert.equal(along.shiftX, sign * 9)
+    assert.equal(along.columnDip, 150)
+    assert.ok(upright.columnDip < 20)
+    assert.equal(along.rowDip, 0)
+    assert.equal(along.motion, 0)
+    assert.equal(along.sequence, upright.sequence)
+  }
+  assert.equal(observe((x, y) => y === 4 ? 10 : 225).rowDip, 215)
+})
+
+test('a leaning crop may touch either frame edge but cannot wrap around', () => {
+  const area = [.25, .2, .75, .8]
+  for (const lean of [-.25, .25]) {
+    const edge = lean > 0 ? 19 : 0
+    const report = observe((x, y) => y === 7 && x === edge ? 120 : 0, area, lean)
+    assert.equal(report.mean, 2)
+  }
+  for (const lean of [NaN, Infinity, -.28, .28]) assert.throws(() => fallProfile(20, 10, area, lean))
 })
