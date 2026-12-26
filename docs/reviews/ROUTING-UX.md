@@ -57,7 +57,7 @@ node tests/environmental-balance.mjs --sound-tours
 
 - Open Recording and choose Microphones. Keep the map visible while moving one mic, then switch takes mid-drag and press Escape. The incoming placement should remain unchanged. Select Scene IR, then compare Mics with Original. Only active modeled playback should show the illustration.
 - With a send open, turn Dry down completely. The dry meter can legitimately go dark while the return still sounds. Check the send, return mute, return level, processor bypass and Master before diagnosing a freeze. A source mute should also silence the sends. Clear solos and check both local and stream levels.
-- On a phone, check that the selected mic, its level, the room amount and the dry/mic blend can be identified without losing sight of the drag. In the current layout these controls can be separated by a scroll.
+- On a phone, check that the selected mic, its level, the room amount and the dry/mic blend can be identified without losing sight of the drag. The new pickup display, Room and Blend sit directly under the map. The individual stand controls follow below.
 - In HUSH, try dragging, changing scenes mid-drag and cancelling a placement. In Hydrodynamics, test starting a whirlpool, changing depth at different window heights, freezing and resuming.
 
 ## Review of 1.14.1 on 26 December 2026

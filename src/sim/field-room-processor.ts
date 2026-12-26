@@ -1,7 +1,9 @@
+import { channelWeights } from './field-pickup'
+
 /** One sample clock for both stereo and labelled quad. No tempo or transport. */
 export const fieldRoomProcessor = 'wf-field-room-1'
 export const fieldRoomSource = () => String.raw`
-const rad = Math.PI / 180
+const channelWeights = ${channelWeights.toString()}
 const limit = (x, a, b) => Math.max(a, Math.min(b, x))
 const unit = x => limit(x, 0, 1)
 const amp = db => 10 ** (db * .05)
@@ -23,40 +25,9 @@ function plan(slot, mic, headroom, first) {
     t.fill(0, 0, 12)
     return
   }
-  const { model:m, x, depth, height, aim, tilt, pan, width, level, send } = mic
+  const { model:m, x, depth, height, level, send } = mic
   const distance = unit(Math.hypot((x - .5) * 1.25, depth - .89, (height - 1.5) / 10))
-  const z = depth * 2 - 1
-  const horizontal = (x - .5) * 2
-  const widthScale = width * m.width
-  const gain = amp(level) * headroom
-  // A stereo rig's left and right turn with its stand. Single capsules
-  // keep the recording's stereo perspective when their pickup cone turns.
-  const rotation = m.pattern === 'sphere' || m.pattern === 'pair' ? aim * rad : 0
-  const forward = m.focus ? aim * rad : 0
-  const sharpness = m.pattern === 'dish' ? 12 : m.pattern === 'beam' ? 6 : 1.35
-  const elevation = tilt * rad
-  const h = Math.cos(elevation)
-  for (const count of [2, 4]) {
-    const o = count === 2 ? 8 : 0
-    for (let j = 0; j < count; j++) {
-      const side = j % 2 ? 1 : -1, front = j < 2 ? 1 : -1
-      const dx = side - .56 * horizontal, dz = front - .55 * z
-      const bearing = Math.atan2(dx, dz)
-      const distanceToChannel = Math.hypot(dx, dz)
-      const rise = Math.atan2((front > 0 ? 1.85 : .65) - height, 3.5 * distanceToChannel)
-      const dot = limit(h * Math.cos(rise) * Math.cos(bearing - forward) + Math.sin(elevation) * Math.sin(rise), -1, 1)
-      let polar = 1
-      // The two lobes of a ribbon have opposite polarity and a side null.
-      if (m.pattern === 'eight') polar = dot
-      else if (m.focus) polar = 1 - m.focus + m.focus * ((1 + dot) * .5) ** sharpness
-      const u = Math.sin(bearing - rotation) * Math.SQRT2
-      const stereo = limit(u * widthScale * (1 - Math.abs(pan)) + pan, -1, 1)
-      const near = limit(1.37 / Math.max(.82, distanceToChannel), .56, 1.38)
-      const scale = gain * polar * near * (count === 4 ? .59 : .94)
-      t[o + j] = scale * Math.sqrt((1 - stereo) * .5)
-      t[o + count + j] = scale * Math.sqrt((1 + stereo) * .5)
-    }
-  }
+  channelWeights(t, mic, amp(level) * headroom)
   t[12] = send * (.45 + 1.3 * distance)
   t[13] = amp(m.body + (m.focus ? 1.8 * (1 - distance) : 0)) - 1
   t[14] = amp(m.air - 4.7 * distance + .3 * (height - 1.5)) - 1

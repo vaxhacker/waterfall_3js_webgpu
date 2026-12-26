@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/field-mic-design'
+      export * from './src/sim/field-pickup'
       export * from './src/sim/field-room-processor'`,
     resolveDir: process.cwd(),
   },
@@ -327,3 +328,34 @@ for (const rate of [32000, 44100, 48000, 96000]) {
     assert.equal(p.work.room.reflections, true)
   })
 }
+
+test('stand pickup matches the audio worklet across every capsule, channel and polar pattern', () => {
+  for (let model = 1; model < capsules.length; model++) {
+    for (const angle of [-135, -45, 0, 45, 135]) {
+      const mix = { ...clean, audioFieldMic1Model: model, audioFieldMic1Aim: angle,
+        audioFieldMic1Tilt: 11, audioFieldMic1Across: 73, audioFieldMic1Pan: -19 }
+      const row = processor(48000, mix).work.m[0].target
+      const mic = api.standMic(mix, 1)
+      for (const channels of [2, 4]) {
+        const values = api.pickupWeights(mic, channels)
+        const start = channels === 4 ? 0 : 8
+        assert.equal(values.length, channels)
+        values.forEach((weight, i) => {
+          close(weight, Math.hypot(row[start+i], row[start+channels+i]))
+          assert.ok(weight >= 0 && weight < 1.2)
+        })
+      }
+    }
+  }
+})
+
+test('a silent or bypassed stand still previews direction and an empty stand has no pickup', () => {
+  const s = { ...clean, audioFieldRigEnable: 0, audioFieldMic1Mute: 1, audioFieldMic1Level: -60, audioFieldMic1Model: 6 }
+  for (const [corner, angle] of [-45, 45, -135, 135].entries()) {
+    const mic = api.standMic({ ...s, audioFieldMic1Aim: angle }, 1)
+    const values = api.pickupWeights(mic, 4)
+    assert.equal(values.indexOf(Math.max(...values)), corner)
+    assert.equal(api.pickupWeights(mic, 2).length, 2)
+  }
+  assert.deepEqual(api.pickupWeights(api.standMic(s, 2), 4), [0,0,0,0])
+})

@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inside the microphones · WaterfallSim</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e2e7e0;color:#123e3b;font:17px/1.45 Lato,Arial,sans-serif}main{width:min(954px,100%);margin:auto}article{margin:20px auto;padding:42px 52px;background:#fffef9;box-shadow:0 2px 18px #0c383313;border-radius:10px}header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}nav{padding:15px 20px 0;flex-wrap:wrap;font-size:16px}a{color:#13665d;text-underline-offset:4px}header,footer,.label,th{font:700 13px/1.35 "Liberation Mono",monospace;text-transform:uppercase;letter-spacing:.065em;color:#14685e}header,footer{padding:0 0 12px;border-bottom:1px solid #b3cdc1}header span:last-child{color:#a43c19}footer{border:0;border-top:1px solid #b3cdc1;margin-top:20px;padding:12px 0 0;font-size:11px}
+h1,h2{font-size:46px;font-weight:850;letter-spacing:-.04em;line-height:1.04;margin:22px 0 13px}h3{margin:20px 0 6px;font-size:23px;letter-spacing:-.02em}p{margin:0 0 13px}strong{font-weight:850}.lede{font-size:20px;color:#305651;line-height:1.42}.sheet{display:block;width:100%;height:auto}.card{border-radius:10px;background:#edf3ed;padding:18px}.note{padding:15px 20px;margin:16px 0;border-left:4px solid #ce622f;background:#fbede1}.note strong{color:#8b3413}.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}.cols>*{min-width:0}small,.muted{font-size:15px;color:#42625c}.label{display:block;margin-bottom:6px}.demo{background:#103e3b;color:#fffdf4;border-radius:12px;padding:20px;margin:20px 0}.demo .label,.demo small{color:#b6e1ce}.demo select,.demo button,button{font:inherit;min-height:44px;color:inherit;border:1px solid #8bb5aa;border-radius:6px;background:#184c47;padding:6px 13px;cursor:pointer}.demo button[aria-pressed=true]{color:#123e3b;background:#acedd2;font-weight:bold}.demo button:hover,.demo select:hover{border-color:#fff}.demo field-stand-map{height:276px;margin:12px 0}.demo select{width:100%;margin-bottom:13px}.demo input{width:100%;accent-color:#ffaf76}.demo .row{flex-wrap:wrap}.channel{font-variant-numeric:tabular-nums;margin:9px 0}.channel span{color:#ebfff6}.channel b{float:right}em.track{display:block;height:6px;background:#2c5a55;border-radius:5px;overflow:hidden;margin-top:3px}.channel i{display:block;background:#ffb276;height:100%}.win{color:#ffbe91}.explore{background:#dbece1;font-size:16px;padding:15px;border-radius:6px}table{border-collapse:collapse;width:100%;font-size:16px}td,th{border-bottom:1px solid #c5d9ce;padding:10px 8px;text-align:left;vertical-align:top}td:first-child{font-weight:bold}th{background:#e6efe8}code,pre{font: .9em/1.45 'Liberation Mono',monospace}code{overflow-wrap:anywhere}pre{font-size:15px;background:#113e3b;color:#e8f9ef;white-space:pre-wrap;padding:17px;border-radius:7px;overflow-wrap:anywhere}.block{display:flex;gap:18px;margin:15px 0;align-items:flex-start}.num{font-weight:bold;background:#d6eddf;border-radius:50%;padding:6px;min-width:40px;text-align:center}.block p{margin:0}.sm{font-size:15px}.tree{border-left:2px solid #367568;padding:6px 16px;margin:18px 0 20px}.tree p{margin:5px 0}details{margin:10px 0}summary{cursor:pointer;font-weight:700}.foot{font-size:14px}.bar{display:flex;gap:7px}:focus-visible{outline:3px solid #e69753;outline-offset:2px}
+@media screen and (max-width:730px){article{padding:20px 16px;border-radius:0}.cols{grid-template-columns:1fr;gap:12px}.demo{padding:12px}.demo field-stand-map{height:255px}h1,h2{font-size:34px}h3{font-size:21px}.lede{font-size:18px}header{font-size:11px}footer{font-size:10px}td,th{padding:8px 4px;font-size:14px;overflow-wrap:anywhere}table{table-layout:fixed}.demo button{font-size:15px;padding:7px 9px}.demo .row{gap:4px}.diagram{overflow:auto}.sheet{min-width:680px}pre{font-size:13px}}
+@page{size:A4;margin:0}
+@media print{html,body{background:#fffef9;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{width:100%}article{box-shadow:none;margin:0;border-radius:0;width:210mm;height:297mm;padding:12mm 14mm;position:relative;break-after:page;font-size:15px;line-height:1.4}article:last-child{break-after:auto}h1,h2{font-size:38px;margin:18px 0 11px}h3{font-size:20px;margin:16px 0 5px}.lede{font-size:17px}footer{position:absolute;bottom:11mm;left:14mm;right:14mm}.sheet{width:100%}.demo{padding:15px;margin:15px 0}.demo field-stand-map{height:244px}.demo button,.demo select{min-height:33px}.explore,.sm,td,small,.muted{font-size:14px}.demo .cols{grid-template-columns:1.18fr 1fr;gap:16px}p{margin-bottom:10px}nav,.screen{display:none!important}pre{font-size:13px}header,th{font-size:12px}td,th{padding:7px 5px}.block{margin:13px 0}}
+</style></head><body><main>
+<nav><a href="#path">Signal path</a><a href="#listen">Try the mic</a><a href="#code">Reuse audit</a><a href="#plan">Extraction plan</a><a href="#detail">Engineering notes</a></nav>
+<article id="path"><header><span>WaterfallSim / Field Recorder</span><span>01　Signal path</span></header>
+<h1>What does the microphone hear?</h1>
+<p class="lede">Only the selected recording. Move the stand to change how the existing channels reach your ears. Choose Scene IR to add reflections calculated from the current landscape.</p>
+<p class="screen muted">On a narrow screen, scroll the drawing sideways. <a href="#listen">Try the working map below.</a></p>
+<div class="diagram">__DRAWING__</div>
+<div class="note"><strong>Two different decisions.</strong> Room sets how much of the virtual space you hear inside Mics. Blend sets how much of that whole result you hear alongside Original. At zero Blend you hear the unprocessed take, even with Room turned up.</div>
+<footer><span>WaterfallSim 1.14.3 · Mic desk update</span><span>Audio architecture / 01</span></footer></article>
+<article id="listen"><header><span>WaterfallSim / Field Recorder</span><span>02　Pickup model</span></header>
+<h2>Turn toward a channel</h2>
+<p class="lede">A stereo take gives the model two input directions. Quad gives it four. The stand changes their contributions to the left and right output. The recording cannot reveal a sound it never captured.</p>
+<div class="demo">
+<div class="cols"><div>
+<div class="row"><div class="bar"><button id="c2">Stereo</button><button id="c4">Quad</button></div><button id="reset">Reset</button></div>
+<field-stand-map id="stand"></field-stand-map>
+<div id="position"></div><small class="screen" id="hint">Drag the stand or use its arrow keys. Drag the arrow to turn.</small>
+</div><div>
+<label class="label" for="model">Mic model</label><select id="model"></select>
+<div class="row"><label id="aim" for="angle">Aim</label><output id="deg" for="angle"></output></div>
+<input id="angle" type="range" min="-180" max="180" step="1">
+<div class="label" style="margin-top:12px">Input weight</div>
+__BARS__
+<div style="margin-top:14px">Strongest · <strong class="win" id="winner" aria-live="polite"></strong></div>
+</div></div></div>
+<p class="muted">Silent demonstration using the app’s stand map and pickup calculation. Each bar combines one channel’s left and right pickup gains at neutral trim. The app’s orange meter separately measures the selected mic before room effects.</p>
+<details class="screen"><summary>Explore the reusable stand controls</summary>
+<div class="cols" style="padding-top:12px"><field-stand-controls id="controls"></field-stand-controls>
+<div><field-pickup id="preview"></field-pickup><p style="margin:14px 0">These are the app’s controls and pickup display. Change Across, Aim or Height to move the stand above. This host keeps a single stand and uses the mic list above for capsule changes.</p><p>Mint bars predict sensitivity. FL and FR are the front pair, RL and RR the rear pair. The orange live meter stays on Demo because this page runs silently.</p></div></div></details>
+<h3>Try it in Field Recorder</h3>
+<div class="block"><span class="num">1</span><p>Choose <strong>Glass rain → Mics</strong>. Use one Long shotgun at the center of Pool. Set Blend to 100% and Room to 0% to hear the direct mic.</p></div>
+<div class="block"><span class="num">2</span><p>Turn from <strong>+45° to +135°</strong>. The strongest pickup shifts from front right toward rear right. Switch to a stereo take such as Midnight spillway. Turning backward now has no independent rear recording to bring forward.</p></div>
+<div class="block"><span class="num">3</span><p>Return to Glass rain. Choose <strong>Scene IR</strong>, raise Room and move from Crest to Bank. Compare with <strong>Scene</strong>, which follows the landscape’s decay without those position-specific early reflections. Press Original to bypass the mic processing.</p></div>
+<p class="note"><strong>Source check.</strong> Glass rain is the only four-channel take in this build. Garden at dawn is a stereo excerpt of a quad recording. All three Night Glass mixes are stereo.</p>
+<footer><span>Virtual microphones · Stereo output</span><span>Pickup model / 02</span></footer></article>
+<article id="code"><header><span>WaterfallSim / Architecture</span><span>03　Reuse audit</span></header>
+<h2>Can a second app use this?</h2>
+<p class="lede">Yes for the stand map and pickup math. The complete recorder still needs a WaterfallSim host. Start with the component already running on page two.</p>
+<div class="tree"><p><strong>Current Lit component tree</strong></p><p><code>&lt;field-recorder&gt;</code> owns the Tape / Microphones view.</p><p>↳ <code>&lt;field-screen&gt;</code> contains <code>&lt;field-transport&gt;</code> and <code>&lt;field-peaks&gt;</code>.</p><p>↳ <code>&lt;field-mic-desk&gt;</code> contains <code>&lt;field-stand-map&gt;</code>, <code>&lt;field-stand-controls&gt;</code> and <code>&lt;field-pickup&gt;</code>.</p></div>
+<table><thead><tr><th style="width:30%">Entry point</th><th style="width:14%">TS files</th><th>What travels with it</th></tr></thead><tbody>
+<tr><td>Room processor</td><td>2</td><td>AudioWorklet source. It needs a matching message format and the Web Audio host to construct and feed it.</td></tr>
+<tr><td>Mic design</td><td>2</td><td>Position, capsule definitions and frame construction. The model uses flat WaterfallSim setting names.</td></tr>
+<tr><td>Room adapter</td><td>7</td><td>Real-time routing, fallback and level messages. Expects the project’s audio node helpers and an optional scene response.</td></tr>
+<tr><td>Stand map</td><td>6</td><td>Real Lit custom element with pointer and keyboard gestures. Needs Lit, a CSS loader, the illustration and a state adapter.</td></tr>
+<tr><td>Controls / pickup</td><td>5 / 1</td><td>The inspector emits edits. The readout takes weights, stand number, peak and status from its host.</td></tr>
+<tr><td>Transport / peaks</td><td>2 / 6</td><td>Existing elements. The meters request the hard-coded Field bus. Visibility tracking imports window helpers.</td></tr>
+<tr><td>Mic desk</td><td>472</td><td>Inherits InstrumentPanel. Reads global controls and defaults and exposes mapping, preset and routing behavior.</td></tr>
+<tr><td>Whole recorder</td><td>481</td><td>Adds the take catalog, tape view, host mixer checks and recorder-specific UI. Keep it in WaterfallSim for now.</td></tr></tbody></table>
+<p class="muted" style="margin-top:12px">Counts include each entry and local TypeScript inputs reached by an isolated esbuild browser bundle. Libraries, assets, CSS and type-only imports are excluded. Counts overlap and do not measure download size or runtime cost.</p>
+<h3>What the small host proved</h3>
+<p>The HTML guide mounts the map, inspector and pickup display without the app settings registry. Two maps passed independent edits and remounting. A separate offline Web Audio test verified stereo, quad and bypass without the master mixer.</p>
+<footer><span>Measured dependency graph · December 2026</span><span>Reuse audit / 03</span></footer></article>
+<article id="plan"><header><span>WaterfallSim / Architecture</span><span>04　Proposed boundaries</span></header>
+<h2>Keep the map. Separate the host.</h2>
+<p class="lede">For a second app, start with an independent monitor or sample browser. Preserve the existing map gestures and sound. Leave scene history, macros and the main mixer with their owner.</p>
+<h3>The map contract today</h3>
+<pre>map.scene = session                 // stable object until a scene change
+map.take = takeId                   // changing takes cancels a drag
+map.selected = 1                    // stand number, 1 through 8
+map.impulse = hasActiveSceneIR       // controls the illustration
+map.mix = mix                       // FieldMix values
+
+map.addEventListener('tune', ({ detail }) =&gt; {
+  mix = { ...mix, ...detail }
+  map.mix = mix
+})</pre>
+<p>Initialize before the first render. A multi-stand host also handles <code>choose-mic</code> and <code>remove-mic</code> with a stand number in the event detail. The inspector adds <code>stand-page</code> and <code>toggle-cabinet</code>. These are bubbling, composed custom events. The host owns validation, history and changes to the running sound.</p>
+<h3>Small extractions in order</h3>
+<div class="block"><span class="num">1</span><p><strong>Define a small rig state.</strong> Make stand models, selection, placement and room settings explicit. Keep one adapter for the existing flat settings and saved scene keys. Let each app supply its own takes, labels and map artwork.</p></div>
+<div class="block"><span class="num">2</span><p><strong>Expose a stereo audio node.</strong> Accept two or four discrete input channels. Give the host an input, output, update method, meters and cleanup. Make the function that supplies room paths optional. Let the app own playback, mute, device choice and master volume.</p></div>
+<div class="block"><span class="num">3</span><p><strong>Reuse the new elements.</strong> The stand inspector and pickup display now run independently. Next, make the strip bank and Room / Blend sliders portable. Keep preset mapping and undo in an outer adapter. Scope remembered switch levels to the host so two windows cannot affect each other.</p></div>
+<div class="note"><strong>Acceptance test for the full rig.</strong> Mount two rigs with different takes. Move one, change its take mid-drag and verify the other stays unchanged. Remove and remount both. Check pointer, keyboard, meter cleanup, per-channel isolation and stereo output without the main settings registry.</div>
+<footer><span>Suggested interfaces · No product API change</span><span>Extraction plan / 04</span></footer></article>
+<article id="detail"><header><span>WaterfallSim / Architecture</span><span>05　Engineering notes</span></header>
+<h2>Follow one drag to the output</h2>
+<p class="lede">The picture is a controller. The audio engine works with channel samples, mic settings and a compact description of the room. It never analyzes the waterfall image.</p>
+<h3>1　The editor publishes a change</h3>
+<p>The stand map converts pointer positions into Across, Rail and Reach. Bank, Pool and Crest are curved guides. The nearest guide wins after a small margin to avoid jitter. The mic desk applies the edit through the host. Position, height and tilt are modeled coordinates.</p>
+<h3>2　The player supplies the channels</h3>
+<p>The field library decodes and checks the selected take. One loop feeds Original and the mic rack. For quad, the bypass outputs <code>(FL + RL) / 2</code> and <code>(FR + RR) / 2</code>. The worklet has a separate four-channel input so it can hear the rear pair independently.</p>
+<h3>3　The processor calculates pickup</h3>
+<p>Up to eight stands receive their own pickup weights. Each mic combines its channel samples separately for left and right. Its model, angle, height, width, pan, level and distance shape the result. A directional capsule can favor a particular corner. A ribbon can invert polarity. A stereo pair or 360° rig can rotate the stereo perspective.</p>
+<h3>4　The scene supplies a shared response</h3>
+<p>Scene IR uses a weighted average of the active mic positions. Each stand’s weight is its room send times its linear level. The scene computes up to six arrivals at that point. The room processor combines those delays with a diffuse tail. This is a synthesized response. It cannot reconstruct the original location or provide eight independent room responses.</p>
+<h3>5　The rack returns stereo and reports levels</h3>
+<p>Room controls the direct and reflected mix. Blend uses complementary gains for Original and Mics. The resulting stereo signal enters the Recording strip. The stand meters read individual mics before the shared room. The tape meters read the dry strip. A meter at one point cannot prove sound reached the speakers.</p>
+<div class="note"><strong>Failure behavior.</strong> Original remains available while the processor loads or if it fails. If a replacement take fails to load, the player tries to keep the last working loop. On a cold start it can fall back to bundled water and then filtered noise.</div>
+<p class="sm"><strong>Source guide</strong> · In <code>src/ui/</code> start with <code>field-stand-map.ts</code> and <code>field-mic-desk.ts</code>. In <code>src/sim/</code> follow <code>field-player.ts</code>, <code>field-room.ts</code>, <code>field-mic-design.ts</code>, <code>environmental-acoustics.ts</code> and <code>field-room-processor.ts</code>.</p>
+<footer><span>Scope · Selected recording only</span><span>Engineering notes / 05</span></footer></article>
+</main><script>__CODE__</script></body></html>
