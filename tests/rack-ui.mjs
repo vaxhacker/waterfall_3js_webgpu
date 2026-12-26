@@ -68,7 +68,7 @@ async function checkEffectPreviews(page, picker, trigger) {
             )
             .count(),
           0,
-          'Preview only the FX face',
+          `Preview only the FX face · ${id} at ${width} × ${height}`,
         )
         const context = sample.getByText(/\bFalls\b|Playback stopped|Enable audio and resume|^Bypassed$/)
         assert.equal(await context.filter({ visible: true }).count(), 0, id + ' leaked source or transport status')
@@ -268,6 +268,11 @@ export async function checkRack(page) {
     await add('EQ')
     await add('Tape')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape'])
+    const mix = mixer.locator('rack-device[data-device=Tape] tape-studio .blend')
+    const map = mix.getByRole('button', { name: 'Map LFO · Tape mix' })
+    await map.click()
+    assert.ok(await mix.getByRole('button', { name: 'LFO A · Tape mix' }).isVisible())
+    await map.click()
     await add('Reverb')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb'])
     await add('BLKH0LE')

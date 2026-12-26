@@ -1,3 +1,5 @@
+/* An insert preview hides the mix slider. Rotary controls draw their own faces. */
+:host { display: var(--rack-context, block); }
 .channels button {
   flex: none;
   box-sizing: border-box;
