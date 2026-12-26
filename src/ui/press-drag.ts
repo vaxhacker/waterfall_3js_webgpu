@@ -1,5 +1,7 @@
 /** What a control does with a pointer. */
 export interface Gesture {
+  /** Absolute surfaces count all travel once past the tap threshold. */
+  absolute?: boolean
   /** Only travel along this axis starts a drag. */
   axis?: 'x' | 'y' | undefined
   /** The pointer came up without having moved. */
@@ -22,6 +24,7 @@ export class PressDrag {
 
   /** A pointer owns the control even before it moves past the slack. */
   get active() { return !!this.grab }
+  owns(event: PointerEvent) { return this.grab?.id === event.pointerId }
   get dragging() { return !!this.grab?.moved }
 
   start(event: PointerEvent, gesture: Gesture) {
@@ -50,7 +53,7 @@ export class PressDrag {
       // it is, and a quick flick on a slow page still arrives.
       const { axis } = grab.gesture, distance = axis === 'x' ? Math.abs(dx) : axis === 'y' ? Math.abs(dy) : Math.hypot(dx, dy)
       if (distance < grab.slack) return
-      scale *= 1 - grab.slack / distance
+      if (!grab.gesture.absolute || event.shiftKey) scale *= 1 - grab.slack / distance
       grab.moved = true
       grab.gesture.begin?.()
     }
@@ -63,6 +66,10 @@ export class PressDrag {
   readonly end = (event: PointerEvent) => {
     const { grab } = this
     if (grab?.id !== event.pointerId) return
+    if (grab.gesture.absolute && (grab.x !== event.clientX || grab.y !== event.clientY)) {
+      this.move(event)
+      if (this.grab !== grab) return
+    }
     this.grab = undefined
     if (grab.moved) grab.gesture.end?.()
     else grab.gesture.press?.()
@@ -70,14 +77,14 @@ export class PressDrag {
   readonly cancel = (event: PointerEvent) => {
     const { grab } = this
     if (grab?.id !== event.pointerId) return
-    this.stop()
+    this.abort()
   }
   /** Give it the key presses of the control. True when Escape ended a drag. */
   readonly escape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !this.grab) return false
     event.preventDefault()
     event.stopPropagation()
-    this.stop()
+    this.abort()
     return true
   }
   /** What was in the hand is gone, so there is nothing to put back. */
@@ -86,7 +93,8 @@ export class PressDrag {
     this.grab = undefined
     if (grab?.moved) grab.gesture.end?.()
   }
-  private stop() {
+  /** Cancel when the window loses focus or the surface changes size. */
+  readonly abort = () => {
     const { grab } = this
     this.grab = undefined
     if (!grab?.moved) return

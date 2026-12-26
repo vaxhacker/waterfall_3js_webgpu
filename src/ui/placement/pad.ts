@@ -35,13 +35,19 @@ export class PlacementPad extends LitElement {
       if (owner !== this.owner) return this.hand.drop()
       const side = a.track((pin ? x : u) + 2 * dx / box.width, .5, .05)
       const depth = b.track((pin ? y : v) - 2 * dy / box.height, .5, .05)
-      this.toggleAttribute('caught', a.caught || b.caught)
+      this.toggleAttribute('caught-x', a.caught)
+      this.toggleAttribute('caught-y', b.caught)
       this.tune(side, depth)
     }
+    const release = () => {
+      this.removeAttribute('caught-x')
+      this.removeAttribute('caught-y')
+    }
     this.hand.start(e, {
-      press: () => { if (!pin) move(0,0); this.removeAttribute('caught') },
+      absolute: true,
+      press: () => { if (!pin) move(0,0); release() },
       move, undo: () => { if (this.owner === owner) this.put(x,y) },
-      end: () => this.removeAttribute('caught'),
+      end: release,
     })
   }
   private readonly key = (e: KeyboardEvent) => {

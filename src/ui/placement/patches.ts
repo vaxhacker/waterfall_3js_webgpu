@@ -53,10 +53,13 @@ export function patchBoard(s: Settings, terrain: Terrain, selected: number, sele
   }
   // Fill gaps with a few habitat hints even when all automatic roots
   // are occupied. A blocked suggestion never takes the cursor.
-  for (let j = 0; j < 10; j++) {
+  for (let j = 0; j < 28; j++) {
     for (const sign of [-1, 1]) {
       const p = { x: -.52 + sign * (2.3 + j % 3 * 1.4), z: -.7 + (j * 3.1) % 7.7 }
-      if (sites.every(other => distance(other, p) > .9) && fit(p)) sites.push(p)
+      if (sites.length >= 16 || sites.some(other => distance(other, p) < 1.2) ||
+        pieces.some(other => distance(other, p) < .95)) continue
+      const found = fit(p)
+      if (found) sites.push({ x: found.x, z: found.z })
     }
   }
   const board: Board = {
@@ -69,7 +72,7 @@ export function patchBoard(s: Settings, terrain: Terrain, selected: number, sele
       const site = resolve({ ...patch, ...p })
       return site && objects.blocker(p, .12, site.y, site.y + .3)
     },
-    terrain, owner, opening: s.opening, selected, select, pieces, sites, snap: 10,
+    terrain, owner, opening: s.opening, selected, select, pieces, sites, socket: 'spore', snap: 13, glide: 15,
     maskKey: [bank.key, s.deer, s.xmasTrees, s.deerSize, s.deerKind, s.xmasKind, s.xmasWidth, selected, ...objects.select(['orbit']).flatMap(v => [v.x,v.z,v.box?.wide,v.box?.deep,v.bottom,v.top]), ...taken.flatMap(p => [p.x, p.z])].join(),
     start: { mushroomPatches: s.mushroomPatches, fungi: s.fungi },
     resolve(p) {
@@ -137,7 +140,15 @@ export function patchBoard(s: Settings, terrain: Terrain, selected: number, sele
     function brushState() {
       const slots = initial.slice()
       const edits = list.slice()
-      const nearest = (p: Point) => slots.findIndex((q, i) => q && !locked.includes(i) && distance(q,p) < .42)
+      const nearest = (p: Point) => {
+        let index = -1, best = .42
+        slots.forEach((q, i) => {
+          if (!q) return
+          const d = distance(q, p)
+          if (d < best) { index = i; best = d }
+        })
+        return locked.includes(index) ? -1 : index
+      }
       const free = () => slots.findIndex((p,i) => !p && !locked.includes(i) && !edits[i])
       const target = (p: Point) => fit(p, [...fixed, ...slots.flatMap(site => site ? [site] : [])])
       return {
@@ -177,6 +188,8 @@ export function patchPanel(s: Settings, terrain: Terrain, selected: number, sele
   const { board, patch, current, change, arrange, manual, stroke, transform, duplicate } = patchBoard(s, terrain, selected, select, owner)
   if (zoom) board.area = zoom
   const { mode, locked } = tools
+  board.context = [mode, ...locked, zoom?.x, zoom?.z, zoom?.across, s.deer, s.xmasTrees,
+    s.orbCount, s.orbAnchor, s.orbX, s.orbY, s.orbZ, s.orbRadius, s.orbYaw, s.orbClear].join('/')
   const toggle = (ids: number[], id: number) => ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id]
   const ids = board.pieces.map(p => p.id)
   const group = tools.selected.filter(id => ids.includes(id) && !locked.includes(id))
@@ -192,6 +205,7 @@ export function patchPanel(s: Settings, terrain: Terrain, selected: number, sele
   } else if (mode === 'Move' && lock) {
     board.resolve = () => undefined
     board.valid = () => false
+    board.sites = []
     board.maskKey += '/locked'
   }
   const edit = (op: Transform, event: Event) => {

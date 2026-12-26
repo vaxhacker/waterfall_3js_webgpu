@@ -8,5 +8,6 @@ div::before { top: var(--y); height: 1px; width: 100%; }
 div::after { left: var(--x); width: 1px; height: 100%; }
 span { width: 32px; height: 32px; position: absolute; z-index: 1; left: var(--x); top: var(--y); translate: -50% -50%;
   border-radius: 50%; border: 2px solid currentColor; background: #102922; pointer-events: none; }
-:host([caught]) span { box-shadow: 0 0 15px currentColor; }
+:host([caught-x]) div::after, :host([caught-y]) div::before { opacity: 1; box-shadow: 0 0 5px currentColor; }
+:host([caught-x][caught-y]) span { box-shadow: 0 0 15px currentColor; }
 div:focus-visible span { background: #537b76; }

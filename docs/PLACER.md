@@ -1,6 +1,6 @@
 # PLACER
 
-[Architecture diagram and implementation review](architecture/PLACER.md)
+[Architecture diagram and implementation review](architecture/PLACER.md) · [Interaction research](architecture/PLACER-RESEARCH.md) · [Recorded journeys and test protocol](architecture/PLACER-PLAYTEST.md)
 
 Every placement gesture starts inside an app. The waterfall displays the result. Its camera and canvas never capture a placement gesture.
 
@@ -24,9 +24,29 @@ All four editors use scene edits. Escape cancels a drag. Arrow keys nudge the se
 
 ## Playtest the controls
 
-Run `node tests/placer-device.mjs --play` and open the printed path in a browser. The file bundles the actual controls with two landscapes. Switch between **Wide / Phone** and try the same move with a mouse, touch or keyboard. **Reset** restarts the selected app on that landscape. Reloading resets the playground, while stored layouts can persist in the browser.
+Run `node tests/placer-device.mjs --play` and open the printed `PLACER.html` file. The companion `PLACER-review.html` pairs the recordings with playable starts. Choose one of 13 starts or append a number such as `#05` to the file URL. Each start opens a real app panel. The selector, Wide / Phone and Reset belong to this preview. Phone changes the panel width to 340 CSS pixels. Test real touch separately.
 
-This is an isolated control preview. Each app has its own settings, so an edit in one tab won't affect another. There is no live sound or video. BOULDER uses its own shelf and the Milkweed at Noon preset. Use the full game to check interactions between apps.
+The apps share scene settings within one trial and landscape. Try moving the orbit in SPHERES and checking the same ground in SHROOMZ. Changing the trial or switching between Lunar Falls and Golden Hour keeps the other setups in memory. Reset replaces the current setup. Reloading clears the runs. Stored layouts can survive a reload. BOULDER has a separate shelf on Milkweed at Noon. The preview omits live video, audio and simulation playback.
+
+| Start | A short challenge |
+| --- | --- |
+| 01 Open pool | Catch a ring, let go, then pick up the group and park between rings. |
+| 02 Low banks | Graze the hatched edge, then push well into it. Predict which releases will return home. |
+| 03 River bend | Follow the channel through two marks and stop between them. |
+| 04 Six caps | Take a cap out of its seat slowly. Approach a dotted seat from each side. |
+| 05 Full grove | Grab between two overlapping caps, then select the rear one through its patch control. |
+| 06 Blank bank | Paint a curve, leave the map and come back. Check the gap, then try a locked root and Erase. |
+| 07 Hoofprints | Start a deer, make a small adjustment and cross to a print. Release over water on the way back. |
+| 08 Tree seats | Try a star near an edge. Add a second tree and attempt a swap. |
+| 09 Palm pad | Sweep diagonally through the middle. Let one axis catch while continuing along the other. |
+| 10 Lamp aim | Sweep past an angle, reverse and approach slowly. |
+| 11 Mic rail | Slide the stand, then adjust its aim. Check how the motion feels at an end stop. |
+| 12 Fire draft | Move through the center and come back. Try stopping just beside it. |
+| 13 Stone shelf | Compare a short slide with a flick. The original BOULDER physics decide where it settles. |
+
+For feedback, record the number, landscape, width, input, what you expected and what happened when you released. A useful example is “05, Golden Hour, phone width, touch. I grabbed the lower cap and the upper one moved.” No instructions appear over the playing surface.
+
+### Longer sessions
 
 | App | Try this |
 | --- | --- |
@@ -66,7 +86,8 @@ The smallest useful resolver has one object and a pair of horizontal coordinates
 ```ts
 const profile: Profile<Partial<Settings>> = {
   sites: [outlet],
-  snap: 7,
+  snap: 12,
+  glide: 14,
   resolve(point) {
     const p = { x: cm(point.x), z: cm(point.z) }
     if (!world.free(p, settings.orbY, bounds)) return
@@ -79,7 +100,7 @@ For the complete implementation see [the sphere adapter](../src/ui/placement/sph
 
 - Keep the resolver pure. Validate the position **after rounding** so the saved result still fits.
 - Give the board a stable owner for a scene visit. Include every setting the gesture can change in `start`. A new owner, terrain, selection or external edit supersedes the gesture. Never restore an old scene over it.
-- Return an absent candidate to refuse a move. A blocked target cannot prevent a legal free drop. A captured suggestion releases at 1.65 times the capture radius, which suppresses flicker at a boundary.
+- Return an absent candidate to refuse a move. A blocked target cannot prevent a legal free drop. With `glide`, the magnet releases at 1.3 times the capture radius or hands off to a clearly closer seat. Without it, a single target holds out to 1.65 times the radius. Set distances in CSS pixels.
 - Include all validity inputs in `maskKey`. The terrain object and map projection already participate in invalidation. Omit the position of the moving piece when it does not affect validity. Provide `valid` if encoding patches for the mask would be expensive. It must agree with the resolver.
 - Use world metres in X and Z. The upper-left corner is the area origin. Positive Z runs down the map. Elevation is Y. Each canvas cell samples its centre. The mask is a guide, and the exact solver checks each movement. The UI never reads pixels back to decide a move.
 - Use the existing gesture history and settings storage. The editor owns no extra undo stack or save file.

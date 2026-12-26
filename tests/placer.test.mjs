@@ -597,3 +597,83 @@ test('shuffle stays in the selection, reserves unselected roots and rejects a cr
   assert.deepEqual(after[2],list[2])
   assert.equal(editor.transform([0,1],{scatter:()=>.5}),undefined)
 })
+
+for (const unit of [9, 16, 32, 64]) {
+  const pos = (x, z = 0) => ({ x:x / unit, z:z / unit })
+  const slot = (sites, valid = () => true, from) => new p.Session({
+    sites, snap:12, glide:14, resolve:q => valid(q) ? { ...q, value:q } : undefined,
+  }, unit, root, from)
+  test(`a socket releases at pickup then catches on return at ${unit}px/m`, () => {
+    const drag = slot([root], undefined, root)
+    for (const x of [1,4,9,12]) {
+      assert.equal(drag.move(pos(x)).result.x, x / unit)
+    }
+    drag.move(pos(24))
+    assert.equal(drag.move(pos(2)).snapped,true)
+    drag.leave()
+    assert.equal(drag.move(pos(14)).snapped,false)
+  })
+  test(`a stronger neighbor wins, an invalid one cannot steal capture at ${unit}px/m`, () => {
+    const a = pos(0), b = pos(11), session = slot([a,b])
+    assert.equal(session.move(a).result.value,a)
+    for (const x of [5.4,5.6,5.3,5.8]) assert.equal(session.move(pos(x)).result.value,a)
+    assert.equal(session.move(b).result.value,b)
+    assert.equal(slot([a,b],q => q.x !== 0).move(a).result.value,b)
+    assert.equal(session.move(pos(13),true).result.x,13 / unit)
+  })
+  test(`edge travel is local, reversible and cannot catch a distant bank at ${unit}px/m`, () => {
+    const drag = slot([],q => q.x <= 0 || q.x >= 2 * 14 / unit,root)
+    for (let z=0; z<80; z+=2) {
+      const hit = drag.move(pos(7,z))
+      assert.ok(hit.sliding)
+      assert.ok(hit.result.x <= 0)
+      assert.equal(hit.result.z,z / unit)
+    }
+    assert.equal(drag.move(pos(6,78),true).result,undefined)
+    assert.equal(drag.move(pos(1,78)).result,undefined)
+    assert.ok(drag.move(pos(-2,78)).result)
+    assert.equal(drag.move(pos(15,78)).result,undefined)
+    assert.ok(drag.move(pos(31,78)).result)
+  })
+}
+test('a diagonal shore can skim without ever writing the blocked side', () => {
+  let queries = 0
+  const drag = new p.Session({sites:[],snap:12,glide:14,resolve(q) {
+    queries++
+    return q.x + q.z <= 0 ? {...q,value:q} : undefined
+  }},1,root,root)
+  for (let i=1;i<60;i++) {
+    queries=0
+    const step=drag.move({x:i+3,z:3-i})
+    assert.ok(step.sliding)
+    assert.ok(step.result.x+step.result.z <= 0)
+    assert.ok(queries<=23)
+  }
+})
+test('re-entering after lifting a brush never paints an invisible chord', () => {
+  const brush = new p.Brush(.2,[],(q,list)=>[...list,q.x])
+  brush.move(root)
+  brush.lift()
+  assert.deepEqual(brush.move({x:6,z:4}),[0,6])
+})
+test('an eraser follows the closest cap and leaves a locked cap and its neighbor intact', () => {
+  const list = [mushroom,{...mushroom,x:-5.36}]
+  const editor = p.patchBoard({...grove,fungi:2,mushroomPatches:p.writePatches(list)},flat(),0,()=>{})
+  const q = editor.board.pieces[1]
+  assert.ok(p.distance(q,editor.board.pieces[0])<.42)
+  editor.stroke(true,[1])
+  assert.equal(editor.board.stroke().move(q),undefined)
+  editor.stroke(true,[])
+  assert.deepEqual(p.readPatches(editor.board.stroke().move(q).mushroomPatches),[mushroom,null])
+})
+
+for (const sign of [-1,1]) test(`the wheel releases through the adjacent degree going ${sign}`, () => {
+  const dial = new p.Detent()
+  const positions = []
+  for (let i=0; i<=22; i++) positions.push(Math.round(dial.turn(sign*(45+i),45,4.95))*sign)
+  assert.equal(positions[8],45)
+  assert.ok(positions.includes(46))
+  assert.equal(positions[22],67)
+  assert.ok(positions.every((q,i)=>i===0 || q>=positions[i-1]))
+  assert.equal(dial.turn(sign*180,45,4.95),sign*180)
+})

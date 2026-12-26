@@ -39,11 +39,12 @@ export function formation<T extends Point>(members: readonly T[], op: Transform,
 /** Resample a fast stroke by world distance. Rejected samples cannot poison
  * subsequent ones. The caller owns the accumulator and the undo boundary. */
 export class Brush<T> {
-  private previous?: Point
+  private previous: Point | undefined
   constructor(private readonly spacing: number, private value: T,
     private readonly dab: (p: Point, before: T) => T | undefined) {
     if (!(spacing > 0) || !Number.isFinite(spacing)) throw RangeError('Brush spacing')
   }
+  lift() { this.previous = undefined }
   move(p: Point) {
     const from = this.previous ?? p
     const count = Math.min(128, Math.max(1, Math.ceil(distance(from, p) / this.spacing)))

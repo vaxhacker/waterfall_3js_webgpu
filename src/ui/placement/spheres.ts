@@ -41,10 +41,25 @@ export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift
   const clearance = Math.max(0, cm(here.y - floor(here)))
   const start = { orbX: s.orbX, orbY: s.orbY, orbZ: s.orbZ, orbAnchor: s.orbAnchor, orbRide: s.orbRide, orbCount: s.orbCount,
     orbAcross: s.orbAcross, orbAlong: s.orbAlong, orbClear: s.orbClear }
-  const sites = channel ? [0, .36, .86].map(f => riverPoint(s, f * length)) : [outlet, { x: outlet.x, z: outlet.z + 3 }, { x: 0, z: 0 }]
+  // Open orbit positions remain continuous between visible berths.
+  const sites = channel ? [0, .25, .5, .75, 1].map(f => riverPoint(s, f * length)) :
+    [outlet, { x: 0, z: 0 }, { x: 0, z: 4 }, { x: 0, z: 8 },
+      ...[-1, 1].flatMap(sign => [{ x: sign * 4, z: 2 }, { x: sign * 6, z: 6 }, { x: sign * 4, z: 10 }])]
+  function stationAt(x: number, z: number) {
+    const station = riverAt(s, x, z)
+    if (!station || station.d > length) return
+    const orbAlong = cm(station.d), orbAcross = Math.round(station.u * 2000) / 10
+    const anchor = riverPoint(s, orbAlong, orbAcross / 200)
+    const before = riverPoint(s, Math.max(0, orbAlong - .08))
+    const after = riverPoint(s, Math.min(s.riverLength, orbAlong + .08))
+    const yaw = Math.atan2(after.x - before.x, before.z - after.z) * s.orbBend * Math.min(1, orbAlong)
+    const rotated = rotateBounds(box, yaw)
+    return { orbAlong, orbAcross, anchor, rotated }
+  }
   const { wide, deep } = box
   return {
-    start, terrain, owner, opening: s.opening, area, selected: 0, select() {}, sites, snap: 7,
+    start, terrain, owner, opening: s.opening, area, selected: 0, select() {}, sites, socket: 'orbit', snap: 12, glide: 14,
+    context: [mode, channel, wide, deep, box.high, s.orbPhase, s.orbYaw, s.deer, s.xmasTrees, s.fungi, s.mushroomPatches].join(),
     maskKey: [wide, deep, box.high, mode, water, channel ? s.orbClear : mode === 'Follow' ? clearance : here.y,
       s.fungi, s.mushroomPatches, s.deer, s.deerKind, s.deerSize, s.xmasTrees, s.xmasKind, s.xmasWidth,
       channel, s.riverLength, s.riverGrade, s.riverWidth, s.meander, s.lip, s.waterfallShape, s.fallStrength, s.orbBend,
@@ -53,14 +68,9 @@ export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift
       const x = cm(point.x), z = cm(point.z), p = { x, z }
       const orbCount = s.orbCount < .5 ? 1 : s.orbCount
       if (channel) {
-        const station = riverAt(s, x, z)
-        if (!station || station.d > length) return
-        const orbAlong = cm(station.d), orbAcross = Math.round(station.u * 2000) / 10
-        const anchor = riverPoint(s, orbAlong, orbAcross / 200)
-        const before = riverPoint(s, Math.max(0, orbAlong - .08))
-        const after = riverPoint(s, Math.min(s.riverLength, orbAlong + .08))
-        const yaw = Math.atan2(after.x - before.x, before.z - after.z) * s.orbBend * Math.min(1, orbAlong)
-        const rotated = rotateBounds(box, yaw)
+        const pose = stationAt(x, z)
+        if (!pose) return
+        const { orbAlong, orbAcross, anchor, rotated } = pose
         const bottom = world.floor(anchor, rotated, true)
         const raised = Math.ceil((bottom + box.high - anchor.y) * 100) / 100
         const orbClear = mode === 'Fixed' ? cm(here.y - anchor.y) :
@@ -76,7 +86,15 @@ export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift
     footprint: box, volumes: [...world.objects, ...(terrain.rocks ?? []).map(r => ({
       x: (r.left + r.right) / 2, z: r.z, layer: 'rock', bottom: 0, top: r.top, radius: Math.max(r.deep,(r.right-r.left)/2),
     }))],
-    blocker: p => world.blocker(p, mode === 'Follow' ? 12 : here.y, box, !!channel),
+    blocker(point) {
+      const p = { x: cm(point.x), z: cm(point.z) }
+      if (!channel) return world.blocker(p, mode === 'Follow' ? 12 - clearance : here.y, box)
+      const pose = stationAt(p.x, p.z)
+      if (!pose) return
+      const { anchor, rotated } = pose
+      const y = mode === 'Fixed' ? here.y : anchor.y + (mode === 'Follow' ? 12 : s.orbClear)
+      return world.blocker(anchor, y, rotated, true)
+    },
     pieces: [{ ...here, id: 0, label: 'Move sphere group', art: html`<svg viewBox="0 0 32 32" aria-hidden="true">
       <defs><radialGradient id="chrome" cx=".3" cy=".23" r=".8"><stop stop-color="white"/><stop offset=".38" stop-color="#cdc4ff"/>
         <stop offset=".72" stop-color="#302055"/><stop offset=".97" stop-color="#f9efee"/></radialGradient></defs>

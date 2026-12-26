@@ -19,7 +19,7 @@ export class PlacementDial extends LitElement {
   declare label: string
   declare unit?: string
   declare owner?: object
-  declare turn: (value: number) => void
+  declare turn: (value: number) => boolean | void
   private readonly drag = new PressDrag()
   override disconnectedCallback() {
     this.drag.drop()
@@ -31,9 +31,9 @@ export class PlacementDial extends LitElement {
       move: (x,y) => {
         if (this.owner !== owner) return this.drag.drop()
         const v = start + (x - y) / 180 * (this.max - this.min)
-        const held = stop.track(v, this.notch, this.notch * .11)
-        this.toggleAttribute('caught', stop.caught)
-        this.turn(snap(held, this.min, this.max, this.step))
+        const held = stop.turn(v, this.notch, this.notch * .11)
+        const accepted = this.turn(snap(held, this.min, this.max, this.step))
+        this.toggleAttribute('caught', stop.caught && accepted !== false)
       },
       undo: () => { if (this.owner === owner) this.turn(start) },
       end: () => this.removeAttribute('caught'),

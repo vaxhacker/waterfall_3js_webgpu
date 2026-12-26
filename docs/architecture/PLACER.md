@@ -2,7 +2,7 @@
 
 [Open the diagram](placer.svg) · [Player controls and adapter example](../PLACER.md) · [Review findings](#review-findings) · [Scene ownership](README.md#who-owns-a-scene)
 
-**Reviewed on 26 December 2026 against WaterfallSim 1.14.3, commit `da91fb8c0`.** This includes PR #318 and subsequent changes to bank gestures.
+**Reviewed on 26 December 2026 against WaterfallSim 1.14.3, commit `da91fb8c0`.** This includes PR #318 and subsequent changes to bank gestures. For the follow-up to the first draft at `91ac0b783`, see [measurements and references](PLACER-RESEARCH.md) and [playtest evidence](PLACER-PLAYTEST.md).
 
 PLACER runs in the browser. Its placement rules read the scene locally. Apps own their gestures and artwork. A successful edit travels through the existing settings and history pipeline to playback. The waterfall view remains output only for placement.
 
@@ -63,7 +63,19 @@ Choose the path by what happens when the pointer leaves a marked position. A dee
 
 [PlacementMap](../../src/ui/placement/map.ts) owns pointer capture through [PressDrag](../../src/ui/press-drag.ts), the keyboard handler, projection, canvases and drag state. The app supplies a `Board` with its terrain, scene owner, selection, artwork, snap sites, original settings and a resolver. X and Z are horizontal metres. Positive Z runs down the map. Y is elevation.
 
-[Session.move](../../src/placement/session.ts) asks `Magnet` for a target, tries the board resolver there, then tries the free point if needed. SHROOMZ captures within 10 CSS pixels and SPHERES within 7. A captured target stays active out to 1.65 times the capture distance. Shift bypasses attraction on this path. The bank path shares `Magnet` in marker mode, which can switch sooner to a clearly closer site. Arrow keys on a continuous board call the resolver directly.
+The board and bank controls opt into absolute travel in [PressDrag](../../src/ui/press-drag.ts). The pointer still has to move 5 CSS pixels with a mouse or pen and 9 with touch. After that, all ordinary travel counts. A release can supply the last sample even when no move event reached the control. Relative controls retain their old thresholds. A bank piece that starts beyond the map uses relative travel from its actual authored position. A press on the piece keeps its grip offset. A press in open space uses the point under the finger.
+
+[Session.move](../../src/placement/session.ts) handles continuous maps. Each gesture uses an immutable board and a set of visible targets. The map rejects off-map, invalid and closely spaced suggestions before painting, leaving at least 1.6 capture radii between centers. The session checks them again with the exact resolver. Automatic roots and additional supported sites supply cap targets. SPHERES offers up to ten pool landmarks or five stations along the channel.
+
+| Control | Catch | Release and handoff | If no mark wins |
+| --- | --- | --- | --- |
+| SPHERES | 12 px | 15.6 px | Try the requested point. Skim up to 14 px along nearby legal ground. |
+| SHROOMZ Move | 13 px | 16.9 px | Check support and spacing. Skim up to 15 px. |
+| HUSH and TINSEL | Larger of 17 px or 0.45 m | Up to 1.65 times the catch distance while nearer than home | Slide within the original local limit or restore the list on a rejected release. |
+
+A new target within range wins over a held target when its distance is less than 75% of the current distance. A grab directly on a continuous seat suppresses its pull until the hand leaves its capture radius. Shift bypasses capture and skimming on continuous maps. Arrow keys ask the host directly. On bank maps a free marker near an edge catches at its inset display position. The saved site uses its true ground position. Both halves of a swap must fit before capture.
+
+Skimming tries the two axes through the last landing and at most 20 nearby samples in a fan. The closest accepted result within reach wins. A jump exceeding twice the reach or a failed correction breaks contact. Leaving the map clears the latch. A subsequent direct hit can recover in the same gesture. The dashed footprint indicates a slide. A solid ring indicates capture. A barred ghost marks a failed proposal, with a dashed marker back at the start. Releasing there restores the start, even after an accepted preview. A brush lifts across off-map gaps. In Paint or Erase it keeps valid dabs on release. Escape rolls the stroke back.
 
 The host supplies SVG pieces, optional overlays and its own inspector. The [shared styles](../../src/ui/placement/map.css) use CSS properties for handle size, ink and land treatment. The bank maps keep their own deer and tree artwork. This separation lets an app change the appearance without taking over pointer handling.
 

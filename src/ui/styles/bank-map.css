@@ -1,6 +1,9 @@
 :host {
   position: relative;
   display: block;
+  isolation: isolate;
+  overflow: clip;
+  border-radius: var(--map-corner, 14px);
   min-width: 0;
   touch-action: pan-y;
   user-select: none;
@@ -43,6 +46,8 @@ button { appearance: none; padding: 0; border: 0; background: none; color: inher
 .thing:focus-visible { background: #fffaf247; }
 .turn, .off { z-index: 2; }
 .turn::part(target) { cursor: grab; }
+/* Let the available marks show through the controls while moving. */
+:host([held]) :is(.turn, .off) { visibility: hidden; }
 /* A place where one could stand. */
 .place { position: absolute; width: 36px; height: 36px; margin: -18px; border-radius: 50%; cursor: pointer; }
 .place svg {
@@ -60,16 +65,30 @@ button { appearance: none; padding: 0; border: 0; background: none; color: inher
   pointer-events: none;
 }
 .place:is(:hover, :focus-visible) svg, :host([held]) .place svg { opacity: 1; scale: 1.25; }
+/* A thin socket around each print or star during a drag. Hide the
+ * center on capture so the animal or crown remains legible. */
+.place:hover::before, :host([held]) .place::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px dashed var(--place-ink, #fffaf2);
+  border-radius: 50%;
+  background: #2315083b;
+  box-shadow: 0 1px 3px #180c078c;
+  pointer-events: none;
+}
+:host([held]) .place[data-snap] svg { opacity: 0; }
+:host([held]) .place[data-snap]::before { border-style: solid; background: transparent; }
 /* Why the one in the hand stays behind it. */
 .why { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-.mask { position: absolute; inset: 0; pointer-events: none; opacity: 0; border-radius: var(--map-corner, 14px); }
+.mask { position: absolute; inset: 0; pointer-events: none; opacity: 0; --mask-ink: var(--place-ink, #fff0dc); }
 :host([held]) .mask { opacity: .82; }
 :host([snapped]) .thing[aria-pressed=true]::before { box-shadow: 0 0 0 3px var(--place-ink, white), 0 0 15px #fff8; }
 .blocked {
   position: absolute; width: 28px; height: 28px; border: 2px solid white; border-radius: 50%;
   z-index: 4; transform: translate(-50%, -50%); background: #c130489e; pointer-events: none;
 }
-.blocked::after { content: ''; position: absolute; inset: 13px 0; background: white; transform: rotate(-45deg); }
+.blocked::after { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; background: white; transform: translateY(-50%) rotate(-45deg); }
 @media (prefers-reduced-motion: reduce) { .place svg { transition: none; } }
 .off { display: grid; place-items: center; cursor: pointer; }
 .off svg {
