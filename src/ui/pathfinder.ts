@@ -4,7 +4,7 @@ import { PilotControls, actions, pilotMap, type PilotAction } from '../controls/
 import { sourceLabel } from '../controls/devices'
 import { response, shapes, type Shape } from '../controls/bindings'
 import type { CameraRig } from '../sim/camera'
-import { Flight, duration, neutral, type Track } from '../sim/pathfinder'
+import { Flight, centered, duration, neutral, type Sticks, type Track } from '../sim/pathfinder'
 import { emit } from './events'
 import type { Terrain } from '../sim/terrain'
 import { FlightChart } from './flight-chart'
@@ -87,6 +87,7 @@ class PathfinderStudio extends LitElement {
     const camera = rig.camera, { x, y, z } = camera.position
     const e = new Euler().setFromQuaternion(camera.quaternion, 'YXZ')
     const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
+    flight.sticks = centered
     const gate: PilotSession = { flight, update: this.updatePilot, key: this.key, exit: () => this.exit(), release: e => this.pad.device.release(e) }
     emit(this, 'pilot-enter', gate)
     if (!gate.leave) {
@@ -120,12 +121,14 @@ class PathfinderStudio extends LitElement {
     this.pilotEnabled = enabled
     this.collect()
     if (!dt) {
+      f.sticks = centered
       f.input = neutral()
       this.pad.clear()
       return
     }
     const device = this.pad.device
     const input = this.pad.read(dt, enabled ? device.gamepads() ?? [] : [], zone, this.command)
+    f.sticks = this.pad.sticks
     f.input = f.playing || this.pad.level('Brake') >= .55 ? neutral() : input
     this.elapsed += dt
     const panel = this.session?.panel
@@ -247,25 +250,29 @@ class PathfinderStudio extends LitElement {
         pad.saved ? 'Test here without moving the camera. Changes save automatically.' : 'Session only · storage unavailable'}</small>
     </section>`
   }
-  private joystick(right: boolean) {
+  private joystick(right: boolean, sticks: Sticks, replay: boolean) {
+    const x = sticks[right ? 2 : 0], y = sticks[right ? 3 : 1]
+    const travel = 76 / Math.max(1, Math.hypot(x, y))
     const [l, r, u, d]: [PilotAction, PilotAction, PilotAction, PilotAction] = right ? ['Look left', 'Look right', 'Look up', 'Look down'] :
       ['Left', 'Right', 'Forward', 'Reverse']
     const move = (e: PointerEvent) => {
       const el = e.currentTarget as HTMLElement
-      if (!el.hasPointerCapture(e.pointerId)) return
+      if (replay || !el.hasPointerCapture(e.pointerId)) return
       const rect = el.getBoundingClientRect()
       const x = (e.clientX - rect.left) / rect.width * 2 - 1, y = (e.clientY - rect.top) / rect.height * 2 - 1
       const length = Math.max(1, Math.hypot(x, y))
       this.pad.touch.set(l, -x / length).set(r, x / length).set(u, -y / length).set(d, y / length)
     }
-    return html`<div class="joystick ${right ? 'right' : 'left'}" title=${right ? 'Look' : 'Move'}
+    return html`<div class="joystick ${right ? 'right' : 'left'}" title=${right ? 'Look' : 'Move'} ?data-active=${!!(x || y)}
       @pointerdown=${(e: PointerEvent) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); move(e) }}
       @pointermove=${move} @lostpointercapture=${() => { for (const key of [l,r,u,d]) this.pad.touch.delete(key) }}>
-      <i style="transform:translate(${(this.pad.level(r) - this.pad.level(l)) * 80}%,${(this.pad.level(d) - this.pad.level(u)) * 80}%)"></i>
+      <i style="transform:translate(${x * travel}%,${y * travel}%)"></i>
     </div>`
   }
   protected override render() {
     const f = this.flight, testing = this.pad.testing
+    const replay = !!f?.playing
+    const sticks = (replay ? f?.eye.sticks : f?.sticks) ?? centered
     const busy = !!(f?.take || f?.playing)
     return html`<article>
       <div class="panel" style="background-image:url(${panel})">
@@ -287,14 +294,14 @@ class PathfinderStudio extends LitElement {
       ${testing ? this.padSettings() : html`
         <div class="legend" role="status">${f?.take ? 'Recording · Stop to save this scene’s path' :
           f?.playing ? 'Playing recorded path' : this.status || (this.track ? 'REC replaces this scene’s path' : 'Fly to explore · REC to start a path')}</div>
-        ${f && !f.playing ? html`<div class="sticks">
-          ${this.joystick(false)}
-          <div>${(['Climb','Descend'] as const).map((action, i) => html`<button aria-label=${action}
+        ${f ? html`<div class="sticks" ?data-replay=${replay}>
+          ${this.joystick(false, sticks, replay)}<b>MOVE</b>
+          <div>${(['Climb','Descend'] as const).map((action, i) => html`<button aria-label=${action} ?disabled=${replay} ?data-active=${i ? sticks[4] < 0 : sticks[4] > 0}
             @pointerdown=${(e: PointerEvent) => {
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
               this.pad.touch.set(action, 1)
             }} @lostpointercapture=${() => this.pad.touch.delete(action)}>${i ? '−' : '+'}</button>`)}</div>
-          ${this.joystick(true)}
+          <b>LOOK</b>${this.joystick(true, sticks, replay)}
         </div>` : nothing}
         <small>${this.pad.device.hasPad ? 'L Move · R Look · LT/RT Lift · Back REC · Y Fold' :
           'WASD Move · Arrows Look · Q/E Lift · R REC · H Fold'}</small>`}

@@ -31,6 +31,8 @@ Each scene has **one path** in this browser. Finishing a new recording replaces 
 | Fold / expand | H | Y |
 | Pilot controls | C | Start |
 
+The sticks show your movement, aim and lift inputs as you fly. Playback repeats those inputs on the panel while the camera follows the recorded frames. Paths saved before stick recording still play with centered sticks.
+
 Touch **Fly** on a phone to show the move and look sticks. Use **+** and **−** to climb and descend.
 
 Choose **Pad** to test sticks without moving the camera. Select an action, press **Learn** and move the new stick or press a button. Assigning an occupied input swaps the two actions. The response curve, dead zone, inertia and inverted look settings save automatically for PATHFINDER. Choose **Fly** to resume.

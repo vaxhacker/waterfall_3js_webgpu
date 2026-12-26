@@ -48,6 +48,27 @@ test('replay follows each frame including holds, bank and lens despite sticks an
   assert.deepEqual(before, rig.target)
 })
 
+test('both sticks and lift follow the original inputs even while the camera coasts', () => {
+  const f = new Flight({ ...start })
+  f.sticks = [.7, -.8, .1, -.2, .9]
+  f.record()
+  f.input.drive = .5
+  f.advance(.05)
+  f.sticks = [0,0,0,0,0]
+  f.advance(.05)
+  f.advance(.05)
+  f.stop()
+  assert.ok(validTrack(f.track))
+  assert.ok(!validTrack([{ ...start, sticks: [9] }, f.track[1]]))
+  f.play()
+  f.advance(0)
+  f.advance(.085)
+  assert.deepEqual(f.eye.sticks, [.7, -.8, .1, -.2, .9])
+  f.advance(.025)
+  assert.deepEqual(f.eye.sticks, [0,0,0,0,0])
+  assert.ok(f.eye.z < f.track[1].z)
+})
+
 test('one completed path survives empty starts and is replaced on stop', () => {
   const f = new Flight({ ...start })
   f.record()

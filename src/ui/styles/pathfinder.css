@@ -122,17 +122,41 @@ section { padding: 1% 4% 2% }
 label { min-height: 32px }
 input { flex: 1; min-width: 0; accent-color: #ffbf59 }
 select { min-width: 0; max-width: 42% }
-.sticks { display: none; padding: 2% 8% 0 }
+.sticks {
+  padding: 2% 6% 0;
+  font-size: 2.8cqi;
+  letter-spacing: .06em;
+  color: #bbcbcf;
+}
+.sticks[data-replay] { pointer-events: none }
+.sticks[data-replay] b { color: #ffcf78 }
 .joystick {
   display: grid;
   place-items: center;
   touch-action: none;
-  width: 24%;
+  width: 16%;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 2px solid #8d908d;
-  background: radial-gradient(#0e1117,#242534 60%,#07080b 63%);
+  border: 2px solid #10141c;
+  box-shadow: 0 1px #8592a9, 0 -1px #0c0d13;
+  background: linear-gradient(#91b7b768,#91b7b768) center/1px 88% no-repeat,
+    linear-gradient(#91b7b768,#91b7b768) center/88% 1px no-repeat,
+    radial-gradient(#10121c 42%,#343c4c 44%,#0f1017 62%,#5f646d 65%,#171920 68%);
 }
-.joystick i { width: 36%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#749189,#263444); border: 2px solid #ffc06a }
-.sticks button { width: 12cqi; height: 12cqi; margin: 1cqi; touch-action: none; font-size: 18px }
-@media (any-pointer: coarse), (width < 700px) { .sticks { display: flex } }
+.joystick i {
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%,#718495,#293347 66%);
+  border: 2px solid #aaa28b;
+  box-shadow: 0 2px 3px #000a;
+}
+.joystick[data-active] i { border-color: #ffcb68; box-shadow: 0 0 7px #ffba5588 }
+.sticks button { width: 10cqi; height: 9cqi; margin: .6cqi; touch-action: none; font-size: 16px; padding: 0 }
+.sticks button[data-active] { background: #ffbc51 }
+@media (prefers-reduced-motion: no-preference) { .joystick i { transition: transform 80ms linear } }
+@media (any-pointer: coarse), (width < 700px) {
+  .joystick { width: 23% }
+  .sticks button { width: 12cqi; height: 12cqi }
+  .sticks b { display: none }
+}

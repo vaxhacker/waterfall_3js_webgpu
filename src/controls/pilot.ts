@@ -1,6 +1,6 @@
 import { Devices, keySource } from './devices'
 import { response, shapes, type Shape } from './bindings'
-import { neutral, type PilotInput } from '../sim/pathfinder'
+import { neutral, type PilotInput, type Sticks } from '../sim/pathfinder'
 
 export const pilotMap = {
   Forward: ['pad:a1-', 'key:w'], Reverse: ['pad:a1+', 'key:s'],
@@ -58,6 +58,11 @@ export class PilotControls {
   source(a: PilotAction) { return this.layout.get(a) ?? pilotMap[a][0] }
   level(a: PilotAction) {
     return Math.max(this.device.level(this.source(a)), this.device.level(pilotMap[a][1]), this.touch.get(a) ?? 0)
+  }
+  get sticks(): Sticks {
+    return [this.level('Right') - this.level('Left'), this.level('Reverse') - this.level('Forward'),
+      this.level('Look right') - this.level('Look left'), this.level('Look down') - this.level('Look up'),
+      this.level('Climb') - this.level('Descend')]
   }
   learn(a: PilotAction) {
     this.clear()

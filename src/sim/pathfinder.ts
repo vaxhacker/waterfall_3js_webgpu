@@ -1,7 +1,11 @@
 import type { CameraRig } from './camera'
 import type { Terrain } from './terrain'
 
+// Signed axes before response shaping and inertia, in screen coordinates.
+export type Sticks = readonly [number, number, number, number, number]
+export const centered: Sticks = [0, 0, 0, 0, 0]
 export interface Frame {
+  sticks?: Sticks
   t: number
   x: number
   y: number
@@ -18,6 +22,8 @@ export const duration = (track?: Track) => track?.at(-1)?.t ?? 0
 export function validTrack(v: unknown): v is Track {
   return Array.isArray(v) && v.length >= 2 && v.every((p, i) =>
     p && [p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.t, p.fov].every(Number.isFinite) &&
+    (p.sticks === undefined || (Array.isArray(p.sticks) && p.sticks.length === 5 &&
+      p.sticks.every((v: number) => Number.isFinite(v) && Math.abs(v) <= 1))) &&
     p.fov > 0 && p.fov < 180 && (i ? p.t > v[i - 1].t : p.t === 0))
 }
 
@@ -34,8 +40,8 @@ export function pose(track: Track, time: number): Frame {
   const a = track[i]!, b = track[j]!
   if (t === a.t || t === b.t) return { ...(t === a.t ? a : b) }
   const u = (t - a.t) / (b.t - a.t)
-  const mix = (k: keyof Frame) => a[k] + (b[k] - a[k]) * u
-  return { t, x: mix('x'), y: mix('y'), z: mix('z'), yaw: a.yaw + angle(b.yaw - a.yaw) * u,
+  const mix = (k: Exclude<keyof Frame, 'sticks'>) => a[k] + (b[k] - a[k]) * u
+  return { ...(a.sticks && { sticks: a.sticks }), t, x: mix('x'), y: mix('y'), z: mix('z'), yaw: a.yaw + angle(b.yaw - a.yaw) * u,
     pitch: mix('pitch'), roll: mix('roll'), fov: mix('fov') }
 }
 
@@ -46,6 +52,7 @@ export class Flight {
   playing = false
   time = 0
   input = neutral()
+  sticks: Sticks | undefined
   take?: Track
   private dirty = true
 
@@ -70,7 +77,11 @@ export class Flight {
   record() {
     if (this.playing || this.take) return
     this.time = 0
-    this.take = [{ ...this.eye, t: 0 }]
+    this.take = [this.capture()]
+  }
+  private capture(): Frame {
+    const { sticks, ...pose } = this.eye
+    return { ...pose, ...(this.sticks && { sticks: this.sticks }), t: this.time }
   }
   stop() {
     this.playing = false
@@ -103,7 +114,7 @@ export class Flight {
     }
     if (this.take && dt > 0) {
       this.time = Math.min(300, this.time + dt)
-      this.take.push({ ...p, t: this.time })
+      this.take.push(this.capture())
       if (this.time >= 300) this.stop()
     }
     return dirty || moving
