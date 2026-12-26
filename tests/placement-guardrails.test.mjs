@@ -13,9 +13,14 @@ const { outputFiles } = await build({
       export { HushStudio } from './src/ui/hush'
       export { TinselStudio } from './src/ui/tinsel'
       export { DeerMap } from './src/ui/deer-map'
+      export { Session } from './src/placement/session'
+      export { patchBoard } from './src/ui/placement/patches'
+      export { sphereBoard } from './src/ui/placement/spheres'
+      export { PlacementMap } from './src/ui/placement/map'
       export { TreeMap } from './src/ui/tree-map'
       export { Herding } from './src/ui/herding'
       export { Planting } from './src/ui/planting'
+      export { Placing } from './src/ui/placing'
       export { deerPlaces, deerKey, deerSpace } from './src/ui/deer-places'
       export { treePlaces, treesKey, treeSpace } from './src/ui/tree-places'
       export { poolArea } from './src/ui/deer-land'
@@ -184,6 +189,113 @@ test('a second tree can use the marked height when the shorter default is hidden
   assert.equal(h.apart(ui.planting.at(0), first), 0)
   assert.equal(ui.offer.flaw(ui.planting.at(1)), undefined)
 })
+
+// A level bank with two overlapping capture areas at 20 CSS px/m. The
+// second piece cannot stand at the first one's home, so they cannot swap.
+const mark = x => ({ x, z: 0, y: 1, heading: 0, count: 80, name: String(x) })
+const home = mark(0), occupied = mark(2), vacant = mark(3.3)
+const bankOffer = { sites: [home, occupied, vacant], flaw: () => undefined }
+class LevelBank extends h.Placing {
+  constructor(x = 0) {
+    const slots = [mark(x), occupied]
+    const land = { ground: () => 1, water: 0, wades: 0, clear: () => true, splash: { left: -10, right: -9, front: 0 } }
+    super(slots, slots.map((p, slot) => ({ ...p, slot, size: 1 })), land, JSON.stringify(slots))
+  }
+  stand(wish, slot, others) {
+    if (slot === 1 && wish.x === 0 || others.some(other => h.apart(other, wish) < .8)) return
+    return { ...wish, slot }
+  }
+  suited(wish) { return [wish] }
+  saved(wish) { return wish }
+  headingOf() { return 0 }
+  write(slots) { return JSON.stringify(slots) }
+}
+
+test('a blocked swap cannot capture an adjacent free slot or strand Shift + Arrow', () => {
+  const bank = new LevelBank(), held = bank.hold(0, bankOffer), overlap = mark(2.58)
+  assert.equal(held.accepts(occupied, 20), false)
+  assert.equal(held.to(occupied, true, 20).site, undefined)
+  assert.equal(held.accepts(overlap, 20), true)
+  assert.equal(held.to(overlap, true, 20).site, vacant)
+  assert.equal(bank.beside(0, 1, 0, bankOffer).site, vacant)
+})
+
+test('an inset mobile mark attracts the hand at its visible center and lands at the surveyed site', () => {
+  const edge = mark(-7.85), center = mark(-7.1)
+  const bank = new LevelBank(), offer = { ...bankOffer, sites: [home, edge] }
+  const held = bank.hold(0, offer, home, site => site === edge ? center : site)
+  const hand = mark(center.x + 9 / 20) // touch slop consumed by PressDrag
+  assert.equal(held.accepts(hand, 20), true)
+  const move = held.to(hand, true, 20)
+  assert.equal(move.site, edge)
+  assert.equal(move.x, edge.x)
+})
+
+test('a local grab keeps its footing and can snap back to its visibly empty home', () => {
+  const bank = new LevelBank(1.1), held = bank.hold(0, bankOffer, home)
+  assert.ok(bank.free(0, bankOffer).includes(home))
+  assert.equal(held.to(mark(1.12), true, 18).site, undefined)
+  assert.equal(held.to(mark(.25), true, 18).site, home)
+  assert.equal(held.to(mark(.25), false, 18).site, undefined)
+})
+
+for (const app of [hush, tinsel]) {
+  // Hold back the parent update until after pointerup, as when a final
+  // queued frame is flushed synchronously on release.
+  const grab = () => {
+    const map = new app.Map(), placing = new LevelBank(), edits = []
+    const before = placing.write(placing.slots)
+    Object.assign(map, {
+      offer: bankOffer, placing, settings: { [app.field]: before }, size: { w: 308, h: 280 },
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 308, bottom: 280 }),
+      requestUpdate() {}, toggleAttribute() {},
+    })
+    map.addEventListener('tune', ({ detail }) => edits.push(detail[app.field]))
+    const pointer = clientX => ({
+      pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, clientX, clientY: 88,
+      currentTarget: { dataset: { slot: '0' }, setPointerCapture() {} },
+    })
+    map.grab(pointer(160))
+    return { map, edits, before, pointer }
+  }
+  test(`${app.field} restores a captured mark when the window loses focus`, () => {
+    const { map, edits, before, pointer } = grab()
+    map.drag.move(pointer(225))
+    map.flushDrag()
+    assert.notEqual(edits.at(-1), before)
+    map.drag.abort()
+    map.release(pointer(225))
+    assert.equal(edits.at(-1), before)
+    assert.equal(map.drag.active, false)
+    assert.equal(map.snapped, undefined)
+  })
+  test(`${app.field} uses the release point even when the browser skipped the move`, () => {
+    const { map, edits, before, pointer } = grab()
+    map.release(pointer(225))
+    assert.ok(edits.length)
+    assert.notEqual(edits.at(-1), before)
+    assert.equal(map.drag.active, false)
+  })
+  test(`${app.field} rolls back a rejected last frame before the parent reflects it`, () => {
+    const { map, edits, before, pointer } = grab()
+    map.drag.move(pointer(65))
+    map.release(pointer(65))
+    assert.notEqual(edits[0], before)
+    assert.equal(edits.at(-1), before)
+    assert.equal(map.drag.active, false)
+  })
+  test(`${app.field} centers the captured piece and cancels a release outside the map`, () => {
+    const { map, edits, before, pointer } = grab()
+    map.drag.move(pointer(225))
+    map.flushDrag()
+    assert.equal(map.snapped, vacant)
+    assert.equal(Math.abs(map.pulled.across), 0)
+    assert.notEqual(edits.at(-1), before)
+    map.release(pointer(340))
+    assert.equal(edits.at(-1), before)
+    assert.equal(map.snapped, undefined)
+  })
+}
 
 // Reconstruct from the setting after *each* gesture, including a new grab.
 const target = { dataset: { slot: '0' }, setPointerCapture() {} }
@@ -488,3 +600,143 @@ test('changing a pose or tree height while the survey runs still respects the ot
   forest.grow(0, 1.2)
   assert.equal(forest.planting.at(0).height, 1.2)
 })
+
+// Drive the real Lit event handlers with synchronous settings reflection,
+// including releases with no intervening pointermove. Browser checks cover
+// native capture, hit testing, masks and inert page controls separately.
+function surface(width, pointerType, delayed = false) {
+  const el = new h.PlacementMap()
+  const area = { x: 0, z: 0, across: width }, terrain = {}, owner = {}
+  const patch = { orbX: 35, orbZ: 55 }
+  const edits = []
+  const set = value => {
+    Object.assign(patch, value)
+    el.board = {
+      owner, terrain, area, selected: 0, select() {}, start: { ...patch },
+      pieces: [{ id:0, x:patch.orbX, z:patch.orbZ }], sites: [{ x:35, z:55 },{ x:125, z:55 }],
+      snap: 12, glide: 14, resolve: q => q.z < 100 ? { ...q, value: { orbX:q.x, orbZ:q.z } } : undefined,
+    }
+    el.updated(new Map([['board', undefined]]))
+  }
+  const target = {
+    setPointerCapture() {}, focus() {},
+    getBoundingClientRect: () => ({ width, height:width, left:0, top:0, right:width, bottom:width }),
+  }
+  Object.assign(el, {renderRoot:{querySelector:()=>target},requestUpdate(){}})
+  set({})
+  el.addEventListener('tune', e => {
+    edits.push(e.detail)
+    if (delayed) el.updated(new Map([['ghost', undefined]]))
+    set(e.detail)
+  })
+  const pointer = (x,z,id=1) => ({
+    pointerId:id, pointerType, button:0, isPrimary:true, target:{closest:()=>target},currentTarget:target,
+    clientX:x, clientY:z, preventDefault(){},
+  })
+  el.grab(pointer(35,55))
+  return {el,patch,pointer,edits}
+}
+for (const [width, pointerType] of [[216,'touch'],[320,'pen'],[440,'mouse']]) {
+  test(`${pointerType} can cross refused ground and cancel even if the ghost redraws before settings arrive`, () => {
+    const { el, patch, pointer } = surface(width, pointerType, true)
+    el.motion(pointer(80, 144))
+    assert.ok(el.ghost)
+    el.motion(pointer(80, 55))
+    assert.equal(el.drag.active, true)
+    el.motion(pointer(125, 55))
+    assert.equal(patch.orbX, 125)
+    assert.ok(el.hasAttribute('data-snap'))
+    el.drag.abort()
+    assert.deepEqual(patch, { orbX: 35, orbZ: 55 })
+  })
+  test(`${pointerType} lands on the last sample even with no pointermove`, () => {
+    const { el,patch,pointer }=surface(width,pointerType)
+    el.release(pointer(123,55))
+    assert.deepEqual(patch, {orbX:125,orbZ:55})
+    assert.equal(el.drag.active,false)
+    assert.equal(el.hasAttribute('data-snap'),false)
+  })
+  test(`${pointerType} crosses a valid slot, brushes a wall and recovers without regrabbing`, () => {
+    const { el,patch,pointer }=surface(width,pointerType)
+    el.motion(pointer(125,55))
+    assert.ok(el.hasAttribute('data-snap'))
+    el.motion(pointer(120,99))
+    el.motion(pointer(124,106))
+    assert.ok(el.hasAttribute('data-slide'))
+    assert.ok(patch.orbZ<100)
+    el.motion(pointer(160,144))
+    assert.ok(el.ghost)
+    el.motion(pointer(150,55))
+    assert.equal(el.ghost,undefined)
+    el.release(pointer(150,55))
+    assert.deepEqual(patch,{orbX:150,orbZ:55})
+  })
+  for (const why of ['outside','blur','cancel','second pointer','new context']) {
+    test(`${pointerType} handles ${why} during a live edit`, () => {
+      const {el,patch,pointer,edits}=surface(width,pointerType)
+      el.motion(pointer(69,55))
+      assert.equal(patch.orbX,69)
+      if (why==='outside') el.release(pointer(width+1,55))
+      if (why==='blur') el.cancelGesture()
+      if (why==='cancel') el.drag.cancel(pointer(69,55))
+      if (why==='second pointer') {
+        el.motion(pointer(width+10,55,2))
+        el.release(pointer(width+10,55,2))
+        assert.equal(el.drag.active,true)
+        assert.equal(edits.length,1)
+        el.release(pointer(69,55))
+      }
+      if (why==='new context') {
+        el.board={...el.board, context:'different tool'}
+        el.updated(new Map([['board', undefined]]))
+      }
+      assert.equal(el.drag.active,false)
+      el.motion(pointer(125,55))
+      assert.equal(patch.orbX,why==='second pointer'||why==='new context'?69:35)
+      assert.equal(el.ghost,undefined)
+    })
+  }
+}
+
+// Sweep every painted seat on real terrain. The same session crosses the
+// entire row in both directions so any sticky predecessor is observable.
+for (const name of ['Lunar Falls', 'Golden Hour']) {
+  for (const variant of ['pool', 'bend', 'six caps', 'full grove']) {
+    test(`${name} · ${variant} · every visible seat can take the hand on small and large maps`, t => {
+      const bend = variant === 'bend', grove = variant.endsWith('caps') || variant === 'full grove'
+      const { settings, land } = scene(name, {
+        fungi: variant === 'full grove' ? 16 : 6, mushroomPatches: '',
+        orbCount: 4, orbLead: 1, orbRadius: .35, orbWidth: 2.2, orbHeight: 1, orbX: 0, orbZ: 4, orbY: 3,
+        orbAnchor: bend ? 2 : 0, ...(bend ? { riverEnabled: true, riverLength: 20, orbRide: 0, orbAlong: 14, orbClear: 3, orbCount: 1, orbDrift: 0, orbPulse: 0, orbRadius: .25 } : {}),
+      })
+      const sim = { time: 1, riverTravel: 0, terrain: land, spheres: { responses: [] } }
+      const board = grove ? h.patchBoard(settings, land, 0, () => {}).board : h.sphereBoard(settings, sim, 'Follow')
+      const area = board.area ?? h.poolArea
+      const counts = []
+      for (const width of [216, 320, 440]) {
+        const el = new h.PlacementMap(), unit = width / area.across
+        Object.assign(el, { width, ratio: 1, board, requestUpdate() {} })
+        el.render()
+        const { slots } = el
+        counts.push(slots.length)
+        assert.ok(slots.length >= 2, 'enough visible suggestions for a transfer')
+        const session = new h.Session({ ...board, sites: slots }, unit, board.start)
+        for (const [i, site] of slots.entries()) {
+          assert.ok(site.x >= area.x && site.x <= area.x + area.across)
+          assert.ok(site.z >= area.z && site.z <= area.z + area.across)
+          for (const prior of slots.slice(0, i)) {
+            assert.ok(Math.hypot(site.x-prior.x, site.z-prior.z) * unit >= board.snap * 1.6)
+          }
+        }
+        for (const site of [...slots, ...slots.toReversed()]) {
+          const fit = board.resolve(site)
+          assert.ok(fit)
+          const hit = session.move(site)
+          assert.equal(hit.snapped, true)
+          assert.deepEqual(hit.result.value, fit.value)
+        }
+      }
+      t.diagnostic(`Visible seats at 216, 320 and 440 px = ${counts.join(', ')}`)
+    })
+  }
+}

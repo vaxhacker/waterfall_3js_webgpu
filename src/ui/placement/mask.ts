@@ -24,7 +24,13 @@ export class Mask {
         if (!valid({ x: area.x + (col + .5) * step, z: area.z + (row + .5) * step })) {
           for (let y = 0; y < scale; y++) {
             const at = ((row * scale + y) * columns + col) * scale
-            for (let x = 0; x < scale; x++) pixels.data[4 * (at + x) + 3] = 130
+            for (let x = 0; x < scale; x++) {
+              const k = 4 * (at + x)
+              pixels.data[k] = 29
+              pixels.data[k+1] = 32
+              pixels.data[k+2] = 45
+              pixels.data[k+3] = 189
+            }
           }
         }
         i++
@@ -34,10 +40,10 @@ export class Mask {
         pen.putImageData(pixels, 0, 0)
         pen.globalCompositeOperation = 'source-atop'
         pen.strokeStyle = ink
-        pen.globalAlpha = .65
+        pen.globalAlpha = .42
         pen.lineWidth = 1.3
         pen.beginPath()
-        for (let x = 0; x < canvas.width + canvas.height; x += 10) {
+        for (let x = 0; x < canvas.width + canvas.height; x += 15) {
           pen.moveTo(x, 0)
           pen.lineTo(x - canvas.height, canvas.height)
         }

@@ -144,15 +144,21 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
   }
   /** Sends one to a good place. */
   go(slot: number, site: Site, offer: Offer<Thing>) { return this.send(slot, site, offer)?.text }
-  /** The nearest good place on this side of one. */
-  beside(slot: number, across: number, down: number, { sites }: Offer<Thing>) {
+  /** The nearest reachable place in this direction. A failed swap must
+   * not strand the keyboard on the same occupied mark. */
+  beside(slot: number, across: number, down: number, offer: Offer<Thing>, home?: Site) {
     const thing = this.at(slot), far = Math.hypot(across, down)
     if (!thing) return
-    const ways = sites.map((site) => {
+    const ways = offer.sites.map((site) => {
       const dx = site.x - thing.x, dz = site.z - thing.z, away = Math.hypot(dx, dz)
       return { site, away, straight: (dx * across + dz * down) / (far * away) }
     })
-    return ways.filter(({ away, straight }) => away > has && straight > .5).sort((a, b) => a.away / a.straight - b.away / b.straight)[0]?.site
+    const ahead = ways.filter(({ away, straight }) => away > has && straight > .5)
+    for (const { site } of ahead.sort((a, b) => a.away / a.straight - b.away / b.straight)) {
+      const move = this.send(slot, site, offer, home)
+      if (move) return move
+    }
+    return
   }
   /** Changes one where it stands. Nothing if its ground does not bear that. */
   change(slot: number, patch: Partial<Wish>, offer?: Pick<Offer<Thing>, 'sites' | 'flaw'>) {
@@ -167,7 +173,7 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
   }
   remove(slot: number) { return this.put(new Map([[slot, null]])) }
 
-  hold(slot: number, offer: Offer<Thing>, origin?: Site): Held | undefined {
+  hold(slot: number, offer: Offer<Thing>, origin?: Site, marker: (site: Site) => Place = site => site): Held | undefined {
     const wish = this.slots[slot], now = this.at(slot)
     if (!wish || !now) return
     const { x, z } = now, others = this.others(slot), home = origin && within(now, origin) ? origin : this.home(now, offer), shown = !offer.flaw(now)
@@ -179,19 +185,43 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
       if (!destinations.has(site)) destinations.set(site, this.send(slot, site, offer, home))
       return destinations.get(site)
     }
-    const magnet = new Magnet<Site>()
-    const targets = offer.sites.filter(site => apart(site, home) > .01)
+    // Free marks at the edge are inset to make them tappable. Capture
+    // where each mark is drawn, but settle at its real ground coordinates.
+    type Target = Place & { site: Site }
+    const magnet = new Magnet<Target>()
+    const targets: Target[] = []
+    for (const site of offer.sites) {
+      // After a local adjustment even the home mark can be visibly free.
+      const empty = !this.all.some(thing => apart(thing, site) < has)
+      if (empty || apart(site, home) > .01) {
+        const { x, z } = empty ? marker(site) : site
+        targets.push({ x, z, site })
+      }
+    }
+    const capture = (unit: number) => Math.max(.45, 17 / unit)
+    const closer = (target: Target, hand: Place) => {
+      const start = apart(now, hand)
+      const lead = apart(target.site, home) > .01 ? Math.min(start, apart(home, hand)) : start
+      return apart(target, hand) < stays * lead
+    }
+    const reachable = (target: Target, hand: Place, radius: number) =>
+      apart(target, hand) < radius && closer(target, hand) && !!destination(target.site)
     return {
       accepts: (hand, unit = 32) => {
         const point = centimetres(hand)
-        if (!within(point, home)) return targets.some(site => apart(site, hand) < Math.max(.45, 17 / unit) && !!destination(site))
+        if (targets.some(target => reachable(target, hand, capture(unit)))) return true
+        if (!within(point, home)) return false
         const thing = this.stand({ ...wish, ...point }, slot, others, 0, fits)
         return !!thing && fits(thing)
       },
       x, z, home, heading: this.headingOf(wish), before: this.text,
       to: (hand, transfer = true, unit = 32) => {
-        const site = transfer && magnet.pick(hand, targets, Math.max(.45, 17 / unit), 'markers')
-        const sent = site && apart(site, hand) < stays * apart(home, hand) && destination(site)
+        // Check both sides of a swap before letting a mark latch. A nearer
+        // blocked mark can share its capture area with a valid one on phones.
+        const radius = transfer ? capture(unit) : 0
+        const choices = targets.filter(target => reachable(target, hand, radius))
+        const picked = magnet.pick(hand, choices, radius, 'markers')
+        const sent = picked && closer(picked, hand) && destination(picked.site)
         if (sent) return apart(sent, hand) > .5 ? { ...sent, why: this.why(sent, hand, slot, offer) } : sent
         // A walker may have to turn to find a path. Keep the direction of
         // the last accepted step along with its rounded coordinates.

@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type CSSResultGroup, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit'
+import { pulse } from './placement/pulse'
 import { Mask } from './placement/mask'
 import type { TextSetting } from './catalog'
 import { repeat } from 'lit/directives/repeat.js'
@@ -50,6 +51,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   private readonly drag = new PressDrag()
   private readonly mask = new Mask()
   private rejected = false
+  private snapped: Site | undefined
   private aim: Place | undefined
   protected size = { w: 0, h: 0 }
   /** What the land on the canvas was drawn from. */
@@ -88,6 +90,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     const { width: w, height: h } = entry!.contentRect
     // A closed window has no size. The map keeps the last one.
     if (w < 1 || h < 1 || w === this.size.w && h === this.size.h) return
+    this.drag.abort()
     this.size = { w, h }
     this.requestUpdate()
   })
@@ -131,10 +134,12 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
+    window.addEventListener('blur', this.drag.abort)
     this.resize.observe(this)
   }
   override disconnectedCallback() {
     this.letGo()
+    window.removeEventListener('blur', this.drag.abort)
     this.resize.disconnect()
     clearTimeout(this.later)
     super.disconnectedCallback()
@@ -177,16 +182,20 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     canvas.getContext('2d')?.putImageData(new ImageData(drawLand(terrain, this.area, width, height, opening), width, height), 0, 0)
   }
 
-  private change(text: string | undefined) {
+  private change(text: string | undefined, previous = this.settings[this.names.setting]) {
     const { setting } = this.names
-    if (text === undefined || text === this.settings[setting]) return
+    if (text === undefined || text === previous) return
     this.written = text
     emit(this, 'tune', { [setting]: text })
   }
   /** Takes hold of one, which also chooses it. */
   private take(slot: number, turning = false) {
     if (this.drag.active && !turning) return
-    this.held = this.offer && this.placing?.hold(slot, this.offer, this.homes.get(slot))
+    this.held = this.offer && this.placing?.hold(slot, this.offer, this.homes.get(slot), site => {
+      if (!this.unit) return site
+      const [x, y] = this.center(site)
+      return { x: this.area.x + x / this.unit, z: this.area.z + y / this.unit }
+    })
     if (this.held) {
       this.homes.set(slot, this.held.home)
       this.ring.slot = slot
@@ -215,12 +224,20 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
       x: clamp(held.x + across, Math.min(area.x, held.x), Math.max(area.x + area.across, held.x)),
       z: clamp(held.z + down, Math.min(area.z, held.z), Math.max(area.z + size.h / unit, held.z)),
     }
-    const move = held.to(hand, true, unit), far = apart(move, hand), part = far > .05 ? give(far) / far : 0
+    const move = held.to(hand, true, unit), far = apart(move, hand)
+    // A latched piece stands exactly where releasing will put it.
+    const part = !move.site && far > .05 ? give(far) / far : 0
     this.homes.set(this.ring.slot, move.site ?? held.home)
-    this.change(move.text)
+    // A queued HUSH move and its rollback may both run before Lit has
+    // reflected the first edit. Compare with our last write in this gesture.
+    this.change(move.text, this.written)
     this.why = move.why
     this.rejected = far > .32 && !move.site
     this.aim = this.rejected ? hand : undefined
+    if (move.site && move.site !== this.snapped && this.shadowRoot) {
+      pulse(this.shadowRoot, (move.x - area.x) * unit, (move.z - area.z) * unit, this.names.setting === 'deer' ? '#ffead2' : '#ffcb64')
+    }
+    this.snapped = move.site
     this.toggleAttribute('snapped', !!move.site)
     this.lean({ slot: this.ring.slot, across: (hand.x - move.x) * part, down: (hand.z - move.z) * part })
   }
@@ -236,9 +253,11 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.mask.stop()
     this.aim = undefined
     this.rejected = false
+    this.snapped = undefined
     this.toggleAttribute('snapped', false)
     this.toggleAttribute('held', false)
     if (!pulled) return
+    if (!pulled.across && !pulled.down) return this.lean(undefined)
     const back = () => {
       const t = (performance.now() - start) / 1000
       const left = still.matches ? 0 : this.names.setting === 'deer' ? Math.max(0, 1 - t / .15) ** 3
@@ -250,17 +269,34 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   }
   /** Captured pointers keep sending moves even over the main picture. Only
    * listen to motion inside the map, including for the turning handle. */
-  private readonly inside = Object.assign((event: PointerEvent) => {
-    if (!event.buttons) return
+  private onMap({ clientX, clientY }: PointerEvent) {
     const { left, right, top, bottom } = this.getBoundingClientRect()
-    if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) event.stopPropagation()
+    return clientX >= left && clientX < right && clientY >= top && clientY < bottom
+  }
+  private readonly inside = Object.assign((event: PointerEvent) => {
+    if (event.buttons && !this.onMap(event)) event.stopPropagation()
   }, { capture: true })
+  private readonly release = (event: PointerEvent) => {
+    if (this.onMap(event)) this.drag.end(event)
+    else this.drag.cancel(event)
+  }
   private readonly grab = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return
     cancelAnimationFrame(this.spring)
+    if (this.pulled) this.lean(undefined)
     const held = this.take(slotOf(event))
     if (!held) return
+    const restore = () => {
+      this.homes.set(this.ring.slot, held.home)
+      this.change(held.before, this.written)
+    }
+    // A preset can park an animal beyond the visible bank. Its clipped
+    // handle makes relative adjustments from the actual authored spot.
+    const { area, unit, size } = this
+    const visible = held.x >= area.x && held.x <= area.x + area.across &&
+      held.z >= area.z && held.z <= area.z + size.h / unit
     this.drag.start(event, {
+      absolute: visible,
       begin: () => {
         this.toggleAttribute('held', true)
         const canvas = this.renderRoot?.querySelector<HTMLCanvasElement>('canvas.mask')
@@ -271,13 +307,10 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
         this.pendingDrag = [across / this.unit, down / this.unit]
         if (!this.nextDrag) this.nextDrag = requestAnimationFrame(this.flushDrag)
       },
-      undo: () => { this.cancelDrag(); this.homes.set(this.ring.slot, held.home); this.change(held.before) },
+      undo: () => { this.cancelDrag(); restore() },
       end: () => {
         this.flushDrag()
-        if (this.rejected && this.held === held) {
-          this.homes.set(this.ring.slot, held.home)
-          this.change(held.before)
-        }
+        if (this.rejected && this.held === held) restore()
         this.let()
       },
     })
@@ -313,10 +346,10 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
       this.why = move.why
       return this.change(move.text)
     }
-    const site = placing.beside(slot, across, down, offer), text = site && placing.go(slot, site, offer)
-    if (site && text) this.homes.set(slot, site)
-    this.why = text ? undefined : 'No good place on this side'
-    this.change(text)
+    const move = placing.beside(slot, across, down, offer, held.home)
+    if (move?.site) this.homes.set(slot, move.site)
+    this.why = move ? undefined : 'No good place on this side'
+    this.change(move?.text)
   }
   /** Sends the chosen one to a place, or puts up the first one there. */
   private send(site: Site) {
@@ -340,13 +373,21 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     const whole = ways.filter(([across, down]) => x + across >= half && x + across <= w - half && y + down >= half && y + down <= h - half)
     return whole.find(([across, down]) => spots.every(([left, top]) => Math.hypot(x + across - left, y + down - top) > 30)) ?? whole[0] ?? ways[0]!
   }
+  private center(site: Site) {
+    const { area, unit, size: { w, h } } = this
+    return [clamp((site.x - area.x) * unit, 18, w - 18), clamp((site.z - area.z) * unit, 18, h - 18)] as const
+  }
   private spots(slot: number) {
-    const { placing, offer, area, unit, free, size: { w, h } } = this
+    const { placing, offer, free } = this
     if (!placing || !offer) return
     // While a hand holds one, the places stay as they are.
     if (free?.offer !== offer || !this.hasAttribute('held') && (free.placing !== placing || free.slot !== slot)) this.free = { placing, offer, slot, sites: placing.free(slot, offer) }
-    return this.free?.sites.map((site) => html`<button type="button" class="place" tabindex="-1" aria-label=${`${slot < 0 ? 'Put one' : 'Move it'} here: ${site.name}`}
-      style="left:${clamp((site.x - area.x) * unit, 18, w - 18).toFixed(1)}px;top:${clamp((site.z - area.z) * unit, 18, h - 18).toFixed(1)}px" @click=${() => this.send(site)}>${this.spot(site)}</button>`)
+    return this.free?.sites.map((site) => {
+      const [x, y] = this.center(site)
+      return html`<button type="button" class="place" tabindex="-1" ?data-snap=${site === this.snapped}
+        aria-label=${`${slot < 0 ? 'Put one' : 'Move it'} here: ${site.name}`}
+        style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px" @click=${() => this.send(site)}>${this.spot(site)}</button>`
+    })
   }
 
   private marks(thing: Thing, chosen: boolean) {
@@ -355,12 +396,15 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     const x = clamp((thing.x + across - area.x) * unit, 0, w), y = clamp((thing.z + down - area.z) * unit, 0, h)
     const heading = this.placing?.heading(slot) ?? 0
     const others = this.placing?.all.filter((other) => other.slot !== slot).map((other) => [(other.x - area.x) * unit, (other.z - area.z) * unit] as const) ?? []
-    const turn = this.beside(x, y, reach, heading), off = this.beside(x, y, reach, heading + 142, [...others, [x + turn[0], y + turn[1]]])
+    const spots = chosen ? this.free?.sites.map(site => this.center(site)) ?? [] : []
+    const avoid = [...others, ...spots]
+    const turn = this.beside(x, y, reach, heading, avoid)
+    const off = this.beside(x, y, reach, heading + 142, [...avoid, [x + turn[0], y + turn[1]]])
     const at = ([across, down]: readonly [number, number]) => `left:${(x + across).toFixed(1)}px;top:${(y + down).toFixed(1)}px`
     return html`<button type="button" class="thing ${this.names.one}" data-slot=${slot} aria-pressed=${chosen}
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"
         aria-label=${`${name}, ${label}, ${whereabouts(thing, this.placing?.water)}`} aria-description="Arrow keys move it, with Shift to the next place. Delete removes it."
-        @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
+        @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.release} @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
         @keydown=${this.keys} @click=${() => { this.ring.slot = slot }}>${this.mark(heading)}</button>
       ${chosen ? html`<drag-target class="turn" .gesture=${this.drag} @lostpointercapture=${this.drag.cancel}
           style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}

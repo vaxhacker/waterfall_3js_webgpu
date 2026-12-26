@@ -1,5 +1,6 @@
 import { BoulderPile } from '../sim/boulder-pile'
 import { boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
+import { switchDistance } from '../placement/feel'
 import { readRocks, rockLimit, writeRocks, type RockMaterial } from '../sim/placed-rocks'
 import { outline, type Drawn, type Picture, type Pose, type Ring } from './boulder-painter'
 import { apart, laid, onShelf, shelfZ } from './boulder-poses'
@@ -47,6 +48,7 @@ export interface BenchHooks {
   /** Something else to say: another boulder is chosen, or the hand is off the falls. */
   said(): void
   buzz(ms: number): void
+  snapped?(at: Point): void
 }
 
 /** Everything that moves in Boulder's window, without the page: the pile, the
@@ -261,7 +263,7 @@ export class BoulderBench {
     const to = far.indexOf(Math.min(...far))
     // The place it is over counts as nearer, so that it never flickers between
     // two, and more so when a finger rolls as it lets go.
-    const stays = hand.off ? Infinity : last && hand.speed < 300 ? .6 * far[hand.place]! : .84 * far[hand.place]! - (touch ? 5 : 3)
+    const stays = hand.off ? Infinity : last && hand.speed < 300 ? .6 * far[hand.place]! : switchDistance(far[hand.place]!, .84, touch ? 5 : 3)
     if (to === hand.place || far[to]! > stays) {
       hand.wait = 0
       return
@@ -273,6 +275,7 @@ export class BoulderBench {
     hand.off = false
     hand.place = to
     this.pile.over(to)
+    this.hooks.snapped?.(aims[to]!)
     this.hooks.buzz(5)
     this.settle()
     // The ones beside it that need not make room feel it arrive.

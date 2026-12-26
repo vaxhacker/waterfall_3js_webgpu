@@ -432,3 +432,4 @@ details[open] summary svg { transform: rotate(180deg); }
   flow-slider::part(connected) { color: HighlightText; background: Highlight; forced-color-adjust: none; }
   .actions button:disabled { color: GrayText; opacity: 1; }
 }
+.print[data-caught] { box-shadow: 0 0 0 2px #ffb950, 0 0 15px #f878345e; }

@@ -310,19 +310,25 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--sleeve-top, 0px) - 62p
 .map-switch { padding: 0 12px; height: 35px; font-weight: 700; color: var(--ink); border: 1.5px solid currentColor; background: var(--lavender); }
 .map-switch[aria-pressed=true] { background: var(--ink); color: var(--lemon); }
 .plan {
-  position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--side);
-  display: grid; grid-template-rows: minmax(0, 1fr) 42px;
-  background: var(--ink); color: var(--lemon);
+  --rail: clamp(51px, calc(var(--side) * .2), 92px);
+  position: absolute; left: var(--spine); right: 0; top: 0; height: var(--side);
+  display: grid; grid-template-columns: minmax(0,1fr) clamp(var(--rail), 24%, 170px);
+  grid-template-rows: minmax(0, 1fr) 42px;
+  background: linear-gradient(125deg, #353148, var(--ink) 68%); color: var(--lemon);
 }
 .plan placement-map {
-  justify-self: center; height: 100%; aspect-ratio: 1;
-  --place-land: grayscale(1) sepia(.6) hue-rotate(210deg) brightness(.8);
+  width: 100%; max-width: calc(var(--side) - 42px); aspect-ratio: 1; place-self: center;
   --place-ink: var(--lemon);
+  --place-land: grayscale(.9) sepia(.6) hue-rotate(209deg) brightness(.75) contrast(1.24);
+  --mask-ink: #ff8ead; --target: 38px;
 }
-.plan label { display: flex; align-items: center; gap: 7px; padding: 0 8px; font: 600 12px var(--desk-font); }
+.plan label { display: flex; grid-column: 1/-1; align-items: center; gap: 7px; padding: 0 8px; font: 600 12px var(--desk-font); }
 .plan select { font: inherit; color: var(--ink); background: var(--lavender); border: 0; height: 32px; }
-.plan input { min-width: 0; width: 0; flex: 1; accent-color: var(--pink); height: 36px; }
+.plan input { min-width: 0; width: 0; flex: 1; accent-color: var(--pink); height: 36px; cursor: ew-resize; }
+.plan[data-stop] output { background: var(--pink); color: white; }
 article:has(.plan) :is(record-sleeve, h1, maker-mark, .empty) { visibility: hidden; }
 article:has(.plan) { background: var(--lemon); }
 article:has(.plan) .spine { background: var(--ink); }
-.plan placement-map { --mask-ink: var(--lemon); }
+.wheels { display: grid; align-content: space-evenly; --dial-ink: var(--lemon); --dial-size: calc(var(--rail) * .8); --place-ink: var(--lemon); }
+.wheels placement-dial:last-of-type { --dial-ink: #ff83a5; }
+@container (width < 400px) { .wheels { --dial-size: 38px; } }

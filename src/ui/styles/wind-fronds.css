@@ -39,3 +39,7 @@ svg {
   svg { fill: CanvasText; }
   [data-lit] { fill: Highlight; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .row:active [data-lit] { animation: flex .24s ease-out; }
+  @keyframes flex { from { filter: drop-shadow(0 0 6px #ffb35c); } to { filter: none; } }
+}

@@ -1,3 +1,5 @@
+import './placement/pad'
+import './placement/dial'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { palmKinds, palmPlaces, type PalmKind, type PalmPlace } from '../sim/palms'
@@ -27,7 +29,8 @@ const looks = named(Object.keys(palmLooks)), places = named(palmPlaces)
  * palm setting. It never shows the scene. */
 export class FrondzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false } }
+  static override properties = { placing: { state: true }, live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false } }
+  private declare placing: boolean
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Stands for the scene on screen. Another one is another object. */
@@ -92,7 +95,16 @@ export class FrondzStudio extends InstrumentPanel {
           <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
             .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
         </header>
-        ${palmsPlanted(s) ? nothing : html`<button class="plant" @click=${this.plant}>Plant palms</button>`}
+        ${palmsPlanted(s) ? html`
+          <button type="button" class="position" aria-pressed=${!!this.placing}
+            @click=${() => { this.placing = !this.placing }}>${this.placing ? 'View' : 'Place'}</button>
+          ${this.placing ? html`<section class="shore">
+            <placement-pad label="Palm side and distance" step=".05" .owner=${this.scene} .x=${s.palmSide} .y=${s.palmDistance}
+              .put=${(palmSide: number, palmDistance: number) => this.tune({ palmSide, palmDistance })}>
+              <svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M10 28q8-7 6-17L6 19q1-7 7-9L4 9q4-5 10-2Q9 2 7 3q6-3 10 4 5-7 10-2L20 9q6-1 8 5l-9-2q5 3 4 9l-5-8q2 7-3 15Z"/></svg>
+            </placement-pad>
+            <placement-dial label="Seed" .value=${s.palmSeed} .owner=${this.scene} min="0" max="15" step="1" notch="1"
+              .turn=${(palmSeed: number) => this.tune({ palmSeed })}></placement-dial></section>` : nothing}` : html`<button class="plant" @click=${this.plant}>Plant palms</button>`}
       </div>
       <div class="strip">
         <palm-horizon data-setting="palmKind" .kind=${s.palmKind} .other=${mixed ? s.palmOther : undefined}

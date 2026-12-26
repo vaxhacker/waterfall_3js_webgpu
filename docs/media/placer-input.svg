@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="680" viewBox="0 0 1080 680">
+    <defs><pattern id="stripe" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M0 10L10 0" stroke="#645d78" stroke-width="2"/></pattern></defs>
+    <rect width="1080" height="680" fill="#110e20"/>
+    <text x="34" y="54" fill="#f6f1ff" font-family="DejaVu Sans" font-size="29" font-weight="700">PLACER    /    Input replay</text>
+    <circle cx="777" cy="46" r="10" stroke="#f6f1ff" stroke-width="2.5" fill="none"/><text x="799" y="52" fill="#f6f1ff" font-family="DejaVu Sans" font-size="16" font-weight="600">Hand</text>
+    <circle cx="907" cy="46" r="8" stroke="#83ffd0" stroke-width="2.5" fill="#83ffd0"/><text x="926" y="52" fill="#f6f1ff" font-family="DejaVu Sans" font-size="16" font-weight="600">Piece</text>
+    <g transform="translate(32 84)">
+      <rect width="494" height="512" rx="20" fill="#1f1b32" stroke="#443f59"/>
+      <text x="30" y="42" fill="#fd95ae" font-family="DejaVu Sans" font-size="22" font-weight="700">01    Original draft</text>
+      <text x="30" y="90" fill="#f6f1ff" font-family="DejaVu Sans" font-size="17" font-weight="600">01    Lift a cap from its seat</text>
+      <path d="M48 138h398" stroke="#615974" stroke-width="4"/>
+      <circle cx="48" cy="138" r="19" stroke="#b4adc9" stroke-width="2.5" fill="none"/><circle cx="211.2" cy="138" r="13" stroke="#fd95ae" stroke-width="2.5" fill="#fd95ae"/>
+      <circle cx="297.6" cy="138" r="22" stroke="#f6f1ff" stroke-width="2.5" fill="none"/>
+      <text x="30" y="194" fill="#b4adc9" font-family="DejaVu Sans" font-size="16" font-weight="600">First response at 26 px</text>
+      <text x="30" y="244" fill="#f6f1ff" font-family="DejaVu Sans" font-size="17" font-weight="600">02    Cross to an adjacent seat</text>
+      <path d="M48 288h384" stroke="#615974" stroke-dasharray="3 6" stroke-width="2"/>
+      <circle cx="48" cy="288" r="19" stroke="#b4adc9" stroke-width="2.5" fill="none"/><circle cx="432" cy="288" r="19" stroke="#b4adc9" stroke-width="2.5" fill="none"/>
+      <circle cx="48" cy="288" r="13" stroke="#fd95ae" stroke-width="2.5" fill="#fd95ae"/>
+      <circle cx="432" cy="288" r="22" stroke="#f6f1ff" stroke-width="2.5" fill="none"/>
+      <text x="30" y="341" fill="#b4adc9" font-family="DejaVu Sans" font-size="16" font-weight="600">Reached 9 of 20 second targets</text>
+      <text x="30" y="390" fill="#f6f1ff" font-family="DejaVu Sans" font-size="17" font-weight="600">03    Skim a blocked edge</text>
+      <rect x="30" y="425" width="434" height="43" rx="4" fill="url(#stripe)"/>
+      <path d="M30 425H464" stroke="#9b94af" stroke-width="2"/>
+      <circle cx="48" cy="425" r="13" stroke="#fd95ae" stroke-width="2.5" fill="#fd95ae"/><circle cx="297.6" cy="449" r="17" stroke="#f6f1ff" stroke-width="2.5" fill="none"/>
+      <text x="30" y="495" fill="#b4adc9" font-family="DejaVu Sans" font-size="16" font-weight="600">Tracks 0 of 16 shallow passes</text>
+    </g><g transform="translate(554 84)">
+      <rect width="494" height="512" rx="20" fill="#1f1b32" stroke="#443f59"/>
+      <text x="30" y="42" fill="#83ffd0" font-family="DejaVu Sans" font-size="22" font-weight="700">02    Revised</text>
+      <text x="30" y="90" fill="#f6f1ff" font-family="DejaVu Sans" font-size="17" font-weight="600">01    Lift a cap from its seat</text>
+      <path d="M48 138h398" stroke="#615974" stroke-width="4"/>
+      <circle cx="48" cy="138" r="19" stroke="#b4adc9" stroke-width="2.5" fill="none"/><circle cx="297.6" cy="138" r="13" stroke="#83ffd0" stroke-width="2.5" fill="#83ffd0"/>
+      <circle cx="297.6" cy="138" r="22" stroke="#f6f1ff" stroke-width="2.5" fill="none"/>
+      <text x="30" y="194" fill="#b4adc9" font-family="DejaVu Sans" font-size="16" font-weight="600">First response at 9 px</text>
+      <text x="30" y="244" fill="#f6f1ff" font-family="DejaVu Sans" font-size="17" font-weight="600">02    Cross to an adjacent seat</text>
+      <path d="M48 288h384" stroke="#615974" stroke-dasharray="3 6" stroke-width="2"/>
+      <circle cx="48" cy="288" r="19" stroke="#b4adc9" stroke-width="2.5" fill="none"/><circle cx="432" cy="288" r="19" stroke="#b4adc9" stroke-width="2.5" fill="none"/>
+      <circle cx="432" cy="288" r="13" stroke="#83ffd0" stroke-width="2.5" fill="#83ffd0"/>
+      <circle cx="432" cy="288" r="22" stroke="#f6f1ff" stroke-width="2.5" fill="none"/>
+      <text x="30" y="341" fill="#b4adc9" font-family="DejaVu Sans" font-size="16" font-weight="600">Reached 20 of 20 second targets</text>
+      <text x="30" y="390" fill="#f6f1ff" font-family="DejaVu Sans" font-size="17" font-weight="600">03    Skim a blocked edge</text>
+      <rect x="30" y="425" width="434" height="43" rx="4" fill="url(#stripe)"/>
+      <path d="M30 425H464" stroke="#9b94af" stroke-width="2"/>
+      <circle cx="297.6" cy="425" r="13" stroke="#83ffd0" stroke-width="2.5" fill="#83ffd0"/><circle cx="297.6" cy="449" r="17" stroke="#f6f1ff" stroke-width="2.5" fill="none"/>
+      <text x="30" y="495" fill="#b4adc9" font-family="DejaVu Sans" font-size="16" font-weight="600">Tracks 16 of 16 shallow passes</text>
+    </g>
+    <text x="34" y="639" fill="#b4adc9" font-family="DejaVu Sans" font-size="16" font-weight="600">Identical scripted gestures   /   Magnified solver traces   /   No player timing data</text>
+    <rect x="34" y="655" width="657.8" height="3" fill="#83ffd0"/>
+  </svg>

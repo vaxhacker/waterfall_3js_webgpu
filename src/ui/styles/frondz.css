@@ -164,3 +164,10 @@ maker-mark {
 @media (forced-colors: active) {
   .strip { background: Canvas; }
 }
+.position { position: absolute; left: 14px; bottom: 22px; z-index: 2; background: #ffaa52; border: 0;
+  color: #13262c; font: 700 13px var(--desk-font); padding: 10px 18px; border-radius: 20px; cursor: pointer; }
+.position:focus-visible { background: #ffffc7; }
+.shore { position: absolute; inset: 75px 0 13px; display: grid; grid-template-columns: minmax(0,1fr) 74px;
+  gap: 21px; padding: 18px 12px 53px 25px; background: #0c2225e6; min-height: 0; }
+.shore placement-dial { align-self: center; --dial-ink: #ffbe76; --dial-size: 48px; }
+.shore placement-pad { min-height: 46px; }

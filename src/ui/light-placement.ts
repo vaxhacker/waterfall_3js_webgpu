@@ -1,4 +1,5 @@
 import { LitElement, html, svg, nothing } from 'lit'
+import { Detent } from '../placement/feel'
 import { fixtureAxis } from '../sim/ballast'
 import { riverFlow } from '../sim/discharge'
 import { type Lamp, type LightPad, type LightPatch, lampExample, nudgeLight, placeLight } from '../sim/light-edit'
@@ -24,6 +25,7 @@ type Drag = {
   lamp: Lamp
   target: SVGSVGElement
   pad: LightPad
+  stops: [Detent, Detent]
   original: LightPatch
   grab?: { x: number, y: number }
   dx: number
@@ -72,6 +74,7 @@ class LightPlacement extends LitElement {
   private finish = () => {
     const drag = this.drag
     if (!drag) return
+    this.removeAttribute('data-caught')
     delete this.drag
     if (drag.target.hasPointerCapture(drag.pointer)) drag.target.releasePointerCapture(drag.pointer)
     window.removeEventListener('blur', this.finish)
@@ -99,7 +102,7 @@ class LightPlacement extends LitElement {
       if (!pad || !e.isPrimary || e.button !== 0 || this.drag) return
       target.focus({ preventScroll: true })
       target.setPointerCapture(e.pointerId)
-      this.drag = { pointer: e.pointerId, lamp: this.lamp, target, pad, original: {}, dx: 0, dy: 0 }
+      this.drag = { pointer: e.pointerId, lamp: this.lamp, target, pad, stops: [new Detent(), new Detent()], original: {}, dx: 0, dy: 0 }
       window.addEventListener('blur', this.finish)
     }
     const drag = this.drag
@@ -124,7 +127,16 @@ class LightPlacement extends LitElement {
       }
     }
     const u = x - drag.dx, v = y - drag.dy
-    const patch = placeLight(id, drag.pad, u, v)
+    const [a, b] = drag.stops
+    const source = drag.pad === 'source'
+    const patch = source ? placeLight(id, drag.pad, a.track(u, 6, .24, e.shiftKey), b.track(v, 10, .24, e.shiftKey)) :
+      placeLight(id, drag.pad, u, v)
+    if (drag.pad === 'bearing' || drag.pad === 'tilt') {
+      const key = drag.pad === 'bearing' ? `${id}Azimuth` as const : `${id}Tilt` as const
+      const value = patch[key]
+      if (value !== undefined) patch[key] = Math.round(a.track(value, 45, 3, e.shiftKey))
+    }
+    this.toggleAttribute('data-caught', a.caught || b.caught)
     // Preserve exact entries between slider ticks on a stationary axis.
     if (drag.grab && drag.pad === 'source') {
       if (Math.abs(u - drag.grab.x) < .001) patch[`${id}X`] = drag.grab.x

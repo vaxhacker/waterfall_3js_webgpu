@@ -8,6 +8,8 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     import './src/ui/shroomz'
+    import './src/ui/frondz'
+    import { Terrain } from './src/sim/terrain'
     import './src/ui/spheres-studio'
     import './src/ui/hush'
     import './src/ui/tinsel'
@@ -16,12 +18,18 @@ const { outputFiles } = await build({
     import { applyPatch } from './src/sim/recipe'
     const base = preset(presets.findIndex(p => p.name === 'Lunar Falls'))
     const terrain = landscapes.read(base).terrain
-    window.show = (tag, width) => {
+    window.show = (tag, width, flat = false) => {
+      const ground = flat ? new Terrain(new Float32Array(), 0) : terrain
+      if (flat) {
+        ground.heights.fill(.35)
+        if (tag === 'spheres') ground.rocks = [{ left:-1, right:1, z:2, deep:.6, top:3 }]
+      }
       const el = document.createElement(tag+'-studio')
       el.style.width = width+'px'
-      const sim = { terrain, time: 1, riverTravel: 0, spheres: {responses: []}, bodies: [] }
+      const sim = { terrain: ground, time: 1, riverTravel: 0, spheres: {responses: []}, bodies: [] }
       Object.assign(el, {settings: applyPatch(base, { fungi: 32, orbCount: 1, orbLead: 1, orbRadius: .35, orbX: 0, orbZ: 3, orbY: 2 }),
-        pins: [], readTerrain: () => terrain, readLand: () => terrain, readSpheres: () => sim })
+        pins: [], readTerrain: () => ground, readLand: () => ground, readSpheres: () => sim })
+      if (flat) el.settings = applyPatch(el.settings, { fungi:0, palms:12, orbZ:2, orbY:5, orbPhase:0, orbYaw:0, orbAnchor:0, orbDrift:0, orbPulse:0 })
       el.addEventListener('tune', e => { el.settings = applyPatch(el.settings, e.detail) })
       document.body.replaceChildren(el)
       window.studio = el
@@ -29,7 +37,9 @@ const { outputFiles } = await build({
   ` },
   bundle: true, write: false, plugins: [litStyles], loader: { '.bin':'binary', '.wgsl':'text', '.webp':'empty' },
 })
-if (import.meta.main) {
+if (import.meta.main && process.argv.includes('--play')) {
+  await (await import('./placer-play.mjs')).playground()
+} else if (import.meta.main) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try { await checkPlacer(browser) } finally { await browser.close() }
 }
@@ -184,6 +194,81 @@ async function exercise(page) {
     assert.equal(await read('mushroomPatches'), '')
     await button('Done').click()
     await button('Place').waitFor()
+
+    // Inspector and gesture controls use the same rules as the map.
+    const fixture = tag => page.evaluate(([tag,width]) => window.show(tag,width,true),[tag,width])
+    await fixture('spheres')
+    await page.locator('.map-switch').click()
+    await page.getByLabel('Height reference').selectOption({label:'Fixed'})
+    await page.getByLabel('Group elevation').fill('1')
+    assert.equal(await read('orbY'),5)
+    assert.equal(await page.getByLabel('Group elevation').inputValue(),'5')
+    await page.getByLabel('Group elevation').fill('6')
+    assert.equal(await read('orbY'),6)
+    const turn = page.getByRole('slider',{name:'Turn',exact:true})
+    await turn.press('ArrowUp')
+    assert.equal(await read('orbYaw'),1)
+    await turn.hover()
+    await page.mouse.down()
+    await page.mouse.move((await turn.boundingBox()).x + (await turn.boundingBox()).width/2 + 27,
+      (await turn.boundingBox()).y + (await turn.boundingBox()).height/2)
+    assert.equal(await read('orbYaw'),45)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('orbYaw'),1)
+    await button('Show clearances').click()
+    assert.ok(await map.locator('.reserve[data-layer=rock]').count())
+    await button('Store layout').click()
+    await button('Store A').click()
+    await turn.press('Home')
+    assert.equal(await read('orbYaw'),-180)
+    await button('Recall A').click()
+    assert.equal(await read('orbYaw'),1)
+    await capture('sphere-deck-' + width)
+    await fixture('shroomz')
+    await button('Place').click()
+    await button('Paint').click()
+    const bounds = await map.boundingBox()
+    const at = (x,z) => [bounds.x+(x+8)*bounds.width/15.4,bounds.y+(z+4.4)*bounds.width/15.4]
+    await page.mouse.move(...at(-6,0))
+    await page.mouse.down()
+    await page.mouse.move(...at(-6,4),{steps:10})
+    assert.ok(await read('mushroomPatches'))
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('mushroomPatches'),'')
+    assert.equal(await read('fungi'),0)
+    await page.touchscreen.tap(...at(-6,2))
+    await page.touchscreen.tap(...at(-5,2))
+    assert.equal(await read('fungi'),2)
+    await button('Lock patch 1').click()
+    await button('Erase').click()
+    const two = await read('mushroomPatches')
+    await page.mouse.click(...at(-6,2))
+    assert.equal(await read('mushroomPatches'),two)
+    await page.mouse.click(...at(-5,2))
+    assert.notEqual(await read('mushroomPatches'),two)
+    await button('Unlock').click()
+    await button('Group').click()
+    const selectedCap = button('Mushroom patch 1')
+    await selectedCap.tap()
+    assert.equal(await button('Include patch 1').getAttribute('aria-pressed'),'false')
+    assert.ok(await button('Move down').isDisabled())
+    await selectedCap.press('Enter')
+    assert.equal(await button('Include patch 1').getAttribute('aria-pressed'),'true')
+    const beforeGroup = await read('mushroomPatches')
+    await button('Move down').click()
+    assert.notEqual(await read('mushroomPatches'),beforeGroup)
+    await button('Duplicate').click()
+    assert.equal(await map.locator('button[data-id]').count(),2)
+    await capture('pads-' + width)
+    await fixture('frondz')
+    await button('Place').click()
+    const pad = page.getByRole('group',{name:'Palm side and distance'})
+    await pad.press('ArrowRight')
+    assert.equal(await read('palmSide'),.05)
+    await page.getByRole('slider',{name:'Seed',exact:true}).press('End')
+    assert.equal(await read('palmSeed'),15)
   }
   for (const [app,key,add,tag] of [['hush','deer','Add a deer','deer-map'],['tinsel','xmasTrees','Put up this tree','tree-map']]) {
     await show(app,560)

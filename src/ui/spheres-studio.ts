@@ -1,6 +1,8 @@
 import './placement/map'
 import { VisibleMeter } from './visible-meter'
-import { sphereBoard, type Lift } from './placement/spheres'
+import './placement/dial'
+import './placement/memory'
+import { sphereFits, sphereBoard, type Lift } from './placement/spheres'
 import { floodLimit } from '../sim/flood-memory'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
@@ -386,14 +388,42 @@ export class SpheresStudio extends SettingsPanel {
     const offset = this.lift === 'Water' ? water : 0
     const anchored = s.orbAnchor > 0
     const key = anchored ? 'orbClear' : 'orbY'
-    return html`<div class="plan">
+    const layout = { ...board.start, orbYaw: s.orbYaw, orbPhase: s.orbPhase }
+    const recall = (input: Record<string, number>) => {
+      const patch: Partial<Settings> = {}
+      for (const field of Object.keys(layout) as Parameter[]) {
+        const value = input[field], [, min, max] = controls[field]
+        if (value === undefined || !Number.isFinite(value) || value < min || value > max) return false
+        patch[field] = value
+      }
+      if (patch.orbAnchor === 2 && !s.riverEnabled || !sphereFits({ ...s, ...patch }, sim)) return false
+      this.tune(patch)
+      return true
+    }
+    const adjust = (key: 'orbYaw' | 'orbPhase' | 'orbY' | 'orbClear', value: number) => {
+      const valid = sphereFits({ ...s, [key]: value }, sim)
+      this.renderRoot.querySelector('.plan')?.toggleAttribute('data-stop', !valid)
+      if (valid && value !== s[key]) this.tune({ [key]: value })
+      return valid
+    }
+    return html`<div class="plan" @pointerup=${(e: Event) => (e.currentTarget as Element).removeAttribute('data-stop')}>
       <placement-map .board=${board}></placement-map>
+      <div class="wheels">
+        <placement-dial label="Turn" unit="°" .owner=${this.scene} .value=${s.orbYaw} min="-180" max="180" step="1" notch="45"
+          .turn=${(v: number) => adjust('orbYaw',v)}></placement-dial>
+        <placement-dial label="Phase" unit="°" .owner=${this.scene} .value=${s.orbPhase} min="0" max="360" step="1" notch="45"
+          .turn=${(v: number) => adjust('orbPhase',v)}></placement-dial>
+        <placement-memory bank="orbit" .read=${() => layout} .recall=${recall}></placement-memory>
+      </div>
       <label><select aria-label="Height reference" .value=${this.lift}
         @change=${(e: Event) => { this.lift = (e.target as HTMLSelectElement).value as Lift }}>
         ${(['Follow', 'Fixed', 'Water'] as const).map(m => html`<option ?selected=${this.lift === m}>${m}</option>`)}
       </select>
       <input aria-label="Group elevation" type="range" min=${controls[key][1]} max=${controls[key][2]} step=".01"
-        .value=${String(s[key])} @input=${(e: Event) => this.tune({ [key]: (e.target as HTMLInputElement).valueAsNumber })}>
+        .value=${String(s[key])} @input=${(e: Event) => {
+          const input = e.target as HTMLInputElement
+          if (!adjust(key, input.valueAsNumber)) input.valueAsNumber = s[key]
+        }}>
       <output>${(s[key] - (anchored ? 0 : offset)).toFixed(2)} m</output></label>
     </div>`
   }

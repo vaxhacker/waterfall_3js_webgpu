@@ -1,3 +1,4 @@
+import { Detent } from '../placement/feel'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { fireDynamics } from '../sim/environment'
@@ -73,9 +74,12 @@ export class CampfireStudio extends SettingsPanel {
     const field = event.currentTarget as HTMLElement
     const { width, height } = field.getBoundingClientRect()
     const { fireDraft, flame } = this.settings
+    const center = new Detent()
     const move = (e: PointerEvent) => {
       if (e.pointerId !== event.pointerId) return
-      const x = adjust('fireDraft', fireDraft, (e.clientX - event.clientX) / (width * .64))
+      const draft = adjust('fireDraft', fireDraft, (e.clientX - event.clientX) / (width * .64))
+      const x = draft === fireDraft ? draft : Number(center.track(draft, 3, .12, e.shiftKey).toFixed(2))
+      field.toggleAttribute('data-caught', center.caught && draft !== fireDraft)
       const y = adjust('flame', flame, (event.clientY - e.clientY) / (height * .72))
       const patch: Partial<Settings> = {}
       if (x !== this.settings.fireDraft) patch.fireDraft = x
@@ -86,6 +90,7 @@ export class CampfireStudio extends SettingsPanel {
     this.capture?.abort()
     const capture = new AbortController()
     this.capture = capture
+    capture.signal.addEventListener('abort', () => field.removeAttribute('data-caught'))
     field.addEventListener('pointermove', move, { signal: capture.signal })
     field.addEventListener('lostpointercapture', () => capture.abort(), { signal: capture.signal })
   }
