@@ -6,7 +6,7 @@
 
 **To remove the flying toasters**, open **Apps → Screensavers** and move the power switch to **Off**. The flying objects disappear. Turn it back on and your edits return.
 
-**To clear video damage**, open **Apps → Glitch & Bash** and switch **Distortion** off. For scan lines, blocks or a restricted palette, switch **Filter** off in [PHiLTER](PHILTER.md). Each device remembers its settings.
+**To clear video damage**, open **Apps → Glitch & Bash** and switch **Distortion** off. For analog distortion or raised lines, switch **Rack** off in **Apps → VideoRack**. For scan lines, blocks or a restricted palette, switch **Filter** off in [PHiLTER](PHILTER.md). Each device remembers its settings.
 
 Opening, folding or closing a window leaves the picture alone. Each device shares its controls with the current scene. A program changes its own part of the scene immediately. Save a [scene file or link](GUIDE.md#save-and-remix) to keep the combination.
 
@@ -34,6 +34,51 @@ Open **Apps → Darkroom** for stills and film. The center monitor follows the s
 5. In **Apps → PHiLTER** choose **CRT**. Switch **Distortion** off in Glitch & Bash. The display format stays active until you bypass Filter or choose **None** in PHiLTER.
 
 The T-bar and the joystick map directly to three continuous controls. The letters under each axis assign modulation. **Data corruption by material** limits the distortion to selected materials. If you set all the levels to zero, the monitor tells you why the stage is clean.
+
+Choose **Data bus** under the monitor for six more digital effects. **Signal** brings the first eight knobs back. Changing banks leaves the picture alone. Programs recall both banks and show the one to play first.
+
+- **Sorted silk** sorts eight samples at a time by brightness. Turn Block scale to stretch each run.
+- **Bad address** flips an address bit to pull pixels from another part of the picture. Bash image moves the faults.
+- **Barrel shift** rotates bits inside each colour channel. **Newsprint RAM** combines ordered dithering with short sorted streaks.
+- During playback, **Lost keyframe** holds selected tiles across frames. **Motion leak** drags the previous image along an estimate of local motion. **Terminal velocity** combines the digital faults. These are live picture effects. The original data and your saved files stay intact.
+
+## VideoRack
+
+![Rift Valley turns the bright spray of Hidden Sanctuary into ridges of light](media/rift-valley.webp)
+
+Open **Apps → VideoRack** and choose **13 · Rift Valley**. Follow a bright patch of foam as it moves down the falls. RIFT raises the scan lines where the picture is brightest. Turn **Beam lift** to change the height of the peaks and **Scan density** to space the lines closer together or farther apart. Switch RIFT on with any other preset to send that picture through the same scanner.
+
+**Play the feedback.** During playback, press **Hold** on Reprise. It keeps one frame in the loop and raises Loop gain to at least 65%. Turn **Return twist** to rotate that frame over the live water. Press **Hold** again to let new frames in.
+
+**Patch the signal.** Each preset sets the dials and the wiring together. Five coloured leads carry the signal between the six main modules. The gold lead changes one connection. Choose **Liquid Television** and watch just the water bend. Tap **H₂O** to unplug the lead and let the effect reach the rocks. Tap another jack or drag from **Link** to connect it. With a keyboard, focus a jack and press Enter or Space. The footer names the connection.
+
+- **X-col** leaks detail into colour. **Bias** uses brightness to drive the wavefolder. **Loop** sends feedback through the fold and edge circuits.
+- **Key** puts the oscillator in bright areas. **Lock** pulls the scan sideways with interference. **H₂O** selects the water. **Ring** multiplies the colour channels by the lattice.
+- **Link** or the connected jack restores **Through**. Moving the lead keeps your dial positions.
+
+**Recall** restores the preset’s dials and wiring, keeping your seed, modulation and any nonzero wet/dry level. **Vary** advances the seed. Use **IN** and **OUT** to switch individual modules out and back in. Rack power bypasses everything while keeping your settings. The monitor always shows the stage, including the other apps.
+
+![The first twelve VideoRack presets and four Glitch & Bash programs on Hidden Sanctuary](media/video-performances.webp)
+
+| Performance | Try this |
+| --- | --- |
+| Broken Broadcast | Turn Receiver’s Sync pull up until the scan lines buckle. Pass Vertical hold through zero to reverse the roll. |
+| Circuit Cemetery | Turn Wavefold down and up with Self bias selected. Bright areas change first. |
+| Chromatic Aberration | Push Spectra’s Chroma delay, then rotate Burst phase. Watch the boundaries between foam and rock. |
+| Infinite Return | During playback, turn Return twist slowly through zero. Lower Loop gain to shorten the tunnel. |
+| Liquid Television | Move between Water key and Through, then raise Multipath for a second image. |
+| Test Pattern | At full wet/dry, raise Line pairs to tighten the coloured rings. Lower Raster injection to bring back the waterfall. |
+| Pirate Station | Move Aerial’s Multipath through zero. Compare the light and dark reflections. |
+| Video Alchemy | Change Line pairs to follow the brightness contours with colour bands. |
+| Dead Channel | Back off RF snow until you can just recognise the picture. |
+| Cathedral of Light | Let highlights linger in Reprise. Turn the module out to clear the memory. |
+| Oscilloscope | Lower Line pairs for a wider green trace. The trace comes from the video oscillator. |
+| Video Organ | Tap SC under Raster injection and choose an active drum lane in Sens0R. |
+| Rift Valley | Lower Scan density, then move Beam lift through its full range to see the foam rise above the rocks. |
+
+Use **A–D** under any of the 16 dials to assign the studio’s shared LFOs. **SC** opens Sens0R for that dial. The rack never starts audio or changes shared oscillator settings.
+
+**Stack the devices.** Glitch & Bash feeds VideoRack, then PHiLTER formats the combined picture. Try Sorted silk into Infinite Return with CRT last. Packet hold and Vector smear share a digital frame memory. Reprise has its own return. A saved scene remembers the controls and routes. A fresh load starts with clear memories, even with Hold on. Photo exposures render the spatial effects without recording into the live returns.
 
 ## TOASTER
 

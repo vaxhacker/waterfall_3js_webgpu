@@ -64,6 +64,7 @@ export const apps = {
   demo: 'scene-exe',
   julia: 'julia-fracter',
   bash: 'bash-studio',
+  videorack: 'video-rack',
   steel: 'steel-pan',
   carrier: 'carrier-studio',
   didgeridoo: 'wind-drone',

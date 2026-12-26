@@ -1,3 +1,4 @@
+import { rackSwitches } from './video-rack'
 /**
  * Scene files: settings, camera and the running simulation as JSON, and back.
  * A file is checked as a whole before anything changes. Links, tours and A/B
@@ -272,6 +273,7 @@ const introduced = once(() => Object.entries({
   philterBypass: defaults.philterBypass,
   demoBypass: defaults.demoBypass,
   juliaBypass: defaults.juliaBypass,
+  ...rackSwitches,
   bashBypass: defaults.bashBypass,
   saverBypass: defaults.saverBypass,
   hallBypass: defaults.hallBypass,

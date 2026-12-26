@@ -38,6 +38,8 @@ async function bundle() {
       export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
       export { stocks, demos } from './src/sim/settings'
+      export { rackProgram } from './src/sim/video-rack'
+      export { bashPrograms } from './src/sim/bash-programs'
       export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
       export { blends, syrups } from './src/ui/liquid-programs'
       export { darkroomPrograms } from './src/sim/darkroom-programs'
@@ -195,6 +197,12 @@ function png(m, rgba, w = width, h = height) {
 
 function bank(m, base, variation) {
   if (variation === 'base') return base
+  if (variation.startsWith('rack:')) return { ...base, ...m.rackProgram(Number(variation.slice(5))) }
+  if (variation.startsWith('bash:')) {
+    const program = m.bashPrograms[variation.slice(5).replaceAll('-', ' ')]
+    assert.ok(program, 'Unknown Glitch & Bash program')
+    return { ...base, ...program, bashBypass: false }
+  }
   if (variation.startsWith('filter:')) {
     const name = variation.slice('filter:'.length)
     const filter = m.filters.find(format => format.replaceAll(' ', '-') === name)

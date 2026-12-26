@@ -2,6 +2,7 @@
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
  */
+import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
@@ -57,6 +58,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import { placementSettings } from './moss'
+import { waterwaySettings } from './waterway'
 import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
@@ -155,12 +157,17 @@ const { audioNightGlass, ...originalAudio } = audioDefaults
 const { audioNightGlass: glassControl, ...originalAudioControls } = audioControls
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
-// These dials extend older instruments. Append them after the last group
-// in 1.12.1 so future groups keep all three sets of positions intact.
-function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T) {
-  const groups = settingGroups.map(group => group === placementSettings
-    ? { ...group[part], ...extra } : group[part])
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T
+// Saved links use numeric positions. Append additions to older instruments
+// just after the last group of their release, before any future groups.
+function orderedGroups<P extends 'controls' | 'defaults', T extends object, const V extends object>(
+  part: P, extra: T, video: V,
+) {
+  const groups = settingGroups.map(group => {
+    if (group === placementSettings) return { ...group[part], ...extra }
+    if (group === waterwaySettings) return { ...group[part], ...video }
+    return group[part]
+  })
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & V
 }
 export const motionDefaults = {
   ...moteDefaults,
@@ -1074,7 +1081,15 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }),
+  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, {
+    ...rackControls,
+    bashSort: ['Pixel sort', 0, 1, .01, ''],
+    bashBus: ['Address slip', 0, 1, .01, ''],
+    bashPlane: ['Bit rotation', 0, 7, 1, 'bit'],
+    bashDither: ['Dither crush', 0, 1, .01, ''],
+    bashHold: ['Packet hold', 0, 1, .01, ''],
+    bashMosh: ['Vector smear', 0, 1, .01, ''],
+  }),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1102,6 +1117,15 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     demoBypass: boolean
     juliaBypass: boolean
     bashBypass: boolean
+    rackBypass: boolean
+    rackSyncOff: boolean
+    rackAirOff: boolean
+    rackColorOff: boolean
+    rackFoldOff: boolean
+    rackPatternOff: boolean
+    rackLoopOff: boolean
+    rackFreeze: boolean
+    rackRiftOff: boolean
     saverBypass: boolean
     hallBypass: boolean
     resortEnabled: boolean
@@ -1289,7 +1313,7 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...orderedGroups('defaults', { resortReplace, audioNightGlass }),
+  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, videoDefaults),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

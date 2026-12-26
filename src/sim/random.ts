@@ -2,6 +2,7 @@
  * Shuffling: what belongs to which lock, what a shuffle may change, and the
  * recipes that new scenes are made from.
  */
+import { rackKeys, rackSwitches } from './video-rack'
 import { cycleKeys } from './forecast-cycle'
 import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'
@@ -611,6 +612,7 @@ export const lockGroups = {
     'bashBits',
     'bashFlip',
     'bashTrail',
+    ...rackKeys, 'bashSort', 'bashBus', 'bashPlane', 'bashDither', 'bashHold', 'bashMosh',
     'bashJitter',
     ...keys(neon.defaults),
     'filter',
@@ -926,6 +928,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
   ...shroomTraits,
+  ...rackKeys, 'bashSort', 'bashBus', 'bashPlane', 'bashDither', 'bashHold', 'bashMosh',
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
   ...keys(relics.defaults),
@@ -1133,7 +1136,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of settings)
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'
-        && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(orreryDefaults, key)
+        && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(orreryDefaults, key) && !Object.hasOwn(rackSwitches, key)
         && !Object.hasOwn(diveDefaults, key) && !isGradeKey(key)
       ) Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)

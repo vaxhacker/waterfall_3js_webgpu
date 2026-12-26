@@ -1,3 +1,4 @@
+import videoRack from './video-rack.wgsl'
 import { altarShader } from './altar-shader'
 import localRay from './local-ray.wgsl'
 import dripsShader from './drips.wgsl'
@@ -296,7 +297,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     {binding:2,visibility:F,texture:{viewDimension:'cube'}},
   ])
   const bright = layoutFor(device, [texture(0), texture(5), texture(6), texture(7)])
-  const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
+  const finish = layoutFor(device, [texture(0, false, F | V), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
@@ -474,7 +475,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     return christmas
   }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, foamLace, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, poolPaths, pool),
-    grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
+    grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post, videoRack)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
   const layouts = new Map<GPUBindGroupLayout, Map<GPUBindGroupLayout | undefined, GPUPipelineLayout>>()
@@ -871,6 +872,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
+    dataBus: () => descriptor(grade, 'quad', 'dataBusFS', { extra: finish, output: FLOAT }),
+    rescan: () => descriptor(grade, 'rescanVS', 'rescanFS', { extra: finish, strip: true, output: FLOAT }),
+    rack: () => descriptor(grade, 'quad', 'videoRackFS', { extra: finish, output: FLOAT }),
     display: () => descriptor(grade, 'quad', 'display', { extra: finish, output: format }),
     displayHDR: () => descriptor(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
   }
@@ -1420,6 +1424,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get crown() {
       return effect('crown')
     },
+    get dataBus() { return effect('dataBus') },
+    get rack() { return effect('rack') },
+    get rescan() { return effect('rescan') },
     get display() {
       return effect('display')
     },

@@ -380,3 +380,17 @@ footer small {
   .brand svg > use:nth-of-type(-n+2) { display: none; }
   .deck, .bash, section { border: 1px solid CanvasText; }
 }
+nav {
+  grid-column: 1/-1; display: flex; align-items: center; gap: 5px;
+  background: linear-gradient(#111419,#20242b); padding: 3px 6px;
+  border-radius: 3px; box-shadow: inset 0 2px 4px #000a, 0 1px #ffffff42;
+}
+nav svg { width: min(28%,135px); margin-right: auto; }
+nav button {
+  border: 1px solid #080a0c; border-radius: 3px; padding: 4px clamp(6px,2cqi,20px);
+  font: bold 11px/1.3 monospace; text-transform: uppercase; cursor: pointer;
+  background: linear-gradient(#646b77,#444a58); color: white; box-shadow: inset 0 1px #fff5,0 2px 2px #000b;
+}
+nav button[aria-pressed=true] { color: #17141d; background: linear-gradient(#ffcf94,#ff8759); box-shadow: 0 0 9px #ff865971; }
+nav span { color:#9ba6b2; font: 11px monospace; margin-left:auto; }
+@container (width < 410px) { nav span {display:none} }

@@ -337,6 +337,7 @@ fn composite(unprinted:vec3f,blend:Composite)->vec4f{
 @fragment fn display(pixel:Quad)->@location(0) vec4f{
   let q=filmPixel(pixel);
   let c=sampleHDR(q.uv);
+  if(g.filterFx.x<=0. || g.filterFx.y<=0.){return composite(c,transitionUV(q.uv,true));}
   let formatted=displayFormat(min(c,vec3f(1.)),q.pos.xy)+max(vec3f(0.),c-1.)*(1.-g.filterFx.y);
   return composite(formatted,transitionUV(q.uv,true));
 }
@@ -546,13 +547,14 @@ fn sampleObjective(film:vec2f)->vec3f{
   }
   var block=0.; var tear=0.; var loss=0.;
   if(damageLevel>0.){
-    let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
+    let transport=select(g.eye.w*g.signal.x,g.packet.w,g.videoPass.x>0.);
+    let clock=floor(transport)+g.signal.y;
     let band=hash(floor(q.pos.y/g.bash.x)+clock*3.1);
     block=noise(floor(q.pos.xy/(g.filterFx.z*5.*g.bash.y))+clock*173.);
     if(g.syncFault.x>0.){
       // Continuous loss of horizontal sync, underneath hard digital cuts.
       let y=q.uv.y;
-      let drift=g.eye.w*g.signal.x+.017*g.signal.y;
+      let drift=transport+.017*g.signal.y;
       let roll=sin(17.*y-1.32*drift)+.36*sin(51.*y+.47*drift);
       let hashNoise=hash(floor(q.pos.y)*11.+clock)-.5;
       uv.x+=damageLevel*g.syncFault.x*(.058*roll+.007*hashNoise);
@@ -837,7 +839,7 @@ fn sampleObjective(film:vec2f)->vec3f{
   if(g.transition.x==2. && g.flags.z>0.){
     result=clamp(result,vec3f(0.),outputSRGB(vec3f(g.flags.w)));
   }
-  if(g.filterFx.x>0. && g.filterFx.y>0.){return vec4f(result,blend.weight);}
+  if(g.videoPass.x+g.videoPass.y>0. || (g.filterFx.x>0. && g.filterFx.y>0.)){return vec4f(result,blend.weight);}
   return composite(result,blend);
 }
 

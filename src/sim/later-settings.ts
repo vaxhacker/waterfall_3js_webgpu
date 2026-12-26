@@ -2,6 +2,7 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { videoDefaults } from './video-rack'
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
@@ -49,4 +50,5 @@ export const laterDefaults = {
   ...mood.defaults,
   audioNightGlass: 0,
   ...fittedLandscape,
+  ...videoDefaults,
 }

@@ -42,4 +42,6 @@ const terrain = new Set<Parameter>([
   'caveHeight',
   'stackHeight',
 ])
-export const assignable = (key: Parameter) => !terrain.has(key)
+// A VideoRack preset recalls several controls at once. Stepping through
+// its ID alone would change the name without loading the matching patch.
+export const assignable = (key: Parameter) => key !== 'rackVoice' && key !== 'rackWire' && !terrain.has(key)

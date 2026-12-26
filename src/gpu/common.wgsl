@@ -322,6 +322,10 @@ struct Globals {
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
   transport:vec4f, // volumetric sunlight, falling veil, reserved
+  videoPass:vec4f, // digital, analogue, valid packet memory, valid return
+  dataBus:vec4f, packet:vec4f,
+  rack:vec4f, receiver:vec4f, decoder:vec4f, lattice:vec4f,
+  rescan:vec4f, // beam lift, count of sweeps, held return, points per line
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {
