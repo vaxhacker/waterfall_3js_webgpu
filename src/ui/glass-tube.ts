@@ -1,9 +1,9 @@
-import { html, LitElement, svg } from 'lit'
-import { controls, type Parameter } from '../sim/settings'
+import { html, svg } from 'lit'
+import { controls } from '../sim/settings'
 import { brassDefs, dot, line, times } from './brass-art'
 import { emit } from './events'
-import { PressDrag } from './press-drag'
-import { keyed, travel } from './setting-step'
+import { SettingHandle } from './setting-handle'
+import { travel } from './setting-step'
 import focus from './styles/focus.css'
 import styles from './styles/glass-tube.css'
 
@@ -30,13 +30,11 @@ const shine = svg`<path d="M29 96V23Q29 16 33 15L32 79Z" fill="#fff" opacity=".3
  * Drag up and down for `tune`. A click asks for its controls with
  * `open-tube`. `curve` bends the scale: 2 gives the lower amounts of a very
  * long range more of the height, as a square law does. */
-export class GlassTube extends LitElement {
+export class GlassTube extends SettingHandle {
   static override properties = {
     param: {}, value: { type: Number }, live: { type: Number }, label: {}, note: {}, hue: {}, curve: { type: Number }, open: { type: Boolean },
   }
   static override styles = [focus, styles]
-  declare param: Parameter
-  declare value: number
   /** What is there now, on the scale of the setting. */
   declare live: number
   declare label: string
@@ -59,9 +57,8 @@ export class GlassTube extends LitElement {
     const [, min, max] = controls[this.param]
     return Math.min(1, Math.max(0, (amount - min) / (max - min))) ** (1 / this.curve)
   }
-  private readonly drag = new PressDrag()
-  private readonly press = () => { emit(this, 'open-tube', this.param) }
-  private readonly start = (event: PointerEvent) => {
+  protected override readonly press = () => { emit(this, 'open-tube', this.param) }
+  protected override readonly start = (event: PointerEvent) => {
     const [, min, max] = controls[this.param], { value } = this
     // One height of the bore covers the range at any size on screen.
     const full = (this.renderRoot.querySelector('svg')?.getBoundingClientRect().height || 118) * bore / 118
@@ -74,17 +71,6 @@ export class GlassTube extends LitElement {
       },
       undo: () => this.set(value),
     })
-  }
-  private readonly keyPress = (event: MouseEvent) => { if (!event.detail) this.press() }
-  private set(value: number) {
-    if (value !== this.value) emit(this, 'tune', { [this.param]: value })
-  }
-  private readonly keys = (event: KeyboardEvent) => {
-    if (this.drag.escape(event)) return
-    const value = keyed(event, this.param, this.value)
-    if (value === undefined) return
-    event.preventDefault()
-    this.set(value)
   }
   private gas() {
     const { hue } = this, full = this.height(this.live), top = foot - bore * full, seed = this.param.length * 7 + this.param.charCodeAt(0)
@@ -99,13 +85,12 @@ export class GlassTube extends LitElement {
       <ellipse rx="14" ry="4.4" cx="42" cy="100" fill=${hue}/><ellipse rx="8.5" ry="2" cx="42" cy="101" fill="#fff"/>`
   }
   protected override render() {
-    const [, min, max] = controls[this.param], { hue, drag } = this
+    const { hue } = this
     const ink = (offset: number, opacity: number, color = hue) => svg`<stop offset=${offset} stop-color=${color} stop-opacity=${opacity}/>`
-    return html`<button type="button" role="slider" data-setting=${this.param} aria-label=${`${this.label} amount`} aria-orientation="vertical"
-      aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.value} aria-expanded=${this.open} aria-describedby="how"
-      aria-valuetext=${`${this.value} set, ${this.live} live${this.note ? `, ${this.note}` : ''}`}
-      @pointerdown=${this.start} @pointermove=${drag.move} @pointerup=${drag.end} @pointercancel=${drag.cancel}
-      @click=${this.keyPress} @keydown=${this.keys}>
+    return html`${this.handle({
+      label: `${this.label} amount`, vertical: true, expanded: this.open,
+      text: `${this.value} set, ${this.live} live${this.note ? `, ${this.note}` : ''}`,
+    }, html`
       <svg aria-hidden="true" viewBox="0 0 84 118"><defs>${brassDefs}
         <linearGradient id="glass">
           <stop stop-color="#33293d"/><stop offset=".075" stop-color="#aba2be" stop-opacity=".44"/><stop offset=".14" stop-color="#050411" stop-opacity=".15"/>
@@ -122,7 +107,7 @@ export class GlassTube extends LitElement {
         ${this.gas()}
         <rect x="26" y="9" width="32" height="101" rx="10" stroke="#d6c8da59" stroke-width=".8" fill="url(#glass)"/>${shine}${cap(1)}${cap(104)}
         <g class="collar" transform=${`translate(0 ${foot - bore * this.height(this.value)})`}>${collar}</g></svg>
-    </button><span id="how" hidden>Drag up or down, or use the arrow keys. Hold Shift to drag finely. Press to open its controls.</span>`
+    `)}<span id="how" hidden>Drag up or down, or use the arrow keys. Hold Shift to drag finely. Press to open its controls.</span>`
   }
 }
 customElements.define('glass-tube', GlassTube)

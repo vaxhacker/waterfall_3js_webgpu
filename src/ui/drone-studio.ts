@@ -1,6 +1,7 @@
+import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import { droneTones } from '../sim/slow-tones'
 import { paintFjord } from './drone-fjord'
@@ -112,18 +113,8 @@ export class DroneStudio extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixDroneMute >= .5) return 'Drone muted'
-    if (!busAudible(s, 'Drone')) return 'Another strip soloed'
-    if (!s.audioPad) return 'Raise Drone level'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixDroneDry <= -60) {
-      if (Math.max(s.audioMixDroneTapeA, s.audioMixDroneTapeB) <= -60) {
-        return 'Dry and sends off'
-      }
-      return 'Dry off · check sends'
-    }
+    const status = channelStatus(s, this.running, 'Drone', s.audioPad ? '' : 'Raise Drone level')
+    if (status) return status
     return s.audioPadEnter >= .5 && this.waiting ? 'Waiting for bar' : ''
   }
 
