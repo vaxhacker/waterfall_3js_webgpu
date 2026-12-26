@@ -1,3 +1,4 @@
+import { slabKeys } from '../sim/monolith'
 import { altarKeys, darkInscription } from '../sim/altar'
 import { fieldDials } from '../sim/field-design'
 import { micKeys } from '../sim/field-mic-design'
@@ -166,7 +167,7 @@ export const instruments = {
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
   walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
-  altar: { title: 'ALT4R', group: 'World', keys: altarKeys },
+  altar: { title: 'ALT4R', group: 'World', keys: [...altarKeys, ...slabKeys] },
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
   resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
   drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
@@ -308,7 +309,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     if (gate) return gate
   }
   if (instrumentFor(key) === 'altar' && darkInscription(s, key))
-    return { focus: 'sigil', hint: 'Raise Altar glow to show the engraving and edge light.' }
+    return { focus: 'sigil', hint: 'Raise Altar glow to adjust the colour, edge light and pulse.' }
   const sky = skyboxEntry(key, s) ?? moonEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {

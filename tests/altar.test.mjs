@@ -6,7 +6,8 @@ const alternate = {
   altar: true, altarForm: 'Moon arch', altarStone: 'Malachite', altarMark: 'Three moons', sigil: 1.75,
   altarScale: 0.83, altarStroke: 1.35, altarTrim: 0.52, altarGilt: 75, altarPulse: 31, altarHue: -91,
 }
-const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, x + ' ≠ ' + y)
+const sculpted = altarForm => ['Sacred grove','Moon chalice','Sopera','Chac Mool'].includes(altarForm)
+const close = (x,y) => assert.ok(Math.abs(x-y) < 1e-6, `${x} ≠ ${y}`)
 
 test('ALT4R migrates old banks, preserves its activation and round-trips all eleven edits', async () => {
   const camera = new m.CameraRig()
@@ -52,7 +53,12 @@ test('All inscriptions fit on the tablet with the sole north tip of the original
       for (const v of [a,b]) assert.ok(Math.hypot(...v) <= m.outerRadius)
     }
   }
-  assert.equal(unique.size,7)
+  assert.equal(unique.size,8)
+  assert.deepEqual(m.inscriptions['Inverted star'].rings,[])
+  assert.equal(m.inscriptions['Inverted star'].lines.length,5)
+  const reversed = m.inscriptions['Inverted star'].lines.map(([a]) => a[1])
+  assert.equal(reversed.filter(y => y < -.4).length,1)
+  assert.ok(Math.max(...reversed) < .4)
   const points = m.inscriptions['Upright star'].lines.map(line => line[0])
   assert.equal(points.length,5)
   close(points[0][0],0)
@@ -87,19 +93,100 @@ test('Every altar form meets the pool bed and casts a solid top at the original 
     })
     const vertices = new Float32Array(values)
     const terrain = new m.Terrain(vertices,values.length/8,s.basin,s.depth)
-    close(terrain.at(-0.52,3.14),1.56)
-    close(terrain.at(-0.52,4),0.28)
+    // Tabletop sculptures occupy the collision surface at the centre.
+    if (altarForm === 'Monolith') {
+      close(top,3.84)
+      close(low,.24)
+      close(terrain.at(-.52,3.14),top)
+      const span = axis => {
+        const coordinates = values.filter((_,i) => i%8 === axis)
+        return Math.max(...coordinates)-Math.min(...coordinates)
+      }
+      close(span(0)/span(2),4)
+      close(span(1)/span(2),9)
+      continue
+    }
+    if (altarForm === 'Black star') {
+      // An empty tabletop in the visible mesh, collision field and shadow mesh.
+      close(top,1.56)
+      for (const x of [-.75,0,.75]) for (const z of [-.45,0,.45])
+        close(terrain.at(-.52+x,3.14+z),top)
+      assert.ok(low < -s.depth)
+      continue
+    }
+    const dressed = sculpted(altarForm)
+    if (dressed) {
+      assert.ok(terrain.at(-0.52,3.14)>1.56)
+      assert.ok(terrain.at(-0.52,4)>=.375-1e-6)
+    } else {
+      close(terrain.at(-0.52,3.14),1.56)
+      close(terrain.at(-0.52,4),0.28)
+    }
     assert.ok(terrain.at(-2.1,3.14)<0 && terrain.at(1.07,3.14)<0)
     assert.ok(low < -s.depth)
     if (altarForm==='Stepped') {
       close(top,2.05)
       assert.equal(values.length/24,432)
+    } else if (dressed) {
+      assert.ok(top>2.9 && top<=3.30 && values.length/24<(altarForm==='Chac Mool' ? 8200 : 4700),altarForm)
     } else assert.ok(top>2.9 && values.length/24<1800)
   }
   assert.equal(keys.size,m.altarForms.length+1)
   for (const [key,value] of Object.entries(alternate)) {
     if (key==='altarForm') continue
     assert.equal(m.fieldKey({...state,[key]:value}),m.fieldKey(state),key)
+  }
+})
+
+test('the stone figures use a single finish and retain the Chac Mool contours and bowl', () => {
+  for (const altarForm of m.altarForms.filter(sculpted)) {
+    let water = 0, curved = 0
+    m.altarMesh({...m.defaults,altarForm},(a,b,c,_,shade,...normals) => {
+      assert.ok(shade>2 && shade<4)
+      if (shade>=3) {
+        water++
+        assert.ok([a,b,c].every(p => p[1]>1.56))
+      }
+      for (const normal of normals) {
+        if (!normal) continue
+        close(Math.hypot(...normal),1)
+        curved++
+      }
+    })
+    assert.equal(water>0,altarForm==='Chac Mool')
+    if (altarForm==='Chac Mool') assert.ok(curved>100)
+  }
+})
+
+test('sculptures have a plain front and the original reliefs leave the inscription unobstructed', () => {
+  for (const altarForm of m.altarForms) {
+    const sides = new Set()
+    let tablet = 0, clearance = Infinity
+    m.altarMesh({...m.defaults,altarForm},(a,b,c) => {
+      const points = [a,b,c]
+      if (points.every(p => Math.abs(p[2]-3.74)<1e-6)) {
+        const area = (b[0]-a[0])*(c[1]-a[1]) - (c[0]-a[0])*(b[1]-a[1])
+        if (area>0) tablet += area/2
+      }
+      // Only consider the friezes beside the seal. The coping above it
+      // and foundation below it extend across the whole width.
+      if (points.some(p => p[1]>0.41 && p[1]<1.33) && points.some(p => p[2]>3.75)) {
+        const side = Math.sign(a[0]+0.52)
+        sides.add(side)
+        for (const [x,,z] of points) {
+          // At either limit of the turntable, project the relief back
+          // along the viewer's line of sight onto the inscription plane.
+          const reach = Math.max(0,z-3.74)*Math.tan(48*Math.PI/180)
+          clearance = Math.min(clearance,side*(x+0.52)-reach)
+        }
+      }
+    })
+    if (altarForm === 'Monolith') continue
+    const plain = sculpted(altarForm) || altarForm === 'Black star'
+    assert.equal(sides.size,plain ? 0 : 2,altarForm)
+    if (plain) assert.ok(tablet > 1.56,altarForm)
+    assert.ok(clearance>m.outerRadius,altarForm)
+    assert.ok(tablet >= (2*m.outerRadius)**2,altarForm)
   }
 })
 
@@ -137,4 +224,31 @@ test('ALT4R changes only the intended uniform vectors, leaving the camera tail a
     maps.destroy()
   }
   assert.equal(device.log.live,0)
+})
+
+test('Monolith presets survive share links and only shape edits rebuild the solid', async () => {
+  const classic = {...m.defaults, altar:true, altarForm:'Monolith'}
+  assert.equal(m.validateSettings({...classic,altarForm:'Horned skull'}).altarForm,'Black star')
+  assert.equal(m.readTourPatch({$mix:1,altarForm:'Horned skull'}).altarForm,'Black star')
+  const old = {...classic,altarForm:'Horned skull'}
+  for (const key of m.slabKeys) delete old[key]
+  const migrated = m.validateSettings(old)
+  for (const key of m.slabKeys) assert.equal(migrated[key],m.slabDefaults[key])
+  assert.equal(m.slabKeys.length,24)
+  for (const key of m.slabKeys) {
+    const [,lo,hi] = m.controls[key]
+    const changed = {...classic,[key]:classic[key] === hi ? lo : hi}
+    assert.equal(m.instrumentFor(key),'altar')
+    assert.equal(m.fieldKey(changed)!==m.fieldKey(classic),m.slabShape.includes(key),key)
+    assert.equal(m.fieldKey({...changed,altar:false}),m.fieldKey({...classic,altar:false}))
+    assert.throws(() => m.validateSettings({...classic,[key]:hi+1}))
+  }
+  for (const look of Object.values(m.slabLooks)) {
+    const design = m.validateSettings({...classic,...look})
+    const saved = m.sceneJSON(design,new m.CameraRig(),new m.Simulation(),0)
+    const url = new URL(await m.shareURL(saved,'https://cascade.test/'))
+    const {settings} = m.restoreScene(await m.readShare(url.hash),new m.CameraRig(),new m.Simulation())
+    assert.equal(settings.altarForm,'Monolith')
+    for (const key of m.slabKeys) assert.equal(settings[key],design[key],key)
+  }
 })
