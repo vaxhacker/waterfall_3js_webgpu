@@ -6,7 +6,7 @@ import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { GraphicsWatch } from './gpu/graphics-watch'
 import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
-import { CameraRig } from './sim/camera'
+import type { CameraRig } from './sim/camera'
 import type { Simulation } from './sim/dynamics'
 import { Crossfader, opposite } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
@@ -235,20 +235,23 @@ export class Lab {
   crossfader: Crossfader | undefined
   readonly keys = new Set<string>()
   json() {
-    const near = this.crossfader?.active
-    let { camera } = this
-    // The picture still has the scene before. The chosen one is framed when it comes.
-    if (near?.before) {
-      camera = new CameraRig()
-      camera.frame(near.settings)
+    const mix = this.crossfader
+    const pending = mix?.pendingFrame(mix.moving && this.stage.waitingForPartner)
+    const { settings, index } = pending ?? this
+    let stage: Stage | null = this.stage
+    if (mix && pending) {
+      const crosses = pending.incoming !== mix.reverse
+      const slot = crosses ? mix.slot(opposite(mix.side)) : mix.active
+      if (crosses) stage = this.stage.arriving
+      // A new deck will open with its own camera and clock. Keep the live
+      // picture playing while taking the snapshot, even if both decks wait.
+      if (!stage || slot.before) {
+        stage = new Stage()
+        stage.camera.frame(settings)
+        stage.sim.paused = this.sim.paused
+      }
     }
-    return sceneJSON(
-      this.settings,
-      camera,
-      this.sim,
-      this.index,
-      this.crossfader?.serialize(this.sim.signalTime),
-    )
+    return sceneJSON(settings, stage.camera, stage.sim, index, mix?.serialize(stage.sim.signalTime, pending))
   }
   /** The loudest that something made by someone else may play. */
   get ownLevel() {
