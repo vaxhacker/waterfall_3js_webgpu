@@ -88,6 +88,7 @@ export const apps = {
   foam: 'foam-studio',
   wrlds: 'wrlds-studio',
   river: 'upstream-river',
+  waterway: 'waterway-studio',
   icicle: 'icicle-studio',
   spheres: 'spheres-studio',
   gallium: 'gallium-studio',
