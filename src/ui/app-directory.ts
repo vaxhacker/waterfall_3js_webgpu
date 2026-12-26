@@ -95,7 +95,7 @@ const entries = {
     'M2 17h20M7 17a4 4 0 1 1 .1 0M15 17a5 5 0 1 1 .1 0M11 8a2.500 2.500 0 1 1 .1 0M18 5h.1M4 21h16',
   ],
   waterway: [
-    'upstream river entrance source canal arch gate tunnel liminal gallery pool Riveria destination mix route',
+    'upstream river entrance source canal arch gate tunnel liminal gallery pool Riveria destination basin gorge forest watercourse',
     'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M3 13V9a9 7 0 0 1 18 0v4M7 13V9a5 4 0 0 1 10 0v4',
   ],
   river: [

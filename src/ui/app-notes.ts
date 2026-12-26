@@ -40,7 +40,7 @@ export const appNotes = {
     'Blow bigger bubbles, stretch the raft and watch it drain, pop and drift away.',
     'The company sold the plunge pool by the box until somebody asked what was in it.'),
   waterway: note(['water', 'river', 'architecture'],
-    'Pick a river, entrance and destination. Match the parts or mix them by hand.',
+    'Choose the river and waterfall entrance independently. Preview a basin before changing the landscape.',
     'A book of canal crossings with a different route on every page.'),
   river: note(['water', 'river', 'flow'],
     'Drag the bend, banks and bed of the river that feeds the falls.',
