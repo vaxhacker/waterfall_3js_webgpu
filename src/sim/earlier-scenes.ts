@@ -5,9 +5,15 @@ import type { Settings } from './settings'
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
-  // Old Sanctuary edits omitted spray at 129. The Real falls dials already
-  // have their original values in laterDefaults.
-  'Hidden Sanctuary': { spray: 129 },
+  // Through 1.15, Sanctuary edits omitted the original crest, light and camera.
+  // Pre-1.11 edits also omitted spray. Real falls values come from laterDefaults.
+  'Hidden Sanctuary': {
+    spray: 129, jetBulk: 1.31, crestClarity: .89, jetRibs: .96, jetFold: .93, crestRoll: .86,
+    fallGap: -35, fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0,
+    sun: 25, elevation: 31, shadowFloor: .12, penumbra: 1.22, skyPower: .5, shafts: 76,
+    vibrance: 114, leafTransmission: 1.76, reflection: 116, zonePoolSaturation: 0,
+    frameX: -.21, frameY: 2.05,
+  },
   // Before 1.11, edited links, A/B slots and tour stops omitted these values.
   'Bonus Lagoon': { sun: 8 },
   'Executive Aquarium': { impactMist: 22, fillY: 2 },

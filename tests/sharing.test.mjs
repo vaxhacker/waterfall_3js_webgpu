@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { sanctuary115 } from './fixtures/sanctuary-115.mjs'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 
@@ -647,15 +648,29 @@ test('old edits keep omitted scene values and new shares retain the current fram
   }
 })
 
-test('older Sanctuary links keep the spray they left out and new links include the softer water', async () => {
+test('Sanctuary edits retain the original crest and light while bookmarks follow the current scene', async () => {
   const name = 'Hidden Sanctuary', index = presets.findIndex(p => p.name === name)
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
   const old = await open(wire('scene', [name, { $mix: 1, bloom: 41 }, camera, 7, 6, 12, true]))
   assert.deepEqual([old.spray, old.realLight, old.realFootLine, old.realGlow], [129, 0, 0, 0])
-  const now = { ...preset(index), bloom: 41 }
+  // 1.15 wrote its spray and Real falls values, but left the sun and ribbon gaps implicit.
+  const patch = {
+    $mix: 1, hallCut: 2, realLight: .6, realAir: .65, realShade: 1.25,
+    realFootLine: .4, realGlow: .5, spray: 75, resortReplace: 1,
+  }
+  const saved = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+  const now = preset(index)
+  for (const [key, value] of Object.entries(sanctuary115)) {
+    assert.equal(old[key], value, key)
+    assert.equal(saved[key], value, key)
+  }
+  assert.deepEqual(saved, { ...now, ...sanctuary115 })
   assert.equal(now.spray, 75)
-  for (const s of [old, now, { ...now, spray: 25 }]) {
+  assert.ok(now.fallGap > saved.fallGap)
+  assert.notEqual(now.sun, saved.sun)
+  assert.deepEqual(await open(new URL(presetURL(index, 'https://example.com/')).hash), now)
+  for (const s of [old, saved, now, { ...now, bloom: 41, spray: 25, fallGap: -12, sun: -4 }]) {
     const json = sceneJSON(s, new CameraRig(), new Simulation(), index)
     assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), s)
   }

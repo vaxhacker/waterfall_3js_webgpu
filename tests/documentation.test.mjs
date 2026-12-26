@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { test } from 'node:test'
+import { sanctuary115 } from './fixtures/sanctuary-115.mjs'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { brand } from '../build/identity.mjs'
@@ -100,7 +101,7 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
   const sanctuary = {
     ...m.preset(0),
     hallCut: 1, resortReplace: 0,
-    spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
+    ...sanctuary115, spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
   }
   const themes = new Set()
   const flows = new Set()

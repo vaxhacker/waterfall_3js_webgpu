@@ -1312,6 +1312,13 @@ const sources: Preset[] = [
     // flicker over the flash limit.
     options: {
       ...sanctuaryOpening, fallDirection: 0.65, spray: 75,
+      // Keep the roll over the sill, then let the seven ribbons open at uneven intervals.
+      jetBulk: 1.04, crestClarity: .74, jetRibs: 1.19, jetFold: .82, crestRoll: .71,
+      fallGap: -30, fallIrregularity: 64, fallNotch: 113, fallFray: 66, fallTrickle: 22,
+      // Low sun catches the left bank without drawing a bright band across the crest.
+      sun: 36, elevation: 22, shadowFloor: .19, penumbra: 1.88, skyPower: .34, shafts: 57,
+      vibrance: 125, leafTransmission: 1.92, reflection: 125, zonePoolSaturation: 12,
+      frameX: -.52, frameY: 1.9,
       realLight: .6, realAir: .65, realShade: 1.25, realFootLine: .4, realGlow: .5,
     },
   },
