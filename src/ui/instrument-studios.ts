@@ -3,6 +3,7 @@
 import './altar'
 import './droplets'
 import './sensor-studio'
+import './bindings-studio'
 import './growroom'
 import './open-wide'
 import './opium'

@@ -1,0 +1,102 @@
+:host { display:block; container-type:inline-size; min-width:0; }
+* { box-sizing:border-box; }
+article {
+  --mint:#5ce2d0;
+  --lime:#cefc78;
+  --line:#304953;
+  background:#112128;
+  color:#e6f1f4;
+  color-scheme:dark;
+  font:13px/1.4 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  border-radius:8px;
+  overflow:hidden;
+}
+button, input, select { font:inherit; color:inherit; cursor:pointer; accent-color:var(--mint); }
+button, select, input[type=search] {
+  min-height:34px;
+  border-radius:5px;
+  padding:6px 11px;
+  border:1px solid var(--line);
+  background:#1a3039;
+}
+select, input[type=search] { width:100%; min-width:0; }
+button:hover, button[aria-pressed=true] { background:#294754; color:var(--mint); }
+button:focus-visible, input:focus-visible, select:focus-visible { color:#061922; background:#a9e5ff; }
+button:focus-visible :is(b, small) { color:inherit; }
+@media (forced-colors: active) {
+  :focus-visible { outline:2px solid Highlight; outline-offset:-2px; }
+}
+button:disabled { opacity:.6; cursor:default; }
+.go, .go:hover { background:var(--lime); color:#16262a; font-weight:700; margin-left:auto; }
+header {
+  display:grid;
+  grid-template-columns:42% 1fr;
+  gap:6%;
+  padding:15px;
+  align-items:center;
+  background:radial-gradient(#25414a .75px, transparent .85px) 0 0 / 9px 9px,#0c1920;
+}
+.device { display:grid; justify-items:center; }
+svg { display:block; width:100%; max-width:185px; }
+path { fill:#1c343e; stroke:#537580; stroke-width:1.5; }
+.keys { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+kbd { background:#28434e; border-bottom:3px solid #42626d; border-radius:5px; padding:6px 10px; }
+aside span { overflow-wrap:anywhere; }
+section strong { color:var(--lime); }
+.monitor { display:grid; min-width:0; gap:3px; overflow-wrap:anywhere; }
+small { color:var(--mint); font-size:11px; letter-spacing:.1em; }
+.monitor strong { font-size:clamp(16px,4cqw,22px); line-height:1.2; }
+.monitor span { color:#b5cdd4; }
+.meter { height:5px; margin-top:6px; background:#29444f; }
+.meter i { display:block; height:100%; background:var(--mint); }
+nav, footer, .actions, section { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:10px 12px; }
+aside { display:grid; grid-template-columns:1fr auto; gap:6px; padding:0 12px 10px; align-items:center; }
+aside, footer { font-size:12px; color:#b6cfd7; }
+label { display:flex; align-items:center; gap:6px; }
+.range { grid-column:1/-1; }
+input[type=range] { flex:1; min-width:0; }
+section { background:#214049; border-block:1px solid #3e6168; }
+input[type=search] { cursor:text; }
+.actions { width:100%; padding:0; }
+.filter { padding:0 12px 10px; }
+section + .filter { padding-top:10px; }
+.matrix { max-height:clamp(156px, 100dvh - 485px, 273px); overflow:auto; scrollbar-width:thin; scrollbar-color:#517582 #112128; }
+.editor ~ .matrix, section ~ .filter + .matrix { max-height:117px; }
+.route {
+  display:grid;
+  grid-template-columns:minmax(0, .85fr) auto minmax(0, 1.3fr) 36px;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-height:39px;
+  text-align:left;
+  background:transparent;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  overflow-wrap:anywhere;
+}
+.route b { color:#80b4c2; }
+.route small { text-align:right; letter-spacing:0; }
+.route span:first-child { font-weight:600; }
+[data-live], .route[data-live] { color:var(--lime); background:#294239; }
+footer { border-top:1px solid var(--line); justify-content:space-between; }
+p { padding:0 12px; }
+@container (width < 390px) {
+  article { font-size:12px; }
+  header { gap:10px; padding:12px 9px; }
+  nav, footer { padding:8px; gap:4px; }
+  kbd, button { padding:5px 7px; }
+  .matrix { max-height:176px; }
+  .editor ~ .matrix, section ~ .filter + .matrix { max-height:132px; }
+  .route { gap:4px; min-height:44px; }
+}
+.destination { display:grid; gap:4px; font-size:12px; }
+.test { margin-left:auto; }
+.test + .go { margin-left:0; }
+.test[aria-pressed=true] { background:var(--mint); color:#112128; }
+@container (width < 340px) {
+  nav button { padding-inline:5px; }
+  nav { display:grid; grid-template-columns:auto auto auto auto; }
+}

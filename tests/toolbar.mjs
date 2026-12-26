@@ -184,6 +184,10 @@ const header = bench(async (fixture, page) => {
   console.log(widths.length * 4, 'toolbar layouts passed, shortest title', shortest)
 }, { bare: true })
 
+const bindings = bench(async (fixture, page) => {
+  await (await import('./bindings-device.mjs')).checkBindings(fixture, page)
+})
+
 const desktop = bench(async (fixture, page) => {
   await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
   await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
@@ -239,7 +243,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, bindings, desktop, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })

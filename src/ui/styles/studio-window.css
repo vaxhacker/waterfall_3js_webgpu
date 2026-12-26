@@ -167,6 +167,7 @@ small {
   }
 }
 
+:host(#bindings) { --window-width: 620px; }
 :host(.instrument) {
   --window-width: 918px;
   top: clamp(8px, 100dvh - 670px, 88px);

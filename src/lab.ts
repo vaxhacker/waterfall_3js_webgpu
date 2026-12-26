@@ -1,3 +1,4 @@
+import { navigate } from './controls/navigation'
 import { GeometryBudget, loadGeometry, originalScale, saveGeometry, type GeometryOptions } from './sim/geometry-detail'
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
@@ -233,7 +234,8 @@ export class Lab {
   }
   index = 0
   crossfader: Crossfader | undefined
-  readonly keys = new Set<string>()
+  readonly keys = new Map<string, number>()
+  readControls?: (now: number) => void
   json() {
     const mix = this.crossfader
     const pending = mix?.pendingFrame(mix.moving && this.stage.waitingForPartner)
@@ -1435,7 +1437,7 @@ export class Lab {
     if (chain.mode && chain.mode !== 'Water') chain.tick(renderSettings(scene, sim, chain), dt)
     const settings = renderSettings(scene, sim, chain)
     chain.syncWater(sim, settings)
-    camera.advance(dt, settings, this.keys)
+    navigate(camera, dt, settings, this.keys)
     chain.observeArea(settings, sim, camera.camera)
     const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
     camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
@@ -1616,6 +1618,7 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed || this.failed) return
     this.frame = requestAnimationFrame(this.animate)
+    this.readControls?.(now)
     this.rest.paint(now)
     this.advance(now)
   }
@@ -1769,7 +1772,7 @@ export class Lab {
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      const moving = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
+      const moving = navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
