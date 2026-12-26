@@ -28,7 +28,19 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   // What the map asks a page for when it loads and when a hand lets go.
-  banner: { js: 'const customElements = { define() {} }, ResizeObserver = class {}, HTMLInputElement = class {}, matchMedia = () => ({ matches: false }), requestAnimationFrame = () => 0, cancelAnimationFrame = () => {}' },
+  banner: { js: `
+    const customElements = { define() {} }, ResizeObserver = class {}, HTMLInputElement = class {}
+    const matchMedia = () => ({ matches: false })
+    const pendingMapFrames = new Map()
+    let frameNumber = 0
+    const requestAnimationFrame = fn => { pendingMapFrames.set(++frameNumber, fn); return frameNumber }
+    const cancelAnimationFrame = id => pendingMapFrames.delete(id)
+    export function paintMapFrame() {
+      const work = [...pendingMapFrames.values()]
+      pendingMapFrames.clear()
+      for (const fn of work) fn()
+    }
+  ` },
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const h = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
@@ -182,8 +194,9 @@ function mapWith(deer) {
   Object.assign(map, { land: terrain, offer, size: { w: 440, h: 300 }, requestUpdate() {}, toggleAttribute() {} })
   map.addEventListener('tune', ({ detail }) => { sent.push(detail.deer); show(detail.deer) })
   show(deer)
-  return { map, sent, show, offer, first: () => map.placing.at(0), take: (x, y) => map.grab(pointer(x, y)),
-    second: () => map.grab({ ...pointer(100), currentTarget: { dataset: { slot: '1' }, setPointerCapture() {} }, isPrimary: false, pointerId: 2 }), pull: (x, y) => map.drag.move(pointer(x, y)) }
+  const queue = (x, y) => map.drag.move(pointer(x, y))
+  return { map, sent, show, offer, queue, end: () => map.drag.end(pointer(0)), first: () => map.placing.at(0), take: (x, y) => map.grab(pointer(x, y)),
+    second: () => map.grab({ ...pointer(100), currentTarget: { dataset: { slot: '1' }, setPointerCapture() {} }, isPrimary: false, pointerId: 2 }), pull: (x, y) => { queue(x, y); h.paintMapFrame() } }
 }
 
 test('a deer that stands beside the map walks on from its own place', () => {
@@ -199,17 +212,39 @@ test('a deer that stands beside the map walks on from its own place', () => {
   near(first(), { x: 7.6, z: 2.2 })
 })
 
+test('multiple pointer events use one frame and release keeps the last position', () => {
+  const start = h.writeDeer([{ ...buck, x: 7.8, z: 2.4, heading: 0 }])
+  const { map, sent, first, take, queue, end } = mapWith(start)
+  const step = .2 * map.unit
+  take(430, 150)
+  queue(430, 144)
+  queue(430, 145 - step)
+  assert.equal(sent.length, 0)
+  h.paintMapFrame()
+  assert.equal(sent.length, 1)
+  assert.ok(Math.abs(first().z - 2.2) < .05)
+  queue(430 - step, 145 - step)
+  end()
+  assert.ok(Math.abs(first().x - 7.6) < .05)
+  assert.equal(sent.length, 2)
+  h.paintMapFrame()
+  assert.equal(sent.length, 2)
+})
+
 test('a hand that still holds a deer of the last scene changes nothing in the next', () => {
   const [mine, other] = [0, 1].map((i) => {
     const { x, z, heading } = golden().offer.sites[i]
     return h.writeDeer([{ ...buck, x, z, heading }])
   })
-  const { map, sent, show, take, pull } = mapWith(mine)
+  const { map, sent, show, take, pull, queue } = mapWith(mine)
   take(200)
   pull(230)
   assert.ok(sent.length && sent.at(-1) !== mine, 'the deer follows the hand')
+  queue(245)
   show(other)
   sent.length = 0
+  h.paintMapFrame()
+  assert.deepEqual(sent, [], 'a pending move cannot follow the deer into another scene')
   assert.equal(map.pulled, undefined, 'the deer of the new scene does not swing back for it')
   pull(260)
   assert.deepEqual(sent, [], 'the herd of the scene before stays there')

@@ -241,7 +241,7 @@ test('Moving stands while switching mic layouts keeps stereo audio and metering 
       for (const [c, track] of [...stereo, ...quad].entries()) {
         for (let f = 0; f < track.length; f++) track[f] = .09 * Math.sin((128 * i + f) / (4 + c))
       }
-      out.forEach(track => track.fill(NaN))
+      for (const track of out) track.fill(NaN)
       assert.ok(work.process([stereo, pass ? quad : []], [out]))
       const power = total(out)
       assert.ok(Number.isFinite(power) && power > 1e-12, [name, pass, i, power].join(' '))
