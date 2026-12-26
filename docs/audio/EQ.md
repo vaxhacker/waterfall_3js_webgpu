@@ -31,3 +31,11 @@ Open **Input → Input EQ**. Choose **Kick focus** to follow the beat, **Middle 
 The graph and channel editing draw on [EQ Eight](https://www.ableton.com/en/manual/live-audio-effect-reference/#eq-eight). The preview combines complex filter responses with the dry path using [Web Audio’s filter definitions](https://www.w3.org/TR/webaudio-1.1/#filters-characteristics) and the [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/).
 
 Chrome offline renders at 32, 44.1 and 48 kHz covered all nine shapes, stereo isolation, solo, bypass and signal loss. Across 870 comparisons, the largest measured error above −60 dB was under 0.008 dB. Detector output to speakers stayed at zero. These are signal checks, independent of listening preference.
+
+## Vintage strip models
+
+The Tone selector on the channel strip keeps the four original curves and adds four passive LC emulations. Program couples bass lift with a higher cut. Broadcast switches between four center taps and rounds gains to 2 dB. Cinema uses eight dialog frequencies and rolls off the extremes. Air Coil combines a wide 14.2 kHz bell with a lower shelf that moves in the other direction.
+
+The bells use a loaded series RLC branch and reciprocal makeup for boost. The shelves are approximations. The models are original designs, with no claim to reproduce a measured unit or its distortion. The preview uses the same transfer functions as playback. The knobs retain the requested value between models. The chart shows the effective switched settings.
+
+Design references include [PSP NobleQ](https://www.pspaudioware.com/products/psp-nobleq) for offset shelves and [Waves on the RS56](https://www.waves.com/behind-the-rs56-passive-equalizer) for stepped frequencies and gain.

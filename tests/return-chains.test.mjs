@@ -361,5 +361,23 @@ test('every strip tone survives links, files and A/B independently of the full E
     for (const key of keys)
       assert.equal(patch[key],reset&&m.analog.owners.get(key)!=='Master'?m.analog.defaults[key]:undefined)
   }
-  assert.throws(()=>m.validateSettings({...next,audioToneMasterModel:4}))
+  assert.throws(()=>m.validateSettings({...next,audioToneMasterModel:m.analogModels.length}))
+})
+
+test('vintage passive banks retain node order and model loaded coils and switched taps', () => {
+  const points = id => m.analogBands(id, 6, 3.4, 930, 5)
+  const types = id => points(id).map(b => b.type)
+  for (const id of m.analogModels) {
+    assert.deepEqual(types(id), types('Clean'))
+    assert.ok(points(id).every(b => b.q > 0 && b.hz > 0 && Number.isFinite(b.gain)))
+  }
+  const flat = m.coil('LC', 1000, .1, 600, 0)
+  const loaded = m.coil('LC', 1000, .1, 600, -6)
+  near(flat.q, 2 * Math.PI * 1000 * .1 / 600)
+  near(loaded.q, flat.q / 10 ** (6/40))
+  assert.equal(points('Broadcast')[3].hz, 1000)
+  assert.equal(points('Broadcast')[3].gain, 4)
+  assert.equal(points('Cinema')[3].gain, 3.4)
+  assert.ok(points('Program')[1].gain < 0)
+  assert.equal(points('Air Coil')[4].hz, 14200)
 })
