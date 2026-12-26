@@ -19,7 +19,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   let attempted = -1
   let lastClock = ctx.currentTime
   let unchanged = 0
-  let answered = true, waited = 0
+  let opening: { checks: number } | undefined
   let cancelRefill: (() => void) | undefined
   const countDropouts = watchDropouts(ctx)
   const probe = probes.get(ctx) ?? ctx.createAnalyser()
@@ -49,10 +49,13 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   // The device failed. Try again on each check, hidden or not, once the last
   // try has been refused. A slow device gets ten seconds to open.
   function reopen() {
-    if (!answered && ++waited < 5) return
-    answered = false
-    waited = 0
-    openOutput(ctx).catch(() => {})
+    if (opening && ++opening.checks < 5) return
+    const request = { checks: 0 }
+    opening = request
+    const active = () => !signal.aborted && opening === request
+    openOutput(ctx, active).catch(() => {
+      if (active()) opening = undefined
+    })
   }
   // A value that is not a number stays in a filter or a delay line for good and
   // silences everything behind it. Only new decks clear it. The next frame opens
@@ -101,6 +104,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
       studio.retire()
       return
     }
+    if (away || ctx.state === 'running') opening = undefined
     if (away) return
     if (ctx.state !== 'running') {
       void recover(false)
@@ -133,7 +137,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
     wake()
   }
   ctx.addEventListener('statechange', changed, { signal })
-  ctx.addEventListener('error', () => { answered = true }, { signal })
+  ctx.addEventListener('error', () => { opening = undefined }, { signal })
   ctx.addEventListener('sinkchange', wake, { signal })
   document.addEventListener('visibilitychange', wake, { signal })
   document.addEventListener('freeze', leave, { signal })
