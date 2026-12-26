@@ -1191,6 +1191,12 @@ fn castShadow(p:vec3f) -> f32 {
   let coverage=smoothstep(.001,.054,min(border.x,border.y));
   return mix(1.,amount,(1.-g.ambient.y)*coverage);
 }
+// In Origami the cooling crust rides low while the gorge folds above it.
+// Bend the whole contact together, including falling lava, vents and rocks.
+// The transition is tall enough to preserve depth order at maximum strength.
+fn basinFold(height:f32,liquid:f32)->f32{
+  return 1.-.8*liquid*(1.-smoothstep(.2,2.6,abs(height)));
+}
 fn warp(source:vec3f)->vec3f {
   var pos=source;
   let mode=g.pattern.x;
@@ -1213,7 +1219,8 @@ fn warp(source:vec3f)->vec3f {
     }else if(mode==5.){
       pos.y+=sin(radius*2.7*f+t)*strength*.54;
     }else{
-      pos.y+=strength*(abs(fract((pos.x+pos.z)*f*.53+t*.06)-.5)-.25)*1.92;
+      let slope=basinFold(source.y-poolStage(),ingredientShare(5.)*(1.-g.ice.x));
+      pos.y+=strength*slope*(abs(fract((pos.x+pos.z)*f*.53+t*.06)-.5)-.25)*1.92;
     }
   }
   if(g.scene.z<2.){return pos;}

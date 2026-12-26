@@ -717,6 +717,7 @@ fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
   // Falling sheets write fractional coverage, unlike stones and props.
   // At their contact with the moving grid, let foam ride a short distance
   // up the sheet instead of cutting a sharp depth-test edge at every fold.
+  let molten=ingredientShare(5.)*(1.-g.ice.x);
   var join=0.;
   let overlap=ground.y-p.y;
   let filmAlpha=textureLoad(opaque,vec2i(v.pos.xy),0).a;
@@ -725,7 +726,7 @@ fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
     // have a second sheet behind it. Projecting the whole pool onto
     // that strand made a bright, straight strip up the face of the fall.
     if(v.foam.x<0.||overlap>.27||overlap<0.||distance(ground,p)>1.28){discard;}
-    join=sheetContact(filmAlpha,openWater()+g.sugar.w,ingredientShare(5.)*(1.-g.ice.x));
+    join=sheetContact(filmAlpha,openWater()+g.sugar.w,molten);
     if(join<=0.){discard;}
   }
   let thickness=length(ground-p);
@@ -1467,10 +1468,11 @@ fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
   var paintedPool=waterPaint(color);
   if(g.neon.w>0.){paintedPool=neonPool(paintedPool,p,pixel);}
   var result=dyeLayer(paintedPool,Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true,foam*water);
-  // The post stage sees the depth of the submerged curtain. Carry foam
-  // opacity in the fractional part of water tag 1 so it cannot cast
-  // vertical occlusion streaks on the roller. The probe rounds to 1.
-  let waterTag=1.+.25*max(sat(2.32*v.roller.x)*foam,select(0.,water,falling||atLake()));
+  // The post stage sees the depth of the submerged sheet. Opaque magma
+  // and plunge foam hide it, so neither should pick up its shadow. The
+  // fractional part of water tag 1 controls occlusion. The probe rounds to 1.
+  let shield=max(molten,select(0.,water,falling||atLake()));
+  let waterTag=1.+.25*max(sat(2.32*v.roller.x)*foam,shield);
   if(join>0.){
     let curtain=textureLoad(opaque,vec2i(v.pos.xy),0);
     let rise=v.roller.x*(.04+.21*turbulence)*foam;

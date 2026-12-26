@@ -244,9 +244,9 @@ test('Fault Line keeps the lava connected over the folded lake and respects opaq
   const contact = shaderFunction(await wgsl('pool'), 'sheetContact')
   // The original scene can still be opened from a saved edit. Probe the
   // crease at the landing, including the last 3 cm above the actual lake.
-  const fold = { ...m.preset(0), pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
+  const fold = { ...m.preset(0), liquid: 'Magma', pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
   const y = h => bendSpace(fold, [-.53, h, -1.07])[1]
-  assert.ok(y(0) < -.25 && y(.03) < 0)
+  assert.ok(y(0) > -.06 && y(0) < -.05 && y(.03) < 0)
   near(y(.03) - y(0), .03)
   for (const height of [y(.03), y(0), -.04, .12]) {
     for (const flight of [.97, 1, 1.02]) assert.equal(toe({}, height, 0, flight, 1), 1)
@@ -264,6 +264,31 @@ test('Fault Line keeps the lava connected over the folded lake and respects opaq
     assert.equal(contact({}, film, 0, .25), .25)
     assert.equal(contact({}, film, 0, 0), 0)
     assert.equal(contact({}, film, .4, 0), 1)
+  }
+})
+
+test('the Origami basin follows molten volume while the basalt above keeps the full fold', async () => {
+  const fold = shaderFunction(await wgsl('common'), 'basinFold')
+  const scene = { ...m.preset(0), pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
+  const point = (settings, y) => bendSpace({ ...scene, ...settings }, [-.53, y, -1.07])[1]
+  for (const [settings, fraction] of [
+    [{ liquid: 'Water' }, 0], [{ liquid: 'Magma' }, 1], [{ liquid: 'Magma', freeze: 100 }, 0],
+    [{ liquid: 'Magma', freeze: 50 }, .5], [{ liquid: 'Water', liquidB: 'Magma', liquidMix: 25 }, .25],
+    [{ liquid: 'Water', liquidC: 'Magma', mixDoseC: 100 }, .5],
+  ]) {
+    for (const y of [-.5, 0, .08, .3, 1.4, 2.6, 6.4]) {
+      const original = point({ liquid: 'Water' }, y) - y
+      near(point(settings, y) - y, original * fold({}, y, fraction))
+      if (y >= 2.6 || fraction === 0) near(point(settings, y) - y, original)
+    }
+  }
+  for (const sign of [-1, 1]) {
+    let last = -10
+    for (let y = -3; y <= 3; y += .02) {
+      const height = y + sign * .96 * fold({}, y, 1)
+      assert.ok(height > last, 'a full-strength fold cannot turn the surface inside out')
+      last = height
+    }
   }
 })
 
