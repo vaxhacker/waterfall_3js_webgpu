@@ -89,7 +89,8 @@ type Given = Map<number, Partial<Settings> | undefined>
 function readGiven(history: EditHistory, steps: readonly StoredStep[]) {
   const all: Given = new Map([[0, history.root.loaded as Partial<Settings>]])
   for (const { id, given, ...stored } of [...steps].sort((a, b) => a.id - b.id)) {
-    const opened = visitOf(history, id).loaded
+    const { loaded, reset } = visitOf(history, id)
+    const opened = reset ? { ...loaded, ...reset } : loaded
     const before = opens(stored) ? opened : all.get(stored.parent)
     all.set(id, (given === null ? before : given ? { ...opened, ...given } : { ...before, ...stored.after }) as Partial<Settings>)
   }
@@ -540,23 +541,26 @@ export class EditHistoryController implements ReactiveController {
    * Undo returns to what was here, and the other session stays as it is. */
   reopen(past: EditHistory, id: number, blend = false) {
     if ((id && !past.step(id)) || !this.settle() || !this.history) return
-    const { history, shell } = this
+    const { history, shell, place } = this
+    if (!place) return
     const found = this.shown(() => this.opened(past, id, past.state(id, shell.edited.settings), this.reviewed.get(past)?.get(id)))
     if (!found) return
+    const { index, settings, loaded, shared } = found, { origin } = this.gesture
+    // The same picture can have a different starting point for Reset.
+    const land = (line: Line, now = settings) => {
+      history.open(line, index, now, 'session', origin, Date.now(), shared, loaded)
+      this.given.set(line.at, found.given)
+    }
     // The two sides of a mix are a blend already.
     if (blend && !shell.edited.mix) {
-      const { index, settings, shared } = found, { origin } = this.gesture
       shell.morphInto(found)
-      this.toward = { settings, land: (line) => {
-        history.open(line, index, settings, 'session', origin, Date.now(), shared)
-        this.given.set(line.at, found.given)
-      } }
+      this.toward = { settings, land }
       this.morphVisit = visitOf(past, id)
       return
     }
-    this.adrift = false
-    this.expect = 'session'
     shell.arrive(found)
+    land(place.line, shell.edited.settings)
+    this.landed(place)
     this.look()
     shell.say(`Now at ${id ? this.words(id, false, past) : sceneName(past.root)}`)
   }
