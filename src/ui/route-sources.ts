@@ -45,8 +45,10 @@ class RouteSources extends LitElement {
     // In the matrix keep Map paired with a visible source. A socket only
     // commits when a specific reading has been clicked.
     if (this.destination || bank === bankFor(this.lane ?? 4)) return
-    const row = sceneSensors.find(s => isPictureLane(s.level) === (bank === 'Synesthesia'))!
-    this.choose(bank === 'Input' ? 0 : bank === 'Patterns' ? drumLanes[0].id : this.trigger ? row.trigger : row.level)
+    if (bank === 'Input') return this.choose(0)
+    if (bank === 'Patterns') return this.choose(drumLanes[0].id)
+    const row = sceneSensors.find(s => isPictureLane(s.level) === (bank === 'Synesthesia'))
+    if (row) this.choose(this.trigger ? row.trigger : row.level)
   }
   private choose(id: ChainLane | 0) {
     this.dispatchEvent(new CustomEvent('lane-change', { detail: id }))

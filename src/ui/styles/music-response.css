@@ -18,3 +18,8 @@
 @container (width < 330px) {
   .scope { grid-template-columns: minmax(0,1fr); }
 }
+
+summary { cursor:pointer; padding:6px 0; color:var(--aqua); }
+.suggestions { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
+.suggestions button.route-key:not(.toggle,.pin) { flex:auto; text-transform:none; }
+.suggestions button[aria-pressed=true].route-key:not(.toggle,.pin) { color:#151b1f; background:#80edd7; }

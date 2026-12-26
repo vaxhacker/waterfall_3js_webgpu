@@ -40,7 +40,7 @@ export class ClickMapping implements ReactiveController {
       this.listening = new AbortController()
       const options = { capture:true, signal:this.listening.signal }
       window.addEventListener('keydown',this.escape,options)
-      for (const type of ['pointerdown','pointerup','pointercancel','pointerover','pointerout','click','wheel','keydown'])
+      for (const type of ['pointerdown','pointerup','pointercancel','touchend','pointerover','pointerout','click','wheel','keydown'])
         host.addEventListener(type,this.capture,options)
       this.host.requestUpdate()
     })
@@ -108,6 +108,10 @@ export class ClickMapping implements ReactiveController {
         event.clientX < rect.left || event.clientX > rect.right ||
         event.clientY < rect.top || event.clientY > rect.bottom
     }
+    // Range inputs can consume a touch without producing a click. Finish
+    // the tap once, suppressing any compatibility click on the newly
+    // opened editor. Scrolling dispatches pointercancel and maps nothing.
+    if (event.type === 'touchend' && !this.ignoreClick && this.down?.key === key) this.choose(picked)
     if (event.type === 'click' && (!(event as MouseEvent).detail || !this.ignoreClick)) this.choose(picked)
     if (event instanceof KeyboardEvent && !event.repeat && (event.key === 'Enter' || event.key === ' ')) this.choose(picked)
   }

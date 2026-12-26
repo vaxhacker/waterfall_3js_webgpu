@@ -190,6 +190,8 @@ export async function checkRoutingMatrix(page) {
     assert.equal(await edit.getAttribute('aria-expanded'), 'true')
     const fields = targets.locator('sidechain-fields')
     assert.equal(await fields.locator('route-amount').count(), 0)
+    const info = fields.locator('.source-info')
+    assert.ok(await info.evaluate(el => el.clientWidth > 130 && el.scrollHeight <= el.clientHeight + 1))
     const envelope = fields.locator('summary').filter({ hasText: 'Envelope' })
     await envelope.click()
     const attack = fields.getByRole('slider', { name: 'Follower attack' })

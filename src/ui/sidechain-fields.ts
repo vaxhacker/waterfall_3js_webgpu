@@ -48,7 +48,7 @@ export class SidechainFields extends LitElement {
   private readLive?: (key: Parameter) => number
   static override styles = [...foundation, panel, css`
     :host { display:grid; gap:7px; min-width:0; color:inherit; font:inherit; }
-    .line { display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    .source-info { display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
     b { color:#80edd7; overflow-wrap:anywhere; }
     small { color:#c2d4df; line-height:1.35; }
     output { font:600 11px/1.4 ui-monospace,monospace; color:#ffe0a3; }
@@ -75,8 +75,10 @@ export class SidechainFields extends LitElement {
     await this.updateComplete
     const target = this.renderRoot.querySelector<HTMLElement>('route-amount') ??
       this.renderRoot.querySelector<HTMLElement>('button,route-sources')
-    if (target?.localName === 'route-sources') target.shadowRoot?.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus({ preventScroll: true })
-    else target?.focus({ preventScroll: true })
+    if (target instanceof LitElement) await target.updateComplete
+    if (!target?.isConnected) return
+    if (target.localName === 'route-sources') target.shadowRoot?.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus({ preventScroll: true })
+    else target.focus({ preventScroll: true })
   }
   private change(delta: Partial<SidechainValue>) {
     this.dispatchEvent(new CustomEvent('sc-edit', { detail: { ...this.value, ...delta } }))
@@ -118,7 +120,7 @@ export class SidechainFields extends LitElement {
     const live = this.readLive?.(key)
     const moved = children(base,key)
     const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
-    return html`${this.active ? html`<div class="line"><b>${source}</b>
+    return html`${this.active ? html`<div class="source-info"><b>${source}</b>
       <button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button></div>`
       : html`<b>No sidechain attached</b>
         ${saved ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}

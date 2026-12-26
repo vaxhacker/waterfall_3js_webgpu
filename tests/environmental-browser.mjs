@@ -104,7 +104,9 @@ async function checkInputs(page) {
     assert.equal(await button(panel,'Apply '+subject+' preset').count(),0)
   }
   async function response(name) {
-    await side.getByLabel('Response preset',{exact:true}).selectOption({label:name})
+    const presets = side.locator('music-response details')
+    if (!(await presets.evaluate(el => el.open))) await presets.locator('summary').click()
+    await button(presets,name).click()
     await button(side,'Apply response').click()
   }
   await button(side, 'Connect Water').press('Enter')
