@@ -1,14 +1,15 @@
+import { opposite, type Crossfader, type Side } from '../sim/crossfader'
 import { sourceIcon } from './app-activity'
 import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type Bus, type MeterReader } from '../sim/mixer'
+import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, resetStrip, type Bus, type MeterReader } from '../sim/mixer'
 import { resetAnalog } from '../sim/analog-design'
 import { resetReturn } from '../sim/return-design'
 import { resetTape, tapeReturns } from '../sim/tape-design'
 import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { controls, presets, type Parameter, type Settings } from '../sim/settings'
 import type { CameraRig } from '../sim/camera'
 import type { FallsAudio } from '../sim/sound'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -57,6 +58,7 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
   static override properties = {
+    mix: { attribute: false }, side: {}, otherSettings: { attribute: false },
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number }, watchVideo: { attribute: false }, rig: { attribute: false },
     scene: {attribute:false}, base:{attribute:false},
@@ -65,6 +67,9 @@ export class SoundMixer extends AudioPanel {
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
+  declare mix?: Crossfader
+  declare side?: Side
+  declare otherSettings?: Settings
   declare reader?: MeterReader
   declare audioState?: FallsAudio['state']
   declare paused?: boolean
@@ -81,6 +86,43 @@ export class SoundMixer extends AudioPanel {
   private readonly effects = new EffectRack(this)
   declare private short?: boolean
   private audio?:FallsAudio
+  // Separate reader identities reset the channel meters' peak holds on a flip.
+  private readonly bankReaders: Record<Side, MeterReader> = {
+    A: (id, stage) => this.mix ? this.audio?.deckLevels(this.mix, 'A', false, id, stage) ?? noSignal : noSignal,
+    B: (id, stage) => this.mix ? this.audio?.deckLevels(this.mix, 'B', false, id, stage) ?? noSignal : noSignal,
+  }
+  private readonly otherReader: MeterReader = (id, stage) =>
+    this.mix && this.side ? this.audio?.deckLevels(this.mix, opposite(this.side), true, id, stage) ?? noSignal : noSignal
+  private get channelReader() {
+    return this.side && this.reader ? this.bankReaders[this.side] : this.reader
+  }
+  private bankName(side: Side) {
+    const index = this.mix?.slot(side).index
+    return side + ' · ' + (index === undefined ? '' : presets[index]?.name ?? 'Scene')
+  }
+  private turn?: Animation
+  private flip(side: Side, track = this.track) {
+    const { mix } = this
+    if (!mix || this.side === side) return
+    const target = mix.slot(side)
+    const select = () => {
+      if (track !== this.track) void this.show(track)
+      emit(this, 'edit-mix-side', side)
+    }
+    const panel = this.renderRoot.querySelector('.console')
+    this.turn?.cancel()
+    if (!panel || matchMedia('(prefers-reduced-motion: reduce)').matches) return select()
+    // The selected bank changes edge-on. Never mirror text or build a
+    // second copy of the rack, its analysers or the audio graph.
+    const angle = side === 'B' ? 88 : -88
+    const tilt = (degrees: number) => ({ transform: `perspective(1200px) rotateX(${degrees}deg)` })
+    this.turn = panel.animate([tilt(0), tilt(angle)], {duration: 120, easing: 'ease-in'})
+    this.turn.onfinish = () => {
+      if (!this.isConnected || this.mix !== mix || mix.slot(side) !== target) return
+      select()
+      this.turn = panel.animate([tilt(-angle), tilt(0)], {duration: 120, easing: 'ease-out'})
+    }
+  }
   private width = 0
   private readonly folded = new Set<string>()
   private readonly scrollByTrack = new Map<TrackId,number>()
@@ -129,6 +171,7 @@ export class SoundMixer extends AudioPanel {
   }
 
   override disconnectedCallback(){
+    this.turn?.cancel()
     this.bankSize.disconnect()
     this.removeEventListener('tune',this.beforeEdit)
     this.selectionId++
@@ -140,6 +183,10 @@ export class SoundMixer extends AudioPanel {
   }
 
   protected override willUpdate(changed:PropertyValues<this>){
+    if (changed.has('mix') && changed.get('mix')) {
+      this.activeSources.clear()
+      this.retain(this.track)
+    }
     if(changed.has('scene'))this.restore=undefined
     else if (this.base && changed.has('base')) copyParkedLevels(changed.get('base'), this.base)
 
@@ -150,7 +197,7 @@ export class SoundMixer extends AudioPanel {
     const base = this.base ?? s
     const count = this.activeSources.size
     for (const { id, sources } of mixerBuses) {
-      if (!this.activeSources.has(id) && sources.some(key => base[key] > 0 || s[key] > 0))
+      if (!this.activeSources.has(id) && sources.some(key => base[key] > 0 || s[key] > 0 || (this.otherSettings?.[key] ?? 0) > 0))
         this.activeSources.add(id)
     }
     if (this.chooseInitial) {
@@ -331,6 +378,11 @@ export class SoundMixer extends AudioPanel {
         </label>
       </div>
       <div class="actions">
+        ${this.mix ? html`<div class="banks" role="group" aria-label="Edit scene mixer">
+          ${(['A','B'] as const).map(side => html`<button type="button" aria-pressed=${this.side === side}
+            data-tip=${'Edit '+this.bankName(side)+' without moving the crossfader'}
+            aria-label=${'Edit mixer '+this.bankName(side)} @click=${()=>this.flip(side)}>${side}</button>`)}
+        </div>` : nothing}
         ${empty ? html`<span class="empty-hint">No active sources</span>` : nothing}
         ${this.restore?html`<button type="button" @click=${()=>{if(this.restore)this.tune(this.restore);this.restore=undefined}}>Undo change</button>`:nothing}
         <button type="button" class="solo" ?disabled=${!solo}
@@ -359,7 +411,10 @@ export class SoundMixer extends AudioPanel {
     return html`<mix-strip role="group" aria-label=${trackName(id)+' channel'}
       data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
       .track=${id} .selected=${id===this.track}
-      .reader=${this.reader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
+      .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
+      .otherReader=${this.side && this.reader ? this.otherReader : undefined}
+      @flip-channel=${(e: CustomEvent<TrackId>) => { if (this.side) this.flip(opposite(this.side), e.detail) }}
+      .reader=${this.channelReader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
       .paused=${this.paused} .playback=${this.audioState==='running'}>
         ${id==='Master'?this.transport():nothing}
     </mix-strip>`
@@ -383,7 +438,7 @@ export class SoundMixer extends AudioPanel {
     return html`<rack-device role="region" data-device=${device}
       aria-label=${name+' · '+titles[device]} .heading=${title} .number=${number} .folded=${folded}
       .track=${this.track} .stage=${device === 'Limiter' ? 'Limiter' : 'Source'}
-      .reader=${this.audioState === 'running' && !this.paused ? this.reader : undefined}
+      .reader=${this.audioState === 'running' && !this.paused ? this.channelReader : undefined}
       @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
       ${this.editor(device)}
     </rack-device>`
@@ -393,10 +448,10 @@ export class SoundMixer extends AudioPanel {
     const first = id==='Master' ? 'Sound' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
     return html`${this.fixed(first,1)}
       ${this.effects.channel(id, {
-        scene: this.scene, sampleRate: this.sampleRate, reader: this.reader,
+        scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
         enabled: this.audioState === 'running', paused: !!this.paused,
       })}
-      ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.reader)}
+      ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.channelReader)}
       ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
   }
   protected override render(){

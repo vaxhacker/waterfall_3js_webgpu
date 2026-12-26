@@ -518,6 +518,16 @@ Press **L** or choose **Apps → Mixer**. Drag its title bar to keep the desk op
 4. Open the [equalizer](audio/EQ.md) in the selected rack. Use **Add effect → Equalizer** if the rack has none. Drag a point for frequency and gain. Mute or solo the selected band. Try Mid/Side mode on a stereo source.
 5. For parallel compression, select **Return A**, bypass its echo and any other active inserts, then add or enable **Glue compressor**. Raise send A on a playing strip. [See the signal paths](STUDIO-MAP.md).
 
+#### Find a sound in the other scene
+
+In **A/B mix**, **Active** includes sources from both scenes. The highlighted **A** or **B** key and the window title tell you which scene you’re editing.
+
+1. Look for an amber **MIX** light. Its tiny level bars show the other scene’s contribution to that channel. “Off here” means the source is off on your current side.
+2. Hover over **MIX** to see the other scene’s name. Click it to edit that channel on the other side. Playback and the crossfader continue as before.
+3. Use the **A** and **B** keys at the top to switch back and forth on the same channel. Separate instrument windows and Sens0R still follow the picture.
+
+![Editing the Falls channel on B while the WF-33 plays on A](studio/mixer-banks.webp)
+
 ### Two hands on the water
 
 Open **Apps → Droplets**. Drag **Length** down to stretch a bead and **Waist** left to pinch its middle. Drag **Bend** sideways to move the tips. Move **Taper** up for a narrow tail or down for a narrow nose. The grips stay put while the bead pulses. Tap a chevron for one step, hold Shift to fine-tune a drag or press Escape to cancel it. Double-click a label to reset that control.

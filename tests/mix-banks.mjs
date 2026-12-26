@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+
+// Run with node tests/studio-window-performance.mjs --mix-banks.
+// A has no water channel. B plays it through the real Web Audio graph.
+export async function checkMixBanks(page, app) {
+  await app.evaluate(el => el.testMix())
+  const mixer = app.locator('#mixer sound-mixer')
+  const falls = mixer.locator('.console mix-strip[track=Falls]')
+  const light = falls.locator('.mix-light')
+  const button = side => mixer.locator('.banks button').getByText(side, {exact:true})
+  const state = () => app.evaluate(el => {
+    const mix = el.lab.crossfader
+    return [mix.position, mix.side, mix.running, ...['A','B'].map(side=>mix.slot(side).settings.audioMixFallsMute)]
+  })
+  await mixer.getByRole('switch', {name:'Master audio'}).click()
+  await light.locator('stereo-meter[data-active]').waitFor({timeout:60000})
+  assert.match(await light.getAttribute('data-tip'), /^B · .+ · Falls/)
+  await mixer.locator('.console').screenshot({path:'.cache/mixer-a.png'})
+  await app.evaluate(el=>el.lab.crossfader.play())
+  const before = await state()
+  assert.deepEqual(before, [.37, 'A', true, 0, 0])
+  await app.evaluate(el => {
+    const { audio, crossfader: mix } = el.lab
+    const raw = audio.deckLevels(mix,'B',false,'Falls')
+    const mixed = audio.deckLevels(mix,'B',true,'Falls')
+    if (!raw.some(n=>n>0) || mixed.some((n,i)=>Math.abs(n-raw[i]*Math.sin(.37*Math.PI/2))>1e-6))
+      throw Error('MIX meter should follow the audio fader')
+  })
+  await light.click()
+  await mixer.locator('.banks button[aria-pressed=true]').getByText('B',{exact:true}).waitFor()
+  assert.deepEqual(await state(), before)
+  assert.ok(await falls.evaluate(el=>el.selected))
+  assert.equal(await mixer.locator('.console').evaluate(el=>el.getAnimations().length),0)
+  await falls.locator('.mute').click()
+  assert.deepEqual(await state(), [.37, 'A', true, 0, 1])
+  await falls.locator('.mute').click()
+  const routes = await mixer.evaluate(el => {
+    el.dispatchEvent(new CustomEvent('map-lfo', {detail:{key:'audioMixFallsDry',bit:1}}))
+    return ['A','B'].map(side=>el.mix.slot(side).settings.routes.audioMixFallsDry ?? 0)
+  })
+  assert.deepEqual(routes, [0,1])
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await mixer.locator('.console').evaluate(el=>{
+    el.motion = []
+    const animate = el.animate.bind(el)
+    el.animate = (...args) => {
+      const flip = animate(...args)
+      el.motion.push(flip.effect.getTiming().duration)
+      return flip
+    }
+  })
+  await mixer.screenshot({path:'.cache/mixer-b.png'})
+  await button('A').click()
+  await light.locator('stereo-meter[data-active]').waitFor()
+  await mixer.locator('.banks button[aria-pressed=true]').getByText('A',{exact:true}).waitFor()
+  assert.deepEqual(await mixer.locator('.console').evaluate(el=>el.motion),[120,120])
+  assert.ok(await falls.evaluate(el=>el.selected))
+  assert.deepEqual(await state(), before)
+  await app.evaluate(el=>{
+    const mix = el.lab.crossfader
+    mix.swap()
+    el.requestUpdate()
+  })
+  await button('B').waitFor()
+  assert.equal(await button('B').getAttribute('aria-pressed'),'true')
+  assert.match(await light.getAttribute('data-tip'), /^A · /)
+  await app.evaluate(el=>{
+    const { audio, crossfader: mix } = el.lab
+    mix.switchTo({name:'Inset'})
+    if (audio.deckLevels(mix,'A',true,'Falls').some(Boolean)) throw Error('Held base audio must silence the overlay light')
+  })
+  for (const width of [1088, 780, 390, 320]) {
+    const overflow = await mixer.evaluate(async (el,w)=>{
+      el.style.width = w+'px'
+      await el.updateComplete
+      const elements = [el.shadowRoot.querySelector('header'), ...Array.from(el.shadowRoot.querySelectorAll('mix-strip'), s=>s.shadowRoot.querySelector('.status')).filter(Boolean)]
+      return elements.filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.className)
+    },width)
+    assert.deepEqual(overflow,[], 'bank and status fit at '+width)
+  }
+  await app.evaluate(el=>{
+    clearInterval(el.sourceTimer)
+    el.lab.audio.close()
+    el.lab.crossfader = undefined
+    el.requestUpdate()
+  })
+  await mixer.locator('.banks').waitFor({state:'detached'})
+  assert.equal(await mixer.locator('.mix-light').count(),0)
+  console.log('Mixer bank signal, silent flip, independent edit, Auto, swap, motion and layouts passed')
+}

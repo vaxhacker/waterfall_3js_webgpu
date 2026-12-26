@@ -18,7 +18,7 @@ import type { AreaResponse } from './environmental-acoustics'
 import { SoundMixer, type Listen } from './sound-morph'
 import type { Settings } from './settings'
 import type { SlideFrame } from './slides'
-import type { Crossfader, SceneSlot } from './crossfader'
+import type { Crossfader, SceneSlot, Side } from './crossfader'
 export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 
 export class FallsAudio {
@@ -60,6 +60,9 @@ export class FallsAudio {
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
   readonly tapMeter = () => this.state === 'running' ? this.studio?.tapMeter() : undefined
+  deckLevels(mix: Crossfader, side: Side, contribution: boolean, ...args: Parameters<MeterReader>) {
+    return this.state === 'running' && this.studio ? this.studio.deckLevels(mix, side, contribution, ...args) : noSignal
+  }
   readonly meterLevels: MeterReader = (id, stage) =>
     this.state === 'running' && this.studio ? this.studio.meterLevels(id, stage) : noSignal
   readonly spectrum: SpectrumReader = (id, bins) =>
