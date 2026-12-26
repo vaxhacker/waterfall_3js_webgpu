@@ -16,6 +16,7 @@ import { brinPresets } from '../src/sim/brin-design'
 import { cityPresets } from '../src/sim/city-design'
 import { wfSounds } from '../src/sim/wf2080-design'
 import { wf33Sounds } from '../src/sim/wf33-design'
+import { leakyPipePresets } from '../src/sim/leaky-pipe-design'
 import { scripturePresets } from '../src/sim/scripture-design'
 import { apolloGenesis, apolloPresets } from '../src/sim/apollo-design'
 import { fieldRecordings } from '../src/sim/field-design'
@@ -39,6 +40,7 @@ function instruments() {
     City: cityPresets,
     Wf2080: wfSounds.map(({ name }, audioWf2080Sound) => ({ name, patch: { audioWf2080Sound } })),
     Wf33: wf33Sounds.map(({ name }, audioWf33Sound) => ({ name, patch: { audioWf33Sound } })),
+    LeakyPipe: leakyPipePresets,
     Apollo: [...apolloPresets, apolloGenesis],
     Scripture: scripturePresets,
     Field: fieldRecordings.map(({ name }, audioFieldTake) => ({ name, patch: { audioFieldTake } })),

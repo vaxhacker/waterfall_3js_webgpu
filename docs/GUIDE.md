@@ -479,6 +479,12 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 3. Open **SC** on a slider such as Flow rate or Spray. In Sens0R, choose a source, check its amount and range, then add the connection. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
+### Make a dripping tap
+
+Open **Apps → Soundscape → LEAKYPIPE**. Try **Loose tap**, **Copper tank** or **Cracked elbow**. Raise **Irregularity** to break up a steady drip. Lower **Plink** for larger bubbles and raise **Pipe resonance** for a longer hollow ring.
+
+Set **Drips per minute** to zero and press **Drip once** to play by hand. **Close valve** stops the leak and remembers the volume. The LEAKYPIPE strip has its own sends and effects.
+
 ### Hear a long sound
 
 Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up. **Active** shows sources with level above zero, including rests between phrases. Selected and edited sources stay on the desk until you close Mixer. **All** shows every source.

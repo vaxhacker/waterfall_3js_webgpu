@@ -1,0 +1,68 @@
+:host { display: block; container-type: inline-size; }
+article {
+  --aqua: #88efe3;
+  --signal: var(--aqua);
+  --desk-face: #fcf1df;
+  --desk-text: #fcf1df;
+  --desk-mid: #b9c8c5;
+  --desk-field-bg: #102322;
+  --desk-field-ink: var(--aqua);
+  --desk-highlight: linear-gradient(90deg, var(--aqua) var(--fill), #101e21 var(--fill));
+  --ui-muted: #b9c8c5;
+  --ui-hover: #ffffff18;
+  --ui-stroke: 1px solid #61706d;
+  --ui-radius: 4px;
+  padding: 18px;
+  color: var(--desk-text);
+  color-scheme: dark;
+  background: linear-gradient(145deg, #364541, #182422);
+  border: 3px ridge #64736f;
+  font: 13px/1.2 Helvetica, Arial, sans-serif;
+  text-shadow: none;
+}
+header, section, .presets, .tap, .controls { display: grid; gap: 10px; }
+header { grid-template-columns: 1fr auto; align-items: center; }
+h1 { margin: 0; color: #ffc28c; font: 900 italic 30px/1 Arial, sans-serif; letter-spacing: -.055em; }
+output {
+  padding: 7px 12px;
+  color: var(--aqua);
+  background: #0e1b19;
+  box-shadow: inset 0 2px 5px #0009, 0 1px #74827a;
+  font: bold 12px/1.3 monospace;
+  text-transform: uppercase;
+}
+.presets { grid-template-columns: repeat(3, 1fr); margin: 16px 0; }
+button {
+  min-height: 40px;
+  padding: 6px;
+  font: bold 13px/1.2 Helvetica, Arial, sans-serif;
+  color: inherit;
+  background: linear-gradient(#465650, #293732);
+  border: 1px solid #101a18;
+  border-radius: 5px;
+  box-shadow: inset 0 1px #ffffff40, 0 2px #0c1512;
+  cursor: pointer;
+}
+button[aria-pressed=true] { color: var(--aqua); background: #112622; box-shadow: inset 0 2px 5px #0009; }
+button.valve { background: #f4ad74; color: #291b16; }
+button:disabled { opacity: .5; cursor: default; }
+button:enabled:hover { filter: brightness(1.22); }
+button:focus-visible { background: #b5fff2; color: #102322; }
+@media (forced-colors: active) { button:focus-visible { outline: 2px solid Highlight; } }
+section { grid-template-columns: 36% minmax(0, 1fr); gap: 18px; }
+.tap { grid-template-rows: 1fr auto auto; }
+.tap > svg { width: 100%; height: 100%; min-height: 0; background: radial-gradient(#425a52 1px, transparent 1px) 0 0 / 10px 10px, #12211f; box-shadow: inset 0 3px 8px #0009; }
+.controls { min-width: 0; }
+@container (max-width: 470px) {
+  article { padding: 12px; }
+  h1 { font-size: 23px; }
+  output { padding: 6px; font-size: 10px; }
+  .presets { gap: 5px; margin: 12px 0; }
+  section { grid-template-columns: 1fr; }
+  .tap { grid-template: auto auto / 44% 1fr; }
+  .tap > svg { grid-row: span 2; height: 100px; }
+}
+@container (max-width: 300px) {
+  header { grid-template-columns: 1fr; }
+  button { font-size: 11px; padding: 3px; }
+}

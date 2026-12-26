@@ -23,6 +23,7 @@ import { brin } from './brin-design'
 import { tekher } from './tekher-design'
 import { wf2080 } from './wf2080-design'
 import { wf33 } from './wf33-design'
+import { leakyPipe } from './leaky-pipe-design'
 import { mood } from './mood-design'
 import { spirit } from './spirit-design'
 import { panFord } from './pan-ford-design'
@@ -68,6 +69,7 @@ export const audioDefaults = {
   ...panFord.defaults,
   ...wf2080.defaults,
   ...wf33.defaults,
+  ...leakyPipe.defaults,
   ...mood.defaults,
   ...carrierDefaults,
   ...chantDefaults,
@@ -149,6 +151,7 @@ export const audioControls = {
   ...panFord.controls,
   ...wf2080.controls,
   ...wf33.controls,
+  ...leakyPipe.controls,
   ...mood.controls,
   ...carrierControls,
   ...chantControls,
@@ -229,6 +232,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...panFord.advice,
   ...wf2080.advice,
   ...wf33.advice,
+  ...leakyPipe.advice,
   ...mood.advice,
   ...carrierAdvice,
   ...chantAdvice,

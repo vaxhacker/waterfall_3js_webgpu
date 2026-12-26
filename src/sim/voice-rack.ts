@@ -15,6 +15,7 @@ import { createSpirit } from './spirit'
 import { createPanFord } from './pan-ford'
 import { createWf2080 } from './wf2080'
 import { createWf33 } from './wf33'
+import { createLeakyPipe } from './leaky-pipe'
 import { createDidgeridoo } from './didgeridoo'
 import { createSteelPan } from './steel-pan'
 import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
@@ -34,6 +35,7 @@ export function voiceBuilders() {
     PanFord: createPanFord,
     Wf2080: createWf2080,
     Wf33: createWf33,
+    LeakyPipe: createLeakyPipe,
   } satisfies Record<VoiceId, VoiceBuilder>
 }
 type Inputs = Readonly<Record<VoiceId, AudioNode>>

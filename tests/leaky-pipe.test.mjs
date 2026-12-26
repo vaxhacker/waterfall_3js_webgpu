@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export * from './src/sim/leaky-pipe'
+      export * from './src/sim/leaky-pipe-design'
+      export { controls, defaults } from './src/sim/settings'
+      export { laterDefaults } from './src/sim/later-settings'
+    `,
+  },
+  bundle: true, write: false, format: 'esm', platform: 'node', minify: true,
+})
+const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePresets } =
+  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+test('the silent valve and its whole strip come after the released settings', () => {
+  assert.equal(defaults.audioLeakyPipe, 0)
+  for (const [table, last] of [[controls, 'audioNightGlass'], [defaults, 'waterwayEntry']]) {
+    const keys = Object.keys(table)
+    const added = keys.filter(key => key.includes('LeakyPipe'))
+    assert.ok(added.length > 6)
+    const start = keys.indexOf(last) + 1
+    assert.deepEqual(keys.slice(start, start + added.length), added)
+    for (const key of added) assert.equal(laterDefaults[key], defaults[key], key)
+  }
+})
+
+test('each leak has a finite attack, a decaying body and silent boundaries', () => {
+  for (const rate of [44100, 48000, 96000]) for (const { patch } of leakyPipePresets) {
+    const samples = new Float32Array(rate * .48)
+    droplet(samples, rate, patch.audioLeakyPipePitch, patch.audioLeakyPipeRing / 100, 1, 24)
+    assert.equal(Math.abs(samples[0]) + Math.abs(samples.at(-1)), 0)
+    assert.ok(samples.every(v => Math.abs(v) < 1))
+    assert.ok(samples.slice(0, rate * .03).some(v => Math.abs(v) > .3))
+    assert.ok(samples.slice(-rate * .03).every(v => Math.abs(v) < .01))
+  }
+})
+
+function tap() {
+  const shots = []
+  const node = () => ({ connect: to => to, disconnect() {} })
+  const ctx = {
+    currentTime: 0, sampleRate: 48000,
+    createBuffer: (_, frames) => ({ getChannelData: () => new Float32Array(frames) }),
+    createBufferSource() {
+      const source = { ...node(), start(at) { this.at = at }, stop() { this.stopped = true } }
+      shots.push(source)
+      return source
+    },
+  }
+  const voice = createLeakyPipe({ ctx, gain: node, pan: node, set() {} }, node())
+  const s = { ...defaults, audioLeakyPipe: 60, audioLeakyPipeRate: 60, audioLeakyPipeScatter: 0 }
+  voice.update(s)
+  return { ctx, shots, voice, s }
+}
+
+test('a steady leak keeps time across overlapping windows and skips a stalled clock', () => {
+  const { shots, voice, s, ctx } = tap()
+  voice.schedule(s, 0, .18)
+  voice.schedule(s, .04, .22)
+  voice.schedule(s, .9, 1.1)
+  assert.deepEqual(shots.map(x => x.at), [.02, 1.02])
+  ctx.currentTime = 1.03
+  assert.ok(voice.read().level > .9)
+  voice.schedule(s, 80, 80.18)
+  assert.equal(shots.length, 3)
+  voice.silence()
+  assert.ok(shots.every(x => x.stopped))
+  assert.equal(voice.read().level, 0)
+})
+
+test('turning the rate to zero cancels pending drops and permits hand playing until closed', () => {
+  const { shots, voice, s } = tap()
+  voice.schedule(s, 0, .18)
+  const manual = { ...s, audioLeakyPipeRate: 0 }
+  voice.update(manual)
+  assert.ok(shots[0].stopped)
+  voice.schedule(manual, 0, 2)
+  voice.play(0, .8)
+  assert.equal(shots.length, 2)
+  assert.equal(shots[1].at, 0)
+  voice.update(defaults)
+  voice.play(0, 1)
+  assert.equal(shots.length, 2)
+  voice.close()
+  assert.ok(shots[1].stopped)
+})
