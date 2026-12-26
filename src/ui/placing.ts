@@ -190,7 +190,7 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
       },
       x, z, home, heading: this.headingOf(wish), before: this.text,
       to: (hand, transfer = true, unit = 32) => {
-        const site = transfer && magnet.pick(hand, targets, Math.max(.45, 17 / unit))
+        const site = transfer && magnet.pick(hand, targets, Math.max(.45, 17 / unit), 'markers')
         const sent = site && apart(site, hand) < stays * apart(home, hand) && destination(site)
         if (sent) return apart(sent, hand) > .5 ? { ...sent, why: this.why(sent, hand, slot, offer) } : sent
         // A walker may have to turn to find a path. Keep the direction of

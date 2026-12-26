@@ -122,6 +122,18 @@ test('two neighbouring targets do not fight over the pointer', () => {
   assert.equal(magnet.pick({x:1.01,z:0}, [a,b], .6), b)
   assert.equal(magnet.pick(b, [a,b], 0), undefined)
 })
+test('a drag across an occupied print reaches the adjacent free print on a narrow bank map', () => {
+  const occupied = { x: -3.65, z: -3.3 }, free = { x: -5, z: -3.3 }
+  for (const width of [245, 370, 402]) for (const slack of [5, 9]) {
+    const unit = width / 15.4, magnet = new p.Magnet()
+    const pass = x => magnet.pick({ x, z: -3.3 }, [occupied, free], Math.max(.45, 17 / unit), 'markers')
+    assert.equal(pass(occupied.x), occupied)
+    for (const x of [-4.30, -4.37, -4.29]) assert.equal(pass(x), occupied)
+    assert.equal(pass(free.x + slack / unit), free)
+    assert.equal(pass(-4.31), free)
+    assert.equal(pass(occupied.x - slack / unit), occupied)
+  }
+})
 test('a bad suggestion cannot block an otherwise valid free drop', () => {
   const s = new p.Session({ sites: [root], snap: 16, resolve: pos => pos.x ? { ...pos, value: 1 } : undefined }, 100, 0)
   assert.equal(s.move(root).result, undefined)
