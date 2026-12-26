@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-## Try WaterfallSim 1.15.0
+## Try WaterfallSim 1.16.0
 
 Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
 
@@ -42,10 +42,11 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | --- | --- |
 | Set an exact modulation depth | Open an LFO or sidechain control. Click the digits to type a percentage. Use **Map range** to set the limits. |
 | Design a river | In [WATERWAY](docs/WATERWAY.md), lock the channel and shuffle the entrance and destination. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
-| Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **River falls** and try **Across the gorge**. Move a stand toward the crest and listen with sound on. |
-| Mix two scenes | Press **/** to open A/B mix. Choose a TOASTER wipe and move the fader. In Tour Editor, preview the transition before applying it to a cue. |
+| Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **Glass rain** and open **Microphones**. Aim a stand and watch the four pickup bars change. |
+| Mix two scenes | Press **/** to open A/B mix. Press **L** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
+| Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |
 
-[What changed in 1.15.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
+[What changed in 1.16.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
@@ -310,7 +311,7 @@ A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compu
 
 The falling sheet is a parameterized flow model. The pool solves surface waves. [Fidelity limits](docs/FEATURES.md#fidelity-and-validation-limits) explain the approximations, including screen-space optics and what resets on replay.
 
-[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
+[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Audio code map](src/audio/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 

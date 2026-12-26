@@ -13,6 +13,7 @@ import './cue-rhythm'
 import './follow-action'
 import './transition-fields'
 import './video-transition'
+import type { PreviewVideo } from './video-transition'
 import { videoDiagram } from './video-diagram'
 import type { Switcher, VideoTransition } from '../sim/switcher'
 import './shot-controls'
@@ -216,7 +217,7 @@ export class TourEditor extends LitElement {
   declare draft: Tour
   declare private toaster: { from: Cue, to: Cue, opener: HTMLElement } | undefined
   declare liveSwitch?: () => Switcher | undefined
-  declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement) => void
+  declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement, wait?: boolean) => Promise<boolean> | undefined
   private readonly monitor = createRef<HTMLCanvasElement>()
   declare activeCue: number
   declare private offset: number
@@ -713,8 +714,8 @@ export class TourEditor extends LitElement {
   }
   // TourScrub keeps the two scenes resident by cue identity. Replacing
   // the outgoing cue on every pointer move would reset the transition.
-  private videoDrag?: { draft: Tour, tour: Tour, index: number }
-  private readonly previewVideo = (sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement }) => {
+  private videoDrag?: { draft: Tour, tour: Tour, index: number, screen: HTMLCanvasElement }
+  private readonly previewVideo: PreviewVideo = (sample, wait) => {
     if (!sample) {
       delete this.videoDrag
       return this.scrub?.()
@@ -729,10 +730,16 @@ export class TourEditor extends LitElement {
     if (drag?.draft !== this.draft || drag.index !== index || !alike(drag.tour.cues[index]?.video, video)) {
       const cues = [...this.draft.cues]
       cues[index] = { ...cue, mode: 'Video transition', video }
-      drag = { draft: this.draft, tour: { ...this.draft, cues }, index }
+      // Use the large camera monitor when it sits beside TOASTER. In a
+      // stacked layout the controls and their own screen stay together.
+      const shot = this.renderRoot.querySelector<HTMLElement>('.shot')
+      const desk = this.renderRoot.querySelector<HTMLElement>('.shape')
+      const beside = shot && desk && shot.offsetTop === desk.offsetTop
+      const monitor = beside && this.monitor.value
+      drag = { draft: this.draft, tour: { ...this.draft, cues }, index, screen: monitor || screen }
       this.videoDrag = drag
     }
-    this.scrub?.({ tour: drag.tour, index, offset: cue.hold + elapsed }, screen)
+    return this.scrub?.({ tour: drag.tour, index, offset: cue.hold + elapsed }, drag.screen, wait)
   }
   private inspector() {
     const { cues } = this.draft
@@ -813,7 +820,7 @@ export class TourEditor extends LitElement {
       <section class="shape">
         ${this.toaster && after && next !== undefined ? html`<video-transition .recipe=${item.video} .live=${this.liveSwitch}
           .label=${`Cue ${i + 1} → ${next + 1}`} .action=${`Apply to cue ${i + 1}`}
-          .previewVideo=${this.previewVideo} @close-toaster=${this.closeToaster}
+          .previewTiming=${item} .previewVideo=${this.previewVideo} @close-toaster=${this.closeToaster}
           @video-change=${({ detail }: CustomEvent<VideoTransition>) => {
             if (this.active !== item || this.interval.next !== next || this.draft.cues[next] !== after) return
             this.closeToaster()
@@ -904,6 +911,12 @@ export class TourEditor extends LitElement {
           .player=${this.linkedPlayer} .inspecting=${this.inspecting}
           @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}
           @edit-cue=${({detail}: CustomEvent<SelectCue>) => this.select(detail)}
+          @edit-video=${async ({detail}: CustomEvent<HTMLElement>) => {
+            // Let selection retire the previous cue's draft first.
+            const cue = this.active
+            await this.updateComplete
+            if (this.active === cue && !this.toaster && detail.isConnected) this.chooseVideo(detail)
+          }}
           @move-cue=${({detail}: CustomEvent<MoveCue>) => {
             this.select({index:detail.from, offset:0})
             this.move(detail.from, detail.to)

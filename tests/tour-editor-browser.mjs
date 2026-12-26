@@ -106,6 +106,25 @@ export async function checkEditorPlayback(page) {
   assert.ok(await monitor.isHidden())
   assert.deepEqual(await read(),here)
   assert.ok(await editor.evaluate(el=>el.player === el.savedPlayer))
+  // Audition a different exit over the paused shot. The camera monitor
+  // should show both worlds without committing the wipe or moving the player.
+  const before = await editor.evaluate(el => el.draft)
+  await editor.getByLabel('Transition 1', {exact:true}).selectOption('Video transition')
+  await transport('Wipes').click()
+  await transport('Star').click()
+  await transport('Preview transition').click()
+  await page.waitForFunction(() => {
+    const scrub = document.querySelector('cascade-lab').lab.scrub
+    return scrub?.showing?.video?.name === 'Star' && scrub.stage.blending &&
+      scrub.screen?.matches('canvas.monitor:not([hidden])')
+  })
+  await page.keyboard.press('Escape')
+  await editor.locator('video-transition').waitFor({state:'detached'})
+  assert.ok(await monitor.isHidden())
+  assert.ok(await host.evaluate(({lab}) => !lab.scrub))
+  assert.deepEqual(await editor.evaluate(el => el.draft), before)
+  assert.deepEqual(await read(), here)
+  assert.ok(await editor.evaluate(el => el.player === el.savedPlayer))
   await transport('Resume tour').click()
   await transport('Pause tour').waitFor()
   assert.ok(await editor.evaluate(el=>el.player === el.savedPlayer))

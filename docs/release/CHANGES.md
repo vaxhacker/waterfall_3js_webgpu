@@ -2,6 +2,14 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.16.0 · Preview tour exits and mix either scene
+
+- In Tour Editor, click a saved video exit to open TOASTER. Preview plays the exit once using the cue’s Out and In times. Choose Apply to cue to keep it or Cancel to leave the original in place.
+- Edit either side of an A/B mix while the picture keeps playing. In Channel mixer, click the amber MIX light to follow a sound to the other scene. The small stereo meter shows its contribution to the mix.
+- In Field Recorder, open Microphones and aim a stand. The mint bars show how much each direction contributes to the pickup. The orange meter shows the microphone level before Room. Try Glass rain to see all four directions.
+- Drag the WF-33 joystick or tap a point on its pad. Hold Shift for fine control. Double-click the grip to return to the center in one edit.
+- WaterfallLISP panels stay in the answer. Use (open "Mixer") for a separate window. Both views edit the same selected bank.
+
 ## 1.15.0 · Build a control panel with WaterfallLISP
 
 - Open WaterfallLISP in Apps and try (help "topics"). Type (embed "Mixer") to put a live mixer in the answer. Try the flow slider and Surge button in the welcome example. One Undo restores the previous flow.

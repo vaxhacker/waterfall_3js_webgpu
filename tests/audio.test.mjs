@@ -1707,11 +1707,22 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const analyser = ctx.createAnalyser()
           audio.output.connect(analyser)
           const samples = new Float32Array(analyser.fftSize)
-          const levels = {}
+          const levels = {}, silenceClocks = {}
           const measure = async (key, duration) => {
+            const wall = performance.now(), clock = ctx.currentTime
+            const lost = ctx.playbackStats?.underrunDuration
             await new Promise((resolve) => setTimeout(resolve, duration))
             analyser.getFloatTimeDomainData(samples)
             levels[key] = Math.max(...samples.map(Math.abs))
+            // Keep wall-clock assertions strict. Record how much of the
+            // fade the device could actually render during the wait.
+            if (['muted solo', 'paused', 'muted'].includes(key)) {
+              silenceClocks[key] = {
+                wallMs: Math.round(performance.now() - wall),
+                audioMs: Math.round((ctx.currentTime - clock) * 1000),
+                lostMs: lost === undefined ? undefined : Math.round((ctx.playbackStats.underrunDuration - lost) * 1000),
+              }
+            }
           }
           // Check actual stereo taps and isolation before any effects ring out.
           const left = {
@@ -2082,6 +2093,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           }
           const decay = [...(await tailAt(44100)), ...(await tailAt(48000))]
           return {
+            silenceClocks,
             levels,
             tones,
             decay,

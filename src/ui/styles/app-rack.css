@@ -5,8 +5,28 @@
   --rack-peak-width: clamp(64px, 21cqi, 108px);
   --rack-compact-width: clamp(48px, 100cqi - 143px, 128px);
 }
+.app-chain, .console-face { container: studio-chain / inline-size; }
+.channel-jump { display: none; }
+@container studio-chain (width < 600px) {
+  .channel-jump {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 4px 10px;
+    border: var(--ui-stroke);
+    border-radius: var(--ui-radius);
+    color: var(--ui-fg);
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    font-size: var(--ui-label);
+  }
+  .channel-jump span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .channel-jump strong { color: var(--aqua); white-space: nowrap; }
+  .console-face .channel-jump { margin-bottom: 6px; }
+}
 .app-chain {
-  container: studio-chain / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
