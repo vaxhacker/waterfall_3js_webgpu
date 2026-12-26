@@ -150,14 +150,19 @@ test('the browser budget applies to child processes without changing the parent'
   `
   const { GOMAXPROCS, ...env } = process.env
   const before = cpuLanes('8')
-  const result = spawnSync(process.execPath, ['--import', './tests/background.mjs', '-e', child], {
-    encoding: 'utf8', env: { ...env, CASCADE_TEST_WORKERS: '1' },
-  })
-  assert.equal(result.status, 0, result.stderr)
-  const [own, inherited, bundler] = JSON.parse(result.stdout)
-  if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, 1)
-  assert.equal(own, inherited)
-  assert.equal(bundler, '1')
+  // Import each standalone check in its own process. Importing the module
+  // must constrain the browser it will launch without opening one here.
+  for (const name of ['background', 'side-by-side', 'achievements-device', 'explorer', 'setting-jumps']) {
+    const entry = './tests/' + name + '.mjs'
+    const result = spawnSync(process.execPath, ['--import', entry, '-e', child], {
+      encoding: 'utf8', env: { ...env, CASCADE_TEST_WORKERS: '1' },
+    })
+    assert.equal(result.status, 0, result.stderr)
+    const [own, inherited, bundler] = JSON.parse(result.stdout)
+    if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, 1)
+    assert.equal(own, inherited)
+    assert.equal(bundler, '1')
+  }
   assert.equal(cpuLanes('8'), before)
   assert.equal(process.env.GOMAXPROCS, GOMAXPROCS)
 })

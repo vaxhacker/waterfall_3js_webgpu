@@ -16,7 +16,6 @@ import { litStyles } from '../build/styles.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
 import { explorerRows } from './explorer-rows.mjs'
 
-if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
   define: await designerWorker(),
   plugins: [litStyles],

@@ -1,6 +1,7 @@
 // npm run play -- --test --background --window-performance
 // Append --tool-windows to measure the dock and stacked tools with an advancing transit.
 // Append --source-windows for the complete linked audio journey without GPU scene rendering.
+import './background.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -11,7 +12,6 @@ import { checkMixerRefresh } from './mixer-refresh.mjs'
 import { launcher } from './app-launcher.mjs'
 import { checkSourceWindows } from './source-windows.mjs'
 
-if (process.argv.includes('--background')) await import('./background.mjs')
 // Same Lit shell as the toolbar test. No scene, terrain, WebGPU, automatic RAF
 // or hardware audio claim. The browser, controls, timers and Web Audio are real.
 const bundle = await build({

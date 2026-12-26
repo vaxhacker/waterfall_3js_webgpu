@@ -5,7 +5,6 @@ import { noShaderPictures } from './shader-pictures.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
 import { mkdir } from 'node:fs/promises'
 
-if (process.argv.includes('--background')) await import('./background.mjs')
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
 const result = await build({
