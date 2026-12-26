@@ -2909,6 +2909,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Show an edit of the scene. The patch says what to frame, plant or play again. */
   private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>, set?: Partial<Settings>) {
+    // A manual transition can already be playing the incoming instruments
+    // while the controls still show the old scene. Keep both decks and their
+    // clocks when only the listener's volume changed.
+    if (this.track.active && !this.tour && patch.audioLevel !== undefined && Object.keys(patch).length === 1) {
+      this.noteEdit(base, next)
+      const shown = this.track.take(patch, () => false)
+      this.lab.restyle(shown ?? carryFeedback(base, Object.assign(copySettings(base), patch)))
+      this.lab.invalidate()
+      this.requestUpdate()
+      return
+    }
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
