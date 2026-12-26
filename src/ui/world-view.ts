@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { PerspectiveCamera } from 'three'
 import { controls, type Settings } from '../sim/settings'
@@ -48,13 +49,13 @@ export class WorldView extends LivePicture {
   private drawable = true
   private late = 0
   private grab?: { id: number; handle: Handle; dx: number; dy: number } | undefined
-  private readonly fit = new ResizeObserver(([entry]) => {
-    const { width = 0, height = 0 } = entry?.contentRect ?? {}
-    if (width && height) this.size = `${width} ${height}`
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      const { width = 0, height = 0 } = entry?.contentRect ?? {}
+      if (width && height) this.size = `${width} ${height}`
+    })
     this.size = '490 288'
     new VisibleMeter(this, 33, () => this.moving, () => this.repaint())
   }
@@ -62,10 +63,8 @@ export class WorldView extends LivePicture {
   override connectedCallback() {
     super.connectedCallback()
     still.addEventListener('change', this.settle)
-    this.fit.observe(this)
   }
   override disconnectedCallback() {
-    this.fit.disconnect()
     still.removeEventListener('change', this.settle)
     clearTimeout(this.late)
     super.disconnectedCallback()

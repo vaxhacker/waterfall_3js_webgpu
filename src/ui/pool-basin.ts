@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing } from 'lit'
 import { PoolMonitor, puddleArea, wettestSpot, type PoolFeed, type PoolSpot } from '../gpu/pool-monitor'
 import type { Settings } from '../sim/settings'
@@ -40,10 +41,10 @@ export class PoolBasin extends LitElement {
   private spot?: PoolSpot
   private looked = -Infinity
   private splashed = false
-  private readonly resize = new ResizeObserver(() => this.fit())
 
   constructor() {
     super()
+    observeSize(this, () => this.fit())
     this.touched = false
   }
   override connectedCallback() {
@@ -53,14 +54,12 @@ export class PoolBasin extends LitElement {
       this.connect()
     })
     document.addEventListener('visibilitychange', this.connect)
-    this.resize.observe(this)
   }
   override disconnectedCallback() {
     this.unwatch?.()
     this.visible = false
     this.connect()
     document.removeEventListener('visibilitychange', this.connect)
-    this.resize.disconnect()
     this.stopPainting?.()
     this.layout = undefined
     this.monitor?.close()

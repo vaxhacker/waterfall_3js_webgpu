@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { requiredElements } from './required-element'
 import { html, svg, LitElement, type PropertyValues } from 'lit'
 import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
@@ -84,7 +85,6 @@ class DropLoupe extends LitElement {
   private readonly leaders = new Map<Handle, Leader>()
   private readonly optics = new DropOptics()
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(() => this.refresh())
   private dirty = true
   private readonly meter = new VisibleMeter(this, 32, () => {
     if (this.dirty) this.draw()
@@ -94,18 +94,17 @@ class DropLoupe extends LitElement {
 
   constructor() {
     super()
+    observeSize(this, () => this.refresh())
     this.selected = 3
   }
 
   override connectedCallback() {
     super.connectedCallback()
-    this.resize.observe(this)
     this.reduced.addEventListener('change', this.changedMotion)
     window.addEventListener('blur', this.release)
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this.resize.disconnect()
     this.reduced.removeEventListener('change', this.changedMotion)
     window.removeEventListener('blur', this.release)
     this.release()

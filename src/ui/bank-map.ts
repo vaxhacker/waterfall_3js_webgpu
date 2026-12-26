@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, type CSSResultGroup, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit'
 import { Mask } from './placement/mask'
 import type { TextSetting } from './catalog'
@@ -84,13 +85,6 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   private grip: readonly [number, number] = [0, 0]
   /** The next one takes over the focus of the one that is removed. */
   private passOn = false
-  private readonly resize = new ResizeObserver(([entry]) => {
-    const { width: w, height: h } = entry!.contentRect
-    // A closed window has no size. The map keeps the last one.
-    if (w < 1 || h < 1 || w === this.size.w && h === this.size.h) return
-    this.size = { w, h }
-    this.requestUpdate()
-  })
 
   /** The setting that holds them, and what one and all of them are called. */
   protected abstract readonly names: { readonly setting: TextSetting, readonly one: string, readonly all: string }
@@ -112,6 +106,13 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      const { width: w, height: h } = entry!.contentRect
+      // A closed window has no size. The map keeps the last one.
+      if (w < 1 || h < 1 || w === this.size.w && h === this.size.h) return
+      this.size = { w, h }
+      this.requestUpdate()
+    })
     // Mouse, pen and touch can each have a primary pointer. Ignore a
     // second press and its click, even if the drag ends before that click.
     const blocked = new Map<string, number>()
@@ -129,13 +130,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
       if (this.drag.active || event.pointerType && blocked.get(event.pointerType) === event.pointerId) event.stopPropagation()
     }, true)
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
   override disconnectedCallback() {
     this.letGo()
-    this.resize.disconnect()
     clearTimeout(this.later)
     super.disconnectedCallback()
   }

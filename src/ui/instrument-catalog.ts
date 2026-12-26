@@ -1,76 +1,22 @@
-import { altarKeys, darkInscription } from '../sim/altar'
-import { fieldDials } from '../sim/field-design'
-import { micKeys } from '../sim/field-mic-design'
-import { textureEntry, textureKeys } from '../sim/texture-programs'
-import type { Field } from './fields'
-import { designerKeys } from './designer-programs'
-import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
-import { sphereKeys } from './spheres-layout'
-import { headworksKeys } from '../sim/headworks-design'
-import { floodKeys } from './flood-cycle'
-import { ripplezKeys } from '../sim/ripples'
-import { curtainKeys } from '../sim/whitewater'
-import { foamAppKeys } from './foam-settings'
-import { settingLabel } from './catalog'
-import { riverKeys } from './river-settings'
-import { icicleKeys } from './ice-forms'
-import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
-import { sendFor, spatialActive } from '../sim/zone-effects'
-import { metalDials } from '../sim/metal-design'
-import { campfireKeys } from './campfire-design'
-import { moteKeys } from '../sim/mote-layers'
-import { fireSound } from '../sim/fire-sound'
+import { darkInscription } from '../sim/altar'
 import { desktopFor } from '../sim/desktops'
-import { appearanceKeys } from '../sim/appearance'
-import { beamKeys } from './lighting'
-import { orreryKeys } from './sky-bodies'
-import { worldKeys } from './wrlds-settings'
-import { rhythmControls } from '../sim/rhythm'
-import { infinity } from '../sim/infinity-design'
-import { drumDials, drumKeys } from '../sim/break-score'
-import { skyboxEntry, skyboxKeys, sunoKeys } from '../sim/skybox-programs'
-import { moonbeamKeys, moonEntry } from '../sim/moonlight'
-import { saverKeys } from '../sim/saver-programs'
-import { hallKeys } from '../sim/hall-programs'
-import { resortKeys } from '../sim/resort'
-import { activeProfile, lensKeys, zoomProfile } from '../sim/lens'
-import { darkroomKeys } from '../sim/darkroom-programs'
-import { philterKeys } from '../sim/philter'
-import { demoKeys, juliaKeys, radial } from '../sim/post-programs'
-import { bashKeys } from '../sim/bash-programs'
-import { mushikagoKeys } from '../sim/mushikago'
-import { grainKeys } from '../sim/grain-studies'
-import { chantControls } from '../sim/chant-score'
-import { aviaryKeys } from '../sim/aviary'
-import { sensorKeys } from './sensor-layout'
-import { detailGate, growroomKeys } from './growroom-settings'
-import { definedSpecs } from './apps'
-import { oldGrowthKeys } from './old-growth-settings'
-import { peltKeys } from './pelt-settings'
-import { hushKeys } from './hush-settings'
-import { tinselKeys } from './tinsel-settings'
-import { chromaKeys, gripKeys } from './motion-layout'
-import { forecastKeys } from '../sim/regional-weather'
-import { liquidGate, liquidKeys, walkerKeys } from './liquid-programs'
-import { dropletKeys } from '../sim/drop-programs'
-import { carrierControls } from '../sim/carrier'
-import { steelPan } from '../sim/steel-pan-design'
-import { sankyoku } from '../sim/sankyoku-design'
-import { panFord } from '../sim/pan-ford-design'
-import { apollo } from '../sim/apollo-design'
-import { inTime, scripture, scriptureRhythm } from '../sim/scripture-design'
-import { brin } from '../sim/brin-design'
-import { city } from '../sim/city-design'
-import { wf2080 } from '../sim/wf2080-design'
-import { rainmaker } from '../sim/rainmaker-design'
-import { tekher } from '../sim/tekher-design'
-import { spirit } from '../sim/spirit-design'
-import { didgeridoo } from '../sim/didgeridoo-design'
-import { synthControls } from '../sim/sequencer'
-import type { MonitoredVoice, VoiceId } from '../sim/voice'
+import { zoomProfile } from '../sim/lens'
+import { activeProfile } from '../sim/lens-profiles'
+import { materialInDose } from '../sim/material-studio'
+import { moonEntry } from '../sim/moonlight'
+import { radial } from '../sim/post-programs'
+import { inTime, scriptureRhythm } from '../sim/scripture-design'
+import { channels, type Parameter, type Settings } from '../sim/settings'
+import { skyboxEntry } from '../sim/skybox-programs'
 import type { Bus } from '../sim/strip-catalog'
-
-import { toolApps } from './tool-catalog'
+import { textureEntry } from '../sim/texture-programs'
+import type { MonitoredVoice, VoiceId } from '../sim/voice'
+import { sendFor, spatialActive } from '../sim/zone-effects'
+import { definedSpecs } from './apps'
+import { settingLabel } from './catalog'
+import type { Field } from './fields'
+import { detailGate } from './growroom-settings'
+import { liquidGate } from './liquid-programs'
 
 export interface InstrumentSpec {
   title: string
@@ -88,122 +34,7 @@ export interface InstrumentSpec {
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
-export const instruments = {
-  ...toolApps,
-  encascada: { title: 'Encascada', group: 'Educational', keys: [] },
-  achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
-  history: { title: 'History', group: 'Interface', keys: [] },
-  ditto: {title:'DITT0', group:'Interface', keys:[]},
-  lisp: { title: 'WaterfallLISP', group: 'Interface', keys: [] },
-  events: { title: 'Event Viewer', group: 'Interface', keys: [] },
-  orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
-  designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
-  gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
-  caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
-  boulder: { title: 'Boulder', group: 'World', keys: ['rocks'] },
-  headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
-  flood: { title: 'Flood Memory', group: 'Water', keys: floodKeys, opaque: true },
-  ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
-  stacks: { title: 'Stacks', group: 'Water', keys: ['surgePattern'], opaque: true },
-  whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
-  foam: { title: 'Foam', group: 'Water', keys: foamAppKeys, opaque: true },
-  waterway: { title: 'WATERWAY', group: 'Water', keys: ['waterwaySource', 'waterwayEntry'], opaque: true },
-  river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
-  icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
-  spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
-  sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
-  lfo: {
-    title: 'LFO Studio',
-    group: 'Modulation',
-    keys: ['tempo', ...channels.flatMap(id =>
-      ['shape', 'envelope', 'loop', 'sync', ...Object.keys(lfoDials)].map(key => key + id))],
-  },
-  spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
-  interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
-  beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
-  orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
-  suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
-  wrlds: { title: 'WRLDS.WRL', group: 'World', keys: worldKeys, opaque: true },
-  moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
-  growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
-  ...definedSpecs,
-  pelt: { title: 'PELT', group: 'World', keys: peltKeys, opaque: true },
-  hush: { title: 'HUSH', group: 'World', keys: hushKeys, opaque: true },
-  oldgrowth: { title: 'OLD GROWTH', group: 'World', keys: oldGrowthKeys },
-  tinsel: { title: 'TINSEL', group: 'World', keys: tinselKeys, opaque: true },
-  chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
-  grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
-  forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
-  skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
-  saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
-  onair: { title: 'ON AIR', group: 'Interface', keys: [] },
-  hall: { title: 'Liminal Spaces', group: 'Video', keys: hallKeys },
-  lens: { title: 'LENS', group: 'Video', keys: lensKeys },
-  darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },
-  textures: { title: 'Textures', group: 'Video', keys: textureKeys },
-  philter: { title: 'PHiLTER', group: 'Video', keys: philterKeys },
-  demo: { title: 'SCENE.EXE', group: 'Video', keys: demoKeys },
-  julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
-  bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
-  campfire: { title: 'Campfire', group: 'World', keys: campfireKeys },
-  dryft: { title: 'DRYFT', group: 'World', keys: moteKeys },
-  fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
-  metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
-  drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
-  brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Brin', voice: 'Brin', keys: Object.keys(brin.controls) },
-  city: { title: '2815', group: 'Sound', bus: 'City', voice: 'City', keys: Object.keys(city.controls) },
-  wf2080: { title: 'WF-2080', group: 'Sound', bus: 'Wf2080', voice: 'Wf2080', keys: Object.keys(wf2080.controls), opaque: true, console: true },
-  choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
-  bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
-  falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
-  birds: { title: 'Aviary', group: 'Sound', bus: 'Birds', keys: aviaryKeys },
-  grains: { title: 'Grains', group: 'Sound', bus: 'Grains', keys: grainKeys },
-  chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
-  synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
-  field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls), ...micKeys], opaque: true },
-  apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
-  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
-  crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
-  liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
-  walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
-  altar: { title: 'ALT4R', group: 'World', keys: altarKeys },
-  droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
-  resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
-  drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
-  infinity: {title:'∞', group:'Sound', bus:'Infinity', keys:Object.keys(infinity.controls)},
-  agate: {
-    title: 'Agate',
-    group: 'Sound',
-    bus: 'Rings',
-    keys: Object.keys(rhythmControls).filter(key=>!Object.hasOwn(drumDials.controls,key)),
-  },
-  carrier: {title:'Divine Moment of Truth',group:'Sound',bus:'Carrier',keys:Object.keys(carrierControls)},
-  steel: {
-    title: 'Steel pan',
-    group: 'Sound',
-    bus: 'Steel',
-    voice: 'Steel',
-    keys: [...Object.keys(steelPan.controls), 'audioSteelStrike', 'audioSteelNote'],
-  },
-  sankyoku: {
-    title: 'Sankyoku', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku',
-    keys: [...Object.keys(sankyoku.controls), 'audioSankyokuStrike', 'audioSankyokuString'],
-  },
-  rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
-  tekher: {title:'BAD MATH',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
-  spirit: {title:'SP1R1TB0X',group:'Sound',bus:'Spirit',voice:'Spirit',keys:Object.keys(spirit.controls)},
-  didgeridoo: {
-    title: 'Didgeridoo',
-    group: 'Sound',
-    bus: 'Didgeridoo',
-    voice: 'Didgeridoo',
-    keys: [...Object.keys(didgeridoo.controls), 'audioDidgeridooStrike'],
-  },
-  panford: {
-    title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord', console: true,
-    keys: [...Object.keys(panFord.controls), 'audioPanFordStrike'],
-  },
-} as const satisfies Record<string, InstrumentSpec>
+export const instruments = definedSpecs
 export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)

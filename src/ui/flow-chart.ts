@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { CascadeTransit } from '../sim/cascade'
@@ -43,24 +44,19 @@ export class FlowChart extends LitElement {
   private held: { from: Settings, shown: Settings, view: PoolView, dial: boolean } | undefined
   private frame = 0
   private last = 0
-  private readonly resize = new ResizeObserver(([entry]) => {
-    const { width, height } = entry!.contentRect
-    if (width < 1 || height < 1) return
-    this.narrow = width < 560
-    this.box = { width, height }
-    this.view = undefined
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      const { width, height } = entry!.contentRect
+      if (width < 1 || height < 1) return
+      this.narrow = width < 560
+      this.box = { width, height }
+      this.view = undefined
+    })
     this.running = this.whirling = this.streaming = this.narrow = false
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
   override disconnectedCallback() {
-    this.resize.disconnect()
     cancelAnimationFrame(this.frame)
     this.frame = 0
     super.disconnectedCallback()

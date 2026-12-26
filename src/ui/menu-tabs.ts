@@ -1,3 +1,4 @@
+import { tabIndexFor } from './tab-keys'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import focus from './styles/focus.css'
@@ -21,10 +22,9 @@ export class MenuTabs extends LitElement {
   }
   private readonly keys = async (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
-    const { tabs } = this, n = tabs.length, i = tabs.findIndex(tab => tab.id === this.selected)
-    const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[n - 1]
-      : event.key === 'ArrowRight' ? tabs[(i + 1) % n] : event.key === 'ArrowLeft' ? tabs[(i + n - 1) % n]
-      : tabs.find(tab => tab.letter.toLowerCase() === event.key.toLowerCase())
+    const { tabs } = this
+    const at = tabIndexFor(event, tabs.findIndex(tab => tab.id === this.selected), tabs.length)
+    const next = at === undefined ? tabs.find(tab => tab.letter.toLowerCase() === event.key.toLowerCase()) : tabs[at]
     if (!next) return
     event.preventDefault()
     event.stopPropagation()

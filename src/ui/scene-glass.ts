@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { type CSSResultGroup, html, LitElement, type PropertyDeclarations } from 'lit'
 import type { TreeShot } from '../gpu/christmas/monitor'
 import type { DeerShot } from '../gpu/deer-monitor'
@@ -40,16 +41,16 @@ export class SceneGlass extends LitElement {
   private feed: VideoFeed | undefined
   private release: (() => void) | undefined
   protected size = { across: 0, down: 0 }
-  private readonly resize = new ResizeObserver(entries => {
-    const box = entries.at(-1)?.contentRect
-    if (!box) return
-    const { across, down } = this.size, density = Math.min(2, devicePixelRatio)
-    this.size = { across: Math.round(box.width * density), down: Math.round(box.height * density) }
-    if (across !== this.size.across || down !== this.size.down) this.view.refresh?.()
-  })
   protected readonly view: SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot
   constructor() {
     super()
+    observeSize(this, entries => {
+      const box = entries.at(-1)?.contentRect
+      if (!box) return
+      const { across, down } = this.size, density = Math.min(2, devicePixelRatio)
+      this.size = { across: Math.round(box.width * density), down: Math.round(box.height * density) }
+      if (across !== this.size.across || down !== this.size.down) this.view.refresh?.()
+    })
     this.cut = wholeScene
     this.rate = 24
     this.label = 'The waterfall, live'
@@ -70,11 +71,9 @@ export class SceneGlass extends LitElement {
   protected again() { this.view.refresh?.() }
   override connectedCallback() {
     super.connectedCallback()
-    this.resize.observe(this)
     this.requestUpdate()
   }
   override disconnectedCallback() {
-    this.resize.disconnect()
     this.release?.()
     this.release = this.feed = undefined
     super.disconnectedCallback()

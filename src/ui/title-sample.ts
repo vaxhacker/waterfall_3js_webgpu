@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { StyleId } from '../sim/tour-intro'
 import { sheet } from './titles/brushes'
@@ -40,21 +41,16 @@ export class TitleSample extends LitElement {
   declare kind: StyleId
   declare text: string
   private readonly press = new TitlePress()
-  private readonly resized = new ResizeObserver(() => this.draw(Infinity))
   private frame = 0
 
   constructor() {
     super()
+    observeSize(this, () => this.draw(Infinity))
     this.kind = 'kingdom'
     this.text = ''
     this.addEventListener('pointerenter', this.play)
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resized.observe(this)
-  }
   override disconnectedCallback() {
-    this.resized.disconnect()
     cancelAnimationFrame(this.frame)
     super.disconnectedCallback()
   }

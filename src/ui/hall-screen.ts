@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { watchMeter } from './window-stack'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -52,6 +53,7 @@ export class HallScreen extends LitElement {
 
   constructor() {
     super()
+    observeSize(this, () => this.refresh())
     this.position = 0
     this.angle = 0
     this.camera = false
@@ -66,7 +68,6 @@ export class HallScreen extends LitElement {
   private draft = false
   private visible = false
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(() => this.refresh())
   private stopWatching?: () => void
   private look: { id: number; start: number; x: number } | undefined
   private readonly drag = new RotaryDrag()
@@ -91,7 +92,6 @@ export class HallScreen extends LitElement {
       this.visible = visible
       this.refresh()
     })
-    this.resize.observe(this)
     window.addEventListener('blur', this.cancel)
     document.addEventListener('visibilitychange', this.refresh)
     this.reduced.addEventListener('change', this.refresh)
@@ -100,7 +100,6 @@ export class HallScreen extends LitElement {
     super.disconnectedCallback()
     this.stopWatching?.()
     delete this.stopWatching
-    this.resize.disconnect()
     window.removeEventListener('blur', this.cancel)
     document.removeEventListener('visibilitychange', this.refresh)
     this.reduced.removeEventListener('change', this.refresh)

@@ -32,9 +32,9 @@ Of the 95 branches that were open, 27% of all pairs conflict. The conflicts are 
 
 Still by name: hues and very wide ranges in [slides.ts](../../src/sim/slides.ts), and switches.
 
-### 2. One definition per app: begun
+### 2. One definition per instrument
 
-[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. OPIUM, FRONDZ, OPEN WIDE, SHROOMZ, FATHOMZ, Mr. BOILS, TOXIC and Hydrodynamics use it, and a new app takes its element, its definition and two lines. The other apps can move one at a time. Those with a branch of their own in [instrument-view.ts](../../src/ui/instrument-view.ts) first need their extra properties added to `needs`.
+Every instrument in [apps.ts](../../src/ui/apps.ts) has a [`defineApp`](../../src/ui/app-definition.ts) entry. The launcher, setting lookup, search, notes and activity light read the same definition. The editor declares its inputs in `needs`. Sound instruments share their transport, and [InstrumentView](../../src/ui/instrument-view.ts) handles dedicated services and lazy loading. See [adding an app](EXTENDING.md#an-app) for the registration and browser checks.
 
 ### 3. One table for the shader numbers
 

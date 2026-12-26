@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -20,20 +21,15 @@ export class TextureStudio extends InstrumentPanel {
   static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }
   declare watchVideo?: VideoFeed
   declare live?: Settings
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
   private displayed: Parameter[] = []
   private drag?: { id: number; look: Settings['look']; layout: ReturnType<typeof textureDials> }
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
+  constructor() {
+    super()
+    videoPreview(this)
   }
-
   override disconnectedCallback() {
     delete this.drag
-    this.release?.()
-    this.release = this.feed = undefined
     super.disconnectedCallback()
   }
 
@@ -44,14 +40,6 @@ export class TextureStudio extends InstrumentPanel {
     const live = this.live
     return changed.size !== 1 || !old || !live || old.look !== live.look || old.bed !== live.bed ||
       this.displayed.some(key => old[key] !== live[key])
-  }
-
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && this.feed ? this.feed(canvas) : undefined
   }
 
   // Zero can hide several children. Defer their removal until the captured

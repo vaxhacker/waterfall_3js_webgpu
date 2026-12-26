@@ -1,3 +1,6 @@
+import { arrangeItem, sequenceSteps } from './sequence-controls'
+import { durationInput } from './duration-input'
+import { editButtons } from './edit-buttons'
 import { jsonFiles, readJSON } from './json-files'
 import { beginCopy } from './clipboard'
 import './link-button'
@@ -642,14 +645,9 @@ export class TourEditor extends LitElement {
   private hold() {
     const { hold } = this.active
     const min = minHold(this.active)
-    return html`<label class="hold">Hold · s<input type="number" aria-label=${`Hold seconds ${this.activeCue + 1}`}
-        min=${min} max="180" step=".01" .value=${String(hold)}
-        @change=${(e: Event) => {
-          const input = e.currentTarget as HTMLInputElement
-          const value = Number.isFinite(input.valueAsNumber) ? limit(input.valueAsNumber, min, 180) : hold
-          input.value = String(value)
-          if (value !== hold) this.edit({ hold: value })
-        }}></label>`
+    return html`<label class="hold">Hold · s${durationInput({
+      label: `Hold seconds ${this.activeCue + 1}`, seconds: hold, min, max: 180,
+    }, value => this.edit({ hold: value }))}</label>`
   }
   private placement() {
     const i = this.activeCue
@@ -658,9 +656,10 @@ export class TourEditor extends LitElement {
     const item = this.active
     return html`<div class="placement">
       <div class="step">
-        <button aria-label="Previous scene" ?disabled=${!i} @click=${() => this.select({ index:i - 1, offset:0 })}>${icon('left',16)}</button>
-        <b>${index} / ${cues.length}</b>
-        <button aria-label="Next scene" ?disabled=${!cues[index]} @click=${() => this.select({ index, offset:0 })}>${icon('right',16)}</button>
+        ${sequenceSteps({
+          item: 'scene', size: 16, previous: i > 0, next: index < cues.length,
+          step: direction => this.select({ index: i + direction, offset: 0 }),
+        }, html`<b>${index} / ${cues.length}</b>`)}
       </div>
       <button class="scene-name" aria-label=${`Scene ${index}`} aria-haspopup="dialog"
         aria-description=${`${item.scene}. Choose a scene in the Scene Browser.`}
@@ -669,9 +668,7 @@ export class TourEditor extends LitElement {
         <span>${item.scene}</span>${icon('down', 15)}
       </button>
       <div class="arrange">
-        <button aria-label=${`Move cue ${index} earlier`} ?disabled=${!i} @click=${() => this.move(i, i - 1)}>${icon('left',14)}Earlier</button>
-        <button aria-label=${`Move cue ${index} later`} ?disabled=${!cues[index]} @click=${() => this.move(i, i + 1)}>Later${icon('right',14)}</button>
-        <button aria-label=${`Remove cue ${index}`} ?disabled=${cues.length === 1} @click=${() => this.move(i)}>Remove</button>
+        ${arrangeItem('cue', i, cues.length, to => this.move(i, to))}
       </div>
       <div class="append">
         <button @click=${() => this.add()}>+ Scene</button>
@@ -686,17 +683,12 @@ export class TourEditor extends LitElement {
     return html`<label class="level edge-fade" data-tip=${disabled
       ? 'Set Follow to Stop to end on black.'
       : 'Picture only, during this hold. Zero turns it off. Short holds shorten the fade.'}>
-      ${label} · s<input aria-label=${label + ' seconds'} type="number" min="0" max="10" step=".01"
-        ?disabled=${disabled} .value=${String(seconds)} @change=${(e: Event) => {
-          const field = e.currentTarget as HTMLInputElement
-          const value = Number.isFinite(field.valueAsNumber) ? limit(field.valueAsNumber, 0, 10) : 0
-          field.value = String(value)
-          if (value === seconds || disabled) return
-          const tour = { ...this.draft }
-          if (value) tour[key] = value
-          else delete tour[key]
-          this.revise(tour)
-        }}/></label>`
+      ${label} · s${durationInput({ label: label + ' seconds', seconds, disabled, empty: 0 }, value => {
+        const tour = { ...this.draft }
+        if (value) tour[key] = value
+        else delete tour[key]
+        this.revise(tour)
+      })}</label>`
   }
   private chooseVideo(opener: HTMLElement) {
     const next = this.interval.next
@@ -881,8 +873,11 @@ export class TourEditor extends LitElement {
               if (this.json === null) this.json = this.text(draft)
               else this.closeText()
             }}>JSON</button>
-          <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
-          <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>
+          ${editButtons({
+            subject: 'tour edit', compact: true,
+            undo: this.past.length || this.gesture ? () => this.history(true) : undefined,
+            redo: this.future.length ? () => this.history(false) : undefined,
+          })}
         </div>
         ${tourActions(draft, this.run, this.transport)}
       </header>

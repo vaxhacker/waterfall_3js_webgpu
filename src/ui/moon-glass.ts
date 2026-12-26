@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { effectState, type MoonbeamKey, type MoonEffect, type MoonState, type MoonView } from '../sim/moonlight'
@@ -59,28 +60,20 @@ export class MoonGlass extends LitElement {
   private pull: { key: MoonbeamKey, optic: Optic, side: number, from: Settings, travel: ReturnType<typeof oneWay> } | undefined
   private drawn = ''
   private readonly bare = new PressDrag()
-  private readonly resize = new ResizeObserver(entries => {
-    const box = entries.at(-1)?.contentRect
-    if (!box?.width || !box.height) return
-    this.plan = this.wide ? glassPlan(1052, 586, false) : glassPlan(Math.round(box.width), Math.round(box.height), true)
-  })
 
   constructor() {
     super()
+    observeSize(this, entries => {
+      const box = entries.at(-1)?.contentRect
+      if (!box?.width || !box.height) return
+      this.plan = this.wide ? glassPlan(1052, 586, false) : glassPlan(Math.round(box.width), Math.round(box.height), true)
+    })
     this.wide = true
     this.plan = glassPlan(1052, 586, false)
     this.active = 'beams'
     this.param = 'moonBeamWidth'
     this.open = this.quiet = false
     this.near = this.held = this.pulled = this.summary = ''
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
   /** Draw this picture with other trims and the moon they give, for a preset. */
   readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>, state: MoonState) =>
