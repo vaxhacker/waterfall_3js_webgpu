@@ -14,7 +14,7 @@ import { VideoEffects } from './video-effects'
 import { videoEffectsActive } from '../sim/video-effects'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
-import { staticSkyKey } from './static-sky'
+import { GalaxyArrival, staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
@@ -1265,6 +1265,7 @@ export class Renderer {
   gradePreview: GradePreview | undefined
   private colorScope?: ColorScope
   private sampledGrade: number | undefined
+  private readonly galaxyArrival = new GalaxyArrival()
   private readonly capturedSky = { revision: 0, azimuth: 0, elevation: 0, rotation: 0, heading: 0 }
   paintSky(screen: SkyMonitor, camera: CameraRig, force = false) {
     if (!this.images || this.bindings?.rt !== this.images || !this.capturedSky.revision) return
@@ -1980,6 +1981,9 @@ export class Renderer {
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
     const galaxy = stream?.galaxyView ?? this.view(this.noise)
+    const fallback = stream ? this.galaxyArrival.fallback(
+      s.backdrop, !!stream.galaxyView, !sim.paused && !film && !this.miniature, performance.now(),
+    ) : 0
     const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
     this.assets.bindBanks(stream?.reliefView ?? atlas, stream?.hempView)
     const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
@@ -2504,7 +2508,7 @@ export class Renderer {
         s.skyContrast,
         s.skySaturation,
         s.skyBlur,
-        0,
+        fallback,
         s.juliaBypass ? 0 : s.julia,
         s.juliaX,
         s.juliaY,
@@ -2967,7 +2971,7 @@ export class Renderer {
     const mask = stream?.mask ?? 0xffffff
     const sameLight = !!frozen && !opening && previousLight?.batch === frozen &&
       previousLight.time === sim.time && previousLight.waves === grid.current && previousLight.mask === mask
-    const skyKey = staticSkyKey(s, fullHeight, mask, lightning.power)
+    const skyKey = fallback ? '' : staticSkyKey(s, fullHeight, mask, lightning.power)
     const captureSky = !sameLight && (!skyKey || skyKey !== bindings.skyKey)
     if (captureSky) {
       for (const [level, view] of bindings.levels.entries()) {

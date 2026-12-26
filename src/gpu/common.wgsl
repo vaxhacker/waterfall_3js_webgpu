@@ -65,7 +65,7 @@ struct Globals {
   materials:vec4f,
   finishDetail:vec4f,
   masonry:vec4f,
-  skyGrade:vec4f,
+  skyGrade:vec4f, // contrast, saturation, blur, procedural star weight
   julia:vec4f,
   skipping:vec4f,
   streamBed:vec4f,

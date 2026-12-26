@@ -138,7 +138,8 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
           // Match the angular footprint of the 8K map on its 2K counterpart.
           let bias=f32(13u-textureNumLevels(milkyWay));
           let image=textureSampleLevel(milkyWay,linear,uv,max(0.,.28+g.skyGrade.z+rough*8.-bias)).rgb;
-          dust=pow(max(vec3f(0.),image-.044),vec3f(2.32));
+          let panorama=pow(max(vec3f(0.),image-.044),vec3f(2.32));
+          dust=mix(panorama,dust,g.skyGrade.w);
         }
         color+=dust*g.galaxy.x+g.galaxy.z*vec3f(.64,.11,.93)*pow(night,4.);
         if(g.horizon.x>=10.){
