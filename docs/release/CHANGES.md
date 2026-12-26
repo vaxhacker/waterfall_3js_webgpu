@@ -2,6 +2,13 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.15.0 · Build a control panel with WaterfallLISP
+
+- Open WaterfallLISP in Apps and try (help "topics"). Type (embed "Mixer") to put a live mixer in the answer. Detach it to float above the scene or bring it back with Return inline.
+- Arrange controls, buttons and instruments in your own panel with defapp. Save a route through several scenes with deftour and open a copy in Tour Editor. Seeking while paused keeps the tour still until you resume.
+- Use (vars) to see where a name lives. In WaterfallLISP, setq now creates a temporary name when a saved global has the same name. Use setf to change the existing value.
+- LFO and sidechain controls share a digital display. Drag the amount or click its digits to type a percentage. Turn on Map range to set the lower and upper limits.
+
 ## 1.14.3 · A gentle pulse for new achievements
 
 - When you earn an achievement, the Apps orb glows twice. The button stays in place. If you prefer reduced motion, it stays still.
