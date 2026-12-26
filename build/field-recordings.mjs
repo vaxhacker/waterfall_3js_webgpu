@@ -54,7 +54,7 @@ async function overview(path) {
   return bins.toString('base64')
 }
 const print = {}
-for (const file of ['water', 'waterfall', 'forest', 'shore', 'canopy', 'garden'])
+for (const file of ['water', 'waterfall', 'forest', 'shore', 'canopy', 'garden', 'spillway', 'cistern', 'breakwater'])
   print[file] = await overview(file === 'water' ? 'public/audio/water.wav' : `public/audio/field/${file}.mp3`)
 // Glass rain comes from the existing quad generator. Its four channels stay separate until playback.
 print['glass-rain'] = await overview('public/audio/field/glass-rain.ogg')

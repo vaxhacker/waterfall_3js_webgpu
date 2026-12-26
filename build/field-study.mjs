@@ -13,9 +13,10 @@ await build({
 })
 const { scene } = await import('../.cache/field-response.mjs')
 const takes = [{ name: 'Flowing water', audio: (await readFile('public/audio/water.wav')).toString('base64') }]
-if (process.argv.includes('--local')) {
-  const { localWater } = await import('./local-water.mjs')
-  takes.push(...await localWater(process.argv[process.argv.indexOf('--local') + 1]))
+const catalog = JSON.parse(await readFile('src/sim/field-recordings.json', 'utf8'))
+for (const file of ['waterfall', 'spillway', 'canopy', 'cistern', 'shore', 'breakwater']) {
+  const { name } = catalog.find(take => take.file === file)
+  takes.push({ name, audio: (await readFile(`public/audio/field/${file}.mp3`)).toString('base64') })
 }
 const html = (await readFile(`${folder}/study.html`, 'utf8'))
   .replace('LOGO_DATA', (await readFile('src/ui/waterfall.svg')).toString('base64'))

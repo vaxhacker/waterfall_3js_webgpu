@@ -2,7 +2,19 @@
 
 Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses the four-channel **Glass rain** take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
 
-The input is the recording on the **Recording** strip. The six stereo takes are Flowing water, River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn. The recorder never requests access to a microphone. Other instruments, including Grains, keep their own sources.
+The input is the recording on the **Recording** strip. The original stereo takes are Flowing water, River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn. The recorder never requests access to a microphone. Changing the recording leaves the other instruments alone.
+
+## Night Glass FM
+
+Open **Tours → Night Glass FM** and turn on audio for a seven-stop loop. The three new stereo mixes also work in any scene. Choose them from the tape deck or the recording menu in **Microphones**.
+
+| Take | Original recording | Listen for |
+| --- | --- | --- |
+| Midnight spillway | River falls | A distant synthesizer roar and a bright edge to the spray |
+| Glass cistern | Canopy rain | Two close, glassy drops about five seconds in |
+| Below the pier | Shore wash | A low wharf sound under the waves, with brushes as they recede |
+
+Open **Loop & fades · Night glass** at the bottom of either panel. The **Night glass** dial adds layers to the playing instruments. Try raising it with Grains or Belfry soloed. At 100% all recorded grains come from the Icepalace blend. Live water stays independent. The dial defaults to zero outside this tour.
 
 ## Try a setup
 
@@ -12,7 +24,7 @@ The input is the recording on the **Recording** strip. The six stereo takes are 
 4. Click the selected mic’s picture to change its capsule. Pick **+** to add one of up to eight mics. Every stand accepts all thirteen types.
 5. Select a stand and open **Channel** to adjust just that microphone. **Mute** silences it. **Solo** lets you hear it on its own. Choose **Remove** or press Delete to take it off the map. Removing the last mic restores the original recording.
 
-The waterfall illustration guides placement. The sound comes from the selected take. On a stereo recording, distance, apparent direction and height are modeled using the original left and right channels. Moving a stand does not recover sounds that the recorder missed.
+Press **Bank**, **Pool** or **Crest** to snap the selected microphone to that line. The label on the drawing shows the stand number, line and distance left or right of center. The sound comes from the selected take. On a stereo recording, distance, apparent direction and height are modeled using the original left and right channels. Moving a stand does not recover sounds that the recorder missed.
 
 | Cabinet | Choices | What to listen for |
 | --- | --- | --- |
@@ -27,7 +39,9 @@ These are tonal and directional approximations. Only directional mics use Tilt. 
 
 ## Pick a space
 
-**Scene** follows the landscape when available. Try **Open river** for short reflections, **Gorge** for a long echo or **Under stone** for a darker sound. Adjust **Room** to change how much of the reflection you hear. The **Mics** slider blends that perspective with the original. These choices save with the scene.
+**Scene IR** models six early reflections for the current landscape. Try it with one mic, then move from the crest to the bank. It uses the banks, spillway, far wall, roof and pool to calculate timing, strength and stereo direction. Open mics share one response, centered according to their levels and room sends. A synthesized tail follows. The Hidden Sanctuary still appears when those reflections are active. It illustrates the mode. Your scene supplies the geometry.
+
+**Scene** follows the landscape’s general decay without the position-dependent early reflections. Try **Open river** for short reflections, **Gorge** for a long echo or **Under stone** for a darker sound. Adjust **Room** to change how much of the reflection you hear. The **Blend** slider blends that perspective with the original. These choices save with the scene.
 
 ## Garden at dawn
 
@@ -39,6 +53,6 @@ The 24-second loop starts at 2:06 in MaciekKubera’s [stereo preview](https://f
 
 Select **Glass rain** and press **Mics**. Droplets move between four positions around the listener. The capsule hears each position separately. Turn a shotgun mic toward the back, then switch to **Original** to compare what you hear.
 
-WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The six stereo takes use a modeled perspective. All seven choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
+WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The nine stereo takes use a modeled perspective. All ten choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
 
-For a separate one-microphone listening experiment and optional local water mixes, see the [Hidden Sanctuary study](reviews/field-listening/README.md).
+For a separate one-microphone listening experiment and a comparison of the three mixes with their sources, see the [Hidden Sanctuary study](reviews/field-listening/README.md).

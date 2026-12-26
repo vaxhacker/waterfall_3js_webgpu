@@ -239,7 +239,7 @@ summary::-webkit-details-marker { display: none; }
 .swell { margin-left: auto; color: #31312e; font: 600 12px ui-monospace, monospace; white-space: nowrap; }
 .trim {
   display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
+  grid-template-columns: repeat(5,minmax(0,1fr));
   border-radius: 5px;
   margin-top: 6px;
   padding: 9px 6px 12px;
@@ -252,7 +252,7 @@ summary::-webkit-details-marker { display: none; }
 }
 .trim flow-slider { row-gap: 4px; }
 .trim flow-slider:nth-child(n+3) { --ring: var(--aqua); }
-.trim flow-slider:nth-child(3) { border-left: 1px solid #e7ddc276; }
+.trim flow-slider:nth-child(5), .trim flow-slider:nth-child(3) { border-left: 1px solid #e7ddc276; }
 @container (width < 665px) {
   .case { --knob: 78px; }
   .device-choice { grid-template-columns: minmax(0,1fr) 145px; }
@@ -265,7 +265,8 @@ summary::-webkit-details-marker { display: none; }
   .device-choice .take { gap: 7px; }
   .device-choice parameter-routes { width: min(100%, 184px); justify-self: center; }
   .trim { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 12px; }
-  .trim flow-slider:nth-child(3) { border-left: none; }
+  .trim flow-slider:nth-child(3), .trim flow-slider:nth-child(5) { border-left: none; }
+  .trim flow-slider:nth-child(5) { grid-column: 1 / -1; }
   header { flex-wrap: wrap; gap: 6px; }
   header::before, header::after { display: none; }
   .status { margin-left: 4px; }

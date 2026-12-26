@@ -194,6 +194,24 @@ with a Sony MS5 (90° front) and Zoom H4n (120° rear).
 https://freesound.org/people/MaciekKubera/sounds/790889/
 https://cdn.freesound.org/previews/790/790889_2332564-hq.mp3
 
+Night Glass FM • original sound design for WaterfallSim
+The following productions incorporate instrument sounds by Legowelt.
+https://www.legowelt.org/samples/
+The CC0 description above applies only to the original field recordings.
+
+audio/field/spillway.mp3 • Midnight spillway
+Tom Kaszuba’s River falls with JD-800, Kawai K4 and E-mu Vintage Pro.
+audio/field/cistern.mp3 • Glass cistern
+Cinetony’s Canopy rain with Jupiter-8, Electribe ER-1 and Quasimidi Sirius.
+audio/field/breakwater.mp3 • Below the pier
+Tom Kaszuba’s Shore wash with JD-800, Matrix 1000, PSS-795 and Korg Mono/Poly.
+
+audio/night-glass.mp3 • Night glass instrument layers
+Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain with Legowelt’s
+Kawai K4, Korg Mono/Poly, Drumnibus, Yamaha PSS-795, Electribe ER-1,
+Alpha Juno, Yamaha SY35, Juno 106, Jupiter-8, Matrix 1000 and JD-800 sounds.
+The Roland JV-2080 pack is by Legowelt and Elektrovolt.
+
 The four room responses below come from the University of York OpenAIR library.
 Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/
 Files from https://github.com/usein-abilev/web-audio-fx/tree/main/static/impulse-responses
