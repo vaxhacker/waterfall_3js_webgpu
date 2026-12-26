@@ -2335,7 +2335,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
-      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand} .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
+      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readWasteTurn=${lab.readWasteTurn} .readTerrain=${this.readTerrain} .readLand=${this.readLand} .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
       .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
   }
 
@@ -3934,7 +3934,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool} .readTurn=${this.readTurn} @send-surge=${this.sendSurge}
-                      .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' || id === 'lisp' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand}
+                      .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' || id === 'lisp' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readWasteTurn=${lab.readWasteTurn} .readTerrain=${this.readTerrain} .readLand=${this.readLand}
                       .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .readSails=${id === 'wrlds' ? lab.readSails : undefined}

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
-import { clocksHanded, settingsInClocks } from './shader-clocks.mjs'
+import { clocksHanded, packed, settingsInClocks } from './shader-clocks.mjs'
 
 const folder = 'src/gpu/'
 const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
-  .map(async (name) => [name, (await readFile(folder + name, 'utf8')).replace(/\/\/[^\n]*/g, '')])))
+  .map(async (name) => [name, packed(await readFile(folder + name, 'utf8'))])))
 const handed = clocksHanded(Object.values(shaders))
 const found = (clock) => Object.fromEntries(Object.entries(shaders).flatMap(([file, text]) => {
   const settings = [...new Set(settingsInClocks(text, handed).filter((place) => place.clock === clock).map(({ setting }) => setting))].sort()
@@ -45,6 +45,8 @@ const scene = {
   // The seed of the particles, which nothing moves by itself.
   'motes.wgsl': 'moteAir.x',
   'neon.wgsl': 'neonRange.w neonRange.y',
+  // The basin in the window of TOXIC. Its frequency comes from src/sim/effluent-clock.ts.
+  'outfall.wgsl': 'fluorescence.w',
   'palm-grove.wgsl': 'frond.w',
   'palms.wgsl': 'frond.w',
   'planetarium.wgsl': 'worldCloud',
@@ -78,7 +80,7 @@ test('no further setting is multiplied into the time of the scene', () => {
 })
 
 test('those checks see a setting through names, brackets and vectors', () => {
-  const settings = (line) => settingsInClocks(`fn a(){${line}}`).map(({ clock, setting }) => `${clock} ${setting}`)
+  const settings = (line) => settingsInClocks(packed(`fn a(){${line}}`)).map(({ clock, setting }) => `${clock} ${setting}`)
   for (const [line, ...wanted] of [
     ['let a=g.eye.w*g.waves.y;', 'scene waves.y'],
     ['let a=sin(.3*g.waves.y*g.eye.w+2.);', 'scene waves.y'],
@@ -87,6 +89,8 @@ test('those checks see a setting through names, brackets and vectors', () => {
     ['let a=g.eye.w/(1.+g.waves.y);', 'scene waves.y'],
     ['let a=clockCells(fallFlight(t),6.*g.cell.x,0.);', 'falls cell.x'],
     ['let by=vec2f(1.,g.cell.x);let a=fallScaled(p,by);', 'falls cell.x'],
+    ['let a = sin( g.eye.w * 2. * PI * g.waves.y );', 'scene waves.y'],
+    ['let a = 1. - (2. * cos(g.eye.w\n      * g.waves.y)); // by g.wind.x', 'scene waves.y'],
     ['let a=sin(g.eye.w*2.)*g.waves.y;'],
     ['let a=g.eye.w*2.+g.waves.y;'],
     ['let a=clockScaled(fallFlight(t),6.*g.cell.x,FOLDS);'],

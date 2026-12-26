@@ -96,6 +96,22 @@ export async function checkToxic(page) {
     const glow = await boxOf('panel-meter >> nth=0'), flecks = await boxOf('panel-meter >> nth=1')
     await page.mouse.click(glow.x + glow.width / 2, glow.y + glow.height * .3)
     near(await last('wasteGlow'), 3, .05, 'the middle of the scale')
+    // The mark and the needle are where the hand is in the very next picture.
+    await use({ wastePulse: 0 })
+    for (const [part, key, most] of [['panel-meter >> nth=0', 'wasteGlow', 6], ['panel-meter >> nth=1', 'wasteFlecks', 2]]) {
+      const face = await boxOf(part)
+      for (const x of [.25, .7]) {
+        await page.mouse.click(face.x + face.width * x, face.y + face.height * .4)
+        await wait()
+        const [value, mark, needle] = await panel.locator(part).evaluate((el) => [el.value,
+          ...['g:not(.needle)', '.needle'].map((name) => Number(/rotate\(([-\d.]+)/.exec(el.renderRoot.querySelector(name).getAttribute('transform'))[1]))])
+        assert.equal(value, await now(key))
+        assert.ok(x < .5 ? value < most / 2 : value > most / 2, `${key} ${value}`)
+        near(needle, mark, .02, `${key}: the needle and its mark`)
+      }
+    }
+    await use({ wastePulse: .5 })
+    await asked()
     await drag(flecks, [.5, .3], [1.2, .9])
     assert.equal(await last('wasteFlecks'), 2, 'past its end it stays there')
     const strip = await boxOf('pulse-strip')
@@ -104,6 +120,26 @@ export async function checkToxic(page) {
     await slider('Pulse frequency').press('ArrowLeft')
     near(await now('wasteRate'), 2.99, 1e-9, 'one step of the keyboard')
     await asked()
+
+    // A hand on a drawing lets go when another scene comes, and writes nothing into it.
+    for (const [part, x, y] of [['outfall-glass', .4, .7], ['sight-tube', .5, .3], ['sight-tube', .5, .9], ['panel-meter >> nth=0', .5, .3], ['panel-meter >> nth=1', .5, .3], ['pulse-strip', .4, .4]]) {
+      await use({ ...waste, scum: .75, sludge: .8, flocSize: 1, flocTravel: .67, wasteGlow: 2, wasteFlecks: 1, wastePulse: .5, wasteRate: 1 })
+      const box = await boxOf(part)
+      await drag(box, [x, y], [x + .1, y + .1], false)
+      assert.ok((await asked()).length, `${part} is in the hand`)
+      await host.evaluate((el) => {
+        el.settings = el.base = window.model.applyPatch(el.base, { scum: .3, sludge: .3, flocSize: 2, flocTravel: 0, wasteGlow: 1, wasteFlecks: .5, wastePulse: .2, wasteRate: 2 })
+        el.owner = {}
+      })
+      await wait()
+      await page.mouse.move(box.x + .6 * box.width, box.y + .6 * box.height, { steps: 3 })
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      assert.deepEqual(await asked(), [], `${part} lets go in another scene`)
+    }
+    // The next press takes hold again.
+    await drag(await boxOf('sight-tube'), [.5, .1], [.5, .2])
+    assert.ok((await asked()).length)
 
     // A look sets every value here, says when it was changed, and is forgotten in another scene.
     await picker.click()

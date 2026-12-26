@@ -1354,6 +1354,10 @@ export class Renderer {
   get sailTurns() {
     return this.optics.sailTurns
   }
+  /** How far the light of toxic waste is in its pulse, from 0 to 1. */
+  get wasteTurn() {
+    return this.optics.effluent.turn
+  }
   get inkTurns() {
     return this.optics.inkTurns
   }
@@ -2514,7 +2518,7 @@ export class Renderer {
         stationUniforms(s, sim.roofAge + exposureStep, sim.roofShift),
         foundryUniforms(s, sim.drumFires.heat),
         sim.drumFires.uniforms(),
-        effluentUniforms(s),
+        effluentUniforms(clock.effluent.tick(camera.pictureTime, s)),
         liminalUniforms(s),
         galleryData(s,clock,camera.reducedMotion),
         machinesUniforms(s),
