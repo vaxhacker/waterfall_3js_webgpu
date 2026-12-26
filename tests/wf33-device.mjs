@@ -73,6 +73,10 @@ export async function checkWf33(page) {
     await key('Vapor').click()
     assert.deepEqual(await view.evaluate((el) => el.woken), ['Wf33'])
 
+    await key('Brine').click()
+    assert.match(await synth.locator('.display').textContent(), /04\s+Brine/)
+    assert.deepEqual(await synth.locator('vector-field figcaption').allTextContents(), ['Bird', 'Gong', 'Pond', 'Pulse'])
+
     const issues = await synth.evaluate(async (el) => {
       const problems = []
       const pad = el.shadowRoot.querySelector('vector-field')

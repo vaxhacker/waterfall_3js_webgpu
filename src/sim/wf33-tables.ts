@@ -2,7 +2,7 @@
  * The drawn waves of the WF-33: one cycle each, computed from a list of
  * harmonics. There are no recordings.
  */
-export const tableNames = ['Voices', 'Strings', 'Breath', 'Digital', 'Square'] as const
+export const tableNames = ['Voices', 'Strings', 'Breath', 'Digital', 'Square', 'Bird', 'Gong', 'Pond', 'Pulse'] as const
 export type TableName = (typeof tableNames)[number]
 
 /** A power of two. */
@@ -12,8 +12,18 @@ export const tableSize = 1024
 export const tableHarmonics = Array.from({ length: 18 }, (_, i) => Math.round(400 * 2 ** (-i / 2)))
 
 const bell = (hz: number, center: number, width: number) => Math.exp(-(((hz - center) / width) ** 2))
+// Brine uses the relative strengths of the first 24 harmonics of four
+// single tones. The oscillator supplies phase and pitch. Roll the top off
+// gently as the notes climb. See docs/audio/WATERFALL-33.md for sources.
+const spectrum = (...levels: number[]) => (k: number, hz: number) =>
+  (levels[k - 1] ?? 0) / 100 / (1 + (hz / 6500) ** 4)
+
 /** Strength of harmonic `k`, which lies at `hz`. */
 const recipes: Record<TableName, (k: number, hz: number) => number> = {
+  Bird: spectrum(69, 59, 3, 3, 100, 3, 3, 3, 2, 22, 2, 2, 3, 3, 27, 2, 2, 2, 2, 10, 2, 2, 2, 2),
+  Gong: spectrum(51, 100, 2, 94, 2, 3, 2, 3, 2, 44, 1, 2, 1, 1, 1, 2, 0, 1),
+  Pond: spectrum(100, 14, 10, 30, 2, 1, 3, 1, 1, 1, 1, 0, 0, 0, 0, 1),
+  Pulse: spectrum(88, 100, 94, 91, 54, 63, 22, 34, 14, 16, 5, 17, 6, 21, 6, 23, 5, 15, 12, 11, 6, 4, 4, 12),
   Voices: (k, hz) =>
     (0.05 + bell(hz, 620, 190) + 0.55 * bell(hz, 1080, 200) + 0.26 * bell(hz, 2650, 330) + 0.12 * bell(hz, 3500, 500)) / k ** 0.5,
   Strings: (k, hz) => (1 + 0.8 * bell(hz, 2400, 1500)) / k / (1 + (hz / 9000) ** 4),

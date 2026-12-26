@@ -1,5 +1,5 @@
 /**
- * The window of the WF-33: three sounds, the field with its stick, the
+ * The window of the WF-33: four sounds, the field with its stick, the
  * path the stick can take, and a few sliders.
  */
 import { html, type PropertyValues } from 'lit'
