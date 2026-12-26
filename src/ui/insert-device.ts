@@ -2,6 +2,9 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
 import { busAudible, mixKey } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
+import { emit } from './events'
+import './face-picker'
+import type { ModelMenu } from './insert-model'
 import { OutputDevice } from './output-device'
 import './picture-choice'
 import type { PictureOption } from './picture-choice'
@@ -70,6 +73,24 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
   }
   protected choice(key: Key, options: readonly string[], label: string = this.design.controls[key][0]) {
     return this.indexed(this.keys[key], label, options)
+  }
+  protected modelPicker<T extends string>(key: Key, menu: ModelMenu<T>, label: string) {
+    const field = this.keys[key], { options, preview } = menu
+    const choose = (event: CustomEvent<T>) => {
+      event.stopPropagation()
+      const index = options.findIndex(item => item.id === event.detail)
+      if (index >= 0) this.pick(key, index)
+    }
+    return html`<face-picker .label=${label} .setting=${field} .hint=${this.design.advice[key]}
+      .value=${options[Math.round(this.settings[field])]?.id} .options=${options} .preview=${preview}
+      @focusin=${() => emit(this, 'focus-mix', field)} @choose=${choose}></face-picker>`
+  }
+  protected model<T extends string>(key: Key, menu: ModelMenu<T>) {
+    const label = this.design.controls[key][0]
+    return html`<div class="device-choice">
+      <div class="model"><span>${label}</span>${this.modelPicker(key, menu, label)}</div>
+      ${this.routing(this.keys[key], label)}
+    </div>`
   }
   protected pictures(key: Key, options: readonly PictureOption[],
     value = String(Math.round(this.settings[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {

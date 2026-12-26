@@ -1,7 +1,8 @@
 import { html, type PropertyValues } from 'lit'
-import { blkhole, holeModels, holePresets, type HoleKey } from '../sim/blkhole-design'
+import { blkhole, holePresets, type HoleKey } from '../sim/blkhole-design'
 import { trackName } from '../sim/insert-design'
 import './hole-lens'
+import { holeMenu } from './hole-menu'
 import { InsertDevice } from './insert-device'
 import './performance-pad'
 import type { PerformancePad } from './performance-pad'
@@ -88,7 +89,7 @@ export class BlkholeDevice extends InsertDevice<HoleKey> {
         ${this.latch('audioHoleHold', 'Freeze tail')}
       </div>`)}
       <div class="vintage">
-        ${this.choice('audioHoleModel', holeModels)}
+        ${this.model('audioHoleModel', holeMenu)}
         <performance-pad momentary label="Hold" .preview=${this.hold} ?data-engaged=${this.holding}
           .disabled=${!this.active || this.status !== 'active'}
           hint="Freeze while pressed. Release to return to the latched Freeze and Infinite settings."></performance-pad>

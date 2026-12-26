@@ -123,3 +123,28 @@ color-console {
   .mode-example figcaption { font-size: 42px; }
   .mode-example small { font-size: 35px; }
 }
+
+/* The same 902 px working width as an instrument in the preview window. */
+.insert-example {
+  margin: 0;
+  padding: 25px;
+  background: linear-gradient(130deg,#253644,#111b26);
+  border: 1px solid #a8c4d44d;
+  border-radius: 10px;
+  color: #e1e9ee;
+  font: 500 30px/1.3 system-ui,sans-serif;
+}
+.insert-example figcaption { margin: 0 8px 22px; }
+.insert-example small {
+  display: block;
+  color: #8decd1;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  font: bold 23px/1.2 ui-monospace,monospace;
+}
+.insert-example strong {
+  display: block;
+  margin: 7px 0 10px;
+  color: #ffe6b9;
+  font: 800 italic 53px/1.15 system-ui,sans-serif;
+}
