@@ -3,7 +3,7 @@ import type { BoulderShape } from '../sim/boulder-shapes'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
 import { readRocks, type RockMaterial } from '../sim/placed-rocks'
-import { rockProblem, RockViewer, type RockView } from '../sim/rock-view'
+import { rockProblem, RockViewer, type RockView, type StoneWater } from '../sim/rock-view'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { BoulderFalls, BoulderStatus, RocksChange } from './boulder-falls'
@@ -24,6 +24,7 @@ import './stone-chips'
 /** The scene whose first boulder turned Rock spray on, until someone moves
  * that setting. The window may be closed in between. */
 let sprayed: string | undefined
+const stillWater: readonly StoneWater[] = []
 const counted = ['', 'One boulder', 'Two boulders', 'Three boulders', 'Four boulders', 'Five boulders', 'Six boulders', 'Seven boulders', 'All eight boulders']
 
 /** Up to eight boulders at the foot of the falls, and the cliffs around them.
@@ -53,8 +54,6 @@ export class BoulderStudio extends SettingsPanel {
   /** The window's own falls are complete, or somebody already reaches for a boulder. */
   declare private drawn: boolean
   private readonly viewer = new RockViewer()
-  /** Looks at the water to skip, until the scene has caught up with the pile. */
-  private stale = 0
   private fullTimer = 0
   /** The scene that is ready for its first boulder. */
   private ready: string | undefined
@@ -66,7 +65,7 @@ export class BoulderStudio extends SettingsPanel {
     this.status = { count: 0, material: 'Slate', returning: false }
     this.full = this.drawn = false
     this.cleared = ''
-    new VisibleMeter(this, 250, () => !this.preview, () => this.look())
+    new VisibleMeter(this, 100, () => !this.preview && !!this.settings?.rocks, () => this.look())
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -83,17 +82,13 @@ export class BoulderStudio extends SettingsPanel {
   private readonly measure = () => {
     const width = this.clientWidth
     if (!width) return
-    const layout = boulderLayout(width, innerWidth, innerHeight)
+    const layout = boulderLayout(width, innerWidth, innerHeight, this.renderRoot.querySelector('details')?.open)
     if (JSON.stringify(layout) !== JSON.stringify(this.layout)) this.layout = layout
   }
   /** Which boulders the water reaches, from the renderer's own contacts. */
   private look() {
-    if (this.stale) {
-      this.stale--
-      return
-    }
-    const terrain = this.readTerrain?.(), transit = this.readTransit?.()
-    this.view = terrain && transit ? this.viewer.read(this.live ?? this.settings, terrain, transit) : undefined
+    const terrain = this.readTerrain?.(), transit = this.readTransit?.(), live = this.live ?? this.settings
+    this.view = terrain && transit && live.rocks === this.settings.rocks ? this.viewer.read(live, terrain, transit) : undefined
   }
 
   private get falls() { return this.renderRoot.querySelector<BoulderFalls>('boulder-falls') }
@@ -112,7 +107,6 @@ export class BoulderStudio extends SettingsPanel {
     this.cleared = ''
     this.full = false
     this.view = undefined
-    this.stale = 2
     if (rocks !== this.settings.rocks) this.tune(patch)
   }
   private readonly go = () => { this.drawn = true }
@@ -139,6 +133,7 @@ export class BoulderStudio extends SettingsPanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     const before = changed.get('settings'), now = this.settings
+    if ((before && (before.rocks !== now.rocks || before.rockSpray !== now.rockSpray)) || changed.has('sceneName')) this.view = undefined
     if (before?.rockSpray === 1 && now.rockSpray !== 1) sprayed = undefined
     // Bring back is for the scene the boulders came from, until something else
     // changes. Rock spray may have left with them.
@@ -160,21 +155,28 @@ export class BoulderStudio extends SettingsPanel {
   /** The words under the stones, and the buttons that go with them. */
   private words(): { text: string; note?: string | undefined; actions: LineAction[] } {
     const { status: { chosen, count, returning }, settings: s } = this, actions: LineAction[] = []
+    if (this.status.cancelling) return { text: 'Release to cancel', actions }
+    if (this.status.replacing) return { text: `Replace ${this.status.replacing} on release`, actions }
     if (returning) return { text: 'Let go to put it back', actions }
     if (this.full) return { text: 'No free place left', actions }
-    const passes = count && !s.rockSpray ? 'Rock spray is off' : count && riverFlow(this.live ?? s) <= 0 ? 'No water is falling' : undefined
+    const live = this.live ?? s
+    const passes = count && !live.rockSpray ? 'Rock spray is off' : riverFlow(live) <= 0 ? 'No water is falling' : undefined
     if (chosen) {
       const wet = this.view?.wet, dry = wet?.length === count && wet[chosen.before]! < .02
+      const water = this.view?.water[chosen.before], left = water?.left
+      const direction = chosen.shape === 'Wedge' && left !== undefined
+        ? left > .55 ? 'Runs left' : left < .45 ? 'Runs right' : 'Both sides' : undefined
+      const note = water && water.level >= 1 ? 'Under water' : dry ? 'Dry in this scene' : direction
       actions.push({ id: 'turn', label: 'Turn' }, { id: 'back', label: 'Put back' })
-      return { text: `${chosen.shape}, ${chosen.material.toLowerCase()}`, note: passes ?? (dry ? 'Dry in this scene' : undefined), actions }
+      return { text: `${chosen.shape}, ${chosen.material.toLowerCase()}`, note: passes ?? note, actions }
     }
     if (!count) {
       if (this.cleared) actions.push({ id: 'undo', label: 'Bring back' })
-      return { text: 'Drag a boulder into the falls.', actions }
+      return { text: 'Drag a boulder into the falls.', note: passes, actions }
     }
     if (!s.rockSpray) actions.push({ id: 'spray', label: 'Turn it on' })
     actions.push({ id: 'clear', label: 'Clear' })
-    return { text: counted[count]!, note: passes, actions }
+    return { text: counted[count]!, note: passes ?? 'Material applies to all', actions }
   }
   /** The stone that the chosen boulder, or every one of them, is cut from. */
   private get stone() {
@@ -194,15 +196,21 @@ export class BoulderStudio extends SettingsPanel {
 
   private bouldersLine() {
     const { text, note, actions } = this.words()
-    return html`<stone-chips .value=${this.stone} .pictures=${this.pictures} @stone-pick=${(e: CustomEvent<RockMaterial>) => this.falls?.recut(e.detail)}></stone-chips>
+    const scope = this.status.chosen ? 'selected boulder' : this.status.count ? 'all boulders' : 'next boulder'
+    return html`<stone-chips .scope=${scope} .value=${this.stone} .pictures=${this.pictures} @stone-pick=${(e: CustomEvent<RockMaterial>) => this.falls?.recut(e.detail)}></stone-chips>
       <say-line .text=${text} .note=${note} .actions=${actions} @line-act=${this.act}></say-line>`
   }
 
   protected override render() {
     const s = this.settings, problem = rockProblem(this.live ?? s), { layout } = this
+    const live = this.live ?? s
+    // Until the renderer catches up, never paint the previous rock's runoff.
+    const fallback = this.readTerrain && !this.preview ? stillWater : undefined
+    const water = problem || !live.rockSpray ? stillWater : this.view?.water ?? fallback
     return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}${layout.bank ? ' banked' : ''}`} aria-label="Boulder"
       style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px">
       <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .closed=${!!problem}
+        .water=${water} .flowing=${!problem && riverFlow(live) > 0}
         .running=${!!this.running} .preview=${!!this.preview} @rocks-change=${this.change} @shape-tap=${this.add} @boulder-status=${this.told}
         @falls-drawn=${this.go} @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
       ${problem ? html`<p class="why">${problem}${s.rocks ? ' Your boulders are kept, but not shown.' : ''}</p>`
@@ -210,8 +218,10 @@ export class BoulderStudio extends SettingsPanel {
           @shape-grab=${({ detail: { event, shape } }: CustomEvent<ShapeGrab>) => this.falls?.fetch(event, shape)}></boulder-shelf>
         <div class="lower">${this.bouldersLine()}</div>`}
     </section>
-    <rock-formation-controls .settings=${s} .pins=${this.pins}></rock-formation-controls>
-    <maker-mark></maker-mark>`
+    <details @toggle=${this.measure}>
+      <summary><span>Cliffs</span><small>Terrain and minerals</small><maker-mark></maker-mark></summary>
+      <rock-formation-controls .settings=${s} .pins=${this.pins}></rock-formation-controls>
+    </details>`
   }
 }
 customElements.define('boulder-studio', BoulderStudio)

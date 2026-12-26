@@ -2,17 +2,41 @@ import type { CascadeTransit } from './cascade'
 import { riverFlow } from './discharge'
 import { shareOf } from './liquid-mix'
 import { rockBlocked } from './placed-rocks'
+import { poolStage } from './ripples'
 import { RockContact, rockStride } from './rock-contact'
 import type { Settings } from './settings'
 import type { Terrain } from './terrain'
 
+/** A placed pile has its own terrain. Share the renderer's CPU-side contacts
+ * without reading back from the GPU or simulating the falls twice. */
+interface Frame { contact: RockContact; revision: number; level: number; text: string }
+const frames = new WeakMap<Terrain, Frame>()
+export function showRockWater(terrain: Terrain, contact: RockContact, level: number, text: string) {
+  const last = frames.get(terrain), revision = contact.revision
+  // RockContact recomputes at centimetre intervals. Reuse the frame between them.
+  const stage = Math.round(level * 100) / 100
+  if (last?.contact === contact && last.revision === revision && last.level === stage && last.text === text) return
+  frames.set(terrain, { contact, revision, level: stage, text })
+}
+
+export interface StoneWater {
+  /** Strength of the impact at each point across the top and flow off the stone. */
+  readonly crown: Float32Array
+  readonly outlets: Float32Array
+  readonly left: number | undefined
+  /** Pool height as a proportion of this rock's height. */
+  readonly level: number
+}
+
 export interface RockView {
+  /** Only actual water appears in the drawing. */
+  readonly water: readonly StoneWater[]
   /** How much of its width the water covers, for each boulder, in the order of the places. */
   readonly wet: readonly number[]
   /** Share of the falls that meets a placed rock, 0 to 1. */
   readonly taken: number
 }
-const dry: RockView = { wet: [], taken: 0 }
+const dry: RockView = { water: [], wet: [], taken: 0 }
 
 /** Why the falls can't break on a boulder in this scene right now. With less
  * than half water the rest passes them by, and they stand there dry. */
@@ -29,23 +53,32 @@ export function rockProblem(s: Settings) {
 export class RockViewer {
   private readonly contact = new RockContact()
   private readonly probe = { settings: undefined as Settings | undefined, scene: undefined as Settings | undefined }
-  private last: { revision: number; view: RockView } | undefined
+  private last: { contact: RockContact; revision: number; strength: number; view: RockView } | undefined
 
   read(s: Settings, terrain: Terrain, transit: CascadeTransit): RockView {
-    const { contact, probe } = this, { rocks } = terrain
+    const { probe } = this, { rocks } = terrain
     if (!rocks?.length || rockProblem(s) || riverFlow(s) <= 0) return dry
-    if (probe.settings !== s) {
-      probe.settings = s
-      // Live settings read through a prototype, which a spread would lose.
-      probe.scene = Object.assign(Object.create(s) as Settings, { rockSpray: 1 })
+    const frame = frames.get(terrain)
+    // A replacement or a turn can keep the count unchanged.
+    if (frame && (frame.text !== s.rocks || frame.revision !== frame.contact.revision)) return dry
+    const level = frame?.level ?? Math.round(poolStage(s, 0) * 100) / 100
+    const strength = Math.min(1, s.rockSpray)
+    const contact = frame && strength ? frame.contact : this.contact
+    if (contact === this.contact) {
+      if (probe.settings !== s) {
+        probe.settings = s
+        // Live settings read through a prototype, which a spread would lose.
+        probe.scene = Object.assign(Object.create(s) as Settings, { rockSpray: 1 })
+      }
+      contact.update(probe.scene!, terrain, transit, level)
     }
-    contact.update(probe.scene!, terrain, transit)
-    if (this.last?.revision === contact.revision) return this.last.view
+    if (this.last?.contact === contact && this.last.revision === contact.revision && this.last.strength === strength) return this.last.view
     const { placed, strikes } = contact
     let taken = 0
     for (let i = 2; i < strikes.length; i += 4) taken += strikes[i]! / (strikes.length / 4)
-    const view = { wet: rocks.map((_, i) => placed[i * rockStride + 12]!), taken }
-    this.last = { revision: contact.revision, view }
+    const water = rocks.map((rock, i) => ({ ...contact.waterAt(i, strength), level: level / rock.top }))
+    const view = { water, wet: rocks.map((_, i) => placed[i * rockStride + 12]!), taken }
+    this.last = { contact, revision: contact.revision, strength, view }
     return view
   }
 }

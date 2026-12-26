@@ -342,7 +342,7 @@ export async function checkGrainRender(page) {
       position: 0,
       get side() { return this.reverse ? 'B' : 'A' },
       get reverse() { return this.position > 0.5 },
-      slot: (side) => ({ settings: side === 'A' ? a : b }),
+      shown: (side) => ({ settings: side === 'A' ? a : b }),
     }
     const states = []
     const times = [0, 0.5, 0.9, 1.25, 1.65, 2.05, 2.36, 2.65]
