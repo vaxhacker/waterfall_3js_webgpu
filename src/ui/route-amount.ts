@@ -1,7 +1,9 @@
-import { css, html, LitElement } from 'lit'
+import { html, LitElement } from 'lit'
+import { routeDigits } from './route-digits'
 import { percent } from './input-routing'
 import focus from './styles/focus.css'
-import slider from './styles/slider.css'
+import display from './styles/route-display.css'
+import styles from './styles/route-amount.css'
 
 /** Signed, destination-local gain. A focused numeric draft survives live meter updates. */
 export class RouteAmount extends LitElement {
@@ -11,21 +13,7 @@ export class RouteAmount extends LitElement {
   declare label: string
   declare amount: number
   declare private typing: boolean
-  static override styles = [slider, focus, css`
-    :host { display:grid; grid-template-columns:minmax(0,1fr) 4.6em; align-items:center; gap:7px; min-width:0; }
-    input[type=range] {
-      min-width:0; margin:0; height:28px;
-      --track:linear-gradient(90deg, #91aab844 var(--lo), var(--aqua) var(--lo) var(--hi), #91aab844 var(--hi)),
-        linear-gradient(90deg,transparent calc(50% - 1px),currentColor 0 calc(50% + 1px),transparent 0);
-    }
-    button, input[type=number] {
-      box-sizing:border-box; width:100%; min-width:0; height:28px; border-radius:4px; padding:0 2px;
-      font:600 12px ui-monospace,monospace; background:#0002; border:1px solid transparent;
-      color:var(--aqua); text-align:center; margin:0; cursor:text;
-    }
-    button:hover, input[type=number] { border-color:currentColor; }
-    input[type=number] { appearance:textfield; }
-  `]
+  static override styles = [display, focus, styles]
   override focus() { this.renderRoot.querySelector('input')?.focus({ preventScroll: true }) }
   private change(value: number) {
     if (value !== this.amount) this.dispatchEvent(new CustomEvent('edit-amount', { detail: value }))
@@ -48,11 +36,15 @@ export class RouteAmount extends LitElement {
   protected override render() {
     const value = Number((this.amount * 100).toFixed(4))
     const text = percent(this.amount)
-    return html`<input id="amt" type="range" min="-100" max="100" step="1"
-      .value=${String(value)} aria-label=${this.label} aria-valuetext=${text}
-      aria-description="Zero stops movement. Negative amounts reverse it."
-      style="--lo:${50 + Math.min(0, value)/2}%;--hi:${50 + Math.max(0, value)/2}%"
-      @input=${(e: Event) => this.change((e.currentTarget as HTMLInputElement).valueAsNumber / 100)}>
+    return html`<div class="lcd">
+      <div class="scale">
+        <div class="legend" aria-hidden="true"><span>−</span>AMOUNT<span>+</span></div>
+        <input id="amt" type="range" min="-100" max="100" step="1"
+          .value=${String(value)} aria-label=${this.label} aria-valuetext=${text}
+          aria-description="Zero stops movement. Negative amounts reverse it."
+          style="--lo:${50 + Math.min(0, value)/2}%;--hi:${50 + Math.max(0, value)/2}%"
+          @input=${(e: Event) => this.change((e.currentTarget as HTMLInputElement).valueAsNumber / 100)}>
+      </div>
       ${this.typing ? html`<input type="number" min="-100" max="100" step="any" required
         aria-label="Amount %" .value=${String(value)}
         @blur=${(e: Event) => this.finish(e.currentTarget as HTMLInputElement, true)}
@@ -63,7 +55,8 @@ export class RouteAmount extends LitElement {
             void this.finish(e.currentTarget as HTMLInputElement, e.key === 'Enter', true)
           }
         }}>` : html`<button type="button" aria-label=${'Type ' + this.label + ' · ' + text}
-          @click=${this.type}>${text}</button>`}`
+          @click=${this.type}>${routeDigits(text)}%</button>`}
+    </div>`
   }
 }
 customElements.define('route-amount', RouteAmount)

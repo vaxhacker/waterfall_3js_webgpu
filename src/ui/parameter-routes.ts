@@ -8,6 +8,7 @@ import { icon } from './icons'
 import './route-range'
 import focus from './styles/focus.css'
 import slider from './styles/slider.css'
+import panel from './styles/route-panel.css'
 import styles from './styles/parameter-routes.css'
 
 export const lfoColors: Record<Channel, string> = {
@@ -19,7 +20,7 @@ export const lfoColors: Record<Channel, string> = {
 /** The route strip also works on its own below a field, plot or VST-style dial.
  * Hold and keyboard access use the same popover without moving other controls. */
 export class ParameterRoutes extends LitElement {
-  static override styles = [focus,slider,styles]
+  static override styles = [focus, slider, panel, styles]
   static override properties: PropertyDeclarations = {
     mask: { type: Number },
     param: { type: String },
@@ -248,7 +249,7 @@ export class ParameterRoutes extends LitElement {
     const name = 'LFO ' + channel
     const amount = this.amounts?.[bit] ?? 1
     const depth = this.sources?.[`depth${channel}`]
-    return html`<div class="amount" popover=${this.docked ? nothing : 'manual'} role="group"
+    return html`<div class="amount route-panel" popover=${this.docked ? nothing : 'manual'} role="group"
       aria-label=${name + ' mapping · ' + label}
       @keydown=${(e: KeyboardEvent) => {
         e.stopPropagation()
@@ -257,9 +258,10 @@ export class ParameterRoutes extends LitElement {
           this.closeAmount()
         }
       }}>
-      <div class="row">
-        <strong>${name} → ${label}</strong>
-        <button class="map" aria-label="Close amount" @click=${this.closeAmount}>${icon('close', 14)}</button>
+      <div class="row route-title">
+        <b style=${'--signal:' + lfoColors[channel]}>${name}</b>
+        <strong>${label}</strong>
+        <button class="map route-key" aria-label="Close amount" @click=${this.closeAmount}>${icon('close', 14)}</button>
       </div>
       <route-amount .label=${name + ' amount · ' + label} .amount=${amount}
         @edit-amount=${(e: CustomEvent<number>) => this.setAmount(bit, e.detail)}></route-amount>
@@ -268,7 +270,7 @@ export class ParameterRoutes extends LitElement {
           emit(this, 'route-amount', { key: this.param, bit, amount, range: e.detail })}></route-range>
       <div class="row links">
         <small>${depth === undefined ? '' : 'Shared depth ' + depth + '%'}</small>
-        <button class="link-toggle" @click=${() => {
+        <button class="link-toggle route-key" @click=${() => {
           this.closeAmount()
           emit(this, 'map-lfo', { key: this.param, bit })
         }}>${this.mask & bit ? 'Disconnect' : 'Connect'}</button>
