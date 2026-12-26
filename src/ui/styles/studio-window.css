@@ -292,7 +292,7 @@ small {
 :host(#fathomz) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#fathomz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#fathomz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The basin of Mr. MUDD takes the height that its controls leave. */
+/* The basin of Mr. BOILS takes the height that its controls leave. */
 :host(#mudd) {
   --window-width: 880px;
   --window-height: min(820px, 100dvh - 16px);

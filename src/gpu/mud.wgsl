@@ -1,4 +1,4 @@
-// The example basin of Mr. MUDD. Four passes draw it: the lie of the mud seen
+// The example basin of Mr. BOILS. Four passes draw it: the lie of the mud seen
 // from above, its slopes, the picture, and what flies over it. Everything is
 // worked out from the numbers in `look`, so a resting scene rests here too.
 struct Look {
