@@ -372,7 +372,8 @@ export class Crossfader {
       return true
     }
     this.phase += (this.velocity * dt) / this.passTime
-    if (this.phase >= 1 || this.phase <= 0) {
+    // A beat can leave zero travel time, or too little to move off 1 after rounding.
+    if (this.velocity > 0 ? this.phase >= 1 : this.phase <= 0) {
       this.phase = Math.max(0, Math.min(1, this.phase))
       this.stop()
     }
