@@ -133,3 +133,51 @@ input:focus-visible { accent-color: #ffda7e; }
 @media (forced-colors: active) {
   [aria-pressed=true] { outline: 2px solid Highlight; }
 }
+
+/* Only cue edits have a dedicated screen. Keep the live A/B rail compact. */
+article[data-tour] {
+  padding: clamp(8px, 2cqi, 15px);
+  max-height: calc(100dvh - 16px);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+[data-tour] > * { flex: none; }
+[data-tour] header { padding-bottom: 10px; }
+[data-tour] button, [data-tour] .grid button { min-height: 35px; }
+[data-tour] .display { display: grid; gap: 0; padding: 4px; }
+[data-tour] .screen { width: 100%; }
+[data-tour] .readout {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 8px 6px 4px;
+}
+[data-tour] strong { grid-column: 1; }
+[data-tour] .duration { grid-row: 2; grid-column: 2; color: #e5efff; }
+[data-tour] output { grid-column: 2; grid-row: 1; }
+[data-tour] .readout small { grid-column: 1; }
+[data-tour] .scrub input { height: 32px; }
+[data-tour] summary { padding-block: 11px; }
+[data-tour] footer { gap: 7px; }
+[data-tour] footer button:first-child:nth-last-of-type(3) { margin-right: auto; }
+@container toaster (width >= 630px) {
+  [data-tour] .console {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 14px;
+  }
+  [data-tour] .display { grid-column: 1; grid-row: 1 / 3; align-content: start; }
+  [data-tour] .scrub { grid-column: 1; grid-row: 3; }
+  [data-tour] .banks { grid-column: 2; grid-row: 1; }
+  [data-tour] .grid { grid-column: 2; grid-row: 2 / 4; }
+  [data-tour] .grid[data-bank=Wipes] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  [data-tour] .grid button { align-content: center; padding-inline: 1px; }
+  [data-tour] .grid svg { height: 26px; }
+  [data-tour] .grid span { display: block; overflow-wrap: anywhere; }
+}
+@container toaster (width < 330px) {
+  [data-tour] footer { gap: 5px; }
+  [data-tour] footer button { padding-inline: 4px; }
+}
