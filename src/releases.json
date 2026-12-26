@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.11.1",
+    "title": "Smooth the crest of the falls",
+    "changes": [
+      "In Hidden Sanctuary and other scenes, the water keeps its color as it rolls over the ledge. The abrupt band across the top of the falling water is gone."
+    ]
+  },
+  {
     "version": "1.11.0",
     "title": "Shape the falls, mix two views and play the light",
     "changes": [
