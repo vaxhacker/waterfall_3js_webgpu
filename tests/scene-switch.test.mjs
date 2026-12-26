@@ -494,3 +494,52 @@ test('a direct cut prepares only the incoming water, including when its rocks ar
     }
   }
 })
+
+test('gallery cards prepare only the miniature and draw its incoming water without synchronous compilation', async (t) => {
+  for (const [key, value] of Object.entries({ window: { setTimeout }, matchMedia: () => ({ matches: false }) })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key])
+  }
+  const lab = new m.Lab()
+  const { renderer, device, maps, output } = setup(m.preset(0))
+  lab.stage.attach(renderer)
+  Object.assign(lab, { device, maps, format: output.format })
+  const asyncPasses = [], syncPasses = []
+  const build = device.createRenderPipelineAsync, draw = device.createRenderPipeline
+  device.createRenderPipelineAsync = spec => {
+    asyncPasses.push(spec.fragment)
+    return build(spec)
+  }
+  device.createRenderPipeline = spec => {
+    syncPasses.push(spec.label)
+    return draw(spec)
+  }
+  // Keep the real command path through submission. Only pixel readback needs a browser.
+  const read = new Blob(['picture']), picture = lab.drawPicture
+  lab.drawPicture = (...args) => {
+    const job = picture(...args)
+    lab.stills.read = async () => read
+    return job
+  }
+  try {
+    for (const name of ['Jade Monsoon', 'Miners Falls', 'Jade Monsoon']) {
+      const index = m.presets.findIndex(preset => preset.name === name)
+      assert.ok(index >= 0)
+      asyncPasses.length = 0
+      assert.equal(await lab.drawFinishedPicture(index, new AbortController().signal), read)
+      assert.deepEqual(syncPasses, [], name)
+      for (const pass of asyncPasses) {
+        assert.ok(!['bambooRimFS', 'bambooWispFS', 'rainContactFS'].includes(pass?.entryPoint), pass?.entryPoint)
+        if (name === 'Miners Falls' && pass?.entryPoint === 'fallsFS') assert.equal(pass.constants.stainedWater, 1)
+      }
+    }
+    assert.equal(asyncPasses.length, 0, 'the first card is still warm')
+  } finally {
+    lab.stills?.dispose()
+    lab.miniatures.dispose()
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
