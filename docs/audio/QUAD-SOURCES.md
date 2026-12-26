@@ -76,3 +76,9 @@ Expect `pcm_s24le`, `48000`, `4` and `quad`. In FFmpeg, BL and BR mean rear left
 ## For a stereo sampler
 
 [Richard Devine’s Morphagene reel](https://freesound.org/people/makenoisemusic/sounds/411077/) was published by Make Noise under CC0. It is a stereo, 48 kHz, 32-bit WAV. Cut a short sound from the reel for a sampler. Keep the two channels together.
+
+### Offline listening page
+
+After `npm run build`, run `node build/nature-listening.mjs` with Chrome and FFmpeg installed. Open `.cache/nature-listening/Listen.html` for a stereo preview and eight scenes that work offline. When WF-33 has Brine, it accompanies each scene at 18%. Press its lit button to hear the recording alone.
+
+To add four-speaker downloads, pass the WAV directory from `nature-takes.mjs` as the last argument to `nature-listening.mjs`. Keep the whole output folder together, including the credits.
