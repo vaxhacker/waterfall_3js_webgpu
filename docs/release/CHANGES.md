@@ -13,6 +13,7 @@
 - Reopen a step in History and use Reset to return to the original settings for that step.
 - New seeds start with 1.14- and draw from all 588 scenes. Older seeds keep the same choices they had before Follow the Water.
 - ON AIR hides pending update notices while connecting, live or retrying. When the stream stops or fails to start, you get a fresh 15 seconds before a pending update can reload the page.
+- If a scene needs a library picture, the app prepares the small preview without loading shaders for a full-size view.
 
 ## 1.13.0 · Shape cliffs, place a herd and tune in to Night Glass FM
 
