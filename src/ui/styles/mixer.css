@@ -314,10 +314,10 @@ button:enabled:hover { border-color: var(--aqua); }
   white-space: nowrap;
   box-shadow: 0 0 0 1px #100d09, inset 0 1px #fff0bb, inset 0 -1px #61472f, 0 2px 2px #0007;
 }
-.plate company-seal { width: 35px; margin: 0; }
+.plate svg { width: 35px; margin: 0; }
 @container maker (width < 224px) {
   .plate { padding: 0 15px; font-size: 14px; }
-  .plate company-seal { display: none; }
+  .plate svg { display: none; }
 }
 @container maker (width < 158px) {
   .plate { padding: 0 5px; font-size: 12px; background-size: 0 0, 0 0, auto; height: 24px; }
@@ -325,8 +325,15 @@ button:enabled:hover { border-color: var(--aqua); }
 @container maker (width < 104px) {
   .plate { padding: 0; background: none; border: none; box-shadow: none; }
   .plate i { display: none; }
-  .plate company-seal { display: block; }
+  .plate svg { display: block; }
 }
 @container maker (width < 42px) {
   .plate { display: none; }
 }
+
+.dry-fx { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:5px; padding:6px }
+.dry-fx section { display:grid; justify-items:center; background:#192928; padding:6px; border:1px solid #ab916b66; border-radius:4px }
+.dry-fx button[aria-pressed=true] { color:#95efce; border-color:currentColor }
+.dry-fx small { grid-column:1/-1; text-align:center; color:#dac6a6 }
+.plate svg { flex:none }
+.plate i { letter-spacing:-.045em; text-shadow:0 1px #fff5 }

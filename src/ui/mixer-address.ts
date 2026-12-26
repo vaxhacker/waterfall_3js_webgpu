@@ -7,13 +7,13 @@ import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
 import { tapeLane } from '../sim/tape-design'
 
-export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Sound'
+export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Dry'
 export interface MixerAddress {
   track:TrackId
   device?:Editor
 }
 export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','Limiter']
+  if(id==='Master') return ['Dry','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','Limiter']
   if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb','BLKH0LE']
   return ['Source','Tape','EQ','Glue','Reverb','BLKH0LE']
 }
@@ -53,13 +53,13 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   }
   const bus=otherSources.find(([pattern])=>pattern.test(key))?.[1]
   if(bus)return{track:bus,device:'Source'}
-  return {track:'Master',device:'Sound'}
+  return {track:'Master',device:'Dry'}
 }
 
 export function mixerPath(key:string){
   const item=mixerAddress(key)
   if (!item) return
-  const title = item.device === 'Sound' ? 'Master sound'
+  const title = item.device === 'Dry' ? 'Dry DSP'
     : item.device === 'ReturnReverb' ? 'Reverb'
     : item.device === 'Reverb' ? 'Reverb insert' : item.device
   return ['Mixer', trackName(item.track), title].filter(Boolean).join(' › ')
