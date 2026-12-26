@@ -271,7 +271,6 @@ const introduced = once(() => Object.entries({
   bashBypass: defaults.bashBypass,
   saverBypass: defaults.saverBypass,
   hallBypass: defaults.hallBypass,
-  resortReplace: defaults.resortReplace,
   filmBypass: defaults.filmBypass,
   ...palace.defaults,
   ...lava.defaults, ...ingredientDials.defaults,

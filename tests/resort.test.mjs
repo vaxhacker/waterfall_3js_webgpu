@@ -14,7 +14,7 @@ const { outputFiles } = await build({
       export * from './src/sim/resort-programs'
       export { Simulation } from './src/sim/dynamics'
       export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
+      export { validateSettings, presetPatch, readTourPatch, restorePatch, sparsePatch, skipUnused } from './src/sim/config'
       export { assignable } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
       export { hallPrograms } from './src/sim/hall-programs'
@@ -43,6 +43,34 @@ function shell(s, preview = false) {
   const terrain = new m.Terrain(new Float32Array(vertices), vertices.length / 8, s.basin, s.depth)
   return { vertices, terrain }
 }
+
+test('saved pools and galleries keep the old banks while new patches carry their chosen landscape', () => {
+  for (const title of ['After Closing', 'Open All Winter']) {
+    const index = m.presets.findIndex(p => p.name === title)
+    const today = m.preset(index)
+    const old = { $mix: 1, bloom: 41 }
+    const open = patch => m.restorePatch(index, patch, () => Error(title), title)
+    const tour = patch => ({ ...today, ...m.readTourPatch(patch, title) })
+    const file = { ...today, hallCut: 1 }
+    for (const key of ['resortReplace', 'mushroomPatches', 'audioNightGlass']) delete file[key]
+    for (const settings of [open(old), tour(old), m.validateSettings(file)]) {
+      assert.equal(settings.hallCut, 1)
+      assert.equal(settings.resortReplace, 0)
+      assert.equal(m.sceneBase(settings), 'landscape')
+      assert.equal(settings.audioNightGlass, 0)
+    }
+    const base = today.hallBays ? 'gallery' : 'pool'
+    assert.equal(m.sceneBase(today), base)
+    const current = { ...today, bloom: 41, audioNightGlass: 62 }
+    const patch = m.presetPatch(index, current)
+    assert.deepEqual(m.sparsePatch(index, { bloom: 41, audioNightGlass: 62 }), patch)
+    const compact = JSON.parse(JSON.stringify({ settings: current }, m.skipUnused))
+    for (const settings of [open(patch), tour(patch), m.validateSettings(compact.settings)]) {
+      assert.equal(m.sceneBase(settings), base)
+      assert.deepEqual(settings, current)
+    }
+  }
+})
 
 test('Riveria patches recall only the design, not the gallery, camera, water or sound', () => {
   const keys = [...m.resortKeys].sort()

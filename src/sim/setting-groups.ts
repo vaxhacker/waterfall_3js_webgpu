@@ -69,6 +69,15 @@ type All<
 const all = <Part extends 'defaults' | 'controls' | 'advice' | 'choices'>(part: Part) =>
   Object.assign({}, ...settingGroups.map((group) => group[part])) as All<Part>
 
+// Night Glass and the pool switch extend older instruments. Their saved
+// positions come just before the first new group in 1.13. Keep later groups
+// at the end so a new slider can never move either of them.
+export function orderedGroups<Part extends 'defaults' | 'controls', Extra extends object>(part: Part, extra: Extra) {
+  const lists: object[] = settingGroups.map(group => group[part])
+  lists.splice(settingGroups.indexOf(patchSettings), 0, extra)
+  return Object.assign({}, ...lists) as All<Part> & Extra
+}
+
 export const groupDefaults = all('defaults')
 export const groupControls = all('controls')
 export const groupAdvice = all('advice')

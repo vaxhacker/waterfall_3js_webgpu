@@ -56,7 +56,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
-import { groupControls, groupDefaults } from './setting-groups'
+import { type groupDefaults, orderedGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
@@ -149,7 +149,9 @@ const lfoControls = Object.fromEntries(
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
-// Keep the original pool controls at their saved indices.
+// Keep the original field recorder and pool controls at their saved indices.
+const { audioNightGlass, ...originalAudio } = audioDefaults
+const { audioNightGlass: glassControl, ...originalAudioControls } = audioControls
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 export const motionDefaults = {
@@ -239,7 +241,7 @@ export const motionDefaults = {
   ...lifeDefaults,
   ...rippleDefaults,
   ...chainDefaults,
-  ...audioDefaults,
+  ...originalAudio,
   ...insertDefaults,
   routeAmounts: {},
   routeRanges: {},
@@ -689,7 +691,7 @@ export const controls = {
   ...lifeControls,
   ...rippleControls,
   ...chainControls,
-  ...audioControls,
+  ...originalAudioControls,
   ...insertControls,
   ...colorControls,
   ...gradeControls,
@@ -1064,8 +1066,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...groupControls,
-  resortReplace: replaceControl,
+  ...orderedGroups('controls', { audioNightGlass: glassControl, resortReplace: replaceControl }),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1280,9 +1281,7 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...groupDefaults,
-  // Links and saved work count on the order of settings. New ones go last.
-  resortReplace,
+  ...orderedGroups('defaults', { audioNightGlass, resortReplace }),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

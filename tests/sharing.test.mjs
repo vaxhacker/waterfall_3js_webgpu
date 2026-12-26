@@ -325,10 +325,14 @@ test('a title from before leads straight to a scene, and one that was taken out 
   }
 })
 
+// Until 1.13 the banks continued around every pool and the room cleared
+// only its own floor. These are the values a historical patch omitted.
+const fitted = { hallCut: 1, resortReplace: 0 }
+
 test('an edited copy of a scene that was taken out looks as it did', async () => {
   const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
   for (const [old, former] of Object.entries(formerSettings)) {
-    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...former, flow: 7.25 })
+    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...fitted, ...former, flow: 7.25 })
     const side = { preset: old, patch }
     const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
     const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
@@ -499,7 +503,7 @@ test('three scenes open without the depth and glow of 1.8 in what was made befor
       'tour link': tour.cues[0].settings,
       'saved tour': shelf.tours[0].cues[0].settings,
     }
-    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...flat, bloom: 0.41 }, `${name}, ${way}`)
+    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, bloom: 0.41 }, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
     assert.deepEqual(sent(await shareURL(pair, site))[7].a, mix.a, name)
@@ -592,7 +596,7 @@ test('old edits keep omitted scene values and new shares retain the current fram
     const index = presets.findIndex(p => p.name === name)
     const current = { ...preset(index), bloom: 41 }
     const patch = { $mix: 1, bloom: 41, ...(current.hardFloor && { hardFloor: true }) }
-    const expected = { ...current, ...values }
+    const expected = { ...current, ...fitted, ...values }
     const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
     assert.deepEqual(old, expected, name)
     // Edited saves override the old defaults, including an edit back to today's value.
@@ -748,7 +752,7 @@ async function checkEarlierScene(name, earlier, override, saved = {}) {
     'tour link': tour.cues[0].settings,
     'saved tour': shelf.tours[0].cues[0].settings,
   }
-  const expected = { ...preset(index), ...earlier, bloom: 41 }
+  const expected = { ...preset(index), ...fitted, ...earlier, bloom: 41 }
   for (const [way, s] of Object.entries(old)) assert.deepEqual(s, expected, `${name} ${way}`)
   if (override) {
     const edited = [name, { ...patch, ...override }, ...tuple.slice(2)]
