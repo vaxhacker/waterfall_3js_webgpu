@@ -760,7 +760,7 @@ const canoCristales: Fall = {
     {
       title: 'On the set',
       text: [
-        'No scene has a red river. [Four Shades of Moss](scene:Four Shades of Moss) has the nearest thing, plants that live by how wet they are kept.',
+        'Watch where the spray reaches the moss in [Straight Down the Green Wall](scene:Straight Down the Green Wall). For the color of a red river, try [Cherry Rush](scene:Cherry Rush).',
       ],
     },
   ],

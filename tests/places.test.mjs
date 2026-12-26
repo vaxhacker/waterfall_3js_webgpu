@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { Vector3 } from 'three'
@@ -11,6 +12,7 @@ const { outputFiles } = await build({
       export { PIT } from './src/sim/hearth'
       export { jetSection } from './src/sim/nappe'
       export { framingKeys } from './src/sim/framing'
+      export { formerScene } from './src/sim/config'
       export { preset } from './src/sim/settings'
       export { assignable, modulate } from './src/sim/modulation'
       export { sceneIndex, tours, cueSettings } from './src/sim/tours'
@@ -37,6 +39,7 @@ const {
   riverFlow,
   framingKeys,
   preset,
+  formerScene,
   assignable,
   sceneIndex,
   tours,
@@ -213,11 +216,7 @@ test('directed presets and their tour cuts keep the lip, landing and hearth in f
       }
     }
   }
-  for (const name of names) {
-    const index = sceneIndex(name)
-    assert.ok(index >= 0, name)
-    check(name, preset(index))
-  }
+  for (const name of names) check(name, regressionScene({ preset, presetIndex: sceneIndex, formerScene }, name))
   for (const tour of tours) {
     for (const cue of tour.cues) {
       if (cue.settings && names.includes(cue.scene))

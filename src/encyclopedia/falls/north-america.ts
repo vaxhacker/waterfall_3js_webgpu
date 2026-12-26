@@ -1593,7 +1593,7 @@ const greatFallsMissouri: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Fault Line](scene:Fault Line) has the hard horizontal beds. In [Headworks](app:headworks) try to run five falls with water for two.',
+        'Watch the water pause on each ledge in [The Cliff Is Still Warm](scene:The Cliff Is Still Warm). In [Headworks](app:headworks) try to run five falls with water for two.',
       ],
     },
   ],

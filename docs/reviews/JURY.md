@@ -70,15 +70,15 @@ Scores run in order from art direction to scene identity to physics and audio.
 | Open scene | Three scores | Mean | Review |
 | --- | --- | ---: | --- |
 | [Motor Oil Mirage](https://thewaterfall.co/#p=1cgfn4d) | 6.5 · 6.7 · 6.3 | 6.50 | No. 108 |
-| [Sunken Keep](https://thewaterfall.co/#p=1u6papi) | 6.4 · 7.4 · 6.1 | 6.63 | No. 11 |
+| Sunken Keep | 6.4 · 7.4 · 6.1 | 6.63 | No. 11 |
 | [Terminal Velocity](https://thewaterfall.co/#p=1aexw38) | 7.2 · 6.5 · 6.6 | 6.77 | No. 59 |
 | [C Drive](https://thewaterfall.co/#p=1s0ziy2) | 7.1 · 7.2 · 6.0 | 6.77 | No. 119 |
 | [Last Window Awake](https://thewaterfall.co/#p=9u8x7s) | 7.2 · 6.5 · 6.7 | 6.80 | No. 176 |
-| [Thundersnow](https://thewaterfall.co/#p=4y5cau) ⚡ | 6.9 · 6.8 · 6.8 | 6.83 | No. 55 |
+| Thundersnow ⚡ | 6.9 · 6.8 · 6.8 | 6.83 | No. 55 |
 | [Nothing but Rings](https://thewaterfall.co/#p=321m52) | 6.8 · 7.1 · 6.6 | 6.83 | No. 241 |
 | [Blue by Degrees](https://thewaterfall.co/#p=c20sz3) | 6.9 · 6.6 · 7.1 | 6.87 | No. 243 |
 | [Mercury Loop](https://thewaterfall.co/#p=r7tqns) | 6.4 · 7.4 · 6.9 | 6.90 | No. 19 |
-| [Saddle of Stars](https://thewaterfall.co/#p=bk0n8i) | 6.4 · 7.3 · 7.1 | 6.93 | No. 16 |
+| Saddle of Stars | 6.4 · 7.3 · 7.1 | 6.93 | No. 16 |
 | [Fish in the Monitor](https://thewaterfall.co/#p=8z71y7) | 6.3 · 7.6 · 6.9 | 6.93 | No. 177 |
 | Inside the Petal | 6.8 · 7.2 · 6.8 | 6.93 | No. 333 |
 | [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) | 6.6 · 7.1 · 7.2 | 6.97 | No. 7 |
@@ -110,9 +110,9 @@ Scores run in order from art direction to scene identity to physics and audio.
 
 | Open scene | Three scores | Mean | Review |
 | --- | --- | ---: | --- |
-| [Scarlet Flyway](https://thewaterfall.co/#p=wae6pb) | 8.1 · 9.0 · 6.9 | 8.00 | No. 50 |
-| [Ruby Narrows](https://thewaterfall.co/#p=16hotll) | 7.0 · 9.1 · 7.0 | 7.70 | No. 77 |
+| Scarlet Flyway | 8.1 · 9.0 · 6.9 | 8.00 | No. 50 |
+| Ruby Narrows | 7.0 · 9.1 · 7.0 | 7.70 | No. 77 |
 | [Executive Aquarium](https://thewaterfall.co/#p=t0q56s) | 6.6 · 8.6 · 7.1 | 7.43 | No. 255 |
 | [Acid Test No. 5](https://thewaterfall.co/#p=1o5naxc) | 7.1 · 9.0 · 7.7 | 7.93 | No. 392 |
-| [Alien Spring](https://thewaterfall.co/#p=1evkqip) | 6.7 · 8.6 · 6.8 | 7.37 | No. 22 |
+| Alien Spring | 6.7 · 8.6 · 6.8 | 7.37 | No. 22 |
 | [Scarlet in Profile](https://thewaterfall.co/#p=eyg4hh) | 8.7 · 9.2 · 7.3 | 8.40 | No. 99 |

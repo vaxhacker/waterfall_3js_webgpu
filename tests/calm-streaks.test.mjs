@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -6,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export { presets, preset } from './src/sim/settings'
       export { streaksKept } from './src/sim/calm-streaks'
       export { sheetUniforms } from './src/sim/whitewater'
@@ -16,7 +18,7 @@ const { outputFiles } = await build({
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const phone = 9 / 19.5
-const named = (name) => m.preset(m.presets.findIndex((p) => p.name === name))
+const named = (name) => regressionScene(m, name)
 function kept(s, aspect, closer = 1) {
   const rig = new m.CameraRig()
   rig.frame(s)

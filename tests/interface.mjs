@@ -1752,9 +1752,7 @@ const equations = bench(async (page) => {
       'Elden Ring',
       [
         'Tithe of Gold',
-        'The Pale Choir',
         'The Mercurial Well',
-        'Harvest of Cinders',
         'The Blue Inheritance',
         'The Pale Flood',
       ],
