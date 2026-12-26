@@ -9,6 +9,7 @@
 - In Fluorescent Headwaters, open Chroma Flow and press Dye this river. The readout tells you which channel will take the pigment, even inside a Liminal corridor.
 - In A/B mix and Tour Editor, choose Morph to shape the blend or Wipes & moves to open Toaster. In Tour Editor, drag the A/B slider to preview a frame. Apply to cue saves the change. Cancel keeps the original exit.
 - Edit either side of an A/B mix while the picture keeps playing. In Channel mixer, click the amber MIX light to follow a sound to the other scene. The small stereo meter shows its contribution to the mix.
+- Adjust Master volume during a Match transition and both scenes keep playing. An automatic A/B pass keeps moving as you turn the volume up or down.
 - Add Bitcrusher or TURBULENCE to a channel, a return or Master. In TURBULENCE, click the 16 steps to draw a rhythm. Move the effect up or down the rack to change what it processes.
 - In AUDIOWARMER, keep Heat fixed and switch between Studio 15, Triode, Line Iron and Germanium to hear how each colors the same sound. Older scenes keep the Original model.
 - In LEAKYPIPE, press Drip once to play a single drop. Turn the red wheel to set the rate. Choose Copper tank for a lower, longer ring. The tap has its own mixer strip and stays closed in older scenes.
