@@ -1,3 +1,5 @@
+import { pathChanges, recordedScenes, scenePath } from '../path-store'
+import { duration } from '../sim/pathfinder'
 import { jsonFiles, readJSON } from './json-files'
 import { beginCopy } from './clipboard'
 import './link-button'
@@ -262,6 +264,25 @@ export class TourEditor extends LitElement {
     // changes do not require rebuilding a preset list or serializing a draft.
     return !this.hasUpdated || !changes.size || [...changes.keys()].some(k => k !== 'settings' && k !== 'index')
   }
+  private recorded = new Set<string>()
+  private readonly syncPaths = () => {
+    this.refreshPath()
+    recordedScenes().then(names => {
+      this.recorded = names
+      this.requestUpdate()
+    }).catch(() => {})
+  }
+  private pathScene = ''
+  private seconds = 0
+  private readonly refreshPath = () => {
+    const name = this.pathScene
+    if (!name || this.preview) return
+    scenePath(name).then(path => {
+      if (name !== this.pathScene) return
+      this.seconds = duration(path)
+      this.requestUpdate()
+    }).catch(() => {})
+  }
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!this.draft) {
       const first = this.player?.tour ?? withKeptFollow(firstTour())
@@ -293,6 +314,11 @@ export class TourEditor extends LitElement {
       }
       this.picked = false
     }
+    if (this.pathScene !== this.active.scene) {
+      this.pathScene = this.active.scene
+      this.seconds = 0
+      this.refreshPath()
+    }
     const next = this.interval.next
     if (this.toaster && (this.toaster.from !== this.active || next === undefined || this.toaster.to !== this.draft.cues[next]))
       this.toaster = undefined
@@ -301,6 +327,8 @@ export class TourEditor extends LitElement {
     super.connectedCallback()
     // A closed window keeps its editor, so go on listening.
     if (!this.preview) {
+      pathChanges.addEventListener('change', this.syncPaths)
+      this.syncPaths()
       window.addEventListener('pagehide', this.keepDraft)
       document.addEventListener('cascade-before-update', this.keepDraft)
     }
@@ -346,6 +374,7 @@ export class TourEditor extends LitElement {
     }
   }
   override disconnectedCallback() {
+    pathChanges.removeEventListener('change', this.syncPaths)
     this.fileRevision++
     this.finish()
     super.disconnectedCallback()
@@ -753,7 +782,7 @@ export class TourEditor extends LitElement {
     return html`<div class="cue">
       ${this.preview ? nothing : html`<canvas ${ref(this.monitor)} hidden aria-hidden="true" class="monitor"></canvas>`}
       <section class="shot">
-        <shot-controls .cue=${i} .move=${item.shot} .hold=${item.hold}
+        <shot-controls .pathSeconds=${this.seconds} .cue=${i} .move=${item.shot} .hold=${item.hold}
           @edit-shot=${({detail}: CustomEvent<ShotMove | null>) => {
             if (detail) this.edit({ shot: detail })
             else {
@@ -899,7 +928,7 @@ export class TourEditor extends LitElement {
         <follow-action class=${draft.after ? 'long' : ''} .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
       </div>
       ${cache(this.json === null ? html`
-        <tour-sequence .previewAt=${this.previewAt} .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
+        <tour-sequence .recorded=${this.recorded} .previewAt=${this.previewAt} .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
           .preview=${this.preview} .playing=${this.playing && !this.paused}
           .player=${this.linkedPlayer} .inspecting=${this.inspecting}
           @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}

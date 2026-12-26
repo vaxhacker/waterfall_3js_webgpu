@@ -38,3 +38,15 @@ Touch **Fly** on a phone to show the move and look sticks. Use **+** and **−**
 Choose **Pad** to test sticks without moving the camera. Select an action, press **Learn** and move the new stick or press a button. Assigning an occupied input swaps the two actions. The response curve, dead zone, inertia and inverted look settings save automatically for PATHFINDER. Choose **Fly** to resume.
 
 ![Gamepad input and response curve in the same window](studio/pathfinder-controls.jpg)
+
+## Scene playback and tours
+
+Open a scene with a saved path and the camera follows it, even with PATHFINDER closed. Standalone playback loops from the last frame straight to the first. For a seamless loop, finish where you started. Drag, zoom or move with the normal camera controls to take over for this visit. The **Play** button inside PATHFINDER still previews a recording once.
+
+The **Tour Editor** marks recorded scenes on the Camera row. Select one to see the recorded length and how it fits the hold. A saved path takes priority over that stop’s camera move. A scene without a local recording uses its original move. Sharing the tour keeps the original camera settings in the file. Recordings stay in the browser that made them.
+
+![The Camera row and inspector mark scenes using PATHFINDER](studio/pathfinder-tour-editor.jpg)
+
+The tour’s playhead sets the camera time. A six-second recording on a ten-second hold plays for six seconds, then holds the last frame for four. A shorter hold ends the shot early. Pause, resume and scrub use that same clock.
+
+When a morph begins, the outgoing camera stays at the frame you reached, even if you pressed **Next** early. The incoming scene starts at its first recorded frame. The transition blends the two views while water and weather continue in their own scenes. Each new visit starts the path again, including the first stop of a follow-up tour.

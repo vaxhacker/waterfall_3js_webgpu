@@ -1,3 +1,5 @@
+import { savedPath, pathPending } from '../path-store'
+import { pose, projectFrame } from '../sim/pathfinder'
 import type { DeviceBudget } from '../sim/device-budget'
 import { renderSettings } from '../sim/modulation'
 import type { Settings } from '../sim/settings'
@@ -116,6 +118,7 @@ export class TourScrub {
       return false
     }
     const { frame, base } = sample
+    if (pathPending(sample.cue.scene) || (frame && sample.next && pathPending(sample.next.scene))) return false
     if (landscapes.shaders(frame?.settings ?? base)) return false
     const primary = this.terrain.read(frame?.settings ?? base)
     if (!primary) return false
@@ -144,6 +147,11 @@ export class TourScrub {
     const live = renderSettings(settings, stage.sim)
     renderer.syncTerrain(live, stage.sim, fieldKey(live) === fieldKey(settings) ? primary : undefined)
     stage.camera.update(output.width / output.height, live.fov, 0, live, stage.sim.terrain, stage.sim)
+    const path = savedPath(cue.scene)
+    const start = frame && savedPath(sample.next?.scene)?.[0]
+    const eye = frame?.swap ? start : path && pose(path, Math.min(cue.hold, offset))
+    if (eye) projectFrame(stage.camera, eye)
+    stage.incomingPose = start
     stage.liveBlackout = liveBlackout
     stage.blackout = sample.blackout
     stage.draw(output, live, 0, 0, 0, 1, display)

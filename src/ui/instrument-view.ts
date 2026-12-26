@@ -149,6 +149,7 @@ export class InstrumentView extends AudioPanel {
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
     readTurn: { attribute: false },
+    pathClock: { attribute: false },
     readTerrain: { attribute: false },
     readWasteTurn: { attribute: false },
     readLand: { attribute: false },
@@ -172,6 +173,7 @@ export class InstrumentView extends AudioPanel {
   declare owner?: object
   /** The scene as it was loaded. Only windows that compare with it get it. */
   declare origin?: Settings | undefined
+  declare pathClock?: import('../sim/path-clock').PathClock
   declare sceneName?: string
   declare noHdr?: string | undefined
   declare readOpenApps?: () => ReadonlySet<AppId>
@@ -274,7 +276,7 @@ export class InstrumentView extends AudioPanel {
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      pathClock: this.pathClock, readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
       black: this.black,
     }
     const tag = unsafeStatic(element)

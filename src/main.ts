@@ -1,3 +1,4 @@
+import { pathPending, savedPath } from './path-store'
 import type { PilotSession } from './ui/pathfinder'
 import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
@@ -630,6 +631,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pilot = (event: CustomEvent<PilotSession>) => {
     if (!this.lab.ready || this.tour || this.track.active || this.lab.crossfader || this.pilotControls) return
     this.clearKeys()
+    this.lab.paths.release(this.inputScene)
     this.lab.pilot = event.detail.flight
     this.pilotControls = event.detail
     event.detail.panel = event.currentTarget as StudioWindow
@@ -1112,6 +1114,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private jumpToCue = (position: number, offset?: number) => {
     const player = this.tour
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
+    this.pathSeek = offset !== undefined
     this.track.reset()
     this.brought = {}
     this.upcoming = undefined
@@ -1689,8 +1692,61 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.updateLayout()
     this.canvas.focus({ preventScroll: true })
   }
-  private advanceShot({ shot, hold }: Cue, start: number, end: number) {
-    if (shot && hold > 0)
+  private pathSeek = false
+  private lastDisplay = 0
+  private readonly releasePath = () => {
+    const { paths, camera } = this.lab
+    if (!paths.current) return
+    // Start manual navigation from the projected eye instead of returning
+    // to the preset orbit on the first drag or keypress.
+    const eye = paths.current.eye
+    camera.clock = 0
+    camera.arrival = this.lab.settings.settle
+    camera.yaw = eye.yaw
+    camera.pitch = -eye.pitch
+    camera.radius = 4
+    camera.camera.getWorldDirection(camera.target).multiplyScalar(4).add(camera.camera.position)
+    paths.release(this.inputScene)
+    paths.watch?.()
+    this.lab.invalidate()
+  }
+  private readonly directCamera = (dt: number) => {
+    const { lab } = this
+    const { paths, stage } = lab
+    const previous = paths.current, touring = paths.touring, before = previous?.time
+    // Preload the next camera alongside its landscape. If Next was pressed
+    // before the read finished, do not reveal half of an unprepared join.
+    const destination = this.tour?.next?.scene ?? (this.destination !== null ? presets[this.destination]?.name : undefined)
+    const loading = destination && pathPending(destination)
+    if (!loading || this.track.active || (this.tour && !this.tour.departing && this.tour.holdRemaining > dt))
+      this.advanceTour(dt)
+    paths.touring = !!this.tour
+    stage.incomingPose = undefined
+    if (!lab.ready || lab.crossfader || lab.pilot || stage.scored) {
+      if (previous) paths.release(this.inputScene)
+    } else {
+      const { tour, track } = this
+      if (track.active || tour?.departing) {
+        const next = savedPath(tour?.next?.scene ?? destination)
+        // An explicit seek into a join has no previous rendered frame.
+        if (this.pathSeek && tour)
+          paths.update(this.inputScene, savedPath(tour.current.scene), 0, tour.elapsedHold)
+        if (!loading || track.active) stage.incomingPose = paths.transition(next, track.arriving)
+      } else {
+        const path = savedPath(presets[this.index]?.name)
+        paths.update(this.inputScene, path, lab.sim.paused || this.away ? 0 : dt, tour?.elapsedHold)
+      }
+      this.pathSeek = false
+    }
+    if (previous !== paths.current || before !== paths.current?.time) lab.invalidate()
+    this.lastDisplay += dt
+    if (previous !== paths.current || touring !== paths.touring || (paths.current && this.lastDisplay >= .08)) {
+      paths.watch?.()
+      this.lastDisplay = 0
+    }
+  }
+  private advanceShot({ shot, hold, scene }: Cue, start: number, end: number) {
+    if (shot && hold > 0 && !savedPath(scene))
       this.shotPath.advance(this.lab.camera, this.lab.settings, shot, start / hold, end / hold)
   }
   /** A sweep that an agent asked for, from a place the mix has yet to reach. */
@@ -2172,7 +2228,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return cue && cueSettings(cue, this.lab.settings)
     }
     this.lab.comingScenes = this.comingStops
-    this.lab.beforeRender = this.advanceTour
+    this.lab.beforeRender = this.directCamera
+    this.lab.releasePath = this.releasePath
     this.lab.readControls = this.readControls
     this.lab.holdsCamera = this.holdsCamera
     this.lab.awaitsChoice = this.awaitsChoice
@@ -3694,6 +3751,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
       @pilot-enter=${this.pilot}
+      @pilot-stop=${this.releasePath}
       @bindings-change=${() => this.requestUpdate()}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}

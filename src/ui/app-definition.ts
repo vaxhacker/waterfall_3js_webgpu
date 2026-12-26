@@ -19,6 +19,7 @@ export type AppNeed =
   | 'rig'
   | 'scene'
   | 'sceneName'
+  | 'pathClock'
   | 'watchVideo'
   | 'black'
 

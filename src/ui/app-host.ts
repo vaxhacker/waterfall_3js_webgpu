@@ -147,6 +147,7 @@ export class AppHost {
       .watchPool=${frame && id === 'ripplez' && !error ? lab.watchPool : undefined}
       .readTime=${id === 'lfo' || (frame && id === 'lisp') ? this.readSignalTime : this.readSimTime}
       .readTransit=${this.readTransit} .readWasteTurn=${lab.readWasteTurn}
+      .pathClock=${id === 'pathfinder' && frame ? lab.paths : undefined}
       .readTerrain=${this.readTerrain} .readLand=${this.readLand}
       .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
       .readTurn=${frame && this.readTurn} .readTargetDistance=${this.readTargetDistance}
