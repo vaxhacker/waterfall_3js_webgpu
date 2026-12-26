@@ -64,6 +64,7 @@ export class WaterHistory {
   readonly buffer: GPUBuffer
   readonly pitch: number
   private previous: number[] = []
+  private sample: number[] = []
   private time = -Infinity
   private frame = 0
   private key = ''
@@ -77,8 +78,13 @@ export class WaterHistory {
   }
   advance(cmd: GPUCommandEncoder, matrix: Matrix4, time: number, key: string, reset: boolean) {
     const current = matrix.elements
+    // A transition can redraw a single instant for the source, the first
+    // blend and a mask. Read the same bank and write the same frame stamp
+    // each time. Feeding a redraw back into itself changes the first frame.
+    if (!reset && time === this.time && this.frame && key === this.key &&
+      current.every((value, i) => value === this.previous[i])) return this.sample
     const valid = !reset && this.key === key && this.frame > 0 && this.frame < 255 &&
-      time >= this.time && time - this.time < .15 &&
+      time > this.time && time - this.time < .15 &&
       current.every((x, i) => Math.abs(x - (this.previous[i] ?? Infinity)) < (i < 12 ? .22 : 1.4))
     if (!valid) {
       cmd.clearBuffer(this.buffer)
@@ -88,6 +94,7 @@ export class WaterHistory {
     this.previous = current.slice()
     this.key = key
     this.time = time
-    return [...previous, ++this.frame, this.pitch]
+    this.sample = [...previous, ++this.frame, this.pitch]
+    return this.sample
   }
 }

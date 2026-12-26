@@ -8,10 +8,10 @@ test('pool lighting follows ray quality, camera cuts and the mist shadow switch'
     quality: 'High', model: 'Physical', reflection: 1, trace: true, shadows: true, realPlume: 1, rayFocus: 1,
   })
   const { log } = device
-  const draw = (level, shadows = true) => {
+  const draw = (level, shadows = true, advance = true) => {
     renderer.rayLevel = level
     log.uniforms.length = log.dispatches.length = 0
-    sim.tick(s)
+    if (advance) sim.tick(s)
     renderer.render(output, rig, sim, { ...s, shadows }, 1)
     const frame = log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
     return [readGlobal(frame, 'paths'), readGlobal(frame, 'transport')[0]]
@@ -22,6 +22,12 @@ test('pool lighting follows ray quality, camera cuts and the mist shadow switch'
     await renderer.looks.pending
     assert.deepEqual(draw(2), [[2, 2, 0, 1], 1])
     assert.ok(renderer.waterHistory.buffer.size <= 64 * 1024 ** 2)
+    // A reveal can redraw the first frame without advancing the simulation.
+    assert.deepEqual(draw(2, true, false), [[2, 2, 0, 1], 1])
+    assert.deepEqual(draw(2), [[3, 2, 0, 1], 1])
+    rig.vp.elements[12] += .1
+    assert.deepEqual(draw(2, true, false), [[1, 2, 0, 1], 1])
+    assert.deepEqual(draw(2), [[2, 2, 0, 1], 1])
     rig.vp.elements[12] += 3
     assert.deepEqual(draw(2), [[1, 2, 0, 1], 1])
     assert.deepEqual(draw(2, false), [[1, 2, 0, 1], 0])
