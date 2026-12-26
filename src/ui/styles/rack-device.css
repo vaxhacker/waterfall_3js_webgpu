@@ -72,13 +72,14 @@ h3 {
 @container studio-chain (width < 440px) {
   header { gap: 4px; padding-right: 3px; }
   .heading {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 3px;
     padding-block: 4px;
   }
-  .heading h3 { font-size: 12px; }
+  .heading h3 { grid-column: 1 / -1; font-size: 12px; }
+  .role { grid-area: 2 / 2; }
   .tools { display: contents; }
-  stereo-meter { width: min(100%, var(--rack-compact-width)); }
+  stereo-meter { grid-area: 2 / 1; width: min(100%, var(--rack-compact-width)); }
 }
 header[data-movable],
 .grip {
@@ -103,4 +104,3 @@ header[data-movable]:active {
 }
 
 .role { color:inherit; opacity:.78; font:600 10px/1 system-ui; letter-spacing:.05em; text-transform:uppercase }
-@container studio-chain (width < 440px) { .role { display:none } }

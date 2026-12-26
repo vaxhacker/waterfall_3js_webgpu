@@ -20,6 +20,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   const ease = 1 - Math.exp(-1 / (.004 * rate))
   const roll = 1 - Math.exp(-2 * Math.PI * 3400 / rate)
   let head = 0, level = 1, gate = 1, blend = 0, wet = 0
+  let firstStep = true
   let steps = 0, phase = 0, speed = 0, depth = 0, echoes = 0, feedback = 0, width = 0
   let gain = 1, corner = 0, damping = 1, release = 0, ceiling = 1
   function update(s: ColorFrame) {
@@ -75,7 +76,11 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
       }
       if (flight) {
         const step = Math.floor(phase + (time + i / rate) * speed) & 15
-        gate += ((steps & (1 << step) ? 1 : 1 - depth) - gate) * ease
+        // A transport can start on any step. Start at that gain so a closed
+        // step never admits the first transient, then smooth later edges.
+        const target = steps & (1 << step) ? 1 : 1 - depth
+        gate = firstStep ? target : gate + (target - gate) * ease
+        firstStep = false
         meter[0] = step
       }
       if (spectrum) {
