@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '../sim/speaker-jog'
 import type { TapePosition } from '../sim/jog-kernel'
+import { emit } from './events'
 import styles from './styles/tape-jog.css'
 
 const empty: TapePosition = { available: 0, behind: 0, speed: 1 }
@@ -25,20 +26,28 @@ export class TapeJog extends LitElement {
     super()
     this.position = empty
   }
-  private observe() {
-    const next = this.shown && !this.muted && !this.paused ? this.jog : undefined
-    if (next === this.watched) return
-    this.cancel()
-    this.watched?.watch()
-    this.position = empty
-    this.watched = next
-    next?.watch(position => {
-      this.track -= (position.behind - this.position.behind) * 24
-      this.position = position
-    })
+  private follow = (position: TapePosition) => {
+    // Let the last turn settle when the panel closes. The button keeps
+    // its tape indicator without polling during steady playback.
+    if (!this.shown && position !== empty && position.speed === 1) this.watched?.watch()
+    const replay = position.behind >= .05
+    if (replay !== (this.position.behind >= .05)) emit(this, 'tape-delay', replay)
+    this.track -= (position.behind - this.position.behind) * 24
+    this.position = position
   }
-  protected override willUpdate(_changed: PropertyValues) {
-    this.observe()
+  private observe(shownChanged = false) {
+    const next = !this.muted && !this.paused ? this.jog : undefined
+    if (next === this.watched && !shownChanged) return
+    this.cancel()
+    if (this.watched !== next) {
+      this.watched?.watch()
+      this.watched = next
+      this.follow(empty)
+    }
+    if (this.shown) next?.watch(this.follow)
+  }
+  protected override willUpdate(changed: PropertyValues) {
+    this.observe(changed.has('shown'))
   }
   override connectedCallback() {
     super.connectedCallback()
