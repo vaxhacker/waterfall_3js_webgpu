@@ -99,31 +99,33 @@ test('every skipped triangle on a moving camera and its reflection lies beyond a
   assert.ok(omitted.every((n) => n > 0))
 })
 
-test('a paused outlet switch refreshes rush shadows and the mirror follows the same mask', () => {
-  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, reflection: 100 })
-  const { s, output, rig, sim, device, renderer } = state
-  const draw = (sideJets) => {
-    device.log.draws.length = device.log.uniforms.length = 0
-    renderer.render(output, rig, sim, { ...s, sideJets }, 0)
-    const frames = device.log.uniforms.filter((a) => a.length === globalsLength)
-    assert.equal(frames.length, 2)
-    for (const u of frames) assert.equal(readGlobal(u, 'plunging')[2], Number(!sideJets))
-    return device.log.draws.some(([vs]) => vs === 'scanSun')
-  }
-  try {
-    assert.ok(draw(0.57))
-    // Above a quarter the crack in the rim is fully open. Below it,
-    // rimStone narrows the crack even while the outlet stays on.
-    assert.ok(!draw(0.25))
-    assert.ok(draw(0.2))
-    assert.ok(!draw(0.2))
-    assert.ok(draw(0))
-    assert.ok(!draw(0))
-    assert.ok(draw(0.57))
-  } finally {
-    close(state)
-  }
-})
+for (const lipRocks of [0, 92]) {
+  test(`a paused outlet switch updates the rush shadows and mirror with lip rocks at ${lipRocks}%`, () => {
+    const state = setup({ ...m.preset(0), quality: 'High', shadows: true, reflection: 100, lipRocks })
+    const { s, output, rig, sim, device, renderer } = state
+    const draw = (sideJets) => {
+      device.log.draws.length = device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, { ...s, sideJets }, 0)
+      const frames = device.log.uniforms.filter((a) => a.length === globalsLength)
+      assert.equal(frames.length, 2)
+      for (const u of frames) assert.equal(readGlobal(u, 'plunging')[2], Number(!sideJets))
+      return device.log.draws.some(([vs]) => vs === 'scanSun')
+    }
+    try {
+      assert.ok(draw(0.57))
+      // Only a raised run cuts a notch. Once the setting falls below
+      // a quarter, the sides of that notch narrow with the flow.
+      assert.ok(!draw(0.25))
+      assert.equal(draw(0.2), lipRocks > 0)
+      assert.ok(!draw(0.2))
+      assert.ok(draw(0))
+      assert.ok(!draw(0))
+      assert.ok(draw(0.57))
+    } finally {
+      close(state)
+    }
+  })
+}
 
 test('a paused change to the falls redraws the shadows of the plants it moves', () => {
   // Without a free rim, only the plants move as the water freezes.
@@ -147,8 +149,28 @@ test('a paused change to the falls redraws the shadows of the plants it moves', 
   }
 })
 
-test('bare rim stones cast new shadows as side streams narrow, freeze or stop', () => {
+test('only an edited rocky lip adds a raised run to falls without a river', () => {
   const state = setup({ ...m.preset(0), quality: 'High', shadows: true, foliage: false, riverEnabled: false })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (change) => {
+    device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, { ...s, ...change }, 0)
+    const block = device.log.uniforms.find(u => u.length === globalsLength)
+    return readGlobal(block, 'channel')[0]
+  }
+  try {
+    assert.equal(Math.abs(draw({})), 0)
+    assert.ok(draw({ lipRocks: 92 }) < -3)
+    assert.equal(Math.abs(draw({ lipRocks: 0 })), 0)
+    assert.equal(draw({ riverEnabled: true, riverLength: 16 }), 16)
+    assert.equal(draw({ riverEnabled: true, riverLength: 16, lipRocks: 92 }), 16)
+  } finally {
+    close(state)
+  }
+})
+
+test('the short run and its rim stones cast new shadows as side streams narrow, freeze or stop', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, foliage: false, riverEnabled: false, lipRocks: 92 })
   const { s, output, rig, sim, device, renderer } = state
   const draw = (change) => {
     device.log.draws.length = 0

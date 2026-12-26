@@ -1788,6 +1788,9 @@ export class Renderer {
     if (showLip) this.lipStones ??= new LipStones(device)
     const lipStones = showLip ? this.lipStones : undefined
     lipStones?.update(s)
+    // The raised short run is the bed for Lip Designer's rocks. Without
+    // those rocks it protrudes above the original cliff and casts a band.
+    const shortRun = lipStones?.any ? lipRun(s) : 0
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
     // Its rock keeps the pass of a flood until the dry one is there.
@@ -2416,7 +2419,7 @@ export class Renderer {
         s.riverDepth,
         riverVelocity(s),
         s.meander,
-        s.riverEnabled ? s.riverLength : -lipRun(s),
+        s.riverEnabled ? s.riverLength : -shortRun,
         s.rapids,
         lipDraft(s),
         backwater(s),
@@ -2778,7 +2781,7 @@ export class Renderer {
         s.meander,
         s.lip,
         // Cracks in the rim for the side streams, see rimStone in channel.wgsl.
-        lipRun(s) && [Math.min(25, Math.round(s.sideJets * 100)), Math.round(s.fallGather), Math.round(s.freeze), Math.min(10, Math.round(discharge * 100))].join(),
+        shortRun && [Math.min(25, Math.round(s.sideJets * 100)), Math.round(s.fallGather), Math.round(s.freeze), Math.min(10, Math.round(discharge * 100))].join(),
         s.waterfallShape,
         s.fallStrength,
         single,

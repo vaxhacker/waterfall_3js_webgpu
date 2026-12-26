@@ -2,6 +2,10 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.11.1 · Smooth the crest of the falls
+
+- In Hidden Sanctuary and other scenes, the water keeps its color as it rolls over the ledge. The abrupt band across the top of the falling water is gone.
+
 ## 1.11.0 · Shape the falls, mix two views and play the light
 
 - Explore 582 scenes and 90 tours. Try The Wrong Side of the Railing for close passes by the water, or Eight Ways to Say No for eight stones with different sounds.
