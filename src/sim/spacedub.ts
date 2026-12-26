@@ -12,14 +12,25 @@ export function cloudKernel(rate: number, initial: Frame) {
   const field = new Float64Array(4), memory = new Float64Array(4)
   const smooth = 1 - Math.exp(-1 / (.043 * rate)), fall = 1 - Math.exp(-1 / (.32 * rate))
   let valid = 0, cursor = 0, lo = 0, hi = 0, power = 0, angle = 0, phase = 0, seed = 17, wander = 0, goal = 0
-  let s = initial, size = s.audioDubSize, decay = s.audioDubDecay, regen = s.audioDubRegen
-  let send = +(s.audioDubCut < .5), center = s.audioDubCenter
+  let s = initial, size = 0, decay = 0, regen = 0, send = 0, center = 0
   // A bank of drifting, level-following partials translates the Space Drone
   // idea to an insert. Silence cannot trigger a note, even on a fresh scene.
   const phases = new Float64Array(5), ratios = [.5, 1, 1.501, 2.003, 2.995]
   const steps = new Float64Array(5)
-  let envelope = 0, machine = +(Math.round(initial.audioDubModel) === 1)
-  function update(frame: Frame) { s = frame }
+  let envelope = 0, machine = 0
+  function update(frame: Frame) {
+    s = frame
+    // An empty chamber can start directly at the incoming settings.
+    // This also keeps a closed input closed after a visit to tape.
+    if (valid) return
+    size = s.audioDubSize
+    decay = s.audioDubDecay
+    regen = s.audioDubRegen
+    send = +(s.audioDubCut < .5)
+    center = s.audioDubCenter
+    machine = +(Math.round(s.audioDubModel) === 1)
+  }
+  update(initial)
   function process(_t: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
     const count = outL.length

@@ -119,6 +119,45 @@ function worklet(source, patch) {
   return new Processor({ processorOptions: { ...initial, ...patch } })
 }
 
+// A dormant engine has no tail to glide from. It must wake on the current
+// settings, even if the insert's gate and clock changed while it was asleep.
+function switchedImpulse(from, patch) {
+  const start = { ...initial, audioDubModel: from, audioEchoMode: 10, audioEchoTime: 475, audioEchoAge: 80 }
+  const unit = worklet(m.dubSource, start)
+  const x = new Float32Array(128), zero = new Float32Array(128)
+  const l = new Float32Array(128), r = new Float32Array(128)
+  const block = () => unit.process([[x, zero]], [[l, r]])
+  block()
+  if (patch.audioDubCut) unit.port.onmessage({ data: { ...start, audioDubCut: 1 } })
+  for (let i = 0; i < 24; i++) block()
+  unit.port.onmessage({ data: { ...initial, audioEchoMode: 0, ...patch } })
+  let first = -1, peak = 0, right = 0
+  for (let offset = 0; offset < 24000; offset += x.length) {
+    x[0] = offset ? 0 : .5
+    block()
+    for (let i = 0; i < x.length; i++) {
+      const level = Math.max(Math.abs(l[i]), Math.abs(r[i]))
+      if (first < 0 && level > .00001) first = offset + i
+      peak = Math.max(peak, level)
+      right = Math.max(right, Math.abs(r[i]))
+    }
+  }
+  return { first, peak, right }
+}
+
+test('Input cut stays shut when switching between the chamber and tape', () => {
+  const results = [[0, 2], [1, 2], [2, 0], [2, 1]].map(([from, audioDubModel]) =>
+    switchedImpulse(from, { audioDubModel, audioDubCut: 1 }))
+  assert.ok(results.every(x => x.peak === 0), JSON.stringify(results))
+})
+
+test('A newly selected tape uses its own heads and time on the first hit', () => {
+  const result = switchedImpulse(0, { audioDubModel: 2, audioEchoTime: 100, audioEchoModel: 1 })
+  assert.equal(result.first, 4800, JSON.stringify(result))
+  assert.equal(result.right, 0)
+  assert.ok(result.peak > .1)
+})
+
 test('The three deck profiles drive the same delays in the worklet and on the bench', () => {
   assert.equal(m.transport.decks.length, m.echoModels.length)
   const prints = m.echoModels.map((_, audioEchoModel) => {

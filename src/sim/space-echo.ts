@@ -14,6 +14,9 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   let valid = 0, cursor = 0, phase = 0, envelope = 0
   let interval = 0, color = 0, bass = 0, wow = 0, drive = 0
   let first = 0, second = 0, third = 0, spring = 0, mono = 0
+  let time = 0, low = 0, high = 0, flutter = 0, gain = 0
+  let h1 = 0, h2 = 0, h3 = 0, tank = 0, fold = 0
+  let input = 0, feedback = 0, cross = 0, duck = 0
   let s = initial
   function update(frame: Frame) {
     s = frame
@@ -32,13 +35,25 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     bass = pole(s.audioEchoBass)
     drive = deck.drive + s.audioEchoDrive * .045
     wow = rate * age * deck.wow
+    // Glide live changes. An empty tape has no earlier sound to bend,
+    // and must honor the selected heads, clock and input cut immediately.
+    if (valid) return
+    time = interval
+    low = bass
+    high = color
+    flutter = wow
+    gain = drive
+    h1 = first
+    h2 = second
+    h3 = third
+    tank = spring
+    fold = mono
+    input = +(s.audioDubCut < .5)
+    feedback = s.audioEchoFeedback / 100
+    cross = s.audioEchoCross / 100
+    duck = s.audioEchoDuck / 100
   }
   update(initial)
-  let time = interval, low = bass, high = color, flutter = wow, gain = drive
-  let h1 = first, h2 = second, h3 = third, tank = spring, fold = mono
-  let input = +!(s.audioDubCut >= .5), feedback = s.audioEchoFeedback / 100
-  let cross = s.audioEchoCross / 100
-  let duck = s.audioEchoDuck / 100
   function read(line: Float32Array, at: number) {
     if (cursor - at > valid) return 0
     if (at < 0) at += line.length
@@ -101,7 +116,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       h3 += volume * (third - h3)
       fold += volume * (mono - fold)
       tank += volume * (spring - tank)
-      input += volume * (+!(s.audioDubCut >= .5) - input)
+      input += volume * (+(s.audioDubCut < .5) - input)
       feedback += volume * (s.audioEchoFeedback / 100 - feedback)
       cross += volume * (s.audioEchoCross / 100 - cross)
       duck += volume * (s.audioEchoDuck / 100 - duck)
