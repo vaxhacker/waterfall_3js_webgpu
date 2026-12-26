@@ -1,6 +1,7 @@
 import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import takesOnTape from '../src/sim/field-recordings.json' with { type: 'json' }
 
 // Exercise the bundled recording and the actual filter, mixer and monitoring
 // chain. Offline rendering cannot unmute a listener or open an input device.
@@ -252,7 +253,7 @@ export async function checkFieldRecorder(page) {
       const rect = path?.getBoundingClientRect()
       return [path?.getAttribute('d'), rect?.width, rect?.height]
     }))
-    assert.equal(waves.length, 10)
+    assert.equal(waves.length, takesOnTape.length + 1)
     assert.equal(new Set(waves.map(([path]) => path)).size, waves.length)
     assert.ok(waves.every(([path, width, height]) => path && width > 90 && height > 5))
     await choices.last().hover()
@@ -317,7 +318,8 @@ export async function checkFieldRecorder(page) {
     await take.click()
     await take.press('End')
     await take.press('Enter')
-    for (const [index, name] of [[9, 'Below the pier'], [8, 'Glass cistern'], [7, 'Midnight spillway']]) {
+    for (let index = takesOnTape.length; index >= 7; index--) {
+      const { name } = takesOnTape[index - 1]
       await host.locator('.source').getByText(name).waitFor()
       assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[index][0])
       await take.click()

@@ -146,7 +146,9 @@ class FieldScreen extends LitElement {
     const index = loop?.take ?? this.take
     const take = fieldRecordings[index] ?? fieldRecordings[0]
     const quad = take.channels === 4
-    const credit = quad || ('mix' in take && take.mix) ? take.credit : `${take.credit} · ${index ? 'CC0' : 'Public domain'}`
+    const license = 'license' in take && take.license ? take.license
+      : quad || ('mix' in take && take.mix) ? '' : index ? 'CC0' : 'Public domain'
+    const credit = license ? `${take.credit} · ${license}` : take.credit
     const sourceTip = `${take.note} ${credit}. The trace shows the source before the fader, swell and mixer.`
     const { start, end, attack, release } = this.region
     const position = loop ? start + (end - start) * loop.position / loop.duration : 0

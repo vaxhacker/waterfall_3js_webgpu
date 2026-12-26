@@ -289,7 +289,8 @@ test('Glass rain is a built-in quad take and survives a saved mic scene', async 
   const read = m.validateSettings(m.restorePatch(0, m.presetPatch(0, s), () => Error('bad patch')))
   assert.equal(read.audioFieldTake, take)
   assert.equal(read.audioFieldRigEnable, 1)
-  assert.equal(m.fieldRecordings.filter(r => r.channels === 4).length, 1)
+  assert.deepEqual(m.fieldRecordings.filter(r => r.channels === 4).map(r => r.file),
+    ['glass-rain', 'odenwald', 'tay', 'thunder', 'bronx', 'sterling'])
   const files = []
   const before = globalThis.document
   globalThis.document = { getElementById: () => null }
@@ -321,24 +322,25 @@ test('takes have short previews, bounded audio and either credits or a local gen
   assert.match(text, /creativecommons.org\/publicdomain\/zero\/1.0\//)
   assert.equal(m.fieldRecordings[0].file, 'water')
   const peaks = new Set()
-  for (const { file, source } of m.fieldRecordings) {
+  for (const { file, source, rear, channels, format = 'mp3' } of m.fieldRecordings) {
     const trace = previews[file]
     assert.equal(Buffer.from(trace,'base64').length, 128)
     peaks.add(trace)
-    if (file === 'glass-rain') {
-      assert.ok((await stat(source)).isFile())
-      const opus = await readFile('public/audio/field/glass-rain.ogg')
+    if (file === 'glass-rain') assert.ok((await stat(source)).isFile())
+    else assert.ok(text.includes(source), source)
+    if (rear) assert.ok(text.includes(rear), rear)
+    if (file === 'water') continue
+    const path = `audio/field/${file}.${format}`
+    if (file !== 'glass-rain') assert.ok(text.includes(path), path)
+    if (channels === 4) {
+      const opus = await readFile(`public/${path}`)
       assert.ok(opus.length < 800000)
       const head = opus.indexOf('OpusHead')
       assert.ok(head > 0)
       assert.equal(opus[head + 9], 4)
       continue
     }
-    assert.ok(text.includes(source), source)
-    if (file === 'water') continue
-    const path = `audio/field/${file}.mp3`
     const { size } = await stat(`public/${path}`)
-    assert.ok(text.includes(path))
     assert.ok(size > 600000 && size < 700000)
   }
   assert.equal(peaks.size, m.fieldRecordings.length)

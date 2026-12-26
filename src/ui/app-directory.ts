@@ -279,7 +279,7 @@ const entries = {
     'M12 8Q8 4 2 6V19Q7 17 12 21Q17 17 22 19V6Q16 4 12 8V21M5 10l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1M12 2v2',
   ],
   field: [
-    'field recorder recording sample ambience',
+    'field recorder recording sample ambience nature quad quadraphonic quadphonic birdsong streams thunder insects ambisonic',
     'M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1',
   ],
   grains: ['granular synthesis particles sample', 'M2 12h.5M6 8v8m4-13v18m4-14v10m4-8v6m3-3h.5'],
