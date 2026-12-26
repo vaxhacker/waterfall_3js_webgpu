@@ -141,5 +141,7 @@ path {
   figure { padding: 11px 12px; }
 }
 @media (forced-colors: active) {
+  .well::before { border: 1px solid CanvasText; }
+  .way path { stroke: CanvasText; }
   .cap { background: Highlight; forced-color-adjust: none; }
 }
