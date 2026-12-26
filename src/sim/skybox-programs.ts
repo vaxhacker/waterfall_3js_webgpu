@@ -15,7 +15,7 @@ const companions = Object.keys(suns.controls) as (keyof typeof suns.controls)[]
 
 export const skyboxKeys = [...picture, ...galaxy, ...digital] as const satisfies readonly (keyof Settings)[]
 export const sunoKeys = [
-  ...light, ...optics, 'shafts', 'ambient', 'starlight', 'shadows', 'shadowFloor', 'penumbra',
+  ...light, ...optics, 'shafts', 'ambient', 'bankLightmap', 'starlight', 'shadows', 'shadowFloor', 'penumbra',
   'sunRelief', 'contactShade',
 ] as const satisfies readonly (keyof Settings)[]
 const skyFields = [...skyboxKeys, ...solarPlacement, ...sunoKeys, ...companions] as const
@@ -47,6 +47,8 @@ export function skyboxEntry(key: string, s: Settings): Entry | undefined {
     if (key === 'elevation') return { focus: 'orreryHour', hint: 'Orrery sets sun height from Local meridian.' }
     if (key === 'sunRadius') return { focus: 'orrerySun', hint: 'Orrery sets the solar radius.' }
   }
+  if (key === 'bankLightmap' && !s.ambient)
+    return { focus: 'ambient', hint: 'Raise Sky fill to see the bank lightmap.' }
   if (!s.shadows && (key === 'penumbra' || key === 'shadowFloor'))
     return { focus: 'shadows', hint: 'Switch on Sun shadows to see softness and lift.' }
   if (!s.sunlight) {

@@ -84,8 +84,8 @@ test('Skybox search has one owner per control and preserves existing World keywo
   assert.equal(m.instruments.suno.group, 'Sky')
   assert.equal(m.instruments.suno.bus, undefined)
   assert.deepEqual(m.findApps('SunO)))').ids, ['suno'])
-  for (const query of ['sunlight', 'sundogs', 'ice crystals']) assert.deepEqual(m.findApps(query).ids, ['suno'])
-  assert.deepEqual([...m.sunoKeys].sort(), [...lightKeys, ...iceKeys, 'shafts', 'ambient', 'starlight', 'shadows', 'shadowFloor', 'penumbra', 'sunRelief', 'contactShade'].sort())
+  for (const query of ['sunlight', 'sundogs', 'ice crystals', 'lightmap']) assert.deepEqual(m.findApps(query).ids, ['suno'])
+  assert.deepEqual([...m.sunoKeys].sort(), [...lightKeys, ...iceKeys, 'shafts', 'ambient', 'bankLightmap', 'starlight', 'shadows', 'shadowFloor', 'penumbra', 'sunRelief', 'contactShade'].sort())
   for (const key of m.sunoKeys) {
     assert.deepEqual(Object.keys(m.instruments).filter(id=>m.instruments[id].keys.includes(key)), ['suno'], key)
     assert.deepEqual(m.searchPaths(key), ['Apps › SunO)))'], key)
@@ -118,6 +118,7 @@ test('Search focuses live prerequisites without activating the effect or replaci
     ['parhelion', 'sundogs'], ['dispersion', 'halo'], ['sunBHalo', 'sunBPower'],
     ['sunCTrack', 'sunCPower', { sunCPower: 1 }], ['sunCHue', 'sunCTint', { sunCPower: 1, sunCTint: 0 }],
     ['sun', 'sun', { sunlight: 0 }], ['shafts', 'sunlight', { sunlight: 0 }],
+    ['bankLightmap', 'ambient', { ambient: 0 }],
     ['shadowFloor', 'shadows', { shadows: false }], ['penumbra', 'shadows', { shadows: false }],
     ['sunHalo', 'sunlight', { sunlight: 0 }], ['sundogs', 'sunlight', { sunlight: 0 }],
     ['sun', 'orreryBearing', { orreryEnabled: true }], ['elevation', 'orreryHour', { orreryEnabled: true }],

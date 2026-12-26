@@ -53,6 +53,14 @@ The [main surface shader](../../src/gpu/scene.wgsl) adds colored diffuse and glo
 | Gallery and emissive props | The [circuit model](../../src/sim/ballast.ts) supports 12 bays with two fixtures each. [Gallery shading](../../src/gpu/liminal.wgsl) blends nearby rows. Other objects can emit visible color, contribute a reflection, or explicitly light surrounding material. Examples include [inspection lamps](../../src/gpu/machines.wgsl), [station windows](../../src/gpu/station.wgsl), forge, fire and crystals. The renderer does not bounce every glowing pixel into nearby geometry. |
 | Spray and lens effects | [Free droplets and mist](../../src/gpu/falls.wgsl) have their own sky and directional scattering paths. The surface lamp loop does not run on every bead. [Post-processing](../../src/gpu/post.wgsl) can spread a bright feature far beyond the surface it lights. |
 
+## Skylight around the banks
+
+Pause **Hidden Sanctuary** and open **Apps → SunO)))**. Leave **Sky fill** above zero and move **Bank lightmap** from 0% to 100%. Watch the low plants and the rocks beside the pool. Sheltered areas receive less sky light. The slider starts at 0% so older scenes keep their lighting.
+
+The renderer estimates how much sky the surrounding terrain blocks in eight directions. Each renderer bakes a 256 × 256 map on first use and updates it when its terrain changes, including when you place a rock. The map uses 128 KiB of texture data. Moving the camera, changing the sun or adjusting the slider reuses it. Sky color and intensity stay live.
+
+The map stores one surface height per cell. Shading fades away from that surface, so the map cannot resolve stacked ledges or the underside of a cave. It affects diffuse sky fill on bank stone and foliage. Direct light, spray and water keep their own lighting. Reflections already show the shaded banks.
+
 ## Brighter spray, softer shadows and stable highlights
 
 - **Try the existing controls first.** In Hidden Sanctuary, raising **Fluid → Falling water → Airborne water → Sunlit spray** from 1.12× to 2× lifted mean display luma in the impact area from 192.63 to 195.59. A dark right-bank patch stayed at 24.46. The impact rectangle was (147, 152), 144 × 29 pixels, and the bank was (348, 54), 64 × 56. These mixed pixels include background. A little more spray brightness here needs no new lamp.

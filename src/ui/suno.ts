@@ -44,6 +44,7 @@ class SunoStudio extends LivePanel {
           </div>
           ${this.field('shafts', 'Sunbeams')}
           ${this.field('ambient')}
+          ${this.field('bankLightmap')}
           ${this.field('starlight')}
           ${this.control('shadows')}
           ${this.field('penumbra', 'Softness')}
