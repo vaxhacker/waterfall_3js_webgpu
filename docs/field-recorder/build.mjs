@@ -40,7 +40,7 @@ const options = {
 
 if (process.argv.includes('--audit')) {
   for (const entry of [
-    'sim/field-room-processor',
+    'audio/field/room-processor',
     'sim/field-mic-design',
     'sim/field-room',
     'ui/field-stand-map',

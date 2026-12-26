@@ -1,4 +1,4 @@
-import { channelWeights } from './field-pickup'
+import { channelWeights } from './pickup'
 
 /** One sample clock for both stereo and labelled quad. No tempo or transport. */
 export const fieldRoomProcessor = 'wf-field-room-1'

@@ -5,8 +5,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/field-mic-design'
-      export * from './src/sim/field-pickup'
-      export * from './src/sim/field-room-processor'`,
+      export * from './src/audio/field/pickup'
+      export * from './src/audio/field/room-processor'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

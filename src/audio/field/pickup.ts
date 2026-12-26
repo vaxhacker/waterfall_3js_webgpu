@@ -1,10 +1,19 @@
-import type { standMic } from './field-mic-design'
-
-type Mic = NonNullable<ReturnType<typeof standMic>>
+/** Normalized placement and capsule response. Angles are in degrees,
+ * height in metres, pan in [-1, 1] and position in [0, 1]. */
+export interface PickupMic {
+  model: { pattern: string, focus: number, width: number }
+  x: number
+  depth: number
+  height: number
+  aim: number
+  tilt: number
+  pan: number
+  width: number
+}
 
 // Also serialized into the worklet. Keep this kernel self-contained.
 // Quad L/R rows occupy 0..7 and stereo L/R rows occupy 8..11.
-export function channelWeights(t: Float64Array, mic: Mic, gain: number) {
+export function channelWeights(t: Float64Array, mic: PickupMic, gain: number) {
   const { model: m, x, depth, height, aim, tilt, pan, width } = mic
   const rad = Math.PI / 180
   const limit = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
@@ -43,7 +52,7 @@ export function channelWeights(t: Float64Array, mic: Mic, gain: number) {
 
 // Preview the capsule at nominal trim, even when bypassed. Magnitude
 // combines both ears so a pan change cannot masquerade as extra pickup.
-export function pickupWeights(mic: Mic | null, channels: 2 | 4) {
+export function pickupWeights(mic: PickupMic | null, channels: 2 | 4) {
   const rows = new Float64Array(12)
   if (mic) channelWeights(rows, mic, .86)
   const offset = channels === 2 ? 8 : 0

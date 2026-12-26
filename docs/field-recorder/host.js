@@ -2,7 +2,7 @@ import '../../src/ui/field-stand-map'
 import '../../src/ui/field-stand-controls'
 import '../../src/ui/field-pickup'
 import { fieldMics, standMic, tracks, placement, capsules } from '../../src/sim/field-mic-design'
-import { pickupWeights } from '../../src/sim/field-pickup'
+import { pickupWeights } from '../../src/audio/field/pickup'
 
 const $ = (id) => document.getElementById(id)
 const map = $('stand'),
