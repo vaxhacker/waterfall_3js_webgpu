@@ -54,6 +54,23 @@ export async function checkBindings(app, page) {
   await click('Back to outputs')
 
   await click('Test')
+  // A listener can embed the same editor. Both views report the same
+  // signals and changes. Only hiding the view that began Test ends it.
+  await app.evaluate(el => el.openInstrument('lisp'))
+  const listener = app.locator('studio-window#lisp')
+  const prompt = listener.getByLabel('Lisp', {exact:true})
+  await prompt.fill('(embed "KEYBINDINGZZZZZ")')
+  await prompt.press('Enter')
+  const embedded = listener.locator('bindings-studio')
+  await embedded.getByRole('button', {name:'End test', exact:true}).waitFor()
+  await embedded.getByRole('button', {name:'Edit Increase Spray', exact:true}).click()
+  await embedded.getByRole('button', {name:'Unbind', exact:true}).click()
+  await listener.getByRole('button', {name:/^Close /}).first().click()
+  await ui.getByText('2 outputs', {exact:true}).waitFor()
+  assert.equal(await app.evaluate(el => el.devices.testing), true)
+  await click('Reset')
+  await click('Restore defaults')
+  await ui.getByText('3 outputs', {exact:true}).waitFor()
   await shell.getByRole('button', {name:/^Fold /}).click()
   await page.waitForFunction(() => !document.querySelector('toolbar-fixture').devices.testing)
   await shell.getByRole('button', {name:/^Expand /}).click()
@@ -141,6 +158,24 @@ export async function checkBindings(app, page) {
   const raised = (await sample({0:.5},[],4)).spray
   assert.ok(raised > initial.spray)
   assert.equal((await sample()).spray, raised)
+  // In the A/B editor the saved value comes from its active deck. A
+  // temporary route must still read back the final picture, not that deck.
+  await app.evaluate(el => el.openMix(el.lab.index + 1))
+  const decks = () => app.evaluate(el => ['A','B'].map(id => el.lab.crossfader.slot(id).settings.spray))
+  const pair = await decks()
+  assert.equal(pair[0], raised)
+  await sample()
+  const mixed = await sample({11:1},[],8)
+  assert.ok(mixed.live > mixed.spray)
+  assert.deepEqual(await ui.evaluate(el => [el.settings.spray, el.live.spray]), [raised, mixed.live])
+  assert.deepEqual(await decks(), pair)
+  await sample({},[],31)
+  const adjusted = (await sample({0:.5},[],4)).spray
+  assert.ok(adjusted > raised)
+  assert.deepEqual(await decks(), [adjusted, pair[1]])
+  await sample()
+  await app.evaluate(el => el.finishMix('cancel'))
+  assert.equal(await app.evaluate(el => el.editable.spray), raised)
   await click('Edit Increase Spray')
   await button('Fluid › Splash patterns · Spray').click()
   const explorer = app.locator('settings-explorer .settings')

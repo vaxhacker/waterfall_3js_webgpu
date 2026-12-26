@@ -25,13 +25,17 @@ export class BindingsStudio extends LitElement {
   private follow = true
   private all = false
   private held = ''
-  private monitoring = false
+  // The standalone window and WaterfallLISP can show the same router.
+  // Hiding a second view must leave the first one's Test session alone.
+  private static readonly testers = new WeakMap<Devices, BindingsStudio>()
+  private get monitoring() { return this.devices.testing && !this.preview }
   private resetting = false
   private moving = ''
   private search = ''
   private searchMatches: Parameter[] = []
   private filter = ''
   private draft?: Route
+  private editing: readonly Route[] | undefined
   private index = -1
   private listening?: AbortController
 
@@ -40,10 +44,12 @@ export class BindingsStudio extends LitElement {
     let previous = ''
     new VisibleMeter(this, 30, () => !this.preview, () => {
       const d = this.devices
+      // Another open editor may have replaced this input's entire group.
+      if (this.draft && this.editing !== d.routes[this.selected]) this.cancel()
       if (this.sequence !== d.sequence && this.follow && !this.listening && !this.resetting && !this.draft &&
           !this.moving && !this.all && this.keyboard === d.last.startsWith('key:')) this.selected = d.last
       this.sequence = d.sequence
-      const next = JSON.stringify([d.status, d.last, ...d.levels, ...d.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
+      const next = JSON.stringify([d.revision, d.testing, d.status, d.last, ...d.levels, ...d.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
       if (next !== previous) this.requestUpdate()
       previous = next
     }, () => this.stop())
@@ -64,14 +70,16 @@ export class BindingsStudio extends LitElement {
   private get routes() { return this.devices.routes[this.selected] ?? [] }
   private stop() {
     if (this.listening) this.cancel()
-    if (this.monitoring) this.monitor()
+    if (BindingsStudio.testers.get(this.devices) === this) this.monitor()
     this.held = ''
   }
   private monitor() {
     if (this.listening) this.cancel()
     this.held = ''
-    this.monitoring = !this.monitoring
-    this.devices.test(this.monitoring)
+    const d = this.devices
+    if (d.testing) BindingsStudio.testers.delete(d)
+    else BindingsStudio.testers.set(d, this)
+    d.test(!d.testing)
     this.requestUpdate()
   }
   private cancel = () => {
@@ -134,6 +142,7 @@ export class BindingsStudio extends LitElement {
   private edit(index: number) {
     this.follow = false
     this.index = index
+    this.editing = this.devices.routes[this.selected]
     const suggestions: Target[] = ['+spray', '+mist', '+bloom', '+flow', '+wind', '+ripple']
     this.draft = this.routes[index] ?? route(suggestions.find(t => !this.routes.some(r => r.target === t)) ?? 'pause')
     this.requestUpdate()
@@ -143,6 +152,7 @@ export class BindingsStudio extends LitElement {
     emit(this, 'bindings-change', null)
   }
   private apply(links: readonly Route[]) {
+    if (this.draft && this.editing !== this.devices.routes[this.selected]) return this.cancel()
     this.devices.bind(this.selected, links, this.moving)
     this.changed()
   }

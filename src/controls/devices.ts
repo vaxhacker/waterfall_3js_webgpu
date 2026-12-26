@@ -80,6 +80,7 @@ export class Devices extends Router {
   enabled = true
   status = 'Press a button to connect a gamepad'
   saved = true
+  revision = 0
   learn: ((source: string) => void) | undefined
   private readonly down = new Map<string, string>()
   private readonly seen = new Map<number, { name: string; blocked: Set<string>; held: Map<string,number> }>()
@@ -117,11 +118,13 @@ export class Devices extends Router {
       if (!valid) return
       delete this.shortcuts
       this.routes = valid
+      this.revision++
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
       this.enabled = enabled !== false
     } catch { this.saved = false }
   }
   save() {
+    this.revision++
     delete this.shortcuts
     this.clear()
     const { routes, deadZone, enabled } = this

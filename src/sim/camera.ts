@@ -89,6 +89,20 @@ export const cameraMoves = [
   'diveEnabled', 'diveLoop', ...(Object.keys(diveDials.controls) as (keyof typeof diveDials.controls)[]),
 ] as const satisfies readonly (keyof Settings)[]
 
+// Flight uses local camera axes. Older callers can still supply pressed keys.
+interface Flight {
+  x: number
+  y: number
+  z: number
+  boost: number
+}
+function flightVector(input: ReadonlySet<string> | Flight) {
+  if (!('size' in input)) return input
+  if (!input.size) return
+  const axis = (a: string, b: string) => Number(input.has(a)) - Number(input.has(b))
+  return { x: axis('d', 'a'), y: axis('e', 'q'), z: axis('s', 'w'), boost: Number(input.has('shift')) }
+}
+
 export class CameraRig {
   readonly dive = new DiveTrack()
   readonly camera = new PerspectiveCamera(48, 1, 0.07, 160)
@@ -237,9 +251,10 @@ export class CameraRig {
     this.panMotion.y += y
   }
 
-  advance(dt: number, s: Settings, keys: Set<string>, holdShot = false) {
+  advance(dt: number, s: Settings, input: ReadonlySet<string> | Flight, holdShot = false) {
     // Pausing the director holds authored drift and dive. Hand movement
     // and an explicitly requested orbit still use the display clock.
+    const flight = flightVector(input)
     const held = holdShot && !this.auto
     const passing = !!this.beside?.advance(dt)
     if (!held) this.arrival += dt
@@ -249,7 +264,7 @@ export class CameraRig {
     const k = s.smoothing > 0 ? 1 - Math.exp(-dt / s.smoothing) : 1
     const moving = this.pending.lengthSq() + this.panMotion.lengthSq() > 0.001
     // A hand or key hurries the opening glide to its end, without a jump.
-    if (moving || keys.size) this.arrival = Math.max(this.arrival, Math.min(s.settle, this.arrival + 5 * dt))
+    if (moving || flight) this.arrival = Math.max(this.arrival, Math.min(s.settle, this.arrival + 5 * dt))
     if (moving) {
       const sign = s.inverted ? -1 : 1
       this.rotate(sign * this.pending.x * k, sign * this.pending.y * k)
@@ -258,22 +273,15 @@ export class CameraRig {
       this.pending.multiplyScalar(1 - k)
       this.panMotion.multiplyScalar(1 - k)
     }
-    if (keys.size) {
-      const speed =
-        dt * (keys.has('shift') ? 9 : 3) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
-      const input = (a: string, b: string) => speed * (Number(keys.has(a)) - Number(keys.has(b)))
-      this.target
-        .add(
-          new Vector3(input('d', 'a'), input('e', 'q'), input('s', 'w')).applyQuaternion(
-            this.camera.quaternion,
-          ),
-        )
-        .clampScalar(-20, 20)
+    if (flight) {
+      const { x, y, z, boost } = flight
+      const speed = dt * (3 + 6 * boost) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
+      this.target.add(new Vector3(x, y, z).multiplyScalar(speed).applyQuaternion(this.camera.quaternion)).clampScalar(-20, 20)
     }
-    if (held) return moving || passing || keys.size > 0
+    if (held) return moving || passing || !!flight
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
     const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
-    return diving || sway || moving || passing || keys.size > 0 || this.auto || s.path !== 'Manual'
+    return diving || sway || moving || passing || !!flight || this.auto || s.path !== 'Manual'
   }
 
   constructor() {

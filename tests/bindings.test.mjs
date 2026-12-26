@@ -91,6 +91,25 @@ test('analog flight, orbit and zoom work on a held shot, keyboard and pad releas
   assert.equal(motion.size, 0)
 })
 
+test('full analog flight matches the original keyboard rig through close-ups, boosts and settling', () => {
+  for (const macroRatio of [0, 1]) for (const boosted of [false, true]) for (const held of [false, true]) {
+    const analog = new CameraRig(), keyboard = new CameraRig()
+    const s = {...defaults, macroRatio, settle:3}
+    const keys = new Set(['w','a','e']), motion = new Map([['forward',1],['left',1],['rise',1]])
+    if (boosted) { keys.add('shift'); motion.set('boost',1) }
+    for (const camera of [analog, keyboard]) {
+      camera.frame(s)
+      camera.camera.rotation.y = .6
+      camera.camera.position.set(1, 2, 3)
+    }
+    for (const dt of [1/120, 1/60, .1]) {
+      assert.equal(navigate(analog,dt,s,motion,held), keyboard.advance(dt,s,keys,held))
+      assert.deepEqual(analog.target.toArray(), keyboard.target.toArray())
+      assert.equal(analog.arrival, keyboard.arrival)
+    }
+  }
+})
+
 test('device-neutral slider routing accumulates small movements, clamps and cancels opposing inputs', () => {
   const d = new Router(() => assert.fail()), motion = new Map()
   const [, min, max, step] = controls.spray
