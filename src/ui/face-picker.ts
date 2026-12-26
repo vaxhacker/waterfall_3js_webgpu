@@ -46,6 +46,9 @@ export class FacePicker<T extends string = string> extends LitElement {
   private listening: AbortController | undefined
   private typeahead = ''
   private typed = 0
+  // Re-anchor a keyboard choice on resize. A wheel, drag or touch gesture
+  // owns its own list position until the next keyboard navigation.
+  private keepInView = false
 
   private get picker() {
     return this.renderRoot.querySelector<HTMLElement>('#picker')!
@@ -112,6 +115,7 @@ export class FacePicker<T extends string = string> extends LitElement {
     const top = below >= box.height ? anchor.bottom + 5 : anchor.top - box.height - 5
     menu.style.left = `${Math.max(x + 6, Math.min(anchor.left, x + width - box.width - 6))}px`
     menu.style.top = `${Math.max(y + 6, top)}px`
+    if (this.keepInView) this.reveal()
   }
 
   /** Search can point to an absent effect without installing it. */
@@ -143,10 +147,13 @@ export class FacePicker<T extends string = string> extends LitElement {
     resize.observe(this.picker)
     opts.signal.addEventListener('abort', () => resize.disconnect())
     this.browse(Math.max(0, this.options.findIndex((item) => item.id === this.value)), false)
+    this.keepInView = true
+    this.picker.addEventListener('pointerdown', () => { this.keepInView = false }, opts)
     // Keep wheel gestures on the popup. A passive preview or the gap
     // between panes would otherwise scroll the mixer underneath.
     this.picker.addEventListener('wheel', event => {
       if (event.ctrlKey || !event.deltaY) return
+      this.keepInView = false
       const list = this.picker.querySelector<HTMLElement>('#list')
       if (!list || event.composedPath().includes(list)) return
       event.preventDefault()
@@ -154,7 +161,7 @@ export class FacePicker<T extends string = string> extends LitElement {
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1
       list.scrollTop += event.deltaY * unit
     }, { ...opts, passive: false })
-    void this.updateComplete.then(() => { this.place(); this.reveal() })
+    void this.updateComplete.then(this.place)
   }
 
   private dismiss() {
@@ -166,6 +173,7 @@ export class FacePicker<T extends string = string> extends LitElement {
     const item = this.options[index]
     if (!item || !this.expanded) return
     this.active = item.id
+    this.keepInView = reveal
     if (reveal) void this.updateComplete.then(this.reveal)
   }
 
