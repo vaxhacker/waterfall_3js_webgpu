@@ -627,3 +627,16 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     await checkEnvironment()
   })
 }
+
+test('a stand in a scene gets six reflection paths independent of the camera', () => {
+  const area = areaResponse({ ...defaults, region: 'Cavern' })
+  const bank = area.atMic(.1, .1, 1)
+  assert.equal(bank.length, 6)
+  for (const taps of [area.atMic(.9, .1, 1), area.atMic(.1, .9, 1), area.atMic(.1, .1, 3)]) {
+    assert.notDeepEqual(taps, bank)
+    for (const tap of taps) {
+      assert.ok(Number.isFinite(tap.delay) && tap.delay >= 0)
+      assert.ok(Number.isFinite(tap.gain) && Math.abs(tap.pan) <= 1)
+    }
+  }
+})

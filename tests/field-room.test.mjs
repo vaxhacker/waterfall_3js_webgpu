@@ -92,9 +92,9 @@ test('Warsaw garden models a 90° forward pair and a 120° rear pair', () => {
   assert.equal(layout.audioFieldRigEnable, 1)
 })
 
-test('the four spaces follow the scene or a named room', () => {
+test('the recording spaces follow the scene or a named room', () => {
   const area = { decay: 2.24, cutoff: 4100, scatter: .61, predelay: .042 }
-  assert.deepEqual(rooms, ['Scene', 'Open river', 'Gorge', 'Under stone'])
+  assert.deepEqual(rooms, ['Scene', 'Open river', 'Gorge', 'Under stone', 'Scene IR'])
   const scene = fieldFrame(clean, area).space
   assert.equal(scene.decay, area.decay)
   assert.equal(scene.cutoff, area.cutoff)
@@ -249,4 +249,30 @@ test('Moving stands while switching mic layouts keeps stereo audio and metering 
     const reports = levels.slice(start).map(row => Math.max(...row))
     assert.ok(reports.every(Number.isFinite) && new Set(reports).size > 1, name)
   }
+})
+
+test('roundoff when the delay wraps reads the first sample even in the extended room buffer', () => {
+  const { room } = processor(48000, clean).work
+  room.l[0] = .25
+  room.pos = 960
+  assert.equal(room.read(room.l, 960.0000000000009), .25)
+})
+
+test('Scene IR places the early image at the sounding stands and before the diffuse tail', () => {
+  const s = { ...arrange(2), audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 100 }
+  const area = { decay: .75, cutoff: 8200, scatter: .7, predelay: .05,
+    atMic: x => [{ delay: .006, gain: .8, pan: x < .5 ? -1 : 1 }] }
+  for (const solo of [1, 2]) {
+    s.audioFieldRigListen = solo
+    s.audioFieldMic1Across = 10
+    s.audioFieldMic2Across = 90
+    const p = processor(48000, s)
+    p.work.apply(fieldFrame(s, area), true)
+    const pair = p.play([0, 1], 1024)
+    assert.ok(energy(pair[solo - 1]) > 0)
+    assert.equal(energy(pair[2 - solo]), 0)
+    assert.equal(energy(pair[solo - 1].slice(0, 288)), 0)
+    assert.equal(fieldFrame({ ...s, [micKey(solo, 'Send')]: 0 }, area).space.paths, undefined)
+  }
+  assert.equal(fieldFrame({ ...s, audioFieldRigWet: 0 }, area).space.paths, undefined)
 })
