@@ -1,3 +1,4 @@
+import { popularity } from '../analytics'
 import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
 import { inSpareMoments } from './spare-moments'
 import './link-button'
@@ -349,6 +350,7 @@ export class PresetBrowser extends LitElement {
   private toggleStar(i: number) {
     const name = sceneCatalog()[i]!.name
     this.stars = toggleStar(storageKey, this.stars, name, savedSceneNames)
+    popularity('scene_favorite', name, '', Number(this.stars.has(name)))
     if (this.starred) {
       this.release()
       this.inspected = -1

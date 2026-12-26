@@ -324,7 +324,7 @@ node --env-file=/path/outside/repo/waterfall-pages.env build/pages-analytics.mjs
 
 The local file contains one line, `CLOUDFLARE_ANALYTICS_TOKEN=<site ID from the Web Analytics snippet>`. Use the public site ID only. Keep the file outside both checkouts. The command updates only the staged `index.html`. Review the diff and publish the usual `gh-pages` commit. The ID is public in that branch and its copies. The browser loads the beacon only on the official HTTPS domain and its www alias.
 
-Use **Help → Credits → Allow analytics** to opt out on this site. Reload to apply the change to the Web Analytics beacon. See [simulator analytics and verification](analytics/README.md) for the optional Worker, privacy controls and test procedure.
+Use **Help → Credits → Analytics** to choose **Off**, **Standard** (the default) or **Extended** (when the Worker is configured). Extended shares new star ratings, favorites, scene choices, app launches, tours and activity. Saved collections stay local. Reload after switching to or from Off to update the Web Analytics beacon. See [simulator analytics and verification](analytics/README.md) for the optional Worker, privacy controls and test procedure.
 
 ## License
 

@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { installAnalytics } from './analytics-client.mjs'
+import { analyticsScript } from './analytics-client.mjs'
 import { join } from 'node:path'
 
 // Run only on the Pages staging directory, after copying the release files.
@@ -22,7 +22,7 @@ if (endpoint && !/^https:\/\/([a-z0-9-]+\.)+(workers\.dev|thewaterfall\.co)\/eve
 const beacon = `<!-- Cloudflare Web Analytics -->
 <script>
 if (location.origin === 'https://thewaterfall.co' || location.origin === 'https://www.thewaterfall.co') {
-  (${installAnalytics})(${JSON.stringify(token)}, ${JSON.stringify(endpoint)})
+  ${analyticsScript(token, endpoint)}
 }
 </script>
 <!-- End Cloudflare Web Analytics -->`

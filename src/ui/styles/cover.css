@@ -210,6 +210,12 @@
 .boot[failure] .imprint p { display: none; }
 /* Above the windows, so none of them takes the click on Try again. */
 .boot[failure] { z-index: 9; }
+.boot[failure]:not([webgpu-unavailable]) {
+  align-content: safe center;
+  padding-block: 16px;
+  overflow: auto;
+  pointer-events: auto;
+}
 .boot[failure] .falls * { animation: none; }
 @media (max-height: 715px) {
   .boot[failure] {

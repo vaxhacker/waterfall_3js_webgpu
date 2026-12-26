@@ -1,9 +1,5 @@
-// The browser is untrusted. Only the fixed fields below reach Analytics Engine.
-const events = new Set([
-  'launch', 'ready', 'bundle_failed', 'no_webgpu', 'startup_failed', 'fatal',
-  'device_lost', 'gpu_restart', 'gpu_restored', 'gpu_memory', 'gpu_stall',
-  'js_error', 'rejection', 'play', 'picture', 'sound', 'minute', 'scene',
-])
+import { eventLevel } from './protocol.mjs'
+
 const live = ['https://thewaterfall.co', 'https://www.thewaterfall.co']
 
 export default {
@@ -19,14 +15,16 @@ export default {
     const size = Number(request.headers.get('Content-Length'))
     if (!(size > 0 && size <= 256)) return reply(413)
     const data = await request.json().catch(() => null)
-    if (!Array.isArray(data) || data.length !== 6) return reply(400)
-    const [event, version, device, ms, fps, scene] = data
-    if (!events.has(event) || typeof version !== 'string' || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version) ||
-        !['handheld', 'desktop'].includes(device) || !Number.isInteger(ms) || ms < 0 || ms > 600000 ||
-        !Number.isInteger(fps) || fps < 0 || fps > 1000 || !Number.isInteger(scene) || scene < -1 || scene > 9999 ||
-        (event !== 'scene' && (scene !== -1 || fps !== 0))) return reply(400)
+    if (!Array.isArray(data) || (data.length !== 6 && data.length !== 8)) return reply(400)
+    const [event, version, device, ms, fps, index, detail, value] = data
+    const expected = data.length === 6 ? 'standard' : 'extended'
+    if (typeof version !== 'string' || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version) ||
+        !['handheld', 'desktop'].includes(device) || eventLevel(event, ms, fps, index, detail, value) !== expected)
+      return reply(400)
     env.EVENTS.writeDataPoint({
-      indexes: [event], blobs: [event, version, device, env.RUN ?? 'live'], doubles: [ms, fps, scene],
+      indexes: [event],
+      blobs: [event, version, device, env.RUN ?? 'live', detail ?? ''],
+      doubles: [ms, fps, index, value ?? 0],
     })
     return reply(204)
   },

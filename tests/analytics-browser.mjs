@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
-import { installAnalytics } from '../build/analytics-client.mjs'
+import { analyticsScript } from '../build/analytics-client.mjs'
 import worker from '../analytics/worker.mjs'
 
 await mkdir('.cache', { recursive: true })
@@ -12,7 +12,7 @@ const endpoint = process.env.WATERFALL_TEST_ENDPOINT || 'http://127.0.0.1:8788/e
 assert.match(endpoint, /^http:\/\/127\.0\.0\.1:8788\/event$|^https:\/\/waterfall-analytics-test\.[a-z0-9-]+\.workers\.dev\/[a-z0-9-]+$/)
 const remote = process.argv.includes('--worker')
 const html = (await readFile('dist/index.html', 'utf8')).replace('</body>',
-  `<script>(${installAnalytics})("","${endpoint}")</script></body>`)
+  `<script>${analyticsScript('', endpoint)}</script></body>`)
 const browser = await chromium.launch({channel: 'chrome', headless: true, args: [
   '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan',
 ]})
@@ -60,7 +60,7 @@ try {
     })
     const start = events.length
     await page.goto(origin, {waitUntil: 'domcontentloaded'})
-    const checkbox = page.getByRole('checkbox', {name: 'Allow analytics'})
+    const choice = name => page.getByRole('radio', {name, exact: true})
     if (gpu) {
       await page.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.ready)
       await page.evaluate(() => {
@@ -70,21 +70,41 @@ try {
       })
       console.log('Opened help')
       await page.getByRole('button', {name: 'Credits', exact: true}).click()
-      await checkbox.scrollIntoViewIfNeeded()
+      await choice('Standard').scrollIntoViewIfNeeded()
+      assert.ok(await choice('Standard').isChecked())
       console.log('Found analytics control')
       await page.screenshot({path: '.cache/analytics-credits.png'})
-      await checkbox.uncheck()
       await page.evaluate(() => window.waterfallAnalytics.report('play'))
-      await checkbox.check()
+      await choice('Extended').check()
+      await page.evaluate(async () => {
+        const app = document.querySelector('cascade-lab')
+        app.menu('presets')
+        await app.updateComplete
+        const library = app.shadowRoot.querySelector('preset-browser')
+        await library.updateComplete
+        library.toggleStar(0)
+        const card = library.shadowRoot.querySelector('[data-scene] .card')
+        if (!card) throw Error('Missing catalog tile')
+        for (const key of ['2', '5']) library.rateKey({ target: card, key, preventDefault() {} })
+        app.choosePreset(0)
+        app.openApp({ detail: 'mixer' })
+        app.openApp({ detail: 'mixer' }) // Refocusing an existing window is not a launch.
+        window.waterfallAnalytics.report('sound')
+      })
+      for (let i = 0; i < 100 && !events.some(row => row[0] === 'scene_rating'); i++) await page.waitForTimeout(50)
+      assert.deepEqual(events.find(row => row[0] === 'scene_rating')?.slice(6), ['overall', 5])
+      assert.equal(events.filter(row => row[0] === 'app_launch').length, 1)
+      await page.evaluate(() => window.waterfallAnalytics.set('standard'))
       // Exercise the reporting callbacks without actually crashing the GPU.
       await page.evaluate(() => {
         const lab = document.querySelector('cascade-lab').lab
         lab.onRecovery(1)
         lab.onRecovery(0)
-        lab.onError('Synthetic failure with private text')
+        lab.fail('Synthetic failure with private text')
       })
     }
     await page.getByRole('button', {name: 'Try again'}).waitFor()
+    if (gpu) await page.screenshot({path: '.cache/failed-analytics.png'})
     if (!gpu) {
       const cover = page.locator('launch-status')
       assert.match(await cover.getByRole('alert').innerText(), /WebGPU is unavailable in this browser/)
@@ -97,17 +117,18 @@ try {
       }
       await page.setViewportSize({width: 390, height: 844})
     }
-    const expected = gpu ? ['launch', 'ready', 'gpu_restart', 'gpu_restored', 'fatal'] : ['launch', 'no_webgpu']
+    const expected = gpu ? ['launch', 'ready', 'gpu_restart', 'gpu_restored', 'fatal',
+      'scene_favorite', 'scene_rating', 'scene_select', 'app_launch', 'sound'] : ['launch', 'no_webgpu']
     for (let i = 0; i < 100 && events.length - start < expected.length; i++) await page.waitForTimeout(50)
     assert.deepEqual(events.slice(start).map(row => row[0]).sort(), expected.sort())
     assert.ok(!JSON.stringify(events).includes('private'))
     const count = events.length
-    const control = page.locator('launch-status').getByRole('checkbox', {name: 'Allow analytics'})
-    await control.uncheck({timeout: 10000})
-    await page.evaluate(() => window.waterfallAnalytics.report('sound'))
+    const control = page.locator('launch-status').getByRole('radio', {name: 'Off', exact: true})
+    await control.check()
+    await page.evaluate(() => window.waterfallAnalytics.report('js_error'))
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => window.waterfallAnalytics?.enabled === false)
-    await page.evaluate(() => window.waterfallAnalytics.report('sound'))
+    await page.waitForFunction(() => window.waterfallAnalytics?.mode === 'off')
+    await page.evaluate(() => window.waterfallAnalytics.report('js_error'))
     assert.equal(events.length, count)
     await page.close()
   }
