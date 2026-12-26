@@ -118,6 +118,7 @@ export class Lab {
   }
   private budgetFor(value:DeviceLimits) {
     this.budget.limits = value
+    this.budget.rays.reset()
     const {target, fps} = this.budget.limits
     this.governor.configure(target, fps)
     this.invalidate()
@@ -695,6 +696,7 @@ export class Lab {
       const recover = this.opening?.begin()
       const saved = loadLimits()
       this.budget.halfReflections = loadHalfReflections()
+      this.budget.rays.load()
       this.handheld = handheldScreen()
       const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
       this.liteStart = lite !== null
@@ -1911,6 +1913,8 @@ export class Lab {
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        this.budget.rays.sample(this.fps, this.pacer.gpuMs, this.budget.rayTarget,
+          measuring && this.measuringFrame && !this.besideEffect && requested.trace)
         this.compiled = this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job

@@ -10,6 +10,7 @@ import {
   profileNames,
   unrestricted,
 } from '../sim/device-budget'
+import { rayModes, type RayMode } from '../sim/water-rays'
 import { frameTargets } from '../sim/performance'
 import { detail } from '../sim/settings'
 import { emit } from './events'
@@ -43,6 +44,10 @@ const formatRate = (n: number) => (n ? n + ' FPS' : 'Off')
 export class DeviceLimitsPanel extends LitElement {
   static override properties = {
     limits: { attribute: false },
+    rayMode: { attribute: false },
+    rayLevel: { attribute: false },
+    rayTarget: { attribute: false },
+    raysSaved: { attribute: false },
     halfReflections: { attribute: false },
     reflectionsSaved: { attribute: false },
     automatic: { type: Boolean },
@@ -56,6 +61,10 @@ export class DeviceLimitsPanel extends LitElement {
   }
   static override styles = [...foundation, controls, style]
   declare limits: DeviceLimits
+  declare rayMode: RayMode
+  declare rayLevel: number
+  declare rayTarget: number
+  declare raysSaved: boolean
   declare halfReflections: boolean
   declare reflectionsSaved: boolean
   declare actual?: string
@@ -180,6 +189,23 @@ export class DeviceLimitsPanel extends LitElement {
   }
 
   // A picture choice, not a limit. Profiles and Auto fit leave it alone.
+  private rays() {
+    const status = !this.limits.trace ? 'Disabled under Allowed effects.'
+      : this.rayLevel < 0 ? 'Ray-traced refraction is off in this scene.'
+      : this.rayMode === 'Auto' ? `Aiming for ${this.rayTarget} FPS · ${['Off', 'Economy', 'High', 'Ultra'][this.rayLevel]}`
+      : this.rayMode === 'Off' ? 'Use standard water shading.'
+      : this.rayMode === 'Ultra' ? 'Fine reflections and indirect light.' : 'Trace reflections and refraction.'
+    return html`<section class="reflections" aria-label="Live water optics">
+      <label>Water ray tracing
+        <select aria-label="Water ray tracing" aria-describedby="ray-status" @change=${(e: Event) => {
+          if (!this.locked) emit(this, 'water-rays', (e.currentTarget as HTMLSelectElement).value)
+        }}>
+          ${rayModes.map((mode) => html`<option .selected=${this.rayMode === mode}>${mode}</option>`)}
+        </select>
+      </label>
+      <small id="ray-status">${status}${this.raysSaved ? '' : ' This tab only.'}</small>
+    </section>`
+  }
   private reflections() {
     const hint = 'Choose how sharply Ultra draws the pool reflection. Photos, screenshots and scored tests always use full size.'
     return html`<section class="reflections" aria-label="Pool reflections">
@@ -232,6 +258,7 @@ export class DeviceLimitsPanel extends LitElement {
         )}
       </section>
       ${this.scaling()}
+      ${this.rays()}
       ${this.reflections()}
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>

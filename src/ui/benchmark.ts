@@ -21,6 +21,7 @@ import {
 } from '../sim/benchmark'
 import './device-limits'
 import './audio-status'
+import type { RayMode } from '../sim/water-rays'
 import type { DeviceLimits } from '../sim/device-budget'
 import { logger } from '../sim/event-log'
 import { preset, presets } from '../sim/settings'
@@ -116,6 +117,12 @@ export class ScorePanel extends LitElement {
     this.status = ''
     this.requestUpdate()
   }
+  private applyRays(event: CustomEvent<RayMode>) {
+    if (this.lab.recordSize) return
+    this.lab.budget.rays.select(event.detail)
+    this.lab.invalidate()
+    this.requestUpdate()
+  }
   private applyReflections(event: CustomEvent<boolean>) {
     this.lab.setHalfReflections(event.detail)
     this.requestUpdate()
@@ -207,6 +214,7 @@ export class ScorePanel extends LitElement {
     lab.stats.enabled = true
     lab.stats.onFrame = this.frame
     const { width, height } = courses[this.mode]
+    lab.stage.scored = this.mode !== 'Quick check'
     lab.recordSize = { width, height }
     this.next()
   }
@@ -268,6 +276,7 @@ export class ScorePanel extends LitElement {
     lab.stats.onFrame = undefined
     lab.stats.enabled = this.monitor
     lab.stats.reset()
+    lab.stage.scored = false
     lab.recordSize = undefined
     if (this.priorAudio) void lab.audio.resume().then(() => lab.onStats(), (error: unknown) => {
       logger('Sound').warn('Sound did not return after the score', error)
@@ -388,6 +397,11 @@ export class ScorePanel extends LitElement {
     const { fit, budget, dimensions, sim, pacer, settings } = this.lab
     return html`<device-limits
       .limits=${budget.limits}
+      .rayMode=${budget.rays.mode}
+      .rayLevel=${budget.render(settings).trace ? budget.rays.level : -1}
+      .rayTarget=${budget.rayTarget}
+      .raysSaved=${budget.rays.saved}
+      @water-rays=${this.applyRays}
       .halfReflections=${budget.halfReflections}
       .reflectionsSaved=${this.lab.reflectionsSaved}
       .automatic=${!!fit}

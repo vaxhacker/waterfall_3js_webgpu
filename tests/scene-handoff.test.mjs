@@ -85,6 +85,13 @@ test('live render budget constrains both GPU stages through A/B reversals and up
     draw()
     assert.equal(stage.renderer.quality, 1)
     assert.equal(stage.incoming.renderer.quality, 1)
+    stage.budget.rays.mode = 'Off'
+    for (const scored of [false, true, false]) {
+      stage.scored = scored
+      draw()
+      assert.equal(stage.renderer.rayLevel, scored ? 3 : 0)
+      assert.equal(stage.incoming.renderer.rayLevel, scored ? 3 : 0)
+    }
   } finally {
     stage.destroy()
     output.destroy()

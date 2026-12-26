@@ -39,12 +39,36 @@ fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f,pigment
  if(g.brinkLight.z<=0.||g.detail.z>0.){return fallback;}
  let rayIn=refract(-v,select(n,-n,dot(n,v)<0.),1./max(1.001,g.fluid.w));
  let distance=thickness/max(.26,abs(dot(n,rayIn)));
- let screen=project(p+rayIn*distance*g.brinkLight.z);
+ var screen=project(p+rayIn*distance*g.brinkLight.z);
+ // Continue through the back face of a locally parallel sheet. Reject
+ // displaced rays that would pick up a foreground rock. The probe retains
+ // nearby scenery when the refracted ray leaves the solid camera.
+ var outside=fallback;
+ if(g.fx.w>=2.){
+   let at=p+rayIn*distance*g.brinkLight.z;
+   let size=vec2f(textureDimensions(solidDepth));
+   let away=refract(rayIn,select(n,-n,dot(n,v)<0.),g.fluid.w);
+   if(dot(away,away)>.5){
+     for(var i=0;i<select(2,4,g.fx.w>=3.);i++){
+       if(any(abs(screen-.5)>=vec2f(.499))){break;}
+       let z=textureLoad(solidDepth,vec2i(screen*size),0);
+       let h=g.inv*vec4f(screen*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+       if(z>=1.||abs(h.w)<.00001){break;}
+       let travel=dot(h.xyz/h.w-at,away);
+       if(travel<0.){screen=project(p);break;}
+       let path=at+min(16.,travel)*away;
+       screen=project(path);
+     }
+     if(g.sheetMirror.w>0.&&any(abs(screen-.5)>vec2f(.47))){
+       outside=reflectedScene(sheetWorld,at-g.sheetMirror.xyz,away,.08,.01);
+     }
+   }
+ }
  let edge=min(screen,1.-screen);
  let inside=smoothstep(.001,.029,min(edge.x,edge.y));
  let bg=textureSampleLevel(backdrop,linear,clamp(screen,vec2f(.001),vec2f(.999)),0.).rgb;
  let absorption=exp(-distance*g.tint.w*max(vec3f(.02),1.06-pigment));
- return mix(fallback,bg*absorption+pigment*(1.-absorption),inside);
+ return mix(outside,bg*absorption+pigment*(1.-absorption),inside);
 }
 
 // Liquid distance in metres and the fraction of background surviving

@@ -814,6 +814,7 @@ Open the camera or press **Shift+P** when the water is in the right place. The p
 | Control | What changes |
 | --- | --- |
 | Screen to 16K | Keeps the current framing and proportions. A 16∶9 photo at 4K has 3840 × 2160 pixels. At 16K it has 15360 × 8640. |
+| Water lighting | **Live** keeps the current water shading. **Path tracing** freezes this shot and takes 8–128 samples per pixel, even with live rays off. It samples rough reflections and a diffuse bounce after refraction at the pool bed. Only surfaces in the main and mirrored views can contribute. [See Hidden Sanctuary at eight samples.](reviews/water-rays.png) Switch back to Live to restore your shutter. |
 | Samples per pixel | Choose 1–128. Four is a good first print. Try 8–32 to smooth needles, droplets and narrow highlights. Each extra sample adds work. |
 | Shutter | Frozen keeps one instant. Choose 1/125 s through 2 s to let water and objects move during the exposure. The camera stays still. Longer shutters raise the minimum sample count. |
 | Shutter curve | Even weights the entire exposure equally. Soft edges fades the ends. Front sync or Rear sync emphasizes the first or last instant. Strobe highlights four pulses. |
@@ -946,6 +947,10 @@ The effects column lists the four optional passes in this panel. A check allows 
 On a 16∶9 display, **Detail 30** can shade 1286 × 724 pixels and reconstruct a 1920 × 1080 frame. It retains the denser water surface and shadow detail. **Ultra light** can reconstruct 640 × 360 from 429 × 241. Expect softer textures and fewer small surface details. Controls stay at the display’s normal resolution. Caps describe maximums. Actual dimensions follow the window, quality lock and hardware limits.
 
 For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%, the scene shades about 45% of the output pixels. A display pass rebuilds edges across the complete image, including both views during a transition. Lit controls keep their normal resolution. Lower sharpness if fine spray sparkles. Choose **Native** to skip reconstruction. A benchmark score at 1080p or 4K requires native rendering.
+
+**Performance → Graphics → Water ray tracing** applies across scenes on this device. **Auto** starts at High and aims for Target FPS, or 60 FPS within the frame cap. It reduces ray work to Economy and then Off when frames run long, and raises it after sustained headroom. Select **Balanced** for a 1080p ceiling and a 60 FPS target. Results depend on hardware and the scene.
+
+**High** traces ripples against the reflected depth, follows light through clear falling water and refines where sunlight lands on the bed. **Ultra** adds finer intersections, contact shadows and a local diffuse bounce. **Off** keeps ordinary water shading. The scene’s **Ray-traced refraction** and the profile’s **Allowed effects → Ray tracing** must both be on for live rays. Scored benchmarks use Ultra rays for consistency. These choices leave the wave simulation unchanged.
 
 **Ultra pool reflections** starts at **Full size**. **Half size (faster)** saves graphics time on Ultra, but fine reflected detail such as grass and leaves looks softer. High and Low already draw smaller reflections and do not change. Photos, screenshots, fixed-size recordings and scored tests always use full size. The choice is saved on this device, apart from the profile. Auto fit and the profiles leave it alone, and scene links never carry it.
 

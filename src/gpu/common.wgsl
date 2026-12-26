@@ -11,7 +11,7 @@ struct Globals {
   optics: vec4f,    // vibrance, bloom, shafts, mist
   physics: vec4f,   // gravity, wind, flight time, warp
   detail: vec4f,    // tessellation, noise, reflected camera, shadows
-  fx: vec4f,        // wetness, foam, spray, refraction trace
+  fx: vec4f,        // wetness, foam, spray, water rays (0–3 live, 4 + sample for frozen paths)
   post: vec4f,      // AA, AO, debug, quality
   screen: vec4f,    // width, height, sun uv
   style:vec4f,      // mode, grain, map scale, region

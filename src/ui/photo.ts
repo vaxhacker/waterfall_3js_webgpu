@@ -179,15 +179,22 @@ export class PhotoStudio extends LitElement {
         )}
       </div>
       ${this.select(
+        'Water lighting',
+        'Path tracing freezes this shot and samples reflected and indirect light in the pool, even with live rays off.',
+        ['Live', 'Path tracing'] as const,
+        options.pathTracing ? 'Path tracing' : 'Live',
+        (value) => { this.options = { ...options, pathTracing: value === 'Path tracing' } },
+      )}
+      ${this.select(
         'Samples per pixel',
         'Each ray is another exposure. For slow shutters this sets the minimum number of instants. Increase to smooth fast motion.',
-        photoSamples,
-        options.samples,
+        options.pathTracing ? photoSamples.filter((n) => n >= 8) : photoSamples,
+        options.pathTracing && options.samples < 8 ? 8 : options.samples,
         (samples) => {
           this.options = { ...options, samples }
         },
       )}
-      ${this.select(
+      ${options.pathTracing ? html`<p class="timing">Frozen · Pool paths use the camera and reflected views. More samples reduce grain.</p>` : this.select(
         'Shutter',
         'Freeze the pose or gather light over simulated time. The camera stays still while water, droplets and objects move in a private copy.',
         Object.keys(photoShutters) as (keyof typeof photoShutters)[],
@@ -197,7 +204,7 @@ export class PhotoStudio extends LitElement {
         },
       )}
       ${
-        options.shutter && options.shutter !== 'Frozen'
+        !options.pathTracing && options.shutter && options.shutter !== 'Frozen'
           ? this.select(
               'Shutter curve',
               'Soft edges tapers both ends. Front and rear sync keep a crisp opening or closing pose. Strobe samples four bright pulses.',
