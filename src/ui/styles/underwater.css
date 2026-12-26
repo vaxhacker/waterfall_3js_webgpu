@@ -112,9 +112,11 @@ maker-mark { display: block; margin-top: 14px; --maker-ink: var(--ui-muted); }
   flow-slider::part(track) { height: 26px; }
   .level + .level { margin-top: 3px; }
 }
-@container pool (width < 690px) and (height >= 540px) {
+@container water-preview (width < 690px) and (height >= 540px) {
   .scope { position: sticky; top: 0; z-index: 1; box-shadow: 0 5px 10px #01111980; }
-  section { scroll-margin-top: 300px; }
+  scene-glass { height: min(175px, 28cqh, 43cqw); }
+  .level, .follow, .looks button { scroll-margin-top: 255px; }
+  .scope .level { scroll-margin-top: 0; }
 }
 @media (forced-colors: active) {
   button[aria-pressed=true] { outline: 2px solid Highlight; }
