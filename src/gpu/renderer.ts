@@ -59,7 +59,7 @@ import { rainOnWater } from './rain-contacts'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { fallsPass, pipelinePlan, startPlan, type LandPass, type OpeningDetails, type Rock } from './pipelines'
+import { fallsPass, pipelinePlan, poolFrameBinding, startPlan, type LandPass, type OpeningDetails, type Rock } from './pipelines'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 import { mushroomProp, PropPass, sceneProps, seaProp, type SceneProp, sporeProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -1166,6 +1166,8 @@ export class Renderer {
         bindView:(uniform:GPUBuffer)=>GPUBindGroup
         bindShaded:WindowFrame['bind']
         water: GPUBindGroup
+        poolFrame: GPUBindGroup
+        probeInputs: GPUBindGroup
         rayInput: GPUBindGroup | undefined
       }
     >()
@@ -1223,25 +1225,39 @@ export class Renderer {
       forGrid: (buffer: GPUBuffer) => {
         let groups = waves.get(buffer)
         if (!groups) {
-          const bindShaded=(uniform:GPUBuffer,shade?:GPUTextureView)=>this.group(p.globals, [
-                { buffer: uniform },
-                ...this.shared.map((own,i)=>i===2?shade??own:own),
-                { buffer },
-                atlas,
-                galaxy,
-                this.view(rt.radiance),
-                world ? this.view(world) : galaxy,
-                patterns?.view ?? galaxy,
-                dye,
-                { buffer: this.contact },
-                this.view(this.bankLight ?? this.noise),
-              ])
+          const resources = (uniform: GPUBuffer, shade?: GPUTextureView): GPUBindingResource[] => [
+            { buffer: uniform },
+            ...this.shared.map((own,i)=>i===2?shade??own:own),
+            { buffer },
+            atlas,
+            galaxy,
+            this.view(rt.radiance),
+            world ? this.view(world) : galaxy,
+            patterns?.view ?? galaxy,
+            dye,
+            { buffer: this.contact },
+            this.view(this.bankLight ?? this.noise),
+          ]
+          const bindShaded = (uniform: GPUBuffer, shade?: GPUTextureView) => this.group(p.globals, resources(uniform, shade))
           // Callers map lists of cameras with this one, so it takes nothing but the camera.
           const bindView=(uniform:GPUBuffer)=>bindShaded(uniform)
           groups = {
             bindView,
             bindShaded,
             globals:this.uniforms.map(bindView),
+            poolFrame: this.device.createBindGroup({
+              layout: p.poolFrame,
+              entries: resources(this.uniforms[0]!).map((resource, binding) => ({ binding, resource }))
+                .filter(poolFrameBinding),
+            }),
+            probeInputs: this.device.createBindGroup({
+              layout: p.probeInputs,
+              entries: [
+                { binding: 0, resource: { buffer } },
+                { binding: 2, resource: depth },
+                { binding: 5, resource: { buffer: this.bed } },
+              ],
+            }),
             water: this.group(p.water, [
               { buffer },
               opaque,
@@ -2056,7 +2072,7 @@ export class Renderer {
     )
       this.bindings = this.makeBindings(rt, atlas, destination, galaxy, world)
     const bindings = this.bindings
-    const { globals, bindView, bindShaded, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
+    const { globals, bindView, bindShaded, poolFrame, probeInputs, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     // The flood controls change without rebuilding the banks. Leave the trees in place.
@@ -3255,7 +3271,7 @@ export class Renderer {
           pass.drawIndexed(grid.n*grid.n*6)
         }
         pass.setPipeline(p.probePool)
-        pass.setBindGroup(1,waterGroup)
+        pass.setBindGroup(1, probeInputs)
         pass.setIndexBuffer(this.indices!,gridFormat(grid.n))
         pass.drawIndexed(grid.n*grid.n*6)
       }, mirrorScans === 'reflection')
@@ -3499,7 +3515,7 @@ export class Renderer {
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
     let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
     water.setPipeline(primary(p.poolWater(this.own.includes('lake'), stain)))
-    water.setBindGroup(0, globals[0]!)
+    water.setBindGroup(0, poolFrame)
     water.setBindGroup(1, waterGroup)
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
@@ -3516,7 +3532,6 @@ export class Renderer {
       slide.drawWater(over, primary(p.slideOver(stain)))
       over.end()
       water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
-      water.setBindGroup(0, globals[0]!)
     }
     // Mist lies over the pool and reads the depth of everything behind it.
     const layMist = (pass: GPURenderPassEncoder) => {
@@ -3524,7 +3539,10 @@ export class Renderer {
       forest?.draw(pass, primary(p.redwoodAirLayer), this.view(rt.depth))
     }
     const edges = leafEdges || bambooEdges
-    if (!edges) layMist(water)
+    if (!edges && (mistPlan || forest)) {
+      water.setBindGroup(0, globals[0]!)
+      layMist(water)
+    }
     water.end()
     if (edges) {
       const pass = cmd.beginRenderPass({

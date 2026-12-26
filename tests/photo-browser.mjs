@@ -167,6 +167,11 @@ export async function checkPhoto(page) {
   assert.equal(recovered.physics.time, before.time)
   assert.equal(recovered.physics.paused, before.paused)
   await action('Apply').click()
+  // Restoring the embedded scene may still be preparing its first frame.
+  await page.waitForFunction(() => {
+    const { lab } = document.querySelector('cascade-lab')
+    return lab.ready && !lab.switching && !lab.following && !lab.stage.waitingForPartner
+  })
   await page.keyboard.press('Shift+p')
   await dialog.waitFor()
   const quick = page.waitForEvent('download')

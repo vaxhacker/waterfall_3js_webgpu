@@ -130,6 +130,8 @@ export class ScanView {
       const { normal: m, constant: before } = kept.planes[i]!
       return Math.abs(n.x - m.x) * (reach.x + more) + Math.abs(n.y - m.y) * (reach.y + more) + Math.abs(n.z - m.z) * (reach.z + more) + Math.abs(constant - before) < slack
     })
+  }
+
   private readonly projection = new Matrix4()
   private levels?: Uint8Array
   private runs: ScanBatch[] | undefined

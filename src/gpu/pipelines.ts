@@ -213,6 +213,12 @@ type FirstPass = keyof typeof firstParts
 const firstPasses = Object.keys(firstParts) as FirstPass[]
 export type OpeningDetails = Record<FirstPass, boolean>
 
+// The pool reads mirror depth in place of the maps used only on land.
+// Apply this list both to the layout and to each wave buffer's resources.
+export function poolFrameBinding({ binding }: { binding: number }) {
+  return binding !== 11 && binding !== 14
+}
+
 export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain = false, initialLook: FallsLook | null = '') {
   const firstCurtain = initialLook === null ? undefined : fallsPass('Curtain', 'clear', initialLook)
   const initial = (key: FirstPass, ...omit: ShaderPart[]) => plain ? [...omit, ...firstParts[key]] : omit
@@ -244,7 +250,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   // fragment texture slots with unrelated geometry and surface maps.
   const postFrame = layoutFor(device, [...view, ...sunlight, texture(9), texture(10)])
   const skyFrame = layoutFor(device, [...view, atlas, texture(8), texture(9)])
-  const globals = layoutFor(device, [
+  const sceneFrame: GPUBindGroupLayoutEntry[] = [
     ...view,
     ...sunlight,
     storage(5),
@@ -257,7 +263,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { binding: 6, visibility: F | V, buffer: { type: 'read-only-storage' } },
     { binding: 13, visibility: V | F, buffer: { type: 'read-only-storage' } },
     texture(14),
-  ])
+  ]
+  const globals = layoutFor(device, sceneFrame)
+  const poolFrame = layoutFor(device, sceneFrame.filter(poolFrameBinding))
+  const probeInputs = layoutFor(device, [storage(0), texture(2, true), storage(5)])
   // Keep the museum texture on the bank pass. The pool and grading
   // pipelines retain four spare fragment slots on a minimum device.
   const bankPhase = layoutFor(device, [
@@ -500,7 +509,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       output?: GPUTextureFormat
     } = {},
   ): GPURenderPipelineDescriptor {
-    const frame = source === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame : globals
+    const frame = source === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame
+      : fs === 'poolFS' ? poolFrame : globals
     const omit = [...(opts.without ?? [])]
     if (!opts.flooding && (fs === 'rockFS' || fs === 'scanFS' || fs === 'builtFS')) omit.push('flooding')
     if (!opts.drawing && fs === 'finish') omit.push('drawing')
@@ -750,7 +760,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
     sphere: () => sphereDescriptor('sphereVS', 'sphereFS'),
     drips: () => sphereDescriptor('dripVS', 'dripFS'),
-    probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
+    probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:probeInputs}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
     highlights: () => descriptor(grade, 'quad', 'highlightsFS', { extra: bright }),
     horizontalGlow: () => descriptor(grade, 'quad', 'horizontalGlowFS', { extra: lens }),
@@ -1193,6 +1203,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       return effect('extended')
     },
     globals,
+    poolFrame,
+    probeInputs,
     postFrame,
     skyFrame,
     bankPhase,

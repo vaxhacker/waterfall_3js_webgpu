@@ -1732,8 +1732,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     snow=frost.snow;
   }else{
     let tangent=material(v.uv,min(id+1,6),lod).rgb*2.-1.;
-    let relief=1.+.55*g.geometry.y*(1.-smoothstep(.001,.014,footprint));
-    let bump=vec3f(tangent.xy*g.finishDetail.x*relief*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
+    let microRelief=1.+.55*g.geometry.y*(1.-smoothstep(.001,.014,footprint));
+    let bump=vec3f(tangent.xy*g.finishDetail.x*microRelief*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
     n=surfaceNormal(dx,dy,ds,dt,normalize(v.n),bump);
     if(sillRock){lipWet=sillFilm(p,broad,fine,footprint).x;}
     wet=max(wet,max(lipWet,shelfFilm(p,fine,footprint)));
