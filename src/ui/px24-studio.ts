@@ -4,6 +4,7 @@ import { divisions, initialPattern, position, steps, target, valueAt, type Lane,
 import { searchSettings, sliderLabel } from './catalog'
 import { emit } from './events'
 import { dialField } from './panel-dial'
+import { rangeField } from './range-field'
 import './search-field'
 import './choice-keys'
 import './step-values'
@@ -17,6 +18,8 @@ const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho
   'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
   'vtHue', 'vtChroma', 'vtMosaic', 'vtFeedback', 'vtPaint', 'vtVideo']
 const pad = (n: number) => String(n).padStart(2, '0')
+const glideHelp = '0% jumps immediately. 100% moves for the whole step, including the loop back to step one.'
+const transitions = [{ id: 'Smooth' }, { id: 'Cut' }]
 const views = [{ id: 'Dials' }, { id: 'Bars' }]
 const kinds = [{ id: 'All' }, { id: 'Audio', tint: '#ffb643' }, { id: 'Visual', tint: '#6edacf' }]
 const audio = (key: Parameter) => key.startsWith('audio')
@@ -65,7 +68,7 @@ class PX24Studio extends LitElement {
     this.renderRoot.querySelectorAll<HTMLElement>('.lane').forEach((row, i) => {
       const lane = p.lanes[i]
       const bars = row.querySelector<StepValues>('step-values')
-      const meter = row.querySelector('output')
+      const meter = row.querySelector('.routing output')
       if (!lane || !bars || !meter) return
       const playing = p.on && !lane.muted
       bars.playhead = playing ? Math.floor(phase) % lane.length : -1
@@ -111,7 +114,10 @@ class PX24Studio extends LitElement {
         const used = this.pattern.lanes.findIndex(l => l.key === key)
         return html`<button ?disabled=${used >= 0 && used !== this.selected} @click=${() => {
           const [, low, high] = controls[key]
-          if (used < 0) this.laneEdit(this.selected, { key, low, high })
+          if (used < 0) {
+            const glide = audio(key) ? this.pattern.lanes[this.selected]!.glide : 100
+            this.laneEdit(this.selected, { key, low, high, glide })
+          }
           this.query = undefined
         }}><b>${audio(key) ? 'AUD' : 'VIS'}</b> ${sliderLabel(key)} ${used >= 0 ? '· ' + labels[used] : ''}
         <small>${key}</small></button>`
@@ -146,7 +152,35 @@ class PX24Studio extends LitElement {
           this.step = detail.index
           this.laneEdit(i, { values: detail.values })
         }}></step-values>
+      <div class="glide">
+        ${rangeField({
+          label: 'Glide', name: 'Lane ' + id + ' Glide', value: lane.glide, min: 0, max: 100, step: 1,
+          unit: '%', tip: glideHelp, change: glide => {
+            this.selectLane(i)
+            this.laneEdit(i, { glide })
+          },
+        })}
+        <span>${this.glideTime(lane)}</span>
+      </div>
     </section>`
+  }
+
+  private glideTime(lane: Lane) {
+    if (!lane.glide) return 'Instant'
+    const { division, swing } = this.pattern
+    const ms = 60_000 / this.settings.audioTempo / division * lane.glide / 100
+    const short = Math.round(ms * (1 - swing / 100)), long = Math.round(ms * (1 + swing / 100))
+    return (short === long ? String(long) : `${short}–${long}`) + ' ms'
+  }
+
+  private motion(lane: Lane, i: number) {
+    const choice = lane.glide === 100 ? 'Smooth' : lane.glide === 0 ? 'Cut' : ''
+    return html`<div class="motion">
+      <strong>Visual motion</strong>
+      <choice-keys name="Visual motion" .keys=${transitions} .chosen=${choice}
+        @choice=${(e: CustomEvent<string>) => this.laneEdit(i, { glide: e.detail === 'Smooth' ? 100 : 0 })}></choice-keys>
+      <span>${lane.glide ? `Glide for ${this.glideTime(lane)}${lane.glide === 100 ? ' · full step' : ', then hold'}` : 'Jump on each step'}</span>
+    </div>`
   }
 
   private tools() {
@@ -163,10 +197,11 @@ class PX24Studio extends LitElement {
         ${dialField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }))}
         ${dialField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment)}
         ${dialField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment)}
-        ${dialField('Glide %', lane.glide, 0, 100, 'Share of the step spent moving from the previous value.', glide => this.laneEdit(i, { glide }))}
+        ${dialField('Glide %', lane.glide, 0, 100, glideHelp, glide => this.laneEdit(i, { glide }))}
         ${dialField('Step', this.step + 1, 1, steps, 'Select a step to edit.', n => { this.step = n - 1 })}
         ${dialField('Value %', lane.values[this.step]!, 0, 100, 'Height of the selected step.', n => this.changeStep(i, this.step, n))}
       </div>
+      ${audio(lane.key) ? '' : this.motion(lane, i)}
       <div class="commands">
         <button aria-label="Rotate left" @click=${() => rotate(1)}>◀</button>
         <button aria-label="Rotate right" @click=${() => rotate(-1)}>▶</button>
@@ -207,7 +242,7 @@ class PX24Studio extends LitElement {
         ${p.lanes.map((lane, i) => this.row(lane, i))}
       </div>
       ${this.query === undefined ? this.tools() : this.picker()}
-      <footer><b>WATERFALL</b><span>Drag across a row to draw. Select a jack to map a control. M mutes the lane.</span></footer>
+      <footer><b>WATERFALL</b><span>Glide from 0% for instant cuts to 100% for smooth motion. Select a jack to map. M mutes.</span></footer>
     </article>`
   }
 }

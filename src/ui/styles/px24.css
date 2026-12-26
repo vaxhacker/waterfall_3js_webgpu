@@ -50,7 +50,7 @@ button:where(:active:not(:disabled), [aria-pressed=true]) {
 }
 button:disabled { opacity: .48; }
 :is(button, input, select):focus-visible { box-shadow: inset 0 0 0 2px #157fce; }
-header, .commands, .picker > div:where(:first-child), footer {
+header, .motion, .commands, .picker > div:where(:first-child), footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -105,7 +105,7 @@ input[type=number], select {
 }
 input::-webkit-inner-spin-button { appearance: none; }
 .matrix { --w: clamp(160px, 23cqi, 220px); border-block: 1px solid var(--ink); }
-.lane, .ruler { display: grid; grid-template-columns: var(--w) 1fr; gap: 6px; }
+.lane, .ruler { display: grid; grid-template-columns: var(--w) minmax(0, 1fr) 108px; gap: 6px; }
 .ruler { align-items: center; }
 .ruler strong { padding-left: 5px; font-size: 11px; letter-spacing: .04em; }
 .ruler strong::before {
@@ -160,13 +160,54 @@ input::-webkit-inner-spin-button { appearance: none; }
       #898584 180deg 240deg, #f8f6f2 240deg 300deg, #b5b4b1 300deg);
 }
 .routing small { grid-column: 1 / 3; grid-row: 2; font: bold 10px var(--mono); }
-output { grid-column: 2 / 4; grid-row: 2; justify-self: end; font: bold 11px/16px var(--mono); }
+.routing output { grid-column: 2 / 4; grid-row: 2; justify-self: end; font: bold 11px/16px var(--mono); }
+.glide {
+  display: grid;
+  align-content: center;
+  border-left: 1px solid #514d50;
+  padding-inline: 8px 2px;
+  font-size: 11px;
+  text-align: center;
+}
+.glide label { grid-template-columns: 1fr auto; justify-items: start; align-items: center; gap: 0 5px; }
+.glide output { grid-area: 1 / 2; font: bold 11px var(--mono); }
+.glide input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 25px;
+  margin: 0;
+  padding: 0;
+  background:
+    linear-gradient(#161517 0 0) center / 100% 4px no-repeat,
+    repeating-linear-gradient(to right, #393739 0 1px, transparent 1px 10%) center / 90% 11px no-repeat;
+  accent-color: #292729;
+  border: 0;
+  box-shadow: none;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.glide input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 20px;
+  border: 1px solid #222;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #616064, #171519 40%, white 41% 59%, #171519 60%, #545357);
+  box-shadow: 1px 2px 2px #0005;
+}
+.glide input:focus-visible { box-shadow: inset 0 0 0 2px #157fce; }
+@media (forced-colors: active) {
+  .glide input { appearance: auto; }
+}
 [data-muted] step-values { opacity: .38; }
 .tools, .picker { padding: 9px 0; }
 .fields { display: grid; grid-template-columns: auto repeat(6, minmax(0, 1fr)); align-items: center; gap: 6px; }
 .fields strong { padding: 5px; color: white; background: var(--ink); }
 .fields label { max-width: 88px; }
 .picker search-field { flex: 1 0 140px; background: #303334; color: #fffef3; }
+.motion { margin-top: 9px; justify-content: center; gap: 5px 10px; }
+.motion span { font-variant-numeric: tabular-nums; }
 .commands { margin-top: 10px; }
 .commands button { flex: 1 0 auto; }
 .commands button:where(:nth-child(-n + 2)) { flex-grow: .3; }
@@ -201,6 +242,19 @@ footer b { font: bold italic 13px var(--mono); letter-spacing: .12em; }
   .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fields strong { grid-column: 1 / -1; text-align: center; }
   .dial-field { --dial-size: 45px; }
+  .lane, .ruler { grid-template-columns: var(--w) minmax(0, 1fr); }
+  .glide {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
+    border: none;
+    padding: 0 3px;
+  }
+  .glide label { grid-template-columns: auto 1fr 46px; gap: 7px; }
+  .glide input { grid-column: 2; }
+  .glide output { grid-area: 1 / 3; justify-self: end; }
+  .glide span { min-width: 54px; text-align: right; }
 }
 @container px (width < 560px) {
   article { padding-inline: 8px; }
@@ -209,7 +263,7 @@ footer b { font: bold italic 13px var(--mono); letter-spacing: .12em; }
   .routing { grid-template-columns: 25px 1fr 52px auto 25px; grid-template-rows: auto; gap: 3px; padding: 2px; }
   .routing .mute { grid-column: 5; grid-row: 1; }
   .routing small { grid-column: 3; grid-row: 1; }
-  output { grid-column: 4; grid-row: 1; }
+  .routing output { grid-column: 4; grid-row: 1; }
   step-values { height: 56px; }
   .commands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .commands button { padding-inline: 1px; }

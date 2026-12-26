@@ -398,6 +398,10 @@ Click a numeric readout for exact entry. Enter commits a valid value. Escape can
 
 In **Dials**, drag up or down to turn one step. The red lights show each loop’s position. Narrow rows use faders so all 24 steps fit. Switch to **Bars** to see the shape in amber for audio and teal for visuals. Both views let you drag across a row to draw. Type exact values below the knobs. Use ← and → to select a step, ↑ and ↓ to change it, or Shift with ↑ and ↓ to move by ten. The **From** and **To** values set the range in the control’s own units. Swap them to reverse the motion. **Glide** at zero jumps to each value. At 100% it takes the whole step to get there.
 
+**Smooth a jump in the picture.** Drag the lane’s **Glide** slider all the way right, or select its letter and choose **Smooth**. This sets **Glide** to 100%, including the return to step one. **Cut** switches instantly. For a quick move and a pause, try 40%. The panel shows how long the move takes. Swing alternates between the two times shown. New visual mappings start smooth. Opening a saved scene keeps its own glide values.
+
+If the movement still looks abrupt, bring **From** and **To** closer together. Changing **Rate** from 1/16 to 1/8 gives every lane twice as long per step. Mosaic and Paint can still show distinct changes as the picture breaks into tiles or bands.
+
 Try **Length** 7 on mist and 12 on bloom. Shortening a loop keeps the steps beyond its end. **Audio BPM** changes the scene’s audio tempo. **Sync** locks to the playing audio clock or follows scene time with sound off. Leave it off to start on step one when you press **Run**. Each lane takes over its control while playing. **M** releases one control, and **Stop** releases all four. Saving the scene keeps your patterns.
 
 **Design an LFO** in **Apps → LFO Studio**. A, B, C and D are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control.
