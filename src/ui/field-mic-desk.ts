@@ -8,8 +8,9 @@ import { controls, defaults, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import { micDrawing, micInks } from './field-mic-drawings'
-import { VisibleMeter } from './visible-meter'
+import { peakDb, VisibleMeter } from './visible-meter'
 import './field-stand-map'
+import type { FieldStandMap } from './field-stand-map'
 import { micRange, pattern } from './field-stand-controls'
 import { pickupWeights } from '../audio/field/pickup'
 import './field-pickup'
@@ -61,7 +62,10 @@ class FieldMicDesk extends InstrumentPanel {
 
   private showLevel(level: number) {
     const display = this.renderRoot.querySelector<FieldPickup>('field-pickup')
-    if (display) display.level = level
+    if (!display) return
+    display.level = level
+    const map = this.renderRoot.querySelector<FieldStandMap>('field-stand-map')
+    map?.showSignal(display.state ? 0 : Math.min(1, (peakDb(level) + 60) / 60))
   }
 
   private refresh() {
