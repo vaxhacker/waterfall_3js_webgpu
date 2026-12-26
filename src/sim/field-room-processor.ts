@@ -98,6 +98,9 @@ class WaterRoom {
   read(buf,offset) {
     let i = this.pos - offset
     if (i < 0) i += this.size
+    // A smoothed delay just above an integer can wrap to exactly size.
+    // Reading past the buffer would poison the feedback network with NaN.
+    if (i === this.size) i = 0
     const a = i|0
     return buf[a] + (buf[a+1===this.size ? 0 : a+1] - buf[a]) * (i-a)
   }
