@@ -1,0 +1,12 @@
+:host { display: block; touch-action: none; color: var(--place-ink, #ffc170); }
+div { position: relative; width: 100%; height: 100%; border-radius: 6px; background:
+  linear-gradient(to right, #ffffff2b 1px, transparent 1px) 0 0 / 25% 100%,
+  linear-gradient(#ffffff2b 1px,transparent 1px) 0 0 / 100% 25%, #092125;
+  box-shadow: 0 0 0 1px #ffffff4d, inset 0 3px 14px #091017; cursor: crosshair; }
+div::before,div::after { content: ''; position: absolute; background: currentColor; opacity: .68; pointer-events: none; }
+div::before { top: var(--y); height: 1px; width: 100%; }
+div::after { left: var(--x); width: 1px; height: 100%; }
+span { width: 32px; height: 32px; position: absolute; z-index: 1; left: var(--x); top: var(--y); translate: -50% -50%;
+  border-radius: 50%; border: 2px solid currentColor; background: #102922; pointer-events: none; }
+:host([caught]) span { box-shadow: 0 0 15px currentColor; }
+div:focus-visible span { background: #537b76; }

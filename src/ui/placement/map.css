@@ -23,3 +23,29 @@ i { width: 6px; height: 6px; border: 1px solid currentColor; box-shadow: 0 0 3px
 .blocked { width: 32px; height: 32px; border: 2px solid white; background: #c71c44ad; z-index: 3; }
 .blocked::after { content: ''; position: absolute; inset: 15px 1px; transform: rotate(-45deg); background: white; }
 .surface > svg { width: 100%; height: 100%; position: absolute; inset: 0; overflow: visible; }
+.scope, .ghost, .foot, .hit { position: absolute; pointer-events: none; }
+.scope { inset: 0; opacity: .55; box-shadow: inset 0 0 28px #10051d;
+  background: linear-gradient(#ffffff21 1px, transparent 1px) 0 0 / 100% 12.5%,
+    linear-gradient(90deg, #ffffff21 1px, transparent 1px) 0 0 / 12.5% 100%; }
+.site { background: #111934b0; box-shadow: 0 0 5px currentColor; }
+.foot,.hit,.ghost { transform: translate(-50%,-50%); border-radius: 50%; }
+.foot { border: 1px dashed currentColor; min-width: var(--target,44px); min-height: var(--target,44px); opacity: .68; }
+.hit { background: #ff304550; border: 2px solid #ff5464; box-shadow: 0 0 12px #ff3954; min-width: 18px; min-height: 18px; }
+.ghost { width: var(--target,44px); opacity: .73; z-index: 2; }
+.blocked { background: #b60e3d51; box-shadow: 0 1px 4px #35041f; }
+@media (prefers-reduced-motion: no-preference) {
+  button[aria-pressed=true] svg { animation: pickup .23s ease-out both; }
+  :host([data-snap]) .foot { animation: lock .3s ease-out; }
+  .site { transition: scale .2s; }
+  .surface:hover .site { scale: 1.35; }
+}
+@keyframes pickup { 0% { scale: .75; } 60% { scale: 1.18; } 100% { scale: 1; } }
+@keyframes lock { from { scale: 1.7; opacity: 0; } to { scale: 1; opacity: .7; } }
+button[data-member] { background: #73ffc337; box-shadow: inset 0 0 0 2px currentColor,0 0 9px #48ff9650; }
+.reserve { position: absolute; pointer-events: none; transform: translate(-50%,-50%); border: 1px dashed #ffbd5e; border-radius: 50%; background: #ffbd5e20; }
+.reserve[data-layer=walk] { border-color: #57e6ff; background: #57e6ff14; }
+.reserve[data-layer=rock] { border-style: solid; border-radius: 30%; }
+button.inspect { top: 5px; right: 5px; width: 32px; height: 32px; z-index: 4; transform: none; border-radius: 8px;
+  background: #100e20bf; color: var(--place-ink, white); cursor: pointer; }
+button.inspect:focus-visible { background: #52365e; }
+button.inspect[aria-pressed=true] { background: var(--place-ink, white); color: #101524; }

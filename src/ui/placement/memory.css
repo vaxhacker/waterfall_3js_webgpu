@@ -1,0 +1,12 @@
+:host { display: flex; gap: 4px; }
+button { min-height: 32px; flex: 1; border: 1px solid #ffffff25; border-radius: 5px; font: 700 12px var(--desk-font,sans-serif);
+  background: linear-gradient(#3d3751,#262337); box-shadow: 0 2px 0 #110d1b; color: #f2ecff; cursor: pointer; }
+button:first-child { flex: 2; white-space: nowrap; }
+button[data-full] { color: var(--place-ink,#69ffce); box-shadow: inset 0 -3px currentColor; }
+button:focus-visible { background: #645685; }
+button[aria-pressed=true] { color: white; background: #c42559; }
+button:active { translate: 0 1px; }
+button:disabled { opacity: .55; }
+:host([bank=orbit]) { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding-inline: 2px; }
+:host([bank=orbit]) button { min-width: 0; padding: 0; min-height: 26px; font-size: 11px; }
+:host([bank=orbit]) button:first-child { grid-column: 1/-1; }

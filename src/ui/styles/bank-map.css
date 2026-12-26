@@ -90,3 +90,9 @@ button { appearance: none; padding: 0; border: 0; background: none; color: inher
   .ground { border: 1px solid CanvasText; }
   .thing[aria-pressed='true'] { outline: 2px solid Highlight; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  :host([snapped]) .thing[aria-pressed=true]::before { animation: settle .32s ease-out; }
+  :host([held]) .place svg { filter: drop-shadow(0 1px 3px var(--place-edge, #321)); }
+  :host([held]) .place:hover svg { scale: 1.45; }
+  @keyframes settle { 0% { scale: 1.6; opacity: .4; } 60% { scale: .9; } 100% { scale: 1; } }
+}

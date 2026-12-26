@@ -1,24 +1,34 @@
 import { html, svg } from 'lit'
-import { occupied } from '../../placement/scene'
-import { cm, floorAt, type Point, World } from '../../placement/world'
+import { reservations } from '../../placement/scene'
+import { rotateBounds } from '../../placement/feel'
+import { cm, type Point, World } from '../../placement/world'
 import { riverAt, riverPoint } from '../../sim/channel'
 import { floodLimit } from '../../sim/flood-memory'
 import { outlet } from '../../sim/rock-contact'
 import type { Settings } from '../../sim/settings'
 import { headerLength, sphereAnchor, sphereStride, SuspendedField } from '../../sim/suspended'
-import { room } from '../sphere-choices'
+import { room } from '../../placement/orbit'
 import type { SphereFeed } from '../spheres-layout'
 import type { Board } from './map'
 
 const spheres = new SuspendedField()
 export type Lift = 'Follow' | 'Fixed' | 'Water'
+/** Validate inspector edits at their actual anchor. Preserve travel and allow
+ * contact with the water. A rejected fader move must leave the scene alone. */
+export function sphereFits(s: Settings, sim: ReturnType<SphereFeed>) {
+  if (!sim.terrain) return false
+  const anchor = sphereAnchor(s, sim.riverTravel)
+  const world = new World(sim.terrain, floodLimit(s), reservations(s, sim.terrain, 'orbit').select())
+  return world.free(anchor, anchor.y, rotateBounds(room(s), anchor.yaw), s.orbAnchor >= 1)
+}
+
 export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift, owner?: object): Board | undefined {
   const { terrain, riverTravel } = sim
   if (!terrain) return
   spheres.update(s, sim.time, false, sim.spheres.responses, riverTravel)
   const here = sphereAnchor(s, riverTravel), box = room(s)
   const water = floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
-  const world = new World(terrain, water, occupied(s, terrain))
+  const world = new World(terrain, water, reservations(s, terrain, 'orbit').select())
   const channel = s.orbAnchor === 2 && s.riverEnabled
   const area = channel ? { x: -13, z: -24, across: 26 } : { x: -12, z: -6, across: 24 }
   const length = Math.min(s.riverLength, 20)
@@ -36,7 +46,7 @@ export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift
   return {
     start, terrain, owner, opening: s.opening, area, selected: 0, select() {}, sites, snap: 7,
     maskKey: [wide, deep, box.high, mode, water, channel ? s.orbClear : mode === 'Follow' ? clearance : here.y,
-      s.deer, s.deerKind, s.deerSize, s.xmasTrees, s.xmasKind, s.xmasWidth,
+      s.fungi, s.mushroomPatches, s.deer, s.deerKind, s.deerSize, s.xmasTrees, s.xmasKind, s.xmasWidth,
       channel, s.riverLength, s.riverGrade, s.riverWidth, s.meander, s.lip, s.waterfallShape, s.fallStrength, s.orbBend,
       channel && mode === 'Fixed' ? here.y : ''].join(),
     resolve(point) {
@@ -50,9 +60,8 @@ export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift
         const before = riverPoint(s, Math.max(0, orbAlong - .08))
         const after = riverPoint(s, Math.min(s.riverLength, orbAlong + .08))
         const yaw = Math.atan2(after.x - before.x, before.z - after.z) * s.orbBend * Math.min(1, orbAlong)
-        const c = Math.abs(Math.cos(yaw)), d = Math.abs(Math.sin(yaw))
-        const rotated = { wide: c * wide + d * deep, deep: c * deep + d * wide }
-        const bottom = floorAt(terrain, anchor.x, anchor.z, rotated, true)
+        const rotated = rotateBounds(box, yaw)
+        const bottom = world.floor(anchor, rotated, true)
         const raised = Math.ceil((bottom + box.high - anchor.y) * 100) / 100
         const orbClear = mode === 'Fixed' ? cm(here.y - anchor.y) :
           mode === 'Follow' ? Math.max(raised, s.orbClear) : s.orbClear
@@ -64,6 +73,10 @@ export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift
       if (!(y >= 0 && y <= 12) || (mode !== 'Follow' && !world.free(p, y, box))) return
       return { x, z, value: { ...start, orbX: x, orbY: y, orbZ: z, orbAnchor: 0, orbRide: 0, orbCount } }
     },
+    footprint: box, volumes: [...world.objects, ...(terrain.rocks ?? []).map(r => ({
+      x: (r.left + r.right) / 2, z: r.z, layer: 'rock', bottom: 0, top: r.top, radius: Math.max(r.deep,(r.right-r.left)/2),
+    }))],
+    blocker: p => world.blocker(p, mode === 'Follow' ? 12 : here.y, box, !!channel),
     pieces: [{ ...here, id: 0, label: 'Move sphere group', art: html`<svg viewBox="0 0 32 32" aria-hidden="true">
       <defs><radialGradient id="chrome" cx=".3" cy=".23" r=".8"><stop stop-color="white"/><stop offset=".38" stop-color="#cdc4ff"/>
         <stop offset=".72" stop-color="#302055"/><stop offset=".97" stop-color="#f9efee"/></radialGradient></defs>

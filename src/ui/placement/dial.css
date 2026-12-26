@@ -1,0 +1,17 @@
+:host { display: grid; justify-items: center; gap: 3px; color: var(--dial-ink, #9fffea); }
+.wheel {
+  width: var(--dial-size, 58px); aspect-ratio: 1; border-radius: 50%; position: relative;
+  background: repeating-conic-gradient(currentColor 0 2deg, transparent 2deg 15deg);
+  cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.wheel i {
+  position: absolute; inset: 9%; border-radius: 50%; transform: rotate(var(--angle));
+  background: radial-gradient(circle, #242235 0 49%, transparent 51%),
+    conic-gradient(#a7abc3, #f0f4fe, #64647e, #f6f6ff, #777697, #dbdcfc, #a7abc3);
+  box-shadow: 0 0 0 2px #15131f, inset 0 0 0 1px #eee9ff; pointer-events: none;
+}
+.wheel i::after { content: ''; position: absolute; top: 12%; left: 46%; width: 8%; height: 29%;
+  background: currentColor; box-shadow: 0 0 0 1px #171034, 0 0 5px currentColor; border-radius: 4px; }
+:host([caught]) .wheel { background-color: #ffffff30; box-shadow: 0 0 8px currentColor; }
+span { font: 700 10px/1.1 var(--desk-font, sans-serif); letter-spacing: .1em; text-transform: uppercase; }
+.wheel:focus-visible { background-color: #ffffff55; }

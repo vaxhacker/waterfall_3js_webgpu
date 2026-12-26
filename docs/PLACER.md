@@ -2,7 +2,9 @@
 
 [Architecture diagram and implementation review](architecture/PLACER.md)
 
-WaterfallSim uses two placement interactions. In HUSH a hoofprint offers a checked destination, and small drags let the player adjust the animal on its footing. In SPHERES the whole pool is a target. Approaching a landmark helps with alignment, but the player can stop between landmarks. Both interactions should let someone judge a move by looking at the map.
+Every placement gesture starts inside an app. The waterfall displays the result. Its camera and canvas never capture a placement gesture.
+
+The two main maps support different kinds of movement. In HUSH a hoofprint offers a checked destination, and small drags let the player adjust the animal on its footing. In SPHERES the whole pool is a target. Approaching a landmark helps with alignment, but the player can stop between landmarks. Both interactions should let someone judge a move by looking at the map.
 
 ## First minute
 
@@ -19,6 +21,28 @@ All four editors use scene edits. Escape cancels a drag. Arrow keys nudge the se
 | SHROOMZ | SPHERES |
 | --- | --- |
 | ![Zoomed mushroom patch with local controls](media/placer-shroomz-340.png) | ![The sphere group on the river bend with the banks hatched](media/placer-channel-340.png) |
+
+## Playtest the controls
+
+Run `node tests/placer-device.mjs --play` and open the printed path in a browser. The file bundles the actual controls with two landscapes. Switch between **Wide / Phone** and try the same move with a mouse, touch or keyboard. **Reset** restarts the selected app on that landscape. Reloading resets the playground, while stored layouts can persist in the browser.
+
+This is an isolated control preview. Each app has its own settings, so an edit in one tab won't affect another. There is no live sound or video. BOULDER uses its own shelf and the Milkweed at Noon preset. Use the full game to check interactions between apps.
+
+| App | Try this |
+| --- | --- |
+| SPHERES | Drag from open water onto a bank. Spin Turn and Phase by dragging sideways or up. Pull the elevation fader toward a rock. Switch the crosshair on to see clearance volumes. |
+| SHROOMZ | Choose Paint, then Clear free. Draw a curve, lock two pads, and erase through the middle. In Group, select a few roots and try rotating, copying or shuffling them. |
+| HUSH | Hold a deer over water, then slide toward a print. Cross the edge of the target slowly. |
+| TINSEL | Drag a tree across neighboring stars. Try exchanging two trees with very different crowns. |
+| FRONDZ | Grow palms, open Place and sweep the palm pad diagonally. Move one axis with the arrow keys, then scrub Seed. |
+| BEAMZ | Sweep the aim through a principal angle, then try to stop just off it. |
+| MICS | Slide a stand along its rail, then turn the head. |
+| CAMPFIRE | Drag the fire and adjust its draft. Feel the points where it holds, then releases. |
+| BOULDER | Slide a stone across the shelf and release over a seat. Try a fast pass and an off-target release. |
+
+| SHROOMZ · Group | SPHERES · Map |
+| --- | --- |
+| ![Selected caps and numbered pads](media/placer-group.png) | ![Turn and Phase wheels beside the orbit map](media/placer-orbit.png) |
 
 ## What goes where
 
@@ -64,6 +88,8 @@ For the complete implementation see [the sphere adapter](../src/ui/placement/sph
 
 ### SPHERES
 
+**Turn** and **Phase** catch at 45° intervals. The arrow keys step by one degree. A rejected height or angle leaves the last valid setting in place. **Store** followed by **A** or **B** saves a layout. Tap a filled letter to recall it. The two slots belong to this app and browser. Recall checks the current landscape. The crosshair toggles an extra clearance overlay.
+
 The bright chrome handle moves the **whole arrangement**. The outline uses the same conservative bounds as automatic placement. It includes radius, satellites, drift, elastic stretch and motion. Frozen groups can use tighter measured bounds. The circles show the moving forms. The dashed ellipse is a visual guide to the orbit. A box can reserve more space than an individual moving bead needs.
 
 **Follow** carries the starting gap above terrain or high water. **Fixed** keeps the centre at a world height. **Water** shows height relative to the pool's high-water reference. The horizontal pool has one reference level, so Fixed and Water give the same horizontal drag at a given height. On a sloping river Fixed changes clearance to keep world height while Water keeps the same clearance. Fixed and Water allow deliberate contact with water. An unknown solid roof blocks the whole column. Known boulders can be cleared by lifting the group.
@@ -72,11 +98,19 @@ The pool view covers both sides from −12 to +12 m and Z from −6 to 18 m. **B
 
 ### SHROOMZ
 
+**Move** keeps the original patch inspector. **Paint** copies its traits to available slots. **Erase** removes roots along a stroke. In either brush mode, numbered pads lock individual roots against edits. **Clear free** empties unlocked slots. **Group** starts with every unlocked root selected. Tap pads or caps to change the selection, or use **None** and start with a single root. The two rows of buttons rotate, mirror, contract, expand, nudge and duplicate. **Shuffle** tries new positions inside the selection bounds. Group edits succeed together or leave every member in place. Locks are temporary editor state. Unlock before recalling a stored layout or redistributing the whole grove.
+
 The sixteen roots already used by the renderer are the editable units. Each root feeds up to five mushroom instances. The global mushroom count still supplies the population. **Cap limit** can thin a single root. Spread is in millimetres and cannot exceed actual support. Size and glow multiply the grove settings. A glow multiplier cannot illuminate a dark grove by itself.
 
 The empty `mushroomPatches` setting keeps automatic placement. In a custom layout each omitted slot inherits its automatic root, a removed slot is null and a planted slot stores centimetre coordinates and local controls. The codec uses a version and up to sixteen ten-character records, strictly ordered and checked on load. The fourth component of a manual GPU root carries an exactly representable 24-bit integer. It contains 9 bits of safe spread, 3 of count, 4 of species, 4 of scale and 4 of glow. Automatic roots retain their original signed room value. A masked root below the scene can return when flood water recedes.
 
 **Ring**, **Trail** and **Cluster** redistribute the grove around the selected patch. Narrow ground may distort the pattern or leave slots empty. **Remove** clears a slot, **Reset** returns that slot to automatic placement and **Auto** returns the whole layout to automatic placement. A saved look holds the grove's appearance. Positions and local overrides travel with the scene and its link.
+
+### FRONDZ
+
+Open **Place** after planting palms. The pad controls Side and Distance together. The wheel changes the arrangement seed. **View** folds the pad away.
+
+![FRONDZ palm controls and arrangement wheel](media/placer-palm.png)
 
 ### HUSH and TINSEL
 
@@ -95,7 +129,3 @@ CASCADE_DAWN=.cache/dawn.node node --test tests/shroomz-models.test.mjs
 ```
 
 The browser test runs in the HUSH group of the interface suite and can also run on its own. It uses installed Chrome, a real preset landscape and the actual Lit editors. It checks desktop and phone input, Escape, pointer cancellation, lost capture, fine movement, outside release, scene replacement before and during a drag, zoom, mask cells, per-root changes and both bank maps. Set `PICTURES` to an existing directory to capture the panels. The harness does not run the full waterfall simulation. The native GPU test checks the mushroom shader separately.
-
-## Further applications
-
-FRONDZ could adopt a bank profile for a trunk plus a leaning crown. A lamp could use a continuous map with a height and aim inspector. A boulder could keep its throwing animation while using the shared occupancy checks. Planned extensions include direct placement over the 3D view, path and area brushes, and more object providers. Those integrations are separate from the four editors above.

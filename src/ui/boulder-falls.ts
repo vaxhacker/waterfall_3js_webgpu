@@ -2,6 +2,7 @@ import { html, LitElement, type PropertyValues } from 'lit'
 import type { BoulderShape } from '../sim/boulder-shapes'
 import { rockMaterialNames, type Boulder, type RockMaterial } from '../sim/placed-rocks'
 import type { StoneWater } from '../sim/rock-view'
+import { pulse } from './placement/pulse'
 import { BoulderBench, type Point } from './boulder-bench'
 import { BoulderPainter, outline, type CliffLook } from './boulder-painter'
 import { placeNames } from './boulder-poses'
@@ -133,6 +134,7 @@ export class BoulderFalls extends LitElement {
         this.say()
       },
       said: () => this.say(),
+      snapped: ({x,y}) => { if (this.shadowRoot) pulse(this.shadowRoot, x, y, '#ffdf89') },
       buzz: ms => { if (!this.reduced.matches) navigator.vibrate?.(ms) },
     })
     const { bench } = this

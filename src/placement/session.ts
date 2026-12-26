@@ -1,3 +1,4 @@
+import { switchDistance } from './feel'
 import { distance, type Point } from './world'
 
 export interface Candidate<T> extends Point { value: T }
@@ -20,7 +21,7 @@ export class Magnet<T extends Point = Point> {
       if (mode === 'hold') return this.latched
       // On a small bank map a free print can lie inside the release
       // radius of an occupied one. Require a clear lead before switching.
-      near = Math.min(radius, .75 * away)
+      near = Math.min(radius, switchDistance(away, .75))
     } else this.latched = undefined
     for (const site of sites) {
       const d = distance(p, site)

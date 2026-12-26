@@ -4,13 +4,43 @@
 
 **Reviewed on 26 December 2026 against WaterfallSim 1.14.3, commit `da91fb8c0`.** This includes PR #318 and subsequent changes to bank gestures.
 
-PLACER runs in the browser. It shares input handling, snapping, map feedback and scene editing across four instruments. Each instrument still determines what can stand, grow or move in its part of the landscape. It reads the current scene and returns settings changes without a network request during a drag.
+PLACER runs in the browser. Its placement rules read the scene locally. Apps own their gestures and artwork. A successful edit travels through the existing settings and history pipeline to playback. The waterfall view remains output only for placement.
 
-**Review result.** Two edits can leave the map rejecting its own result. SHROOMZ can activate overlapping roots, and the SPHERES elevation slider can lower a group into a rock. [Reproductions and proposed checks](#review-findings) follow the design.
+The diagram follows the four map editors. The [controls](#shared-controls) also work independently inside five more apps. This revision fixes both [review findings](#review-findings) from the baseline above.
 
 ![A drag passes through either BankMap or PlacementMap. Both feed a visual mask and send edits through CascadeLab to history and playback.](placer.svg)
 
 The solid arrows follow a pointer edit. The dashed arrows show where the striped overlay gets its samples. **The overlay never chooses a position.** The move rules check the proposed coordinates even when the canvas is still painting.
+
+## Shared controls
+
+```mermaid
+flowchart TD
+  A[App panel] --> G[PressDrag or keyboard]
+  G --> M[Map and bank editors]
+  G --> D[Dial, pad or existing app control]
+  M --> S[Session, Brush or formation]
+  D --> E[Detent per axis]
+  S --> P[App placement rules]
+  E --> P
+  R[Local A/B layout] --> P
+  T[Terrain and authored settings] --> W[World and Registry]
+  W --> P
+  P -->|visual feedback| A
+  P -->|accepted edit| H[tune and applyPatch]
+  H --> I[Scene history and playback]
+```
+
+| Reusable part | Contract and examples |
+| --- | --- |
+| [Detent](../../src/placement/feel.ts) | Track one axis per gesture. The outer band pulls the value toward a notch. The inner band captures it, then releases at 1.65 times the capture distance. Keep keyboard steps exact. BEAMZ, CAMPFIRE, the field recorder and FRONDZ use their own artwork and units. |
+| [Dial](../../src/ui/placement/dial.ts) and [pad](../../src/ui/placement/pad.ts) | Pass the scene owner, current values and a callback. A dial accepts a range, step and notch. The pad maps both axes to −1 through +1. FRONDZ supplies a palm, SPHERES supplies two rotary controls. |
+| [Brush and formation](../../src/placement/formation.ts) | The brush interpolates by distance with at most 128 samples per event. The adapter supplies the accumulator and a fresh set of occupied slots per stroke. Group edits resolve in stable order against fixed objects and all earlier accepted members. Shuffle tries up to 48 samples per member. Only the resulting coordinates enter history. |
+| [Memory](../../src/ui/placement/memory.ts) | A bank name isolates two browser-local slots. Store serializes the host's layout. Recall delegates validation to the host. A damaged or incompatible slot flashes and leaves settings unchanged. If storage is unavailable the mounted control keeps its own copies. |
+| [Pulse](../../src/ui/placement/pulse.ts) | Bank maps and BOULDER draw a short ring inside their own shadow root. It cannot intercept input and respects reduced motion. |
+| [PlacementMap](../../src/ui/placement/map.ts) | Optional artwork, footprints, highlighted IDs, blocker lookup and clearance volumes customize the same surface. The striped mask is sampled. The resolver is authoritative. |
+
+Choose the smallest control that fits the app. A lamp can snap an angle without adopting a terrain map. BOULDER retains its own seat and throw physics. No editor requires a listener on the waterfall canvas.
 
 ## Which path should an app use?
 
@@ -48,14 +78,14 @@ As an example, dragging a sphere from the pool onto a bank in Follow mode starts
 
 ## What counts as occupied?
 
-[World](../../src/placement/world.ts) provides terrain, water, footprint and vertical clearance queries. [occupied](../../src/placement/scene.ts) derives separate trunk and crown volumes from the tree solver and samples deer routes every 0.4 m. Apps choose the checks that apply to them. There is no global reservation table.
+[World](../../src/placement/world.ts) provides terrain, water, footprint and vertical clearance queries. [reservations](../../src/placement/scene.ts) derives separate trunk and crown volumes from the tree solver and samples deer routes every 0.4 m. Apps choose the checks that apply to them. Each edit uses a registry snapshot. A grove reserves the sphere envelope at its authored anchor. A moving orbit reserves the active roots. The automatic root layout is cached by terrain and generation settings. A copy receives the manual overrides.
 
 | Path | Checks used for a proposed move |
 | --- | --- |
 | HUSH and TINSEL | Survey and app-specific standing rules, other placed objects, local movement limits and any return move in a swap |
-| SHROOMZ | [Plant support](../../src/gpu/planting.ts) at saved precision, nearby roots, reserved planting locations and overlapping deer or tree volumes |
-| SPHERES over the pool | [Group bounds](../../src/ui/sphere-choices.ts), terrain, rocks and occupant volumes. Follow also accounts for high water. Fixed and Water permit water contact. |
-| SPHERES on the river | [Channel coordinates](../../src/sim/channel.ts), a rotated footprint and the channel floor and rocks. This branch calls `floorAt` directly and omits the pool's deer and tree volume checks. |
+| SHROOMZ | [Plant support](../../src/gpu/planting.ts) at saved precision, nearby roots, reserved planting locations and overlapping deer, tree or orbit volumes |
+| SPHERES over the pool | [Group bounds](../../src/placement/orbit.ts), terrain, rocks, roots and other occupant volumes. Follow also accounts for high water. Fixed and Water permit water contact. |
+| SPHERES on the river | [Channel coordinates](../../src/sim/channel.ts), a rotated footprint and the channel floor, including rocks and reserved volumes. |
 
 SHROOMZ preserves the renderer's 16 automatic roots. In a custom layout an omitted slot inherits its root, a null slot is empty and a record supplies a manual root. The [renderer](../../src/gpu/renderer.ts) restores the automatic mushroom entries before applying overrides. The [shader](../../src/gpu/botany.wgsl) reads spread, cap limit, species, size and glow from a 24-bit value on a manual root. A root can supply up to five instances, subject to the total population.
 
@@ -67,7 +97,7 @@ A continuous board can provide a cheaper `valid` check to avoid encoding thousan
 
 ## Review findings
 
-Both cases below reproduced in Chrome with the real Lit panels and their normal `tune` → `applyPatch` round trip on controlled terrain. They are open findings in the reviewed revision. The proposed checks describe desired behavior.
+Both cases below reproduced in Chrome with the real Lit panels and their normal `tune` → `applyPatch` round trip on controlled terrain. These reproductions describe the baseline. Both have regression tests in this revision.
 
 ### 1. SHROOMZ can activate two roots at the same point
 
@@ -75,7 +105,7 @@ Both cases below reproduced in Chrome with the real Lit panels and their normal 
 
 **Reproduce.** Use default settings with a flat 0.35 m terrain, zero fungi and no overrides. Select patch 16 and click the first automatic suggestion at X −3.1875, Z −0.375. The population rises to 16. Patches 1 and 16 end up 0 m apart, below the 0.31 m minimum.
 
-**Cause and proposed check.** [patchBoard](../../src/ui/placement/patches.ts) builds the occupied list from the current population. Its returned patch can increase that population and activate additional inherited roots. Compute the occupied list for the proposed population, excluding only the moving slot and absent roots. Test that every accepted move into a higher slot still passes separation after applying the patch and rebuilding the board.
+**Fix.** [patchBoard](../../src/ui/placement/patches.ts) reserves every root that the proposed population will activate, excluding the moving slot. Tests cover slots 2, 6, 10 and 16, then rebuild the board after applying each move.
 
 ### 2. SPHERES elevation can bypass the map's rock clearance
 
@@ -83,7 +113,7 @@ Both cases below reproduced in Chrome with the real Lit panels and their normal 
 
 **Reproduce.** On the same flat terrain, use a rock spanning X −1 to 1, centered at Z 2 with half-depth 0.6 m and top at Y 3. Place a single sphere of radius 0.35 m at (0, 5, 2) with no drift or pulse. Select Fixed and lower Group elevation to 1 m. The slider writes `orbY = 1`. The rebuilt board rejects (0, 2) at that height.
 
-**Cause and proposed check.** The [elevation input](../../src/ui/spheres-studio.ts) writes `orbY` or `orbClear` directly. Have it check the candidate height against the same solid-clearance rules as the [map resolver](../../src/ui/placement/spheres.ts). Test the obstructed height and a valid height above the rock. Retain intentional water contact and test river clearance separately.
+**Fix.** The [inspector](../../src/ui/spheres-studio.ts) checks the candidate anchor and rotated group bounds with [sphereFits](../../src/ui/placement/spheres.ts). Tests exercise the blocked and raised fader values, water contact, river stations and reciprocal clearance between low spheres and roots.
 
 ## Verification and extension
 
@@ -94,6 +124,6 @@ node --test tests/placer.test.mjs tests/placement-guardrails.test.mjs
 node tests/placer-device.mjs
 ```
 
-The review run passed all 88 Node cases and the Chrome panel suite. Those suites cover snapping, cancellation, mask agreement, scene changes, serialization and renderer uploads. The two probes above add a different question for future tests. **After applying the proposed edit, does the rebuilt board still accept the result?**
+Check the result twice. First verify what the gesture writes. Then rebuild the board and verify that the same coordinates still fit. The [playtest guide](../PLACER.md#playtest-the-controls) includes a local instrument preview.
 
 For a new editor, start with the [adapter example](../PLACER.md#adding-an-app). Choose the bank or continuous path, define what the scene saves, then test pointer, keyboard and inspector edits against the same placement rules. Verify cancellation both before and after replacing a scene.

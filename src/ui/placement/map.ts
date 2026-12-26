@@ -1,7 +1,8 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
+import type { Brush } from '../../placement/formation'
 import { Session, type Profile } from '../../placement/session'
-import type { Point } from '../../placement/world'
+import type { Footprint, Occupant, Point } from '../../placement/world'
 import type { Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { drawLand, poolArea, type LandArea } from '../deer-land'
@@ -24,6 +25,12 @@ export interface Board extends Profile<Patch> {
   pieces: Piece[]
   selected: number
   select(id: number): void
+  /** Optional footprint and obstacles for in-panel feedback. */
+  footprint?: Footprint
+  volumes?: readonly Occupant[]
+  stroke?(): Brush<Patch>
+  highlighted?: readonly number[]
+  blocker?(point: Point): (Point & { radius: number }) | undefined
   overlay?: TemplateResult
   owner?: object | undefined
 }
@@ -36,10 +43,11 @@ const same = (a: Patch, b: Patch) => (Object.keys(a) as (keyof Patch)[]).every(k
  * Pointer capture stays on the surface even when a piece changes identity. */
 export class PlacementMap extends LitElement {
   static override styles = styles
-  static override properties = { board: { attribute: false }, ghost: { state: true }, ratio: { state: true } }
+  static override properties = { board: { attribute: false }, ghost: { state: true }, ratio: { state: true }, inspect: { state: true } }
   declare board: Board
   private declare ghost?: Point | undefined
   private declare ratio: number
+  private declare inspect: boolean
   private readonly drag = new PressDrag()
   private active: Drag | undefined
   private precise = false
@@ -91,10 +99,10 @@ export class PlacementMap extends LitElement {
     if (!same(patch, previous)) emit(this, 'tune', patch)
   }
   private readonly grab = (event: PointerEvent) => {
-    if (this.active || !event.isPrimary || event.button !== 0) return
+    if (this.board.highlighted || this.drag.active || !event.isPrimary || event.button !== 0) return
     this.precise = event.shiftKey
     const board = this.board, area = board.area ?? poolArea
-    const item = (event.target as Element).closest('button')
+    const item = board.stroke ? null : (event.target as Element).closest('button')
     const piece = board.pieces.find(v => v.id === Number(item?.dataset.id))
     if (piece && piece.id !== board.selected) board.select(piece.id)
     const surface = event.currentTarget as HTMLElement, rect = surface.getBoundingClientRect()
@@ -102,6 +110,7 @@ export class PlacementMap extends LitElement {
     const from = piece ?? { x: area.x + (event.clientX - rect.left) / unit, z: area.z + (event.clientY - rect.top) / unit }
     const focus = item ?? surface
     focus.focus({ preventScroll: true })
+    const brush = board.stroke?.()
     let session: Session<Patch> | undefined
     const move = (dx: number, dy: number) => {
       if (!session) {
@@ -119,6 +128,11 @@ export class PlacementMap extends LitElement {
       if (!this.active) return
       const p = { x: from.x + dx / unit, z: from.z + dy / unit }
       const inside = p.x >= area.x && p.x <= area.x + area.across && p.z >= area.z && p.z <= area.z + rect.height / unit
+      if (brush) {
+        const value = inside && brush.move(p)
+        if (value) this.write(value)
+        return
+      }
       const { result, snapped } = inside ? session.move(p, this.precise) : { result: undefined, snapped: false }
       this.toggleAttribute('data-snap', snapped)
       this.active.invalid = !result
@@ -137,6 +151,7 @@ export class PlacementMap extends LitElement {
     }
     this.drag.start(event, {
       press: () => { if (!piece) { move(0, 0); finish() } },
+      begin: () => { if (brush) move(0, 0) },
       move, undo: () => { if (this.active) this.active.invalid = true }, end: finish,
     })
   }
@@ -148,7 +163,7 @@ export class PlacementMap extends LitElement {
     if (this.drag.escape(e)) return
     const b = this.board, step = arrowStep(e)
     const piece = b.pieces.find(v => v.id === Number((e.target as HTMLElement).dataset.id ?? b.selected))
-    if (!step || !piece || this.active) return
+    if (!step || !piece || this.active || b.stroke || b.highlighted) return
     e.preventDefault()
     e.stopPropagation()
     b.select(piece.id)
@@ -161,17 +176,33 @@ export class PlacementMap extends LitElement {
   protected override render() {
     const b = this.board, area = b.area ?? poolArea, depth = area.across * (this.ratio || 1)
     const at = (p: Point) => pin(p, area, depth)
+    const selected = b.pieces.find(v => v.id === b.selected)
+    const spot = this.ghost ?? selected
+    const hit = this.ghost && b.blocker?.(this.ghost)
+    const frame = (p: Point, wide: number, deep: number) =>
+      at(p) + ';width:' + 200 * wide / area.across + '%;height:' + 200 * deep / depth + '%'
     return html`<canvas aria-hidden="true"></canvas><canvas class="mask" aria-hidden="true"></canvas>
       <div class="surface" tabindex="0" role="group" aria-label="Placement map"
         @pointerdown=${this.grab} @pointermove=${this.motion} @pointerup=${this.drag.end}
         @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel} @keydown=${this.keys}>
-        ${b.sites.map(site => html`<i style=${at(site)}></i>`)}
+        <div class="scope" aria-hidden="true"></div>
+        ${b.sites.map(site => html`<i class="site" style=${at(site)}></i>`)}
         ${b.overlay ?? nothing}
         ${repeat(b.pieces, v => v.id, p => html`<button type="button" data-id=${p.id} aria-label=${p.label}
-          aria-pressed=${p.id === b.selected} style=${at(p)}
-          @click=${(event: MouseEvent) => { if (!event.detail) b.select(p.id) }}>${p.art}</button>`)}
+          ?data-member=${b.highlighted?.includes(p.id)} aria-pressed=${b.highlighted?.includes(p.id) ?? (p.id === b.selected)} style=${at(p)}
+          @click=${(event: MouseEvent) => { if (b.highlighted || !event.detail) b.select(p.id) }}>${p.art}</button>`)}
+        ${this.inspect ? b.volumes?.map(v => html`<span class="reserve" aria-hidden="true" data-layer=${v.layer} style=${frame(v,v.box?.wide ?? v.radius,v.box?.deep ?? v.radius)}></span>`) : nothing}
+        ${spot && !b.highlighted && b.footprint ? html`<span aria-hidden="true" class="foot" style=${frame(spot,b.footprint.wide,b.footprint.deep)}></span>` : nothing}
+        ${hit ? html`<span aria-hidden="true" class="hit" style=${frame(hit,hit.radius,hit.radius)}></span>` : nothing}
+        ${this.ghost && selected ? html`<span aria-hidden="true" class="ghost" style=${at(this.ghost)}>${selected.art}</span>` : nothing}
         ${this.ghost ? html`<i class="blocked" style=${at(this.ghost)}></i>` : nothing}
-      </div>`
+      </div>
+      <button type="button" class="inspect" aria-label="Show clearances" aria-pressed=${!!this.inspect}
+        @click=${() => { this.inspect = !this.inspect }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>
+        </svg>
+      </button>`
   }
 }
 customElements.define('placement-map', PlacementMap)

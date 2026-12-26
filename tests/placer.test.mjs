@@ -7,6 +7,8 @@ const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/placement/world'
     export * from './src/placement/session'
+    export * from './src/placement/feel'
+    export * from './src/placement/formation'
     export { riverPoint } from './src/sim/channel'
     export { EditHistory } from "./src/sim/edit-history"
     export { applyPatch } from "./src/sim/recipe"
@@ -18,7 +20,7 @@ const { outputFiles } = await build({
     export * from './src/sim/placed-patches'
     export { rootedPatches } from './src/gpu/planting'
     export { patchBoard } from './src/ui/placement/patches'
-    export { sphereBoard } from './src/ui/placement/spheres'
+    export { sphereBoard, sphereFits } from './src/ui/placement/spheres'
   ` },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin':'empty', '.css':'empty', '.wgsl':'empty', '.webp':'empty' },
@@ -407,4 +409,191 @@ test('a fixed group cannot pass through the crown of a tree but can go over it',
   const board = y => p.sphereBoard({ ...s, orbY: y }, simulation(terrain), 'Fixed')
   assert.equal(board((crown.top + crown.bottom) / 2).resolve(crown), undefined)
   assert.ok(board(crown.top + 2).resolve(crown))
+})
+
+test('a detent draws in smoothly, holds past the capture band and releases in fine mode', () => {
+  const dial = new p.Detent()
+  assert.equal(dial.track(32,45,4),32)
+  assert.equal(dial.track(39,45,4),42)
+  assert.equal(dial.caught,false)
+  assert.equal(dial.track(42,45,4),45)
+  assert.equal(dial.track(51,45,4),45)
+  assert.equal(dial.track(51,45,4,true),51)
+  assert.equal(dial.caught,false)
+  assert.equal(dial.track(-44,45,4),-45)
+  assert.equal(dial.track(-36,45,4),-36)
+  assert.equal(dial.track(-46,0,4),-46)
+})
+
+test('layer selection and vertical clearance are independent for each scene', () => {
+  const registry = new p.Registry()
+  const a = { x:2,z:1,bottom:0,top:1,radius:.5 }
+  registry.add('trunk', a).add('leaves',{...a,bottom:1,top:4,radius:2})
+  a.x = 8
+  assert.equal(registry.select().length,2)
+  assert.equal(registry.select(['trunk'])[0].x,2)
+  assert.equal(registry.blocker({x:3,z:1},.1,0,.4),undefined)
+  assert.equal(registry.blocker({x:3,z:1},.1,2,2.4).layer,'leaves')
+  assert.equal(new p.Registry().select().length,0)
+})
+
+test('the inspector refuses a sphere lowered through a rock and allows low water contact elsewhere', () => {
+  const terrain = flat(.35), sim = simulation(terrain)
+  terrain.rocks = [{left:-1,right:1,z:2,deep:.6,top:3}]
+  for (const y of [1,2,3,3.05,5,12]) {
+    const s = {...orbs,orbY:y}
+    assert.equal(p.sphereFits(s,sim), y >= 5)
+    assert.equal(p.sphereFits(s,sim), !!p.sphereBoard(s,sim,'Fixed').resolve({x:0,z:2}))
+  }
+  assert.equal(p.sphereFits({...orbs,orbY:.12},simulation(flat(-2))),true)
+})
+
+test('channel elevation checks the oriented group at the actual river station', () => {
+  const t = flat(), sim = simulation(t)
+  const s = {...orbs,orbAnchor:2,riverEnabled:true,orbAlong:4,orbRide:0,orbClear:1}
+  const { x,y,z } = p.sphereAnchor(s,0)
+  t.rocks = [{left:x-.2,right:x+.2,z,deep:.2,top:y+.1}]
+  assert.equal(p.sphereFits(s,sim),false)
+  assert.equal(p.sphereFits({...s,orbClear:6},sim),true)
+  assert.equal(p.sphereBoard(s,sim,'Water').resolve({x,z}),undefined)
+  assert.ok(p.sphereBoard(s,sim,'Follow').resolve({x,z}))
+})
+
+test('a rotated footprint contains every corner of the unrotated box', () => {
+  const box={wide:3,deep:.45,high:2}
+  for(let i=0;i<360;i++){
+    const yaw=i*Math.PI/180, next=p.rotateBounds(box,yaw)
+    for(const x of [-3,3]) for(const z of [-.45,.45]){
+      assert.ok(Math.abs(x*Math.cos(yaw)-z*Math.sin(yaw))<=next.wide+1e-9)
+      assert.ok(Math.abs(z*Math.cos(yaw)+x*Math.sin(yaw))<=next.deep+1e-9)
+    }
+    assert.equal(next.high,2)
+  }
+})
+
+for (const slot of [1,5,9,15]) test(`growing slot ${slot+1} reserves the automatic roots it wakes up`, () => {
+  const t=flat(), before={...grove,fungi:0}, editor=p.patchBoard(before,t,slot,()=>{})
+  const neighbours=p.patchBoard({...before,fungi:slot},t,slot,()=>{}).board.pieces
+  assert.ok(neighbours.length)
+  for(const pos of neighbours) {
+    assert.equal(editor.board.resolve(pos),undefined)
+    assert.equal(editor.board.valid(pos),false)
+  }
+  const result=editor.board.resolve({x:-6,z:2})
+  const next=p.patchBoard(p.applyPatch(before,result.value),t,slot,()=>{})
+  assert.ok(next.board.resolve(next.current))
+  assert.ok(neighbours.every(q=>p.distance(q,next.current)>=.31))
+})
+
+test('a fast brush stroke samples the gaps, skips obstacles and limits work per pointer event', () => {
+  const brush=new p.Brush(.2,[],(point,list)=>point.x===0 ? undefined : [...list,point.x])
+  brush.move({x:-1,z:0})
+  const line=brush.move({x:1,z:0})
+  assert.equal(line.length,10)
+  assert.ok(!line.includes(0))
+  assert.equal(line.at(-1),1)
+  assert.equal(brush.move({x:9000,z:0}).length,138)
+  assert.throws(()=>new p.Brush(0,[],()=>{}))
+})
+
+test('paint copies the chosen traits, erase protects locked slots, and unchanged slots stay inherited', () => {
+  const t=flat(), list=[{...mushroom,kind:5,scale:11},null]
+  const s={...grove,mushroomPatches:p.writePatches(list)}
+  const paint=p.patchBoard(s,t,0,()=>{})
+  paint.stroke(false,[0])
+  const result=paint.board.stroke().move({x:-6,z:3})
+  const after=p.readPatches(result.mushroomPatches)
+  assert.deepEqual(after[0],list[0])
+  assert.equal(after[1].kind,5)
+  assert.equal(after[1].scale,11)
+  assert.equal(after[2],undefined)
+  const erase=p.patchBoard(p.applyPatch(s,result),t,0,()=>{})
+  erase.stroke(true,[0])
+  assert.equal(erase.board.stroke().move(mushroom),undefined)
+  const empty=erase.board.stroke().move(after[1])
+  assert.deepEqual(p.readPatches(empty.mushroomPatches),list)
+})
+
+test('a brush can fill a blank layout without overwriting a seventeenth patch', () => {
+  const t=flat(), s={...grove, fungi:0, mushroomPatches:p.writePatches(Array(16).fill(null))}
+  const editor=p.patchBoard(s,t,0,()=>{})
+  editor.stroke(false,[])
+  const brush=editor.board.stroke()
+  let result
+  for(let i=0;i<40;i++) result=brush.move({x:-6,z:-1+i*.21}) ?? result
+  const after=p.readPatches(result.mushroomPatches).filter(Boolean)
+  assert.equal(after.length,16)
+  assert.equal(result.fungi,16)
+  assert.equal(brush.move({x:6,z:1}),undefined)
+  for(const a of after) for(const b of after) if(a!==b) assert.ok(p.distance(a,b)>=.31)
+})
+
+for(const [name,op] of Object.entries({mirror:{mirror:true},rotate:{angle:90},expand:{scale:1.1},move:{offset:{x:0,z:.2}}})) {
+  test(`${name} keeps each selected cap's traits and leaves the other slots alone`,()=>{
+    const list=Array(16).fill(null)
+    list[0]={...mushroom,x:-5,kind:1}
+    list[1]={...mushroom,x:-6,kind:2}
+    list[2]={...mushroom,x:6,kind:3}
+    const s={...grove,mushroomPatches:p.writePatches(list)}
+    const editor=p.patchBoard(s,flat(),0,()=>{})
+    const after=p.readPatches(editor.transform([0,1],op).mushroomPatches)
+    assert.equal(after[0].kind,1)
+    assert.equal(after[1].kind,2)
+    assert.deepEqual(after.slice(2),list.slice(2))
+    assert.notDeepEqual(after[0],list[0])
+    assert.equal(editor.transform([0,1],{scale:0}),undefined)
+    assert.equal(editor.transform([0,1],{offset:{x:40,z:0}}),undefined)
+  })
+}
+
+test('grove and orbit reserve the same airspace in both directions', () => {
+  const t = flat()
+  for (const [orbY, open] of [[.7,false],[5,true]]) {
+    const s = { ...orbs, orbX:-5, orbZ:2, orbY, fungi:1, mushroomPatches:p.writePatches([mushroom]) }
+    assert.equal(!!p.patchBoard(s,t,0,()=>{}).board.resolve(mushroom),open)
+    assert.equal(p.sphereFits(s,simulation(t)),open)
+    assert.equal(!!p.sphereBoard(s,simulation(t),'Fixed').resolve(mushroom),open)
+  }
+})
+
+test('duplicate preserves traits, skips locked gaps and never writes half a selection', () => {
+  const list = [{...mushroom,kind:4,glow:11},...Array(15).fill(null)]
+  const s = { ...grove, fungi:16, mushroomPatches:p.writePatches(list) }
+  const editor = p.patchBoard(s,flat(),0,()=>{})
+  const copy = p.readPatches(editor.duplicate([0],[1]).mushroomPatches)
+  assert.deepEqual(copy.slice(0,2),list.slice(0,2))
+  assert.equal(copy[2].kind,4)
+  assert.equal(copy[2].glow,11)
+  assert.ok(p.distance(copy[0],copy[2]) >= .31)
+  const next = p.patchBoard({...s,mushroomPatches:p.writePatches(copy)},flat(),0,()=>{})
+  assert.equal(next.duplicate([0,2],Array.from({length:13},(_,i)=>i+3)),undefined)
+  assert.equal(next.duplicate([],[]),undefined)
+})
+
+test('abandoning a stroke leaves the next brush and mask pristine', () => {
+  const editor = p.patchBoard({...grove,fungi:0},flat(),0,()=>{})
+  editor.stroke(false,[])
+  const first = editor.board.stroke().move(mushroom)
+  assert.ok(first)
+  assert.equal(editor.board.valid(mushroom),true)
+  assert.deepEqual(editor.board.stroke().move(mushroom),first)
+})
+
+test('shuffle stays in the selection, reserves unselected roots and rejects a crowded draw atomically', () => {
+  const list = [{...mushroom,x:-6}, {...mushroom,x:-5}, {...mushroom,x:6}]
+  const editor = p.patchBoard({...grove,fungi:3,mushroomPatches:p.writePatches(list)},flat(),0,()=>{})
+  const draw = [.1,.5,.9,.5]
+  const shuffled = editor.transform([0,1],{scatter:()=>draw.shift()})
+  const after = p.readPatches(shuffled.mushroomPatches)
+  // The resolver returns supported terrain samples, then the codec rounds to cm.
+  const [left,right] = editor.board.pieces
+  assert.ok(after[0].x > left.x && after[0].x < after[1].x && after[1].x < right.x)
+  assert.ok(p.distance(after[0],after[1]) >= .31)
+  const rebuilt = p.patchBoard({...grove,fungi:3,...shuffled},flat(),0,()=>{})
+  for (const root of rebuilt.board.pieces.slice(0,2)) {
+    assert.ok(root.x >= left.x && root.x <= right.x)
+    assert.equal(root.z,left.z)
+  }
+  assert.deepEqual(after[2],list[2])
+  assert.equal(editor.transform([0,1],{scatter:()=>.5}),undefined)
 })

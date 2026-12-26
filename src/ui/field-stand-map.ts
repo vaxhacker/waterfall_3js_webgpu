@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { capsules, centre, micKey, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
+import { Detent } from '../placement/feel'
 import { emit } from './events'
 import { micDrawing, micInks } from './field-mic-drawings'
 import backdrop from './field-stage.webp'
@@ -46,7 +47,8 @@ class FieldStandMap extends LitElement {
   }
 
   private pick(e: PointerEvent, n: Stand, rotation: boolean) {
-    if (e.button !== 0 || !e.isPrimary) return
+    if (e.button !== 0 || !e.isPrimary || this.hand.active) return
+    const stops = new Detent()
     emit(this, 'choose-mic', n)
     const box = this.getBoundingClientRect()
     const start = placement(this.mix, n)
@@ -63,13 +65,14 @@ class FieldStandMap extends LitElement {
         if (rotation) {
           const a = angle * Math.PI / 180
           const turn = Math.atan2(Math.sin(a) * 41 + dx, Math.cos(a) * 41 - dy)
-          emit(this, 'tune', { [key]: wrapAim(turn * 180 / Math.PI) })
+          emit(this, 'tune', { [key]: wrapAim(stops.track(turn * 180 / Math.PI, 45, 3)) })
         } else {
-          this.put(n, start.x + dx / (.81 * box.width), start.depth - dy / (.69 * box.height), placement(this.mix, n).rail)
+          this.put(n, stops.track(start.x + dx / (.81 * box.width), .25, .012), start.depth - dy / (.69 * box.height), placement(this.mix, n).rail)
         }
+        this.toggleAttribute('data-caught', stops.caught)
       },
       undo: () => emit(this, 'tune', { ...undo, audioFieldRigEnable: wasOn }),
-      end: () => { this.moving = false },
+      end: () => { this.moving = false; this.removeAttribute('data-caught') },
     })
   }
 

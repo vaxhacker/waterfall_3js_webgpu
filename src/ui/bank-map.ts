@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type CSSResultGroup, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit'
+import { pulse } from './placement/pulse'
 import { Mask } from './placement/mask'
 import type { TextSetting } from './catalog'
 import { repeat } from 'lit/directives/repeat.js'
@@ -221,6 +222,9 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.why = move.why
     this.rejected = far > .32 && !move.site
     this.aim = this.rejected ? hand : undefined
+    if (move.site && !this.hasAttribute('snapped') && this.shadowRoot) {
+      pulse(this.shadowRoot, (move.x - area.x) * unit, (move.z - area.z) * unit, this.names.setting === 'deer' ? '#ffead2' : '#ffcb64')
+    }
     this.toggleAttribute('snapped', !!move.site)
     this.lean({ slot: this.ring.slot, across: (hand.x - move.x) * part, down: (hand.z - move.z) * part })
   }

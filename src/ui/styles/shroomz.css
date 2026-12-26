@@ -294,3 +294,21 @@ article.mapping { display: block; }
 .patch-head strong svg { display: block; width: 143px; height: 40px; }
 .patch-panel placement-map { --mask-ink: #fd8dff; }
 @container shroomz (width < 360px) { .patch-head strong svg { width: 112px; } }
+.patch-panel .modes, .patch-panel .moves, .patch-panel .pads {
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; padding: 5px;
+  background: #100b19; border-radius: 11px; box-shadow: inset 0 2px 5px #000b, 0 1px #604277;
+}
+.patch-panel :is(.modes,.moves,.pads) button {
+  min-width: 0; padding: 0; border-radius: 6px; min-height: 34px;
+  background: linear-gradient(#422960,#281638); box-shadow: inset 0 1px #ffffff42, 0 2px #070313;
+  font: 700 12px var(--desk-font);
+}
+.patch-panel .moves { grid-template-columns: repeat(5,1fr); }
+.patch-panel .moves button { font-size: 19px; }
+.patch-panel .pads button { min-height: 40px; font: 700 14px monospace; }
+.patch-panel .pads [data-lit] { color: #ff9fef; box-shadow: inset 0 -3px #c44cd4; }
+.patch-panel :is(.modes,.pads) [aria-pressed=true] {
+  background: linear-gradient(#8effd0, #4fea99); color: #171127; box-shadow: 0 0 11px #45f7aa52;
+}
+.patch-panel .pads button[data-lock] { background: #ffab63; color: #25112f; opacity: 1; }
+.patch-panel button:active { translate: 0 2px; }
