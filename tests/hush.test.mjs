@@ -19,7 +19,7 @@ const { outputFiles } = await build({
       export { drawLand, poolArea } from './src/ui/deer-land'
       export { DeerMap } from './src/ui/deer-map'
       export { Herding, herdingOf } from './src/ui/herding'
-      export { deerPlaces } from './src/ui/deer-places'
+      export { deerPlaces, firstPlaces } from './src/ui/deer-places'
       export { clearIn, contrastOf, coverOf, frameOf, heightIn, lightOf, openingShot, screens, seenIn } from './src/ui/herd-view'
       export { antlers, coat, hushIdle, hushHerds, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
       export { apart, finish, groupFor } from './src/ui/sites'
@@ -276,4 +276,16 @@ test('a slider that does nothing says why', () => {
 
 test('the pictures of the heads and poses stay small', async () => {
   for (const name of ['deer-heads', 'deer-poses']) assert.ok((await stat(`src/ui/samples/${name}.webp`)).size < 90_000, name)
+})
+
+test('The first HUSH draw already offers usable marks on both wide and upright screens', () => {
+  for (const name of ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'First Snow', 'Jade Monsoon', 'Caldera', 'Paper Canyon']) {
+    const { s, terrain } = scene(name)
+    for (const shape of [1.6, 390 / 844]) {
+      const offer = h.firstPlaces(s, terrain, shape)
+      assert.ok(offer.sites.length > 0 && offer.sites.length <= 8, name)
+      const herd = new h.Herding({ ...s, deer: '' }, terrain)
+      assert.ok(herd.add({ ...buck, x: 0, z: 0, heading: 0 }, offer, offer.sites[0]), name)
+    }
+  }
 })

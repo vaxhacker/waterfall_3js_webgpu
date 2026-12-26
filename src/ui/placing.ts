@@ -169,12 +169,17 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     const wish = this.slots[slot], now = this.at(slot)
     if (!wish || !now) return
     const { x, z } = now, others = this.others(slot), home = origin && within(now, origin) ? origin : this.home(now, offer), shown = !offer.flaw(now)
+    // The herd, terrain and start are fixed for this gesture. Solve each
+    // destination once, even if a hand hovers on the boundary for seconds.
+    const destinations = new Map<Site, Move | undefined>()
     const fits = (thing: Thing) => within(thing, home) && !offer.flaw(thing, shown ? undefined : 'space')
     return {
       x, z, home, heading: this.headingOf(wish), before: this.text,
       to: (hand, transfer = true) => {
         const site = transfer && [...offer.sites].sort((a, b) => apart(a, hand) - apart(b, hand))[0]
-        const sent = site && apart(site, home) > .01 && apart(site, hand) < stays * apart(home, hand) ? this.send(slot, site, offer, home) : undefined
+        const jump = site && apart(site, home) > .01 && apart(site, hand) < stays * apart(home, hand)
+        if (jump && !destinations.has(site)) destinations.set(site, this.send(slot, site, offer, home))
+        const sent = jump && destinations.get(site)
         if (sent) return apart(sent, hand) > .5 ? { ...sent, why: this.why(sent, hand, slot, offer) } : sent
         // A walker may have to turn to find a path. Keep the direction of
         // the last accepted step along with its rounded coordinates.
