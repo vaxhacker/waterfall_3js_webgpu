@@ -5,8 +5,22 @@ import { litStyles } from '../build/styles.mjs'
 
 // The controller with a shell and a disk made of plain objects.
 const disk = { sessions: new Map(), last: undefined, wait: undefined, error: undefined, spare: 0 }
+const saves = []
+function resetDisk(error) {
+  // A previous tab's pending save must not run against the next disk or use up its quota retry.
+  for (const timer of saves) clearTimeout(timer)
+  saves.length = 0
+  Object.assign(disk, { sessions: new Map(), last: undefined, wait: undefined, error, spare: 0 })
+}
 // Under a name of its own, as other suites share this process.
-globalThis.historyPage = Object.assign(new EventTarget(), { setTimeout, disk, location: { hash: '' } })
+globalThis.historyPage = Object.assign(new EventTarget(), {
+  disk, location: { hash: '' },
+  setTimeout(save, delay) {
+    const timer = setTimeout(save, delay)
+    saves.push(timer)
+    return timer
+  },
+})
 const storage = {
   name: 'storage',
   setup(b) {
@@ -142,7 +156,7 @@ class Shell {
 }
 const loud = (index, level = 95) => ({ ...preset(index), audioLevel: level })
 const start = async () => {
-  Object.assign(disk, { sessions: new Map(), last: undefined, wait: undefined, error: undefined, spare: 0 })
+  resetDisk()
   const shell = new Shell()
   await shell.edits.recover(() => assert.fail('nothing was stored'))
   shell.edits.look()
@@ -604,7 +618,7 @@ test('a session that cannot go on after an update becomes an earlier one', async
   assert.equal((await shell.edits.sessions.open(id)).size, 1)
 })
 test('without a disk there are no earlier sessions, and all else works', async () => {
-  Object.assign(disk, { sessions: new Map(), last: undefined, wait: undefined, error: Error('denied') })
+  resetDisk(Error('denied'))
   const shell = new Shell()
   await shell.edits.recover(() => assert.fail('nothing was stored'))
   const { sessions } = shell.edits
