@@ -2,6 +2,8 @@
 
 **Apps → Sens0R** turns motion in the scene into control signals. You can make a splash raise the spray or have the light change with each lightning strike. This works with sound off. A microphone or song connected to [Input](INPUT.md) can keep driving its own settings.
 
+![Rain hits driving Spray at a positive amount of 40%](../studio/sc-rain.png)
+
 ## Route a signal to several controls
 
 Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Choose **Scene → Level → Wind**, press **Map**, then click the **Spray** slider in Explorer. Press **Map** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.

@@ -29,6 +29,10 @@ Closing Sens0R leaves the sidechain running. Edit the linked row to change its a
 
 ## Pick a color or area
 
+Choosing a new reading leaves existing connections alone. Here **Hue trigger** is ready to map while **Light level** continues to drive Spray.
+
+![Synesthesia with the sample area, Hue trigger and the expanded Light to Spray connection](../studio/sc-synesthesia.png)
+
 The outline shows the cells used by all five picture sources. When the whole picture is selected, tap the preview to start a box one quarter of the frame’s width and height. Drag to move it, use **Sample size** to resize it, or press **Full frame** to reset the area. Use **Sample X** and **Sample Y** for precise positioning.
 
 **Pick hue** holds the small preview while the scene and existing connections continue. Choose a colored point to set **Target hue** and select **Hue**. Gray has no hue, so you can try again. **Hue tolerance** widens or narrows the band around the chosen color. The eyedropper changes the color independently of the box.
