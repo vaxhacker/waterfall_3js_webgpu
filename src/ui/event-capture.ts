@@ -1,3 +1,4 @@
+import { report } from '../analytics'
 import { asText, eventLog, logger, type Level } from '../sim/event-log'
 import { version, versionLabel } from './release'
 
@@ -85,14 +86,17 @@ function watchFailures() {
     if (event instanceof ErrorEvent) {
       // The browser's way to say that a layout goes on in the next frame.
       if (event.message.startsWith('ResizeObserver loop')) return
+      report('js_error', performance.now())
       const place = event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : ''
       return app.error(event.message, stackOf([event.error]) || place)
     }
     noteFile(event)
   }, true)
   watchShadowRoots()
-  window.addEventListener('unhandledrejection', ({ reason }) =>
-    app.error(inWords(reason), stackOf([reason])))
+  window.addEventListener('unhandledrejection', ({ reason }) => {
+    report('rejection', performance.now())
+    app.error(inWords(reason), stackOf([reason]))
+  })
   window.addEventListener('offline', () => network.warn('The connection was lost'))
   window.addEventListener('online', () => network.info('The connection is back'))
 }

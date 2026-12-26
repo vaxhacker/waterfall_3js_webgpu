@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from 'lit'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import './progress'
+import './analytics-choice'
 import './waterfall-spinner'
 import launch from './styles/launch.css'
 
@@ -63,6 +64,7 @@ export class LaunchStatus extends LitElement {
             <strong>${icon('droplet', 18)}${this.phase === 'loading' ? `${this.step}/6 · ${this.label}` : 'Graphics stopped'}</strong>
             <p>${this.failure.replace(/^Error: /, '')}</p>
             <button @click=${() => this.retry()}>Try again</button>
+            ${window.waterfallAnalytics ? html`<analytics-choice style="grid-column: 1 / -1"></analytics-choice>` : nothing}
           </div>`
         : html`<div class="progress">
             <div role="status" aria-atomic="true">

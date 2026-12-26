@@ -2,6 +2,7 @@ import { LitElement, html } from 'lit'
 import { brand } from '../brand'
 import { logo } from './icons'
 import './company-seal'
+import './analytics-choice'
 import lockup from './styles/brand.css'
 import credits from './styles/credits.css'
 
@@ -36,6 +37,7 @@ export class CompanyCredits extends LitElement {
   protected override render() {
     return html`<company-seal></company-seal>
       <blockquote>${brand.slogan}</blockquote>
+      ${window.waterfallAnalytics ? html`<analytics-choice></analytics-choice>` : null}
       <p>Fictional staff directory</p>
       <dl>
         ${staff.map(([name, role]) => html`<dt>${name}</dt><dd>${role}</dd>`)}

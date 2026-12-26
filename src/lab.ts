@@ -1,6 +1,7 @@
 import { GeometryBudget, loadGeometry, originalScale, saveGeometry, type GeometryOptions } from './sim/geometry-detail'
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
+import { PlaybackSample, report } from './analytics'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { GraphicsWatch } from './gpu/graphics-watch'
@@ -309,6 +310,7 @@ export class Lab {
     this.invalidate()
   }
   tool: Tool = 'Orbit'
+  private readonly playback = new PlaybackSample()
   fps = 0
   ready = false
   onStats = () => {}
@@ -751,7 +753,10 @@ export class Lab {
     this.context = context
     this.device = device
     void device.lost.then(({ message }) => {
-      if (current()) this.interrupt('Graphics device lost.' + (message ? ' ' + message : ''))
+      if (current()) {
+        report('device_lost', performance.now())
+        this.interrupt('Graphics device lost.' + (message ? ' ' + message : ''))
+      }
     })
     device.addEventListener('uncapturederror', (event) => {
       if (current()) this.interrupt(event.error.message, event.error)
@@ -1061,6 +1066,7 @@ export class Lab {
   }
   private interrupt(reason: string, cause?: unknown) {
     if (this.failed || this.disposed) return
+    if (typeof GPUOutOfMemoryError !== 'undefined' && cause instanceof GPUOutOfMemoryError) report('gpu_memory', performance.now())
     const canvas = this.canvas, attempt = this.graphics.retry()
     if (!attempt || !canvas) return this.fail(reason, cause)
     // Chrome may take several seconds to restart its GPU process. A quick
@@ -1652,8 +1658,10 @@ export class Lab {
   }
   private advance(now: number) {
     try {
-      if (this.graphics.stalled(now, this.pacer.pending > 0, this.pacer.software))
+      if (this.graphics.stalled(now, this.pacer.pending > 0, this.pacer.software)) {
+        report('gpu_stall', performance.now())
         return this.interrupt('The graphics device stopped finishing frames.')
+      }
       this.drawFrame(now)
     } catch (error) {
       this.interrupt(String(error), error)
@@ -1949,6 +1957,8 @@ export class Lab {
           }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
+        if (settled && this.drawing && !this.stats.onFrame)
+          this.playback.add(this.index, now - this.report, this.frames)
         if (settled && !this.sim.paused && !document.hidden && !this.rest.resting && !this.recordSize &&
           !this.capture && !this.stats.onFrame && !this.stage.blending && !this.lookCompiled) {
           const { target, fps } = this.budget.limits

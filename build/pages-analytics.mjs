@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import { installAnalytics } from './analytics-client.mjs'
 import { join } from 'node:path'
 
 // Run only on the Pages staging directory, after copying the release files.
@@ -15,14 +16,13 @@ if (!html.includes('name="cascade-version"') || !html.includes('</body>')) throw
 if (html.includes('data-cf-beacon') || html.includes('static.cloudflareinsights.com')) throw Error('Cloudflare Web Analytics already installed')
 
 // Copies of the published page must stay quiet on localhost and other hosts.
+const endpoint = process.env.WATERFALL_ANALYTICS_ENDPOINT || ''
+if (endpoint && !/^https:\/\/([a-z0-9-]+\.)+(workers\.dev|thewaterfall\.co)\/event$/.test(endpoint))
+  throw Error('Expected an HTTPS WaterfallSim analytics Worker endpoint')
 const beacon = `<!-- Cloudflare Web Analytics -->
 <script>
 if (location.origin === 'https://thewaterfall.co' || location.origin === 'https://www.thewaterfall.co') {
-  const beacon = document.createElement('script')
-  beacon.type = 'module'
-  beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js'
-  beacon.setAttribute('data-cf-beacon', '{"token":"${token}"}')
-  document.head.append(beacon)
+  (${installAnalytics})(${JSON.stringify(token)}, ${JSON.stringify(endpoint)})
 }
 </script>
 <!-- End Cloudflare Web Analytics -->`

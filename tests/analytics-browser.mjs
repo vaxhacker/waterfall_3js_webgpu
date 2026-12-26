@@ -1,0 +1,104 @@
+// Run after building. Local by default. A remote binding must be enabled separately.
+import { createServer } from 'node:http'
+import assert from 'node:assert/strict'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { installAnalytics } from '../build/analytics-client.mjs'
+import worker from '../analytics/worker.mjs'
+
+await mkdir('.cache', { recursive: true })
+const origin = 'http://127.0.0.1:8789'
+const endpoint = process.env.WATERFALL_TEST_ENDPOINT || 'http://127.0.0.1:8788/event'
+assert.match(endpoint, /^http:\/\/127\.0\.0\.1:8788\/event$|^https:\/\/waterfall-analytics-test\.[a-z0-9-]+\.workers\.dev\/[a-z0-9-]+$/)
+const remote = process.argv.includes('--worker')
+const html = (await readFile('dist/index.html', 'utf8')).replace('</body>',
+  `<script>(${installAnalytics})("","${endpoint}")</script></body>`)
+const browser = await chromium.launch({channel: 'chrome', headless: true, args: [
+  '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan',
+]})
+const server = createServer((req, res) => {
+  res.setHeader('Content-Type', 'text/html')
+  res.end(html)
+})
+await new Promise(resolve => server.listen(8789, '127.0.0.1', resolve))
+const events = []
+try {
+  for (const gpu of [false, true]) {
+    const page = await browser.newPage({reducedMotion: 'reduce', viewport: {width: 480, height: 360}})
+    page.setDefaultTimeout(240000)
+    page.on('console', msg => { if (msg.type() === 'error') console.log(msg.text().slice(0,250)) })
+    page.on('requestfailed', r => { if (r.url() === endpoint) console.log('Request failed',r.failure()) })
+    page.on('pageerror', e => console.log('Browser error',e.message.slice(0,120)))
+    if (remote) page.on('response', response => {
+      if (response.url() !== endpoint) return
+      const body = response.request().postData()
+      console.log(response.status(), body)
+      if (response.status() === 204) events.push(JSON.parse(body))
+    })
+    if (!gpu) await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {value: undefined}))
+    await page.route('**/*', async route => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.href === endpoint) {
+        const body = request.postData()
+        const headers = await request.allHeaders()
+        assert.equal(headers.origin, origin)
+        assert.equal(headers.referer, undefined)
+        assert.equal(headers.cookie, undefined)
+        if (remote) return route.continue()
+        const response = await worker.fetch(
+          new Request(endpoint, { method: 'POST', headers: {...headers, 'content-length': String(Buffer.byteLength(body))}, body }),
+          { TEST_ORIGIN: origin, EVENTS: { writeDataPoint() {} } })
+        const status = response.status
+        assert.equal(status, 204)
+        events.push(JSON.parse(body))
+        console.log(status, body)
+        return route.fulfill({status, headers: {'Access-Control-Allow-Origin': origin}})
+      }
+      if (url.origin !== origin) return route.abort()
+      return url.pathname === '/' ? route.continue() : route.fulfill({path: 'dist' + url.pathname})
+    })
+    const start = events.length
+    await page.goto(origin, {waitUntil: 'domcontentloaded'})
+    const checkbox = page.getByRole('checkbox', {name: 'Allow analytics'})
+    if (gpu) {
+      await page.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.ready)
+      await page.evaluate(() => {
+        const app = document.querySelector('cascade-lab')
+        app.lab.sim.paused = true
+        app.menu('help')
+      })
+      console.log('Opened help')
+      await page.getByRole('button', {name: 'Credits', exact: true}).click()
+      await checkbox.scrollIntoViewIfNeeded()
+      console.log('Found analytics control')
+      await page.screenshot({path: '.cache/analytics-credits.png'})
+      await checkbox.uncheck()
+      await page.evaluate(() => window.waterfallAnalytics.report('play'))
+      await checkbox.check()
+      // Exercise the reporting callbacks without actually crashing the GPU.
+      await page.evaluate(() => {
+        const lab = document.querySelector('cascade-lab').lab
+        lab.onRecovery(1)
+        lab.onRecovery(0)
+        lab.onError('Synthetic failure with private text')
+      })
+    }
+    await page.getByRole('button', {name: 'Try again'}).waitFor()
+    const expected = gpu ? ['launch', 'ready', 'gpu_restart', 'gpu_restored', 'fatal'] : ['launch', 'no_webgpu']
+    for (let i = 0; i < 100 && events.length - start < expected.length; i++) await page.waitForTimeout(50)
+    assert.deepEqual(events.slice(start).map(row => row[0]).sort(), expected.sort())
+    assert.ok(!JSON.stringify(events).includes('private'))
+    const count = events.length
+    const control = page.locator('launch-status').getByRole('checkbox', {name: 'Allow analytics'})
+    await control.uncheck({timeout: 10000})
+    await page.evaluate(() => window.waterfallAnalytics.report('sound'))
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => window.waterfallAnalytics?.enabled === false)
+    await page.evaluate(() => window.waterfallAnalytics.report('sound'))
+    assert.equal(events.length, count)
+    await page.close()
+  }
+  await writeFile('.cache/analytics-events.json', JSON.stringify(events))
+  console.log('PASS — browser events, failures, opt-out and reload')
+} finally { server.close(); await browser.close() }
