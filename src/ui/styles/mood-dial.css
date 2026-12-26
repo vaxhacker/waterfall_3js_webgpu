@@ -44,7 +44,6 @@
   box-shadow: 0 6px 18px #070d24be;
 }
 .disc { display: block; width: 100%; height: 100%; pointer-events: none; }
-.dial:has(input:focus-visible) { outline: 2px solid #ffe7a5; outline-offset: -2px; }
 input {
   position: absolute;
   inset: 0;
@@ -57,6 +56,8 @@ input {
 }
 input:active { cursor: grabbing; }
 .dial:hover .disc { filter: brightness(1.04); }
+.dial:has(input:focus-visible) .disc { filter: brightness(1.35); }
+.dial:has(input:focus-visible) .name[data-on] { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .skirt, .name { transition: none; }
 }
