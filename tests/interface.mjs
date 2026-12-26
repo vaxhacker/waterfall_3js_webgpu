@@ -885,7 +885,8 @@ const settings = bench(async (page) => {
         track,
         window.model
           .editors(track)
-          .filter((d) => ['EQ', 'Tape', 'Glue', 'Converter', 'Reverb', 'BLKH0LE'].includes(d)),
+          .filter((d) => ['EQ', 'Tape', 'Glue', 'Converter', 'Reverb', 'BLKH0LE', 'Gate', 'FUMAR0LE', 'AUDIOWARMER',
+            'TURBULENCE', 'Spectrum', 'Trails', 'Dotted', 'Peak', 'Drive'].includes(d)),
       ]),
     )
     for (const track of Object.keys(allEffects)) {

@@ -246,7 +246,7 @@ export function createInsert(
     get converter() { return active?.sampler?.meter },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {
-      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready])
+      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },
     pause() {
       active?.sampler?.unwatch()
@@ -255,12 +255,14 @@ export function createInsert(
       active?.vent?.silence()
       active?.warmth?.silence()
       active?.gate?.silence()
+      for (const stage of active?.colors ?? []) stage.unit.silence()
       for (const fade of fading) {
         fade.path.reverb?.silence()
         fade.path.hole?.silence()
         fade.path.vent?.silence()
         fade.path.warmth?.silence()
         fade.path.gate?.silence()
+        for (const stage of fade.path.colors) stage.unit.silence()
       }
     },
     close() {

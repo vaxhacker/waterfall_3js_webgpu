@@ -7,6 +7,8 @@ import { converterKeys } from '../sim/converter-design'
 import { holeFields } from '../sim/blkhole-design'
 import { ventFields } from '../sim/fumarole-design'
 import { warmFields } from '../sim/audiowarmer-design'
+import { colorFields } from '../sim/color-design'
+import './color-device'
 import { gateFields } from '../sim/gate-design'
 import { busAudible, mixKey, type MeterReader } from '../sim/mixer'
 import { sourceIcon } from './app-activity'
@@ -29,6 +31,7 @@ import './audiowarmer-device'
 import './gate-device'
 
 const fields = {
+  ...colorFields,
   EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields, FUMAR0LE: ventFields, AUDIOWARMER: warmFields, Gate: gateFields,
 }
 
@@ -87,11 +90,11 @@ export class EffectRack {
       else this.collapsedStrips.delete(track)
       this.host.requestUpdate()
     }
-    return html`<div class="channel-heading">
+    return html`<div class="channel-heading" title="Fixed channel strip and Tone. Add effects below in playback order.">
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
-          ${sourceIcon(track, 16)}${name} · Channel · Fixed
+          ${sourceIcon(track, 16)}${name} · Channel
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"
@@ -172,6 +175,14 @@ export class EffectRack {
       case 'Reverb':
         return html`<reverb-device .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
+      case 'TURBULENCE':
+      case 'Spectrum':
+      case 'Trails':
+      case 'Peak':
+      case 'Dotted':
+      case 'Drive':
+        return html`<color-device .track=${track} .effect=${device} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></color-device>`
       case 'Converter':
         return html`<converter-device .track=${track} .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
     }

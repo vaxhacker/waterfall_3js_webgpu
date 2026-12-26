@@ -230,6 +230,14 @@ export async function checkRack(page) {
     const trigger = picker.getByRole('combobox', { name: 'Add effect to Falls' })
     await checkEffectPreviews(page, picker, trigger)
     await trigger.click()
+    const menuList = picker.locator('#list')
+    const beforeScroll = await mixer.locator('.editor').evaluate(el => el.scrollTop)
+    await menuList.evaluate(el => { el.scrollTop = 0 })
+    await picker.locator('#picker').dispatchEvent('wheel', { deltaY: 180, cancelable: true })
+    assert.ok(await menuList.evaluate(el => el.scrollTop > 0))
+    assert.equal(await mixer.locator('.editor').evaluate(el => el.scrollTop), beforeScroll)
+    await trigger.press('Escape')
+    await trigger.click()
     for (const [id, face] of [
       ['Glue', 'master-compressor'],
       ['EQ', 'eq-studio'],
@@ -238,6 +246,9 @@ export async function checkRack(page) {
       ['FUMAR0LE', 'fumarole-device'],
       ['AUDIOWARMER', 'audiowarmer-device'],
       ['Gate', 'gate-device'],
+      ['Converter', 'converter-device'],
+      ['TURBULENCE', 'color-device'],
+      ['Spectrum', 'color-device'],
       ['BLKH0LE', 'blkhole-device'],
     ]) {
       await picker.locator(`[role="option"][data-id="${id}"]`).hover()

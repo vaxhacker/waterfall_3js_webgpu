@@ -10,6 +10,7 @@ import { createInsert, followEQ, sameOrder } from './insert'
 import { blkhole } from './blkhole-design'
 import { fumarole } from './fumarole-design'
 import { audiowarmer } from './audiowarmer-design'
+import { colorPower, colorMix, isColor } from './color-design'
 import { gate, gateWorks } from './gate-design'
 import { keepBeat } from './score-beat'
 import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
@@ -105,6 +106,11 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
       (s.audioFxMasterVentMix ?? fumarole.defaults.audioVentMix) > 0
     else if (name === 'AUDIOWARMER') common ||= worklets && (s.audioFxMasterWarmBypass ?? 0) < .5 &&
       (s.audioFxMasterWarmMix ?? audiowarmer.defaults.audioWarmMix) > 0
+    else if (isColor(name)) {
+      const k = deviceKeys('Master'), mix = colorMix[name]
+      const frame = s as Settings
+      common ||= worklets && (frame[k[colorPower[name]]] ?? 0) < .5 && (!mix || (frame[k[mix]] ?? 100) > 0)
+    }
     else if (name === 'Gate') common ||= worklets && gateWorks(s.audioFxMasterGateBypass ?? 0,
       s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor)
     else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&

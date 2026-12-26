@@ -4,6 +4,7 @@ import { defineDials } from './dials'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
+import { color, colorFields, colorNames, type ColorEffect, type ColorKey } from './color-design'
 import { gate, gateFields, type GateKey } from './gate-design'
 import { glue, type GlueDesign } from './glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
@@ -13,7 +14,7 @@ import type { ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
+export type Processor = ColorEffect | 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
 type MasterKey = keyof ConverterDesign | OutputKey | keyof GlueDesign | DeckKey
@@ -31,7 +32,7 @@ const roomControls = { ...reverbControls, ...blend.controls }
 const roomAdvice = { ...reverbAdvice, ...blend.advice }
 export type ReverbKey = keyof typeof insertReverbDefaults
 /** Effects with settings of their own on every track, Master and both returns. */
-type LocalKey = ReverbKey | HoleKey | VentKey | WarmKey | GateKey
+type LocalKey = ColorKey | ReverbKey | HoleKey | VentKey | WarmKey | GateKey
 export type DeviceKey = MasterKey | LocalKey
 
 // An old three-filter strip is the first shelf, third bell and sixth shelf
@@ -103,6 +104,9 @@ const create = (id: TrackId) => {
     const [, min, max, step, unit] = converter.controls[key]
     const name = converter.controls[key][0].replace('Master · Converter ', '')
     bind(key, 'Converter', converter.defaults[key], [name, min, max, step, unit], converter.advice[key])
+  }
+  for (const effect of colorNames) {
+    for (const key of colorFields[effect]) bind(key, effect, color.defaults[key], color.controls[key], color.advice[key])
   }
   for (const key of gateFields) bind(key, 'Gate', gate.defaults[key], gate.controls[key], gate.advice[key])
   return keys

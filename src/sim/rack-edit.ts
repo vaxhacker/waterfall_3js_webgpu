@@ -2,6 +2,7 @@ import { blkhole } from './blkhole-design'
 import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
 import { fumarole } from './fumarole-design'
 import { audiowarmer } from './audiowarmer-design'
+import { color, colorMix, colorPower, isColor } from './color-design'
 import { gate } from './gate-design'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
 import { defaults, type Settings } from './settings'
@@ -47,6 +48,11 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
     if (!availableEffects(id).includes(effect) || next.includes(effect)) return
     next.push(effect)
     const keys = deviceKeys(id)
+    if (isColor(effect)) {
+      patch[keys[colorPower[effect]]] = 0
+      const mix = colorMix[effect]
+      if (mix && !s[keys[mix]]) patch[keys[mix]] = color.defaults[mix]
+    }
     switch (effect) {
       case 'EQ':
         patch[keys.audioEqBypass] = 0

@@ -58,7 +58,7 @@ h3 {
   min-width: 0;
   display: grid;
   gap: 8px;
-  grid-template-columns: minmax(0, 1fr) var(--rack-peak-width);
+  grid-template-columns: minmax(0, 1fr) auto var(--rack-peak-width);
   align-items: center;
 }
 .heading h3 { overflow-wrap: anywhere; }
@@ -101,3 +101,6 @@ header[data-movable]:active {
 :host([data-placement="after"]) {
   box-shadow: 0 3px var(--aqua);
 }
+
+.role { color:inherit; opacity:.78; font:600 10px/1 system-ui; letter-spacing:.05em; text-transform:uppercase }
+@container studio-chain (width < 440px) { .role { display:none } }

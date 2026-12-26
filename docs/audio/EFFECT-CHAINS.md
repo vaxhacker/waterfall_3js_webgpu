@@ -13,7 +13,21 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Return B | Reverb | Strip tone → inserts | Return pan and level into Master |
 | Master | Dry mix and both returns | Strip tone → inserts | Limiter, peak guard, speakers and capture |
 
-Choose **Add effect** to preview a processor. Selecting **Equalizer**, **Tape**, **Glue**, **Reverb**, **BLKH0LE**, **FUMAR0LE**, **AUDIOWARMER** or **Gate** adds it to that channel. Master also offers Converter. You can move a processor, bypass it for comparison or remove it and retain its dials for recall. The fixed instruments, the two return generators and the final limiter keep their positions.
+**Fixed** means the source, a return generator, or the last Master limiter. Each strip also has a fixed Tone section. **Insert** means you can move or remove that device. Add effect only lists the devices missing on the selected strip. Opening a preview makes no change. One copy of each effect fits on a strip. Each strip has its own settings.
+
+| Add effect | What to try |
+| --- | --- |
+| Equalizer, Tape, Glue compressor | Move EQ ahead of Tape to drive its input. Move Glue after Tape to control the result. |
+| Bitcrusher | Start with Eight-bit tails, then Broken pocket. Rate and Bits work independently. |
+| Reverb, BLKH0LE | Add a local space while keeping both returns free. |
+| FUMAR0LE | Sweep two resonant filters in series or parallel. |
+| Gate | Close below the threshold. Use Hold and Release to let the end of the sound through. |
+| AUDIOWARMER | Choose one or three bands. The gain compensation starts with the first sample. |
+| TURBULENCE | Click the 16 gate steps. Depth sets how quiet the dark steps become. Gating follows tempo, with a resonant filter, drive and crossing echoes. |
+| Spectral delay | Set eight delay times from bass to treble. Spread alternates the bands between ears. |
+| Dotted echo, Stereo trails | Use a dotted eighth repeat or unequal crossing delays on a single strip. |
+| Overdrive | Saturate one channel and filter the new harmonics. |
+| Peak limiter | Limit sample peaks at this point in the chain. The final Master protection stays in place. |
 
 **Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Converter on Master. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.
 

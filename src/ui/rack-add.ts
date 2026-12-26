@@ -15,6 +15,12 @@ export const effectNames: Record<RackEffect, string> = {
   FUMAR0LE: 'FUMAR0LE',
   AUDIOWARMER: 'AUDIOWARMER',
   Gate: 'Gate',
+  TURBULENCE: 'TURBULENCE',
+  Spectrum: 'Spectral delay',
+  Trails: 'Stereo trails',
+  Peak: 'Peak limiter',
+  Dotted: 'Dotted echo',
+  Drive: 'Overdrive',
   Converter: 'Bitcrusher',
 }
 
@@ -32,7 +38,10 @@ class RackAdd extends LitElement {
 
   protected override render() {
     if (!this.effects.length) return nothing
-    const options = this.effects.map(id => ({ id, label: effectNames[id], diagram: optionDiagram(id) }))
+    const options = this.effects.map(id => ({
+      id, label: effectNames[id], diagram: optionDiagram(id),
+      alias: id === 'Converter' ? 'Converter' : id === 'Glue' ? 'Compressor' : id === 'Peak' ? 'Limiter' : undefined,
+    }))
     return html`<face-picker .label=${`Add effect to ${this.channel}`} placeholder="＋ Add effect"
       .options=${options} .preview=${this.preview} @choose=${this.choose}></face-picker>`
   }

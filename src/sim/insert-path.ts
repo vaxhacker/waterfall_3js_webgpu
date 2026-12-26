@@ -14,6 +14,8 @@ import { fumaroleInsert } from './fumarole'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
 import { audiowarmerInsert } from './audiowarmer'
 import { gate, gateFields, type GateKey } from './gate-design'
+import { colorInsert } from './color-insert'
+import { isColor } from './color-design'
 import { gateInsert } from './gate'
 import { bands, createEqualizer, eqKey, filterChoices, hasGain, outputEQDefaults } from './equalizer'
 import { glue } from './glue-design'
@@ -114,6 +116,7 @@ export function insertPath(
   let reverb: ReturnType<typeof reverbInsert> | undefined
   let vent: ReturnType<typeof fumaroleInsert> | undefined
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
+  const colors: ReturnType<typeof colorInsert>[] = []
   let door: ReturnType<typeof gateInsert> | undefined
   for (const [i, name] of order.entries()) {
     if (name === 'EQ' && eq) {
@@ -145,6 +148,10 @@ export function insertPath(
     } else if (name === 'AUDIOWARMER') {
       warmth = audiowarmerInsert(next)
       connect(end, warmth.input)
+    } else if (isColor(name)) {
+      const stage = colorInsert(name, id, next)
+      colors.push(stage)
+      connect(end, stage.unit.input)
     } else if (name === 'Gate') {
       door = gateInsert(next)
       connect(end, door.input)
@@ -186,7 +193,7 @@ export function insertPath(
   }
 
   function processing() {
-    return sampler?.meter?.state === 'active' || !!hole?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
+    return colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
@@ -196,6 +203,7 @@ export function insertPath(
     hole?.route(!parallel || processing())
     vent?.route(!parallel || processing())
     warmth?.route(!parallel || processing())
+    for (const { unit } of colors) unit.route(!parallel || processing())
     door?.route(!parallel || processing())
     if (direct) {
       const value = +(parallel && processing())
@@ -259,6 +267,11 @@ export function insertPath(
       warmth.update(frame, open)
       if (direct && !before && warmth.ready) void warmth.ready.then(route)
     }
+    for (const stage of colors) {
+      const before = stage.unit.ready
+      stage.update(s, open)
+      if (direct && !before && stage.unit.ready) void stage.unit.ready.then(route)
+    }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
       frame.loudness = stepped(loudness)
@@ -320,6 +333,7 @@ export function insertPath(
     hole?.close()
     vent?.close()
     warmth?.close()
+    for (const { unit } of colors) unit.close()
     door?.close()
     alignment?.close()
     eq?.disconnect()
@@ -328,7 +342,7 @@ export function insertPath(
     output.disconnect()
   }
   return {
-    order, tap, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole, vent, warmth, gate: door,
+    order, tap, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole, vent, warmth, gate: door, colors,
     level: output.gain,
   }
 }

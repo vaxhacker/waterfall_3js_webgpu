@@ -1,3 +1,4 @@
+import { colorNames } from '../sim/color-design'
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
 import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
@@ -13,9 +14,9 @@ export interface MixerAddress {
   device?:Editor
 }
 export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate','Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate']
-  return ['Source','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate']
+  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate',...colorNames,'Limiter']
+  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate',...colorNames]
+  return ['Source','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate',...colorNames]
 }
 
 const otherSources:readonly [RegExp,Bus][]=[
