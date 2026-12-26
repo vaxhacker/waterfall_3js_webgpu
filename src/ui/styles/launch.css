@@ -122,3 +122,53 @@ button:enabled:hover {
   }
   button { border: 1px solid; }
 }
+.unavailable {
+  --ui-muted: #c1d5d6;
+  --ui-detail: 13px;
+  user-select: text;
+}
+.unavailable [role=alert] {
+  display: block;
+  text-align: center;
+}
+.unavailable h2 {
+  display: block;
+  font: 650 clamp(21px, 4vw, 27px)/1.18 system-ui, sans-serif;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.unavailable p {
+  margin: 12px auto 0;
+  max-height: none;
+  max-width: 41ch;
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.unavailable button {
+  margin-top: 21px;
+  min-height: 46px;
+  padding-inline: 28px;
+}
+.unavailable button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+.unavailable analytics-choice {
+  display: block;
+  margin: 24px auto 0;
+  max-width: 330px;
+  border-top: 1px solid #b2e5db40;
+  padding-top: 10px;
+  font-size: 14px;
+}
+@media (max-height: 520px) {
+  .unavailable h2 { font-size: 20px; }
+  .unavailable p { font-size: 14px; margin-top: 8px; line-height: 1.38; }
+  .unavailable button { margin-top: 12px; min-height: 42px; }
+  .unavailable analytics-choice { margin-top: 12px; padding-top: 4px; --ui-detail: 12px; }
+}
+@media (max-height: 270px) {
+  .unavailable h2 { font-size: 17px; }
+  .unavailable p { font-size: 13px; }
+}

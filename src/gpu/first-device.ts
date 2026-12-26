@@ -16,15 +16,21 @@ interface Pending {
 }
 type Page = typeof globalThis & { waterfallOpening?: Pending }
 
+// The early loader and the app can be separate bundles. Use a stable name
+// so the launch screen recognizes either copy without parsing a message.
+function unavailable(message: string) {
+  return Object.assign(new Error(message), { name: 'WebGPUUnavailable' })
+}
+
 export async function requestGraphics(mobile = appleMobile()): Promise<Graphics> {
   const gpu = navigator.gpu
   if (mobile) {
     if (!gpu?.requestAdapter)
-      throw Error('WebGPU is unavailable. Open the HTTPS site in Safari on iOS or iPadOS 26 or later.')
+      throw unavailable('WebGPU is unavailable. Open the HTTPS site in Safari on iOS or iPadOS 26 or later.')
     // The phone path has no need for a 16K canvas, a discrete GPU or
     // optional timestamp queries. Request only the WebGPU baseline.
     const adapter = await gpu.requestAdapter()
-    if (!adapter) throw Error('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
+    if (!adapter) throw unavailable('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
     return { adapter, device: await adapter.requestDevice() }
   }
   // Chrome that has only just started can answer the first request with nothing
@@ -32,7 +38,7 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
   const ask = () => gpu?.requestAdapter({ powerPreference: 'high-performance' })
   const adapter = await ask() ?? await ask()
   if (!adapter)
-    throw new Error(
+    throw unavailable(
       'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',
     )
   const device = await adapter.requestDevice({

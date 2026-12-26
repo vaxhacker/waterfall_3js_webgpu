@@ -85,6 +85,18 @@ try {
       })
     }
     await page.getByRole('button', {name: 'Try again'}).waitFor()
+    if (!gpu) {
+      const cover = page.locator('launch-status')
+      assert.match(await cover.getByRole('alert').innerText(), /WebGPU is unavailable in this browser/)
+      assert.ok(await cover.locator('.lost-drop').isVisible())
+      for (const [width, height] of [[1440, 900], [390, 844], [320, 480], [640, 320], [384, 216]]) {
+        await page.setViewportSize({width, height})
+        const retry = await cover.getByRole('button', {name: 'Try again'}).boundingBox()
+        assert.ok(retry && retry.y >= 0 && retry.y + retry.height <= height, 'Visible retry at ' + width)
+        assert.ok(await cover.evaluate(el => el.scrollWidth === el.clientWidth))
+      }
+      await page.setViewportSize({width: 390, height: 844})
+    }
     const expected = gpu ? ['launch', 'ready', 'gpu_restart', 'gpu_restored', 'fatal'] : ['launch', 'no_webgpu']
     for (let i = 0; i < 100 && events.length - start < expected.length; i++) await page.waitForTimeout(50)
     assert.deepEqual(events.slice(start).map(row => row[0]).sort(), expected.sort())

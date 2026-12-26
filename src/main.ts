@@ -2223,6 +2223,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.error = message
       this.stopLoupe()
       if (launch) {
+        launch.unavailable = !revealed && cause instanceof Error && cause.name === 'WebGPUUnavailable'
         launch.failure = message
         // A page that never drew has nothing to keep but the scene it was given.
         if (revealed || resumed) {
