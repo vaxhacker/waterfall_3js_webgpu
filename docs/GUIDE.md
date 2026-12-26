@@ -221,11 +221,15 @@ Each destination has its own response. **Auto** gives viscosity a logarithmic cu
 
 ### Mix two scenes by hand
 
-Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock. Open Settings to adjust the transition and sweep duration, loop or capture the current controls into a slot.
+Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock. The checkmark shows which transition is active.
 
-In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** sets the time for a pass.
+Choose **Morph** to open **Morpheus**. Pick Soft or Cascade, then try a shape preset and adjust Warp. The fader controls the blend. Choose **Wipes & moves** to open **Toaster**. Picking a wipe, move or layer changes the live picture. Choose **Morph** again to return to your shape at the same fader position. The mix keeps these settings separately from tour cues.
 
-For a repeating excerpt, choose **Settings → Loop** and a pattern. Drag the markers above the mixing fader to trim the ends. Drag between them to move the whole range or Shift-drag to draw another. Double-click the ruler for the full range. Set **Time per pass** to four seconds to spend four seconds crossing the selection. You can change it while the fader is moving. **Delay** holds the endpoint before another pass. A round trip in Ping-pong takes two passes plus the holds.
+Use **Settings → Blend** for Match, Through water and Material zones. Capture saves the current controls to A or B.
+
+In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** starts a pass.
+
+For a repeating excerpt, choose a pattern from **Loop** below the fader. Drag the markers above the mixing fader to trim the ends. Drag between them to move the whole range or Shift-drag to draw another. Double-click the ruler for the full range. Set **Time per pass** to four seconds to spend four seconds crossing the selection. You can change it while the fader is moving. **Delay** holds the endpoint before another pass. A round trip in Ping-pong takes two passes plus the holds.
 
 Choose **Ping-pong** for even speed or **Pendulum** to slow down at each end. **Restart** jumps back after each pass. **Double back** reverses twice in the middle before reaching the far end. Press **Loop** on the A/B strip to begin. Drag the main fader to take over. The range and timing travel in a mix link, which opens paused.
 
