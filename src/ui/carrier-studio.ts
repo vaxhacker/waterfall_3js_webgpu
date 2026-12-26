@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import { brand } from '../brand'
 import { carrierControls, carrierDepth, carrierPartials, type Carrier } from '../sim/carrier'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import { busAudible, type MeterReader } from '../sim/mixer-design'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import { carrierRecipes, marks, noteName, position, ribbonBeat, ribbonKey, ribbonPitch } from './carrier-tuning'

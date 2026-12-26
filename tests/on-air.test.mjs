@@ -5,8 +5,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { audioNodes } from './src/sim/audio-nodes'
-      export { OutputLevels } from './src/sim/output-levels'
+      export { audioNodes } from './src/audio/core/audio-nodes'
+      export { OutputLevels } from './src/audio/mixer/output-levels'
       export { tuneAnswer } from './src/ui/whip'
       export { fitPicture } from './src/ui/stream-picture'
       export { clock } from './src/ui/on-air-clock'

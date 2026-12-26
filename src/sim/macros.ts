@@ -14,7 +14,7 @@ import {
   type MacroTarget,
   type SceneMacro,
 } from './macro-dials'
-import { mixerBuses, mixKey } from './mixer'
+import { mixerBuses, mixKey } from './mixer-design'
 import { macroRecipes } from './macro-recipes'
 import { controls, type Parameter, type Settings } from './settings'
 

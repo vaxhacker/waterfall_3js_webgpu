@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {build} from 'esbuild'
 
 const sources = ['settings','config','infinity-design','infinity-cut','infinity','tours','scene-search','tour-search',
-  'modulation','strip-catalog','camera','crossfader','dynamics','share','sequencer','pulse-clock']
+  'modulation','../audio/mixer/strip-catalog','camera','crossfader','dynamics','share','sequencer','../audio/transport/pulse-clock']
 const { outputFiles } = await build({
   stdin:{resolveDir:process.cwd(),contents:[
     ...sources.map(name => `export * from './src/sim/${name}'`),

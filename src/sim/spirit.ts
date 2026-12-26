@@ -1,4 +1,4 @@
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '../audio/core/audio-nodes'
 import { bandEnd, bandSpan, bandStart, beacons, foldBand, reception, swellGain } from './spirit-design'
 import type { VoiceBuilder, VoiceReading } from './voice'
 

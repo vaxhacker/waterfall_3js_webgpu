@@ -1,7 +1,7 @@
 import { html, nothing, svg } from 'lit'
 import { areaPresets, areaReverb, echoKeys } from '../sim/environmental-design'
 import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { reverbAdvice, reverbDefaults, reverbPresets, rooms, type ReverbSettings } from '../sim/reverb-design'
 import { controls, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'

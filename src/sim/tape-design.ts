@@ -1,4 +1,4 @@
-import { toneFields, toneInitial, toneKeys, type ToneField } from './strip-eq'
+import { toneFields, toneInitial, toneKeys, type ToneField } from '../audio/mixer/strip-eq'
 import { defineDials } from './dials'
 
 export const tapeReturns = ['TapeA', 'TapeB'] as const

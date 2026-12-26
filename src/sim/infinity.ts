@@ -1,5 +1,5 @@
-import type { audioNodes } from './audio-nodes'
-import type { PulseClock } from './pulse-clock'
+import type { audioNodes } from '../audio/core/audio-nodes'
+import type { PulseClock } from '../audio/transport/pulse-clock'
 import { loopCut, printRate } from './infinity-cut'
 import { type infinity, loopIndex, loopRate, loopStart } from './infinity-design'
 

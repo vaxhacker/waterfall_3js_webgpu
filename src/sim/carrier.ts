@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../audio/core/audio-nodes'
 
 export const carrierDefaults = {
   audioCarrier: 0,

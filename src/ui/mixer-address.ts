@@ -1,5 +1,5 @@
 import { analog } from '../sim/analog-design'
-import { type Bus, mixerOwners } from '../sim/mixer'
+import { type Bus, mixerOwners } from '../sim/mixer-design'
 import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
 import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
 import type { Field } from './fields'

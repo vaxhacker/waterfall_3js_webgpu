@@ -1,7 +1,7 @@
 import type { NightGlass } from './night-glass'
 import { chordPitch } from './mood-design'
 import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../audio/core/audio-nodes'
 import { noteReserve } from './note-output'
 import { euclideanHit, lanes, laneSettings, type Pattern } from './rhythm'
 

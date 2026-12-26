@@ -1,6 +1,6 @@
 import { html, svg, type PropertyValues } from 'lit'
 import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { StrikePanel } from './strike-panel'
 import { VisibleMeter } from './visible-meter'
 import { drawMouth, mouthBounds } from './didgeridoo-mouth'

@@ -1,5 +1,5 @@
 import { audioDefaults } from './audio-design'
-import { audioModule } from './audio-module'
+import { audioModule } from '../audio/core/audio-module'
 import type { VoiceNodes } from './voice'
 
 /** The guard at the output passes this much unchanged and clips the rest. */

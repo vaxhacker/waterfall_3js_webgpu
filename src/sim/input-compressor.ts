@@ -1,4 +1,4 @@
-import { audioNodes } from './audio-nodes'
+import { audioNodes } from '../audio/core/audio-nodes'
 import { defineDials } from './dials'
 
 export const compressor = defineDials({

@@ -1,7 +1,7 @@
-import { audioModule, sceneFailure } from './audio-module'
-import { glideLead } from './audio-nodes'
+import { audioModule, sceneFailure } from '../audio/core/audio-module'
+import { glideLead } from '../audio/core/audio-nodes'
 import { delayBank } from './audio-timing'
-import { watchMeter } from './worklet-meter'
+import { watchMeter } from '../audio/analysis/worklet-meter'
 import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
 import { processorName, processorSource, type GlueMeter } from './glue-processor'
 

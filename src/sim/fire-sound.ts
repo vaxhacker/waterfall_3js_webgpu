@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../audio/core/audio-nodes'
 import { defineDials } from './dials'
 
 export const fireSound = defineDials({

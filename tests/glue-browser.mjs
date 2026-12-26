@@ -15,7 +15,7 @@ export async function checkGlue() {
         import './src/ui/master-compressor'
         import { mixTiming } from './src/sim/audio-timing'
         import { createMixer } from './src/sim/mixer'
-        import { audioNodes } from './src/sim/audio-nodes'
+        import { audioNodes } from './src/audio/core/audio-nodes'
         import { tapeRack } from './src/sim/tape'
         import { busGlue, glueInsert } from './src/sim/bus-glue'
         import { glue, gluePresets } from './src/sim/glue-design'

@@ -1,6 +1,6 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
 import { InstrumentPanel } from './instrument-panel'
 import { ringColors, type Turn } from './pulse-rings'

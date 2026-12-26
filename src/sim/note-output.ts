@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../audio/core/audio-nodes'
 
 // A note that starts late also ends late. Two envelopes that overlap by even
 // a sample throw an error, which stops the picture along with the sound. The

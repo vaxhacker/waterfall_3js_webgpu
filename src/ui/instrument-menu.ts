@@ -25,7 +25,7 @@ import { icon } from './icons'
 import { appBus, appIcon, sceneActivity, sourceStatus } from './app-activity'
 import { menuMeter, MenuMeters, type MenuAudio } from './menu-meters'
 import type { Settings } from '../sim/settings'
-import { anySolo } from '../sim/mixer'
+import { anySolo } from '../sim/mixer-design'
 import meterStyles from './styles/menu-meters.css'
 import styles from './styles/instrument-menu.css'
 

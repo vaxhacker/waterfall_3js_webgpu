@@ -5,9 +5,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { voiceNames } from './src/audio/instruments/registry'
+      export { openStrip } from './src/ui/open-strip'
       export { voiceGuard } from './src/sim/voice-guard'
       export { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
-      export { PulseClock } from './src/sim/pulse-clock'
+      export { PulseClock } from './src/audio/transport/pulse-clock'
       export { eventLog } from './src/sim/event-log'
       export * from './src/sim/strike-design'
       export * from './src/sim/settings'
@@ -16,7 +18,7 @@ const { outputFiles } = await build({
       export * from './src/sim/scene-signals'
       export * from './src/sim/input-detector'
       export * from './src/sim/scene-sensors'
-      export { mixerBuses } from './src/sim/strip-catalog'
+      export { mixerBuses } from './src/audio/mixer/strip-catalog'
       export { instruments } from './src/ui/instrument-catalog'
       export { fieldRecordings } from './src/sim/field-design'
       export { audioPresets } from './src/sim/audio-design'
@@ -29,7 +31,7 @@ const { outputFiles } = await build({
   minify: true,
   write: false,
 })
-const { voiceGuard, createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
+const { voiceNames, openStrip, voiceGuard, createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -39,6 +41,8 @@ test('voice builders, instrument windows and source switches agree on their actu
   const apps = Object.values(instruments).filter(app => app.voice)
   const ids = Object.keys(voiceBuilders())
   assert.deepEqual(apps.map(app => app.voice).sort(), [...ids].sort())
+  assert.deepEqual(Object.keys(voiceNames).sort(), [...ids].sort())
+  for (const app of apps) assert.equal(app.title, voiceNames[app.voice])
   const inputs = Object.fromEntries(mixerBuses.map(({ id }) => [id, id]))
   const actual = {}
   const probes = Object.fromEntries(ids.map(id => [id, (_, destination) => {
@@ -466,4 +470,18 @@ test('meter faults cannot prolong the lifetime of voice faults', t => {
   assert.equal(g.run('Bass',()=>42),42)
   g.build('Broken',fail)
   assert.equal(g.run('Broken',()=>42),undefined)
+})
+
+test('explicit console power restores a closed route without changing the preset or other soloed strips', () => {
+  for (const bus of ['PanFord', 'Wf2080', 'Wf33']) {
+    const prefix = 'audioMix' + bus
+    const s = { ...defaults, audioLevel: 0, audioMixFallsSolo: 1, audioTapeBSolo: 1,
+      [prefix+'Mute']: 1, [prefix+'Dry']: -60, [prefix+'Solo']: 0 }
+    const patch = openStrip(s, bus)
+    assert.deepEqual(patch, {
+      [prefix+'Mute']: 0, [prefix+'Solo']: 1, [prefix+'Dry']: 0,
+      audioLevel: defaults.audioLevel, audioTapeASolo: 0, audioTapeBSolo: 0,
+    })
+    assert.deepEqual(openStrip({ ...s, ...patch }, bus), {})
+  }
 })

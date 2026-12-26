@@ -1,7 +1,7 @@
 import { analogKeys, analogModels } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
 import { isEmpty, isList, isName, Name, show, sourceText, UnknownName, type Place, type Spend, type Value } from '../sim/lisp'
-import { mixerBuses, mixKey } from '../sim/mixer'
+import { mixerBuses, mixKey } from '../sim/mixer-design'
 import { assignable, channels, fittingScale, type Channel, type Wiring } from '../sim/modulation'
 import { editRoute } from '../sim/routing'
 import { once } from '../sim/once'

@@ -1,7 +1,7 @@
 import { watchMeter } from './window-stack'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { metalCenter, metalDials, metalTones } from '../sim/metal-design'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import { busAudible, type MeterReader } from '../sim/mixer-design'
 import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import { drawRibbon } from './metal-ribbon'

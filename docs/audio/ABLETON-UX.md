@@ -107,7 +107,7 @@ The [shared recipe component in 1.3](https://github.com/vaxhacker/waterfall_3js_
 
 ### Hear one instrument, then process it
 
-Start with the [15 source identities](../../src/sim/strip-catalog.ts), Return A, Return B and a pinned Master. Replace the long row of unrelated section names with a selected strip and its available devices. The strip header selects that owner. An explicit EQ target opens that owner’s EQ even on a second click. Device activation is separate. Keep global playback, tempo and sound preset scope outside the strip. Master owns final level, output meters and processing for the combined signal.
+Start with the [15 source identities](../../src/audio/mixer/strip-catalog.ts), Return A, Return B and a pinned Master. Replace the long row of unrelated section names with a selected strip and its available devices. The strip header selects that owner. An explicit EQ target opens that owner’s EQ even on a second click. Device activation is separate. Keep global playback, tempo and sound preset scope outside the strip. Master owns final level, output meters and processing for the combined signal.
 
 **First listen.** Open Mixer, choose Chant and see **Playback off** and **Chant level 0%** together. Start playback explicitly. Raise **Chant level** in the instrument to 20%. If another solo blocks it, show **Only Bells is soloed**. Solo Chant to join the solo group, then clear solos in the persistent solo status area. Mute Chant to silence it without discarding its level. Starting playback while using a mic must explain the conflict first. No step needs a disappearing **+ In** button.
 

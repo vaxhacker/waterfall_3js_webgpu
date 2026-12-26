@@ -4,8 +4,8 @@ import { defineDials } from './dials'
 import { glue, type GlueDesign } from './glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
 import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from './tape-design'
-import { mixerBuses, type Bus } from './strip-catalog'
-import type { ToneField } from './strip-eq'
+import { mixerBuses, type Bus } from '../audio/mixer/strip-catalog'
+import type { ToneField } from '../audio/mixer/strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'

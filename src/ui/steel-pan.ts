@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { inMood, moodOf, moodStep } from '../sim/mood-design'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { steelDegree, steelName, steelPitch, steelPresets, steelStroke } from '../sim/steel-pan-design'
 import { StrikePanel } from './strike-panel'
 import { bowl, fieldAt, noteField, notes, playingTip } from './steel-bowl'

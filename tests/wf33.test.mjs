@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'wf33-design', 'wf33-path', 'wf33-score', 'wf33-tables', 'wf33-kernel', 'wf33-processor', 'wf33',
-      'config', 'settings', 'camera', 'dynamics', 'pulse-clock',
+      'config', 'settings', 'camera', 'dynamics', '../audio/transport/pulse-clock',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },

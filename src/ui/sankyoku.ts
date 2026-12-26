@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { partKey, players, playerName, sankyoku, sankyokuPresets, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'

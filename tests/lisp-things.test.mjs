@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { presetPatch, readTourPatch } from './src/sim/config'
       export { EditHistory } from './src/sim/edit-history'
       export { stepWords } from './src/ui/step-words'
-      export { mixerBuses } from './src/sim/strip-catalog'
+      export { mixerBuses } from './src/audio/mixer/strip-catalog'
       export { analogKeys } from './src/sim/analog-design'
       export { tours, cueSettings } from './src/sim/tours'
     `,

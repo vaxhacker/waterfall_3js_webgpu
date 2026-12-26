@@ -7,7 +7,7 @@
  * `npm run sound-levels` measures it again.
  */
 import measured from './arrival-levels.json'
-import { busGain, mixerBuses, mixKey } from './mixer'
+import { busGain, mixerBuses, mixKey } from './mixer-design'
 import type { Settings } from './settings'
 
 export type Source = (typeof mixerBuses)[number]['sources'][number]

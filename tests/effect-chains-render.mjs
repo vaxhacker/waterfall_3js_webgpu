@@ -9,7 +9,7 @@ export async function checkEffectChains(page) {
       resolveDir: process.cwd(),
       contents: `
         import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { audioNodes } from './src/sim/audio-nodes'
+        import { audioNodes } from './src/audio/core/audio-nodes'
         import { mixTiming } from './src/sim/audio-timing'
         import { createMixer, mixerBuses } from './src/sim/mixer'
         import { tapeRack, tapeStage } from './src/sim/tape'

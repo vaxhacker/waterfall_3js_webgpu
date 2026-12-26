@@ -103,7 +103,7 @@ People have links, files and tours from every earlier version. They rely on this
 | Setting names and choice texts | A link with an unknown name is refused. Retired names stay in [legacy.ts](../../src/sim/legacy.ts) |
 | The values of a preset | Links store only what differs from it. A change to the preset changes every link to it. When an old link would make no picture any more, keep the old values in [earlier-scenes.ts](../../src/sim/earlier-scenes.ts) |
 | Slider ranges | A smaller range refuses old files that used the ends |
-| The order of [strips](../../src/sim/strip-catalog.ts) and of the fields in a link | Both are saved by position. Add at the end |
+| The order of [strips](../../src/audio/mixer/strip-catalog.ts) and of the fields in a link | Both are saved by position. Add at the end |
 
 New settings go into [later-settings.ts](../../src/sim/later-settings.ts), so an older link keeps them off.
 
@@ -123,7 +123,7 @@ See the [audio code map](../../src/audio/README.md) for file ownership, layout r
 
 ![The stereo mix feeds speakers, optional recording and the Mix detector. External inputs feed analysis only. Water events reach the same follower directly. Its value drives modulation.](audio.svg)
 
-The [Mixer](../../src/ui/mixer.ts) and the sound apps reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/sim/strip-catalog.ts) sets the order of the strips and the [mixer definitions](../../src/sim/mixer.ts) their routing and reset values.
+The [Mixer](../../src/ui/mixer.ts) and the sound apps reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/audio/mixer/strip-catalog.ts) sets the order of the strips and the [mixer definitions](../../src/sim/mixer.ts) their routing and reset values.
 
 Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../../src/sim/sound-morph.ts) can crossfade two [studios](../../src/sim/sound-studio.ts) while recording, instant replay and streaming stay connected to one stereo output. Two scenes with the same sound share one studio, so the music does not restart.
 

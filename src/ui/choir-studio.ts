@@ -1,6 +1,6 @@
 import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { busAudible, noSignal, type MeterReader } from '../sim/mixer-design'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { choirVowels } from '../sim/slow-tones'
 import { formants } from '../sim/soundscape'

@@ -1,6 +1,6 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../audio/core/audio-nodes'
 import { afterFade } from './audio-timing'
-import { busGain } from './mixer'
+import { busGain } from './mixer-design'
 import type { AreaResponse } from './environmental-acoustics'
 import { returnStage, type ReturnFrame, type SpaceLibrary } from './return-stage'
 import { auxKey, type TapeDesign, type TapeId, type TapeReturn } from './tape-design'

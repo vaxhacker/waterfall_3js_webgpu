@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['settings', 'config', 'sequencer', 'acid-patterns', 'modulation',
-      'percussion', 'audio-nodes', 'audio-playback', 'pulse-clock', 'note-output']
+      'percussion', '../audio/core/audio-nodes', 'audio-playback', '../audio/transport/pulse-clock', 'note-output']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,

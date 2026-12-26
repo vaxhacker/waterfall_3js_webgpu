@@ -9,10 +9,10 @@ export async function checkTonePools(page, referenceRoot) {
       stdin: {
         resolveDir, contents: `
           ${resolveDir === referenceRoot ? '' : "export { preset, presets } from './src/sim/settings'"}
-          export { audioNodes, noiseBuffer } from './src/sim/audio-nodes'
+          export { audioNodes, noiseBuffer } from './src/audio/core/audio-nodes'
           export { createSequencer } from './src/sim/sequencer'
           export { createPercussion } from './src/sim/percussion'
-          export { PulseClock } from './src/sim/pulse-clock'
+          export { PulseClock } from './src/audio/transport/pulse-clock'
           export { scheduleAhead } from './src/sim/audio-playback'
         `,
       },

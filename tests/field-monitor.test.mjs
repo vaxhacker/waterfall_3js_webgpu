@@ -48,7 +48,7 @@ const { outputFiles: extras } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/night-glass', 'sim/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
+      'sim/night-glass', 'audio/core/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
       'sim/modulation', 'sim/mixer', 'ui/instrument-catalog', 'ui/mixer-address',
     ].map(name => `export * from './src/${name}'`).join('\n'),
   },

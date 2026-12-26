@@ -73,7 +73,7 @@ Things to know:
 
 Copy a recent one that implements `InstrumentVoice` in [voice.ts](../../src/sim/voice.ts), such as [WF-2080](../../src/sim/wf2080.ts). Everything under *A setting* and *An app* applies, and also:
 
-- `VoiceId` in voice.ts, the builder in [voice-rack.ts](../../src/sim/voice-rack.ts), and a strip at the **end** of [strip-catalog.ts](../../src/sim/strip-catalog.ts).
+- `VoiceId` in voice.ts, the builder in [voice-rack.ts](../../src/sim/voice-rack.ts), and a strip at the **end** of [strip-catalog.ts](../../src/audio/mixer/strip-catalog.ts).
 - Four places in [audio-design.ts](../../src/sim/audio-design.ts): import, defaults, controls, advice.
 - [strike-input.ts](../../src/sim/strike-input.ts), if other signals may play it.
 

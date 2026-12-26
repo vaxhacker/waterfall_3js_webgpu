@@ -1,3 +1,4 @@
+import { voiceSpec } from './voice-spec'
 import { altarKeys, darkInscription } from '../sim/altar'
 import { fieldDials } from '../sim/field-design'
 import { micKeys } from '../sim/field-mic-design'
@@ -68,7 +69,7 @@ import { spirit } from '../sim/spirit-design'
 import { didgeridoo } from '../sim/didgeridoo-design'
 import { synthControls } from '../sim/sequencer'
 import type { MonitoredVoice, VoiceId } from '../sim/voice'
-import type { Bus } from '../sim/strip-catalog'
+import type { Bus } from '../audio/mixer/strip-catalog'
 
 import { toolApps } from './tool-catalog'
 
@@ -150,9 +151,9 @@ export const instruments = {
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
-  brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Brin', voice: 'Brin', keys: Object.keys(brin.controls) },
-  city: { title: '2815', group: 'Sound', bus: 'City', voice: 'City', keys: Object.keys(city.controls) },
-  wf2080: { title: 'WF-2080', group: 'Sound', bus: 'Wf2080', voice: 'Wf2080', keys: Object.keys(wf2080.controls), opaque: true, console: true },
+  brin: { ...voiceSpec('Brin'), keys: Object.keys(brin.controls) },
+  city: { ...voiceSpec('City'), keys: Object.keys(city.controls) },
+  wf2080: { ...voiceSpec('Wf2080'), keys: Object.keys(wf2080.controls), opaque: true, console: true },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
   bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
@@ -161,8 +162,8 @@ export const instruments = {
   chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
   synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls), ...micKeys], opaque: true },
-  apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
-  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
+  apollo: { ...voiceSpec('Apollo'), keys: Object.keys(apollo.controls) },
+  scripture: { ...voiceSpec('Scripture'), keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
   walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
@@ -179,28 +180,22 @@ export const instruments = {
   },
   carrier: {title:'Divine Moment of Truth',group:'Sound',bus:'Carrier',keys:Object.keys(carrierControls)},
   steel: {
-    title: 'Steel pan',
-    group: 'Sound',
-    bus: 'Steel',
-    voice: 'Steel',
+    ...voiceSpec('Steel'),
     keys: [...Object.keys(steelPan.controls), 'audioSteelStrike', 'audioSteelNote'],
   },
   sankyoku: {
-    title: 'Sankyoku', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku',
+    ...voiceSpec('Sankyoku'),
     keys: [...Object.keys(sankyoku.controls), 'audioSankyokuStrike', 'audioSankyokuString'],
   },
-  rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
-  tekher: {title:'BAD MATH',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
-  spirit: {title:'SP1R1TB0X',group:'Sound',bus:'Spirit',voice:'Spirit',keys:Object.keys(spirit.controls)},
+  rainmaker: {...voiceSpec('Rainmaker'),keys:Object.keys(rainmaker.controls)},
+  tekher: {...voiceSpec('Tekher'),keys:Object.keys(tekher.controls)},
+  spirit: {...voiceSpec('Spirit'),keys:Object.keys(spirit.controls)},
   didgeridoo: {
-    title: 'Didgeridoo',
-    group: 'Sound',
-    bus: 'Didgeridoo',
-    voice: 'Didgeridoo',
+    ...voiceSpec('Didgeridoo'),
     keys: [...Object.keys(didgeridoo.controls), 'audioDidgeridooStrike'],
   },
   panford: {
-    title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord', console: true,
+    ...voiceSpec('PanFord'), console: true,
     keys: [...Object.keys(panFord.controls), 'audioPanFordStrike'],
   },
 } as const satisfies Record<string, InstrumentSpec>

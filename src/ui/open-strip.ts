@@ -2,7 +2,7 @@
  * What an instrument's own switch has to change so that it can be heard,
  * whatever kept its mixer strip quiet. Its volume is up to the instrument.
  */
-import { type Bus, busAudible, mixKey } from '../sim/mixer'
+import { type Bus, busAudible, mixKey } from '../sim/mixer-design'
 import { defaults, type Settings } from '../sim/settings'
 
 export function openStrip(s: Settings, bus: Bus): Partial<Settings> {

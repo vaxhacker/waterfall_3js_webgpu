@@ -1,4 +1,4 @@
-import { busAudible } from './mixer'
+import { busAudible } from './mixer-design'
 import { chordStep, inMood, moodOf, moodStep, overlay } from './mood-design'
 import { type Hit, synthReader, synthTrigger } from './sequencer'
 import type { SoundScene } from './soundscape'

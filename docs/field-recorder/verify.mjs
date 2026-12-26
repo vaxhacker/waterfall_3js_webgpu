@@ -86,7 +86,7 @@ try {
       contents: `
       import { fieldMics } from './src/sim/field-mic-design'
       import { createFieldRoom } from './src/sim/field-room'
-      import { audioNodes } from './src/sim/audio-nodes'
+      import { audioNodes } from './src/audio/core/audio-nodes'
       window.probe={fieldMics,createFieldRoom,audioNodes}
     `,
     },

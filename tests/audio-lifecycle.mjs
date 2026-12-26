@@ -19,7 +19,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         contents: `
           import { soakPlayback } from './tests/playback-soak.mjs'
           import { FallsAudio } from './src/sim/sound'
-          import { PulseClock } from './src/sim/pulse-clock'
+          import { PulseClock } from './src/audio/transport/pulse-clock'
           import { liveSettings } from './src/sim/modulation'
           import { preset, presets } from './src/sim/settings'
           import { riverFlow } from './src/sim/discharge'

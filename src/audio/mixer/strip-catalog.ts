@@ -1,3 +1,5 @@
+import { voiceStrip } from '../instruments/registry'
+
 // Each source feeds exactly one strip. The source controls are the existing
 // instruments' own macros. Changing a balance never overwrites their levels.
 export const mixerBuses = [
@@ -16,21 +18,21 @@ export const mixerBuses = [
   { id: 'Synth', name: 'Synth', sources: ['audioSynth'] },
   { id: 'Carrier', name: 'Carrier', sources: ['audioCarrier'] },
   { id: 'Fire', name: 'FireSound', sources: ['audioFlame', 'audioTimber', 'audioEmbers'] },
-  { id: 'Steel', name: 'Steel pan', sources: ['audioSteel'] },
-  { id: 'Didgeridoo', name: 'Didgeridoo', sources: ['audioDidgeridoo'] },
-  { id:'Spirit',name:'SP1R1TB0X',sources:['audioSpirit'] },
-  { id:'Tekher',name:'BAD MATH',sources:['audioTekher'] },
-  { id:'Rainmaker',name:'Rainmaker',sources:['audioRainmaker'] },
-  { id: 'Sankyoku', name: 'Sankyoku', sources: ['audioSankyoku'] },
+  voiceStrip('Steel'),
+  voiceStrip('Didgeridoo'),
+  voiceStrip('Spirit'),
+  voiceStrip('Tekher'),
+  voiceStrip('Rainmaker'),
+  voiceStrip('Sankyoku'),
   // Keep the existing track numbers stable for returning users.
-  { id: 'Apollo', name: 'APOLLO', sources: ['audioApollo'] },
-  { id: 'Scripture', name: 'SCRIPTURE', sources: ['audioScripture'] },
-  { id: 'Brin', name: 'Brïn Éo', sources: ['audioBrin'] },
-  { id: 'City', name: '2815', sources: ['audioCity'] },
+  voiceStrip('Apollo'),
+  voiceStrip('Scripture'),
+  voiceStrip('Brin'),
+  voiceStrip('City'),
   { id: 'Infinity', name: '∞', sources: ['audioInfinity'] },
-  { id: 'PanFord', name: 'PAN•FORD', sources: ['audioPanFord'] },
-  { id: 'Wf2080', name: 'WF-2080', sources: ['audioWf2080'] },
-  { id: 'Wf33', name: 'WF-33', sources: ['audioWf33'] },
+  voiceStrip('PanFord'),
+  voiceStrip('Wf2080'),
+  voiceStrip('Wf33'),
 ] as const
 export type Strip = (typeof mixerBuses)[number]
 export type Bus = Strip['id']

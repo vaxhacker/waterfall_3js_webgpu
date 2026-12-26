@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/pulse-clock', 'sim/bar-entry', 'sim/share', 'sim/camera', 'sim/dynamics',
+      'audio/transport/pulse-clock', 'audio/transport/bar-entry', 'sim/share', 'sim/camera', 'sim/dynamics',
       'sim/brin-design', 'sim/brin-score', 'sim/config', 'sim/modulation', 'sim/settings', 'sim/mixer',
       'ui/instrument-catalog', 'ui/app-directory', 'ui/mixer-address',
     ].map(file => `export * from './src/${file}'`).join('\n'),

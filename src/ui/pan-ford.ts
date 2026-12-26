@@ -1,9 +1,10 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets } from '../sim/pan-ford-design'
 import type { PanFordReading } from '../sim/pan-ford'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import type { MeterReader } from '../sim/mixer'
+import { openStrip } from './open-strip'
 import type { PictureCamera } from '../sim/scene-crop'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
+import type { Parameter, Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
 import { emit } from './events'
@@ -98,12 +99,7 @@ export class PanFordStudio extends InstrumentPanel {
     }
     this.tune({
       ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? ''),
-      audioMixPanFordMute: 0,
-      // With another strip on Solo, join it.
-      ...(busAudible({ ...s, audioMixPanFordMute: 0 }, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),
-      ...(s.audioMixPanFordDry > -60 ? {} : { audioMixPanFordDry: 0 }),
-      ...(s.audioLevel ? {} : { audioLevel: defaults.audioLevel }),
-      ...(Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5 ? { audioTapeASolo: 0, audioTapeBSolo: 0 } : {}),
+      ...openStrip(s, 'PanFord'),
     })
     emit(this, 'wake-voice', 'PanFord')
   }

@@ -1,5 +1,5 @@
-import { afterFade } from './audio-nodes'
-import { audioModule } from './audio-module'
+import { afterFade } from '../audio/core/audio-nodes'
+import { audioModule } from '../audio/core/audio-module'
 import { tailProcessor, tailSource, type TailShape } from './pan-ford-kernel'
 import { longestReturn, returnSeconds, type PanFordDesign } from './pan-ford-design'
 import type { VoiceNodes } from './voice'

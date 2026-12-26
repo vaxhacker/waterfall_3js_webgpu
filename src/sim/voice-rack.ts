@@ -1,4 +1,5 @@
-import type { PulseClock } from './pulse-clock'
+import { voiceLevel } from '../audio/instruments/registry'
+import type { PulseClock } from '../audio/transport/pulse-clock'
 import type { AudioDesign } from './audio-design'
 import type { SoundScene } from './soundscape'
 import type { EdgeReader } from './scene-sensors'
@@ -51,7 +52,7 @@ export function createVoiceRack(
   const parts = voiceGuard()
   const slots = (Object.keys(factories) as VoiceId[]).map((id) => ({
     id,
-    level: `audio${id}` as const,
+    level: voiceLevel(id),
     quietSince: Infinity,
     strike: strikeListener(id, edge),
   }))

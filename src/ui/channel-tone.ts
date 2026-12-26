@@ -6,7 +6,7 @@ import {
   resetTone,
   type SpectrumReader,
   type EqualizedStrip,
-} from '../sim/mixer'
+} from '../sim/mixer-design'
 import { SettingsPanel } from './fields'
 import type { PointEdit } from './eq-plot'
 import toneStyle from './styles/channel-tone.css'

@@ -21,7 +21,7 @@ export async function checkEnvironment() {
         import { defaults } from './src/sim/settings'
         import { Simulation } from './src/sim/dynamics'
         import { Sidechain } from './src/sim/sidechain'
-        import { audioNodes } from './src/sim/audio-nodes'
+        import { audioNodes } from './src/audio/core/audio-nodes'
         import { echoPlayer } from './src/sim/echo'
         import { createMixer } from './src/sim/mixer'
         import { createReverb } from './src/sim/reverb'

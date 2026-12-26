@@ -1,5 +1,5 @@
 import { analogKeys } from './analog-design'
-import { glideLead } from './audio-nodes'
+import { glideLead } from '../audio/core/audio-nodes'
 import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import { channelEffects, effectOrder, type RackEffect } from './effect-chains'

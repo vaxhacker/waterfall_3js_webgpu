@@ -1,6 +1,6 @@
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { busAudible, noSignal, type MeterReader } from '../sim/mixer-design'
 import { controls, type Settings } from '../sim/settings'
 import { droneTones } from '../sim/slow-tones'
 import { paintFjord } from './drone-fjord'

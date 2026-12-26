@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { deviceKeys, isReturn, localPatch, trackName, type TrackId, type DeviceKey } from '../sim/insert-design'
 import type { FallsAudio } from '../sim/sound'
 import { returnStatus } from './return-status'

@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { grainFigures } from '../sim/grain-score'
 import { grainStudies } from '../sim/grain-studies'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
