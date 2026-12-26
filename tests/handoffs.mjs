@@ -207,6 +207,27 @@ async function checkFaderCut(app, page) {
       await input.press(end)
       await settle(app)
       assert.notEqual(await read(), next.value, `${key} takes a new edit`)
+      // A new keyboard edit can run before deferred pointer cleanup. Replay
+      // a cancelled drag and its first key together so timer order cannot hide it.
+      if (id !== 'rainmaker') {
+        const expected = await input.evaluate(el => {
+          const point = type => el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 7 }))
+          const press = (type, key) => el.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }))
+          point('pointerdown')
+          press('keydown', 'Escape')
+          press('keyup', 'Escape')
+          point('pointerup')
+          const value = el.value === el.max ? el.min : el.max
+          const key = value === el.max ? 'End' : 'Home'
+          press('keydown', key)
+          el.value = value
+          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+          press('keyup', key)
+          return Number(value)
+        })
+        await settle(app)
+        assert.equal(await read(), expected, `${key} accepts the first key immediately after release`)
+      }
     } finally {
       await page.mouse.up()
       await app.evaluate((el, id) => el.toggleStudio(id), id)

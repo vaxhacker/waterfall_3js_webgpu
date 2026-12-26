@@ -67,7 +67,7 @@ export class FallsStudio extends InstrumentPanel {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private surface?: HTMLCanvasElement
   private moving = false
-  private drag?: { key: Layer; value: number; cancelled?: boolean }
+  private drag?: { key: Layer; value: number; cancelled?: boolean; released?: boolean }
   private readonly held = new HeldSettings(this)
 
   override connectedCallback() {
@@ -142,12 +142,14 @@ export class FallsStudio extends InstrumentPanel {
   }
   private release(event: Event) {
     const drag = this.drag
-    if (!drag || (event.currentTarget as HTMLInputElement).id !== drag.key) return
+    if (!drag || drag.released || (event.currentTarget as HTMLInputElement).id !== drag.key) return
     if (event.type === 'pointercancel') this.cancel()
     // Firefox can send one final input after pointerup. Let a new drag
     // take over immediately, even before this one has been cleared.
-    if (drag.cancelled) setTimeout(() => { if (this.drag === drag) delete this.drag }, 0)
-    else delete this.drag
+    if (drag.cancelled) {
+      drag.released = true
+      setTimeout(() => { if (this.drag === drag) delete this.drag }, 0)
+    } else delete this.drag
   }
   private fader(key: Layer) {
     const [name, min, max, step, unit] = controls[key]
@@ -165,6 +167,8 @@ export class FallsStudio extends InstrumentPanel {
         @pointerup=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
         @pointercancel=${this.release}
         @keydown=${(event: KeyboardEvent) => {
+          // The first key after release belongs to a new edit, even before the timer.
+          if (this.drag?.released && this.drag.key === key) delete this.drag
           this.held.key(event, key, amount)
           if (event.key !== 'Escape' || this.drag?.key !== key) return
           event.preventDefault()

@@ -37,7 +37,7 @@ export class FireStudio extends InstrumentPanel {
   declare meterLevels?: MeterReader
   declare scene?: object
 
-  private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean }
+  private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean, released?: boolean }
   private readonly held = new HeldSettings(this)
   private readonly history = new FireHistory()
   private readonly peaks: MeterReader = id => {
@@ -91,6 +91,11 @@ export class FireStudio extends InstrumentPanel {
     const grip = this.grip
     if (!grip || grip.input !== event.currentTarget) return
     if (event instanceof PointerEvent && grip.id !== event.pointerId) return
+    if (grip.released) {
+      // A new key can arrive before the timer for the old thumb.
+      if (event instanceof KeyboardEvent) delete this.grip
+      return
+    }
     if (event instanceof KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -98,6 +103,7 @@ export class FireStudio extends InstrumentPanel {
     } else if (grip.cancelled) {
       // Firefox can send one final input after pointerup. Keep ignoring this
       // thumb through the release, without clearing a newer drag.
+      grip.released = true
       setTimeout(() => { if (this.grip === grip) delete this.grip }, 0)
       return
     } else {
