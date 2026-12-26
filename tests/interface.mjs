@@ -1054,8 +1054,8 @@ const settings = bench(async (page) => {
         await shadowRoot.host.updateComplete
         if (shadowRoot.querySelector('.modules [data-idle]')) issues.push('RiPPLEZ under an LFO is dimmed')
       }
-      if (app === 'spheres') {
-        const device = view.shadowRoot.querySelector('spheres-studio')
+      if (app === 'spheres' || app === 'shroomz') {
+        const device = view.shadowRoot.querySelector(`${app}-studio`)
         for (const line of device.shadowRoot.querySelectorAll('nav button')) {
           line.click()
           await device.updateComplete

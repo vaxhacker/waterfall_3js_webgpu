@@ -1,6 +1,8 @@
 import { habitat, soundBeds } from './scene-sounds'
 import type { Settings } from './settings'
+import { shroomAdvice, shroomControls, shroomDefaults } from './shroom-traits'
 
+// The order is part of the GPU settings. Mixed grove stays at index 7.
 export const mushrooms = [
   'Prism',
   'Cubensis',
@@ -10,6 +12,7 @@ export const mushrooms = [
   'Inkcap',
   'Amethyst',
   'Mixed grove',
+  'Morel',
 ] as const
 export const lifeDefaults = {
   mushroom: 'Prism',
@@ -31,6 +34,7 @@ export const lifeDefaults = {
   seaGlow: 0.42,
   finBeat: 1,
   shoalTurn: 1,
+  ...shroomDefaults,
 } as const
 export const lifeControls = {
   capWidth: ['Cap diameter', 0.25, 2.5, 0.01, '×'],
@@ -51,12 +55,13 @@ export const lifeControls = {
   seaGlow: ['Ocean glow', 0, 3, 0.01, '×'],
   finBeat: ['Fin tempo', 0, 3, 0.01, '×'],
   shoalTurn: ['Turning rate', 0.2, 3, 0.01, '×'],
+  ...shroomControls,
 } as const
 export const lifeAdvice = {
   mushroom: 'Choose the silhouette and markings of the caps, or mix the species on both banks.',
   capWidth: 'Spread the mushroom canopy independently of the stalk.',
   stemHeight: 'Stretch the stems while keeping roots on the shoreline.',
-  gillCount: 'Number of radial gills beneath each cap.',
+  gillCount: 'Set the number of gills beneath each cap or the density of ridges on a morel.',
   capFleck: 'Bright flecks and spots on the caps.',
   capWave: 'Ripple the scalloped edges of caps with the breeze.',
   capGlow: 'Speed of the glow that travels along the gills. Zero holds the light still.',
@@ -72,6 +77,7 @@ export const lifeAdvice = {
   seaGlow: 'Light up the spots, stripes and edges under the surface.',
   finBeat: 'Speed of tail movement, wing strokes and jelly contractions.',
   shoalTurn: 'How quickly the school circles the pool.',
+  ...shroomAdvice,
 }
 export function lifeUniforms(s: Settings) {
   return [
@@ -82,7 +88,7 @@ export function lifeUniforms(s: Settings) {
     s.capFleck,
     s.capWave,
     s.capGlow,
-    0,
+    0, // Only the SHROOMZ close-up uses the finer mesh.
     s.fish,
     s.rays,
     s.jellies,

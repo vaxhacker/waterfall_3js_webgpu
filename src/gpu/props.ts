@@ -11,6 +11,7 @@ import { mill, pavilion, saucer, tower, study } from './web-worlds'
 import { macaw } from './macaw'
 import { frog } from './frog'
 import { wizardHat } from './wizard-hat'
+import { shroomIndices } from './shroom-grid'
 import { padGrid, blossomGrid, pondDetail } from './pond'
 
 // A grid can derive positions from the vertex index alone. Generated
@@ -123,7 +124,8 @@ const propCatalog: readonly SceneProp[] = [
     vertex: 'floraVS',
     fragment: 'floraFS',
     instances: (s) => s.fungi + s.tendrils,
-    geometry: { vertices: 6 * 20 * 10 },
+    meshLevel: pondDetail,
+    geometry: { indices: level => shroomIndices(level === 2 ? 'ultra' : level === 1 ? 'high' : 'low') },
   },
   {
     id: 'lilies',
