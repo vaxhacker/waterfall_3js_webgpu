@@ -423,3 +423,34 @@ test('all 392 Waterway combinations survive editing and produce finite geometry 
   }
   assert.equal(keys.size, 392)
 })
+
+test('a fitted room or pool keeps the river banks when matching and recalling a route', () => {
+  const candy = scene('Ribbon Candy, Still Warm')
+  const change = (s, patch) => m.applyPatch(s, m.routePatch(s, patch))
+  const built = s => {
+    let triangles = 0
+    m.waterway(m.sceneFrame(s), () => triangles++)
+    return triangles
+  }
+  const old = { ...candy }
+  delete old.waterwayEntry
+  delete old.waterwaySource
+  const pool = change(candy, { destination: 'Riveria' })
+  for (const s of [candy, m.validateSettings(old), { ...candy, hallCut: 0 }, { ...pool, resortReplace: 0 }]) {
+    const saved = JSON.parse(JSON.stringify(m.route(s)))
+    const recalled = change(defaults, saved)
+    for (const view of [s, recalled]) {
+      assert.equal(m.sceneBase(view), 'landscape')
+      assert.equal(m.match(m.route(view)).source, 'Forest river')
+      assert.equal(m.match(m.route(view)).entry, 'Rock ledge')
+      assert.equal(built(view), 0)
+    }
+    if (s.hallBays && !s.hallBypass) assert.equal(recalled.hallCut, s.hallCut)
+    assert.ok(built(change(s, { entry: 'Roman arch' })) > 0)
+    assert.ok(built(change(s, { source: 'Tiled canal' })) > 0)
+  }
+  const standalone = change(candy, { destination: 'Liminal Spaces' })
+  assert.equal(m.sceneBase(standalone), 'gallery')
+  assert.equal(m.match(m.route(standalone)).source, 'Liminal corridor')
+  assert.ok(built(standalone) > 0)
+})

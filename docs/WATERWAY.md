@@ -12,6 +12,8 @@ Open **Apps → Water → WATERWAY**. The camera shows the current scene. The sm
 4. Tap a die to change one part, or **Shuffle** to change every unlocked part. A lock freezes an automatic choice at its current style. **Match destination** clears that lock and follows the basin again.
 5. Name the combination and press **Save combination**. This device remembers the three selections, including automatic matching. Save the scene to keep your lighting, camera, sound and detailed edits too.
 
+When you fit a pool or gallery to the existing banks, **Match destination** keeps the forest river and rock ledge. You can still choose a different channel or entrance. A saved combination remembers how the room or pool fits.
+
 **Hidden** turns off the river. With automatic matching the original scene intake supplies the fall. You can still pick an entrance by hand. **Open air** leaves the lip unframed.
 
 ### What matches what
