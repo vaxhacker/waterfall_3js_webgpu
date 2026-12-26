@@ -11,19 +11,11 @@ svg {
   stroke-linecap: round;
 }
 .feathers { stroke-width: 1.6; }
-.head { fill: var(--chart-mark); stroke: none; }
-text {
-  fill: var(--chart-mark);
-  stroke: #fffffff2;
-  stroke-width: 4.5;
-  stroke-linejoin: round;
-  paint-order: stroke;
-  font: italic 600 12.5px/1 var(--desk-font);
-  font-variant-numeric: tabular-nums;
-}
+.head { fill: var(--chart-mark); stroke: #fff; stroke-width: 3; paint-order: stroke; }
 drag-target {
   position: absolute;
   width: 44px;
   height: 52px;
   translate: -50% -50%;
 }
+drag-target:is(:hover, :active) { background: var(--handle-ring); }
