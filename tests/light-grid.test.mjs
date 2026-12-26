@@ -164,24 +164,38 @@ test('sunlight attenuates through spray and a crest focuses below while a trough
     const read = device.createBuffer({ size: 16, usage: B.COPY_DST | B.MAP_READ })
     entries.push({ binding: 16, resource: { buffer: result } })
     const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
-    for (const height of [0, .1, -.1]) {
-      waves[4 * (4 * 8 + 4)] = height
-      device.queue.writeBuffer(entries[1].resource.buffer, 0, waves)
-      const cmd = device.createCommandEncoder()
-      const pass = cmd.beginComputePass()
-      pass.setPipeline(pipeline)
-      pass.setBindGroup(0, group)
-      pass.dispatchWorkgroups(1)
-      pass.end()
-      cmd.copyBufferToBuffer(result, 0, read, 0, 16)
-      device.queue.submit([cmd.finish()])
-      await read.mapAsync(MapMode.READ)
-      const [attenuated, clear, below, above] = new Float32Array(read.getMappedRange())
-      read.unmap()
-      assert.ok(Math.abs(attenuated - .5) < 1e-5)
-      assert.equal(clear, 1)
-      assert.equal(below > 0, height > 0)
-      assert.equal(above > 0, height < 0)
+    // Probe the same receiver through a volume of optical depth ln(2).
+    // Economy needs an active rising plume, ordinary water and shadows.
+    for (const [rays, quality, shadows, plume, ordinary, expected] of [
+      [2, 1, 1, 1, 1, .5], [1, 1, 1, 1, 1, .5], [1, 2, 1, 1, 1, .5],
+      [0, 1, 1, 1, 1, 1], [1, 0, 1, 1, 1, 1], [1, 1, 0, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1], [1, 1, 1, 1, 0, 1],
+    ]) {
+      globalSpan(u, 'fx')[3] = rays
+      globalSpan(u, 'post')[3] = quality
+      globalSpan(u, 'detail')[3] = shadows
+      globalSpan(u, 'realLand')[3] = plume
+      globalSpan(u, 'transport').set([+(rays >= 2), ordinary])
+      device.queue.writeBuffer(entries[0].resource.buffer, 0, u)
+      for (const height of rays === 2 ? [0, .1, -.1] : [0]) {
+        waves[4 * (4 * 8 + 4)] = height
+        device.queue.writeBuffer(entries[1].resource.buffer, 0, waves)
+        const cmd = device.createCommandEncoder()
+        const pass = cmd.beginComputePass()
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
+        pass.dispatchWorkgroups(1)
+        pass.end()
+        cmd.copyBufferToBuffer(result, 0, read, 0, 16)
+        device.queue.submit([cmd.finish()])
+        await read.mapAsync(MapMode.READ)
+        const [attenuated, clear, below, above] = new Float32Array(read.getMappedRange())
+        read.unmap()
+        assert.ok(Math.abs(attenuated - expected) < 1e-5)
+        assert.equal(clear, 1)
+        assert.equal(below > 0, height > 0)
+        assert.equal(above > 0, height < 0)
+      }
     }
   } finally {
     audit.renderer.destroy()

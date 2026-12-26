@@ -120,3 +120,31 @@ test('a saved scene brings its mist back exactly', () => {
     assert.throws(() => m.restoreScene(JSON.stringify(bad), new m.CameraRig(), copy))
   }
 })
+
+test('settling mist and its receivers share the sunlight gate and delayed supply', () => {
+  const { renderer, maps, output } = setup()
+  try {
+    const { p } = renderer
+    const rock = p.rocks.fragment.module.code
+    const water = p.poolWater(false, false).fragment.module.code
+    const gate = /fn sprayShadowEnabled\(\)->bool\{[^}]+\}/
+    const enabled = rock.match(gate)?.[0]
+    assert.ok(enabled)
+    assert.equal(water.match(gate)?.[0], enabled)
+    for (const fog of [false, true]) {
+      const plan = p.mist('clear', fog)
+      const settle = plan.step('settle').compute.module.code
+      const march = plan.step('march').compute.module.code
+      assert.equal(settle.match(gate)?.[0], enabled)
+      assert.ok(settle.includes('if(sprayShadowEnabled())'))
+      assert.ok(settle.includes('mistSupply(e.age)'))
+      assert.ok(march.includes('mistSupply(e.age)'))
+      assert.ok(!march.includes('var<storage,read> sprayDepth'))
+      assert.ok(!settle.includes('var<storage,read> sprayDepth'))
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
