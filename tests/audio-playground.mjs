@@ -42,7 +42,16 @@ try {
   await page.waitForFunction(() => document.querySelector('sound-mixer').reader('Field').some(v => v > .00001))
   await page.selectOption('#sound', { label: 'Midnight spillway' })
   await inspect()
-  await page.locator('signal-check').getByText(/loop.*Mic room/).waitFor()
+  // The status line contains a template newline. Verify the actual player
+  // as well, so a previous take or a fallback cannot satisfy the UI check.
+  const diagnostics = page.locator('signal-check')
+  const take = Number(await page.locator('#sound').inputValue())
+  assert.ok(take > 0)
+  await page.waitForFunction(([el, expected]) => {
+    const field = el.audio?.readField()
+    return field?.state === 'loop' && field.take === expected && !field.unavailable
+  }, [await diagnostics.elementHandle(), take])
+  await diagnostics.getByText(/^loop\s*·\s*Mic room/).waitFor()
   await source.selectOption('audioSteel')
   assert.equal(await mixer.evaluate(el => el.base.audioField), 0)
   await inspect()
