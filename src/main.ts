@@ -675,6 +675,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return { tour, owner: player ? this.inputScene : undefined, cue: player && !player.entering ? player.position : -1,
       time: item ? item.start + offset : 0 }
   }
+  private readonly lispPlayback: StudioHost['playback'] = ({ action, tour, seconds }) => {
+    if (tour && action === 'edit-tour') this.editTour(structuredClone(tour))
+    else if (tour) this.playTour(tour)
+    else if (action === 'stop') this.stopTour()
+    else if (action === 'next' || action === 'previous') this.stepCue(action === 'next' ? 1 : -1)
+    else if (this.tour && seconds !== undefined) {
+      const ruler = tourTiming(this.tour.tour)
+      const time = Math.min(ruler.total, seconds), item = atTime(ruler, time)
+      // A playhead jump normally starts playback. Lisp can seek between pause and resume.
+      const paused = this.tour.manual
+      this.jumpToCue(item.index, time - item.start)
+      if (paused && !this.tour.held) this.holdTour()
+    } else if (this.tour && this.tour.held !== (action === 'pause')) this.holdTour()
+  }
   private readonly readSignalTime = () => this.lab.sim.signalTime
   private readonly readSimTime = () => this.lab.sim.time
   private readonly readTargetDistance = () => this.lab.camera.targetDistance
@@ -3764,17 +3778,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       render: body,
       tours: () => [...tours.map(t => withKeptFollow(t)), ...savedTours()],
       clock: this.lispClock,
-      playback: ({ action, tour, seconds }) => {
-        if (tour && action === 'edit-tour') this.editTour(structuredClone(tour))
-        else if (tour) this.playTour(tour)
-        else if (action === 'stop') this.stopTour()
-        else if (action === 'next' || action === 'previous') this.stepCue(action === 'next' ? 1 : -1)
-        else if (this.tour && seconds !== undefined) {
-          const ruler = tourTiming(this.tour.tour)
-          const time = Math.min(ruler.total, seconds), item = atTime(ruler, time)
-          this.jumpToCue(item.index, time - item.start)
-        } else if (this.tour && this.tour.held !== (action === 'pause')) this.holdTour()
-      },
+      playback: this.lispPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
     this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')

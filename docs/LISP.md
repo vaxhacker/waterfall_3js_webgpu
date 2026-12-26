@@ -78,7 +78,7 @@ Use `(source 'desk)` to edit the definition or copy it to another browser. Copy 
 (stop)
 ```
 
-Run one playback command per line. The native player handles timing and transitions. Pause holds the tour while the water keeps moving. Seek uses seconds from the start of the ruler. The player can also open a built-in or saved tour with `(tour "The Grand Tour")`.
+Run one playback command per line. The native player handles timing and transitions. Pause holds the tour while the water keeps moving. Seek uses seconds from the start of the ruler and keeps a manual pause until you resume. The player can also open a built-in or saved tour with `(tour "The Grand Tour")`.
 
 A Lisp tour has 1–100 cues. A cue holds for 1–180 seconds and owns its outgoing transition, either `:morph`, `:fade` or `:cut`. Scene names can be abbreviated if they have a single match. The editor opens a copy. Save edits there under a new title or change the Lisp definition with `(source 'weather)`. Use `(forget-tour 'weather)` to remove the Lisp definition.
 
