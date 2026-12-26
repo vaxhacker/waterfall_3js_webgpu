@@ -12,10 +12,20 @@ var<private> whiteFoam:vec3f;
 var<private> whiteSolid:f32;
 var<private> whiteAir:f32;
 
-// Broad thickness of the air-filled water, in doublings about its mean:
-// columns that stand below the lip, and bulges that fall with the mesh.
+// The lip casts long shadows if the same dense column survives the whole
+// flight. Let air drift with the falling water as the column disperses.
+// All three lighting taps sample the same field, including the shaded side.
+fn foamColumn(column:f32,eddy:f32,run:f32,spread:f32)->f32{
+  let release=smoothstep(.12,.82,run)*spread;
+  return mix(7.*column,2.1*column+2.2*eddy,release);
+}
+// Thickness in doublings about the mean. Keep deliberate gaps and the
+// clear lanes in stained water, whose color depends on their depth.
 fn whiteMass(x:f32,run:f32,bulge:f32)->f32{
-  return 7.*realColumn(x,run,realDrift(x,run)).x+4.*bulge;
+  let drift=realDrift(x,run);
+  let column=realColumn(x,run,drift).x;
+  let spread=select(1.-g.realClump.x,0.,stained());
+  return foamColumn(column,drift.w,run,spread)+4.*bulge;
 }
 // Light bounced between white walls refills a crease. Fit to path tracing
 // for an albedo of 0.9 (Jimenez et al. 2016, equation 33).

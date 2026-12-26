@@ -1386,3 +1386,23 @@ test('falling water sheds fixed bands below the lip while retaining moving detai
   assert.ok(streak({}, .1, .7, .45, .8, 1) - streak({}, .1, .22, .45, .8, 1) > .75)
   assert.ok(streak({}, .8, .39, .78, .8, 1) - streak({}, .8, .39, .25, .8, 1) > .6)
 })
+
+test('white water loses the lip shadow downstream without flattening moving folds', async () => {
+  const column = shaderFunction(await wgsl('white-water'), 'foamColumn')
+  for (const across of [-.5, -.19, 0, .23, .5]) {
+    for (const eddy of [-.5, .5]) {
+      for (const age of [-.07, 0, .12, .48, .82, 1]) {
+        const standing = 7 * across
+        assert.equal(column({}, across, eddy, age, 0), standing)
+        const foam = column({}, across, eddy, age, 1)
+        if (age <= .12) assert.equal(foam, standing)
+        near(column({}, across, eddy, age, .5), (standing + foam) / 2)
+        near(column({}, -across, -eddy, age, 1), -foam)
+      }
+    }
+  }
+  const shadow = t => column({}, .4, 0, t, 1) - column({}, -.4, 0, t, 1)
+  assert.ok(shadow(.12) > shadow(.5) && shadow(.5) > shadow(.85))
+  assert.ok(shadow(1) < .4 * shadow(0))
+  assert.ok(column({}, 0, .4, .85, 1) - column({}, 0, -.4, .85, 1) > 1)
+})
