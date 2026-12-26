@@ -24,4 +24,15 @@ export async function checkRouteDisplay(editor, expected) {
   }), ['solid', 'rgb(5, 6, 7)'])
   for (const part of [editor, amount, editor.locator('route-range')])
     assert.ok(await part.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  // High contrast removes the gradient. Keep the panel opaque over the instrument.
+  const page = editor.page()
+  await page.emulateMedia({ forcedColors: 'active' })
+  try {
+    assert.ok(await editor.evaluate(el => {
+      const style = getComputedStyle(el)
+      return style.backgroundImage === 'none' && style.backgroundColor.startsWith('rgb(')
+    }), 'The routing panel must have a solid background in high contrast')
+  } finally {
+    await page.emulateMedia({ forcedColors: null })
+  }
 }

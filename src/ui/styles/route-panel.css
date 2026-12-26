@@ -6,7 +6,7 @@
   padding: 10px 12px 11px;
   border: 3px solid #050607;
   border-radius: 13px;
-  background: linear-gradient(115deg, #24282e, #141619 70%);
+  background: #141619 linear-gradient(115deg, #24282e, #141619 70%);
   box-shadow: inset 0 0 0 1px #64676b, inset 0 0 0 4px #30343a, inset 0 0 0 5px #08090a, 0 3px 5px #0006;
   color-scheme: dark;
   color: #f4f3e9;
