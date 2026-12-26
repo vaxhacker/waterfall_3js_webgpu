@@ -54,7 +54,7 @@ async function checkSpace(app, page) {
 
 /** While the last picture waits for the next scene, the hourglass shows over
  * the water and over the button just pressed. It follows the interface. */
-async function checkHourglass(app, page) {
+async function checkHourglass(app) {
   const pointers = (waiting, theme) => app.evaluate(async (el, [waiting, theme]) => {
     const before = el.lab.settings
     if (theme) el.lab.settings = { ...before, theme }
@@ -68,67 +68,16 @@ async function checkHourglass(app, page) {
       el.lab.settings = before
     }
   }, [waiting, theme])
-  await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'none' })
-  try {
-    const rest = await pointers(false)
-    assert.match(rest[0], /^url\(.*, pointer$/)
-    const glass = await pointers(true)
-    const desktop = await pointers(true, 'Windows 95')
-    for (const [button, water] of [glass, desktop]) {
-      assert.match(button, /^url\("data:image\/svg.*, wait$/)
-      assert.equal(water, button)
-    }
-    assert.notEqual(desktop[0], glass[0], 'each interface has its own hourglass')
-    await pointers(true)
-    const move = async () => app.evaluate(el => {
-      const water = el.shadowRoot.querySelector('canvas')
-      const button = el.shadowRoot.querySelector('button[aria-label="Next preset"]')
-      const point = at => at.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', composed: true }))
-      point(water)
-      const cursor = water.getAnimations().find(a => a.effect.getKeyframes().some(k => k.cursor))
-      if (!cursor) return null
-      // Read a deterministic frame, even on slow test machines.
-      cursor.pause()
-      cursor.currentTime = 430
-      const active = getComputedStyle(water).cursor
-      point(button)
-      return { active, water: getComputedStyle(water).cursor, button: getComputedStyle(button).cursor }
-    })
-    assert.equal(await move(), null, 'reduced motion keeps the still glass')
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    const moving = await move()
-    assert.ok(moving)
-    assert.notEqual(moving.active, glass[0], 'the cursor advances')
-    assert.equal(moving.button, moving.active, 'the moving glass follows the pointer')
-    assert.equal(moving.water, glass[1], 'the water keeps the still fallback')
-    assert.deepEqual(await pointers(false), rest)
-    assert.equal(await move(), null, 'a finished wait leaves no animation')
-    // A menu can close under a stationary mouse before the wait begins.
-    const exposed = await app.evaluateHandle(el => {
-      const button = document.createElement('button')
-      button.style.cssText = 'position:fixed;left:10px;top:10px;width:60px;height:60px;z-index:99999'
-      el.shadowRoot.append(button, button.cloneNode())
-      return button
-    })
-    try {
-      await page.mouse.move(40, 40)
-      await exposed.evaluate(button => button.nextElementSibling.remove())
-      await pointers(true)
-      assert.ok(await exposed.evaluate(button => button.getAnimations().some(a =>
-        a.effect.getKeyframes().some(k => k.cursor))), 'the newly exposed control animates without a mouse move')
-    } finally {
-      await exposed.evaluate(button => button.remove())
-      await exposed.dispose()
-      await pointers(false)
-    }
-    await page.emulateMedia({ forcedColors: 'active' })
-    assert.deepEqual(await pointers(true), ['wait', 'wait'])
-    assert.equal(await move(), null)
-  } finally {
-    await pointers(false)
-    await page.emulateMedia({ forcedColors: null, reducedMotion: null })
+  const rest = await pointers(false)
+  assert.match(rest[0], /^url\(.*, pointer$/)
+  const glass = await pointers(true)
+  const desktop = await pointers(true, 'Windows 95')
+  for (const [button, water] of [glass, desktop]) {
+    assert.match(button, /^url\("data:image\/svg.*, wait$/)
+    assert.equal(water, button)
   }
+  assert.notEqual(desktop[0], glass[0], 'each interface has its own hourglass')
+  assert.deepEqual(await pointers(false), rest)
 }
 
 /** The Probe takes the canvas away from a pour in progress. */
@@ -273,7 +222,7 @@ export async function checkHandoffs(app, page) {
   })
   try {
     await checkHeldKeys(app, page)
-    await checkHourglass(app, page)
+    await checkHourglass(app)
     await checkSpace(app, page)
     await checkProbeStopsPour(app, page)
     await checkInterruptedTyping(app, page)

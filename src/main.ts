@@ -2,7 +2,7 @@ import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
-import { WaitCursor } from './ui/wait-pointer'
+import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
@@ -240,7 +240,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   })
   /** The last picture is standing still until the next scene is ready. */
   private waiting = false
-  private readonly waitCursor = new WaitCursor(this)
   private get index() {
     return this.lab.index
   }
@@ -2254,7 +2253,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this.waitCursor.show()
     this.agentTools?.abort()
     this.broadcast.stop()
     this.broadcast.removeEventListener('change', this.keepScene)
@@ -3642,9 +3640,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
       </section>
     </div>`
   }
-  protected override updated() {
-    this.waitCursor.show(this.waiting && this.isConnected ? this.lab.glance : undefined)
-  }
   /** Both an embedded editor and a standalone editor send their events to
    * exactly one containing window. Keep the editor as a direct slotted child. */
   private appWindow(id: EditorId, content: TemplateResult, hidden: boolean) {
@@ -3757,6 +3752,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       playback: this.lispPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
+    this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
