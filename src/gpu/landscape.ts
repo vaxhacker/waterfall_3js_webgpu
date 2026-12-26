@@ -358,9 +358,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     const ca = Math.cos(tilt),
       sa = Math.sin(tilt)
     const smooth = mat === 0 && !onRiver && !support && detail >= 2 && !shapeOnly
-    // Tall outer banks split along tilted beds. Cut into the existing
-    // envelope, without moving the lip, low bank or submerged footing.
+    // Keep the whole rock intact where deer or trees can stand. A cut high
+    // on a sloping wall can also move a triangle at the foot. Allow for the
+    // three waves (at most .155), the shear and a step behind the bank map.
     const jointed = k === .42 && ry > 3 && Math.abs(x) > 4 && mat === 0 && !onRiver
+      && z + 1.16 * (rz + .09 * rx) < -6
     const tone = Math.round(shade * 2048)
     const cs = Math.cos(s), ss = Math.sin(s), cs2 = Math.cos(2 * s), ss2 = Math.sin(2 * s)
     for (let i = 0; i < points.length; i++) {

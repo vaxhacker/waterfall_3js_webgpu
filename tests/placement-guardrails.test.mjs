@@ -111,6 +111,24 @@ for (const [name, screen, count] of [
   })
 }
 
+// Actual placements saved in 1.12.1. Restoring an existing herd must not
+// move it to different footing or hide it behind a reshaped cliff.
+for (const [name, deer, count] of [
+  ['Amber Thread', '1jNeI1gakdeTJYtiUVJX_fyRJTvbyVJmNkQwp', 6],
+  ['Paper Canyon', '1pxfErA', 1],
+]) {
+  test(`the saved herd keeps its ground and sight lines in ${name}`, () => {
+    const { settings, land } = scene(name, { deer })
+    const saved = new h.Herding(settings, land)
+    const offer = h.finish(h.deerPlaces(settings, land, computer))
+    assert.equal(saved.herd.length, count)
+    for (const animal of saved.herd) {
+      assert.equal(h.apart(animal, saved.slots[animal.slot]), 0)
+      assert.equal(offer.flaw(animal), undefined)
+    }
+  })
+}
+
 test('Walking before Add requires a real path or a refusal in HUSH', () => {
   for (const name of ['Hidden Sanctuary', 'Lunar Falls']) {
     const ui = studio(hush, name)
