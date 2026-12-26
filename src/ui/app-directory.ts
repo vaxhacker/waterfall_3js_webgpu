@@ -283,7 +283,7 @@ const entries = {
     'M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1',
   ],
   grains: ['granular synthesis particles sample', 'M2 12h.5M6 8v8m4-13v18m4-14v10m4-8v6m3-3h.5'],
-  birds: ['chirps macaw calls parrots', 'M3 16q5 0 8-7 2-6 7-3l4 2-4 1q0 10-11 10H3l4-3m7-4-4 3m6-8h.1'],
+  birds: ['chirps macaw calls parrots birdcall jungle toucan kiskadee owl lyrebird Legowelt', 'M3 16q5 0 8-7 2-6 7-3l4 2-4 1q0 10-11 10H3l4-3m7-4-4 3m6-8h.1'],
   crickets: ['insects field calls nocturnal japanese night', 'M4 18 8 8l8 9-5-3H5m7 0 6-6 4 3m-4-3 2-5M6 4l13 13m-8-2-2 5'],
   campfire: [
     'camp campfire scouting scout bonfire wood campsite visual fireplace embers warmth flames relight douse quench sparks smoke steam',

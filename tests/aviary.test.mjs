@@ -51,3 +51,83 @@ test('Aviary displays the exact stereo positions used by the answering pair, inc
     }
   }
 })
+
+test('recorded birds append to the five old choices and ship with paired takes and credits', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const notices = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  assert.equal(m.firstRecording, m.songNames.length + 1)
+  assert.equal(m.controls.audioSongType[2], m.songNames.length + m.birdRecordings.length)
+  assert.equal(new Set(m.birdRecordings.map(b => b.file)).size, m.birdRecordings.length)
+  assert.ok(m.birdRecordings.length >= 14)
+  for (const bird of m.birdRecordings) {
+    const bytes = await readFile('public/audio/aviary/' + bird.file + '.mp3')
+    assert.ok(bytes.length > 10000 && bytes.length < 180000, bird.name)
+    assert.ok(notices.includes(bird.file + '.mp3') && notices.includes(bird.credit))
+    const [a, b] = bird.takes
+    assert.equal(a.offset, 0)
+    assert.ok(b.offset > a.duration)
+    assert.notDeepEqual(a.peaks, b.peaks)
+    for (const take of bird.takes) {
+      assert.ok(take.duration > 0.5)
+      assert.ok(Math.max(...take.peaks) > 25 && Math.max(...take.peaks) <= 75)
+    }
+  }
+})
+
+test('recorded pairs exchange takes and perches without cutting into a slowed call', () => {
+  for (const bird of m.birdRecordings) {
+    for (const audioSongPitch of [-18, 0, 12]) {
+      const s = { ...m.wildlife.defaults, audioSongPitch, audioSongPace: 2.5, audioSongReply: 100, audioSongWidth: 100 }
+      const [lead, answer] = m.recordedPhrase(s, 0, bird)
+      assert.equal(lead.pan, -answer.pan)
+      assert.equal(Math.abs(lead.pan), 1)
+      assert.equal(lead.length, lead.clip.duration / 2 ** (audioSongPitch / 12))
+      assert.ok(answer.when > lead.length && answer.level < lead.level)
+      assert.notEqual(lead.clip, answer.clip)
+      assert.equal(answer.clip, m.recordedPhrase(s, 1, bird)[0].clip)
+      assert.deepEqual(m.recordedPhrase({ ...s, audioSongReply: 0 }, 0, bird), [lead])
+      assert.ok(m.recordedPhrase({ ...s, audioSongPace: 1 }, 0, bird)[1].when > answer.when)
+      assert.ok(m.recordedPhrase({ ...s, audioSongPan: 100 }, 0, bird).every(n => n.pan === 1))
+    }
+  }
+})
+
+test('the scheduler borrows on demand, plays both regions, and releases the loan on silence', async () => {
+  const starts = [], requests = [], releases = []
+  const buffer = {}
+  const shelf = {
+    borrow(i) {
+      requests.push(i)
+      return { ready: Promise.resolve(buffer), release: () => releases.push(i) }
+    },
+  }
+  const node = () => ({ gain: { setValueAtTime() {} }, pan: {}, connect: dest => dest })
+  const ctx = {
+    currentTime: 0, sampleRate: 44100,
+    createBufferSource() {
+      return { ...node(), playbackRate: {}, start(...args) {
+        assert.equal(this.buffer, buffer)
+        starts.push([...args, this.playbackRate.value])
+      }, stop() {} }
+    },
+  }
+  const voice = m.wildlifeVoices({ ctx, gain: node, filter: node, pan: node, set() {} }, { Birds: node(), Crickets: node() }, shelf)
+  const state = { ...m.wildlife.defaults, audioSongType: m.firstRecording, audioSongGap: 45, audioSongReply: 100 }
+  voice.update(state)
+  assert.deepEqual(requests, [])
+  state.audioBirdsong = 60
+  voice.update(state)
+  voice.schedule(state, 0, 0.14)
+  await voice.ready
+  for (let now = 0.04; now < 9; now += 0.04) {
+    ctx.currentTime = now
+    voice.update(state)
+    voice.schedule(state, now, now + 0.14)
+  }
+  assert.deepEqual(requests, [0])
+  assert.deepEqual(starts.map(a => a.slice(1)), m.recordedPhrase(state, 0, m.birdRecordings[0])
+    .map(({ clip, rate }) => [clip.offset, clip.duration, rate]))
+  voice.update({ ...state, audioBirdsong: 0 })
+  voice.close()
+  assert.deepEqual(releases, [0])
+})

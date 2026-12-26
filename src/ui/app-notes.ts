@@ -232,7 +232,7 @@ export const appNotes = {
     'Shape the crackle and low roar of the fire in the soundtrack.',
     'A small tape reel marked “Embers, side B.”'),
   birds: note(['audio', 'nature', 'birds'],
-    'Bring bird calls into the soundscape and vary their activity.',
+    'Choose a jungle birdcall or a synth phrase and hear it answered across the falls.',
     'The aviary has an answering service run by a macaw.'),
   crickets: note(['audio', 'nature', 'insects'],
     'Build a night chorus of cricket calls and vary its rhythm.',
