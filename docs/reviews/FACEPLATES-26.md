@@ -76,18 +76,18 @@ The small change with SCENE.EXE in front at 1440 × 900 is inconclusive. Separat
 
 ### Contact and shimmer
 
-The following are 960 × 540 frames from the integrated High renderer. Click a picture to try the opening.
+The following are 960 × 540 frames from the integrated High renderer. Click First Snow or Four Stacks to try the opening. Last Light is an archived frame.
 
 | First Snow | Last Light | Four Stacks |
 | --- | --- | --- |
-| [![Frozen waterfall](studio-26/003.png)](https://thewaterfall.co/#p=1ckwrso) | [![Light on the left jet](studio-26/012.png)](https://thewaterfall.co/#p=2iin7p) | [![Lit industrial spillway](studio-26/114.png)](https://thewaterfall.co/#p=1fip7om) |
+| [![Frozen waterfall](studio-26/003.png)](https://thewaterfall.co/#p=1ckwrso) | ![Light on the left jet](studio-26/012.png) | [![Lit industrial spillway](studio-26/114.png)](https://thewaterfall.co/#p=1fip7om) |
 
 One comparison tracked the left water edge for 270 samples at 30 Hz, projecting the same settled camera at 768 × 432. It used the actual shader displacement and grain texture. The table lists the largest excursion at any sampled contact. It compares the contact patch against the earlier Preview 22 reference in isolation. Some projected intersections remain.
 
 | Opening | Horizontal range, px | Vertical range, px |
 | --- | ---: | ---: |
-| [Last Light](https://thewaterfall.co/#p=2iin7p) | 1.14 → 0.67 | 0.93 → 0.33 |
-| [Wind Through Reeds](https://thewaterfall.co/#p=1j1o20z) | 2.36 → 1.38 | 0.79 → 0.30 |
+| Last Light | 1.14 → 0.67 | 0.93 → 0.33 |
+| Wind Through Reeds | 2.36 → 1.38 | 0.79 → 0.30 |
 | [Emerald Falls](https://thewaterfall.co/#p=132z85d) | 0.54 → 0.35 | 0.78 → 0.19 |
 
 The High clear-weather ridge test in The Pale Choir reduced the share of samples with changes above 35 code values from 2.97% to 0.16%. Moving snow still contributes real differences. The revised photographic sheet costs extra shading work, so the hardware frame-time check stays open.

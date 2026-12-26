@@ -71,13 +71,13 @@ Scores run in order from art direction to scene identity to physics and audio.
 | --- | --- | ---: | --- |
 | [Motor Oil Mirage](https://thewaterfall.co/#p=1cgfn4d) | 6.5 · 6.7 · 6.3 | 6.50 | No. 108 |
 | Sunken Keep | 6.4 · 7.4 · 6.1 | 6.63 | No. 11 |
-| [Terminal Velocity](https://thewaterfall.co/#p=1aexw38) | 7.2 · 6.5 · 6.6 | 6.77 | No. 59 |
+| Terminal Velocity | 7.2 · 6.5 · 6.6 | 6.77 | No. 59 |
 | [C Drive](https://thewaterfall.co/#p=1s0ziy2) | 7.1 · 7.2 · 6.0 | 6.77 | No. 119 |
 | [Last Window Awake](https://thewaterfall.co/#p=9u8x7s) | 7.2 · 6.5 · 6.7 | 6.80 | No. 176 |
 | Thundersnow ⚡ | 6.9 · 6.8 · 6.8 | 6.83 | No. 55 |
 | [Nothing but Rings](https://thewaterfall.co/#p=321m52) | 6.8 · 7.1 · 6.6 | 6.83 | No. 241 |
 | [Blue by Degrees](https://thewaterfall.co/#p=c20sz3) | 6.9 · 6.6 · 7.1 | 6.87 | No. 243 |
-| [Mercury Loop](https://thewaterfall.co/#p=r7tqns) | 6.4 · 7.4 · 6.9 | 6.90 | No. 19 |
+| Mercury Loop | 6.4 · 7.4 · 6.9 | 6.90 | No. 19 |
 | Saddle of Stars | 6.4 · 7.3 · 7.1 | 6.93 | No. 16 |
 | [Fish in the Monitor](https://thewaterfall.co/#p=8z71y7) | 6.3 · 7.6 · 6.9 | 6.93 | No. 177 |
 | Inside the Petal | 6.8 · 7.2 · 6.8 | 6.93 | No. 333 |
@@ -94,7 +94,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 | [Heather Honey](https://thewaterfall.co/#p=vfmdk9) | 4.8 · 4.4 · 4.9 | 4.70 | No. 364 |
 | [Bass Fissure](https://thewaterfall.co/#p=1622ix1) | 5.2 · 4.2 · 5.7 | 5.03 | No. 158 |
 | [Obsidian Forge](https://thewaterfall.co/#p=ygo8hj) | 4.9 · 5.1 · 5.2 | 5.07 | No. 25 |
-| [Black Transit](https://thewaterfall.co/#p=gbtav7) | 4.9 · 5.2 · 5.5 | 5.20 | No. 57 |
+| Black Transit | 4.9 · 5.2 · 5.5 | 5.20 | No. 57 |
 | [Static Bloom](https://thewaterfall.co/#p=1lojmuo) | 5.0 · 4.7 · 5.9 | 5.20 | No. 156 |
 | [Hotline 2400](https://thewaterfall.co/#p=12o2qu4) | 5.1 · 5.1 · 5.6 | 5.27 | No. 94 |
 | [300% Electronica](https://thewaterfall.co/#p=z3asz8) | 5.3 · 4.6 · 5.9 | 5.27 | No. 152 |

@@ -11,7 +11,7 @@ The nominal gap between adjacent streams grows from **16% to 58%** of their spac
 
 **Put the current shape, its actual spacing and an editable silhouette in the first screenful.** Let me pull the opening wider while looking at the reflection. The sketch should explain the result and the regular sliders should show exactly how I did it.
 
-**Keep the ability to carry edits.** Across the 436 starting scenes I checked, selecting Split fan alone would leave 107 with more than two ribbons and nine with just one. Seven of the 26 scenes already using Split fan deliberately use three to five, including [Bonus Lagoon](https://thewaterfall.co/#p=uonaxg). A blanket reset would lose useful shapes.
+**Keep the ability to carry edits.** Across the 436 starting scenes I checked, selecting Split fan alone would leave 107 with more than two ribbons and nine with just one. Seven of the 26 scenes already using Split fan deliberately use three to five, including the former scene [Bonus Lagoon](SCENE-CUTS-2.md#rhythm-and-contrast). A blanket reset would lose useful shapes.
 
 ## Four shapes to play now
 

@@ -73,7 +73,7 @@ const viscosity: Entry = {
       ],
     },
   ],
-  scenes: ['Caldera', 'Obsidian Forge', 'Amber Thread'],
+  scenes: ['Caldera', 'Obsidian Forge', 'Heather Honey'],
   see: ['lava-falls', 'turning-lava', 'basalt-columns', 'falling'],
   sources: [
     { title: 'Never stick your hand into a viscous material', publisher: 'In the Company of Volcanoes (Alison Graettinger and Janine Krippner)', url: 'https://inthecompanyofvolcanoes.blogspot.com/2017/02/never-to-stick-your-hand-into-viscous.html' },
@@ -327,7 +327,7 @@ const pahoehoe: Entry = {
       ],
     },
   ],
-  scenes: ['Caldera', 'Black Transit'],
+  scenes: ['Caldera', 'Obsidian Forge'],
   see: ['lava-rivers', 'lava-cooling', 'runny-or-stiff', 'basalt-columns'],
   sources: [
     { title: 'Lava flow forms', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/000/lava-flow-forms.htm' },
@@ -385,7 +385,7 @@ const rivers: Entry = {
     {
       title: 'On the set',
       text: [
-        'The rivers in [The Red Mountain](scene:The Red Mountain) and [Black Transit](scene:Black Transit) run fast, as lava does close to its vent. Their speed comes from the [flow](control:flow) and from [gravity](control:gravity). A stiffer liquid changes how the surface folds and breaks, and it does not make a channel fill up as it would outdoors.',
+        'The rivers in [The Red Mountain](scene:The Red Mountain) and [Caldera](scene:Caldera) run fast, as lava does close to its vent. Their speed comes from the [flow](control:flow) and from [gravity](control:gravity). A stiffer liquid changes how the surface folds and breaks, and it does not make a channel fill up as it would outdoors.',
       ],
     },
   ],
@@ -406,7 +406,7 @@ const rivers: Entry = {
       ],
     },
   ],
-  scenes: ['The Red Mountain', 'Black Transit', 'The Mountain Clears Its Throat'],
+  scenes: ['The Red Mountain', 'Caldera', 'The Mountain Clears Its Throat'],
   see: ['pahoehoe-and-aa', 'lava-falls', 'runny-or-stiff', 'white-water', 'turning-lava'],
   sources: [
     { title: 'A century of studying effusive eruptions in Hawaiʻi (Professional Paper 1801, chapter 9)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap9_Cashman.pdf' },
@@ -723,7 +723,7 @@ const intoWater: Entry = {
       ],
     },
   ],
-  scenes: ['The Mountain Clears Its Throat', 'Kiln Run'],
+  scenes: ['The Mountain Clears Its Throat', 'Bass Fissure'],
   see: ['lava-falls', 'lava-under-ice', 'turning-lava', 'near-lava'],
   sources: [
     { title: 'Mechanism of formation of pillow lava', publisher: 'American Scientist (James G. Moore)', url: 'https://pubs.usgs.gov/publication/70207937' },
@@ -782,7 +782,7 @@ const underIce: Entry = {
     {
       title: 'On the set',
       text: [
-        'You can have [ice](freezing) in the simulator and you can have lava, but no scene has both. [Under the Ice Shelf](scene:Under the Ice Shelf) shows what a river looks like that has been let out from below a glacier. At its height the flood of 1996 was some two thousand times what the [flow control](control:flow) offers.',
+        'You can have [ice](freezing) in the simulator and you can have lava, but no scene has both. For the ice, look down through the clear pool in [The Melt Line](scene:The Melt Line). At its height the flood of 1996 was some two thousand times what the [flow control](control:flow) offers.',
       ],
     },
   ],
@@ -801,7 +801,7 @@ const underIce: Entry = {
       ],
     },
   ],
-  scenes: ['Under the Ice Shelf', 'Dettifoss'],
+  scenes: ['The Melt Line', 'Dettifoss'],
   see: ['dettifoss', 'lava-into-water', 'freezing', 'lava-dams'],
   sources: [
     { title: 'Ice–volcano interaction of the 1996 Gjálp subglacial eruption, Vatnajökull, Iceland', publisher: 'Nature (abstract at RePEc)', url: 'https://ideas.repec.org/a/nat/nature/v389y1997i6654d10.1038_40122.html' },
@@ -1033,7 +1033,7 @@ const under: Entry = {
       ],
     },
   ],
-  scenes: ['Bass Fissure', 'Kiln Run'],
+  scenes: ['Bass Fissure', 'The Mountain Clears Its Throat'],
   see: ['where-magma-comes-from', 'lava-lakes', 'high-force', 'turning-lava', 'pelehonuamea'],
   sources: [
     { title: 'Volcanoes fed by ‘mush’ reservoirs rather than molten magma chambers', publisher: 'Imperial College London', url: 'https://www.imperial.ac.uk/news/189371/volcanoes-mush-reservoirs-rather-than-molten/' },
@@ -1244,7 +1244,7 @@ const worlds: Entry = {
     {
       title: 'On the set',
       text: [
-        '[Venus · Sulfur Sky](scene:Venus · Sulfur Sky) has the right [gravity](control:gravity), 8.87. [Black Transit](scene:Black Transit) is set to 2.46, somewhere between Io and Mars, where any fall takes twice as long as on Earth. Try 1.8 for Io and 3.7 for Mars. Under low gravity the fall leans out farther and lands softer. The sky, the air and the cold are up to you.',
+        '[Venus · Sulfur Sky](scene:Venus · Sulfur Sky) has the right [gravity](control:gravity), 8.87. Open [Caldera](scene:Caldera) and set gravity to 2.46, about a quarter of Earth’s. A drop from rest takes twice as long to fall the same distance. Try 1.8 for Io and 3.7 for Mars. Under low gravity the fall leans out farther and lands softer. The sky, the air and the cold are up to you.',
       ],
     },
   ],
@@ -1270,7 +1270,7 @@ const worlds: Entry = {
       ],
     },
   ],
-  scenes: ['Venus · Sulfur Sky', 'Black Transit'],
+  scenes: ['Venus · Sulfur Sky', 'Caldera'],
   see: ['lava-lakes', 'fire-fountains', 'lava-falls', 'strange-lavas', 'flood-basalts'],
   sources: [
     { title: 'NASA’s Juno gets a close-up look at lava lakes on Jupiter’s moon Io', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/news/nasas-juno-gets-a-close-up-look-at-lava-lakes-on-jupiters-moon-io/' },
@@ -1408,7 +1408,7 @@ const dangers: Entry = {
     {
       title: 'On the set',
       text: [
-        'The camera in the simulator can go closer to a lava fall than anybody should to a real one. [Kiln Run](scene:Kiln Run) and [Hotline 2400](scene:Hotline 2400) are good for it. None of the things in this article will happen to you there.',
+        'The camera in the simulator can go closer to a lava fall than anybody should to a real one. [Bass Fissure](scene:Bass Fissure) and [Hotline 2400](scene:Hotline 2400) are good for it. None of the things in this article will happen to you there.',
       ],
     },
   ],
@@ -1427,7 +1427,7 @@ const dangers: Entry = {
       ],
     },
   ],
-  scenes: ['Kiln Run', 'Hotline 2400'],
+  scenes: ['Bass Fissure', 'Hotline 2400'],
   see: ['lava-into-water', 'lava-rivers', 'studying-lava'],
   sources: [
     { title: 'New study analyses volcanic fatalities in more detail than ever before', publisher: 'University of Bristol', url: 'https://www.bristol.ac.uk/news/2017/october/volcanic-fatalities.html' },
@@ -1503,7 +1503,7 @@ const study: Entry = {
       ],
     },
   ],
-  scenes: ['Kiln Run', 'The Bell Foundry'],
+  scenes: ['Obsidian Forge', 'The Bell Foundry'],
   see: ['runny-or-stiff', 'lava-cooling', 'measuring', 'near-lava'],
   sources: [
     { title: 'Kīlauea Volcano’s “Old Faithful”, a thing of the past', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-kilauea-volcanos-old-faithful-a-thing-past' },

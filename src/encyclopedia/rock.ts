@@ -470,7 +470,7 @@ const freezing: Entry = {
       ],
     },
   ],
-  scenes: ['Ice Cathedral', 'The River Stops', 'Under the Ice Shelf'],
+  scenes: ['Ice Cathedral', 'The River Stops', 'The Melt Line'],
   see: ['montmorency', 'yosemite', 'helmcken', 'niagara', 'kegon', 'warming-climate'],
   sources: [
     { title: 'Ice cascade growth and decay: a thermodynamic approach (2013)', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://www.cambridge.org/core/product/271F447D2A799666FAE9A272ECC3D58F/core-reader' },
@@ -798,7 +798,7 @@ const outOfSight: Entry = {
     {
       title: 'On the set',
       text: [
-        '[Under the Ice Shelf](scene:Under the Ice Shelf) and [The Black Lead](scene:Antarctica · The Black Lead) are about the light of such places. For a shaft, start from [Under the Overhang](scene:Under the Overhang), set [the sun](control:elevation) to nearly overhead and turn the plants off. The water in a cave has no color that you did not bring with you.',
+        '[The Melt Line](scene:The Melt Line) and [The Black Lead](scene:Antarctica · The Black Lead) are about the light of such places. For a shaft, start from [Under the Overhang](scene:Under the Overhang), set [the sun](control:elevation) to nearly overhead and turn the plants off. The water in a cave has no color that you did not bring with you.',
       ],
     },
   ],
@@ -818,7 +818,7 @@ const outOfSight: Entry = {
     },
   ],
   diagram: 'retreat',
-  scenes: ['Under the Ice Shelf', 'Antarctica · The Black Lead', 'Under the Overhang'],
+  scenes: ['The Melt Line', 'Antarctica · The Black Lead', 'Under the Overhang'],
   see: ['trummelbach', 'denmark-strait', 'blood-falls', 'behind-the-fall', 'freezing'],
   sources: [
     { title: 'Édouard-Alfred Martel on the first descent of Gaping Ghyll (translation, 2014)', publisher: 'Craven Pothole Club Record, Yorkshire Ramblers’ Club copy', url: 'https://www.yrc.org.uk/wp-content/uploads/2020/05/CPC-Record-2014-116-20-27-EA-Martel-translation.pdf' },

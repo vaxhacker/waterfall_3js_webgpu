@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export { landscape } from './src/gpu/landscape'
       export { bedrock } from './src/gpu/bedrock'
       export { presets, preset } from './src/sim/settings'
@@ -17,7 +19,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const scene = (name, patch) => ({ ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch })
+const scene = (name, patch) => ({ ...regressionScene(m, name), ...patch })
 
 /** The arch is the only cut stone, material 6, in these scenes. */
 function stone(s, compact = false, preview = false) {

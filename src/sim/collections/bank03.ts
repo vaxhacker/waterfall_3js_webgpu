@@ -2,13 +2,6 @@ import type { Settings } from '../settings'
 
 export const bank03 = {
   // Liquids
-  // Two bars of steel pan cover the 8.40 s descent.
-  'Amber Thread': {
-    audioTempo: 57, audioSteel: 46, audioSteelMallet: 18, audioSteelRing: 2.19, audioSteelHits: 2,
-    audioSteelReach: 4, audioSteelBloom: 62, audioGrains: 35, audioGrainRise: 31, audioCycle: 8.4,
-    audioSwell: 37, audioTapeBLevel: -5.6, audioGrainSize: 371, audioDrops: 21, audioGrainHold: 12,
-    audioOrbit: 15,
-  },
   'Cherry Rush': {
     mist: 10, spray: 45, leafFall: 18, frameX: -0.99, frameYaw: -8.5, altitude: 4.1, bloom: 18,
     autumn: 49, shadowFloor: 0.5, normal: 60, waterfallFoam: 0.2,
@@ -72,22 +65,6 @@ export const bank03 = {
     audioRing2Level: 52, audioRing3Level: 0, audioHumanize: 71, audioSwing: 21, audioRhythmDecay: 1.1,
     audioGrains: 25, audioGrainSize: 211, audioGrainRise: 14, audioDensity: 9, audioDrops: 46,
     audioSwell: 36, audioRoar: 38, audioGrainQ: 19, audioResonance: 32,
-  },
-  'Hot Springs': {
-    bubble: 0.135,
-    ventCount: 32,
-    ventSpread: 0.93,
-    boilRate: 1.42,
-    boilKick: 0.82,
-    foamCell: 11,
-    foamThickness: 0.77,
-    foamFilm: 0.96,
-    leafFall: 0, vapor: 0.49, skyPower: 0.42, bloom: 18, spray: 21, framePitch: 16, frameY: 2.01,
-    tintWaterHue: 175, tintWaterAmount: 14,
-    audioRainmaker: 61, audioRainmakerBeads: 73, audioRainmakerFlow: 62, audioRainmakerRock: 79,
-    audioRainmakerRattle: 37, audioRainmakerBody: 66, audioRainmakerCycle: 11, audioRoar: 54,
-    audioGrains: 23, audioGrainSize: 277, audioResonance: 33, audioGrainQ: 25, audioSwell: 33,
-    audioCycle: 6.9, audioTapeBLevel: -3.4, audioField: 27, audioSpray: 27,
   },
 
   // Living water

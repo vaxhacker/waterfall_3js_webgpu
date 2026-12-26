@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -7,6 +8,7 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export { EditHistory, difference, opens } from './src/sim/edit-history'
       export { applyPatch } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -209,7 +211,7 @@ test('a history from version 1.6 keeps the falls and the view its scenes had the
   matches(bronze, { ...m.defaults, ...fitted, ...m.formerSettings['The Bronze Meridian'], flow: 9 }, 'a scene that was taken out')
   const flat = { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 }
   for (const name of ['The Sunken Forum', 'River Glass', 'The Only Warm Thing']) {
-    assert.ok(preset(named(name)).contactShade, name)
+    assert.ok(regressionScene(m, name).contactShade, name)
     assert.deepEqual(some(kept(name).state(0, preset(0)), flat), flat, name)
   }
 })
