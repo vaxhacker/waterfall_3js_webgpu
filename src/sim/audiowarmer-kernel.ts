@@ -9,11 +9,13 @@
  * plus says that it is a number. Without it the browser can lose sight of that
  * once many strips have a warmer, and then makes a small object for every sample.
  */
+import type { warmStage } from './audiowarmer-color'
 import type { halfBand } from './half-band'
 import type { squeeze, WarmFrame } from './audiowarmer-design'
 
 export function warmKernel(
   rate: number, initial: WarmFrame, curve: typeof squeeze, half: typeof halfBand, narrow: Float64Array, wide: Float64Array,
+  stage: typeof warmStage, pair: Float64Array,
 ) {
   // Levels are worked out once for so many frames, and glide between.
   const span = 16
@@ -23,19 +25,19 @@ export function warmKernel(
   const handEase = ease(.022), matchEase = ease(.003), window = ease(1.5), needleUp = ease(.03), needleDown = ease(.18)
   const slowUp = ease(.2)
   const lowPole = pole(110, rate), highPole = pole(5000, rate), weigh = pole(120, rate)
-  const brightPole = pole(3200, fast), weighFast = pole(120, fast), settlePole = pole(6, fast)
+  const weighFast = pole(120, fast), settlePole = pole(6, fast)
   // Lows, middles, highs and the whole. Lows need a slower grip, or they distort.
   const grips = [ease(.009), ease(.003), ease(.0012), ease(.0025)] as const
-  // Highs are lifted into the bend and lowered behind it, as on tape: they turn soft first.
-  const lift = 1.1
-  // A little to one side: this adds the second harmonic, the warm one.
-  const lean = .13, leaned = lean / Math.sqrt(1 + lean * lean), even = (1 + lean * lean) ** 1.5
-  const bite = 1.5
+  // Never change the topology between adjacent samples. During a switch,
+  // render the two circuits at the same input and blend for 12 ms. New
+  // requests during a fade coalesce to the most recent model.
+  const fadeSamples = Math.round(.012 * fast)
+  let model = 0, to = 0, requested = 0, faded = 0
 
   // The corners of the three bands. Two filters each, in a form that adds up to the whole again.
   const cross = [Math.tan(Math.PI * 170 / rate), Math.tan(Math.PI * 2800 / rate)] as const
   const ears = [0, 1].map(() => ({
-    low: 0, high: 0, weight: 0, weightWet: 0, before: 0, after: 0, rest: 0,
+    low: 0, high: 0, weight: 0, weightWet: 0, rest: 0, colour: stage(fast, pair),
     split: new Float64Array(6), turn: new Float64Array(2),
     tone: new Float64Array(span), plain: new Float64Array(span),
     lows: new Float64Array(span), middles: new Float64Array(span), highs: new Float64Array(span),
@@ -58,6 +60,9 @@ export function warmKernel(
   const meter = new Float32Array(8)
 
   function take(s: WarmFrame) {
+    const id = Math.round(s.audioWarmModel ?? 0)
+    requested = id >= 0 && id <= 4 ? id : 0
+    if (quiet) model = to = requested
     goals.push = 10 ** (s.audioWarmDrive / 20)
     goals.low = 10 ** (s.audioWarmLow / 20) - 1
     goals.high = 10 ** (s.audioWarmHigh / 20) - 1
@@ -143,13 +148,15 @@ export function warmKernel(
 
   function clear() {
     for (const ear of ears) {
-      ear.low = ear.high = ear.weight = ear.weightWet = ear.before = ear.after = ear.rest = 0
+      ear.low = ear.high = ear.weight = ear.weightWet = ear.rest = 0
+      ear.colour.clear()
       ear.split.fill(0)
       ear.turn.fill(0)
       for (const way of [ear.wetNarrow, ear.wetWide, ear.dryNarrow, ear.dryWide]) way.clear()
     }
     now.power = 0
     quiet = true
+    model = to = requested
     begun = false
   }
   function forget() {
@@ -282,6 +289,12 @@ export function warmKernel(
       }
       const outputNow = levels.output * now.match * levels.volume
 
+      if (model === to && model !== requested) {
+        to = requested
+        faded = 0
+        for (const ear of ears) ear.colour.clear(to)
+      }
+      const switching = model !== to
       let bent = 0, straight = 0, wetSum = 0
       for (let n = 0; n < 2; n++) {
         const ear = ears[n]!, { tone, wet, dry, middle, lows, middles, highs } = ear
@@ -310,18 +323,18 @@ export function warmKernel(
           } else ear.dryWide.up(plain, 0, some, dry)
         }
 
-        let before = +ear.before, after = +ear.after, rest = +ear.rest, weightWet = +ear.weightWet
+        let rest = +ear.rest, weightWet = +ear.weightWet
         let volume = outputWas, mix = +was.mix, ceiling = +was.ceiling
         const dVolume = (outputNow - outputWas) / many, dMix = (levels.mix - was.mix) / many
         const dCeiling = (levels.ceiling - was.ceiling) / many
-        const shelf = 1 / (1 + lift * (1 - brightPole))
+        const sample = ear.colour.sample
         for (let i = 0; i < many; i++) {
           const x = wet[i]!
-          before += brightPole * (x - before)
-          const bright = bite * (x + lift * (x - before)) + lean
-          const s = (bright / Math.sqrt(1 + bright * bright) - leaned) * even / bite
-          let y = (s + lift * (1 - brightPole) * after) * shelf
-          after += brightPole * (y - after)
+          let y = sample(model, x)
+          if (switching) {
+            const fraction = Math.min(1, (faded + i + 1) / fadeSamples)
+            y += fraction * (sample(to, x) - y)
+          }
           bent += Math.abs(y - x)
           straight += Math.abs(x)
           weightWet += weighFast * (y - weightWet)
@@ -342,8 +355,6 @@ export function warmKernel(
           rest += settlePole * y
           wet[i] = y
         }
-        ear.before = before
-        ear.after = after
         ear.rest = rest
         ear.weightWet = weightWet
 
@@ -360,6 +371,10 @@ export function warmKernel(
           sum += size
           if (size > out) out = Math.min(size, top)
         }
+      }
+      if (switching) {
+        faded += many
+        if (faded >= fadeSamples) model = to
       }
       // The warm sound comes a few samples late, so it is compared with the original of one span ago.
       now.dry += (now.power - now.dry) * window
