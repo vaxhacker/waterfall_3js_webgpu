@@ -233,36 +233,6 @@ const laser = flight(
   ['laser', 'green', 'canyon', 'beam'],
 )
 
-const hatch = flight(
-  'Mind Your Head on the Hatch',
-  'Reel 04 · Tunnel transfer',
-  'It has been dark on this side for three days. Then the round door comes off, and there is a lamp on in the next room.',
-  'Airless sea',
-  {
-    theme: 'Amber',
-    machineIris: 4.2,
-    machineArmor: 18,
-    machineLightHue: 36,
-    machineGlow: 3.5,
-    machineSpill: 3,
-    machinePatina: 0.1,
-    waterfallShape: 'Veil',
-    flow: 7,
-    frameRadius: 24.5,
-    orbHue: 178,
-    frameY: 6.8,
-    framePitch: -8,
-    fov: 50,
-    audioApolloReel: 3,
-    audioApolloCall: 0,
-    audioRoot: 98,
-    audioChoir: 16,
-    audioVowel: 20,
-  },
-  dissolve(6 * bar, bar),
-  ['hatch', 'tunnel', 'amber', 'machine'],
-)
-
 const loop = flight(
   'Check the Loop for Leaks',
   'Reel 05 · Coolant loop',
@@ -656,7 +626,7 @@ const home = flight(
   ['Earth', 'blue sky', 'daytime moon', 'green', 'home'],
 )
 
-export const scenes = [framed, flyby, laser, hatch, loop, five, descent, visor, roast, survey, soup, home]
+export const scenes = [framed, flyby, laser, loop, five, descent, visor, roast, survey, soup, home]
 
 const move = (change: Partial<ShotMove>): ShotMove => ({
   target: 'View', strength: 0, across: 0, push: 0, yaw: 0, tilt: 0, ease: 100, start: 0, finish: 100, ...change,
@@ -688,8 +658,6 @@ export const cues: ReelCue[] = [
   shoots(framed, { mode: 'Cut', hold: 6 * bar, in: 0, out: 0 }, move({ push: 22 })),
   shoots(flyby, { mode: 'Cut', hold: 6 * bar, in: 0, out: 0 }, move({ yaw: 16 })),
   shoots(laser, { mode: 'Cut', hold: 8 * bar, in: 0, out: 0 }, move({ tilt: -6, push: 14 })),
-  shoots(hatch, dissolve(5 * bar, bar), move({ push: 34, start: 12 })),
-  // Through the round door and out through the round loop.
   shoots(loop, { mode: 'Soft morph', hold: 6 * bar, in: bar / 2, out: bar / 2, ...morphRecipes['Tidal glass'] },
     move({ push: 62, ease: 80 }), { frameRadius: 12 }),
   // The quietest picture, before the drop.

@@ -46,6 +46,7 @@ import { effluent } from './effluent'
 import { liminal } from './liminal'
 import { resortDefaults } from './resort'
 import { machines } from './machines'
+import { retiredMachineScenes } from './legacy'
 import { suns } from './suns'
 import { printmaking } from './printmaking'
 import { mask } from './mask'
@@ -684,8 +685,16 @@ export const shuffleDefaults: Shuffle = {
 
 // The first draw selects an index from the matching scenes. Adding even
 // one scene to the list changes most of those indices for existing seeds.
-export const seedPrefix = '1.14-'
-const originalSceneCount = 582
+export const seedPrefix = '1.15-'
+function sceneOrder(seed: Shuffle['seed']) {
+  const order = presets.map((_, index) => index)
+  if (seed === undefined || String(seed).startsWith(seedPrefix)) return order
+  // Seeds from before 1.14 omitted the six Waterway scenes. Both earlier
+  // catalogs included the four scenes retired in 1.15.
+  for (const { index, successor } of retiredMachineScenes)
+    order.splice(index, 0, presets.findIndex(({ name }) => name === successor))
+  return order.slice(0, String(seed).startsWith('1.14-') ? 588 : 582)
+}
 
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
@@ -966,13 +975,15 @@ const fixed = new Set<keyof Settings>([
   'iceGrowth',
   'iceHours',
 ])
-// Both shuffle modes used one draw per dial. Keep later settings on the
-// same draws for existing seeds after removing seven observatory dials.
+// Both shuffle modes used one draw per dial. Skip the draws that used
+// to belong to observatory and machine controls so later settings stay put.
 function* shuffleDials(offset: () => number) {
   for (const key of dials) {
     if (fixed.has(key) || unshuffled.has(key)) continue
     yield key
     if (key === 'palaceIvory') for (let i = 0; i < 7; i++) offset()
+    if (key === 'machineNerves') for (let i = 0; i < 4; i++) offset()
+    if (key === 'machineCrew') for (let i = 0; i < 2; i++) offset()
   }
 }
 function vary(s: Settings, offset: () => number) {
@@ -1126,12 +1137,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   const pick: Pick = (values) => values[Math.floor(random() * values.length)]!
   const recipe = wild || remix ? 'Any scene' : (options.recipe ?? 'Any scene')
   const style: Style = recipes[recipe]
-  const catalog = seed === undefined || String(seed).startsWith(seedPrefix)
-    ? presets
-    : presets.slice(0, originalSceneCount)
-  const candidates = catalog.flatMap(({ name }, i) =>
-    !style.groups.length || style.groups.includes(category(name)) ? [i] : [],
-  )
+  const candidates = sceneOrder(seed).filter(i => !style.groups.length || style.groups.includes(category(presets[i]!.name)))
   const index = remix && presets[options.currentIndex ?? -1] ? options.currentIndex! : pick(candidates)
   const s = structuredClone(remix ? current : preset(index))
   const offset = () => {

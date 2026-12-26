@@ -10,6 +10,7 @@
 - LFO and sidechain controls share a digital display. Drag the amount or click its digits to type a percentage. Turn on Map range to set the lower and upper limits.
 - Open Explorer and press the down arrow on Loupe. The controls fit beside Explorer and leave more of the magnified picture in view. On small phones the Splash button has more room for its label.
 - If the scene changes while you drag a FireSound, Falls or Rainmaker control, the new scene keeps its own value. If a tour interrupts a new line in DITT0, the next letters no longer trigger shortcuts.
+- Machine Garden now visits The Singing Spine, Weld Light and The Last Dry Dock. Twelve Reels Home cuts straight from the laser to the coolant loop. Old scene links open a nearby stop. Edited copies keep their other settings.
 - History keeps a new session protected while its tab is open, even on a slow start. In another tab, Clear becomes available once you close the original tab.
 
 ## 1.14.3 · A gentle pulse for new achievements

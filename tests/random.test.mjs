@@ -30,6 +30,7 @@ const {
   lockGroups,
   recipes,
   shuffleDefaults,
+  seedPrefix,
   audioDefaults,
   insertDefaults,
   scriptureWordsDefaults,
@@ -63,7 +64,10 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
 test('a seed makes the scene it made in the version before', () => {
   const made = {
     calm: { sunBAzimuth: -11.3, interferePitch: 14.4, dyeStation: 20.5, shardX: -1.44, planetLight: 1.2, fov: 42 },
-    wild: { region: 'Frozen moon', sky: 'Moonlight', glitter: 2020, bloomHue: 177, dyeStation: 33.3, laminarReach: 25, surgeBreak: .48, fallTwist: -94 },
+    wild: {
+      region: 'Frozen moon', sky: 'Moonlight', glitter: 2020, bloomHue: 177, dyeStation: 33.3,
+      machinePylons: 7.2, machineCycle: .33, machineLightHue: 259, laminarReach: 25, surgeBreak: .48, fallTwist: -94,
+    },
   }
   for (const [how, wanted] of Object.entries(made)) {
     const { settings } = randomScene(defaults, { ...shuffleDefaults, seed: 'river', remix: true, currentIndex: 0, wild: how === 'wild' })
@@ -83,16 +87,48 @@ test('earlier seeds still start from their original scene when the six Waterway 
   }
 })
 
-test('new seeds reach all six Waterway scenes and the last one is also available without a seed', () => {
-  const picks = ['000008z', '00001fh', '000002n', '000004o', '0000178', '000006c']
-  for (const [i, part] of picks.entries()) {
-    const { index } = randomScene(defaults, { ...shuffleDefaults, seed: '1.14-' + part })
-    assert.equal(index, 582 + i)
+test('old seeds still pick the same scene on each side of a retired stop', () => {
+  for (const [seed, name, flow] of [
+    ['0000001', 'The Singing Spine', 11.9],
+    ['00000ip', 'Weld Light', 11.2],
+    ['0000054', 'Somebody Down There Has a Light', 7],
+    ['00000jh', 'Check the Loop for Leaks', 7.3],
+  ]) {
+    const { index, settings } = randomScene(defaults, { ...shuffleDefaults, seed: '1.14-' + seed })
+    assert.equal(presets[index].name, name)
+    assert.equal(settings.flow, flow)
+  }
+})
+
+test('seeds that picked a retired scene open the same stop as its old link', () => {
+  for (const [early, later, name] of [
+    ['000004o', '00000k3', 'The Singing Spine'],
+    ['00000c0', '000008b', 'Weld Light'],
+    ['000001x', '000000n', 'The Last Dry Dock'],
+    ['00000d2', '000003w', 'Check the Loop for Leaks'],
+  ]) {
+    for (const seed of [early, '1.14-' + later]) {
+      const { index } = randomScene(defaults, { ...shuffleDefaults, seed })
+      assert.equal(presets[index].name, name, seed)
+    }
+  }
+})
+
+test('both seed formats reach all six Waterway scenes and the last one is available without a seed', () => {
+  for (const [prefix, picks] of [
+    ['1.14-', ['000008z', '00001fh', '000002n', '000004o', '0000178', '000006c']],
+    [seedPrefix, ['000003j', '00001i2', '000007h', '000004x', '00000gz', '000006x']],
+  ]) {
+    for (const [i, part] of picks.entries()) {
+      const { index } = randomScene(defaults, { ...shuffleDefaults, seed: prefix + part })
+      assert.equal(index, presets.length - picks.length + i)
+    }
   }
   const { index } = randomScene(defaults, shuffleDefaults, () => 0.99999)
-  assert.equal(index, presets.length - 1)
-  const remix = randomScene(preset(587), { ...shuffleDefaults, remix: true, currentIndex: 587, seed: 'river' })
-  assert.equal(remix.index, 587)
+  const last = presets.length - 1
+  assert.equal(index, last)
+  const remix = randomScene(preset(last), { ...shuffleDefaults, remix: true, currentIndex: last, seed: 'river' })
+  assert.equal(remix.index, last)
 })
 
 test('bank lighting leaves the 1.11.1 sky and landscape draws in place', () => {

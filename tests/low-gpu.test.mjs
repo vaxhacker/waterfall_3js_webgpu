@@ -12,8 +12,8 @@ function release({ renderer, maps, output, device }) {
   assert.equal(device.log.live, 0)
 }
 
-test('the light map follows a moving robot arm and rests with it', () => {
-  const state = setup({ ...m.preset(m.sceneIndex('Salvage Weather')), quality: 'Low', shadows: true, foliage: false, skiff: 0 })
+test('weld sparks reuse the light map while a moving skiff still updates it', () => {
+  const state = setup({ ...m.preset(m.sceneIndex('Weld Light')), quality: 'Low', shadows: true, foliage: false, skiff: 0 })
   const { renderer, s, rig, sim, device, output } = state
   const draw = (settings) => {
     device.log.draws.length = 0
@@ -22,13 +22,12 @@ test('the light map follows a moving robot arm and rests with it', () => {
     return device.log.draws.some(([vs]) => vs === 'shadowVS')
   }
   try {
-    assert.ok(s.machineRobot && s.machineCycle)
-    draw({})
-    for (let i = 0; i < 3; i++) assert.equal(draw({}), true)
-    draw({ machineCycle: 0 })
-    for (let i = 0; i < 3; i++) assert.equal(draw({ machineCycle: 0 }), false)
-    draw({ machineRobot: 0 })
-    assert.equal(draw({ machineRobot: 0 }), false)
+    assert.ok(s.machineWeld && s.machineCycle)
+    assert.equal(draw({}), true)
+    for (let i = 0; i < 3; i++) assert.equal(draw({}), false)
+    for (let i = 0; i < 3; i++) assert.equal(draw({ skiff: 1 }), true)
+    draw({ skiff: 0 })
+    assert.equal(draw({ skiff: 0 }), false)
   } finally {
     release(state)
   }

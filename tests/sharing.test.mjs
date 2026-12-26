@@ -270,6 +270,10 @@ test('links and saved tours with a scene that was taken out open the one that to
     ['The Mirror Gives Way', '1mwwbny', 'Motor Oil Mirage'],
     ['The Last Chord', '161t57q', 'Dial-Up Paradise'],
     ['Inside the Petal', '18cn33i', 'The Apricot Sea'],
+    ['Amber Lens', 'vkkcm4', 'The Singing Spine'],
+    ['The Brine Organ', '1w09kx3', 'Weld Light'],
+    ['Salvage Weather', '1i90reu', 'The Last Dry Dock'],
+    ['Mind Your Head on the Hatch', '1l7oj96', 'Check the Loop for Leaks'],
     ['Soft Circuit', '1sqmbe6', 'The Night Crew'],
     ['Neon Mycelium', 'e6ghhg', 'The Lacquer Garden'],
   ]
@@ -284,6 +288,34 @@ test('links and saved tours with a scene that was taken out open the one that to
   }
   // Its ratings were for its own picture, so no other scene gets them.
   assert.ok(gone.every(([old]) => previousTitles.has(old) && !renamedScenes.has(old)))
+})
+
+test('edited machine scenes drop the retired parts and keep the water, lights and live routes', async () => {
+  const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
+  const patch = {
+    $mix: 1, flow: 7.25, machineLightHue: 124, machineRobot: 3, machineRobotZ: 5,
+    machineIris: 4, machineArmor: 18, machineScale: 1.2, machinePods: 5,
+    routes: { machineRobot: 1, flow: 2 }, chainLanes: { machineIris: 1 },
+    routeAmounts: { machinePods: { 1: .75 } },
+  }
+  for (const old of ['Amber Lens', 'The Brine Organ', 'Salvage Weather', 'Mind Your Head on the Hatch']) {
+    const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, false])))
+    assert.equal(linked.preset, previousTitles.get(old))
+    const cue = { scene: old, hold: 5, mode: 'Cut', in: 0, out: 0, patch }
+    const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [cue] }))
+    const full = validateSettings({ ...defaults, ...formerSettings[old], ...patch })
+    if (old !== 'Salvage Weather') {
+      const light = macros(full).find(({ label }) => label === 'Breathing light')
+      assert.deepEqual(light.targets.filter(t => !t.key.startsWith('audio')).map(t => t.key), ['machinePulse', 'machineCycle'])
+    }
+    for (const saved of [linked.settings, tour.cues[0].settings, full]) {
+      assert.doesNotMatch(JSON.stringify(saved), /machine(Robot|Iris|Armor|Scale|Pods)/)
+      assert.equal(saved.flow, 7.25)
+      assert.equal(saved.machineLightHue, 124)
+      assert.equal(saved.frameRadius, formerSettings[old].frameRadius ?? defaults.frameRadius)
+      assert.deepEqual(saved.routes, { flow: 2 })
+    }
+  }
 })
 
 test('old observatory saves drop the prop and its routes without losing edits or live targets', async () => {

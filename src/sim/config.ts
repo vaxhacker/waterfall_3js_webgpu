@@ -15,7 +15,7 @@ import { readOrbImpacts } from './sphere-contacts'
 import { migrateRoom, needsRoomMigration } from './room-migration'
 import { inheritStrips } from './strip-migration'
 import { palace } from './palace'
-import { activeFields } from './legacy'
+import { activeFields, retiredMachineScenes } from './legacy'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
 import { readMacros } from './macros'
@@ -130,6 +130,7 @@ const successors = {
 }
 /** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
+for (const { title, successor } of retiredMachineScenes) removedScenes.set(title, successor)
 // Old scene files, tour cues and short links share the same title migration.
 export const previousTitles = new Map([...renamedScenes, ...removedScenes])
 export function presetIndex(title: unknown) {
