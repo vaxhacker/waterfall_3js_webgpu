@@ -162,6 +162,7 @@ export async function checkLauncher(root, page, apps) {
     ['jellyfish', 'fathomz'],
     ['geothermal', 'mudd'],
     ['wastewater', 'toxic'],
+    ['duckweed', 'tidepool'],
     ['lichen', 'pelt'],
     ['antlers', 'hush'],
     ['giant redwood', 'oldgrowth'],

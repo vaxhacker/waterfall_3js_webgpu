@@ -43,6 +43,7 @@ export const apps = {
   fathomz: 'fathomz-studio',
   mudd: 'mudd-studio',
   toaster: 'toaster-studio',
+  tidepool: 'tidepool-studio',
   pelt: 'pelt-studio',
   toxic: 'toxic-studio',
   hush: 'hush-studio',
