@@ -11,6 +11,7 @@ import checkerShader from './checker.wgsl'
 import breakfast from './breakfast.wgsl'
 import motes from './motes.wgsl'
 import mistShader from './mist.wgsl'
+import sprayLightShader from './spray-light.wgsl'
 import boilFalls from './boil-falls.wgsl'
 import boilFog from './boil-fog.wgsl'
 import { mistPlan, type MistPlan } from './mist'
@@ -319,7 +320,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, common, sprayLightShader, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,

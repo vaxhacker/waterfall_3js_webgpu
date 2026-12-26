@@ -320,6 +320,11 @@ fn mistFlow(age:f32)->f32{
   let i=min(14u,u32(u));
   return mix(mistField.feeds[i/4u][i%4u],mistField.feeds[(i+1u)/4u][(i+1u)%4u],u-f32(i));
 }
+// The visible plume and both lighting integrals must clear from below
+// together. Air high in the column can predate a change at the lip.
+fn mistSupply(age:f32)->f32{
+  return smoothstep(.05,.6,mistFlow(age));
+}
 // Noise that travels with the air. Two copies start afresh in turn, so the
 // pattern never stretches and never comes round again.
 fn mistEddy(p:vec3f,v:vec3f,scale:vec3f)->vec4f{
@@ -416,7 +421,7 @@ fn mistAir(p:vec3f,burst:f32)->f32{
   let fold=smoothstep(.21,.74,grain+.32*(eddy.w-.5));
   let pockets=1.+cascadeDetail()*g.realMist.x*(fold-.5)*1.28;
   // Air that left the pool after the water stopped carries nothing.
-  let fed=smoothstep(.05,.6,mistFlow(e.age));
+  let fed=mistSupply(e.age);
   return fed*pockets*(m.dense*(e.bank*burst*mix(.35+1.1*grain,.55+.75*grain,m.tall)+.4*e.run*(.3+1.2*grain))
     +m.thin*hold*(1.5*e.column*burst+1.2*e.side*burst));
 }
@@ -429,7 +434,7 @@ fn mistShadow(p:vec3f,d:vec3f,steps:i32,first:f32)->f32{
   var h=first;
   for(var i=0;i<steps;i++){
     let e=mistEnvelope(p+d*(t+.5*h),1.);
-    sum+=h*(m.dense*(.75*e.bank+.25*e.run)+m.thin*(1.2*e.column+.8*e.side));
+    sum+=h*mistSupply(e.age)*(m.dense*(.75*e.bank+.25*e.run)+m.thin*(1.2*e.column+.8*e.side));
     t+=h;
     h*=1.7;
   }
@@ -459,7 +464,7 @@ fn mistSettle(@builtin(global_invocation_id) id:vec3u){
   let along=dot(p.xz-m.middle,m.axis)/(1.+.5*min(1.,rel));
   let slow=smoothstep(.28,.72,noise(vec2f(mix(1.3,.8,m.tall)*along+5.3,clockCells(fallSeconds(-rel*m.life),.34,71.))));
   let burst=mix(1.,mix(.5,.15,m.tall)+mix(1.,1.7,m.tall)*slow,g.realMist.x);
-  if(g.transport.x>0.){
+  if(sprayShadowEnabled()){
     if(all(id==vec3u(0))){
       sprayMap.low=mistField.low;
       sprayMap.high=mistField.high;
@@ -468,7 +473,7 @@ fn mistSettle(@builtin(global_invocation_id) id:vec3u){
     }
     var tau=toward*burst;
     // The narrow falling veil needs closer samples than the spreading plume.
-    if(g.transport.y>0.){
+    if(g.transport.x>0. && g.transport.y>0.){
       for(var i=0;i<6;i++){tau+=.31*mistVeil(p+g.sun.xyz*(.155+.31*f32(i)));}
     }
     sprayMap.depth[id.x+dims.x*(id.y+dims.y*id.z)]=tau;
