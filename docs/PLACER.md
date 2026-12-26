@@ -1,5 +1,7 @@
 # PLACER
 
+[Architecture diagram and implementation review](architecture/PLACER.md)
+
 WaterfallSim uses two placement interactions. In HUSH a hoofprint offers a checked destination, and small drags let the player adjust the animal on its footing. In SPHERES the whole pool is a target. Approaching a landmark helps with alignment, but the player can stop between landmarks. Both interactions should let someone judge a move by looking at the map.
 
 ## First minute

@@ -4,6 +4,8 @@
 
 Next: [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
+[PLACER architecture](PLACER.md) · [How a drag changes a scene](placer.svg)
+
 ## Three layers
 
 ![The shell uses the interface, the renderer and the simulation. Interface and renderer both import the simulation, which imports neither.](layers.svg)

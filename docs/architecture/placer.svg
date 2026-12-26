@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="804" viewBox="0 0 1080 804" role="img" aria-labelledby="title desc">
+  <title id="title">PLACER · How a drag changes a scene</title>
+  <desc id="desc">PressDrag forwards input to BankMap for HUSH and TINSEL or PlacementMap for SHROOMZ and SPHERES. Both paths use Magnet. Bank rules and continuous board rules each supply samples for a visual mask. Only the move rules produce settings edits. A tune event reaches CascadeLab, which updates the authored scene for history, saving and rendering.</desc>
+  <defs>
+    <linearGradient id="deep" x2=".75" y2="1">
+      <stop stop-color="#153439"/><stop offset="1" stop-color="#071619"/>
+    </linearGradient>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#45372d"/>
+      <path d="M-1 1L1-1M0 8L8 0M7 9L9 7" stroke="#ffc581" stroke-width="1.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5 0 10 2 5Z" fill="#68ead9"/>
+    </marker>
+    <marker id="sample" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5 0 10 2 5Z" fill="#ffc581"/>
+    </marker>
+    <style>
+      text { font-family: Inter, 'Segoe UI', Arial, sans-serif; font-size: 18px; fill: #cbe0e1 }
+      .title { font-size: 28px; font-weight: 700; fill: #f3fbfc }
+      .name { font-size: 23px; font-weight: 600; fill: #f3fbfc }
+      .label { font-size: 15px; font-weight: 700; letter-spacing: 1.5px; fill: #83f1e2 }
+      .amber { fill: #ffcb8f }
+      .node { fill: #183b3e; stroke: #497278; stroke-width: 1.5 }
+      .shared { fill: #102a2e; stroke: #68ead9; stroke-width: 1.6 }
+      .flow { fill: none; stroke: #68ead9; stroke-width: 2.5; marker-end: url(#arrow) }
+      .guide { fill: none; stroke: #ffc581; stroke-width: 2.5; stroke-dasharray: 5 4; marker-end: url(#sample) }
+    </style>
+  </defs>
+  <rect width="1080" height="804" rx="18" fill="url(#deep)"/>
+  <text x="32" y="46" class="title">PLACER</text>
+  <text x="182" y="45">How a drag changes a scene</text>
+  <path class="flow" d="M669 39h38"/><text x="720" y="45">Edit path</text>
+  <path class="guide" d="M826 39h38"/><text x="877" y="45">Visual feedback</text>
+
+  <rect class="shared" x="32" y="74" width="1016" height="68" rx="12"/>
+  <text x="60" y="116" class="name">PressDrag</text>
+  <text x="228" y="115">Pointer capture, movement threshold, Shift precision and cancellation</text>
+  <path class="flow" d="M202 142v32"/><path class="flow" d="M878 142v32"/>
+
+  <!-- Per-app surfaces and the move rules they call -->
+  <g text-anchor="middle">
+    <rect class="node" x="32" y="178" width="340" height="114" rx="12"/>
+    <text class="label" x="202" y="207">HUSH  /  TINSEL</text>
+    <text class="name" x="202" y="240">BankMap</text>
+    <text x="202" y="269">DeerMap and TreeMap</text>
+    <path class="flow" d="M202 292v32"/>
+    <rect class="node" x="32" y="328" width="340" height="158" rx="12"/>
+    <text class="label" x="202" y="357">BANK SITES</text>
+    <text class="name" x="202" y="390">Placing.hold → Held.to</text>
+    <text x="202" y="420">Magnet picks a surveyed site.</text>
+    <text x="202" y="446">Herding or Planting checks</text>
+    <text x="202" y="469">the slide, transfer or swap.</text>
+
+    <rect class="node" x="708" y="178" width="340" height="114" rx="12"/>
+    <text class="label" x="878" y="207">SHROOMZ  /  SPHERES</text>
+    <text class="name" x="878" y="240">PlacementMap</text>
+    <text x="878" y="269">patchBoard or sphereBoard</text>
+    <path class="flow" d="M878 292v32"/>
+    <rect class="node" x="708" y="328" width="340" height="158" rx="12"/>
+    <text class="label" x="878" y="357">CONTINUOUS POSITIONS</text>
+    <text class="name" x="878" y="390">Session.move → resolve</text>
+    <text x="878" y="420">Magnet suggests a landmark.</text>
+    <text x="878" y="446">The board checks the target</text>
+    <text x="878" y="469">or tries the free point.</text>
+
+    <!-- Sampling is a side path. It never supplies a saved coordinate. -->
+    <rect x="420" y="178" width="240" height="308" rx="12" fill="#202e2c" stroke="#bd925f" stroke-width="1.5"/>
+    <text class="label amber" x="540" y="207">MAP OVERLAY</text>
+    <text class="name" x="540" y="240">Mask.paint</text>
+    <rect x="448" y="260" width="184" height="93" rx="9" fill="#246066"/>
+    <path d="M457 260H623Q632 260 632 269V295Q608 280 577 310T515 316T448 342V269Q448 260 457 260Z" fill="url(#hatch)"/>
+    <circle cx="585" cy="278" r="12" fill="#9d344b" stroke="#fff" stroke-width="2"/>
+    <path d="M577 286l16-16" stroke="white" stroke-width="2"/>
+    <circle cx="550" cy="334" r="10" fill="#68ead9" stroke="#102a2e" stroke-width="3"/>
+    <text x="540" y="387">Hatch blocked cells</text>
+    <text x="540" y="412">in short frame slices.</text>
+    <text class="amber" x="540" y="456">Display only</text>
+    <path class="guide" d="M372 406h44"/><path class="guide" d="M708 406h-44"/>
+    <path class="flow" d="M202 486v63"/><path class="flow" d="M878 486v63"/>
+    <text x="540" y="526">tune event · accepted move or rollback</text>
+    <rect x="32" y="553" width="1016" height="84" class="shared" rx="12"/>
+    <text class="name" x="540" y="587">CascadeLab.change</text>
+    <text x="540" y="616">Apply the settings patch to the editable scene and record the edit.</text>
+    <path class="flow" d="M277 637v34"/><path class="flow" d="M803 637v34"/>
+    <rect class="node" x="32" y="675" width="490" height="96" rx="12"/>
+    <text class="name" x="277" y="714">History and sharing</text>
+    <text x="277" y="744">Undo, redo, scene files and links</text>
+    <rect class="node" x="558" y="675" width="490" height="96" rx="12"/>
+    <text class="name" x="803" y="714">Scene playback</text>
+    <text x="803" y="744">Simulation, live settings and WebGPU</text>
+  </g>
+</svg>
