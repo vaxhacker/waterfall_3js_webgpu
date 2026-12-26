@@ -57,6 +57,21 @@ export async function checkVideoRack(page) {
     const waterJack = rack.getByRole('button', { name: 'Water key', exact: true })
     await loopJack.dragTo(waterJack)
     assert.equal(await get('rackWire'), 6)
+    // In a scaled window the loose end must follow the pointer, even between jacks.
+    await rack.evaluate(el => { el.style.transformOrigin = 'top left'; el.style.transform = 'scale(.75)' })
+    const plug = await waterJack.boundingBox()
+    const x = Math.round(plug.x + 96), y = Math.round(plug.y + 48)
+    await page.mouse.move(plug.x + plug.width / 2, plug.y + plug.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x, y, { steps: 4 })
+    const tip = await rack.locator('patch-cords svg .edge').last().evaluate(path => {
+      const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM())
+      return [point.x, point.y]
+    })
+    await page.mouse.up()
+    await rack.evaluate(el => { el.style.transform = '' })
+    assert.ok(Math.hypot(tip[0] - x, tip[1] - y) < 2, 'loose end follows the pointer')
+    assert.equal(await get('rackWire'), 6)
     await waterJack.press('Enter')
     assert.equal(await get('rackWire'), 0)
     assert.equal(await rack.locator('patch-cords svg g').count(), 5)

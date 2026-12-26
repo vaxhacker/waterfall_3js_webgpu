@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { rackWires } from '../sim/video-rack'
 import { emit } from './events'
-import { type Lead } from './patch-cords'
+import type { Lead, PatchCords } from './patch-cords'
 import './patch-cords'
 import styles from './styles/video-patch-bay.css'
 
@@ -18,7 +18,7 @@ const bus = 17
 const taps = [bus, 7, 10, 16, 13, 1, 0, 4]
 const labels = ['Link', 'X-col', 'Bias', 'Loop', 'Key', 'Lock', 'H₂O', 'Ring']
 const gold = '#ffb414'
-type Drag = { id: number; x: number; y: number; box: DOMRect; at?: readonly [number, number] }
+type Drag = { id: number; x: number; y: number; board: PatchCords; at?: readonly [number, number] }
 
 /** The patch is playable without a second menu. A tap or a keyboard
  * activation moves the jumper just as a drop would. */
@@ -36,16 +36,16 @@ export class VideoPatchBay extends LitElement {
     this.skipClick = false
     if (i !== this.wire && i !== 0) return
     const el = e.currentTarget as HTMLElement
-    const box = this.renderRoot.querySelector('patch-cords')!.getBoundingClientRect()
+    const board = this.renderRoot.querySelector<PatchCords>('patch-cords')
+    if (!board) return
     el.setPointerCapture(e.pointerId)
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, box }
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, board }
   }
   private move(e: PointerEvent) {
     const drag = this.drag
     if (!drag || drag.id !== e.pointerId) return
     if (!drag.at && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return
-    const { box } = drag
-    drag.at = [e.clientX - box.left, e.clientY - box.top]
+    drag.at = drag.board.localPoint(e.clientX, e.clientY)
     this.requestUpdate()
   }
   private drop(e: PointerEvent) {
@@ -72,8 +72,8 @@ export class VideoPatchBay extends LitElement {
       ${index === cord[0] ? 'Out' : 'In'}<patch-jack plugged></patch-jack>
     </div>`
     const tap = taps.indexOf(index)
-    const connected = !!(tap === 0 || this.wire === tap)
-    const [name, help] = rackWires[tap]!
+    const connected = tap === 0 || this.wire === tap
+    const [name, help] = rackWires[tap] ?? rackWires[0]
     const title = tap === 0 ? 'Through · remove the gold lead' : name
     return html`<button type="button" data-tap=${tap} data-setting=${tap === 0 ? 'rackWire' : nothing}
       aria-label=${title} aria-description=${help} data-tip=${title + ' · ' + help}
@@ -91,7 +91,8 @@ export class VideoPatchBay extends LitElement {
   protected override render() {
     const loose = this.drag?.at
     const leads = [...fixed]
-    if (loose || this.wire) leads.push([bus, loose ? -1 : taps[this.wire]!, gold, this.wire === 3 ? 38 : 63])
+    const end = loose ? -1 : taps[this.wire]
+    if (end !== undefined && end !== bus) leads.push([bus, end, gold, this.wire === 3 ? 38 : 63])
     return html`<patch-cords .leads=${leads} .loose=${loose} ?data-drag=${!!loose} style=${'--rubber:' + gold}>
       ${Array.from({ length: 18 }, (_, i) => this.terminal(i))}
     </patch-cords>`

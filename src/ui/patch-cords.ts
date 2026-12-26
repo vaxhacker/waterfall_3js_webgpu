@@ -26,13 +26,19 @@ export class PatchCords extends LitElement {
   declare leads: readonly Lead[]
   declare loose?: Point
   private points: Point[] = []
+
+  /** Convert viewport coordinates to this socket board's pixels. A floating
+   * window or a scaled app preview can change the size of a CSS pixel. */
+  localPoint(x: number, y: number, bounds = this.getBoundingClientRect()): Point {
+    return [(x - bounds.left) * this.clientWidth / bounds.width, (y - bounds.top) * this.clientHeight / bounds.height]
+  }
+
   private readonly measure = () => {
     const bounds = this.getBoundingClientRect()
     if (!bounds.width || !bounds.height) return
-    const x = this.clientWidth / bounds.width, y = this.clientHeight / bounds.height
     this.points = Array.from(this.querySelectorAll('patch-jack'), jack => {
       const rect = jack.getBoundingClientRect()
-      return [(rect.left + rect.width / 2 - bounds.left) * x, (rect.top + rect.height / 2 - bounds.top) * y]
+      return this.localPoint(rect.left + rect.width / 2, rect.top + rect.height / 2, bounds)
     })
     this.requestUpdate()
   }
@@ -71,7 +77,7 @@ export class PatchCords extends LitElement {
   }
   protected override render() {
     return html`<slot @slotchange=${this.measure}></slot>
-      <svg aria-hidden="true">${this.leads.map(lead => this.cable(lead))}</svg>`
+      <svg aria-hidden="true">${this.leads?.map(lead => this.cable(lead))}</svg>`
   }
 }
 customElements.define('patch-cords', PatchCords)

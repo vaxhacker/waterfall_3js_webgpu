@@ -40,9 +40,10 @@ export class VideoRack extends InstrumentPanel {
     if (!this.isConnected || this.feed === this.watchVideo) return
     this.stop?.()
     this.stop = this.feed = undefined
-    if (this.watchVideo) {
+    const canvas = this.renderRoot.querySelector('canvas')
+    if (this.watchVideo && canvas) {
       this.feed = this.watchVideo
-      this.stop = this.feed(this.renderRoot.querySelector('canvas')!)
+      this.stop = this.feed(canvas)
     }
   }
   private choose(i: number) {
@@ -139,7 +140,7 @@ export class VideoRack extends InstrumentPanel {
         )}
         <video-patch-bay .wire=${wire}></video-patch-bay>
       </div>
-      <footer>${enamel}<strong>${rackWires[wire]![0]}</strong>
+      <footer>${enamel}<strong>${(rackWires[wire] ?? rackWires[0])[0]}</strong>
         <span>${s.rackBypass ? 'Choose a preset or switch the rack on.' : !live.rackMix ? 'Raise Rack wet/dry.' : !on ? 'Switch in a circuit and turn up its level.' : 'Tap a jack or drag the gold plug.'}</span>
         <output>${s.rackBypass ? 'Bypass' : live.rackMix.toFixed(0) + '% wet'}</output>
       </footer>
