@@ -1,3 +1,4 @@
+import { arrangeItem, sequenceSteps } from './sequence-controls'
 import { durationInput } from './duration-input'
 import { editButtons } from './edit-buttons'
 import { jsonFiles, readJSON } from './json-files'
@@ -655,9 +656,10 @@ export class TourEditor extends LitElement {
     const item = this.active
     return html`<div class="placement">
       <div class="step">
-        <button aria-label="Previous scene" ?disabled=${!i} @click=${() => this.select({ index:i - 1, offset:0 })}>${icon('left',16)}</button>
-        <b>${index} / ${cues.length}</b>
-        <button aria-label="Next scene" ?disabled=${!cues[index]} @click=${() => this.select({ index, offset:0 })}>${icon('right',16)}</button>
+        ${sequenceSteps({
+          item: 'scene', size: 16, previous: i > 0, next: index < cues.length,
+          step: direction => this.select({ index: i + direction, offset: 0 }),
+        }, html`<b>${index} / ${cues.length}</b>`)}
       </div>
       <button class="scene-name" aria-label=${`Scene ${index}`} aria-haspopup="dialog"
         aria-description=${`${item.scene}. Choose a scene in the Scene Browser.`}
@@ -666,9 +668,7 @@ export class TourEditor extends LitElement {
         <span>${item.scene}</span>${icon('down', 15)}
       </button>
       <div class="arrange">
-        <button aria-label=${`Move cue ${index} earlier`} ?disabled=${!i} @click=${() => this.move(i, i - 1)}>${icon('left',14)}Earlier</button>
-        <button aria-label=${`Move cue ${index} later`} ?disabled=${!cues[index]} @click=${() => this.move(i, i + 1)}>Later${icon('right',14)}</button>
-        <button aria-label=${`Remove cue ${index}`} ?disabled=${cues.length === 1} @click=${() => this.move(i)}>Remove</button>
+        ${arrangeItem('cue', i, cues.length, to => this.move(i, to))}
       </div>
       <div class="append">
         <button @click=${() => this.add()}>+ Scene</button>

@@ -1,0 +1,115 @@
+import { html, nothing, type TemplateResult } from 'lit'
+import { brand } from '../brand'
+import { presets, type Settings } from '../sim/settings'
+import { tours, withFollow, type Follow, type Tour, type TourPlayer } from '../sim/tours'
+import { icon, logo } from './icons'
+import { sequenceSteps } from './sequence-controls'
+import { action } from './shared'
+import { cueChooser, tourHold } from './tours'
+
+export function toolbarBrand(openHelp: () => void) {
+  return html`
+    <a
+      class="brand"
+      href=${brand.repository}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="View source on GitHub"
+      aria-label=${`${brand.name} source on GitHub`}
+      >${logo}${brand.wordmark}</a
+    >
+    <button class="mobile-help" aria-label="Open controls" @click=${openHelp}>
+      ${logo}
+    </button>
+  `
+}
+
+interface SceneChooser {
+  tour: TourPlayer | null
+  index: number
+  popup: string | null
+  presenting: boolean
+  mixing: boolean
+  mixCollapsed: boolean
+  macrosOpen: boolean
+  ready: boolean
+  live: Settings
+  random: TemplateResult | typeof nothing
+  stepScene(direction: -1 | 1): void
+  stepCue(direction: -1 | 1): void
+  jumpToCue(index: number): void
+  menu(name: 'tours' | 'presets', event: MouseEvent): void
+  openMix(): void
+  toggleMacros(): void
+  holdTour(): void
+  followTour(tour: Tour): void
+  stopTour(): void
+}
+
+export function sceneChooser(state: SceneChooser) {
+  const { tour, live } = state
+  const showTours = state.popup === 'tours'
+  return html`
+    <div class="preset">
+      <div class="glass chooser">
+        ${
+          tour
+            ? sequenceSteps({
+                item: 'cue', size: 17, buttonClass: 'square',
+                previous: !!(tour.position || tour.tour.loop || tour.departing), next: !!tour.next,
+                previousTitle: 'Previous cue (←)', nextTitle: 'Next cue (→) · Press again to move on sooner',
+                step: state.stepCue,
+              }, cueChooser(tour, state.jumpToCue))
+            : html`${action('left', 'Previous preset', () => state.stepScene(-1), 17)}
+                <button
+                  class="scene"
+                  aria-expanded=${state.popup === 'presets'}
+                  @click=${(e: MouseEvent) => state.menu('presets', e)}
+                >
+                  ${icon('gallery', 16)} <span>${presets[state.index]!.name}</span
+                  ><small>${String(state.index + 1).padStart(2, '0')} / ${presets.length}</small
+                  >${icon(state.popup === 'presets' ? 'up' : 'down', 15)}
+                </button>
+                ${action('right', 'Next preset', () => state.stepScene(1), 17)}`
+        }
+        ${state.random}
+        ${
+          !tour
+            ? html`<button
+                class="mix-launch"
+                aria-label="Scene crossfader"
+                aria-pressed=${state.mixing}
+                aria-expanded=${state.mixing && !state.mixCollapsed}
+                aria-keyshortcuts="/"
+                title="Blend two live scenes with a crossfader (/)"
+                ?disabled=${!state.ready}
+                @click=${state.openMix}
+              >
+                A/B<span> mix</span>
+              </button>`
+            : nothing
+        }
+        ${state.presenting ? nothing : html`<studio-launch kind="macros" .settings=${live} .expanded=${state.macrosOpen}
+          @toggle-window=${state.toggleMacros}></studio-launch>`}
+        <div class="tour-actions">
+          ${tour ? tourHold(tour, state.holdTour) : nothing}
+          ${tour ? html`<follow-action compact .tour=${tour.tour}
+            @follow-change=${({ detail }: CustomEvent<Follow>) => state.followTour(withFollow(tour.tour, detail))}></follow-action>` : nothing}
+          ${tour ? html`<button class="stop" aria-label="Stop tour"
+            title=${`Stop ${tour.tour.name} · ${tour.position + 1} / ${tour.tour.cues.length}`}
+            @click=${state.stopTour}><span class="stop-mark"></span></button>` : nothing}
+          <button
+            class="tour-options"
+            aria-label="Choose a tour"
+            title=${tour ? `${tour.tour.name} · Browse or edit tours (F)` : 'Browse tours (F)'}
+            aria-expanded=${showTours}
+            @click=${(e: MouseEvent) => state.menu('tours', e)}
+          >
+            ${tour ? nothing : icon('slideshow', 16)}<span>Tours</span>
+            ${!tour ? html`<small>${tours.length}</small>` : nothing}${icon(showTours ? 'up' : 'down', 14)}
+          </button>
+        </div>
+      </div>
+    </div>
+  `
+}

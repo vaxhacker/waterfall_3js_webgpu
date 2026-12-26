@@ -91,7 +91,7 @@ import type { AgentHost, View } from './webmcp/host'
 import { plainText } from './sim/plain-text'
 import { readCredit } from './sim/shared-document'
 import './ui/link-button'
-import { leftBehind, reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
+import { leftBehind, reloadAfterFailure, resumeAfterReload, retried } from './ui/release'
 import { joinTours, randomTour } from './sim/next-tour'
 import { RandomScenes } from './sim/random-scene'
 import type { Intro } from './sim/tour-intro'
@@ -104,14 +104,12 @@ import {
   sceneIndex,
   cueSettings,
   type Cue,
-  type Follow,
   type Tour,
-  withFollow,
 } from './sim/tours'
 import { carried, defaultSlides, editUnderway, goesAlong, isBlend, personalKeys, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
-import { savedTours, cueChooser, isListed, keepFollow, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
+import { savedTours, isListed, keepFollow, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing, type TemplateResult } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
@@ -121,10 +119,12 @@ import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
 import { cameraMoves } from './sim/camera'
 import { controls, copySettings, defaults, type Parameter, preset, presets, settingNames, tools, type Settings, type Tool } from './sim/settings'
-import { brand } from './brand'
+import { helpOverlay, type HelpSection } from './ui/help-overlay'
+import { hints, toolDock } from './ui/tool-dock'
+import { sceneChooser, toolbarBrand } from './ui/scene-chooser'
 import './ui/identity'
 import './ui/release-notes'
-import { icon, logo } from './ui/icons'
+import { icon } from './ui/icons'
 import { action } from './ui/shared'
 import { shellStyles } from './ui/style'
 import './ui/pour'
@@ -163,53 +163,6 @@ import type { SceneStudio, StudioMode } from './ui/studio'
 type InputJump = InputDestination | { picture: number | null } | { matrix: true }
 type StudioId = 'input' | 'macros' | 'mixer' | 'color' | 'timeline' | 'explorer'
 const keptMixHint = 'Mix kept · Select A/B to adjust it'
-const hints: Record<Tool, string> = {
-  Orbit: 'Drag to orbit · Scroll to zoom · Shift + drag to pan',
-  Pour: 'Hold and drag over the pool to pour',
-  Splash: 'Click or flick to toss water · B freezes and orbits the spray',
-  Skip: 'Click to aim or drag across the pool to skip a stone',
-  Drop: 'Click to drop · Flick to throw · Choose the object with the arrow',
-}
-const help = [
-  ['Orbit, zoom, pan', 'Drag · Scroll · Shift + drag'],
-  ['Orbit with any tool', 'Alt + drag'],
-  ['Select tool · Drop stick', '1 – 5 · 6'],
-  ['Fly · Lift · Boost', 'WASD · Q/E · Shift'],
-  ['Turn upside down', 'I'],
-  ['Randomize · Scene JSON', 'X · J'],
-  ['Undo · Redo', 'Ctrl/⌘ Z · Shift Z'],
-  ['History', 'Hold Undo'],
-  ['Pause or resume', 'Space'],
-  ['Step 1/120 second', '.'],
-  ['Freeze and orbit droplets', 'B'],
-  ['Reset camera and lens', 'R'],
-  ['Wide view of the falls', 'Shift + R'],
-  ['Previous or next scene', '← → · [  ]'],
-  ['Random scene', '0'],
-  ['A/B scene crossfader', '/'],
-  ['Previous or next tour cue', '← → · PgUp PgDn'],
-  ['First or last cue', 'Home · End'],
-  ['Hold or resume tour', 'T'],
-  ['Leave presentation view', 'Esc'],
-  ['Show equations', 'M'],
-  ['Explorer · every setting, tags and changes', 'N · Y'],
-  ['Open the setting on an Explorer row', 'Shift Enter'],
-  ['Scene macros', 'K'],
-  ['Channel mixer', 'L'],
-  ['Input and sidechain', 'O'],
-  ['K0LORS · color EQ, palette, tone and zones', 'G'],
-  ['Loupe · click to pin, wheel to zoom', '7'],
-  ['Open the focused tool editor', 'Hold · ↓'],
-  ['Volume, from the sound button', 'Hold · ↓'],
-  ['Probe · pin or drag a ramp', 'P'],
-  ['Photo · up to 16K', 'Shift P'],
-  ['Quick PNG', 'C'],
-  ['Copy PNG', 'Shift C · Ctrl/⌘ C'],
-  ['Record / stop video', 'V'],
-  ['Browse tours · Instant replay', 'F · U'],
-  ['Hide or show controls', 'H'],
-  ['Keyboard shortcuts', '?'],
-]
 const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 /** The page was reloaded or reached with Back or Forward, so its link has been followed before. */
 const cameBack = () => performance.getEntriesByType('navigation').some((entry) =>
@@ -612,7 +565,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private popup: Popup = null
   private magnifying = false
   private loupeSettings = { ...loupeDefaults }
-  private helpSection: 'Controls' | 'Changes' | 'Credits' = 'Controls'
+  private helpSection: HelpSection = 'Controls'
   private math = false
   private macrosOpen = false
   private mixerOpen = false
@@ -3341,97 +3294,18 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const soundLabel = enabled ? 'Mute waterfall'
       : this.lab.chain.mode === 'Mic' ? 'Disconnect mic and enable waterfall audio' : 'Enable waterfall audio'
     const tour = this.tour
-    const showTours = this.popup === 'tours'
     return html`<header class=${this.presenting ? 'top presenting' : 'top'}
       @pointermove=${this.magnifying ? this.aimThroughToolbar : nothing}>
-      <a
-        class="brand"
-        href=${brand.repository}
-        target="_blank"
-        rel="noopener noreferrer"
-        title="View source on GitHub"
-        aria-label=${`${brand.name} source on GitHub`}
-        >${logo}${brand.wordmark}</a
-      >
-      <button class="mobile-help" aria-label="Open controls" @click=${() => this.menu('help')}>
-        ${logo}
-      </button>
-      <div class="preset">
-        <div class="glass chooser">
-          ${
-            tour
-              ? html`
-                  <button
-                    class="square"
-                    aria-label="Previous cue"
-                    title="Previous cue (←)"
-                    ?disabled=${!tour.position && !tour.tour.loop && !tour.departing}
-                    @click=${() => this.stepCue(-1)}
-                  >
-                    ${icon('left', 17)}
-                  </button>
-                  ${cueChooser(tour, this.jumpToCue)}
-                  <button
-                    class="square"
-                    aria-label="Next cue"
-                    title="Next cue (→) · Press again to move on sooner"
-                    ?disabled=${!tour.next}
-                    @click=${() => this.stepCue(1)}
-                  >
-                    ${icon('right', 17)}
-                  </button>
-                `
-              : html`${action('left', 'Previous preset', () => this.stepScene(-1), 17)}
-                  <button
-                    class="scene"
-                    aria-expanded=${this.popup === 'presets'}
-                    @click=${(e: MouseEvent) => this.menu('presets', e)}
-                  >
-                    ${icon('gallery', 16)} <span>${presets[this.index]!.name}</span
-                    ><small>${String(this.index + 1).padStart(2, '0')} / ${presets.length}</small
-                    >${icon(this.popup === 'presets' ? 'up' : 'down', 15)}
-                  </button>
-                  ${action('right', 'Next preset', () => this.stepScene(1), 17)}`
-          }
-          ${this.presenting ? nothing : this.randomButton()}
-          ${
-            !tour
-              ? html`<button
-                  class="mix-launch"
-                  aria-label="Scene crossfader"
-                  aria-pressed=${!!this.lab.crossfader}
-                  aria-expanded=${!!this.lab.crossfader && !this.mixCollapsed}
-                  aria-keyshortcuts="/"
-                  title="Blend two live scenes with a crossfader (/)"
-                  ?disabled=${!this.lab.ready}
-                  @click=${() => this.openMix()}
-                >
-                  A/B<span> mix</span>
-                </button>`
-              : nothing
-          }
-          ${this.presenting ? nothing : html`<studio-launch kind="macros" .settings=${live} .expanded=${this.macrosOpen}
-            @toggle-window=${this.toggleMacros}></studio-launch>`}
-          <div class="tour-actions">
-            ${tour ? tourHold(tour, this.holdTour) : nothing}
-            ${tour ? html`<follow-action compact .tour=${tour.tour}
-              @follow-change=${({ detail }: CustomEvent<Follow>) => this.followTour(withFollow(tour.tour, detail))}></follow-action>` : nothing}
-            ${tour ? html`<button class="stop" aria-label="Stop tour"
-              title=${`Stop ${tour.tour.name} · ${tour.position + 1} / ${tour.tour.cues.length}`}
-              @click=${this.stopTour}><span class="stop-mark"></span></button>` : nothing}
-            <button
-              class="tour-options"
-              aria-label="Choose a tour"
-              title=${tour ? `${tour.tour.name} · Browse or edit tours (F)` : "Browse tours (F)"}
-              aria-expanded=${showTours}
-              @click=${(e: MouseEvent) => this.menu('tours', e)}
-            >
-              ${tour ? nothing : icon('slideshow', 16)}<span>Tours</span>
-              ${!tour ? html`<small>${tours.length}</small>` : nothing}${icon(showTours ? 'up' : 'down', 14)}
-            </button>
-          </div>
-        </div>
-      </div>
+      ${toolbarBrand(() => this.menu('help'))}
+      ${sceneChooser({
+        tour, live, index: this.index, popup: this.popup, presenting: this.presenting,
+        mixing: !!this.lab.crossfader, mixCollapsed: this.mixCollapsed, ready: this.lab.ready,
+        macrosOpen: this.macrosOpen, toggleMacros: this.toggleMacros, openMix: () => this.openMix(),
+        random: this.presenting ? nothing : this.randomButton(),
+        stepScene: direction => this.stepScene(direction), stepCue: this.stepCue, jumpToCue: this.jumpToCue,
+        menu: (name, event) => this.menu(name, event),
+        holdTour: this.holdTour, followTour: next => this.followTour(next), stopTour: this.stopTour,
+      })}
       ${tour && this.presenting ? html`<div class="next-tour"><span role="status">${this.message}</span></div>` : nothing}
       ${this.lab.programFade.black && !this.apps.has('videofx') ?
         html`<button class="bring-back" @click=${this.fadeProgram}>Fade back up</button>` : nothing}
@@ -3462,88 +3336,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     </header>`
   }
   private dock(live: Settings) {
-    const { sim, tool } = this.lab
-    const text =
-      (this.lab.recovering ? 'Restoring graphics…' : this.message) ||
-      (this.magnifying ? '' : sim.paused
-        ? this.probing ? 'Time frozen · Z changes source · + or − sets area' : 'Time frozen · Drag to orbit · B for cinematic orbit'
-        : tool === 'Skip' && sim.skips
-          ? `${sim.skips} skips`
-          : '')
-    return html`<div class="glass dock" role="toolbar" aria-label="Interaction tools">
-      ${
-        !this.magnifying && tool === 'Drop' && live.ball === 'Stick' && !this.message
-          ? html`<div class="hint wood">
-              <span>${sim.paused ? 'Paused' : sim.hearth.state} · ${Math.round(100 * sim.hearth.heat)}%</span>
-              ${this.lab.settings.fire ? html`<button @click=${() => this.stick('Fire')}>Toss into fire</button>` : nothing}
-              <button @click=${() => this.stick('Lift')}>
-                ${sim.hearth.state === 'Heating' ? 'Pull out' : 'Pick up'}
-              </button>
-              <button @click=${() => this.stick('Pool')}>
-                ${sim.hearth.heat > 0 ? 'Quench' : 'Toss into pool'}
-              </button>
-            </div>`
-          : live.pourLocked && !this.message
-            ? html`<div class="hint wood">
-                <span>${live.nozzle} flowing</span
-                ><button
-                  @click=${() => this.change(new CustomEvent('tune', { detail: { pourLocked: false } }))}
-                >
-                  Stop pour
-                </button>
-              </div>`
-            : text
-              ? html`<div class="hint" role="status">${text}</div>`
-              : nothing
-      }
-      ${tools.map((t, i) => {
-        const editor = toolIds[t]
-        return html`<div class="tool-pair">
-          <button
-            class="tool"
-            title=${`${t === 'Drop' ? live.ball + ' · ' : ''}${hints[t]} (${i + 1}) · Hold or press ↓ to edit`}
-            aria-pressed=${!this.magnifying && !this.probing && tool === t}
-            data-editor=${editor}
-            aria-description=${`Click to use ${t}. Hold or press ↓ to open its editor.`}
-            aria-keyshortcuts=${String(i + 1)}
-            ${holdAction(() => this.tool(t, 'hold'))}
-            @click=${() => this.tool(t, 'tap')}
-          >
-            ${icon(t === 'Drop' && live.ball === 'Stick' ? 'Stick' : t, 22)}${t}
-          </button>
-        </div>`
-      })}
-      <div class="tool-pair">
-        <button class="tool" aria-label="Loupe · Magnifying glass" aria-keyshortcuts="7" data-editor="loupe"
-          aria-pressed=${this.magnifying}
-          ${holdAction(() => this.editTool('loupe'))}
-          @click=${() => this.toggleLoupe()}
-          title="Loupe (7) · Hold or press ↓ to edit. Click the image to pin, drag to move, wheel to zoom.">
-          ${icon('loupe', 22)}Loupe
-        </button>
-      </div>
-      <div class="line"></div>
-      <div class="history">${this.historyButton('undo', 19)}${this.historyButton('redo', 19)}</div>
-      <div class="transport">
-        <button
-          class="pause"
-          aria-label=${sim.paused ? 'Resume' : 'Pause'}
-          title="Play / pause (Space)"
-          @click=${this.pause}
-        >
-          ${icon(sim.paused ? 'play' : 'pause', 21)}
-        </button>
-        ${sim.paused ? action('step', 'Advance one step (.)', () => this.lab.step(), 17) : nothing}
-        <div class="speed">
-          <button
-            title="Time scale" aria-label="Time scale"
-            @click=${() => this.openInstrument('speed')}
-          >
-            ${live.timeScale.toFixed(2)}× ${icon('clock', 15)}
-          </button>
-        </div>
-      </div>
-    </div>`
+    const { tool, sim, settings, recovering } = this.lab
+    return toolDock({
+      tool, sim, live, recovering, fire: !!settings.fire, message: this.message,
+      magnifying: this.magnifying, probing: this.probing,
+      history: html`${this.historyButton('undo', 19)}${this.historyButton('redo', 19)}`,
+      use: (tool, gesture) => this.tool(tool, gesture),
+      stick: action => this.stick(action),
+      stopPour: () => this.change(new CustomEvent('tune', { detail: { pourLocked: false } })),
+      editLoupe: () => this.editTool('loupe'), toggleLoupe: () => this.toggleLoupe(),
+      pause: () => this.pause(), step: () => this.lab.step(), speed: () => this.openInstrument('speed'),
+    })
   }
   private historyButton(name: 'undo' | 'redo', size: number) {
     const { edits } = this
@@ -3557,7 +3360,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       aria-description="Hold or press ↓ to open the history."
       ${holdAction(() => void this.openInstrument('history'))} @click=${() => edits[name]()}>${icon(name, size)}</button>`
   }
-  private readHelp(section: 'Controls' | 'Changes' | 'Credits') {
+  private readHelp(section: HelpSection) {
     const back = this.helpSection
     this.helpSection = section
     this.requestUpdate()
@@ -3569,66 +3372,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
   }
   private shortcuts() {
-    return html`<div class="scrim" @click=${() => this.menu(null)}>
-      <section
-        class="glass help"
-        role="dialog"
-        aria-modal="true"
-        aria-label=${this.helpSection}
-        @click=${(e: Event) => e.stopPropagation()}
-      >
-        <header>
-          <h2>${this.helpSection === 'Controls' ? html`${icon('keys')}Controls` : this.helpSection}</h2>
-          <span class="release-id"><span title=${versionLabel} aria-label="Release version">${versionLabel}</span>
-            ${version ? html`<copy-value compact label="Copy version number" .item=${version}></copy-value>` : nothing}</span>
-          ${action('close', 'Close', () => this.menu(null))}
-        </header>
-        <nav aria-label="Help pages">
-          ${this.helpSection === 'Controls' ? (['Changes','Credits'] as const).map(page =>
-            html`<button type="button" class="credits-link" data-help=${page}
-              @click=${() => this.readHelp(page)}>${page}</button>`)
-            : html`<button type="button" class="credits-link" data-help="Controls"
-              @click=${() => this.readHelp('Controls')}>← Controls</button>`}
-        </nav>
-        ${this.helpSection === 'Changes' ? html`<release-notes></release-notes>`
-          : this.helpSection === 'Credits' ? html`<company-credits></company-credits>` : html`<p>
-          Select Splash, flick across the pool, then press B mid-flight. Zoom through the suspended droplets
-          or advance time one step at a time.
-        </p>
-        ${help.map(([label, key]) => html`<div>${label}<kbd>${key}</kbd></div>`)}
-        <footer>
-          <button
-            @click=${() => {
-              this.home()
-              this.menu(null)
-            }}
-          >
-            ${icon('focus', 17)} Recenter
-          </button>
-          <button
-            @click=${() => {
-              this.bullet()
-              this.menu(null)
-            }}
-          >
-            ${icon('atom', 17)} Frozen orbit
-          </button>
-        </footer>
-        <a
-          class="source"
-          target="_blank"
-          rel="noopener noreferrer"
-          href=${brand.repository}
-          >Source on GitHub <span aria-hidden="true">↗</span></a
-        >
-        <a
-          class="source license"
-          target="_blank"
-          rel="license noopener noreferrer"
-          href=${brand.repository + '/blob/main/LICENSE'}
-          >AGPL v3</a
-        >
-        <div class="mobile-options">
+    return helpOverlay({
+      section: this.helpSection, read: page => this.readHelp(page), close: () => this.menu(null),
+      recenter: () => this.home(), freeze: () => this.bullet(),
+      options: html`
           ${this.randomButton()}
           ${this.sceneButtons()}
           ${action('share', 'Share or open', () => this.share())}
@@ -3636,20 +3383,22 @@ export class CascadeLab extends LitElement implements HistoryShell {
           ${this.soundButton('Toggle audio')}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
           ${action('hide', 'Hide controls', () => this.hide())}
-        </div>`}
-      </section>
-    </div>`
+      `,
+    })
   }
   /** Both an embedded editor and a standalone editor send their events to
    * exactly one containing window. Keep the editor as a direct slotted child. */
-  private appWindow(id: EditorId, content: TemplateResult, hidden: boolean) {
+  private appWindow(id: EditorId | 'explorer' | 'macros', content: TemplateResult, hidden: boolean) {
     const { lab } = this
+    const heading = id === 'explorer' ? 'Explorer' : id === 'macros' ? 'Scene macros'
+      : id === 'mixer' ? 'Channel mixer' : appDirectory[id].title
     const mix = id === 'input' && lab.crossfader
     const subtitle = mix ? 'Editing ' + mix.side + ' · Mix ' + Math.round(100 * mix.position) + '% B'
+      : id === 'explorer' && lab.crossfader ? 'Editing ' + lab.crossfader.side
       : id === 'timeline' ? undefined : presets[this.index]?.name
     return html`<studio-window id=${id} class=${isInstrument(id) ? 'instrument' : nothing}
       ?tool=${isToolApp(id)} ?opaque=${isInstrument(id) && isOpaque(id)}
-      .heading=${id === 'mixer' ? 'Channel mixer' : appDirectory[id].title} .subtitle=${subtitle}
+      .heading=${heading} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
       @hearth-action=${this.hearthAction}
@@ -3871,10 +3620,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting
         ? this.appWindow('timeline', editor('timeline'), cover) : nothing)}
-      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer"
-          @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
-          .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
-          @dismiss=${this.toggleExplorer} ?hidden=${cover}>
+      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? this.appWindow('explorer', html`
           <settings-explorer .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
             @show-toaster=${async (e: CustomEvent<boolean>) => {
               if (this.mixCollapsed) this.openMix()
@@ -3884,16 +3630,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : now.live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
-            @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
-            @open-instrument=${this.showInstrument}
-            @open-macros=${this.openMacros} @open-mixer=${this.openMixer}
-            @restart-recipe=${this.restartRecipe}
-            @test-splash=${this.testSplash} @test-skip=${this.testSkip}
-            @reset-patterns=${this.resetPatterns} @hearth-action=${this.hearthAction}
-            @play-tour=${this.startTour} @upstream=${this.goUpstream}
-            @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
-          </settings-explorer>
-        </studio-window>` : nothing)}
+            @restart-recipe=${this.restartRecipe} @reset-patterns=${this.resetPatterns}
+            @play-tour=${this.startTour}></settings-explorer>`, cover) : nothing)}
       <slot name="launch" class=${this.error || !lab.ready ? 'loading' : nothing}></slot>
       ${
         this.hiddenUI
@@ -3940,17 +3678,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
                   ? this.appWindow('input', editor('input'), away) : nothing)}
                 ${this.mixerOpen ? this.appWindow('mixer', editor('mixer'), away) : nothing}
                 ${
-                  this.macrosOpen ? html`<studio-window id="macros" heading="Scene macros"
-                      @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
-                      ?front=${this.foreground === 'macros'}
-                      .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
-                      ?hidden=${away}>
+                  this.macrosOpen ? this.appWindow('macros', html`
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name} .wearing=${this.track.wearing}
                       .tourName=${this.tour?.tour.openMacros ? this.tour.tour.name : undefined}
                       .base=${seen.base}
                       .settings=${separate ? seen.frame() : seen.live}
-                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
-                  </studio-window>` : nothing
+                      ></scene-macros>`, away) : nothing
                 }
                 ${repeat(this.apps, id => id, id => this.appWindow(id, editor(id), away))}
       ${
