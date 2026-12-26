@@ -73,7 +73,7 @@ h1 { margin: 0; font: 900 italic 35px/.95 var(--desk-font); letter-spacing: -.05
 }
 .display span { margin-left: auto; }
 maker-mark { --maker-size: 14px; --maker-font: var(--desk-font); --maker-ink: #e2e1da; }
-.sounds { grid-area: sounds; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: center; gap: 10px; }
+.sounds { grid-area: sounds; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: center; gap: 10px; }
 .sounds > button, .paths button {
   border: 1px solid #090b0b;
   border-radius: 4px;
@@ -154,10 +154,13 @@ parameter-routes::part(connected) { background: var(--signal); color: #131918; }
   h1 { font-size: 27px; }
   .model p { max-width: 12em; font-size: 9px; letter-spacing: .055em; }
   .display { min-width: 0; padding: 8px; font-size: clamp(11px, 3.5cqw, 15px); gap: .75ch; }
-  .sounds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 6px; }
+  .sounds { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 6px; }
   .sounds > button { gap: 6px; padding: 0; font-size: 12px; letter-spacing: .035em; }
   .sounds parameter-routes { grid-column: 1 / -1; justify-self: end; }
   .paths button { font-size: clamp(9px, 2.8cqw, 12px); }
+}
+@container (width < 390px) {
+  .sounds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (width < 315px) {
   article { padding-inline: 9px; }

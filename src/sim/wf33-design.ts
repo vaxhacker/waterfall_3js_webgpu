@@ -1,7 +1,7 @@
 /**
  * WF-33: a small vector synthesizer. Four elements stand in the corners
  * of a square, and one stick blends them, by hand or along a path that runs in
- * time with the music. Here are its three sounds and its settings. The notes
+ * time with the music. Here are its sounds and its settings. The notes
  * are in wf33-score.ts, the path in wf33-path.ts, the sound in wf33-kernel.ts.
  */
 import { defineDials } from './dials'
@@ -34,9 +34,8 @@ interface BentElement extends Shape {
 }
 export type Wf33Element = WaveElement | BentElement
 
-/** In reading order: top left, top right, bottom left, bottom right. The left
- * two are drawn waves and the right two bent ones, so sideways changes the
- * kind of sound and upward its mood. */
+/** In reading order: top left, top right, bottom left, bottom right. Brine uses
+ * four drawn waves. The first three sounds use bent waves on the right. */
 type Corners = readonly [Wf33Element, Wf33Element, Wf33Element, Wf33Element]
 
 // ── Sounds ──────────────────────────────────────────────────────────────
@@ -49,7 +48,7 @@ export interface Wf33Sound {
   corners: Corners
 }
 
-export const wf33Sounds: readonly [Wf33Sound, Wf33Sound, Wf33Sound] = [
+export const wf33Sounds: readonly Wf33Sound[] = [
   {
     name: 'Vapor',
     hint: 'Slow chords that turn from voices to glass.',
@@ -83,6 +82,17 @@ export const wf33Sounds: readonly [Wf33Sound, Wf33Sound, Wf33Sound] = [
       { name: 'Wood', ratio: 1, bend: 2.6, settle: 0.25, fall: 0.09, level: 1, octave: 0, attack: 0.002, decay: 0.4, sustain: 0.2, release: 0.12 },
     ],
   },
+  {
+    name: 'Brine',
+    hint: 'Slow chords from Legowelt’s SY35 and JV-2080 tones. Drift up from a soft pulse to birds and a North Sea gong.',
+    part: 'Chords',
+    corners: [
+      { name: 'Bird', table: 'Bird', level: 0.4, octave: 0, attack: 0.18, decay: 2.1, sustain: 0.52, release: 1.8 },
+      { name: 'Gong', table: 'Gong', level: 0.44, octave: 0, attack: 0.025, decay: 3.8, sustain: 0.28, release: 2.4 },
+      { name: 'Pond', table: 'Pond', level: 0.54, octave: 0, attack: 0.55, decay: 2.8, sustain: 0.92, release: 1.6 },
+      { name: 'Pulse', table: 'Pulse', level: 0.39, octave: -1, attack: 0.85, decay: 3.4, sustain: 0.84, release: 1.4 },
+    ],
+  },
 ]
 
 // ── Settings ────────────────────────────────────────────────────────────
@@ -103,7 +113,7 @@ export const wf33 = defineDials({
   ],
   audioWf33Sound: [
     0, 'WF-33 sound', 0, wf33Sounds.length - 1, 1, '',
-    'Choose Vapor, Chimes or Engine. Each has four elements of its own.',
+    'Choose Vapor, Chimes, Engine or Brine. Each has four elements of its own.',
   ],
 
   // The stick
