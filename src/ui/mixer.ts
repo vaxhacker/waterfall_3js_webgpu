@@ -1,5 +1,4 @@
 import { sourceIcon } from './app-activity'
-import { isColor } from '../sim/color-design'
 import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
@@ -43,9 +42,10 @@ import './device-power'
 import rackStyles from './styles/app-rack.css'
 import mixerSkin from './styles/mixer.css'
 
-const titles:Record<Editor,string>={
+// Only fixed rows use this table. Inserts get their names from the rack.
+const titles = {
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  BLKH0LE:'BLKH0LE', FUMAR0LE:'FUMAR0LE', AUDIOWARMER:'AUDIOWARMER', Gate:'Gate', TURBULENCE:'TURBULENCE', Spectrum:'Spectral delay', Trails:'Stereo trails', Peak:'Peak limiter', Dotted:'Dotted echo', Drive:'Overdrive', Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Bitcrusher', Limiter:'Limiter'
+  BLKH0LE:'BLKH0LE', Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
 const maker = html`<div class="maker" aria-hidden="true">
   <div class="plate"><company-seal></company-seal><i>${brand.company}</i></div>
@@ -222,7 +222,8 @@ export class SoundMixer extends AudioPanel {
     this.track=track
     this.short=false
     if(device) {
-      if (isColor(device) || device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='BLKH0LE' || device==='FUMAR0LE' || device==='AUDIOWARMER' || device==='Gate' || device==='Converter') this.effects.open(track,device)
+      const insert = availableEffects(track).find(effect => effect === device)
+      if (insert) this.effects.open(track, insert)
       else this.fold(device,false)
     }
     const request=++this.selectionId

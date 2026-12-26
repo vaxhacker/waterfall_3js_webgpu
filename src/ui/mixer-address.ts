@@ -1,7 +1,6 @@
-import { colorNames } from '../sim/color-design'
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
-import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
+import { type TrackId, type Processor, insertOwners, trackName } from '../sim/insert-design'
 import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
 import type { Field } from './fields'
 import { reverbDefaults } from '../sim/reverb-design'
@@ -12,11 +11,6 @@ export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter
 export interface MixerAddress {
   track:TrackId
   device?:Editor
-}
-export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate',...colorNames,'Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate',...colorNames]
-  return ['Source','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate',...colorNames]
 }
 
 const otherSources:readonly [RegExp,Bus][]=[

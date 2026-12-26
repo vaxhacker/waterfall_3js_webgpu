@@ -31,7 +31,8 @@ import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import { isBlend } from './transition'
 import type { SoundScene } from './soundscape'
-import { createStudio, deckLoudness, soundLibrary } from './sound-studio'
+import { createStudio, soundLibrary } from './sound-studio'
+import { deckLoudness } from './deck-level'
 import { eqProbe } from './insert-path'
 
 // The renderer owns the two simulations. Read their clocks, listener
