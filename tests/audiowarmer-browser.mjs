@@ -41,8 +41,10 @@ export async function checkWarmth(page) {
     await face.getByRole('switch', { name: 'AUDIOWARMER' }).click()
     assert.equal(await read('Bypass'), 1)
     assert.match(await face.locator('em[role=status]').innerText(), /Bypassed/)
-    // Slow and thick puts the Heat pointer near a diagonal, where the
-    // corners of the old hidden pointer protruded from a phone-sized rack.
+    // At minimum Heat the old, transparent pointer sat at 45 degrees
+    // to the axes. Its corners widened the scroll area on a phone.
+    await heat.press('Home')
+    assert.equal(await read('Drive'), 0)
     for (const width of [890, 720, 700, 640, 480, 404, 390, 360, 320, 295, 250]) {
       const report = await face.evaluate(async (el, width) => {
         el.style.width = width + 'px'
