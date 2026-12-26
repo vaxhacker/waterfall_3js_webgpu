@@ -115,7 +115,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Scene tools
 
-- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 439 presets using the Ultra photorealistic material mode. Browse [all 498 scenes](CATALOG.md#scenes).
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 448 presets using the Ultra photorealistic material mode. Browse [all 510 scenes](CATALOG.md#scenes).
 - [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](../renders/World-Falls.webp) show the differences.
 - [x] **Waterfall designer** has 13 profiles and 16 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve, gathering, [uneven spacing, the notch pattern, fraying and thread flow](RIBBONS.md). Profile sketches and the shader share the same parameters. [Shape comparison](../renders/Designer.webp).
 - [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](../renders/Headwaters.webp).
@@ -133,7 +133,7 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Gallery and controls
 
 - [x] **Load and Morph to** on scene cards, search by effect or skybox, and a full set of stills rendered with the engine. Animated previews have their own camera, simulation, wave field and render targets.
-- [x] **Programmable tours** with [94 built-in sequences](CATALOG.md#tours). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](GUIDE.md#build-a-tour) includes a working script.
+- [x] **Programmable tours** with [95 built-in sequences](CATALOG.md#tours). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](GUIDE.md#build-a-tour) includes a working script.
 - [x] **Live two-scene morphs** keep both views in motion. Soft morph crossfades them. Cascade morph warps the two images and staggers the controls. The arriving wave grid, camera and simulation keep running at the handoff.
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.

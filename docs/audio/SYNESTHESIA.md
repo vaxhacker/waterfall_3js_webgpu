@@ -18,6 +18,18 @@ Choose [Synesthesia](https://thewaterfall.co/#t=nzujdf) in **Tours** and enable 
 
 LFO A animates the picture in each scene. The sound follows the pixels inside the box. Try orbiting away from the subject while the animation runs.
 
+## Play Afterimages with one hand
+
+Start [Afterimages](https://thewaterfall.co/#t=1qokanb) or search **Scenes** for `#afterimages`. Each of the twelve scenes sends one picture level to two sound controls. One rises as the other falls. Leave the world running, turn on sound and move the box in **Sens0R → Synesthesia**. You can play the whole scene by moving that box.
+
+| Try this scene | Move the box | Listen for |
+| --- | --- | --- |
+| [The Medusa Parasol](https://thewaterfall.co/#p=yo8zbt) | From the dark center to a colored jellyfish | Chroma widens the reverb and lowers the roar. |
+| [Saturn Has a Loose Thread](https://thewaterfall.co/#p=1s8mqtp) | Across the moving edge of the mirror | Change brings up the spray and draws the reverb inward. |
+| [The Last Disc in the Pool](https://thewaterfall.co/#p=xt9pen) | From a cyan reflection into the dark center | As Hue falls, the dotted echo recedes and the low water returns. |
+
+To make a second version, keep the box still and use the eyedropper to pick a different color in the last scene. Compare the two versions in **A/B**.
+
 ## Duck the roar with light
 
 1. Try **Hidden Sanctuary** with the simulation running. Open **Apps → Sens0R → Synesthesia**, or search Apps for **Synesthesia** and open **Sens0R**.

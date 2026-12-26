@@ -1,3 +1,4 @@
+import { afterimages } from './afterimages'
 import { listening, openChannel, receiver } from './listening'
 import { scenes as waterwayScenes } from './waterway-tour'
 import { betweenTwoSeconds, heldWater } from './zero-tour'
@@ -154,4 +155,5 @@ export const reels: Reel[] = [
   { name: 'Follow the Water', scenes: waterwayScenes },
   { name: 'The River Is the Pickup', scenes: listening },
   { name: 'APOLLO · Open Channel', scenes: receiver, cues: openChannel },
+  { name: 'Afterimages', scenes: afterimages },
 ]
