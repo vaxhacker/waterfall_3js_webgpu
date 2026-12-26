@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { access, readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gpuLanes } from '../tests/test-plan.mjs'
 
 // The native driver owns device and pipeline caches for the lifetime of a
 // process. Release them between suites so small machines can run the lot.
@@ -16,17 +17,19 @@ try {
   )
 }
 
+const lanes = gpuLanes()
 const suites = []
 const tests = resolve(root, 'tests')
 for (const name of (await readdir(tests, { recursive: true })).sort()) {
   if (!name.endsWith('.test.mjs')) continue
   const file = resolve(tests, name)
   if ((await readFile(file, 'utf8')).includes('process.env.CASCADE_DAWN') && name !== 'runner.test.mjs')
-    suites.push(file)
+    suites.push(`tests/${name.replaceAll('\\', '/')}`)
 }
 if (!suites.length) throw new Error('No WebGPU suites found')
-console.log(`Running ${suites.length} WebGPU suites in separate processes`)
-const { status, error, signal } = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...suites], {
+console.log(`Running ${suites.length} WebGPU suites in separate processes (${lanes} concurrent)`)
+const args = lanes === 1 ? ['--test', '--test-concurrency=1'] : ['tests/parallel.mjs', '--gpu']
+const { status, error, signal } = spawnSync(process.execPath, [...args, ...suites], {
   cwd: root,
   env: { ...process.env, CASCADE_DAWN: binding, CASCADE_MAPS: maps },
   stdio: 'inherit',

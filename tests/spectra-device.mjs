@@ -186,7 +186,15 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     assert.ok(await hold.isDisabled())
     await source.selectOption('Master')
     await signal()
+    // The signal is already live. Chrome may deliver the media query change
+    // after emulateMedia resolves, while the original 50 ms clock still runs.
+    await host.evaluate(el => {
+      const motion = matchMedia('(prefers-reduced-motion: reduce)')
+      el.toggleAttribute('data-reduced', motion.matches)
+      motion.addEventListener('change', e => el.toggleAttribute('data-reduced', e.matches), { once: true })
+    })
     await page.emulateMedia({reducedMotion:'reduce'})
+    await page.locator('#spectra-test[data-reduced]').waitFor({state:'attached',timeout:3000})
     await signal()
     // Four times a second, not twenty. A busy computer can stretch the wait.
     const [reads, quarters] = await host.evaluate(async el => {

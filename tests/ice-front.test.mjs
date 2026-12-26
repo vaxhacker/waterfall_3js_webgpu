@@ -4,6 +4,9 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
+  // A monitor in this process can remove its temporary WebGPU flags
+  // between loading the bundle and drawing. Keep this device's flags local.
+  define: { GPUBufferUsage: JSON.stringify({ MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }) },
   stdin: {
     contents: `export * from './src/sim/ice-front'
       export { frontPasses, IceFrontDraw, wallIndices } from './src/gpu/ice-front'
@@ -16,7 +19,6 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text', '.bin': 'binary' },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-globalThis.GPUBufferUsage ??= { COPY_DST: 8, INDEX: 16, UNIFORM: 64 }
 const cold = { ...m.defaults, frontHeight: 260 }
 const front = [0, .4, .92], wide = m.frontRoom.columns
 const column = (shape, i) => shape.columns.subarray(8 * i, 8 * i + 8)

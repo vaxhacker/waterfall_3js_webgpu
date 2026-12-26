@@ -459,23 +459,37 @@ async function tension(browser) {
   await checkTensionScene(browser)
 }
 
-const city = bench(async (page, browser) => {
+// A single page used to run all nineteen device checks in sequence.
+// Use the same bench and independent browser contexts for each group.
+const city = bench(async page => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./wf33-device.mjs')).checkWf33(page)
+})
+
+const synths = bench(async page => {
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
+})
+
+const plants = bench(async page => {
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
   await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./frondz-device.mjs')).checkFrondz(page)
   await (await import('./hydro-device.mjs')).checkHydro(page)
   await (await import('./open-wide-device.mjs')).checkOpenWide(page)
   await (await import('./shroomz-device.mjs')).checkShroomz(page)
+})
+
+const water = bench(async page => {
   await (await import('./fathomz-device.mjs')).checkFathomz(page)
   await (await import('./mudd-device.mjs')).checkMudd(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
   await (await import('./toxic-device.mjs')).checkToxic(page)
+})
+
+const forest = bench(async (page, browser) => {
   await (await import('./moss-parts-device.mjs')).checkMossParts(page)
   await (await import('./old-growth-device.mjs')).checkOldGrowth(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
@@ -559,7 +573,13 @@ const foam = bench(async (page) => {
 
 async function boulder(browser) {
   await (await import('./boulder-device.mjs')).checkBoulder(browser)
+}
+
+async function hush(browser) {
   await (await import('./hush-device.mjs')).checkHush(browser)
+}
+
+async function tinsel(browser) {
   await (await import('./tinsel-device.mjs')).checkTinsel(browser)
 }
 
@@ -2041,10 +2061,13 @@ if (process.argv.includes('--tension')) {
   await runParts({ alone: { tension, navigation } })
   result = { tension: true }
 } else await runParts({
+  // The three longest graphics groups benefit from WebGL on the card.
+  vulkan: process.env.CASCADE_INTERFACE_GPU === '1' ? [river, plants, boulder] : [],
   // These listen to sound as it plays or measure time.
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
-    boulder, explorer, achievements, titles, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
+    river, plants, boulder, moon, sky, designer, dryft, panel, city, water, forest, synths, hush, tinsel,
+    explorer, achievements, titles, instruments, glass, darkroom, halls, voices, tapes, color, weather, foam, macros,
     ...jumpCases, settings, equations, settingJumps, tension,
   },
 })

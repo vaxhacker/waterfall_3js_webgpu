@@ -1049,6 +1049,12 @@ npm run test:browser
 
 `npm test` runs three groups in turn and divides each over up to eight Node processes. To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs). One test [plays four scenes in Chrome](../tests/sound-output.test.mjs) without a sound device, and is skipped where Chrome is not installed.
 
+The redwood survey shares that CPU budget. It checks every scene and tree look on a wide screen and a phone, then checks the obstruction limit once across the whole gallery. Browser device groups run in fresh Chrome contexts so a slow device check can finish alongside the others.
+
+On Linux with a Vulkan graphics card, try `CASCADE_INTERFACE_GPU=1 npm run play -- --test --interface`. This runs the River, Plants and Boulder groups on the card. Each reports its WebGL2 renderer and fails if hardware is unavailable. All other groups keep their usual Chrome settings. Leave the variable unset for the standard software run.
+
+With a local Dawn binding, `npm run test:gpu` runs the native WebGPU suites in separate processes, one at a time. On a machine with spare GPU memory, try `CASCADE_GPU_WORKERS=2 npm run test:gpu` or raise the count to 4. Each process needs its own device and pipeline cache. Keep the default of 1 on a software adapter or if memory is tight. See [the native setup](reviews/TEST-AUDIT-14.md) for the binding and map paths.
+
 Run `npm run play -- --test --tab-audio` to exercise the browser picker with simulated streams, including a quiet sine wave, switching sources, missing audio and cancellation. It never opens a real sharing prompt.
 
 For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--desktop` with `--interface` for every slider and routing target, `--compact` for a small drawing surface, `--tour` for presentation and slides, `--capture` for media export and replay, `--studio` for a simulated microphone and sidechain, `--audio` for audio, `--benchmark` for the unscored benchmark, `--startup` for cold start or `--optics` for the optical effects.
