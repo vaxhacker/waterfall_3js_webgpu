@@ -565,11 +565,12 @@ fn bedBounce(uv:vec2f,p:vec3f,incoming:vec3f,bed:vec3f,xi:vec2f)->vec3f {
 // The mark that iceGroundFS leaves. It floats, so the bed goes on below it.
 const FLOE=117.;
 fn floe(uv:vec2f)->bool{return textureLoad(opaque,vec2i(uv*vec2f(textureDimensions(opaque))),0).a==FLOE;}
-fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec3f {
+fn trace(origin:vec3f,dir:vec3f,thickness:f32,budget:f32)->vec3f {
   var prev=0.;
   let fallback=project(origin+dir*min(1.,thickness)*0.63);
   // Keep the same 9.4 metre reach at each budget.
-  let steps=select(select(10,18,g.fx.w>=2.),select(28,40,g.fx.w>=4.),g.fx.w>=3.);
+  let samples=select(select(10,18,g.fx.w>=2.),select(28,40,g.fx.w>=4.),g.fx.w>=3.);
+  let steps=i32(round(f32(samples)*budget));
   for(var i=1;i<=steps;i++){
     let f=f32(i)/f32(steps);
     let dist=9.396*f*f;
@@ -851,9 +852,13 @@ fn poolExtras()->bool{return true;}
   }
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
+  // Concentrate intersections around the optical axis. Preserve the
+  // same ray reach everywhere and full sampling on frozen exposures.
+  let frameRadius=length(uv-.5);
+  let budget=1.-g.transport.z*smoothstep(.19,.58,frameRadius)*mix(.6,.38,g.transport.w);
   var missed=false;
   if(g.fx.w>0.){
-    let refracted=trace(p,dir,thickness);
+    let refracted=trace(p,dir,thickness,budget);
     through=refracted.xy;
     missed=refracted.z==0.;
   }
@@ -994,7 +999,7 @@ fn poolExtras()->bool{return true;}
       // surface or a camera cut always gets a fresh intersection.
       let reuse=last.a>.94&&((u32(v.pos.x)+u32(v.pos.y)+u32(g.paths.x))&1u)==0u;
       if(!reuse){
-        let hit=waterHit(start,travel*vec3f(1.,-1.,1.),true,select(9,18,g.fx.w>=3.),14.);
+        let hit=waterHit(start,travel*vec3f(1.,-1.,1.),true,i32(round(select(9.,18.,g.fx.w>=3.)*budget)),14.);
         var fallback=reflected;
         if(g.paths.z>0.&&hit.z<1.){
           let object=findStone(p,travel);

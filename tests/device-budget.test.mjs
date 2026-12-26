@@ -530,9 +530,17 @@ test('live ray budgets shed work under pressure and recover slowly without chang
   assert.equal(tick(20, 38, 10, false), 2)
   assert.equal(tick(42, 0, 2), 1)
   assert.equal(tick(60, 20, 2), 0)
+  assert.equal(rays.scale, .6, "disabling intersections under pressure must not enlarge the mirror")
   assert.equal(tick(60, 9, 5), 0)
   assert.equal(tick(60, 9), 1)
-  assert.equal(tick(60, 9, 12), 3)
+  assert.equal(rays.scale, .6)
+  assert.equal(tick(60, 9, 6), 2)
+  assert.equal(rays.scale, .75)
+  assert.equal(tick(60, 9, 6), 2)
+  assert.equal(rays.scale, 1)
+  assert.equal(tick(60, 9, 6), 3)
+  assert.equal(tick(53, 17, 2), 3)
+  assert.equal(rays.scale, .75)
   for (const [mode, level] of [['Ultra', 3], ['High', 2], ['Off', 0]]) {
     rays.mode = mode
     assert.equal(tick(33, 30, 15), level)

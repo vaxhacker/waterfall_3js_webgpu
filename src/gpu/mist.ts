@@ -207,7 +207,7 @@ export class MistVolume {
     })
     return { frame, volume, work, looks: new WeakMap(), spray: new WeakMap() }
   }
-  encode(cmd: GPUCommandEncoder, plan: MistPlan, scene: MistScene, quality: number, mirror: boolean) {
+  encode(cmd: GPUCommandEncoder, plan: MistPlan, scene: MistScene, quality: number, mirror: boolean, timing?: GPUComputePassDescriptor) {
     if (this.quality !== quality) {
       for (const grid of this.grids) { grid.volume.destroy(); grid.frame.destroy() }
       this.grids = []
@@ -227,7 +227,7 @@ export class MistVolume {
         { binding: 13, resource: { buffer: scene.floor } },
       ],
     }))
-    const pass = cmd.beginComputePass({ label: 'Mist' })
+    const pass = cmd.beginComputePass({ label: 'Mist', ...timing })
     this.billows.bake(pass, () => plan.step('bake'))
     pass.setBindGroup(0, bind(0))
     pass.setBindGroup(1, this.grids[0]!.work)
