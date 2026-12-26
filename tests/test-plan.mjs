@@ -60,6 +60,12 @@ function jobsFor(file) {
   return [...names.map((name) => '^' + only([name])), `^(?!<root>| ?${only(names)}).`].map((pattern) => ({ files: [file], pattern }))
 }
 
+// Keep the regular suites small even when Node sees every core of the host.
+export function cpuLanes(value = process.env.CASCADE_TEST_WORKERS ?? '4', available = availableParallelism()) {
+  if (!/^[1-8]$/.test(value)) throw new Error('CASCADE_TEST_WORKERS must be an integer from 1 to 8')
+  return Math.min(Number(value), available)
+}
+
 // Keep the memory footprint of one device by default on small GPUs and the
 // software adapter, which can use all available cores for a single draw.
 export function gpuLanes(value = process.env.CASCADE_GPU_WORKERS ?? '1') {
@@ -77,7 +83,7 @@ export function nativePlan(files) {
   return { together: [...longest, ...rest].flatMap(jobsFor), alone: [] }
 }
 
-export const redwoodLanes = Math.min(4, availableParallelism())
+export const redwoodLanes = Math.min(4, cpuLanes())
 
 /** The redwood gallery runs several workers inside its test so that it can
  * check all the views against a single threshold. Count them in the budget. */

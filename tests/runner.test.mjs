@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { readTap, tapResults } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
+import { cpuLanes, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -127,6 +127,16 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--quality --scenes=0 --scenes=1', '--balance --library --scenes=3 --scenes=7', '--artwork --cover=custom.webp',
     '--balance --sound-tours --library', '--quality --scenes=', '--audoi',
   ]) assert.throws(() => checkTestSelection(options.split(' ')), /--/, options)
+})
+
+test('the CPU suite budget respects the assigned cores and its own override', () => {
+  for (const bad of ['0', '9', '', '1.5', '-1', 'all', '04']) assert.throws(() => cpuLanes(bad), /CASCADE_TEST_WORKERS/)
+  assert.equal(cpuLanes('8', 2), 2)
+  assert.equal(cpuLanes('4', 32), 4)
+  assert.equal(cpuLanes('1', 32), 1)
+  assert.equal(cpuLanes('8', 32), 8)
+  assert.equal(cpuLanes(undefined, 32), Number(process.env.CASCADE_TEST_WORKERS ?? 4))
+  assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
 })
 
 test('native suites keep isolated processes and run every gallery part and the remaining shader tests once', () => {
