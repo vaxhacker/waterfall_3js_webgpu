@@ -14,6 +14,7 @@ export async function checkOldGrowth(page) {
     updateWindowStyle(shell.style, defaults)
     const view = document.createElement('instrument-view')
     view.app = 'oldgrowth'
+    view.watchVideo = () => () => {}
     view.standalone = true
     view.settings = view.base = { ...defaults }
     view.pins = []
@@ -40,11 +41,19 @@ export async function checkOldGrowth(page) {
   }
   try {
     await button('Grow redwoods').waitFor()
+    // With the video feed connected, an illustration fills the first frame.
+    const status = panel.locator('.working')
+    assert.match(await status.innerText(), /Rendering tree/)
+    const firstTree = panel.locator('tree-scale img.tree')
+    assert.ok(await firstTree.evaluate(el => el.complete && el.naturalWidth > 0))
     assert.deepEqual(await asked(), [], 'opening changes nothing')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 14)
     await button('Grow redwoods').click()
     assert.deepEqual(await asked(), [{ redwoods: 9 }])
     assert.equal(await button('Grow redwoods').count(), 0)
+    assert.match(await status.innerText(), /Growing redwoods/)
+    await panel.locator('.picture redwood-glass').evaluate(el => el.view.planting(false))
+    assert.match(await status.innerText(), /Rendering tree/)
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 15)
     const height = slider('Height')
     assert.ok(await height.evaluate(el => el.matches(':focus')), 'the height has the focus once the button is gone')
@@ -92,6 +101,7 @@ export async function checkOldGrowth(page) {
     })
     const slim = await drawing()
     assert.equal(slim.stretch, 1)
+    assert.ok(await firstTree.isHidden(), 'the scaled still gives way to the drawing')
     await slider('Girth').fill('8.5')
     const stout = await drawing()
     assert.ok(stout.ink > slim.ink * 1.1, 'more girth, more bark')
@@ -127,7 +137,9 @@ export async function checkOldGrowth(page) {
       return [!!root.querySelector('scene-glass'), root.querySelector('tree-scale').inView ?? null, !!root.querySelector('foot-drawing')]
     }, metres)
     assert.deepEqual(await pictures(null), [false, null, true])
+    assert.equal(await status.count(), 0, 'a failed video leaves a drawing without a permanent wait')
     assert.deepEqual(await pictures(17), [false, 17, false])
+    assert.equal(await status.count(), 0)
 
     // The usual pin and LFO buttons.
     await button('Pin Fallen log').click()

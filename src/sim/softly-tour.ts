@@ -7,7 +7,7 @@ import type { ShotMove } from './shot'
 import { sanctuaryOpening } from './studio-materials'
 
 // Old trees, new palms, moss and deer: the plants of OLD GROWTH, FRONDZ and
-// PELT and the animals of HUSH, each beside a fall it could live by. An upright
+// MOSS and the animals of HUSH, each beside a fall it could live by. An upright
 // phone shows only the middle quarter of the width, so both of them stand there.
 const still = { drift: 0.12, panArc: 1.4, tiltArc: 0.4, audioResponse: 18 } satisfies Partial<Settings>
 const rings = shoot(still, ['Opus 5.6', 'Two Thousand Rings'])

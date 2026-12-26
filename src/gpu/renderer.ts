@@ -1442,11 +1442,13 @@ export class Renderer {
     const { windowFrame: frame, p, device } = this
     if (!frame) return
     const { s } = frame, sequoia = s.redwoodKind === 'Giant sequoia', fine = this.quality > 0
+    const planting = redwoodsGrow(s) && (!this.redwoods || this.redwoods.sequoia !== sequoia || this.redwoods.growing)
+    screen.planting(planting)
     screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false,
       () => p.warmRedwoods(sequoia, false, undefined, true))
     if (screen.deferred) return
     // The bark of the other kind gets ready behind the first picture, or choosing it would show the old tree for seconds.
-    if (screen.drawn && !p.oneByOne) this.looks.shows(sequoia ? 'redwood window' : 'sequoia window', true, '', false,
+    if (screen.drawn && !planting && !p.oneByOne) this.looks.shows(sequoia ? 'redwood window' : 'sequoia window', true, '', false,
       () => p.warmRedwoods(!sequoia, false, undefined, true))
     // The foot and the whole tree take turns, so that no frame has to grow both.
     screen.deferred = !force && this.redwoodShown === this.latest
@@ -1458,9 +1460,14 @@ export class Renderer {
   get compiling() {
     return !!this.looks.pending
   }
-  /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
+  /** Show the hourglass while the scene builds. Compiling a spare
+   * species for a window in the background need not change the pointer. */
+  get building() {
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing ||
+      this.christmas?.any && this.christmas.growing || this.looks.building)
+  }
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.any && this.christmas.growing || this.looks.pending)
+    return this.building || !!this.looks.pending
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -2208,7 +2215,14 @@ export class Renderer {
     deer?.move(s, sim.time)
     // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
     const grown = redwoodsGrow(s), giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
-    const coast = shows('redwoods', grown && !giant), sierra = shows('sequoias', grown && giant)
+    // Keep the grove and its shadows on one compilation queue. A click on
+    // Grow redwoods needn't wait for unrelated effects of the scene.
+    const trees = () => {
+      const done = p.warmRedwoods(giant, s.shadows, shaped)
+      if (s.shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
+      return done
+    }
+    const coast = shows('redwoods', grown && !giant, '', trees), sierra = shows('sequoias', grown && giant, '', trees)
     const wooded = coast || sierra || (grown && !!this.redwoods)
     const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
     const stood = !!this.redwoods

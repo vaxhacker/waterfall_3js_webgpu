@@ -11,9 +11,57 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 - Only what you do yourself counts. Tours, modulation and a scene that throws its own stones do not. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
 - Progress stays in this browser. It is not in scenes, links or exports. Start over at the bottom of the window.
 
+## Playtest with friends
+
+Open **Apps → ACHIEV~1.EXE** and select the gold **Playtest** tab. Its counter tracks 35 challenges. A turning gold star marks an open test. A green check marks a completed one. Reduced motion keeps the stars still.
+
+Use **All playtests** above the list to pick a group. **Sidechain & Sens0R** has 22 signal tests. **Scenes & apps** has the other 13. **Field tests** combines the second round of challenges from both groups. Choose **To do** to find unfinished tests or **Completed** to revisit one. Search works within the selected group. You can still search **sidechain** or **#field** across the whole checklist.
+
+Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
+
+| Try these first | What to check |
+| --- | --- |
+| River Radio, Three Stops Downriver | In **Sens0R**, choose **Connect Water**. Turn on **Water pickup → Continuous** and make sure the meter moves. In **Matrix**, add a Combined target, then give the three Water bands separate targets. |
+| Return Channel, Three Way Crossover, Guest Conductor | Turn on sound and switch Input to Mix. Try Bass, Midrange and Treble. For Guest Conductor use your own local audio file, a mic or a tab with sound. Check that disconnecting stops the meter. |
+| Push and Pull, Around the Bend | Use opposite signed amounts on two targets. Open **Map range**, change both endpoints and adjust Curve. Watch the live values. |
+| Pulse and Tide, Follow the Water, Storm Chaser | Use scene sensors. Try a level and a trigger from Impact, then drop a stone. Add the other water sensors and weather sensors. Compare the live readings as you change the weather. |
+| Seeing Double, Duet with a River | Connect two picture sensors. Keep one connected while you add a live input target. |
+| Highs and Lows | With Mix playing, give Bass a positive amount on Spray and Treble a negative amount on Mist. Compare how the dials move. |
+| Double Duty | Send Impact and LFO A to the same dial. Raise both depths, then turn each down separately to hear or see the other one. |
+| Three Tributaries | Send the Impact level to three dials. Drop a stone and check all three respond. Switch one to the Impact trigger and compare. |
+| In a Flash | Connect the Change trigger to Mist. Move the camera, then stop. Look for a pulse on the meter. |
+| Field Notes | Wire Pattern, Branching and Pigment to different dials. Try wet patterns, a growing vine and dye in the pool. |
+| Room to Run, Century Club, Close Neighbors | Try moving a rock up to the shaded limit, growing a 100 m redwood and placing moss and lichen together. Watch for slow starts, clipping or a missing preview. |
+| A Patch of Shade | In SunO))), raise Bank lightmap from 0% to 100% with Sky fill on. Compare the bank beside the falls with the exposed rock. |
+| Check the Log | Open Input, Sens0R and Event Viewer. Look through the log for errors and newly unlocked achievements. |
+
+### Second round
+
+| Challenge | What to try |
+| --- | --- |
+| Heartbeat | Keep Water on Continuous and a target connected for 60 seconds. Check the meter and dial together. |
+| Chain Reaction | Assign the Impact **trigger** to three settings, then skip a stone. Check for a pulse on all three. |
+| Feedback Loop | With the Falls strip audible, connect Mix to Flow, Spray or Mist. Try a small amount first. |
+| Unplugged | Disconnect a live source. Reconnect it in the same scene. Check amounts, bands and ranges survived. |
+| Color Organ | Send Bass, Midrange and Treble to separate Key, Fill and Rim hues. Give all three lamps power and color. |
+| Cathedral | In OLD GROWTH, plant 18 or more redwoods at 100 m or taller. Check the preview and wait cursor while the scene builds. |
+| Golden Hour Gorge | In SunO))), enable Bank lightmap, Sky fill and the sun. Set elevation at or below 15° and move azimuth at least 45° from the starting angle. |
+| Rock Garden | Raise Lip rocks and move each of the six rocks. Keep all six raised and leave the chute open. |
+| No Place Like Moss | In MOSS, choose Wild mix for both kinds. Set Moss cover to at least 1.5× and Lichen cover to at least 0.5. |
+| Time Traveler | Change a setting. Press J, save the JSON, open that file and apply it in the same session. Verify the restored settings. |
+| Multitasker | Keep five apps open while the scene runs. Check each window still responds. |
+| Marathon | Leave one scene running in the foreground for 30 minutes. Pausing, switching scenes or hiding the page breaks the streak. |
+| Second Wind | Pause, resume and open a different scene. Repeat three times. Check audio and animation each time. |
+
+### Send feedback
+
+Select a challenge and choose **Report a problem**. Fill in what you tried, what you expected and what happened. A check means the simulator recorded an action or configuration. Report visual, sound and control problems even if the check appeared.
+
+**Playtest summary** lists every completed test, including ones outside the current search. Both drafts show the app version, device platform, browser, viewport, GPU and current FPS. Review or edit the text, choose **Copy**, then paste it into a message. If clipboard access fails, the app selects the text for manual copying. Nothing is uploaded automatically.
+
 ## Six challenges to try
 
-The notebook has 75 achievements. These six reward precision. Search for their titles in **Apps → ACHIEV~1.EXE**.
+These six reward precision. Search for their titles in **Apps → ACHIEV~1.EXE**.
 
 | Achievement | What to watch |
 | --- | --- |

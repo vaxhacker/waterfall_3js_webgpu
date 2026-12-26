@@ -22,7 +22,7 @@ export class FootDrawing extends LivePicture {
     this.drawn = all
   }
   protected override render() {
-    return html`<canvas></canvas>`
+    return html`<canvas></canvas><slot></slot>`
   }
 }
 customElements.define('foot-drawing', FootDrawing)

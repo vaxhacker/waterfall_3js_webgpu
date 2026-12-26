@@ -29,6 +29,8 @@ export interface RedwoodShot {
   size(): RedwoodSize
   /** Metres of the tree that the picture shows. Nothing without a picture. */
   shown(metres: number | undefined): void
+  /** The scene is waiting for the grove, independently of this example. */
+  planting?(busy: boolean): void
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
 }
@@ -68,7 +70,7 @@ const away = 900
 /** Low light from the left rakes across the ridges of the bark. */
 const raking: WindowLight = { ...daylight, sun: [-.74, .50, .45] }
 /** At the foot it comes through the crowns of the forest behind the fog. */
-const filtered: WindowLight = { ...raking, day: .42, forest: .9 }
+const filtered: WindowLight = { ...raking, day: .52, forest: .9 }
 const facing = Math.PI / 2, widest = 4096
 /** Milliseconds of a frame for a tree that grows. */
 const share = 5
@@ -132,6 +134,13 @@ export class RedwoodMonitor {
     this.stage = new WindowStage(name)
   }
 
+  private busy: boolean | undefined
+  planting(busy: boolean) {
+    if (this.busy === busy) return
+    this.busy = busy
+    this.shot.planting?.(busy)
+  }
+
   /** Whether it has shown its tree. */
   get drawn() { return this.last > -Infinity }
   /** The answer is whether it drew a new picture. */
@@ -171,7 +180,7 @@ export class RedwoodMonitor {
       const shown = foot ? this.stand(across / down, look.redwoodHeight) : this.stepBack(across / down, metres, left, look.redwoodHeight)
       camera.aspect = across / down
       camera.updateProjectionMatrix()
-      stage.light(frame, camera, width, height, { ...foot ? filtered : raking, still: !foot || !s.redwoodSway })
+      stage.light(frame, camera, width, height, { ...foot ? filtered : { ...raking, forest: .45 }, still: !foot || !s.redwoodSway })
       this.key = next.key
       this.next = undefined
       const color = stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
@@ -240,7 +249,7 @@ export class RedwoodMonitor {
   }
 
   private tell(metres: number | undefined) {
-    if (metres === this.told) return
+    if (metres !== undefined && metres === this.told) return
     this.told = metres
     this.shot.shown(metres)
   }

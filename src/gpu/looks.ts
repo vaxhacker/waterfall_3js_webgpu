@@ -23,6 +23,11 @@ export class Looks {
   get pending() {
     return this.compiling.size ? Promise.all(this.compiling.values()) : undefined
   }
+  /** A visible addition to the scene, independent of window previews. */
+  get building() {
+    for (const look of this.compiling.keys()) if (!look.endsWith(' window')) return true
+    return false
+  }
   /** Another scene opens. Its first frame owes nothing to the one before. */
   open() {
     for (const look of this.without) if (!patient.has(look)) this.without.delete(look)

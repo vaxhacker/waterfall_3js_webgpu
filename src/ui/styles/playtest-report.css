@@ -1,0 +1,37 @@
+:host { display: contents; }
+dialog {
+  background: var(--warp-paper, #dedede);
+  color: #14151c;
+  width: min(510px, 94vw);
+  padding: 5px;
+  border: 1px solid #222;
+  box-shadow: inset 1px 1px white, 4px 6px 0 #0004;
+}
+h2 {
+  background: linear-gradient(90deg, #0a1550, #1c44b8);
+  padding: 8px 12px;
+  margin: 0;
+  font-size: 16px;
+  color: white;
+}
+p, footer { margin: 12px; font-size: 14px; }
+textarea {
+  display: block;
+  margin: 0 12px;
+  width: calc(100% - 24px);
+  height: min(300px, 48dvh);
+  padding: 10px;
+  font: 14px/1.5 monospace;
+  resize: vertical;
+  background: white;
+  color: #181927;
+  box-shadow: var(--warp-well);
+}
+small { flex: 1; }
+button {
+  min-height: 36px;
+  padding: 4px 15px;
+  background: #e6e6e6;
+  box-shadow: var(--warp-key);
+}
+button:last-child { background: #183783; color: white; }

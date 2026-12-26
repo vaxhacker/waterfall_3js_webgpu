@@ -80,7 +80,7 @@ export class PeltStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings, matching = looks.find(({ id }) => matchesRecipe(s, peltLooks[id] ?? {}))?.id
     const spread = displayValue('mossSpread', s.mossSpread)
-    return html`<article aria-label="PELT">
+    return html`<article aria-label="MOSS">
       ${rings}
       <h2>${peltWord}</h2>
       <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}

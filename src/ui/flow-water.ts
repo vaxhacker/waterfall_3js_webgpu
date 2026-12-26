@@ -12,7 +12,7 @@ import { VisibleMeter } from './visible-meter'
 import styles from './styles/flow-water.css'
 
 /** Milliseconds from one picture to the next: at most thirty a second. A slow
- * scene pays for one frame in three, like the pictures of PELT and HUSH, and
+ * scene pays for one frame in three, like the pictures of MOSS and HUSH, and
  * no picture takes more than a fourteenth of the time. Seven a second are left. */
 export const pictureGap = (frame: number, cost: number) => Math.min(150, Math.max(1000 / 30, frame > 20 ? 3 * frame : 0, 14 * cost))
 

@@ -18,15 +18,26 @@ interface Saved {
 }
 const nothingYet = (round = 0): Saved => ({ round, counts: {}, sets: {}, best: {}, unlocked: {} })
 
-// Nothing needs more names than its largest goal. Stop there, so that the
-// record of settings can't grow to the size of the settings.
-const room = new Map(shelves.map((shelf) => [shelf,
-  Math.max(0, ...achievements.map(({ goal }) => 'collect' in goal && goal.collect === shelf ? goal.goal : 0))]))
+// A shelf may reward both a total and a particular set. Reserve space for
+// named entries even when the total was reached before the first of them.
+const collections = new Map(shelves.map(shelf => {
+  const goals = achievements.flatMap(({ goal }) => 'collect' in goal && goal.collect === shelf ? [goal] : [])
+  const any = Math.max(0, ...goals.map(goal => goal.of ? 0 : goal.goal))
+  const wanted = new Set(goals.flatMap(goal => goal.of ?? []))
+  return [shelf, { any, wanted }]
+}))
 
-/** The only names that count on shelves that ask for particular ones. A name
- * that a later version drops must not keep a place from the others. */
-const wanted = new Map(achievements.flatMap(({ goal }) => 'collect' in goal && goal.of ? [[goal.collect, new Set(goal.of)] as const] : []))
-const counts = (shelf: Shelf, name: string) => wanted.get(shelf)?.has(name) ?? true
+function additions(shelf: Shelf, have: readonly string[], names: readonly unknown[]) {
+  const entries = collections.get(shelf)
+  const fresh: string[] = []
+  if (!entries) return fresh
+  const { any, wanted } = entries
+  for (const name of names) {
+    if (typeof name !== 'string' || have.includes(name) || fresh.includes(name)) continue
+    if (have.length + fresh.length < any || wanted.has(name)) fresh.push(name)
+  }
+  return fresh
+}
 
 const record = (value: unknown): Readonly<Record<string, unknown>> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -49,7 +60,7 @@ function parse(text: string | null): Saved {
   for (const feat of feats) if (amount(best[feat])) saved.best[feat] = amount(best[feat])
   for (const shelf of shelves) {
     const names = sets[shelf]
-    if (Array.isArray(names)) saved.sets[shelf] = [...new Set(names.filter((name) => typeof name === 'string' && counts(shelf, name)))].slice(0, room.get(shelf))
+    if (Array.isArray(names)) saved.sets[shelf] = additions(shelf, [], names)
   }
   for (const [id, time] of Object.entries(record(data.unlocked))) if (amount(time)) saved.unlocked[id] = amount(time)
   return saved
@@ -147,7 +158,7 @@ export class AchievementProgress extends EventTarget {
   collectInRound(round: number | undefined, shelf: Shelf, ...names: readonly string[]) {
     const fresh = (saved: Saved) => {
       const have = saved.sets[shelf] ?? []
-      return names.filter((name) => counts(shelf, name) && !have.includes(name)).slice(0, Math.max(0, (room.get(shelf) ?? 0) - have.length))
+      return additions(shelf, have, names)
     }
     // A slider reports the same setting many times a second.
     if (!fresh(this.saved).length) return

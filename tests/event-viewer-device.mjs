@@ -32,6 +32,18 @@ export async function checkEventViewer(page) {
   const rows = viewer.locator('tbody tr')
   const first = () => rows.first().innerText()
   try {
+    const shape = await viewer.evaluate(async el => {
+      const preview = document.createElement('event-viewer')
+      preview.preview = true
+      preview.style.width = '646px'
+      el.after(preview)
+      await preview.updateComplete
+      const ratio = preview.offsetWidth / preview.offsetHeight
+      const fits = preview.scrollHeight <= preview.clientHeight + 1
+      preview.remove()
+      return { ratio, fits }
+    })
+    assert.ok(shape.ratio > 1.7 && shape.fits, 'the Apps preview stays landscape even with hundreds of events')
     assert.match(await first(), /Error[\s\S]*App[\s\S]*Test failure/, 'an uncaught error is the newest event')
     assert.match(await rows.nth(1).innerText(), /Warning[\s\S]*Console[\s\S]*A console warning/)
     assert.ok(await rows.count() < 203, 'a long log is built as it scrolls')

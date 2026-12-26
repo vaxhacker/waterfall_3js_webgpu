@@ -45,11 +45,13 @@ export class SceneStudio extends LitElement {
    * screen. What the person types is their own. */
   private shared = false
   private revision = 0
+  private fromFile = false
 
   // A large PNG read or link compression may finish after another file,
   // a hand edit, or a fresh snapshot has taken over this editor.
   private edited() {
     this.revision++
+    this.fromFile = false
     this.status = ''
     if (this.link) {
       this.link = ''
@@ -132,6 +134,7 @@ export class SceneStudio extends LitElement {
       this.editor.value = this.pretty(data)
       this.shared = true
       this.edited()
+      this.fromFile = !png
       this.status = 'Loaded ' + file.name + '. Choose Apply to restore it.'
     } catch (error) {
       if (current()) this.status = String(error)
@@ -140,6 +143,7 @@ export class SceneStudio extends LitElement {
   private restore() {
     try {
       this.apply(this.editor.value, this.shared)
+      if (this.fromFile) emit(this, 'scene-file-applied', this.editor.value)
       this.dialog.close()
     } catch (error) {
       this.status = String(error)
@@ -367,7 +371,10 @@ export class SceneStudio extends LitElement {
         >
           Copy PNG
         </button>
-        ${jsonFiles({kind: 'scene', text: () => this.editor.value, read: file => this.read(file)})}
+        ${jsonFiles({kind: 'scene', text: () => {
+          emit(this, 'scene-export', this.editor.value)
+          return this.editor.value
+        }, read: file => this.read(file)})}
         <button class="primary" @click=${this.restore}>Apply</button>
       </div>
       ${this.link ? html`<input class="url" aria-label="Share URL" readonly .value=${this.link} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />` : ''}

@@ -15,10 +15,10 @@ after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : 
 
 /** A scene and one picture of the example redwood in the OLD GROWTH window beside it. */
 function window(redwood, patch, size = {}) {
-  const scene = setup({ redwoodSway: 0, ...patch }), { device, output, rig, sim, renderer } = scene, views = [], told = []
+  const scene = setup({ redwoodSway: 0, ...patch }), { device, output, rig, sim, renderer } = scene, views = [], told = [], planting = []
   const screen = { wiped: 0, configure() {}, unconfigure() { screen.wiped++ }, getCurrentTexture: () => device.createTexture({ size: [280, 940], format: 'bgra8unorm' }) }
   const monitor = new RedwoodMonitor({ width: 0, height: 0, getContext: () => screen }, {
-    redwood, size: () => ({ across: 280, down: 940, density: 1, metres: 118, left: .3, room: Infinity, ...size }), shown: (metres) => told.push(metres),
+    redwood, planting: busy => planting.push(busy), size: () => ({ across: 280, down: 940, density: 1, metres: 118, left: .3, room: Infinity, ...size }), shown: (metres) => told.push(metres),
   })
   const { writeBuffer } = device.queue
   device.queue.writeBuffer = (buffer, ...rest) => {
@@ -26,7 +26,7 @@ function window(redwood, patch, size = {}) {
     else writeBuffer(buffer, ...rest)
   }
   let s = scene.s
-  return { ...scene, monitor, screen, told, views, tune(change) { s = { ...s, ...change } }, async pictures(frames, force = false, frame = s) {
+  return { ...scene, monitor, screen, told, planting, views, tune(change) { s = { ...s, ...change } }, async pictures(frames, force = false, frame = s) {
     views.length = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, frame, 0)
@@ -300,4 +300,24 @@ test('the foot and the whole tree never grow in the same frame', async () => {
   }
   other.end()
   w.end()
+})
+
+test('the window tracks scene planting independently of its own tree and clears on removal', async () => {
+  const w = window('foot', { redwoods: 0 })
+  try {
+    await w.pictures(2)
+    w.tune({ redwoods: 9 })
+    await w.pictures(2)
+    assert.deepEqual(w.planting, [false, true])
+    await w.pictures(70)
+    assert.deepEqual(w.planting, [false, true, false])
+    w.tune({ redwoods: 12 })
+    await w.pictures(1)
+    w.tune({ redwoods: 0 })
+    await w.pictures(1)
+    assert.deepEqual(w.planting.slice(-2), [true, false])
+  } finally {
+    w.monitor.close()
+    w.renderer.destroy()
+  }
 })

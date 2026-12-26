@@ -1,3 +1,4 @@
+import { emit } from './events'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { gistPage } from '../sim/gist'
 import { loadStars } from './library-controls'
@@ -176,6 +177,7 @@ export class SharePanel extends LitElement {
     const text = this.text('file')
     if (!text) return
     saveJSON(text, this.subject === 'scene' ? '' : this.subject)
+    if (this.subject === 'scene') emit(this, 'scene-export', text)
     this.notice = 'File saved.'
   }
 

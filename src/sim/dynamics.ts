@@ -792,7 +792,7 @@ export class Simulation {
       if (drive) drive.compression = Math.max(drive.compression, Math.min(1, speed / 5))
       if (speed > 0.5 && depth < 0.0001) {
         const amount = speed * b.radius
-        this.waterInput?.impact(s, kind === 'stone' ? 'senseStone' : 'senseObjects', amount, p.x, p.z)
+        this.waterInput?.impact(s, kind === 'stone' ? 'senseStone' : 'senseObjects', amount, p.x, p.z, b)
       }
       if (b === this.hearth.wood && speed < 0.3) this.hearth.state = 'Resting'
     }
@@ -993,7 +993,7 @@ export class Simulation {
         const strength=this.spheres.collide(b,s,kind==='drop'?s.density:solidDensity[kind],oldX,oldY,oldZ,half,STEP,this.shed)
         if (strength) {
           const sensor=kind==='stone'?'senseStone':kind==='drop'?'senseDrops':'senseObjects'
-          this.waterInput?.impact(s,sensor,strength,p.x,p.z)
+          this.waterInput?.impact(s,sensor,strength,p.x,p.z,b)
           if (b===stick)this.hearth.quench(s.orbContact)
           if (kind==='Oil drum') b.heat=0
           if (kind==='drop') {
@@ -1113,7 +1113,7 @@ export class Simulation {
             kind === 'stone'
               ? 0.045 * horizontal - 0.13 * v.y
               : -v.y * radius * (kind === 'drop' ? 2.2 : 0.72)
-          this.waterInput.impact(s, sensor, energy, p.x, p.z)
+          this.waterInput.impact(s, sensor, energy, p.x, p.z, b)
         }
         const rock = b.stone ?? s
         if (floor && !river && kind !== 'drop' && v.y < -0.5)

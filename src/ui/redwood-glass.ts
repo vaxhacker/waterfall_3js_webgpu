@@ -25,6 +25,7 @@ export class RedwoodGlass extends SceneGlass {
     return {
       get redwood() { return host.shot },
       size: () => ({ ...host.size, density: Math.min(2, devicePixelRatio), metres: host.metres, ...host.place }),
+      planting: busy => { if (host.shot === 'foot') emit(host, 'grove-busy', busy) },
       shown: (metres) => { emit(host, 'tree-shown', metres) },
     }
   }

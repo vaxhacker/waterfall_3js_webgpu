@@ -243,7 +243,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready || this.tour || this.track.active || this.presenting) return
     return {
       now: this.editable, loaded: this.loadedScene,
-      live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
+      live: { time: lab.sim.time, apps: lab.sim.paused ? 0 : this.readOpenApps().size, input: !!lab.chain.mode, source: lab.chain.mode,
+        level: lab.sim.paused || lab.chain.suspended ? 0 : lab.chain.level,
+        sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
   /** The last picture is standing still until the next scene is ready. */
@@ -344,6 +346,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private applyShared(json: string) {
     this.applyText(json, true)
+    this.achievements.restored(json, this.editable)
     this.edits.expect = 'link'
     const mix = this.lab.crossfader
     for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) this.loadedScenes.set(slot, slot.settings)
@@ -2042,6 +2045,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.onNozzle = () => { this.sceneOwner.edited = true }
     this.lab.chain.held = () => this.inHand
+    this.lab.chain.addEventListener('disconnecting', () => this.achievements.disconnecting())
+    this.lab.chain.onStoneTrigger = stone => this.achievements.stoneTrigger(stone)
+    this.addEventListener('scene-export', e => this.achievements.exported((e as CustomEvent<string>).detail))
+    this.addEventListener('scene-file-applied', e => this.achievements.restored((e as CustomEvent<string>).detail, this.editable))
+    this.addEventListener('playtest-readout', e => {
+      const detail = (e as CustomEvent<{ gpu: string; fps: number }>).detail
+      detail.gpu = this.lab.adapterLabel
+      detail.fps = this.lab.fps
+    })
     this.addEventListener('hold-setting', (e) => {
       const { lab, editable } = this
       this.drivers.take('hand', (e as CustomEvent<SettingHold>).detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
@@ -2958,6 +2970,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
     this.lab.clear()
+    this.achievements.switched(this.index)
     this.achievements.visited(presets[this.index]?.name, this.lab.settings)
     this.menu(null)
     this.requestUpdate()
@@ -3028,6 +3041,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pause() {
     const sim = this.lab.sim
     sim.paused = !sim.paused
+    if (!this.tour && !this.track.active) this.achievements.pauseChanged(sim.paused, this.index)
     if (!this.tour) this.sceneOwner.steered = false
     if (!sim.paused && this.pendingMacroPlay && this.tour) this.showTourMacros(this.tour.tour)
     if (sim.paused && this.magnifying) this.lab.invalidate()

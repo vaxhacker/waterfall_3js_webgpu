@@ -127,7 +127,7 @@ export const instruments = {
   moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   ...definedSpecs,
-  pelt: { title: 'PELT', group: 'World', keys: peltKeys, opaque: true },
+  pelt: { title: 'MOSS', group: 'World', keys: peltKeys, opaque: true },
   hush: { title: 'HUSH', group: 'World', keys: hushKeys, opaque: true },
   oldgrowth: { title: 'OLD GROWTH', group: 'World', keys: oldGrowthKeys },
   tinsel: { title: 'TINSEL', group: 'World', keys: tinselKeys, opaque: true },
