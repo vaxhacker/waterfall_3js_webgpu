@@ -19,7 +19,7 @@ function contrast(profile, samples) {
   return { rms: Math.sqrt(squares / (profile.length - 2 * radius)), dip }
 }
 
-export function fallBox(width, height, area, lean = 0) {
+export function fallBox(width, height, area, lean = 0, tilt = 0) {
   assert.equal(area.length, 4, 'Use --box=left,top,right,bottom in fractions of the image')
   assert.ok(area.every((v) => v >= 0 && v <= 1), 'Each box edge must be in [0,1]')
   const box = area.map((v, i) => Math.round(v * (i % 2 ? height : width)))
@@ -28,15 +28,21 @@ export function fallBox(width, height, area, lean = 0) {
   assert.ok(w >= 3 && h >= 3, 'The measured box must contain at least 3 × 3 pixels')
   const shift = Math.round(lean * width)
   assert.ok(Number.isFinite(lean) && left + shift >= 0 && right + shift <= width, 'Keep the bottom of the box in the image')
-  return { box, shift }
+  const shiftY = Math.round(tilt * height)
+  assert.ok(Number.isFinite(tilt) && top + shiftY >= 0 && bottom + shiftY <= height, 'Keep the right of the box in the image')
+  assert.ok(!lean || !tilt, 'Follow a drop with --lean or a waterline with --tilt, one at a time')
+  return { box, shift, shiftY }
 }
 
 // Keep one frame of brightness in the measured area. Never hold a reference
 // into a mapped GPU buffer. The digest covers the entire rendered sequence.
-export function fallProfile(width, height, area, lean = 0) {
-  const { box, shift } = fallBox(width, height, area, lean)
+export function fallProfile(width, height, area, lean = 0, tilt = 0) {
+  const { box, shift, shiftY } = fallBox(width, height, area, lean, tilt)
   const [left, top, right, bottom] = box
   const w = right - left, h = bottom - top
+  // A waterline can slope across the frame. Precompute its row offsets
+  // once, using the full-image stride to keep the sampling loop simple.
+  const tiltOffset = Int32Array.from({ length: w }, (_, x) => Math.round(shiftY * x / (w - 1)) * width)
   const columns = new Float64Array(w)
   const rows = new Float64Array(h)
   const previous = new Float32Array(w * h)
@@ -51,7 +57,7 @@ export function fallProfile(width, height, area, lean = 0) {
         // Follow the same slant in every frame. Keep both end rows exact.
         const offset = Math.round(shift * (y - top) / (h - 1))
         for (let x = left; x < right; x++) {
-          const i = (y * width + x + offset) * 4
+          const i = (y * width + x + offset + tiltOffset[x - left]) * 4
           const luma = (54 * rgba[i] + 183 * rgba[i + 1] + 19 * rgba[i + 2]) / 256
           rows[y - top] += luma
           columns[x - left] += luma
@@ -68,6 +74,7 @@ export function fallProfile(width, height, area, lean = 0) {
       return {
         frames,
         shiftX: shift,
+        shiftY,
         box,
         mean: rows.reduce((sum, v) => sum + v, 0) / (w * h * frames),
         motion: motion / (w * h * (frames - 1)),
