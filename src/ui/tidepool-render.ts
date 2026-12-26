@@ -3,10 +3,9 @@ import {
   Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene,
   Vector3, WebGLRenderer,
 } from 'three'
-import { softBodies } from './tidepool-shapes'
-import { shells } from './tidepool-shells'
+import { studies } from '../gpu/intertidal'
 
-export const studies = { ...softBodies, ...shells }
+export { studies }
 
 // Evaluate grain and bands of refracted light in object space. The only
 // texture sampled by this pass is the shadow map from the current geometry.

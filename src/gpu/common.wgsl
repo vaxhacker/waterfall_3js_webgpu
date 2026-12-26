@@ -319,6 +319,7 @@ struct Globals {
   shroomPattern:vec4f, // rings, stripes, repeats, accent hue
   shroomDance:vec4f, // sway, breath, tempo, synchrony
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
+  intertidal:vec4f, // reef centre Z, motion rate, hunting octopus and sculpins
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.

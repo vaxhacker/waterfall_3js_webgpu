@@ -38,6 +38,9 @@ fn reefFish(cell:u32,vertex:vec2f,phase:f32,seed:f32)->MarinePoint{
     let width=fishProfile(t);
     let slope=(fishProfile(min(1.,t+.025))-fishProfile(max(0.,t-.025)))/.05;
     p=vec3f(section*vec2f(.074,height)*width,.62*t-.274);
+    // Flex the operculum around its forward hinge with each breath.
+    let breath=(.5+.5*sin(phase*.49))*exp(-pow(abs(t-.662)*14.,2.));
+    p.x*=1.+.073*breath;
     n=normalize(vec3f(section.x,.074*section.y/height,-.074*slope/.62));
     skin=vec3f(t,p.y,p.x);
   }else if(cell<198u){
@@ -176,7 +179,7 @@ fn moonJelly(cell:u32,vertex:vec2f,phase:f32,seed:f32)->MarinePoint{
   return MarinePoint(p,vec3f(n.x,axis),skin,part);
 }
 
-@vertex fn marineVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->MarinePixel{
+fn marineVertex(id:u32,i:u32)->MarinePixel{
   let k=f32(i)*4.71+.81;
   let r=hash(k);
   let time=g.eye.w*g.school.w;
@@ -204,6 +207,13 @@ fn moonJelly(cell:u32,vertex:vec2f,phase:f32,seed:f32)->MarinePoint{
   let basis=mat3x3f(side*cos(roll)+vec3f(0.,sin(roll),0.),vec3f(0.,cos(roll),0.)-side*sin(roll),forward);
   p=warp(p+scale*(basis*body.p));
   return MarinePixel(clip(p),p,basis*body.normal,body.skin,vec3f(kind,r,body.part));
+}
+
+@vertex fn marineVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->MarinePixel{
+  return marineVertex(id,i);
+}
+@vertex fn jellyVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->MarinePixel{
+  return marineVertex(id,i+u32(g.school.x+g.school.y));
 }
 
 // Scale rows overlap and alternate by half a scale. Fade fine detail at
@@ -277,8 +287,7 @@ fn mantaSkin(s:vec3f,part:f32,seed:f32,pixel:f32)->vec3f{
   return paint*(.87+.23*grain);
 }
 
-// The pool uses opaque animal depth for refraction. Shade both sides of
-// the gel in one pass, with the horseshoe organs visible through the dome.
+// The horseshoe organs and radial canals show through the dome.
 fn moonSkin(s:vec3f,part:f32,tint:vec3f,edge:f32,pixel:f32)->vec3f{
   if(part==2.){return mix(tint,vec3f(.45,.76,1.),.57)*(.22-.14*s.z);}
   if(part==1.){
@@ -303,7 +312,7 @@ fn moonSkin(s:vec3f,part:f32,tint:vec3f,edge:f32,pixel:f32)->vec3f{
   return gel+pearl*(.57*rings+.053*exp(-organ*5.)+veins+.37*rim+.15*edge*edge);
 }
 
-@fragment fn marineFS(v:MarinePixel)->ZonePixel{
+fn marineLight(v:MarinePixel,transmit:bool)->ZonePixel{
   let view=normalize(g.eye.xyz-v.p);
   let pixel=max(fwidth(v.skin.x),fwidth(v.skin.y));
   let kind=v.info.x;
@@ -323,7 +332,8 @@ fn moonSkin(s:vec3f,part:f32,tint:vec3f,edge:f32,pixel:f32)->vec3f{
   var lit=vec3f(0.);
   if(kind==0.){
     let scales=fishSkin(v.skin,part,tint,pixel,shine);
-    lit=scales*(sky+sun+.12)+vec3f(.061,.102,.117)*edge*edge;
+    let iridescence=.5+.5*cos(vec3f(1.9,3.7,5.8)+edge*17.+v.skin.x*35.);
+    lit=iridescence*edge*edge*.085+scales*(sky+sun+.12)+vec3f(.061,.102,.117)*edge*edge;
     lit+=g.reef.y*(scales*.16+tint*(.024+.079*edge));
   }else if(kind==1.){
     let hide=mantaSkin(v.skin,part,seed,pixel);
@@ -333,5 +343,19 @@ fn moonSkin(s:vec3f,part:f32,tint:vec3f,edge:f32,pixel:f32)->vec3f{
     let gel=moonSkin(v.skin,part,tint,edge,pixel);
     lit=gel*(.38*sky+.18*sun+.37+.53*g.reef.y)+.094*shine;
   }
-  return gradeSample(vec4f(atmospheric(v.p,lit),44.+kind),Z_PROPS,v.p.y,1.,0.,v.pos.xy);
+  var coverage=44.+kind;
+  if(transmit){
+    // The scene pass blends over fish, reef and lake bed. The tank has
+    // its own opaque ID pass and composites against a separate backdrop.
+    let density=sat(dot(lit,vec3f(.34,.58,.08))*2.9);
+    coverage=select(.21+.31*edge+.46*density,.51+.38*density,part>0.);
+    lit*=1.36;
+  }
+  return gradeSample(vec4f(atmospheric(v.p,lit),coverage),Z_PROPS,v.p.y,1.,0.,v.pos.xy);
+}
+@fragment fn marineFS(v:MarinePixel)->ZonePixel{
+  return marineLight(v,false);
+}
+@fragment fn jellyFS(v:MarinePixel)->ZonePixel{
+  return marineLight(v,true);
 }

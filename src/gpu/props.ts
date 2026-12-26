@@ -8,6 +8,7 @@ import { vectorCount } from '../sim/idle'
 import type { Settings } from '../sim/settings'
 import { toaster, bread } from './breakfast'
 import { mill, pavilion, saucer, tower, study } from './web-worlds'
+import { reefResidents } from './intertidal'
 import { macaw } from './macaw'
 import { frog } from './frog'
 import { shroomIndices } from './shroom-grid'
@@ -27,6 +28,7 @@ export type SceneProp = {
   meshLevel?: (s: Settings, birdLevel: number) => number
   vertex: string
   fragment: string
+  rows?: number
   transparent?: boolean
   submerged?: boolean
   instances: (s: Settings, sim?: Simulation) => number
@@ -156,13 +158,14 @@ const propCatalog: readonly SceneProp[] = [
     meshLevel: pondDetail,
     geometry: { generate: frog },
   },
+  ...reefResidents,
   {
     id: 'reef',
     submerged: true,
     module: 'cascade',
     vertex: 'marineVS',
     fragment: 'marineFS',
-    instances: (s) => s.fish + s.rays + s.jellies,
+    instances: (s) => s.fish + s.rays,
     geometry: { vertices: seaCorners },
   },
   archive('pavilion', pavilion, (s) => +(s.vrTemple > 0)),
@@ -227,6 +230,26 @@ const propCatalog: readonly SceneProp[] = [
     transparent: true,
     instances: s => stationRoof(s) ? 1 : 0,
     geometry: { generate: stationConductors },
+  },
+  {
+    id: 'bell',
+    module: 'cascade',
+    vertex: 'jellyVS',
+    fragment: 'jellyFS',
+    transparent: true,
+    submerged: true,
+    instances: s => s.jellies,
+    geometry: { vertices: seaCorners },
+  },
+  {
+    id: 'plankton',
+    module: 'cascade',
+    vertex: 'planktonVS',
+    fragment: 'planktonFS',
+    transparent: true,
+    submerged: true,
+    instances: s => s.hardFloor ? 0 : Math.round(s.plankton * 12),
+    geometry: { vertices: 6 },
   },
   {
     id: 'aerator',
@@ -319,8 +342,9 @@ export class PropPass {
         ? geometry.generate(level) : { indices: geometry.indices(level) }
       const vertices = shape instanceof Float32Array ? shape : shape.vertices
       const indices = shape instanceof Float32Array ? undefined : shape.indices
-      const count = indices?.length ?? (vertices?.length ?? 0) / 8
-      if (!count || count % 3 !== 0 || vertices && vertices.length % 8 !== 0)
+      const stride = 4 * (item.rows ?? 2)
+      const count = indices?.length ?? (vertices?.length ?? 0) / stride
+      if (!count || count % 3 !== 0 || vertices && vertices.length % stride !== 0)
         throw Error(`Invalid triangle data for ${item.id}`)
       mesh = {
         vertices: vertices && this.upload(vertices),
@@ -362,7 +386,7 @@ export class PropPass {
         if (mesh.indices) {
           pass.setIndexBuffer(mesh.indices, 'uint32')
           pass.drawIndexed(mesh.indices.size / 4, count)
-        } else if (mesh.vertices) pass.draw(mesh.vertices.size / 32, count)
+        } else if (mesh.vertices) pass.draw(mesh.vertices.size / (16 * (item.rows ?? 2)), count)
       }
     }
   }

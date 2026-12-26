@@ -60,7 +60,8 @@ export async function checkTidepool(page) {
     assert.deepEqual(await writes(), [{ swimDepth: 2.5 }])
     assert.match(await picker.textContent(), /edited/)
     await button('Remove pool life').click()
-    assert.deepEqual(await writes(), [{ lilyPads: 0, lilyBlooms: 0, frogs: 0, duckweed: 0, pondScum: 0, fish: 0, rays: 0, jellies: 0 }])
+    assert.deepEqual(await writes(), [{ lilyPads: 0, lilyBlooms: 0, frogs: 0, duckweed: 0, pondScum: 0, fish: 0, rays: 0, jellies: 0,
+      anemones: 0, seaSlugs: 0, seaStars: 0, urchins: 0, crabs: 0, octopus: 0, shrimp: 0, sculpins: 0, shellfish: 0, plankton: 0 }])
     assert.equal(await host.evaluate(el => el.base.swimDepth), 2.5)
     await button('Add pool life').waitFor()
     await picker.click()
@@ -77,7 +78,7 @@ export async function checkTidepool(page) {
       for (const key of instruments.tidepool.keys) if (!(await revealSetting(el, key))) missing.push(key)
       return missing
     }), [])
-    for (const name of ['Life', 'Pond', 'Blooms & frogs', 'Sea']) {
+    for (const name of ['Life', 'Pond', 'Blooms & frogs', 'Reef', 'Sea']) {
       await tab(name).click()
       await checkMovedLevels(page, shell, panel, first)
       for (const width of [768, 540, 390, 320]) {
@@ -104,6 +105,25 @@ export async function checkTidepool(page) {
     await model.waitFor()
     assert.equal(await host.evaluate(el => el.feeds), 0)
     assert.deepEqual(await writes(), [], 'switching views does not edit the scene')
+    await picker.click()
+    await panel.getByRole('option', { name: 'Living reef', exact: true }).click()
+    const [reef] = await writes()
+    assert.equal(reef.octopus, 1)
+    assert.equal(reef.anemones, 2)
+    await button('Dive to reef').click()
+    const [dive] = await writes()
+    assert.equal(dive.diveEnabled, true)
+    assert.ok(dive.frameY < 0)
+    await viewer.locator('scene-glass canvas').waitFor()
+    await button('Macro').click()
+    await button('Stock & focus').click()
+    const [focus] = await writes()
+    assert.ok(focus.frameRadius < dive.frameRadius)
+    await button('Restore view').click()
+    const [back] = await writes()
+    assert.equal(back.clearWater, 2.75)
+    assert.equal(back.octopus, undefined)
+    assert.equal(back.diveEnabled, false)
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

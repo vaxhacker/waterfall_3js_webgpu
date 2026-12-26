@@ -32,6 +32,10 @@ function mottle(p: Vector3, a: Tint, b: Tint, scale = 1) {
   return mix(a, b, 0.38 + grain(x, z) * 0.78 + 0.2 * sin(x * 7 + 8 * z))
 }
 class Animal {
+  constructor(private readonly detail: number) {}
+  // Positive and negative parts distinguish paired legs, eyes and antennae.
+  part = 0
+  private parts: number[] = []
   private xyz: number[] = []
   private rgb: number[] = []
   private triangles: number[] = []
@@ -42,6 +46,8 @@ class Animal {
   }
   // Rings share their first/last vertex, including normals at the seam.
   skin(rows: number, around: number, point: (t: number, a: number) => Vector3, paint: Paint) {
+    rows = max(2, Math.round(rows * this.detail))
+    around = max(3, Math.round(around * this.detail))
     for (let i = 0; i <= rows; i++) {
       const base = this.xyz.length / 3
       for (let j = 0; j < around; j++) {
@@ -49,6 +55,7 @@ class Animal {
           a = (circle * j) / around,
           p = point(t, a)
         const c = new Color(typeof paint === 'function' ? paint(t, a, p) : paint)
+        this.parts.push(this.part)
         this.xyz.push(p.x, p.y, p.z)
         this.rgb.push(c.r, c.g, c.b)
         if (i) {
@@ -100,6 +107,7 @@ class Animal {
     const geo = new BufferGeometry()
     geo.setAttribute('position', new Float32BufferAttribute(this.xyz, 3))
     geo.setAttribute('color', new Float32BufferAttribute(this.rgb, 3))
+    geo.setAttribute('part', new Float32BufferAttribute(this.parts, 1))
     geo.setIndex(this.triangles)
     geo.scale(1, vertical, depth)
     if (rotation) geo.rotateY(rotation)
@@ -116,8 +124,8 @@ class Animal {
 
 // Eight articulated valves, each with a chevron apex. The coloured lines
 // follow the undulations of each valve instead of crossing the joints.
-function chiton() {
-  const b = new Animal()
+function chiton(detail = 1) {
+  const b = new Animal(detail)
   b.oval(
     [0, 0.125, 0],
     [1.1, 0.24, 0.61],
@@ -158,8 +166,8 @@ function chiton() {
   return b.finish()
 }
 
-function limpet() {
-  const b = new Animal()
+function limpet(detail = 1) {
+  const b = new Animal(detail)
   b.oval([0, 0.058, 0], [0.91, 0.075, 0.7], 0x39291b, 44)
   b.skin(
     108,
@@ -235,8 +243,8 @@ function turban(b: Animal, variant: 'black' | 'chestnut' | 'grey') {
   )
 }
 
-function snail() {
-  const b = new Animal()
+function snail(detail = 1) {
+  const b = new Animal(detail)
   turban(b, 'black')
   b.oval([-0.13, 0.137, 0.23], [0.594, 0.162, 1.028], (_t, _a, p) => mottle(p, 0x3f2922, 0x825941, 2), 54, 0, 0.32)
   b.oval([-0.097, 0.309, 0.561], [0.463, 0.294, 0.45], (_t, _a, p) => mottle(p, 0x372521, 0x63432c, 2), 36)
@@ -281,8 +289,8 @@ function snail() {
 
 // Crabs have four walking pairs, but only the first two pairs are visible
 // outside a hermit's aperture. Each limb has a broad merus and a sharp dactyl.
-function crab(kind: 'shore' | 'hermit' | 'blue') {
-  const b = new Animal(),
+function crab(kind: 'shore' | 'hermit' | 'blue', detail = 1) {
+  const b = new Animal(detail),
     shore = kind === 'shore',
     blue = kind === 'blue'
   const shell = shore ? 0x221126 : blue ? 0x755535 : 0x553526
@@ -381,6 +389,7 @@ function crab(kind: 'shore' | 'hermit' | 'blue') {
         z = shore ? 0.18 - 0.186 * i : 0.69 - i * 0.092
       const reach = shore ? 1.085 - 0.137 * abs(i - 1.4) : 0.71 + 0.19 * i
       const offset = shore ? 0.482 - 0.392 * i : 0.502 - 0.915 * i
+      b.part = s * (i + 1)
       limb(
         [
           [s * (shore ? 0.42 : 0.17), 0.3, z],
@@ -393,6 +402,7 @@ function crab(kind: 'shore' | 'hermit' | 'blue') {
         i
       )
     }
+    b.part = s * 5
     // Chelae: fixed lower finger opposing a hooked movable finger.
     const scale = shore ? (s < 0 ? 0.87 : 1.05) : s < 0 ? 1.05 : 0.73,
       x = s * (shore ? 0.47 : 0.307),
@@ -439,6 +449,7 @@ function crab(kind: 'shore' | 'hermit' | 'blue') {
         5
       )
     }
+    b.part = s * 6
     const eyeX = s * (shore ? 0.347 : 0.105),
       eyeY = shore ? 0.46 : 0.626
     const stalk: Point = [eyeX, eyeY, head + 0.109]
@@ -446,6 +457,7 @@ function crab(kind: 'shore' | 'hermit' | 'blue') {
     b.oval(stalk, [0.053, 0.053, 0.053], 0xcd793c, 21)
     b.oval([eyeX, eyeY + 0.009, head + 0.132], [0.045, 0.047, 0.043], 0x110f0c, 21)
     b.oval([eyeX - 0.014, eyeY + 0.032, head + 0.166], [0.008, 0.008, 0.008], 0xffe1ac, 8)
+    b.part = 0
     for (let i = 0; i < 3; i++) {
       const u = s * (0.024 + i * 0.029)
       const mouthY = eyeY - (shore ? 0.145 : 0.192)
@@ -481,6 +493,7 @@ function crab(kind: 'shore' | 'hermit' | 'blue') {
           r = 0.003 + 0.006 * b.random()
         b.oval([s * (0.15 + 0.09 * cos(a)), 0.412 + 0.094 * sin(a), 0.822 + 0.035 * b.random()], [r, r, r], i % 4 ? leg : spot, 5)
       }
+      b.part = s * 7
       b.taper(
         [
           [s * 0.054, 0.53, 0.793],
@@ -519,8 +532,8 @@ function crab(kind: 'shore' | 'hermit' | 'blue') {
   return shore ? b.finish(1.31, 1.11) : b.finish()
 }
 
-function octopus() {
-  const b = new Animal()
+function octopus(detail = 1) {
+  const b = new Animal(detail)
   const skin: Paint = (_t, _a, p) => {
     const cell = grain(p.x + p.y * 0.56, p.z - p.y * 0.4)
     const fleck = grain(3 * p.z + 1.8 * p.x, 3 * p.y + p.x)
@@ -558,6 +571,7 @@ function octopus() {
     skin
   )
   for (let j = 0; j < 8; j++) {
+    b.part = j + 1
     const a = (circle * (j + 0.5)) / 8
     const offset = j % 2 ? -1 : 1,
       stretch = 0.93 + 0.13 * sin(j * 2.9)
@@ -614,6 +628,7 @@ function octopus() {
         )
       }
   }
+  b.part = 0
   for (const s of sides) {
     flesh([s * 0.215, 0.559, 0.223], [0.175, 0.163, 0.213], 26, 36)
     b.oval([s * 0.26, 0.586, 0.381], [0.103, 0.077, 0.067], 0xd79543, 26, 0, -s * 0.25)
@@ -646,8 +661,8 @@ function octopus() {
 
 // The stalk carries tiny imbricating scales. Four large side plates
 // and a narrow keel close over a red-brown slit at the top.
-function barnacles(cluster: boolean) {
-  const b = new Animal()
+function barnacles(cluster: boolean, detail = 1) {
+  const b = new Animal(detail)
   function animal(origin: Point, scale: number, lean: number, yaw: number) {
     const place = (x: number, y: number, z: number) => {
       const h = x * cos(lean) + y * sin(lean)
@@ -723,8 +738,8 @@ function barnacles(cluster: boolean) {
 
 // Caridean body segments overlap like cupped shields. The alternating
 // bands run around the abdomen and continue onto the appendages.
-function shrimp() {
-  const b = new Animal()
+function shrimp(detail = 1) {
+  const b = new Animal(detail)
   const pigment: Paint = (_t, _a, p) => mottle(p, 0x37554d, 0xe5d6a8, 2)
   const striped: Paint = (t, a, p) => mix(pigment(t, a, p), 0x182932, 0.54 + 1.15 * cos(t * 27 + sin(a) * 0.9 + grain(p.x, p.z)))
   const body = (x: number) => {
@@ -805,11 +820,13 @@ function shrimp() {
     )
   }
   for (const s of sides) {
+    b.part = s * 6
     const eye: Point = [-0.748, 0.549, 0.05 + s * 0.163]
     b.taper([[-0.64, 0.485, 0.05 + s * 0.09], eye], 0.054, pigment, 0.04)
     b.oval(eye, [0.052, 0.054, 0.05], 0x142223, 21)
     b.oval([-0.766, 0.57, eye[2] + s * 0.039], [0.014, 0.011, 0.009], 0xe7e8d4, 9)
     for (let i = 0; i < 5; i++) {
+      b.part = s * (i + 1)
       const x = -0.66 + 0.111 * i,
         d = (i - 2) * 0.15,
         z = s * (0.208 + 0.022 * i)
@@ -826,6 +843,7 @@ function shrimp() {
         if (j < 4) b.oval(p, [0.026, 0.022, 0.023], 0x58665b, 9)
       }
     }
+    b.part = 7 * s
     b.taper(
       [
         [-0.682, 0.45, 0.054 * s],
@@ -864,15 +882,15 @@ function shrimp() {
   return b.finish(1.06, 1, 0.73)
 }
 
-export const shells: Record<string, () => Group> = {
+export const shells: Record<string, (detail?: number) => Group> = {
   'Lined chiton': chiton,
   'Owl limpet': limpet,
   'Black turban snail': snail,
-  'Hermit crab': () => crab('hermit'),
-  'Blueband hermit crab': () => crab('blue'),
-  'Purple shore crab': () => crab('shore'),
+  'Hermit crab': d => crab('hermit', d),
+  'Blueband hermit crab': d => crab('blue', d),
+  'Purple shore crab': d => crab('shore', d),
   'California two-spot octopus': octopus,
-  'Gooseneck barnacle': () => barnacles(false),
-  'Gooseneck barnacles': () => barnacles(true),
+  'Gooseneck barnacle': d => barnacles(false, d),
+  'Gooseneck barnacles': d => barnacles(true, d),
   'Stout coastal shrimp': shrimp,
 }

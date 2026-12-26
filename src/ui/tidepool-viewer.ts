@@ -10,7 +10,7 @@ import styles from './styles/tidepool-viewer.css'
 type Scope = ReturnType<typeof import('./tidepool-render').microscope>
 const number = (n: number) => String(n).padStart(2, '0')
 
-class TidepoolViewer extends LitElement {
+export class TidepoolViewer extends LitElement {
   static override styles = [focus, styles]
   static override properties = {
     rig: { attribute: false }, watchVideo: { attribute: false },
@@ -55,6 +55,10 @@ class TidepoolViewer extends LitElement {
       this.requestUpdate()
     }
     if (!(this.scene && this.watchVideo)) this.scope.show(this.names[this.index] ?? '')
+  }
+  get specimen() { return this.names[this.index] }
+  watchScene() {
+    if (this.watchVideo) this.scene = true
   }
   private step(by: number) {
     if (this.names.length) this.index = (this.index + by + this.names.length) % this.names.length

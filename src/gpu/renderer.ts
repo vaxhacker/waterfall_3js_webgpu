@@ -2789,7 +2789,7 @@ export class Renderer {
         lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.lipFoam / 100,
         ...lipStones?.footprints ?? noLipStones,
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
-        ...shroomUniforms(s))
+        ...shroomUniforms(s), s.reefZ, s.reefTempo, s.octopus, s.sculpins)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)

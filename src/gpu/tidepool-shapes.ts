@@ -11,6 +11,7 @@ type Sample = (t: number, angle: number) => [Vector3, Tint]
 // Build the many small, wet surfaces in a single indexed mesh. Rows wrap at
 // the seam so the lighting stays continuous around each tentacle and spine.
 class Skin {
+  constructor(private readonly detail: number) {}
   private positions: number[] = []
   private colors: number[] = []
   private triangles: number[] = []
@@ -20,6 +21,8 @@ class Skin {
     return this.seed / 4294967296
   }
   grid(rows: number, sides: number, sample: Sample) {
+    rows = max(2, Math.round(rows * this.detail))
+    sides = max(3, Math.round(sides * this.detail))
     const start = this.positions.length / 3
     for (let i = 0; i <= rows; i++) {
       for (let j = 0; j < sides; j++) {
@@ -61,8 +64,8 @@ class Skin {
   }
 }
 
-function anemone(starburst: boolean) {
-  const skin = new Skin()
+function anemone(detail: number, starburst: boolean) {
+  const skin = new Skin(detail)
   const olive = starburst ? 0x8f9362 : 0x388e36
   skin.grid(32, 240, (t, a) => {
     const ribs = .55 + .23 * sin(64 * a) + .13 * sin(38 * a)
@@ -97,8 +100,8 @@ function anemone(starburst: boolean) {
   return skin.finish(.28)
 }
 
-function slug(kind: 'opal' | 'shawl' | 'giant') {
-  const skin = new Skin(), blue = kind === 'shawl', giant = kind === 'giant'
+function slug(detail: number, kind: 'opal' | 'shawl' | 'giant') {
+  const skin = new Skin(detail), blue = kind === 'shawl', giant = kind === 'giant'
   const body = blue ? 0x3823bf : giant ? 0xbba48d : 0xacc5d3
   const stripe = blue ? 0x543cff : giant ? 0xebd3b2 : 0x62e8ff
   const line = (t: number) => v(1 - 1.72 * t, .04, .115 * sin(6 * t + .4))
@@ -132,11 +135,12 @@ function slug(kind: 'opal' | 'shawl' | 'giant') {
   return skin.finish(.29)
 }
 
-function urchin() {
-  const skin = new Skin()
+function urchin(detail: number) {
+  const skin = new Skin(detail)
   skin.bead(v(0, .33, 0), .65, .45, .65, 0x2d103b, 30)
-  for (let i = 0; i < 1150; i++) {
-    const a = i * 2.39996, y = i / 760 - .52, r = sqrt(1 - y * y)
+  const count = Math.round(1150 * detail)
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.39996, y = i / (count * .66) - .52, r = sqrt(1 - y * y)
     const base = radial(a, .63 * r, .33 + y * .43)
     const end = base.clone().add(radial(a + .29 * (skin.random() - .5), r, y * .84).multiplyScalar(.19 + .28 * skin.random()))
     const hue = mix(0x522069, 0xb365b0, skin.random() ** 2)
@@ -146,8 +150,8 @@ function urchin() {
   return skin.finish()
 }
 
-function star(color: number, bat: boolean, flecks = false) {
-  const skin = new Skin()
+function star(detail: number, color: number, bat: boolean, flecks = false) {
+  const skin = new Skin(detail)
   // The webbing is deepest on the bat star. Each ray bends slightly as it
   // narrows and the marginal plates follow the same curve as the skin.
   function point(t: number, a: number) {
@@ -165,7 +169,7 @@ function star(color: number, bat: boolean, flecks = false) {
     const patch = sin(p.x * 22) + sin(p.z * 26 + 2 * sin(23 * p.x)) + noise
     return [p, mix(color, flecks ? 0xffc774 : 0xffe2cd, flecks && patch > 1.3 ? .85 : noise ** 3 * .08)]
   })
-  for (let i = 0; i < 3600; i++) {
+  for (let i = 0; i < 3600 * detail; i++) {
     const t = sqrt(skin.random()) * .99, a = skin.random() * tau
     if (skin.random() > .14 + .86 * pow(.5 + .5 * cos(a * 5), 6)) continue
     const p = point(t, a), s = (bat ? .006 : .012) * (.55 + skin.random())
@@ -185,8 +189,8 @@ function group(main: Group, second: Group, third: Group) {
   return new Group().add(main, second, third)
 }
 
-function sculpin(woolly: boolean) {
-  const skin = new Skin()
+function sculpin(detail: number, woolly: boolean) {
+  const skin = new Skin(detail)
   const dark = woolly ? 0x31321a : 0x2b3630, light = woolly ? 0xa7ad43 : 0xa8ab81
   const mottling = (x: number, y: number) => {
     const blotch = sin(x * 24 + sin(17 * y)) + .7 * sin(35 * y + 4 * sin(14 * x)) + sin(52 * x + 47 * y)
@@ -236,17 +240,17 @@ function sculpin(woolly: boolean) {
   return skin.finish()
 }
 
-export const softBodies: Record<string, () => Group> = {
-  'Green sea anemone': () => anemone(false),
-  'Opalescent nudibranch': () => slug('opal'),
-  'Spanish shawl': () => slug('shawl'),
-  'Giant nudibranch': () => slug('giant'),
-  'Starburst anemone': () => anemone(true),
-  'Purple sea urchins': () => group(urchin(), urchin(), urchin()),
-  'Ochre sea stars': () => group(star(0xdc702c, false), star(0x894067, false), star(0xaf4223, false)),
-  'Purple ochre sea star': () => star(0x853e87, false),
-  'Bat star': () => star(0xb24658, true),
-  'Bat star and urchins': () => group(star(0x9c3767, true, true), urchin(), urchin()),
-  'Woolly sculpin': () => sculpin(true),
-  'Tidepool sculpin': () => sculpin(false),
+export const softBodies: Record<string, (detail?: number) => Group> = {
+  'Green sea anemone': (d = 1) => anemone(d, false),
+  'Opalescent nudibranch': (d = 1) => slug(d, 'opal'),
+  'Spanish shawl': (d = 1) => slug(d, 'shawl'),
+  'Giant nudibranch': (d = 1) => slug(d, 'giant'),
+  'Starburst anemone': (d = 1) => anemone(d, true),
+  'Purple sea urchins': (d = 1) => group(urchin(d), urchin(d), urchin(d)),
+  'Ochre sea stars': (d = 1) => group(star(d, 0xdc702c, false), star(d, 0x894067, false), star(d, 0xaf4223, false)),
+  'Purple ochre sea star': (d = 1) => star(d, 0x853e87, false),
+  'Bat star': (d = 1) => star(d, 0xb24658, true),
+  'Bat star and urchins': (d = 1) => group(star(d, 0x9c3767, true, true), urchin(d), urchin(d)),
+  'Woolly sculpin': (d = 1) => sculpin(d, true),
+  'Tidepool sculpin': (d = 1) => sculpin(d, false),
 }
