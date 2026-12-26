@@ -665,6 +665,21 @@ test('edited Bonus Lagoon and Executive Aquarium keep their original light and m
   await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
 })
 
+test('Green Wall edits keep their light and moss when the factory look changes', async () => {
+  // A 1.12.1 link with only Bloom edited already included the depth and Real
+  // falls controls. The other light and moss values came from the preset.
+  const saved = {
+    sunRelief: 80, contactShade: 80, localContrast: 30, rockSpray: 0.5,
+    realLight: 1, realShade: 1.3, realCoarsen: 1, realGaps: 0.3, realClumps: 0.9,
+    realHeight: 84, realPlume: 0.5, realVeil: 0.4, realGlow: 0.4, realPace: 1,
+    rocks: '2BoAADp', mossDepth: 1.5, mossHang: 1.5, mossKind: 'Curtain',
+  }
+  await checkEarlierScene('Straight Down the Green Wall', {
+    ...saved, mossCover: 1.8, mossScale: 1, mossHue: 86, mossShoots: 1, mossHabitat: 0.7,
+    ambient: 0.9, toneMix: 0, toneGrey: 25, toneSlope: 23, toneToe: 2.64, toneFloor: 0.12,
+  }, { mossCover: 1.1, ambient: 1.2, toneMix: 33 }, saved)
+})
+
 test('the grotto keeps its old shelves in edits and opens the banks in new scenes', async () => {
   const name = 'A School of Lanterns'
   const now = preset(presets.findIndex(p => p.name === name))
@@ -691,10 +706,10 @@ test('the pier keeps both previous light positions and the new beams follow the 
   })
 })
 
-async function checkEarlierScene(name, earlier, override) {
+async function checkEarlierScene(name, earlier, override, saved = {}) {
   const index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
-  const patch = { $mix: 1, bloom: 41 }, tuple = [name, patch, camera, 7, 6, 12, true]
+  const patch = { $mix: 1, ...saved, bloom: 41 }, tuple = [name, patch, camera, 7, 6, 12, true]
   const other = { preset: presets[0].name, patch: { $mix: 1 } }
   const mix = { a: { preset: name, patch }, b: other, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
   const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
@@ -703,6 +718,7 @@ async function checkEarlierScene(name, earlier, override) {
   const shelf = tourShelf(JSON.stringify([{ name: 'Older', loop: false, format: 2, shots: [stop] }]))
   const old = {
     link: open(link),
+    'B slot': Crossfader.restore({ ...mix, a: other, b: mix.a }).slot('B').settings,
     'A/B link': Crossfader.restore(JSON.parse(await readShare(wire('scene', [...tuple, mix]))).crossfader).slot('A').settings,
     'tour link': tour.cues[0].settings,
     'saved tour': shelf.tours[0].cues[0].settings,

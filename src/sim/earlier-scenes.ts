@@ -47,6 +47,10 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 15.5, frameX: -1.77, fov: 56, panArc: 3.2,
     longitude: 26, latitude: 19.1, planet: 9.7,
   },
+  'Straight Down the Green Wall': {
+    mossCover: 1.8, mossScale: 1, mossHue: 86, ambient: 0.9,
+    toneMix: 0, toneGrey: 25, toneSlope: 23, toneToe: 2.64, toneFloor: 0.12,
+  },
   'Havasu Falls': { zoneSheetSaturation: 0, efflorescence: 0.94, mineralHeight: 1.18, frameX: 0.61, frameYaw: -18 },
   'A School of Lanterns': {
     shelter: 'Landscape', bankStart: 1.8, reach: 1, fallFlare: 1.16,
