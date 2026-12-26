@@ -828,3 +828,27 @@ test('Nine Hours per Frame keeps saved views of the pavilion while bookmarks fol
     assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current)
   }
 })
+
+test('scene files from before seasonal runoff open with catchment effects off', async () => {
+  const off = { floorErosion: 0, seasonStrength: 0, seasonLength: 120, debrisRate: 0 }
+  const saved = settings => sceneJSON(settings, new CameraRig(), new Simulation(), 0)
+  const open = text => restoreScene(text, new CameraRig(), new Simulation()).settings
+  const original = { ...preset(0), hardFloor: true, floorDrain: 18, floorRelief: 4 }
+  const old = JSON.parse(saved(original))
+  for (const key of Object.keys(off)) delete old.settings[key]
+  const restored = open(JSON.stringify(old))
+  assert.equal(restored.floorDrain, 18)
+  assert.equal(restored.floorRelief, 4)
+  assert.equal(restored.hardFloor, true)
+  const resaved = JSON.parse(saved(restored))
+  for (const [key, value] of Object.entries(off)) {
+    assert.equal(restored[key], value, key)
+    assert.ok(!Object.hasOwn(resaved.settings, key), key)
+  }
+
+  const edits = { floorErosion: 38, seasonStrength: 75, seasonLength: 90, debrisRate: 12 }
+  const file = saved({ ...original, ...edits })
+  const url = await shareURL(file, 'https://example.com/')
+  for (const scene of [open(file), open(await readShare(new URL(url).hash))])
+    for (const [key, value] of Object.entries(edits)) assert.equal(scene[key], value, key)
+})

@@ -6,6 +6,7 @@ import { colorNames } from './color-design'
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
+import { floorDials } from './hard-floor'
 import { insertDefaults, insertOwners, type Processor } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
@@ -25,6 +26,7 @@ function strip<const Id extends string>(id: Id) {
   return Object.fromEntries(own) as Record<Extract<StripKey, `audio${typeof groups[number]}${Id}${string}`>, number>
 }
 
+const { floorErosion, seasonStrength, seasonLength, debrisRate } = floorDials.defaults
 const { bloomReach, sunRelief, contactShade, localContrast } = sceneryDefaults
 /** The depth and glow of 1.8.0. Three scenes that are older use them. */
 export const depthDefaults = { bloomReach, sunRelief, contactShade, localContrast }
@@ -60,4 +62,5 @@ export const laterDefaults = {
   audioNightGlass: 0,
   audioWaterTone: -1, audioWaterMuteLevel: 0, audioWaterMuteTone: 0,
   ...fittedLandscape,
+  floorErosion, seasonStrength, seasonLength, debrisRate,
 }
