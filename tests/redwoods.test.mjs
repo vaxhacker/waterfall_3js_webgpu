@@ -415,8 +415,10 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   }
   assert.equal(frame({}).size, 0)
   assert.equal(renderer.redwoods, undefined)
+  assert.equal(renderer.building, false)
   const before = device.log.live
   assert.equal(frame({ redwoods: 5 }).size, 0, 'nothing is drawn while its passes compile')
+  assert.equal(renderer.building, true, 'the cursor can show the wait before the first trunk exists')
   await renderer.looks.pending
   let drawn = frame({ redwoods: 5 }), frames = 1
   assert.equal(drawn.size, 0, 'nor while the trees are placed')
