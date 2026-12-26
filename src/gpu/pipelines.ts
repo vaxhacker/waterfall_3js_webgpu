@@ -265,7 +265,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
   ])
-  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5)])
+  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
   const poolCover = layoutFor(device, [texture(0), texture(1, true)])

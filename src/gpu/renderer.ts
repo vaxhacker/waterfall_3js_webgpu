@@ -479,6 +479,7 @@ function pack(to: Float32Array, parts: readonly (number | ArrayLike<number>)[]) 
 }
 
 export class Renderer {
+  rayLevel = 2
   private readonly p: ReturnType<typeof makePipelines>
   private readonly lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
   private readonly light = new Matrix4()
@@ -1248,13 +1249,14 @@ export class Renderer {
               this.view(rt.mirror),
               sunMap ? this.view(sunMap) : glow,
               { buffer: this.bed },
+              this.view(rt.mirrorZ),
             ]),
             rayInput: sunMap
               ? this.device.createBindGroup({
                   layout: p.rayGrid.getBindGroupLayout(1),
                   entries: [
                     { binding: 0, resource: { buffer } },
-                    { binding: 6, resource: { buffer: this.rayField! } },
+                    { binding: 7, resource: { buffer: this.rayField! } },
                   ],
                 })
               : undefined,
@@ -1793,6 +1795,9 @@ export class Renderer {
     if (floor) device.queue.writeBuffer(this.floor!, 0, floor.displayField())
     this.stageUpload()
     const film = camera.film
+    // The photograph has a separate, frozen sampling sequence. The two
+    // live cameras share the device preference, never a history buffer.
+    const rays = film?.plan.pathTracing ? 4 + (film.offset.pathSample ?? 0) : s.trace ? this.rayLevel : 0
     // Bypass the emulsion at constant camera gain. Independent bloom,
     // light shafts and lamp mist may still need the same highlight pass.
     // Fold the dry signal into the film coefficients, keeping the legacy
@@ -1812,7 +1817,7 @@ export class Renderer {
     // saves a second landscape pass. Keep the reflected camera where
     // off-screen content dominates or the water plane is deformed.
     const compactReflection =
-      needsReflection && q === 0 && Math.max(w, h) <= 960 && !film && !s.trace && !boils(s) &&
+      needsReflection && q === 0 && Math.max(w, h) <= 960 && !film && !rays && !boils(s) &&
       s.space === 'Gorge' && s.model === 'Physical' && !shareOf(s, 'Liquid metal')
     // The screen depth contains the background but not the suspended forms
     // drawn later. Render just their undersides into the small mirror.
@@ -2205,7 +2210,7 @@ export class Renderer {
       stream?.mask ?? 0, batch, true)
     const origin = mirrorSheet ? local?.position : undefined
     const cube = local && origin ? local.view : this.assets.fallbackCube
-    const traced = traceCurtain(s, this.miniature)
+    const traced = rays > 0 && traceCurtain(s, this.miniature)
     if (traced) rt.solid ??= solidDepth(device, w, h)
     const solid = traced ? rt.solid : undefined
     const kept = solid ? bindings.traced : bindings.reflections
@@ -2273,7 +2278,7 @@ export class Renderer {
         s.wetness / 100,
         s.foam / 100,
         s.spray / 100,
-        +s.trace,
+        rays,
         +s.aa,
         +s.ao,
         models.indexOf(s.model),
@@ -2648,7 +2653,7 @@ export class Renderer {
         fangUniforms(s, this.terrain),
         drawingUniforms(s),
         syrupUniforms(s),
-        sheetUniforms(s, this.miniature, clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)),
+        sheetUniforms(s, this.miniature || !rays, clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)),
         evergreenUniforms(s),
         airjetUniforms(s, sim.time),
         orbitUniforms(s),
@@ -2792,7 +2797,7 @@ export class Renderer {
       view: this.view(image),
       depthClearValue: 1,
       depthLoadOp: 'clear',
-      depthStoreOp: image === rt.mirrorZ && !misty && !redwoods ? 'discard' : 'store',
+      depthStoreOp: image === rt.mirrorZ && rays < 2 && !misty && !redwoods ? 'discard' : 'store',
     })
     const shadowKey =
       s.shadows &&

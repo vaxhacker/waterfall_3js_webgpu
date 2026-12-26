@@ -822,6 +822,7 @@ Open the camera or press **Shift+P** when the water is in the right place. The p
 | Control | What changes |
 | --- | --- |
 | Screen to 16K | Keeps the current framing and proportions. A 16∶9 photo at 4K has 3840 × 2160 pixels. At 16K it has 15360 × 8640. |
+| Water lighting | **Live** keeps the current water shading. **Path tracing** freezes this shot and takes 8–128 samples per pixel, even with live rays off. It samples rough reflections and a diffuse bounce after refraction at the pool bed. Only surfaces in the main and mirrored views can contribute. [See Hidden Sanctuary at eight samples.](reviews/water-rays.png) Switch back to Live to restore your shutter. |
 | Samples per pixel | Choose 1–128. Four is a good first print. Try 8–32 to smooth needles, droplets and narrow highlights. Each extra sample adds work. |
 | Shutter | Frozen keeps one instant. Choose 1/125 s through 2 s to let water and objects move during the exposure. The camera stays still. Longer shutters raise the minimum sample count. |
 | Shutter curve | Even weights the entire exposure equally. Soft edges fades the ends. Front sync or Rear sync emphasizes the first or last instant. Strobe highlights four pulses. |
@@ -958,6 +959,10 @@ For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%
 In **Performance → Graphics**, turn on **Virtualized Geometry** and move the camera toward a fern or boulder. **Geometry Detail** controls how far the finer meshes reach. **Micro Detail** adjusts small features such as leaf ridges, spray highlights, mushroom gills and moss strands. Both sliders start at 75%. The scene still controls which plants grow and where.
 
 **Adaptive Performance** eases detail when the frame rate stays below target and restores it gradually without moving the sliders. Turn it off for a fixed comparison. Photos and fixed-size recordings use your chosen detail levels. Benchmark runs use the original geometry for comparable scores. These choices stay on this device across scenes and profiles. Virtualized Geometry starts off.
+
+**Performance → Graphics → Water ray tracing** applies across scenes on this device. **Auto** starts at High and aims for Target FPS, or 60 FPS within the frame cap. It reduces ray work to Economy and then Off when frames run long, and raises it after sustained headroom. Select **Balanced** for a 1080p ceiling and a 60 FPS target. Results depend on hardware and the scene.
+
+**High** traces ripples against the reflected depth, follows light through clear falling water and refines where sunlight lands on the bed. **Ultra** adds finer intersections, contact shadows and a local diffuse bounce. **Off** keeps ordinary water shading. The scene’s **Ray-traced refraction** and the profile’s **Allowed effects → Ray tracing** must both be on for live rays. Scored benchmarks use Ultra rays for consistency. These choices leave the wave simulation unchanged.
 
 **Ultra pool reflections** starts at **Full size**. **Half size (faster)** saves graphics time on Ultra, but fine reflected detail such as grass and leaves looks softer. High and Low already draw smaller reflections and do not change. Photos, screenshots, fixed-size recordings and scored tests always use full size. The choice is saved on this device, apart from the profile. Auto fit and the profiles leave it alone, and scene links never carry it.
 

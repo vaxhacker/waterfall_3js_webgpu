@@ -124,6 +124,13 @@ export async function checkDeviceLimits(page) {
   }
   console.log('Every profile keeps the dialog and its controls stationary')
   // The reflection choice belongs to no profile, and no profile resets it.
+  const rays = option('Water ray tracing')
+  assert.equal(await rays.inputValue(), 'Auto')
+  for (const mode of ['Off', 'High', 'Ultra']) {
+    await rays.selectOption(mode)
+    assert.equal(await app.evaluate(({ lab }) => lab.budget.rays.mode), mode)
+    assert.equal(await app.evaluate(() => localStorage.getItem('cascade.water-rays.v1')), mode)
+  }
   const reflections = option('Ultra pool reflections')
   const half = () => app.evaluate(({ lab }) => [lab.budget.halfReflections, localStorage.getItem('cascade.reflections.v1')])
   assert.equal(await reflections.inputValue(), 'Full size')
@@ -132,9 +139,11 @@ export async function checkDeviceLimits(page) {
     await selectProfile(choice)
     await settle()
     assert.equal(await profiles.inputValue(), choice)
+    assert.equal(await rays.inputValue(), 'Ultra')
     assert.deepEqual(await half(), [true, 'half'], choice)
   }
   assert.equal(await app.evaluate(({ lab }) => /halfReflections|cascade\.reflections/.test(lab.json())), false)
+  await rays.selectOption('Auto')
   await reflections.selectOption({ index: 0 })
   assert.deepEqual(await half(), [false, null])
   await check([1280, 'Low'], 'Laptop')

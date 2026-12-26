@@ -1,3 +1,4 @@
+import { WaterRays } from './water-rays'
 import { copySettings, draftFrame, isFrame } from './frames'
 import { detail, resolution, type Settings } from './settings'
 import { frameTargets, type FrameTarget } from './performance'
@@ -192,6 +193,10 @@ export class DeviceBudget {
   private cache = new WeakMap<Settings, Settings>()
   /** Draw Ultra's pool reflection at half size. */
   halfReflections = false
+  readonly rays = new WaterRays()
+  get rayTarget() {
+    return this.profile.target || Math.min(this.profile.fps || 60, 60)
+  }
 
   get limits() {
     return this.profile
