@@ -462,6 +462,31 @@ export async function checkFieldRecorder(page) {
     await desk.getByRole('button', { name: 'Crest', exact: true }).click()
     assert.match(await map.locator('.badge').textContent(), /Crest/)
     await map.screenshot({ path: '.cache/field-placement.png' })
+    // A preset can change while the pointer is captured. Neither a late
+    // move nor Escape should write the previous mic into the new take.
+    for (const change of ['take', 'scene']) {
+      const handle = map.getByRole('button', { name: /^Mic 1,/ })
+      await handle.hover()
+      const box = await handle.boundingBox()
+      const x = box.x + box.width / 2, y = box.y + box.height / 2
+      await page.mouse.down()
+      try {
+        await page.mouse.move(x + 24, y + 8)
+        await map.locator('[data-moving]').waitFor()
+        const across = change === 'take' ? 17 : 55
+        await host.evaluate((el, { change, across }) => {
+          if (change === 'scene') el.scene = {}
+          el.settings = { ...el.settings, audioFieldTake: 7, audioFieldMic1Across: across, audioFieldMic1Depth: 23 }
+        }, { change, across })
+        assert.equal(await takes.inputValue(), '7')
+        await page.mouse.move(x + 48, y + 20)
+        await page.keyboard.press('Escape')
+        assert.deepEqual(await host.evaluate(({ settings: s }) => [s.audioFieldMic1Across, s.audioFieldMic1Depth]), [across, 23])
+        await map.locator('[data-moving]').waitFor({ state: 'detached' })
+      } finally {
+        await page.mouse.up()
+      }
+    }
     await desk.getByLabel('Recording space', { exact: true }).selectOption({ label: 'Scene IR' })
     assert.equal(await map.locator('[data-ir]').count(), 0)
     await host.evaluate(el => {
@@ -470,6 +495,18 @@ export async function checkFieldRecorder(page) {
     })
     await map.locator('[data-ir]').waitFor()
     await map.screenshot({ path: '.cache/field-reflections.png' })
+    for (const state of ['loading', 'fallback', 'unavailable', 'paused']) {
+      await host.evaluate((el, state) => {
+        if (state === 'paused') el.running = false
+        else el.reading = { ...el.reading, state: state === 'unavailable' ? 'loop' : state, unavailable: state === 'unavailable' }
+      }, state)
+      await map.locator('[data-ir]').waitFor({ state: 'detached' })
+      await host.evaluate(el => {
+        el.reading = { ...el.reading, state: 'loop', unavailable: false }
+        el.running = true
+      })
+      await map.locator('[data-ir]').waitFor()
+    }
     await desk.getByRole('button', { name: 'Original', exact: true }).click()
     await map.locator('[data-ir]').waitFor({ state: 'detached' })
     console.log('Field recorder waveform, dry meters, exact entry, routing, visibility and 245–940 px layouts passed')
