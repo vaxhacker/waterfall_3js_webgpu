@@ -650,6 +650,10 @@ test('pool paths freeze the shutter, repeat strata across tiles and leave live r
   const plan = m.photoPlan(127, 121, { ...settings, shutter: '2 s', pathTracing: true }, small)
   assert.equal(plan.samples, 8)
   assert.equal(plan.duration, undefined)
+  assert.equal(plan.bounces, 3)
+  assert.equal(m.photoPlan(64, 64, { ...settings, pathTracing: true, bounces: 6 }).bounces, 6)
+  assert.equal(m.photoPlan(64, 64, { ...settings, bounces: 6 }).bounces, undefined)
+  assert.throws(() => m.photoPlan(64, 64, { ...settings, pathTracing: true, bounces: 7 }))
   assert.throws(() => m.photoPlan(64, 64, { ...settings, pathTracing: 'false' }))
   const { s, device, sim, rig, output, maps, renderer } = setup({ quality: 'High', trace: true })
   const budget = new m.DeviceBudget()
@@ -663,6 +667,7 @@ test('pool paths freeze the shutter, repeat strata across tiles and leave live r
     device.log.uniforms.length = 0
     stage.draw(film ? image : output, s, 0, 0, 0, 1, undefined, film)
     const frame = device.log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
+    assert.deepEqual(readGlobal(frame, 'paths'), film ? [0, 1, 192, 3] : [0, 1, 0, 1])
     return readGlobal(frame, 'fx')[3]
   }
   try {

@@ -359,9 +359,11 @@ test('sky and post reuse one group per view or level and leave four fragment tex
       assert.equal(previous, level ? bindings.levels[level - 1] : bindings.galaxy)
     }
     const first = bindings.forGrid(grid.current)
-    assert.ok(!ids(first.poolFrame).includes(11) && !ids(first.poolFrame).includes(14))
+    assert.deepEqual(ids(first.poolFrame), [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 15])
     assert.deepEqual(ids(first.probeInputs), [0, 2, 5])
-    assert.deepEqual(ids(first.water), [0, 1, 2, 3, 4, 5, 6])
+    const water = first.water(renderer.assets.fallbackCube)
+    assert.deepEqual(ids(water), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    assert.equal(first.water(renderer.assets.fallbackCube), water)
     sim.tick(s)
     renderer.render(output, rig, sim, s, 1)
     assert.equal(renderer.bindings, bindings)

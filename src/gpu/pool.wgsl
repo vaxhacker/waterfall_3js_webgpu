@@ -539,8 +539,8 @@ fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec3
 
 // A cosine-weighted diffuse bounce after refraction. Reconstruct a normal
 // from the bed depth, facing the incident ray. The opaque pass supplies
-// outgoing radiance and an estimate of diffuse reflectance. These paths
-// are limited to the two rasterized views; a miss contributes no local light.
+// outgoing radiance and an estimate of diffuse reflectance. Small previews
+// without a scene grid keep the single camera-space bounce.
 fn bedBounce(uv:vec2f,p:vec3f,incoming:vec3f,bed:vec3f,xi:vec2f)->vec3f {
   let texel=1./vec2f(textureDimensions(opaque));
   let u=uv+vec2f(texel.x,0.);
@@ -550,6 +550,7 @@ fn bedBounce(uv:vec2f,p:vec3f,incoming:vec3f,bed:vec3f,xi:vec2f)->vec3f {
   let axis=cross(a,b);
   if(dot(axis,axis)<1e-16||max(length(a),length(b))>.25){return vec3f(0.);}
   let n=normalize(axis)*select(1.,-1.,dot(axis,incoming)>0.);
+  if(g.paths.z>0.){return indirectPath(p,n,bed,xi);}
   let t=normalize(a);
   let angle=6.2831853*xi.y;
   let bounce=sqrt(1.-xi.x)*n+sqrt(xi.x)*(cos(angle)*t+sin(angle)*cross(n,t));
@@ -564,9 +565,9 @@ fn bedBounce(uv:vec2f,p:vec3f,incoming:vec3f,bed:vec3f,xi:vec2f)->vec3f {
 // The mark that iceGroundFS leaves. It floats, so the bed goes on below it.
 const FLOE=117.;
 fn floe(uv:vec2f)->bool{return textureLoad(opaque,vec2i(uv*vec2f(textureDimensions(opaque))),0).a==FLOE;}
-fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
+fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec3f {
   var prev=0.;
-  var result=project(origin+dir*min(1.,thickness)*0.63);
+  let fallback=project(origin+dir*min(1.,thickness)*0.63);
   // Keep the same 9.4 metre reach at each budget.
   let steps=select(select(10,18,g.fx.w>=2.),select(28,40,g.fx.w>=4.),g.fx.w>=3.);
   for(var i=1;i<=steps;i++){
@@ -574,8 +575,8 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
     let dist=9.396*f*f;
     let q=origin+dir*dist;
     let uv=project(q);
-    // Outside the picture only the depth of the floor is known.
-    if(any(uv<vec2f(0.))||any(uv>vec2f(1.))){return project(origin+dir*max(dist,(g.pool.z+origin.y)/max(.26,-dir.y)));}
+    // Return the plane estimate and signal a miss to the scene tracer.
+    if(any(uv<vec2f(0.))||any(uv>vec2f(1.))){return vec3f(project(origin+dir*max(dist,(g.pool.z+origin.y)/max(.26,-dir.y))),0.);}
     let hit=point(uv,readDepth(uv));
     if(length(hit-g.eye.xyz)<length(q-g.eye.xyz)&&!floe(uv)){
       var lo=prev;
@@ -587,12 +588,11 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
         let actual=point(test,readDepth(test));
         if(length(actual-g.eye.xyz)<length(pos-g.eye.xyz)&&!floe(test)){hi=mid;}else{lo=mid;}
       }
-      result=project(origin+dir*lo);
-      break;
+      return vec3f(project(origin+dir*lo),1.);
     }
     prev=dist;
   }
-  return result;
+  return vec3f(fallback,0.);
 }
 // Sparse, unequal air pockets in a raft of finer froth. Look up the
 // four surrounding centres. Even with jitter, a fifth cannot overlap.
@@ -851,12 +851,22 @@ fn poolExtras()->bool{return true;}
   }
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
-  if(g.fx.w>0.){through=trace(p,dir,thickness);}
+  var missed=false;
+  if(g.fx.w>0.){
+    let refracted=trace(p,dir,thickness);
+    through=refracted.xy;
+    missed=refracted.z==0.;
+  }
   through=within(uv,(through-uv)*(1.-contact));
   var end=point(through,readDepth(through));
   let opaqueSize=textureDimensions(opaque);
   var seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
   if(end.y>p.y+.05||seen==FLOE){through=uv;end=ground;seen=filmAlpha;}
+  var remote=StoneHit();
+  if(g.paths.z>0.&&missed&&seen!=FLOE&&water>0.){
+    remote=findStone(p,dir);
+    if(remote.material>0.){end=remote.p;}
+  }
   let dist=liquidPath(p,end,dir,water,seen);
   let phases=stirred(p.xz+.23*micro);
   var tint=phaseTint(phases.weights);
@@ -874,7 +884,8 @@ fn poolExtras()->bool{return true;}
     trans=mix(trans,exp(-vec3f(.36,3.4,2.38)*dist*(.75+g.aim.w)*g.tint.w/g.surface.y),juice);
   }
   var bed=textureSampleLevel(opaque,linear,through,0.).rgb;
-  var l=shadow(p);
+  if(remote.material>0.){bed=worldLight(remote);}
+  var l=shadow(p)*sprayTransmission(p);
   // A fixed direction for live Ultra. Frozen photos rotate a low-discrepancy
   // sequence per pixel and integrate each distinct path in the film buffer.
   var xi=vec2f(.36,.125);
@@ -884,7 +895,11 @@ fn poolExtras()->bool{return true;}
     xi=fract(shift+(g.fx.w-4.)*vec2f(.75487767,.56984029));
   }
   if(g.fx.w>=3.&&water>0.&&end.y<p.y-.04&&seen!=FLOE){
-    bed+=water*bedBounce(through,end,dir,bed,xi);
+    if(remote.material>0.){
+      bed+=water*indirectPath(end,remote.n,bed,xi);
+    }else{
+      bed+=water*bedBounce(through,end,dir,bed,xi);
+    }
     if(g.detail.w>0.&&g.sun.y>0.){
       // The camera depth includes the falling sheet that a static shadow
       // map misses. Its coverage attenuates the direct beam at the water.
@@ -974,8 +989,23 @@ fn poolExtras()->bool{return true;}
         let tangent=normalize(cross(travel,select(vec3f(0.,1.,0.),vec3f(1.,0.,0.),travel.y>.95)));
         travel=normalize(travel+.018*sqrt(xi.x)*(cos(phi)*tangent+sin(phi)*cross(travel,tangent)));
       }
-      let hit=waterHit(start,travel*vec3f(1.,-1.,1.),true,select(9,18,g.fx.w>=3.),14.);
-      reflected=mix(reflected,mirrorAt(hit.xy),water*hit.z*(1.-contact));
+      let last=previousReflection(p,n);
+      // Alternate the expensive intersections on stable facets. A new
+      // surface or a camera cut always gets a fresh intersection.
+      let reuse=last.a>.94&&((u32(v.pos.x)+u32(v.pos.y)+u32(g.paths.x))&1u)==0u;
+      if(!reuse){
+        let hit=waterHit(start,travel*vec3f(1.,-1.,1.),true,select(9,18,g.fx.w>=3.),14.);
+        var fallback=reflected;
+        if(g.paths.z>0.&&hit.z<1.){
+          let object=findStone(p,travel);
+          if(object.material>0.){fallback=worldLight(object);}
+          else{fallback=textureSampleLevel(surroundings,linear,travel,0.).rgb;}
+        }
+        reflected=mix(reflected,mix(fallback,mirrorAt(hit.xy),hit.z),water*(1.-contact));
+      }
+      let limit=.09+.45*reflected;
+      reflected=mix(reflected,clamp(last.rgb,reflected-limit,reflected+limit),last.a*select(.58,.9,reuse));
+      saveReflection(v.pos.xy,reflected,n,1./v.pos.w);
     }
     if(atLake()){
       // Unseen waves draw a reflection out toward the viewer.
@@ -1465,7 +1495,7 @@ fn receiver(p:vec2f)->f32{
 // Each colour refracts through the same surface. Evaluate the wave stencil
 // once per vertex, including the last row and column. Preserve the raw
 // slope, foam and unwarped height at full precision in one vec4.
-@group(1) @binding(7) var<storage,read_write> raySurface:array<vec4f>;
+@group(1) @binding(10) var<storage,read_write> raySurface:array<vec4f>;
 @compute @workgroup_size(64)
 fn prepareRays(@builtin(global_invocation_id) gid:vec3u){
  let side=u32(g.detail.x)+1u;

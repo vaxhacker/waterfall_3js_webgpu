@@ -63,6 +63,9 @@ export function mistPlan(device: GPUDevice, source: ShaderSource) {
     entries: [
       { binding: 0, visibility: C, buffer: { type: 'storage' } },
       { binding: 1, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '3d' } },
+      { binding: 2, visibility: C, buffer: { type: 'storage' } },
+      { binding: 3, visibility: C, texture: { viewDimension: '3d' } },
+      { binding: 4, visibility: C, sampler: {} },
     ],
   })
   const layout = device.createPipelineLayout({ bindGroupLayouts: [frame, work] })
@@ -153,6 +156,7 @@ export class Billows {
 }
 
 export class MistVolume {
+  readonly sunlight: GPUBuffer
   private readonly field: GPUBuffer
   private readonly billows: Billows
   private readonly clamp: GPUSampler
@@ -164,6 +168,9 @@ export class MistVolume {
   private sceneKey: readonly unknown[] = []
   constructor(private readonly device: GPUDevice) {
     this.field = device.createBuffer({ label: 'Mist shape', size: fieldBytes, usage: GPUBufferUsage.STORAGE })
+    this.sunlight = device.createBuffer({
+      label: 'Sun through spray', size: 4 * (8 + calm[0] * calm[1] * calm[2]), usage: GPUBufferUsage.STORAGE,
+    })
     this.billows = new Billows(device)
     this.calm = device.createTexture({
       label: 'Mist shade and bursts',
@@ -228,7 +235,13 @@ export class MistVolume {
     pass.dispatchWorkgroups(1)
     this.settle ??= this.device.createBindGroup({
       layout: plan.calm,
-      entries: [{ binding: 0, resource: { buffer: this.field } }, { binding: 1, resource: this.calm.createView() }],
+      entries: [
+        { binding: 0, resource: { buffer: this.field } },
+        { binding: 1, resource: this.calm.createView() },
+        { binding: 2, resource: { buffer: this.sunlight } },
+        { binding: 3, resource: this.billows.texture.createView() },
+        { binding: 4, resource: this.billows.repeat },
+      ],
     })
     pass.setBindGroup(1, this.settle)
     pass.setPipeline(plan.step('settle'))
@@ -282,6 +295,7 @@ export class MistVolume {
   destroy() {
     for (const grid of this.grids) { grid.volume.destroy(); grid.frame.destroy() }
     this.grids = []
+    this.sunlight.destroy()
     this.field.destroy()
     this.billows.destroy()
     this.calm.destroy()
