@@ -913,6 +913,8 @@ For a short animation, check the moving preview before sharing. **Save GIF** and
 
 ## Controls
 
+Open **Apps → System → [KEYBINDINGZZZZZ](CONTROLLERS.md)** to test a gamepad, remap the keyboard or link a stick to a slider. The table below shows the factory shortcuts.
+
 Press **?** for Help. The copy button next to the version puts the release number on the clipboard for a bug report.
 
 | Control | Action |
