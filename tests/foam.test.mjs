@@ -201,11 +201,11 @@ if (process.env.CASCADE_DAWN)
     const { renderer, output, rig, device: audit, maps, s, sim } = setup({ foliage: false })
     try {
       const resolution = 128
-      const bytes = resolution ** 2 * 32
+      const bytes = resolution ** 2 * 48
       const code = `${renderer.p.pool.vertex.module.code}
         @group(0) @binding(10) var<storage,read_write> result:array<vec4f>;
         @compute @workgroup_size(8,8) fn checkFilms(@builtin(global_invocation_id) id:vec3u){
-          let i=2u*(id.x+${resolution}u*id.y);
+          let i=3u*(id.x+${resolution}u*id.y);
           let p=vec3f(.00078*f32(id.x),0.,.00078*f32(id.y));
           let eye=normalize(vec3f(.46,.89,-.27));
           let size=select(.00081,.087,id.y>=64u);
@@ -218,6 +218,12 @@ if (process.env.CASCADE_DAWN)
             liquidPath(p,p+.05*down,down,1.,f),
             liquidPath(p,p+.6*down,down,1.,50.),
             liquidPath(p,p+.6*down,down,0.,f));
+          let at=vec2f(id.xy)/32.-vec2f(2.,1.);
+          let q=landing(at,g.jetFlight.x,1.,0.,g.impactSpan,g.impactAxis);
+          let width=landingRadius(1.,0.,g.impactSpan);
+          let v=foamCurrent(at,q,g.eye.w,1.,g.impactAxis.xy,vec2f(width,g.impactAxis.z),
+                            g.raft.y,0.,vec4f(0.),0.,1.);
+          result[i+2u]=vec4f(v,currentLace(at,v,vec2f(0.),q,width,1.));
         }
       `
       const pipeline = await device.createComputePipelineAsync({
@@ -292,7 +298,7 @@ if (process.env.CASCADE_DAWN)
       const taut = await run({ tension: 350 })
       const thickLiquid = await run({ viscosity: 14000 })
       const weightless = await run({ gravity: 0.1 })
-      const response = (a, b) => a.reduce((d, v, i) => (i % 8 < 4 ? d + Math.abs(v - b[i]) : d), 0)
+      const response = (a, b) => a.reduce((d, v, i) => (i % 12 < 4 ? d + Math.abs(v - b[i]) : d), 0)
       assert.ok(response(slack, taut) > 10, 'tension must affect the rendered rims')
       assert.ok(response(slack, thickLiquid) > 10, 'viscous resistance must change the films')
       assert.ok(response(clear, weightless) > 10, 'gravity must change the films')
@@ -302,7 +308,7 @@ if (process.env.CASCADE_DAWN)
       let beads = 0,
         walls = 0,
         groups = 0
-      for (let i = 0; i < clear.length; i += 8) {
+      for (let i = 0; i < clear.length; i += 12) {
         assert.ok(clear[i] >= 0 && clear[i] <= 1)
         if (i < clear.length / 2) {
           beads += clear[i] - fine[i]
@@ -314,11 +320,25 @@ if (process.env.CASCADE_DAWN)
           assert.equal(fine[i + 3], 0)
         }
         close(clear[i + 4], 3)
-        if (i % 1024) assert.ok(clear[i + 5] <= clear[i - 3])
+        if (i % (resolution * 12)) assert.ok(clear[i + 5] <= clear[i + 5 - 12])
         close(clear[i + 6], 0.6)
         close(clear[i + 7], 0.6)
       }
       assert.ok(beads > 1 && walls > 1 && groups > 1, JSON.stringify({ beads, walls, groups }))
+      // The CPU moves landed pigment and the GPU carries bubbles over
+      // the same curved footprint, in world metres on both sides.
+      const patch = {
+        flow: 10.5, fallDelay: 0, pulse: 0, fallDirection: 1, freeze: 0, riverEnabled: false,
+        current: 0, whirlSpeed: 0, foamCurl: 1.6, foamDrift: 1, waterfallShape: 'Horseshoe',
+      }
+      const current = m.dyeCurrent({ ...s, ...patch }, sim.transit, .31)
+      const field = await run(patch)
+      for (let y = 0; y < resolution; y += 7) for (let x = 0; x < resolution; x += 5) {
+        const i = 12 * (y * resolution + x)
+        const { vx, vz } = current.velocity(x / 32 - 2, y / 32 - 1)
+        close(field[i + 8], vx, .0001)
+        close(field[i + 9], vz, .0001)
+      }
       for (const boundary of [0.5 / 1.1, 1 / 1.1]) {
         const before = await run({}, boundary - 1e-6)
         const after = await run({}, boundary + 1e-6)

@@ -1,4 +1,6 @@
 import type { CascadeTransit } from './cascade'
+import { riverPoint } from './channel'
+import { primaryOnly } from './whitewater'
 import { dyeCurrent, dyeTravel } from './dye-current'
 import type { DyeFlow, DyePoint } from './dye-flow'
 import type { Settings } from './settings'
@@ -45,6 +47,13 @@ function write(eddies: Eddy[], out: Float32Array, from: number) {
   out.set([x0, z0, x1, z1], from)
 }
 
+/** Only a continuous strand can feed the impact. A cut or airborne
+ * pulse must leave the pool untouched. */
+export function dyeContact(flow: DyeFlow) {
+  return flow.rows.some((row, i) => i > 0 && row.joined &&
+    row.points.some((p, k) => p.stage === 0 && p.z > .9 && flow.rows[i - 1]?.points[k]?.stage === 1))
+}
+
 /** Two lists, one after the other: the pool, then the splash. */
 export function dyeEddies(
   s: Settings,
@@ -60,11 +69,71 @@ export function dyeEddies(
   // Measure from the landing of the last dye step, so that a held print keeps
   // still under moving cords. A print from before there were eddies has none.
   flow.landing ??= dyeCurrent(s, transit, time).landing()
-  const { ahead, distance: travelled } = dyeTravel(flow.landing)
+  const { ahead, contact, width, pitch, swingWidth, distance: travelled } = dyeTravel(flow.landing)
+  // Use the orientation of the landed pigments, including bends caused
+  // by the current. A held print needs no live clock or velocity lookup.
+  const normal = (a: DyePoint, b: DyePoint) => {
+    const dx = b.x - a.x, dz = b.z - a.z
+    const length = Math.hypot(dx, dz)
+    const weight = .68 / Math.max(.15, length)
+    return Math.atan2(ahead.z + weight * dx, ahead.x - weight * dz)
+  }
+  const mixing = s.dyeMix / 100
   const pool: Eddy[] = [], splash: Eddy[] = []
   let rolled = 0, thrown = 0
 
-  const roll = (x: number, z: number, mark: number, edge: number, distance: number) => {
+  // Wind the contact edge before the first row has moved. Follow the
+  // recorded sheet rather than hopping from release to release as the
+  // pigments cross it. Clock the breathing of the cores in flight metres.
+  if (s.dyeSplash && winding && dyeContact(flow)) {
+    const size = 1.5 * s.dyeSplashSize
+    const turn = 6.5 * winding * Math.sqrt(s.dyeSplash / 100)
+    // Keep the count stable as discharge stretches the arriving sheet.
+    const lip = 3.9 * s.lip
+    const count = Math.max(1, Math.min(12, Math.round(lip / (5 * size))))
+    const pair = (tip: { x: number; z: number }, i: number, fan = 0) => {
+      const phase = flow.flight * Math.PI / 4 + 4.3 * i
+      const paired = chance(i, 12) < s.dyePairs / 100
+      for (const side of [-1, 1]) {
+        const wave = Math.sin(phase + side * 1.3)
+        const offset = (Math.min(.25 * width / count, size) + .32 * fan) * side
+        const forward = (.31 + .3 * wave) * size - .065 + .32 * fan
+        const x = tip.x + ahead.x * forward - offset * ahead.z
+        const z = tip.z + ahead.z * forward + offset * ahead.x
+        const spin = paired ? -side : chance(i, 15 + side) < .5 ? -1 : 1
+        splash.push({ x, z, radius: size * (1 + .15 * wave), turn: spin * turn * (1 + .16 * wave),
+          born: size, stretch: 1.08, axis: Math.atan2(ahead.z, ahead.x) })
+        thrown++
+      }
+    }
+    for (let i = 0; i < count; i++) {
+      const phase = flow.flight * Math.PI / 4 + 4.3 * i
+      pair(contact((i + .5 + .11 * Math.sin(phase)) / count - .5), i)
+    }
+    // stream(1) and stream(2) in falls.wgsl keep their centres at
+    // the lip spacing even when the main sheet draws considerably
+    // narrower. Store their feet and source coordinates after the bounds.
+    if (s.riverEnabled && !primaryOnly(s) && width > .001) {
+      for (const side of [-1, 1]) {
+        const lane = side < 0 ? -.405 : .401
+        const shift = lane * lip
+        const dz = riverPoint(s, 0, lane).z + 3.14
+        // The seed of syrupBend is the outlet's x plus the local pitch.
+        const phase = pitch ? shift / pitch : 0
+        const tip = contact(shift / width, phase)
+        tip.x += dz * ahead.x
+        tip.z += dz * ahead.z
+        // A wide swing can put either edge beyond the centre of the
+        // cord. Cover the swept cross section, including its outer rim.
+        const fraction = side < 0 ? .17 : .18
+        const span = width * fraction + swingWidth
+        out.set([tip.x, tip.z, lane, span], side < 0 ? 4 : dyeEddyList + 4)
+        pair(tip, count + side + 1, Math.min(size * 2.6, swingWidth))
+      }
+    }
+  }
+
+  const roll = (x: number, z: number, mark: number, edge: number, distance: number, axis: number) => {
     // Many small marks and a few large ones. Count falls as radius squared.
     const born = (s.dyeCurlSize * 0.075) / (1 - 0.76 * chance(mark, edge + 17))
     // Folds belong between the colors. The free outer edges curl.
@@ -78,12 +147,15 @@ export function dyeEddies(
     // Opposite edges roll in opposite directions. Between them, either way.
     const spin = edge === 0 ? -1 : edge === 3 ? 1 : chance(mark, edge + 31) < 0.5 ? -1 : 1
     const reach = fold ? 2.6 + 1.6 * chance(mark, edge + 43) : 3.6 + 4.4 * Math.min(1, born / 0.2) + 1.2 * chance(mark, edge + 43)
-    const turn = spin * reach * wound * winding
+    // A free edge makes a hook before it can close on itself. Mixing
+    // dissipates the small rolls fastest as the pigment spreads.
+    const strength = (fold ? .93 : .72) / (1 + mixing * distance / (.8 + 18 * born))
+    const turn = spin * reach * wound * winding * strength
     if (Math.abs(turn) < 0.01) return
     pool.push({
       x, z, radius, turn, born,
-      stretch: fold ? 1.3 + 0.4 * chance(mark, edge + 61) : 1 + 0.15 * chance(mark, edge + 61),
-      axis: Math.PI / 2 + 1.9 * (chance(mark, edge + 71) - 0.5),
+      stretch: fold ? 1.3 + 0.4 * chance(mark, edge + 61) : 1.06 + 0.13 * chance(mark, edge + 61),
+      axis: axis + .84 * (chance(mark, edge + 71) - 0.5),
     })
   }
 
@@ -97,28 +169,27 @@ export function dyeEddies(
     const born = s.dyeSplashSize * (0.6 + 1.1 * chance(mark, n + 1) ** 2)
     const left = Math.sqrt(sat((life - distance) / (0.45 * life)))
     // They open under the cord, then swell a little as they leave.
-    const open = sat(distance / 0.07)
+    const open = sat(distance / (.045 + .7 * born))
     // Out from the middle: the ones at the sides leave sideways, into clear liquid.
-    const fan = 1.3 * lean + 1.4 * (chance(mark, n + 2) - 0.5)
-    const c = Math.cos(fan), d = Math.sin(fan)
-    const out = { x: c * ahead.x - d * ahead.z, z: d * ahead.x + c * ahead.z }
+    const fan = normal(from, to) + 1.13 * lean + .96 * (chance(mark, n + 2) - .5)
+    const out = { x: Math.cos(fan), z: Math.sin(fan) }
     const push = s.dyeThrow * (0.4 + 0.9 * chance(mark, n + 3)) * -Math.expm1(-distance / 0.3)
     const x = from.x + u * (to.x - from.x) + push * out.x
     const z = from.z + u * (to.z - from.z) + push * out.z
-    const wound = distance / (distance + s.dyeCurlStart * 0.07)
+    const wound = distance / (distance + s.dyeCurlStart * .07)
     const paired = chance(mark, n + 4) < s.dyePairs / 100
     for (const side of [1, -1]) {
       const room = sat((dyeEddyLimit - thrown++) / 48)
       const own = born * (0.85 + 0.3 * chance(mark, n + 6 + side))
       const radius = own * open * left * room * (0.8 + 0.35 * Math.sqrt(Math.min(1, distance)))
       if (radius < 0.006) continue
-      const reach = (3 + 2.2 * chance(mark, n + 9 + side)) * wound * winding
+      const reach = (2.6 + 1.9 * chance(mark, n + 9 + side)) * wound * winding / (1 + mixing * distance)
       const apart = paired ? 0.72 * own : 2.2 * own
       const spin = paired ? -side : chance(mark, n + 12 + side) < 0.5 ? -1 : 1
       splash.push({
         x: x - side * apart * out.z, z: z + side * apart * out.x,
         radius, turn: spin * reach, born: own,
-        stretch: 1 + 0.3 * chance(mark, n + 15 + side), axis: Math.atan2(out.z, out.x),
+        stretch: 1 + .35 * wound * chance(mark, n + 15 + side), axis: fan,
       })
     }
   }
@@ -140,7 +211,7 @@ export function dyeEddies(
     // appear already wound up beside the ones that landed first.
     const distance = Math.min(travelled(p), travelled(q), travelled(r))
     if (distance >= s.dyeCurlReach) continue
-    const reach = 0.72 * row.radius
+    const reach = .61 * row.radius
     const beyond = (from: DyePoint, to: DyePoint) => {
       const length = Math.max(0.05, Math.hypot(to.x - from.x, to.z - from.z))
       return { x: to.x + reach * (to.x - from.x) / length, z: to.z + reach * (to.z - from.z) / length }
@@ -149,7 +220,9 @@ export function dyeEddies(
       if (chance(row.mark, edge) * 100 >= s.dyeCurlCount) continue
       const at = edge === 0 ? beyond(q, p) : edge === 3 ? beyond(q, r)
         : edge === 1 ? { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 } : { x: (q.x + r.x) / 2, z: (q.z + r.z) / 2 }
-      roll(at.x + 0.1 * (chance(row.mark, edge + 83) - 0.5), at.z + 0.1 * (chance(row.mark, edge + 97) - 0.5), row.mark, edge, distance)
+      const axis = edge < 2 ? normal(p, q) : normal(q, r)
+      const offset = Math.min(.12, .34 * row.radius) * (chance(row.mark, edge + 83) - .5)
+      roll(at.x + offset * Math.cos(axis), at.z + offset * Math.sin(axis), row.mark, edge, distance, axis)
     }
   }
   write(pool, out, 0)

@@ -37,13 +37,13 @@ Open **Ribbon Candy, Still Warm** and choose **Apps › Chroma Flow › Eddies**
 
 | Group | Sliders |
 | --- | --- |
-| Overall | **Landing eddies** sets the whole effect. **Winding** makes soft hooks or tight spirals. **Wind-up distance** sets how far an eddy travels while it rolls up. **Crisp borders** keeps the pigments apart, on the falls too, and works without the eddies. |
+| Overall | **Landing eddies** sets the whole effect. **Winding** makes soft hooks or tight spirals. **Wind-up distance** controls how quickly the travelling curls tighten. The first tight curls stay at the point of contact. **Crisp borders** keeps the pigments apart, on the falls too, and works without the eddies. |
 | At the splash | **Splash eddies** sets how many. **Splash size**, **Splash throw** and **Splash reach** set how large they are, how far they shoot out and how far they last. **Mushroom pairs** sends them out in twos that turn against each other and carry dye between them. |
 | Across the pool | **Pool eddies**, **Eddy size** and **Eddy reach** do the same for the ones that ride the current. **Folds** sets how many between two colors fold over instead of curling. **Foot swing** lands new dye where each swinging syrup cord touches. It has no effect on water. |
 
 For a bolder splash, start with **Splash size** and **Splash throw**. **Hold print** keeps every eddy still, and you can still change their sliders. The exception is **Foot swing**, which moves new dye only. Edited scenes and tours saved before the eddies existed open without them.
 
-The eddies are a drawing of the roll-up, not a fluid simulation. Each one hangs on a landed section, winds up with its distance from the landing and is undone per pixel in the [water shader](../src/gpu/dye.wgsl). [The list](../src/sim/dye-eddies.ts) holds up to 240 for the pool and 240 for the splash.
+The [water shader](../src/gpu/dye.wgsl) carries the last strip of incoming dye into the tight curls at the foot of a continuous stream. Farther out, the folds follow the landed dye and soften as it mixes. The shader draws these small rolls while the pool current carries both dye and foam. [The list](../src/sim/dye-eddies.ts) holds up to 240 for the pool and 240 for the splash.
 
 ## Make a print
 
