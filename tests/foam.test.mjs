@@ -352,3 +352,15 @@ if (process.env.CASCADE_DAWN)
       device.destroy()
     }
   })
+
+test('rock films dry faster in sun or wind and take up rain until a stable wet fraction', () => {
+  const calm = { ...m.defaults, wind: 0, sunlight: 0, weather: 'Clear', freeze: 0 }
+  const [shade, clear] = m.rockFilmRates(calm)
+  const [sun] = m.rockFilmRates({ ...calm, sunlight: 1, elevation: 65 })
+  const [wind] = m.rockFilmRates({ ...calm, wind: -2 })
+  const [cold] = m.rockFilmRates({ ...calm, freeze: 100 })
+  const [loss, gain] = m.rockFilmRates({ ...calm, weather: 'Rain', rain: 100 })
+  assert.equal(clear, 0)
+  assert.ok(sun > wind && wind > shade && shade > cold && cold > 0)
+  assert.ok(gain / (gain + loss) > .9)
+})

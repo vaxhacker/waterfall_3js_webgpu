@@ -22,7 +22,7 @@ struct FrameForcing {
   section:vec4f, // number of cords, roll, neck, footprint
   transfer:vec4f, // liquid share, pressure gain, flights of the beads after the last step and their rate
   beads:vec4f, // whole blocks of those flights, the time after the last step
-  world:vec4f, // topology and whether a placed rock is struck, unchanged during all substeps of this frame
+  world:vec4f, // topology, struck rock, evaporation and rainfall rates
   strikes:array<vec4f,8>,
 }
 @group(0) @binding(5) var<uniform> frame:FrameForcing;
@@ -183,7 +183,11 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
     v+=hit.z*lift*response;
     foam+=exp(-distance2/r2)*abs(hit.z)*.53*u.bubble.x*u.surface.x;
   }
-  let wet=max(rockWetness(prev.w)*exp(-dt*0.24),min(1.,foam*2.));
+  // Exact solution of a wetting/drying film over this substep.
+  let rate=frame.world.z+frame.world.w;
+  let saturationFilm=frame.world.w/max(.000001,rate);
+  let remaining=mix(saturationFilm,rockWetness(prev.w),exp(-dt*rate));
+  let wet=max(remaining,min(1.,foam*2.));
   let liquid=select(0.,1.-dry/max(.000001,foam),foam>.000001);
   if(hasBed && ground(p)>u.forcing.w){
     // Foam is nonnegative on water. A negative sentinel exports the same
