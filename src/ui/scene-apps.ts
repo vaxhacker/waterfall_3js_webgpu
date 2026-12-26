@@ -186,7 +186,7 @@ export const sceneApps = [
     heading: 'Scene',
     element: 'beamz-studio',
     keys: beamKeys,
-    needs: ['windowRig'],
+    needs: ['live', 'windowRunning', 'readTime', 'windowRig', 'readTransit', 'watchVideo', 'readClock'],
     active: (s) => {
       const lamps = +!!s.keyPower + +!!s.fillPower + +!!s.rimPower
       return lamps ? (lamps === 1 ? '1 lamp' : `${lamps} lamps`) : ''
@@ -259,7 +259,7 @@ export const sceneApps = [
     heading: 'Scene',
     element: 'moonbeamz-studio',
     keys: moonbeamKeys,
-    needs: ['rig'],
+    needs: ['live', 'windowRig', 'running', 'readTime', 'watchVideo'],
     active: (s) =>
       (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? (s.moonShafts ? 'Moon beams' : 'Moonlight') : '',
     words:

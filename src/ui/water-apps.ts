@@ -290,7 +290,7 @@ export const waterApps = [
     heading: 'Water',
     element: 'chroma-flow',
     keys: chromaKeys,
-    needs: [],
+    needs: ['windowLive', 'dye', 'traceRevision', 'running'],
     active: (s) => (s.dyeEnabled && s.riverEnabled ? (s.dyeHold ? 'Held print' : 'Dye') : ''),
     words: 'dye tracer tracers flow prints pigment ink marbling stream pulse river source print paint',
     glyph: 'M12 2C9 7 4 11 4 15a8 8 0 0 0 16 0c0-4-5-8-8-13ZM5 12q3-3 7 0t7 0M4 16q3-3 8 0t8 0M7 20q2-3 6-1t6 0',

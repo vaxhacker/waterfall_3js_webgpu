@@ -130,33 +130,33 @@ export class AppHost {
       ? material || id === 'droplets' || id === 'tension' ? modulate(base, sim.signalTime, lab.chain) : lab.live
       : frame?.separate && id === 'icicle' && !frame.away ? airState(seen.frame(), sim.time, sim.airMotion)
       : frame?.separate || material ? seen.frame() : seen.live
-    const dye = frame && id === 'chroma' ? sim.dye : undefined
+    const dye = frame && needs.includes('dye') ? sim.dye : undefined
     const live = frame?.live
     return html`<instrument-view ?standalone=${!!frame} .lispHost=${listener} .app=${id}
-      .doused=${id === 'campfire' && sim.quench.out}
+      .doused=${needs.includes('doused') && sim.quench.out}
       .owner=${seen && (id === 'sensor' ? seen.owner : scene ? sceneToken(seen.owner) : undefined)}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}
       .watchVideo=${error ? undefined : lab.watchVideo} .watchSky=${error ? undefined : lab.watchSky}
-      .watchPool=${frame && id === 'ripplez' && !error ? lab.watchPool : undefined}
+      .watchPool=${frame && needs.includes('watchPool') && !error ? lab.watchPool : undefined}
       .readTime=${id === 'lfo' || (frame && id === 'lisp') ? this.readSignalTime : this.readSimTime}
       .readTransit=${this.readTransit} .readWasteTurn=${lab.readWasteTurn}
       .readTerrain=${this.readTerrain} .readLand=${this.readLand}
       .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
       .readTurn=${frame && this.readTurn} .readTargetDistance=${this.readTargetDistance}
-      .readBeamClock=${frame && id === 'beamz' ? lab.readBeamClock : undefined}
-      .readSails=${frame && id === 'wrlds' ? lab.readSails : undefined}
+      .readBeamClock=${frame && needs.includes('readClock') ? lab.readBeamClock : undefined}
+      .readSails=${frame && needs.includes('readSails') ? lab.readSails : undefined}
       .renderer=${frame && id === 'encascada' && lab.ready && !frame.away && !frame.reviewing ? lab.preview : undefined}
       .noHdr=${listener && !lab.hdrAvailable ? lab.hdrMessage : undefined}
-      .rig=${rig ? lab.camera : undefined} .terrain=${frame && id === 'flood' ? sim.terrain : undefined}
-      .black=${frame && id === 'videofx' && lab.programFade.black}
+      .rig=${rig ? lab.camera : undefined} .terrain=${frame && needs.includes('terrain') ? sim.terrain : undefined}
+      .black=${frame && needs.includes('black') && lab.programFade.black}
       .broadcast=${id === 'onair' ? frame?.broadcast : undefined}
       .loupe=${id === 'loupe' ? inputs.loupe : undefined}
       .history=${id === 'history' || listener ? inputs.history : undefined}
       .sessions=${id === 'history' ? frame?.sessions : undefined} .moving=${listener && frame?.moving}
       .readOpenApps=${frame?.readOpenApps} .readOpened=${frame?.readOpened}
-      .readSpheres=${frame && id === 'spheres' ? this.readSpheres : undefined}
+      .readSpheres=${frame && needs.includes('readSpheres') ? this.readSpheres : undefined}
       .dye=${dye} .traceRevision=${!dye || !live ? undefined :
         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
           ? dye.revision : Number(dye.canUndoWash)}

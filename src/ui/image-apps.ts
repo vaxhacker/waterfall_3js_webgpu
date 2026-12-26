@@ -40,7 +40,7 @@ export const imageApps = [
     heading: 'Image',
     element: 'grip-hand',
     keys: gripKeys,
-    needs: ['windowRig'],
+    needs: ['windowLive', 'windowRig'],
     active: (s) => (s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''),
     words:
       'grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view waterline underwater dive bubbles wet lens drip muffle pan fly flyover animation',

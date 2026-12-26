@@ -2,7 +2,7 @@ import { html, unsafeStatic } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
-import type { AppDefinition, AppNeed } from './app-definition'
+import type { AppNeed } from './app-definition'
 import type { AppId } from './app-directory'
 import { properties } from './app-properties'
 import { definitions } from './apps'
@@ -179,26 +179,25 @@ export class InstrumentView extends AudioPanel {
   }
   /** Resolve only the inputs the editor declares. A preview can request a
    * still picture even while the same app is running in its own window. */
-  private editor({ element, needs }: AppDefinition) {
-    const values: Record<AppNeed, unknown> = {
-      live: this.settings, running: this.playing, preview: !this.standalone,
-      scene: this.owner, origin: this.origin, sceneName: this.sceneName,
-      rig: this.rig, terrain: this.terrain, black: this.black, doused: !!this.doused,
-      windowRunning: this.standalone && this.playing, windowRig: this.standalone ? this.rig : undefined,
-      readTime: this.readTime, readTransit: this.readTransit, readTerrain: this.readTerrain,
-      readWasteTurn: this.readWasteTurn, readLand: this.readLand, readMotes: this.readMotes,
-      readQuench: this.readQuench, readPaces: this.readPaces, readTurn: this.readTurn,
-      readSails: this.readSails, readSpheres: this.readSpheres, readTargetDistance: this.readTargetDistance,
-      watchVideo: this.watchVideo, watchPool: this.watchPool, watchSky: this.watchSky,
-    }
+  private editor(tag: ReturnType<typeof unsafeStatic>, needs: readonly AppNeed[]) {
     const inputs: Record<string, unknown> = {}
+    let preview = false
     for (const need of needs) {
-      const key = need === 'windowRunning' ? 'running' : need === 'windowRig' ? 'rig' : need
-      inputs[key] = values[need]
+      switch (need) {
+        case 'preview': preview = !this.standalone; break
+        case 'live': inputs.live = this.settings; break
+        case 'running': inputs.running = this.playing; break
+        case 'scene': inputs.scene = this.owner; break
+        case 'readClock': inputs.readClock = this.readBeamClock; break
+        case 'doused': inputs.doused = !!this.doused; break
+        case 'windowLive': inputs.live = this.standalone ? this.settings : undefined; break
+        case 'windowRig': inputs.rig = this.standalone ? this.rig : undefined; break
+        case 'windowRunning': inputs.running = this.standalone && this.playing; break
+        default: inputs[need] = this[need]
+      }
     }
-    const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
-      ?preview=${inputs.preview} ${properties(inputs)}></${tag}>`
+      ?preview=${preview} ${properties(inputs)}></${tag}>`
   }
 
   private instrument() {
@@ -209,15 +208,6 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
-      .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
-      .running=${this.playing} .pins=${this.pins}></chroma-flow>`
-    if (this.app === 'grip') return html`<grip-hand .settings=${this.base ?? this.settings}
-      .live=${this.standalone ? this.settings : undefined} .rig=${this.rig} .pins=${this.pins}></grip-hand>`
-    if (this.app === 'beamz') return html`<beamz-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.standalone && this.playing} .readTime=${this.readTime}
-      .rig=${this.rig} .readTransit=${this.readTransit} .watchVideo=${this.watchVideo}
-      .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
       // with the simulator. Share the same module between the tile and window.
@@ -242,9 +232,6 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
-    if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
-      .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
@@ -256,7 +243,7 @@ export class InstrumentView extends AudioPanel {
       .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
       @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
     if (this.app === 'interface') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
-    if (definition.group !== 'Sound') return this.editor(definition)
+    if (definition.group !== 'Sound') return this.editor(tag, definition.needs)
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}

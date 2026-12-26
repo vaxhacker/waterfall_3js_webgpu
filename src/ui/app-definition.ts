@@ -12,6 +12,9 @@ export type AppNeed =
   | 'origin'
   | 'running'
   | 'preview'
+  | 'dye'
+  | 'traceRevision'
+  | 'readClock'
   | 'readTime'
   | 'readTransit'
   | 'readTerrain'
@@ -30,6 +33,7 @@ export type AppNeed =
   | 'readWasteTurn'
   | 'rig'
   /** Some previews must stay still or leave the live camera alone. */
+  | 'windowLive'
   | 'windowRig'
   | 'windowRunning'
   | 'scene'
