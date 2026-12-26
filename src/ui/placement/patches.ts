@@ -122,7 +122,8 @@ export function patchPanel(s: Settings, terrain: Terrain, selected: number, sele
     <div class="patch-head"><strong aria-label="SHROOMZ">${shroomzMark}</strong>
       <button type="button" ?disabled=${!current && !zoom} aria-pressed=${!!zoom}
         @click=${() => setZoom(!zoom && current ? { x: current.x - 2.4, z: current.z - 2.4, across: 4.8 } : undefined)}>${zoom ? 'Whole' : 'Zoom'}</button>
-      <button type="button" data-setting="mushroomPatches" @click=${close}>Done</button></div>
+      <button type="button" data-setting="mushroomPatches" aria-label="Done"
+          aria-description="Return to the mushroom controls with your changes in place." @click=${close}>Done</button></div>
     <placement-map .board=${board}></placement-map>
     <div class="patch-controls">
       <div class="patch-actions">

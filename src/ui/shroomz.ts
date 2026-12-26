@@ -248,7 +248,8 @@ export class ShroomzStudio extends InstrumentPanel {
       <nav aria-label="SHROOMZ controls">
         ${pageNames.map(page => html`<button type="button" aria-pressed=${this.page === page}
           @click=${() => { this.page = page }}>${page}</button>`)}
-        <button type="button" data-setting="mushroomPatches" @click=${() => { this.mapping = true }}>Place</button>
+        <button type="button" data-setting="mushroomPatches" aria-label="Place"
+          aria-description="Move and shape individual mushroom patches on the map." @click=${() => { this.mapping = true }}>Place</button>
       </nav>
       <div class="play" role="group" aria-label="Explore looks">
         <button type="button" class="shuffle" data-tip="Plant a new look with a fresh shape, palette and motion."
