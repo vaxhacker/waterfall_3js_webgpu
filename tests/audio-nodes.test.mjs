@@ -451,6 +451,100 @@ test('PAN•FORD plays its first note at once in an A/B mix too', t => {
   }
 })
 
+// With one note every 24 bars, a fresh note on either deck can only be Begin.
+function panDesk(t) {
+  const { ctx, mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioPanFord: 80, audioPanFordBars: 24, audioPanFordNotes: 1 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioRoar: a.audioRoar + 9 }
+  mix.seek(.3)
+  run(3, a, mix)
+  const from = ctx.currentTime
+  const tick = () => run(.04, a, mix)
+  function restarted() {
+    // Read each deck separately, without using the midpoint to decide who played.
+    if (mix.flipped) mix.swap()
+    mix.clearSwitcher()
+    delete mix.coverage
+    const played = []
+    for (const position of [0, 1]) {
+      mix.seek(position)
+      run(.04, a, mix)
+      const at = mixer.readVoice('PanFord')?.points?.[0][1]
+      assert.ok(Number.isFinite(at))
+      if (at > from) played.push(mix.active)
+    }
+    return played
+  }
+  return { mix, mixer, tick, restarted }
+}
+
+for (const mode of ['hard Match', 'through', 'zones', 'Inset']) {
+  test(`PAN•FORD Begin follows the edited deck in ${mode}`, t => {
+    const { mix, mixer, tick, restarted } = panDesk(t)
+    if (mode === 'hard Match') {
+      mix.mode = 'Match'
+      mix.shape.matchBlend = 0
+      mix.seek(.5)
+    } else {
+      if (mode === 'Inset') {
+        mix.switchTo({ name: 'Inset' })
+        mix.holdBaseAudio = false
+      } else mix.coverage = mode
+      mix.seek(.7)
+    }
+    tick()
+    const target = mix.active
+    mixer.beginVoice('PanFord', target)
+    tick()
+    const played = restarted()
+    assert.equal(played.length, 1)
+    assert.ok(played[0] === target)
+  })
+}
+
+test('PAN•FORD Begin keeps its original deck across a swap and a fader move', t => {
+  const { mix, mixer, tick, restarted } = panDesk(t)
+  const target = mix.active
+  const audio = new m.FallsAudio(undefined, undefined, undefined, () => mix.active)
+  audio.studio = mixer
+  audio.beginVoice('PanFord')
+  mix.swap()
+  mix.seek(.1)
+  assert.notEqual(mix.active, target)
+  tick()
+  const played = restarted()
+  assert.equal(played.length, 1)
+  assert.ok(played[0] === target)
+})
+
+test('PAN•FORD Begin never transfers a pending request to a replacement', t => {
+  const { mix, mixer, tick, restarted } = panDesk(t)
+  const old = mix.active
+  mixer.beginVoice('PanFord', old)
+  mix.choose('A', 2)
+  mix.active.settings = { ...old.settings }
+  tick()
+  assert.equal(restarted().length, 0)
+})
+
+test('PAN•FORD Begin waits for the chosen scene instead of restarting its placeholder', t => {
+  const { mix, mixer, tick, restarted } = panDesk(t)
+  const original = mix.active
+  const first = mixer.readVoice('PanFord').points[0][1]
+  mix.choose('A', 2, true)
+  const chosen = mix.active
+  chosen.settings = { ...original.settings }
+  mixer.beginVoice('PanFord', chosen)
+  tick()
+  assert.equal(mixer.readVoice('PanFord').points[0][1], first)
+  mix.arrive(true)
+  tick()
+  const played = restarted()
+  assert.equal(played.length, 1)
+  assert.ok(played[0] === chosen)
+})
+
 test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {
   const a = { ...m.defaults, ...silent }, b = { ...a, audioRoar: a.audioRoar + 9 }, asked = new Map()
   const { mixer, run } = desk(t, (base, _other, beside) => { asked.set(base, beside); return undefined })

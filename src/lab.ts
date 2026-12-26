@@ -205,7 +205,7 @@ export class Lab {
       listener: diveAudio(settings, camera.dive),
       area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
     }
-  }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id))
+  }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id), () => this.crossfader?.active)
   readonly chain = new Sidechain(
     () => (this.audio.enabled ? this.audio.keyTap : undefined),
     () => this.crossfader?.shown(this.crossfader.side).settings ?? this.settings,
