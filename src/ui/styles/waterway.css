@@ -17,6 +17,11 @@ main {
 	gap: 16px;
 	min-width: 0;
 }
+@media (forced-colors: active) {
+	main {
+		background: Canvas;
+	}
+}
 main > * {
 	min-width: 0;
 }

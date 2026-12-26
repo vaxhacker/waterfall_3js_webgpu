@@ -25,6 +25,20 @@ export async function checkWaterway(page) {
   const click = name => button(name).click()
   const read = key => host.evaluate((el, key) => el.base[key], key)
   try {
+    // Forced colors drop the gradient. The panel still covers the app behind it.
+    await page.emulateMedia({ forcedColors: 'active' })
+    try {
+      const panel = host.locator('waterway-studio main')
+      const alpha = await panel.evaluate(el => {
+        const brush = new OffscreenCanvas(1, 1).getContext('2d')
+        brush.fillStyle = getComputedStyle(el).backgroundColor
+        brush.fillRect(0, 0, 1, 1)
+        return brush.getImageData(0, 0, 1, 1).data[3]
+      })
+      assert.equal(alpha, 255, 'opaque Waterway panel in high contrast')
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
     await click(/^Choose Destination/)
     await click('Riveria')
     await click(/^Choose Upstream/)
