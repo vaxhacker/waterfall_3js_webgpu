@@ -45,6 +45,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   lanes: readonly ChainFollower[] | undefined
   scene: SceneSensors | undefined
   private sceneWater = false
+  private stoneHit = false
   private observers = 0
   private pictureObservers = 0
   private monitor?: { bank: SceneSensors; area?: AreaResponse; pickup?: WaterfallPickup }
@@ -108,6 +109,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.onsets.reset()
   }
   private clearWater() {
+    this.stoneHit = false
     this.pickup = this.waterSim = undefined
     this.power = this.peak = 0
     this.energy = { rms: 0, peak: 0 }
@@ -175,6 +177,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
     if (this.mode !== 'Water' && !this.sceneWater && !this.monitor) return
     const amplitude = Math.min(1, Math.max(0, strength) * s[kind] * pickupAt(s, x, z))
+    if (kind === 'senseStone' && amplitude > 0 && this.sceneWater) this.stoneHit = true
     this.power += amplitude * amplitude
     this.peak = Math.max(this.peak, amplitude)
   }
@@ -190,7 +193,13 @@ export class Sidechain extends EventTarget implements WaterInput {
       const room = this.frame && this.frame !== s ? undefined : this.area
       this.pickup.sample(s, room ?? areaResponse(s, sim.terrain, this.listener), level, peak, !!lanes || this.sceneWater)
     } else this.pickup = undefined
+    // Match an actual stone contact to a fresh Impact edge on this tick.
+    // An old trigger tail or a contact during cooldown does not count.
+    const impact = this.stoneHit ? this.scene?.trigger(sceneSensors[1].trigger) : undefined
+    const before = impact?.count
+    this.stoneHit = false
     if (sim) this.scene?.sample(s, dt, sim, this.pickup, peak)
+    if (impact && impact.count !== before) this.dispatchEvent(new Event('stone-trigger'))
     const monitor = this.monitor
     if (monitor && sim) {
       // Reuse an already split pickup. Metering an unused source cannot
@@ -341,6 +350,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.refresh()
   }
   disconnect() {
+    if (this.mode) this.dispatchEvent(new Event('disconnecting'))
     ++this.serial
     this.clearCheck()
     this.retire()

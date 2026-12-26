@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { achievementById, achievements, categoryHue, type Achievement } from '../achievements/catalog'
+import { achievementById, achievements, playtests, categoryHue, type Achievement } from '../achievements/catalog'
 import { ProgressController } from '../achievements/progress'
 import { find, orders, row, sorted, tallies, type Order } from '../achievements/search'
 import './achievement-card'
@@ -12,6 +12,8 @@ import type { SearchField } from './search-field'
 import './search-field'
 import './falls-banner'
 import './pixel-icon'
+import './playtest-report'
+import type { PlaytestReport } from './playtest-report'
 import { PointerLight } from './pointer-light'
 import './warp-title'
 import warp from './styles/warp.css'
@@ -57,11 +59,13 @@ export class AchievementsBrowser extends LitElement {
   }
 
   private dividers(unlocked: number) {
-    const chapters = tallies(this.watched.progress)
+    const { progress } = this.watched
+    const chapters = tallies(progress)
+    const checklist = { name: 'Playtest', done: playtests.filter(item => progress.unlockedAt(item)).length, total: playtests.length }
     // Only the All tab lists every secret, just like the headline.
-    return [{ name: '', done: unlocked, total: achievements.length }, ...chapters].map(({ name, done, total }, i) => ({
+    return [{ name: '', done: unlocked, total: achievements.length }, checklist, ...chapters].map(({ name, done, total }, i) => ({
       id: name, name: name || 'All', note: `${done}/${total}`, spoken: `${done} of ${total}`,
-      ...(i && { hue: categoryHue(name) }),
+      ...(i && { hue: name === 'Playtest' ? 45 : categoryHue(name) }),
     }))
   }
   private summary(unlocked: number) {
@@ -77,7 +81,7 @@ export class AchievementsBrowser extends LitElement {
     return {
       id: item.id, name: hidden ? 'Secret' : item.title, dim: !unlocked,
       mark: html`<pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>`,
-      ...(testing && { badge: html`<playtest-star title="Playtest" aria-hidden="true" style=${`--star-delay: -${index * 3.5 % 9}s`}></playtest-star>` }),
+      ...(testing && { badge: html`<playtest-star ?complete=${unlocked} title=${unlocked ? 'Playtest complete' : 'Playtest'} aria-hidden="true" style=${`--star-delay: -${index * 3.5 % 9}s`}></playtest-star>` }),
       state: `${unlocked ? 'unlocked' : 'locked'}${testing ? ', Playtest' : ''}`,
       facts: [unlocked || hidden || goal === 1 ? '' : `${count(done)}/${count(goal)}`, item.level],
     }
@@ -91,7 +95,6 @@ export class AchievementsBrowser extends LitElement {
       .done=${done} .goal=${goal}></achievement-card>`
   }
   private tools() {
-    const testing = this.query.trim().toLowerCase() === 'playtest'
     return html`<div class="tools">
       <search-field label="Search achievements" .value=${this.query}
         hint="Search names, tasks and the lore you have unlocked. Down arrow goes to the list. Escape clears."
@@ -101,19 +104,20 @@ export class AchievementsBrowser extends LitElement {
           this.renderRoot.querySelector<RecordList>('record-list')?.focus()
         }}
         @search-change=${(e: CustomEvent<string>) => (this.query = e.detail)}></search-field>
-      <button type="button" aria-pressed=${testing} @click=${() => {
-        this.chapter = ''
-        this.query = testing ? '' : 'playtest'
-      }}>Playtest</button>
+      <button type="button" @click=${() => this.report()}>Playtest summary</button>
       <select aria-label="Sort achievements" @change=${(e: Event) => (this.order = (e.currentTarget as HTMLSelectElement).value as Order)}>
         ${Object.entries(orders).map(([id, name]) => html`<option value=${id} ?selected=${id === this.order}>${name}</option>`)}
       </select>
     </div>`
   }
-  private options() {
+  private report(item?: Achievement) {
+    this.renderRoot.querySelector<PlaytestReport>('playtest-report')?.open(this.watched.progress, item)
+  }
+  private options(selected: string) {
     const { progress } = this.watched
     return html`<footer>
       <small role="status" class=${this.leaving ? 'leaving' : ''}>${this.leaving ? 'This locks every achievement again.' : 'Kept in this browser only.'}</small>
+      <button type="button" ?disabled=${!selected} @click=${() => this.report(achievementById.get(selected))}>Report a problem</button>
       <button type="button" @blur=${() => (this.leaving = false)} @click=${() => {
         if (this.leaving) progress.startOver()
         this.leaving = !this.leaving
@@ -131,7 +135,8 @@ export class AchievementsBrowser extends LitElement {
   }
   protected override render() {
     const { progress } = this.watched
-    const found = find(achievements.map((item) => row(item, progress)), this.query, this.chapter)
+    const testing = this.chapter === 'Playtest'
+    const found = find((testing ? playtests : achievements).map(item => row(item, progress)), this.query, testing ? '' : this.chapter)
     const items = sorted(found, this.order, progress)
     // Keep reading the same one while it is in the list.
     const selected = items.some(({ id }) => id === this.selected) ? this.selected : items[0]?.id ?? ''
@@ -148,7 +153,8 @@ export class AchievementsBrowser extends LitElement {
           <div class="reader">${this.details(selected)}</div>
         </div>
       </divider-notebook>
-      ${this.options()}`
+      ${this.options(selected)}
+      <playtest-report></playtest-report>`
   }
 }
 customElements.define('achievements-browser', AchievementsBrowser)

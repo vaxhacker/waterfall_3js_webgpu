@@ -13,7 +13,9 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 
 ## Playtest with friends
 
-Choose **Apps → ACHIEV~1.EXE → Playtest** for 22 challenges. Search for **playtest sidechain** to focus on the 17 Input and Sens0R challenges. A gold star marks each playtest in the list and on its card, even after you unlock it. Stars stay still with reduced motion enabled.
+Open **Apps → ACHIEV~1.EXE** and select the gold **Playtest** tab. Its counter tracks 35 challenges. A turning gold star marks an open test. A green check marks a completed one. Reduced motion keeps the stars still.
+
+Search **sidechain** in the tab to see the 22 Input and Sens0R tests. Search **#field** for the 13 challenges in the second round. Clear the search to return to the whole checklist.
 
 Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
 
@@ -33,7 +35,29 @@ Start in a running Hidden Sanctuary scene. Make connections by hand and give eac
 | A Patch of Shade | In SunO))), raise Bank lightmap from 0% to 100% with Sky fill on. Compare the bank beside the falls with the exposed rock. |
 | Check the Log | Open Input, Sens0R and Event Viewer. Look through the log for errors and newly unlocked achievements. |
 
-When reporting a problem, include the challenge title, browser, device, last action and what happened. A checked card records a configuration or action. Tell the person running the test if the picture, sound or controls still seemed wrong.
+### Second round
+
+| Challenge | What to try |
+| --- | --- |
+| Heartbeat | Keep Water on Continuous and a target connected for 60 seconds. Check the meter and dial together. |
+| Chain Reaction | Assign the Impact **trigger** to three settings, then skip a stone. Check for a pulse on all three. |
+| Feedback Loop | With the Falls strip audible, connect Mix to Flow, Spray or Mist. Try a small amount first. |
+| Unplugged | Disconnect a live source. Reconnect it in the same scene. Check amounts, bands and ranges survived. |
+| Color Organ | Send Bass, Midrange and Treble to separate Key, Fill and Rim hues. Give all three lamps power and color. |
+| Cathedral | In OLD GROWTH, plant 18 or more redwoods at 100 m or taller. Check the preview and wait cursor while the scene builds. |
+| Golden Hour Gorge | In SunO))), enable Bank lightmap, Sky fill and the sun. Set elevation at or below 15° and move azimuth at least 45° from the starting angle. |
+| Rock Garden | Raise Lip rocks and move each of the six rocks. Keep all six raised and leave the chute open. |
+| No Place Like Moss | In MOSS, choose Wild mix for both kinds. Set Moss cover to at least 1.5× and Lichen cover to at least 0.5. |
+| Time Traveler | Change a setting. Press J, save the JSON, open that file and apply it in the same session. Verify the restored settings. |
+| Multitasker | Keep five apps open while the scene runs. Check each window still responds. |
+| Marathon | Leave one scene running in the foreground for 30 minutes. Pausing, switching scenes or hiding the page breaks the streak. |
+| Second Wind | Pause, resume and open a different scene. Repeat three times. Check audio and animation each time. |
+
+### Send feedback
+
+Select a challenge and choose **Report a problem**. Fill in what you tried, what you expected and what happened. A check means the simulator recorded an action or configuration. Report visual, sound and control problems even if the check appeared.
+
+**Playtest summary** lists every completed test, including ones outside the current search. Both drafts show the app version, device platform, browser, viewport, GPU and current FPS. Review or edit the text, choose **Copy**, then paste it into a message. If clipboard access fails, the app selects the text for manual copying. Nothing is uploaded automatically.
 
 ## Six challenges to try
 

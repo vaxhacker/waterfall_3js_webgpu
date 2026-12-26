@@ -18,6 +18,7 @@ export type Shelf = (typeof shelves)[number]
 /** The best single attempt. */
 export const feats = [
   'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'splitSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'minuteLoop', 'photoWidth', 'clipSeconds',
+  'heartbeat', 'chainReaction', 'unplugged', 'timeTraveler', 'marathon', 'secondWind',
   ...craftNames, ...signalGoals,
 ] as const
 export type Feat = (typeof feats)[number]
@@ -272,6 +273,46 @@ export const achievements: readonly Achievement[] = [
   { id: 'desk', title: 'Check the Log', category: 'Exploring', level: 'Medium', tags: ['playtest'], art: 'events',
     goal: all('app', ['input', 'sensor', 'events']), task: 'Open Input, Sens0R and Event Viewer from Apps. Look for your session in the log.',
     lore: 'Three windows, one desk, and a paper trail all the way to the pool.' },
+  // Field tests exercise the running simulator. Search #field for this round.
+  { id: 'heartbeat', title: 'Heartbeat', category: 'Patience', level: 'Hard', tags: ['playtest', 'field', 'sidechain', 'input'], art: 'input',
+    goal: { best: 'heartbeat', goal: 60 }, task: 'Keep a live Input driving a sidechain target for 60 seconds without a break. Try Water with Continuous on.',
+    lore: 'The night watch counted sixty beats and gave the river a clean bill of health.' },
+  { id: 'chain-reaction', title: 'Chain Reaction', category: 'Stones', level: 'Hard', tags: ['playtest', 'field', 'sidechain', 'sens0r'], art: 'sensor',
+    goal: { best: 'chainReaction', goal: 1 }, task: 'In Sens0R send the Impact trigger to three settings. Skip a stone hard enough to fire it.',
+    lore: 'One small pebble set three bells ringing on the far side of the gorge.' },
+  { id: 'feedback-loop', title: 'Feedback Loop', category: 'Sound', level: 'Hard', tags: ['playtest', 'field', 'sidechain', 'input'], art: 'input',
+    goal: { best: 'feedbackLoop', goal: 1 }, task: 'Turn on sound with the Falls strip audible. Connect Mix and send it to Flow, Spray or Mist.',
+    lore: 'The river heard its own roar and answered in kind.' },
+  { id: 'unplugged', title: 'Unplugged', category: 'Sound', level: 'Medium', tags: ['playtest', 'field', 'sidechain', 'input'], art: 'input',
+    goal: { best: 'unplugged', goal: 1 }, task: 'Disconnect a live Input, then reconnect the same source with its sidechain mappings intact. Wait for a signal.',
+    lore: 'The switchboard operator put every plug back in its place.' },
+  { id: 'color-organ', title: 'Color Organ', category: 'Light', level: 'Expert', tags: ['playtest', 'field', 'sidechain', 'input'], art: 'input',
+    goal: { best: 'colorOrgan', goal: 3 }, task: 'Send live Bass, Midrange and Treble to separate lamp hues. Raise power and color on all three.',
+    lore: 'A cymbal painted the treetops.' },
+  { id: 'cathedral', title: 'Cathedral', category: 'Building', level: 'Hard', tags: ['playtest', 'field'], art: 'oldgrowth',
+    goal: { best: 'cathedral', goal: 1 }, task: 'In a gorge, grow at least 18 redwoods and set their height to 100 m or more.',
+    lore: 'Even the echoes have to climb to reach the rafters.' },
+  { id: 'golden-gorge', title: 'Golden Hour Gorge', category: 'Light', level: 'Medium', tags: ['playtest', 'field'], art: 'suno',
+    goal: { best: 'goldenGorge', goal: 1 }, task: 'In a gorge with Bank lightmap and Sky fill on, lower the sun to 15° or less and move its azimuth by 45° or more.',
+    lore: 'The shadows reached the other bank just before closing time.' },
+  { id: 'rock-garden', title: 'Rock Garden', category: 'Water', level: 'Hard', tags: ['playtest', 'field'], art: 'designer',
+    goal: { best: 'rapids', goal: 6 }, task: 'In Rapids, raise Lip rocks. Move all six rocks from their starting positions, keeping each raised and a chute open.',
+    lore: 'Six stones share one rule. Leave a door for the river.' },
+  { id: 'no-place', title: 'No Place Like Moss', category: 'Building', level: 'Hard', tags: ['playtest', 'field'], art: 'pelt',
+    goal: { best: 'wildGarden', goal: 1 }, task: 'In a gorge choose Wild mix for both moss and lichen. Raise Moss cover to 1.5× and Lichen cover to at least 0.5.',
+    lore: 'Every square inch of basalt has a different address.' },
+  { id: 'time-traveler', title: 'Time Traveler', category: 'Exploring', level: 'Hard', tags: ['playtest', 'field'], art: 'history',
+    goal: { best: 'timeTraveler', goal: 1 }, task: 'Edit a scene. Press J, Save JSON, then open that file and Apply before leaving.',
+    lore: 'Yesterday is right where you left it.' },
+  { id: 'multitasker', title: 'Multitasker', category: 'Exploring', level: 'Medium', tags: ['playtest', 'field'], art: 'events',
+    goal: { best: 'multiApps', goal: 5 }, task: 'Keep five apps open while the simulation runs. This window counts.',
+    lore: 'Five windows, one river.' },
+  { id: 'marathon', title: 'Marathon', category: 'Patience', level: 'Hard', tags: ['playtest', 'field'], art: 'orbita',
+    goal: { best: 'marathon', goal: 30 }, task: 'Keep one scene running in the foreground for 30 minutes without pausing.',
+    lore: 'The watch changed hands. The waterfall stayed on duty.' },
+  { id: 'second-wind', title: 'Second Wind', category: 'Exploring', level: 'Medium', tags: ['playtest', 'field'], art: 'history',
+    goal: { best: 'secondWind', goal: 3 }, task: 'Pause, resume, then switch to a different scene. Repeat for three cycles in one session.',
+    lore: 'Three times the water stopped. Three times it remembered the way down.' },
   { id: 'changes-50', title: 'Ship of Theseus', category: 'Building', level: 'Hard', tags: ['settings'], art: 'designer',
     goal: { best: 'changes', goal: 50 }, task: 'Change 50 settings of one scene by hand.',
     lore: 'Every plank has been replaced. The river still answers to its old name, out of politeness.' },
@@ -360,6 +401,7 @@ export const achievements: readonly Achievement[] = [
     lore: 'You did nothing at all, and did it well. The frog has moved a little closer.' },
 ]
 
+export const playtests = achievements.filter(item => item.tags.includes('playtest') && !item.secret)
 export const achievementById: ReadonlyMap<string, Achievement> = new Map(achievements.map((item) => [item.id, item]))
 
 /** The color of a category's tab and icons, as a hue. */

@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       export { AchievementWatch } from './src/achievements/watch'
       export { signalProgress, crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
       export { tourCraft } from './src/achievements/tour-craft'
+      export { skipUnused } from './src/sim/config'
       export { Simulation } from './src/sim/dynamics'
       export { stoneShapes } from './src/sim/stone'
       export { blendFractions } from './src/sim/liquid-mix'
@@ -820,8 +821,8 @@ const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
 test('playtest search and three named apps remain available after the ordinary app shelf fills', () => {
   const { progress, storage } = open()
   const checklist = search(progress, 'playtest')
-  assert.equal(checklist.length, 22)
-  assert.equal(search(progress, 'playtest sidechain').length, 17)
+  assert.equal(checklist.length, 35)
+  assert.equal(search(progress, 'playtest sidechain').length, 22)
   assert.ok(checklist.every(item => !item.secret))
   progress.collect('app', ...Object.keys(m.appDirectory).filter(id => !['input', 'sensor', 'events'].includes(id)))
   assert.equal(progress.steps(item('desk')).done, 0)
@@ -1156,4 +1157,125 @@ test('a drawing is mirrored, then turned, then moved, and its brush keeps its wi
   assert.equal(m.shape(corner, { x: 20, y: 30, turn: 90, mirror: true }), 'M20 30L20 20L15 20L20 30Z')
   const across = m.brush('0,0,4 10,0,4 20,0,4', { x: 0, y: 0, turn: 90 }).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2 === 0)
   assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
+})
+
+test('field tests cover all six rocks, dense growth and a low, moving sun', () => {
+  studio(({ edit, done, got, at }) => {
+    edit({ lipRocks: 75 })
+    for (let i = 0; i < 6; i++) {
+      const plan = m.readLipPlan(at.now.lipPlan)
+      edit({ lipPlan: m.adjustLip(plan, i, { back: plan[i].back + 1 }) })
+      assert.equal(done('rock-garden'), i + 1)
+    }
+    assert.ok(got('rock-garden'))
+    edit({ redwoods: 17, redwoodHeight: 100 })
+    assert.ok(!got('cathedral'))
+    edit({ redwoods: 18 })
+    assert.ok(got('cathedral'))
+    edit({ mossKind: 'Wild mix', lichenKind: 'Wild mix', mossCover: 1.5, lichen: .4 })
+    assert.ok(!got('no-place'))
+    edit({ lichen: .5 })
+    assert.ok(got('no-place'))
+    edit({ bankLightmap: 100, sun: at.loaded.sun + 45, elevation: 15, ambient: 0 })
+    assert.ok(!got('golden-gorge'))
+    edit({ ambient: .5 })
+    assert.ok(got('golden-gorge'))
+  })
+})
+
+test('three distinct bands need lit, colored lamps and an audible Mix can feed the falls', () => {
+  const live = { ...loud, source: 'Mix', level: .2 }
+  const s = { ...m.defaults, routes: { keyHue: 16, fillHue: 16, rimHue: 16, spray: 16 },
+    chainLanes: { keyHue: 1, fillHue: 2, rimHue: 3 }, keyColor: 1, fillColor: 1, rimColor: 1,
+    keyPower: 10, fillPower: 10, rimPower: 10, audioRoar: 1, audioLevel: .5 }
+  const score = patch => m.signalProgress({ ...s, ...patch }, m.defaults, live)
+  assert.equal(score({}).colorOrgan, 3)
+  assert.equal(score({ rimColor: 0 }).colorOrgan, 2)
+  assert.equal(score({ keyPower: 0 }).colorOrgan, 2)
+  assert.equal(score({ chainLanes: { ...s.chainLanes, keyHue: 2 } }).colorOrgan, 2)
+  assert.equal(score({}).feedbackLoop, 1)
+  assert.equal(score({ audioMixFallsMute: 1 }).feedbackLoop, 0)
+  assert.equal(m.signalProgress(s, m.defaults, { ...live, source: 'Water' }).colorOrgan, 0)
+  assert.equal(m.signalProgress(s, m.defaults, { ...live, source: 'File' }).feedbackLoop, 0)
+})
+
+test('reconnect checks the live source and wiring, stone triggers count only enabled destinations', () => {
+  studio(({ watch, at, edit, got }) => {
+    at.live = { ...loud, source: 'Water', level: .1 }
+    edit({ routes: { flow: 16 } })
+    watch.disconnecting()
+    edit({ routeAmounts: { flow: { 16: .25 } } })
+    assert.ok(!got('unplugged'))
+    watch.disconnecting()
+    at.live = { ...at.live, source: 'Mix' }
+    watch.measure()
+    assert.ok(!got('unplugged'))
+    watch.disconnecting()
+    at.live.level = 0
+    watch.measure()
+    assert.ok(!got('unplugged'))
+    at.live.level = .2
+    watch.measure()
+    assert.ok(got('unplugged'))
+    edit({ routes: { flow: 16, mist: 16, rain: 16 } })
+    edit({ chainLanes: { flow: 12, mist: 12, rain: 5 } })
+    watch.stoneTrigger()
+    assert.ok(!got('chain-reaction'))
+    edit({ chainLanes: { flow: 12, mist: 12, rain: 12 } })
+    assert.ok(!got('chain-reaction'))
+    watch.stoneTrigger()
+    assert.ok(got('chain-reaction'))
+  })
+})
+
+test('only consecutive foreground seconds count, and reset clears pending playtests', () => {
+  studio(({ watch, at, edit, got, done, progress }) => {
+    edit({ routes: { mist: 16 } })
+    const sample = time => {
+      at.live = { ...loud, time: time * 2, level: .2, source: 'File', apps: 5 }
+      watch.session(at, time * 1000)
+    }
+    for (let time = 0; time < 40; time++) sample(time)
+    sample(100)
+    assert.equal(done('heartbeat'), 39)
+    watch.pauseChanged(true, 0)
+    watch.pauseChanged(false, 0)
+    watch.disconnecting()
+    progress.startOver()
+    watch.measure()
+    watch.switched(1)
+    assert.equal(done('second-wind'), 0)
+    assert.ok(!got('unplugged'))
+    assert.ok(got('multitasker'))
+    for (let time = 101; time <= 1900; time++) sample(time)
+    assert.ok(got('heartbeat'))
+    assert.equal(done('marathon'), 29)
+    sample(1901)
+    assert.ok(got('marathon'))
+  })
+})
+
+test('scene round trip verifies applied settings, and scene visits require pause then resume', () => {
+  studio(({ watch, at, got, edit, done }) => {
+    edit({ flow: 22 })
+    const text = JSON.stringify({ settings: at.now }, m.skipUnused)
+    assert.ok(Object.keys(JSON.parse(text).settings).length < Object.keys(at.now).length)
+    watch.exported(text)
+    watch.restored(text, { ...at.now, flow: 17 })
+    assert.ok(!got('time-traveler'))
+    watch.restored(text, at.now)
+    assert.ok(got('time-traveler'))
+    watch.switched(1)
+    watch.pauseChanged(false, 1)
+    watch.switched(2)
+    assert.equal(done('second-wind'), 0)
+    for (let i = 2; i < 5; i++) {
+      watch.pauseChanged(true, i)
+      watch.pauseChanged(false, i)
+      watch.switched(i + 1)
+      watch.switched(i + 2)
+      assert.equal(done('second-wind'), i - 1)
+    }
+    assert.ok(got('second-wind'))
+  })
 })

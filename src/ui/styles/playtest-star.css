@@ -11,7 +11,7 @@ svg {
 }
 /* One point at a time. The five identical folds meet without a jump. */
 @media (prefers-reduced-motion: no-preference) {
-  svg {
+  svg:not(.check) {
     animation: turn 9s ease-in-out infinite;
     animation-delay: var(--star-delay, 0s);
   }

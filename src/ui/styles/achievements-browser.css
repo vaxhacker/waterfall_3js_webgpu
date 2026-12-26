@@ -145,6 +145,7 @@ footer small {
   divider-notebook {
     margin: 0 7px 4px;
   }
+  footer small { flex-basis: 100%; }
   .spread {
     display: block;
     overflow: auto;
@@ -165,4 +166,9 @@ footer small {
   select {
     min-height: 40px;
   }
+}
+
+@container achievements (max-width: 365px) {
+  :is(footer, .tools) button, select { padding-inline: 6px; }
+  .tools, footer { column-gap: 6px; }
 }
