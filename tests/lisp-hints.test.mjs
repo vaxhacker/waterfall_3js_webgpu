@@ -45,7 +45,7 @@ test('no word with a hint means anything here', () => {
   for (const word of m.foreignWords) assert.ok(!m.fieldNamed(word) && !m.words.includes(word), word)
 })
 /** Each word as people use it, with the answer and what a click brings. */
-const counter = '(let ((n 0)) (defun next () (setq n (+ n 1))))'
+const counter = '(let ((n 0)) (defun bump () (setq n (+ n 1))))'
 const prints = 'An answer prints itself, and (list a b) shows several.'
 const repeats = 'To repeat something there is (dotimes (i 5) …), or (dolist (x l) …) for a list.'
 const defines = 'Here that is (defvar calm 4), or (defun rush (n) (flow n)).'
@@ -71,7 +71,7 @@ const uses = {
   track: [["(track 'drone :pan 3)", "Here that is (channel 'drone :pan 3).", "(channel 'drone :pan 3)"]],
   loop: [['(loop (flow 3))', repeats]],
   'let loop': [['(let loop ((i 0)) (loop (+ i 1)))', repeats]],
-  'let over': [['(let over lambda)', `Here is one: ${counter}. Then (next) counts.`, counter]],
+  'let over': [['(let over lambda)', `Here is one: ${counter}. Then (bump) counts.`, counter]],
   defmacro: [['(defmacro twice (x) x)', '(defun) makes a function of your own, and macros don’t exist here.']],
 }
 test('every word gets one plain answer, and the line a click brings works', () => {
@@ -135,8 +135,8 @@ test('(describe) shows a function people made, and a click brings it back', () =
   const code = '(defun rush (n)\n  (flow (min 24 (* n (flow)))))'
   for (const line of ["(describe 'rush)", '(describe "rush")', '(describe rush)', 'describe rush', "describe 'rush", '(describe "RUSH")']) assert.deepEqual(ask(line), [{ text: code, fill: code }], line)
   assert.deepEqual(reload().ask("(describe 'rush)"), [{ text: code, fill: code }])
-  assert.deepEqual(ask('(describe calm)'), [{ text: '(defvar calm 4)', fill: '(defvar calm 4)', note: 'in every scene' }])
-  assert.deepEqual(ask("(describe 'x)"), [{ text: "(setq x '(a b))", fill: "(setq x '(a b))", note: 'only in this scene or tour' }])
+  assert.deepEqual(ask('(describe calm)'), [{ text: '(defvar calm 4)', fill: '(defvar calm 4)', note: ':global' }])
+  assert.deepEqual(ask("(describe 'x)"), [{ text: "(setq x '(a b))", fill: "(setq x '(a b))", note: ':scene' }])
   assert.equal(say('(describe twice)'), '(defvar twice (lambda (n) (* 2 n)))')
   assert.equal(talk('(defun f (a &optional b) (list a b))').say('(describe f)'), '(defun f (a &optional b) (list a b))')
   const before = [...lisp.sources]
@@ -168,12 +168,12 @@ test('(describe) tells what a setting is', () => {
 /** Said of everything that remembers something. */
 const own = { text: 'Typed again, it starts from these values in a (let) of its own.' }
 test('a function that remembers comes back with all of it', () => {
-  const { ask, say, reload } = talk('(let ((n 0) (unused 6)) (defun next () (setq n (+ n 1))))', '(next)', '(next)')
-  const code = '(let ((n 2))\n  (defun next () (setq n (+ n 1))))'
-  assert.deepEqual(ask('(describe next)'), [{ text: code, fill: code }, own])
-  assert.equal(reload().say('(describe next)'), code)
+  const { ask, say, reload } = talk('(let ((n 0) (unused 6)) (defun bump () (setq n (+ n 1))))', '(bump)', '(bump)')
+  const code = '(let ((n 2))\n  (defun bump () (setq n (+ n 1))))'
+  assert.deepEqual(ask('(describe bump)'), [{ text: code, fill: code }, own])
+  assert.equal(reload().say('(describe bump)'), code)
   ask(code)
-  assert.equal(say('(next)'), '3')
+  assert.equal(say('(bump)'), '3')
   // A value a function was given is remembered the same way.
   const given = talk('(defun keep (n) (defun kept () n))', '(keep (+ .1 .2))')
   // Display may round a number. Clicking the code must recreate it exactly.
@@ -371,7 +371,7 @@ test('Tab finishes a name to describe', () => {
   const names = (line) => lisp.complete(line, line.length, at).options.map(({ text }) => text)
   for (const line of ["(describe 'storm", '(describe storm', 'describe storm']) assert.deepEqual(names(line).slice(0, 2), ['storm', 'stormy'], line)
   assert.deepEqual(names('(describe visc'), ['viscosity'])
-  assert.deepEqual(names('(desc'), ['describe'])
+  assert.deepEqual(names('(desc'), ['describe', 'describe-app'])
   assert.deepEqual(names("(describe 'storm vis"), [])
 })
 test('long values and long loops end', () => {

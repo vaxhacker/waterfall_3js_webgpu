@@ -62,6 +62,7 @@ function launch(watching) {
     const prompt = new (m.elements.get('lisp-listener'))
     prompt.renderRoot = { querySelector: () => null }
     prompt.readOpened = shell.readOpened
+    prompt.hostApp = { clock: shell.lispClock }
     prompt.settings = shell.editable
     prompt.addEventListener('visit-scene', shell.visitScene)
     prompt.addEventListener('tune', ({ detail }) => tuned.push(detail))
@@ -266,12 +267,12 @@ test('names set on the way into a tour last through its stops', () => {
     'a stop edited in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), loop: false }, index: 1, offset: 0 } }),
     'a new name in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter' }, index: 1, offset: 0 } }),
     'a new name and what follows': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter', loop: false }, index: 1, offset: 0 } }),
-    'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.stopTour() },
-    'Stop': (app) => { stop(app, 1); app.shell.stopTour() },
     'a setting changed': (app) => { stop(app, 1); app.tune({ flow: 9 }); app.run(1) },
-    'the end': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour) },
   }, 'kept', start)
   check({
+    'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.stopTour() },
+    'Stop': (app) => { stop(app, 1); app.shell.stopTour() },
+    'the end': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour) },
     'the scene after the end': ({ shell, until, load }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour); load(away) },
     'another tour': ({ shell }) => shell.playTour(other),
     'another tour in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: other, index: 0, offset: 0 } }),

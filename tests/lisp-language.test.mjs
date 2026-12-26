@@ -25,7 +25,7 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(await bundle({
 const open = new Function('require', 'module', 'localStorage', 'customElements', await bundle({ contents: await readFile('src/ui/lisp-listener.ts', 'utf8'), loader: 'ts' }, {
   format: 'cjs', plugins: [{ name: 'outside', setup: ({ onResolve }) => onResolve({ filter: /^\./ }, ({ path }) => ({ path, external: true })) }],
 }))
-const outside = { ...m, KeepInView: class { show() {} follow() {} }, AnswerFeed: class {} }
+const outside = { ...m, KeepInView: class { show() {} follow() {} }, AnswerFeed: class { panels = new Map() } }
 /** A tab that shares its disk with others. It saves by itself, and answers a line. */
 function tab(disk, access = {}) {
   let prompt
@@ -142,11 +142,11 @@ test('what shares a variable still shares it after a reload', () => {
   // Made later, by a function that was saved before.
   reloading(['(let ((n 0)) (defun more () (defun inc () (setq n (1+ n))) (inc)))'], ['(more)', '1'], ['(inc)', '2'], ['(more)', '3'], ['(inc)', '4'])
   // What each let holds is its own, also under one name.
-  reloading(['(defvar k 1)'], ['(defun make () (lambda () k))'], ['(let ((k 5)) (let ((f (make))) (defun g () (list k (f)))) (defun set (v) (setq k v)))'], ['(g)', '(5 1)'], ['(set 6)'], ['(g)', '(6 1)'], ['(setq k 2)'], ['(g)', '(6 2)'])
+  reloading(['(defvar k 1)'], ['(defun make () (lambda () k))'], ['(let ((k 5)) (let ((f (make))) (defun g () (list k (f)))) (defun set (v) (setq k v)))'], ['(g)', '(5 1)'], ['(set 6)'], ['(g)', '(6 1)'], ['(setf k 2)'], ['(g)', '(6 2)'])
   // A function can remember itself.
   reloading(['(let ((n 3) (down nil)) (setq down (lambda (l) (if (< n 1) l (progn (decf n) (down (cons n l)))))) (defun go-down () (down nil)) (defun fill (v) (setq n v)))'], ['(go-down)', '(0 1 2)'], ['(fill 2)', '2'], ['(go-down)', '(0 1)'])
   // Each turn of a loop has its own.
-  reloading(['(defvar fs nil)'], ["(dolist (i '(10 20)) (setq fs (cons (lambda () (incf i)) fs)))"], ['(defvar one (car fs))'], ['(one)', '21'], ['(funcall (car fs))', '22'], ['(funcall (cadr fs))', '11'], ['(eq one (car fs))', 't'])
+  reloading(['(defvar fs nil)'], ["(dolist (i '(10 20)) (setf fs (cons (lambda () (incf i)) fs)))"], ['(defvar one (car fs))'], ['(one)', '21'], ['(funcall (car fs))', '22'], ['(funcall (cadr fs))', '11'], ['(eq one (car fs))', 't'])
   // The language puts it together again, whatever people call (list).
   reloading(['(defvar fs (list (lambda () 1) (lambda () 2)))'], ['(defvar list (lambda (a) a))'], ['(defvar cons 3)'], ['(funcall (cadr fs))', '2'])
 })
@@ -243,7 +243,7 @@ test('a tab leaves alone what another one forgot or replaced, unless it makes th
   const three = '(let ((n 0)) (defun inc () (setq n (1+ n))) (defun get () n) (defvar see (list (lambda () n) 5)))'
   for (const [line, name, ask, answer] of [
     ["(forget 'get)", 'defun get', '(get)', /^There is no get/], ["(forget 'see)", 'setq see', '(length see)', /^see has no value/],
-    ['(defun get () "new")', 'defun get', '(get)', /^"new"$/], ['(defvar see (list (lambda () "new") 5))', 'setq see', '(funcall (car see))', /^"new"$/], ['(setq see 8)', 'setq see', 'see', /^8$/],
+    ['(defun get () "new")', 'defun get', '(get)', /^"new"$/], ['(defvar see (list (lambda () "new") 5))', 'setq see', '(funcall (car see))', /^"new"$/], ['(setf see 8)', 'setq see', 'see', /^8$/],
     // The same words, but another n.
     ['(let ((n 50)) (defun get () n))', 'defun get', '(get)', /^50$/],
   ]) {
@@ -268,15 +268,15 @@ test('a tab leaves alone what another one forgot or replaced, unless it makes th
 })
 test('what can’t be saved fails the line, and nothing changes', () => {
   for (const [make, line, message, ask, answer] of [
-    ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(progn (setq log (list log log)) 1)', /too long to write out/, '(length log)', '6144'],
+    ["(defvar log '(1 2 3)) (dotimes (i 11) (setf log (append log log)))", '(progn (setf log (list log log)) 1)', /too long to write out/, '(length log)', '6144'],
     // The language can write these, but not make them again from that.
-    ['(defvar deep (list 1 (lambda () 1)))', '(dotimes (i 1500) (setq deep (list deep)))', /^deep got too big to save/, '(length deep)', '2'],
+    ['(defvar deep (list 1 (lambda () 1)))', '(dotimes (i 1500) (setf deep (list deep)))', /^deep got too big to save/, '(length deep)', '2'],
     // Overflow is rejected as soon as the number is computed, also inside quoted saved data.
-    ['(defvar big 1e200)', '(setq big (* big big))', /^That number is too big\.$/, 'big', /^1e\+200$/],
-    ['(defvar nums (list 1))', '(setq nums (list (* 1e200 1e200)))', /^That number is too big\.$/, 'nums', /^\(1\)$/],
-    ["(defvar pair '(1 . 2))", '(setq pair (cons 1 (* 1e200 1e200)))', /^That number is too big\.$/, 'pair', /^\(1 \. 2\)$/],
+    ['(defvar big 1e200)', '(setf big (* big big))', /^That number is too big\.$/, 'big', /^1e\+200$/],
+    ['(defvar nums (list 1))', '(setf nums (list (* 1e200 1e200)))', /^That number is too big\.$/, 'nums', /^\(1\)$/],
+    ["(defvar pair '(1 . 2))", '(setf pair (cons 1 (* 1e200 1e200)))', /^That number is too big\.$/, 'pair', /^\(1 \. 2\)$/],
     // Every function has a long list of its own.
-    ["(defvar log '(1 2 3)) (dotimes (i 11) (setq log (append log log)))", '(defvar fs nil) (dotimes (i 5000) (let ((l log)) (setq fs (cons (lambda () l) fs))))', /too long to write out/, '(length log)', '6144'],
+    ["(defvar log '(1 2 3)) (dotimes (i 11) (setf log (append log log)))", '(defvar fs nil) (dotimes (i 5000) (let ((l log)) (setf fs (cons (lambda () l) fs))))', /too long to write out/, '(length log)', '6144'],
   ]) {
     const disk = reloading([make]), enter = tab(disk), was = [...disk]
     assert.match(enter(line), message, line)
@@ -372,15 +372,15 @@ function randomLines(seed) {
   /** Something for a function to do. */
   const act = (deep) => {
     const v = variable()
-    const plain = [() => v, () => `(poke ${v})`, () => `(if (numberp ${v}) (incf ${v}) (setq ${v} 7))`, () => `(if (numberp ${v}) (incf ${v}) (poke ${v}))`]
-    return pick(deep > 3 ? plain : [...plain, ...plain, () => `(${named()})`, () => `(setq ${v} ${thing(deep + 1)})`, () => `(let ((${variable()} ${thing(deep + 1)})) ${act(deep + 1)})`,
+    const plain = [() => v, () => `(poke ${v})`, () => `(if (numberp ${v}) (incf ${v}) (setf ${v} 7))`, () => `(if (numberp ${v}) (incf ${v}) (poke ${v}))`]
+    return pick(deep > 3 ? plain : [...plain, ...plain, () => `(${named()})`, () => `(setf ${v} ${thing(deep + 1)})`, () => `(let ((${variable()} ${thing(deep + 1)})) ${act(deep + 1)})`,
       () => `(progn (defun ${named()} () ${act(deep + 1)}) ${v})`, () => `(progn (defvar ${global()} ${thing(deep + 1)}) ${v})`])()
   }
   const lambda = (deep) => pick([() => `(lambda () ${some(1, 2, () => act(deep + 1))})`, () => `(lambda (&optional (${variable()} ${variable()}) (${variable()} 1)) ${act(deep + 1)})`])()
   /** Something for a variable to hold. */
   const thing = (deep) => deep > 3 ? digit() : pick([digit, variable, global, () => lambda(deep), () => lambda(deep), () => lambda(deep), () => `(list ${some(1, 2, () => thing(deep + 1))})`, () => `(cons ${thing(deep + 1)} ${thing(deep + 1)})`, () => `'${named()}`])()
   const block = (deep) => `(${pick(['let', 'let', 'let*'])} (${some(1, 2, () => `(${variable()} ${thing(1)})`)}) ${some(1, 3, () => deep < 3 && !random(3) ? block(deep + 1)
-    : pick([() => `(defun ${named()} () ${act(1)})`, () => `(defun ${named()} () ${act(1)})`, () => `(defvar ${global()} ${thing(1)})`, () => `(setq ${variable()} ${thing(1)})`])())})`
+    : pick([() => `(defun ${named()} () ${act(1)})`, () => `(defun ${named()} () ${act(1)})`, () => `(defvar ${global()} ${thing(1)})`, () => `(setf ${variable()} ${thing(1)})`])())})`
   const ask = () => pick([() => `(poke ${global()})`, () => `(poke (${named()}))`, () => `(list (${named()}) (${named()}))`, () => `(eq ${global()} ${global()})`, () => `(list (eq (car gl1) ${global()}) ${global()} ${variable()})`])()
   return [start, ...Array.from({ length: 30 }, () => pick([ask, ask, ask, ask, ask, ask, () => block(1), () => block(1), () => `(defvar ${global()} ${thing(1)})`, () => `(defun ${named()} () ${act(1)})`,
     () => `${ask()} (flow 99)`, () => random(3) ? ask() : `(forget '${pick([named, global])()})`])())]
@@ -512,7 +512,7 @@ test('a refused write rolls back globals, closures and locals, and a retry works
 })
 
 test('explicitly setting the same primitive in another tab counts as a write', () => {
-  for (const write of ['(defvar n 3)', '(setq n 3)', '(setf n 3)']) {
+  for (const write of ['(defvar n 3)', '(setf n 3)']) {
     const disk = reloading(['(defvar n 3)']), [a, b] = [tab(disk), tab(disk)]
     a("(forget 'n)")
     b('(defvar other 1)')

@@ -30,6 +30,58 @@ If a change does nothing in this scene, the answer often says why. After `(rate-
 
 Drag the window’s bottom right corner to resize it, or double-click the corner for the usual size.
 
+## Apps in the listener
+
+Use `(help "topics")` to browse the built-in guide. Try `(help "layouts")`, `(help "embed")`, `(help "flow")` or a search such as `(help "panel")`. Tab completes topics. Clicking an example puts it in the prompt, where you can change it before you press Enter.
+
+```lisp
+(apps "audio")
+(describe-app "Mixer")
+(embed "Mixer")
+(embed "Tour Editor")
+```
+
+Embedded apps share the current scene with the other windows. Use **Detach** to float a panel and **Return inline** to put it back. The listener itself and Widget open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)` or `(detach 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
+
+### Make a reusable app
+
+```lisp
+(defapp desk
+  (column
+    (label "Weather")
+    (row (slider flow) (toggle fire) (select sky))
+    (button "Storm" (progn (rain 90) (wind 3)))
+    (tabs (embed "Mixer") (embed "K0LORS"))))
+(embed "desk")
+(open "desk")
+```
+
+A layout describes what to show. Only a click runs the button action. The action can call a function you wrote. Use `grid` for wrapping columns, `split-view` for a pair, `(meter flow)` for a live reading or `(plot flow)` for recent samples. A layout can have 48 parts and 10 levels. Each top-level answer has private app variables.
+
+Use `(source 'desk)` to edit the definition or copy it to another browser. Copy any functions and nested apps it calls as well. Review pasted code before pressing Enter. `(forget-app 'desk)` removes the definition. Apps and tours have separate names from variables.
+
+### Direct a tour
+
+```lisp
+(tours "water")
+(deftour weather
+  (cue "Lamp Street" :hold 20 :transition :fade)
+  (cue "Victoria Falls" :hold 10))
+(edit-tour 'weather)
+(play 'weather)
+(tour)
+(pause)
+(seek 5)
+(resume)
+(next)
+(previous)
+(stop)
+```
+
+Run one playback command per line. The native player handles timing and transitions. Pause holds the tour while the water keeps moving. Seek uses seconds from the start of the ruler. The player can also open a built-in or saved tour with `(tour "The Grand Tour")`.
+
+A Lisp tour has 1–100 cues. A cue holds for 1–180 seconds and owns its outgoing transition, either `:morph`, `:fade` or `:cut`. Scene names can be abbreviated if they have a single match. The editor opens a copy. Save edits there under a new title or change the Lisp definition with `(source 'weather)`. Use `(forget-tour 'weather)` to remove the Lisp definition.
+
 ## Answers with controls
 
 The listener can show the same controls as the app’s own windows.
@@ -124,7 +176,7 @@ Each word is the knob of that name in the mixer. `:dry` is the direct sound, and
 
 Then `(storm)` and `(rush 2)` work like the built-in ones. Your definitions stay in this browser across scenes and reloads. `(forget 'storm)` removes one. If a later version takes a name you use, yours stays until you forget it.
 
-`(describe 'storm)` shows a function you wrote. Click it to edit it. Words from other Lisps, such as `defparameter`, answer with what to type here.
+`(describe 'storm)` shows a function you wrote. Click it to edit it. Words from other Lisps, such as `defparameter`, answer with what to type here. The help index, search results, completions and examples come from [the topic registry](../src/ui/lisp-help.ts).
 
 ### Pass a function or keep a binding
 
@@ -157,26 +209,29 @@ If two independent variables share a name, the editor can give one a suffix such
 
 ### Keep names across scenes
 
-| Level | Made with | Lasts |
+| Scope | Example | Lifetime |
 | --- | --- | --- |
-| Global | `(defvar mist-top 80)`, `(defun …)` | Through scenes, tours and a reload |
-| Local | `(setq calm 4)` | Until you open another scene or tour |
+| Lexical | `(let ((x 3)) x)` | The expression and closures that capture it |
+| App | `(defvar clicks 0 :scope :app)` | One panel, inside its button actions |
+| Cue | `(defvar turn 1 :scope :cue)` | One visit to a tour stop |
+| Scene | `(defvar calm 4 :scope :scene)` | The current scene, including the scene left on screen at Stop |
+| Tour | `(defvar visits 0 :scope :tour)` | All stops and loops until Stop, the end or another tour |
+| Session | `(defvar level-x 2 :scope :session)` | This page, across scenes and tours |
+| Global | `(defvar level-x 3)`, `(defun …)` | This browser, across reloads |
 
-Use `setq` to update an existing binding or create a scene-local name. To change a setting, type `(flow 18)`. A keyword such as `:over` stands for itself, so choose a variable name without the colon.
+Lookup runs from top to bottom. `(vars)` lists bindings outside lexical expressions, including shadowed names. `(vars :session)` filters them. `(scope 'level-x)` shows the first visible non-lexical binding.
+
+`setq` updates the nearest temporary binding. If only a global exists, it makes a temporary name that hides the global. A new name belongs to the current panel action, otherwise the playing tour, otherwise the scene. Use `setf` to write the nearest binding even when it is global. `incf` and `decf` also change that binding. Use `defvar` with an explicit scope to choose exactly where to write. A keyword such as `:over` stands for itself.
 
 ```lisp
-(defvar calm 4)                  ; everywhere
-(setq x 2)                       ; this scene, or this whole tour
-(defun rush (n) (flow (* n calm)))
+(defvar calm 4)
+(setq calm 7)
+(scope 'calm)
 (scene "lamp street")
-calm                             ; 4
-x                                ; x belonged to the last scene
-(rush 3)                         ; works
+calm                     ; 4
 ```
 
-With two tabs open, what you forget or replace in one stays that way, unless you make or change it again in the other.
-
-In a tour, names last through every stop and loop. When you stop it, the scene on screen keeps them. An A/B mix keeps them too.
+An A/B mix keeps the surrounding names. Closing and reopening the listener keeps them too. When two tabs have the same definitions open, each tab saves only what you change.
 
 A line happens all at once. If any part fails, the listener restores the previous settings, scene, windows and definitions. This includes a browser refusing a required save. Press **↑** to recall the input and try again.
 

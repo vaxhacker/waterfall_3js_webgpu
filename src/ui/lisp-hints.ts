@@ -26,7 +26,7 @@ function defined([what = null, ...body]: readonly Value[]): Value | undefined {
 const bye: Word = { say: '(bye) closes the window.', fill: '(bye)' }
 const prints: Word = { say: 'An answer prints itself, and (list a b) shows several.' }
 const repeats: Word = { say: 'To repeat something there is (dotimes (i 5) …), or (dolist (x l) …) for a list.' }
-const counter = '(let ((n 0)) (defun next () (setq n (+ n 1))))'
+const counter = '(let ((n 0)) (defun bump () (setq n (+ n 1))))'
 const words: ReadonlyMap<string, Word> = new Map([
   ['quit', bye],
   ['exit', bye],
@@ -46,7 +46,7 @@ const words: ReadonlyMap<string, Word> = new Map([
   ['track', same('channel')],
   ['loop', repeats],
   ['let loop', repeats],
-  ['let over', { say: `Here is one: ${counter}. Then (next) counts.`, fill: counter }],
+  ['let over', { say: `Here is one: ${counter}. Then (bump) counts.`, fill: counter }],
   ['defmacro', { say: '(defun) makes a function of your own, and macros don’t exist here.' }],
 ])
 /** Every word with a hint. */
