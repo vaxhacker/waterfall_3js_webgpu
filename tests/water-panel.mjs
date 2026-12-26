@@ -37,6 +37,13 @@ export async function waterPanel(page, app, exercise) {
       const clipped = await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('article, section, button, flow-slider')]
         .filter(node => node.scrollWidth > node.clientWidth + 2).map(node => node.localName))
       assert.deepEqual(clipped, [], app + ' at ' + width)
+      if (app === 'underwater' && width < 600) {
+        const preview = panel.locator('.scope')
+        const last = input('diveTurbulence')
+        await last.scrollIntoViewIfNeeded()
+        const screen = await preview.boundingBox(), slider = await last.boundingBox()
+        assert.ok(screen.y >= 0 && screen.y + screen.height <= slider.y, 'keep the preview above the last slider')
+      }
     }
   } finally {
     await shell.evaluate(el => el.remove())

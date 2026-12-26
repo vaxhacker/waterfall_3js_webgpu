@@ -47,7 +47,7 @@ export class UnderwaterStudio extends InstrumentPanel {
     const linked = this.settings[key] < 0
     return html`<button class="follow" type="button" aria-pressed=${linked}
       title=${linked ? 'Set independently at the current level' : 'Follow ' + label}
-      @click=${() => this.tune({ [key]: linked ? percent(this.settings) : -1 })}>
+      @click=${() => this.tune({ [key]: linked ? percent(this.live ?? this.settings) : -1 })}>
       Follow ${label}${linked ? ' · ' + percent(this.live ?? this.settings) + '%' : ''}</button>`
   }
   private camera() {

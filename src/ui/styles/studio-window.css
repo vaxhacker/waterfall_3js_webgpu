@@ -253,6 +253,16 @@ small {
 :host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The chart of the pool runs from edge to edge, at one height for all of it. */
+/* Keep the submerged view in reach only when the scroll area can fit
+   a preview and a row of controls below it, including a resized window. */
+:host(#underwater) section:has(#content:not([hidden])) { height: min(800px, var(--window-height)); }
+:host(#underwater) #content:not([hidden]) {
+  flex: 1;
+  padding: 0;
+  overflow-x: hidden;
+  container: water-preview / size;
+  background: #08202d;
+}
 :host(#hydro) {
   --window-width: 1040px;
   --window-height: min(800px, 100dvh - 16px);
