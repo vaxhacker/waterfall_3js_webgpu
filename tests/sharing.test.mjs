@@ -519,6 +519,26 @@ test('three scenes open without the depth and glow of 1.8 in what was made befor
   }
 })
 
+test('Horseshoe Falls clears the banks in the gallery and keeps the old bank and lip in edited links', async () => {
+  const name = 'Niagara · Horseshoe Falls', index = presets.findIndex(p => p.name === name)
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const site = 'https://example.com/'
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  for (const patch of [{ bloom: 41 }, { bloom: 41, reach: 1.08 }, { bankStart: 1 }]) {
+    const old = await open(wire('scene', [name, { $mix: 1, ...patch }, camera, 7, 6, 12, true]))
+    assert.equal(old.reach, patch.reach ?? .79)
+    assert.equal(old.bankStart, patch.bankStart ?? .3)
+  }
+  const now = preset(index)
+  assert.equal(now.reach, 1.3)
+  assert.equal(now.bankStart, 0)
+  assert.equal((await open(new URL(presetURL(index, site)).hash)).reach, now.reach)
+  const modern = sceneJSON({ ...now, bloom: 41 }, new CameraRig(), new Simulation(), index)
+  const reopened = await open(new URL(await shareURL(modern, site)).hash)
+  assert.equal(reopened.reach, now.reach)
+  assert.equal(reopened.bankStart, now.bankStart)
+})
+
 test('a lighthouse that somebody moved stands where they put it, in links from before and after the scenes moved theirs', async () => {
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8')), site = 'https://example.com/'
   const place = ({ signalTower, towerX, towerZ, keyX, keyY, keyZ, fillX, fillY, fillZ }) => ({ signalTower, towerX, towerZ, keyX, keyY, keyZ, fillX, fillY, fillZ })
