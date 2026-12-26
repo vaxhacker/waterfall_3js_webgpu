@@ -70,12 +70,12 @@ fn pondContact(p:vec2f,pixel:f32)->vec4f{
   return result;
 }
 
-// A frond carries one smaller daughter. Filter the two ellipses before
+// A buoyant frond carries one smaller daughter. Filter both lobes before
 // they disappear under a pixel, then use their average area in the raft.
-fn duckweedPair(xz:vec2f,pixel:f32)->vec3f{
+fn duckweedPair(xz:vec2f,pixel:f32,density:f32)->vec3f{
   let cell=g.pondFilm.w*1.73;
   let pitch=pixel/cell;
-  let mean=vec3f(.246,1.,0.);
+  let mean=vec3f(.264*density,1.,0.);
   if(pitch>.58){return mean;}
   // Jitter each center by almost a full cell. Test all four candidates
   // that can cover this point, including leaves across lattice edges.
@@ -89,19 +89,35 @@ fn duckweedPair(xz:vec2f,pixel:f32)->vec3f{
     if(dot(d,d)>.36){continue;}
     let angle=pattern.z*PI*2.;
     let turn=mat2x2f(vec2f(cos(angle),-sin(angle)),vec2f(sin(angle),cos(angle)));
-    let local=turn*d/(.73+.43*pattern.w);
-    let a=(local-vec2f(.119,0.))*vec2f(3.71,4.7);
-    let b=(local+vec2f(.209,.068))*vec2f(5.3,6.1);
+    let local=turn*d/(.641+.592*pattern.w);
+    // A narrower heel meets the daughter at a small crease. Bend its
+    // axis to vary the angle and silhouette of each attached pair.
+    let bend=.87*(pattern.y-.5);
+    let mother=(local-vec2f(.107,0.))*vec2f(3.53,4.39);
+    let daughter=(local+vec2f(.194,.021-.188*bend))*vec2f(5.46,6.23);
+    let a=vec2f(mother.x,mother.y*(1.-.163*mother.x));
+    let b=vec2f(daughter.x,daughter.y+bend*daughter.x);
     let da=length(a);
     let db=length(b);
     let r=min(da,db);
-    let shape=1.-smoothstep(1.-aa,1.+aa,r);
+    // A sparse margin loses entire pairs. Farther out, its average
+    // coverage takes over from the individual silhouettes.
+    let threshold=.11+.78*fract(13.*pattern.z+17.*pattern.w);
+    let present=smoothstep(threshold-.11,threshold+.11,density);
+    let shape=present*(1.-smoothstep(1.-aa,1.+aa,r));
     if(shape<=best.x){continue;}
-    let midrib=exp(-18.*abs(a.y))*(1.-smoothstep(.3,.9,da));
-    let tilt=dot(turn*g.sun.xz,select(b,a,da<db));
-    let volume=1.24-.39*pattern.x+.21*tilt-.15*r+.41*midrib;
-    let edge=exp(-36.*(r-1.)*(r-1.));
-    best=vec3f(shape,volume,edge);
+    let uv=select(b,a,da<db);
+    let detail=1.-smoothstep(.06,.26,pitch);
+    let veins=abs(uv.y)-.47*(1.-uv.x*uv.x);
+    let midrib=(exp(-17.*abs(uv.y))+.52*exp(-25.*abs(veins)))*(1.-smoothstep(.29,.94,r))*detail;
+    let light=turn*g.sun.xz;
+    let tilt=dot(light,uv);
+    let neck=1.-smoothstep(.61,1.22,max(da,db));
+    let volume=1.25-.44*pattern.x+.38*tilt-.18*r+.31*midrib-.31*neck;
+    let edge=exp(-43.*(r-1.)*(r-1.));
+    let glint=uv-.35*light;
+    let wax=exp(-14.*dot(glint,glint))*detail;
+    best=vec3f(shape,volume+.11*edge,.48*edge+1.76*wax);
   }
   return mix(best,mean,smoothstep(.083,.58,pitch));
 }
@@ -127,8 +143,16 @@ fn pondLayer(under:ZonePixel,p:vec3f,n:vec3f,pixel:f32,falloff:f32,
   let close=1.-smoothstep(.007,.061,pixel);
   let strand=fbm(q*vec2f(8.4,21.6));
   let fine=mix(.5,noise(q*161.),close);
-  let flow=sin(218.*q.y+38.*strand+4.1*sin(14.*q.x));
-  let threads=.52*strand+.34*fine+.14*(.5+.5*flow*close);
+  // Filaments follow the slow curl of each mat. Subpixel fibres blend
+  // back into its average colour instead of scintillating in the distance.
+  let sweep=218.*q.y+38.*strand+4.1*sin(14.*q.x);
+  let flow=sin(sweep);
+  var fibres=0.;
+  if(g.pondFilm.x>0.&&pixel<.009){
+    let line=sin(2.74*sweep+6.*fine);
+    fibres=(line*line-.5)*(1.-smoothstep(.001,.009,pixel));
+  }
+  let threads=.52*strand+.34*fine+.14*(.5+.5*flow*close)+.116*fibres;
   let layer=density+.31*(threads-.5);
   var algae=0.;
   var leaves=vec3f(0.);
@@ -141,22 +165,22 @@ fn pondLayer(under:ZonePixel,p:vec3f,n:vec3f,pixel:f32,falloff:f32,
     let broad=smoothstep(.73,.92,density+.216*g.pondFilm.y);
     let rafts=fringe*smoothstep(.0,.15,g.pondFilm.y);
     if(rafts>.003){
-      let pair=duckweedPair(origin,pixel);
+      let pair=duckweedPair(origin,pixel,rafts);
       var layer2=vec3f(0.);
       if(broad>.02){
         let turbid=mat2x2f(vec2f(.93,.83),vec2f(-.83,.93))*origin;
-        layer2=duckweedPair(turbid,pixel*1.24);
+        layer2=duckweedPair(turbid,pixel*1.24,broad*rafts);
       }
-      let overlap=broad*layer2.x*(1.-pair.x);
-      leaves=vec3f(rafts*(pair.x+overlap),mix(pair.yz,layer2.yz,overlap/max(.001,pair.x+overlap)));
+      let overlap=layer2.x*(1.-pair.x);
+      leaves=vec3f(pair.x+overlap,mix(pair.yz,layer2.yz,overlap/max(.001,pair.x+overlap)));
     }
   }
   let alpha=sat(leaves.x+algae*(1.-leaves.x))*falloff*cover*smoothstep(1.18,2.12,p.z);
   if(alpha<.004){return under;}
-  let weed=vec3f(.052,.043,.011)+(.074+.129*threads)*pondHue(g.pondFilm.z-.206+.41*curl.x);
-  let duck=vec3f(.087,.073,.016)+(.22+.114*strand)*pondHue(g.pondFilm.z+.473*curl.y+.154);
+  let weed=vec3f(.043,.04,.014)+(.069+.155*threads)*pondHue(g.pondFilm.z-.096+.53*curl.x);
+  let duck=vec3f(.084,.074,.029)+(.188+.145*strand)*pondHue(g.pondFilm.z+.473*curl.y+.217);
   let base=mix(weed*(.39+.94*threads),duck*leaves.y,leaves.x/max(.001,leaves.x+algae*(1.-leaves.x)));
-  let shine=.029*leaves.z+.14*smoothstep(.63,.87,threads);
+  let shine=.047*leaves.z+.124*algae*smoothstep(.64,.88,threads);
   let lit=base*(skyTint()*.5*g.ambient.x+vec3f(.078,.069,.033)+lightColor()*.27*light*sat(n.y*g.sun.y))+
     skyTint()*shine+rig(p,n,normalize(g.eye.xyz-p),base,.43);
   let plant=gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),40.),Z_PLANTS,p.y,1.,speed,screen);

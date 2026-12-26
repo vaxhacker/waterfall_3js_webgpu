@@ -36,7 +36,7 @@ export const tidepoolApp = defineApp({
   keys: tidepoolKeys,
   needs: ['live', 'watchVideo', 'rig', 'scene', 'origin'],
   active: s => pondActive(s) ? 'Pond life' : s.fish || s.rays || s.jellies ? 'Sea life' : '',
-  words: 'tide pool tidepools intertidal macro photos photography anemone crabs sea stars pond life sea reef fish school manta rays moon jelly jellyfish jellies frogs lily pads lilies flowers blooms duckweed algae scum rafts underwater swimming clarity',
+  words: 'tide pool tidepools intertidal macro 3d models nudibranch octopus urchin sculpin anemone crabs sea stars pond life sea reef fish school manta rays moon jelly jellyfish jellies frogs lily pads lilies flowers blooms duckweed algae scum rafts underwater swimming clarity',
   glyph: 'M2 6q3-3 6 0t6 0 7 0M2 15q7-9 15 0l5-4v8l-5-4q-8 9-15 0M7 14h.1',
   tags: ['water', 'plants', 'wildlife'],
   use: 'Float lilies and frogs on the pool and send a school of fish, manta rays or moon jellies beneath them.',

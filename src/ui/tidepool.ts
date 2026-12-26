@@ -8,8 +8,7 @@ import { pages, tidepoolKeys } from './tidepool-app'
 import { emptyPool, habitats, occupied, starter } from './tidepool-looks'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
-import type { TidepoolAlbum } from './tidepool-album'
-import './tidepool-album'
+import './tidepool-viewer'
 import './program-bar'
 import './studio-tabs'
 import './maker-mark'
@@ -54,7 +53,6 @@ export class TidepoolStudio extends InstrumentPanel {
     const look = habitats.find(h => h.name === name)
     if (!look) return
     this.last.apply(name, look.patch, this.settings, this.origin)
-    this.renderRoot.querySelector<TidepoolAlbum>('tidepool-album')?.showHabitat(name)
     this.tune({ ...look.patch })
   }
   protected override render() {
@@ -72,7 +70,7 @@ export class TidepoolStudio extends InstrumentPanel {
         <button class="stock" title=${empty ? "Apply Sunlit shallows" : "Set populations to zero and keep their other settings"} ?data-empty=${empty} @click=${() => empty ? this.apply(starter.name) : this.tune({ ...emptyPool })}>
           ${empty ? 'Add pool life' : 'Remove pool life'}</button>
       </header>
-      <tidepool-album .watchVideo=${this.watchVideo} .rig=${this.rig}></tidepool-album>
+      <tidepool-viewer .watchVideo=${this.watchVideo} .rig=${this.rig}></tidepool-viewer>
       ${live.hardFloor ? html`<p role="status">Hard floor hides plants and frogs.
         <button @click=${() => this.tune({ hardFloor: false })}>Switch to pool</button></p>` : nothing}
       <studio-tabs label="Pool controls" .tabs=${tabs} .selected=${this.page.id}

@@ -2,13 +2,22 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
 import { setup } from './gpu-commands.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { TankMonitor, tankNumbers } from './src/gpu/tank-monitor'\nexport { hash } from './src/gpu/tree-roots'`, resolveDir: process.cwd() },
+  stdin: {
+    contents: `
+      export { TankMonitor, tankNumbers } from './src/gpu/tank-monitor'
+      export { hash } from './src/gpu/tree-roots'
+      export { seaCorners } from './src/gpu/props'
+    `,
+    resolveDir: process.cwd(),
+  },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { TankMonitor, tankNumbers, hash } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { TankMonitor, tankNumbers, hash, seaCorners } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
 before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } }))
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
@@ -84,4 +93,43 @@ test('the haze and the lightning of the scene stay out of the tank', async () =>
   assert.equal(w.numbers[tankNumbers.flash], 0)
   assert.equal(w.numbers[tankNumbers.game + 3], 0)
   w.end()
+})
+
+// Exercise the same shapes that the scene and the tank draw. A folded wing
+// and a stretched one both have to fit the fixed camera in tank-monitor.ts.
+if (process.env.CASCADE_DAWN) test('the three marine meshes fit the tank through a full stroke', async () => {
+  const count = seaCorners, strokes = 32
+  const code = await withParts(`
+    @group(0) @binding(0) var<storage,read_write> samples:array<vec4f>;
+    @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u){
+      if (id.x>=${count}u){return;}
+      let kind=id.y/${strokes}u;
+      let phase=f32(id.y%${strokes}u)*(2.*PI/${strokes}.);
+      let seed=.98;
+      let cell=id.x/6u;
+      let uv=corner(id.x);
+      var body:MarinePoint;
+      if(kind==0u){
+        body=reefFish(cell,uv,phase,seed);
+      }else if(kind==1u){
+        body=mantaRay(cell,uv,phase);
+      }else{
+        body=moonJelly(cell,uv,phase,seed);
+      }
+      samples[id.y*${count}u+id.x]=vec4f(body.p,length(body.normal));
+    }`, 'common', 'falls', 'marine')
+  const data = await shaderProof(process.env.CASCADE_DAWN, code, count, 3 * strokes)
+  assert.ok(data.every(Number.isFinite))
+  for (const [kind, [side, up, down]] of bodies.entries()) {
+    let wide = 0, top = 0, bottom = 0, movement = 0
+    for (let i = kind * strokes * count * 4, end = i + strokes * count * 4; i < end; i += 4) {
+      wide = Math.max(wide, Math.hypot(data[i], data[i + 2]))
+      top = Math.max(top, data[i + 1])
+      bottom = Math.max(bottom, -data[i + 1])
+      assert.ok(data[i + 3] > .001)
+      if (i + count * 4 < end) movement += Math.abs(data[i] - data[i + count * 4]) + Math.abs(data[i + 1] - data[i + count * 4 + 1])
+    }
+    assert.ok(wide <= side && top <= up && bottom <= down, JSON.stringify({ kind, wide, top, bottom }))
+    assert.ok(wide > .65 * side && movement > 1)
+  }
 })
