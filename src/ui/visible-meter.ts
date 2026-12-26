@@ -1,6 +1,13 @@
 import { watchMeter } from './window-stack'
 import type { LitElement, ReactiveController } from 'lit'
 
+// Keep a single invalid analyser block out of the meter's release and
+// peak-hold state. Otherwise Math.max propagates NaN even after a scene cut.
+export function peakDb(amplitude = 0) {
+  return amplitude > 0 && Number.isFinite(amplitude)
+    ? Math.min(6, Math.max(-60, 20 * Math.log10(amplitude))) : -60
+}
+
 function poll(tick: () => void, delay: number) {
   const timer = window.setInterval(tick, delay)
   return () => window.clearInterval(timer)

@@ -166,6 +166,7 @@ export async function checkRackLevels(page, source) {
 // Supply steady reference levels to test UI lifetime independently of a
 // browser's audio-device permission and of any particular scene rhythm.
 export async function checkRackHeaders(mixer) {
+  await checkRackRecovery(mixer.page())
   const result = await mixer.evaluate(async el => {
     const pane = el.shadowRoot.querySelector('.editor')
     for (const row of pane.querySelectorAll('rack-device')) {
@@ -201,4 +202,27 @@ export async function checkRackHeaders(mixer) {
   assert.deepEqual(result.live, result.stages.map(stage => stage === 'EQ' ? [-18.1, -12] : [-12, -6]))
   assert.ok(result.paused.flat().every(db => db === -60))
   assert.equal(result.extra, 0)
+}
+
+// A bad worklet block must not poison a visible meter across a preset
+// change. Use the same reader and element throughout, as the rack does.
+export async function checkRackRecovery(page) {
+  const values = await page.evaluate(async () => {
+    const meter = document.createElement('stereo-meter')
+    meter.style.cssText = 'position:fixed;top:10px;left:10px;width:240px;z-index:9999'
+    meter.bus = 'Field'
+    meter.stage = 'Source'
+    meter.label = 'Recording'
+    let reads = 0
+    meter.reader = () => ++reads === 1 ? [NaN, NaN] : [.25, .5]
+    document.body.append(meter)
+    try {
+      const until = performance.now() + 3000
+      while (reads < 3 && performance.now() < until) await new Promise(requestAnimationFrame)
+      return [...meter.shadowRoot.querySelectorAll('.rail')].map(rail => Number(rail.getAttribute('aria-valuenow')))
+    } finally {
+      meter.remove()
+    }
+  })
+  assert.deepEqual(values, [-12, -6])
 }

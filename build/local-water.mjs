@@ -1,7 +1,7 @@
-// Optional private listening build. Run from the repository root with a
-// directory of local instruments. Never write samples to public/ or dist/.
+// Optional regeneration from the original instrument library. Writes only
+// the finished mixes, instrument tape and peak displays. FFmpeg with libmp3lame.
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const rate = 32000
@@ -41,7 +41,7 @@ const mixes = [
 ]
 
 function ffmpeg(args, input) {
-  return execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-threads', '1', ...args], {
+  return execFileSync('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-threads', '1', ...args], {
     input, maxBuffer: 16 * 1024 * 1024,
   })
 }
@@ -91,21 +91,51 @@ function render({ bed, layers }, files, path) {
   return encoded
 }
 
-function preview(samples) {
-  const peaks = Buffer.alloc(128)
-  const head = Math.round(.35 * rate) * 2
-  for (let i = head; i < samples.length; i++) {
-    const bin = Math.floor(peaks.length * (i - head) / (samples.length - head))
-    peaks[bin] = Math.max(peaks[bin], Math.round(Math.abs(samples[i]) * 255))
+// A short stereo tape for the instrument layers. Each region combines
+// several sounds with the current, with short fades between gestures.
+// Seconds on this tape are shared with the deck in night-glass.ts.
+const colours = [
+  [0, .20, 'Synth-DigiAnvil', 'DRUMS-NoiseSplash', .68],
+  [.25, .18, 'SHAKE_AnalogShaker3', 'PSS795-Brushwhrilpool', 1.24],
+  [.5, .12, 'RIM_Losimple', 'FX-ER1-WoodzbloxDropletz', .86],
+  [.75, .23, 'PSS795-BongoHigh', 'Synth-DigiAnvil', 1.48],
+  [1, .96, 'Synth Harpsoft1', 'Synth-Bellotopy2hi', .5],
+  [2, 1.98, 'Synth-DigiMetalBell', 'Synth-Bellotopy2hi', 1],
+  [4, 3.98, '106 Pad English Coast Fog', 'Pad Moodwaves3', 1],
+  [8, 3.98, 'pad-PoseidonVoice 3', 'Synth-12BitsChoirHigher2', 261.7 / 252.84],
+  [12, 6, 'Icepalace', 'FX-UnderwaterWharf', .68],
+]
+function printColours(files) {
+  const bed = decode('public/audio/field/shore.mp3')
+  const side = decode('public/audio/field/canopy.mp3')
+  const tape = new Float32Array(18 * rate * 2)
+  for (const [start, length, a, b, speed] of colours) {
+    const first = decode(files.get(a)), second = decode(files.get(b))
+    const count = Math.round(length * rate), at = Math.round(start * rate)
+    const unit = (x) => .105 / levels(x.subarray(0, 2 * count)).rms
+    const main = unit(first), other = unit(second)
+    for (let i = 0; i < count; i++) {
+      const rise = start >= 4 ? .25 : .001
+      const weight = Math.min(1, i / (rate * rise), (count - i) / (rate * Math.min(length * .2, .4)))
+      const shift = Math.sin(2 * Math.PI * i / count)
+      for (let ear = 0; ear < 2; ear++) {
+        const j = 2 * (at + i) + ear
+        const dry = (first[2 * i + ear] ?? 0) * main
+        const echo = (second[2 * Math.floor(i * speed) + ear] ?? 0) * other
+        const tide = bed[j] * .38 + side[j] * .18
+        const level = dry + echo * (.5 + (ear ? .23 : -.23) * shift) + tide
+        tape[j] = .79 * Math.tanh(level * 1.55) * weight
+      }
+    }
   }
-  return peaks.toString('base64')
+  ffmpeg([...pcm, '-i', '-', '-c:a', 'libmp3lame', '-b:a', '192k', 'public/audio/night-glass.mp3'], Buffer.from(tape.buffer))
 }
 
-export async function localWater(folder) {
-  const localTakes = []
-  if (!folder) throw Error('Usage: node build/field-study.mjs --local <local instrument folder>')
+async function localWater(folder) {
+  if (!folder) throw Error('Usage: node build/local-water.mjs <local instrument folder>')
   const files = new Map()
   const wanted = new Set(mixes.flatMap(mix => mix.layers.map(([stem]) => stem)))
+  for (const [, , a, b] of colours) { wanted.add(a); wanted.add(b) }
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
     const stem = entry.name.replace(/\.wav$/i, '')
     if (!entry.isFile() || stem === entry.name || !wanted.has(stem)) continue
@@ -115,31 +145,9 @@ export async function localWater(folder) {
   const missing = [...wanted].filter(stem => !files.has(stem))
   if (missing.length) throw Error(`Missing local WAVs: ${missing.join(', ')}`)
 
-  await mkdir('.cache', { recursive: true })
-  const scratch = await mkdtemp('.cache/water-study-')
-  try {
-    // Isolate all generated metadata and both outputs of the standard build.
-    for (const item of ['src', 'public', 'build', 'build.mjs', 'package.json', 'LICENSE'])
-      await cp(item, join(scratch, item), { recursive: true })
-    const catalog = 'src/sim/field-recordings.json', traces = 'src/ui/field-previews.json'
-    const takes = JSON.parse(await readFile(catalog, 'utf8'))
-    const previews = JSON.parse(await readFile(traces, 'utf8'))
-    for (const mix of mixes) {
-      const { file, name, note, bed } = mix
-      const original = takes.find(take => take.file === bed)
-      localTakes.push({ name: original.name, audio: (await readFile(`public/audio/field/${bed}.mp3`)).toString('base64') })
-      const audio = join(scratch, 'public/audio/field', `${file}.mp3`)
-      previews[file] = preview(render(mix, files, audio))
-      localTakes.push({ name, audio: (await readFile(audio)).toString('base64') })
-      takes.push({ file, name, note, credit: `${original.credit} + Legowelt`, source: 'https://www.legowelt.org/samples/' })
-    }
-    await writeFile(join(scratch, catalog), JSON.stringify(takes))
-    await writeFile(join(scratch, traces), JSON.stringify(previews))
-    execFileSync(process.execPath, ['build.mjs'], { cwd: scratch, stdio: 'inherit' })
-    await cp(join(scratch, 'dist/offline.html'), '.cache/local-water.html')
-    console.log('Open .cache/local-water.html → Field Recorder → Microphones → Nature recording')
-  } finally {
-    await rm(scratch, { recursive: true, force: true })
-  }
-  return localTakes
+  printColours(files)
+  for (const mix of mixes) render(mix, files, `public/audio/field/${mix.file}.mp3`)
+  execFileSync(process.execPath, ['build/field-recordings.mjs', '--previews'], { stdio: 'inherit' })
 }
+
+await localWater(process.argv[2])

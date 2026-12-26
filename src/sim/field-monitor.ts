@@ -5,6 +5,7 @@ export type FieldClip = { buffer: AudioBuffer; start: number; take?: number }
 export interface FieldSource {
   readonly channels: number | undefined
   readonly room: RoomState
+  readonly impulse: boolean
   readonly area: FieldArea | undefined
   readonly levels: Float32Array
 }

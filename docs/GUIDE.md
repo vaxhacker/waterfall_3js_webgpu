@@ -278,6 +278,7 @@ A call runs from a pink motel sunset through flood gates and a submerged pool to
 | Tour | What happens |
 | --- | --- |
 | Chasing daylight | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
+| Night Glass FM | Seven stops in 2 minutes 48 seconds. Follow a neon spillway through a forge, Saturn’s rings and a submerged reef. Open [Field Recorder](FIELD-RECORDER.md) to compare each water mix with and without scene reflections. |
 | [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Eight rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
 | [The Bell of Briarfall](https://thewaterfall.co/#p=lvhf2) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
 | Fractal Fever | Six variations on the Julia set, continuously morphed with no hold. |

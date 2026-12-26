@@ -15,30 +15,17 @@ the six path delays, gains and directions from `areaResponse`. A filtered,
 decaying noise tail fills in the later reflections. Moving between positions
 crossfades impulse responses. The rays are schematic. This is a synthetic
 response for one landscape, with a stationary upstream-facing listener.
-The original recording has no recoverable 3D coordinates. The production
-recorder keeps its existing eight-stand desk and algorithmic room.
+The original recording has no recoverable 3D coordinates. In the [production recorder](../../FIELD-RECORDER.md), Scene IR calculates the
+six early arrivals directly at the center of the sounding mics. It uses the
+room’s feedback network for the decay. The study uses its own rendered tail.
 
-## Try three extra takes with local sounds
+## Compare three water mixes
 
-The optional build uses 11 individual instrument sounds from
-[Legowelt's sample packs](https://www.legowelt.org/samples/). Supply a folder
-containing the WAVs listed below, including subfolders. Node 22 or newer and
-FFmpeg with libmp3lame are required.
-
-```sh
-node build/field-study.mjs --local "/path/to/instruments"
-```
-
-- In `.cache/field-listening.html` the selector pairs each source recording
-  with its mix. Switch while playing to hear the same position in the loop.
-- In `.cache/local-water.html` open **Field Recorder → Microphones → Nature
-  recording**. The new stereo takes follow Garden at dawn. Use the original
-  seven takes for saves shared with a stock build. The three extra indexes
-  are local to this edition.
-
-Both outputs stay under the ignored cache. Keep them private. No third-party
-sample files are distributed with this study. The normal build, gallery,
-existing take numbers and Grains source stay unchanged.
+The study pairs each of the following takes with its source. Switch while
+playing to compare the same position. The three finished mixes also follow
+Garden at dawn in Field Recorder. Existing recordings keep their indexes.
+The water comes from the credited field recordists. The electronic layers
+come from [Legowelt’s instrument packs](https://www.legowelt.org/samples/).
 
 ### Midnight spillway
 
@@ -85,23 +72,32 @@ recordings are 24 seconds long. The recorder uses 350 ms for the loop seam.
 For a listening check, solo the Recording strip, compare the three pairs,
 listen across a wrap and switch mic layouts while a take runs.
 
-## Other promising uses
+## Instrument layers
 
-These twelve additional sounds are listening recommendations. They are
-separate from the three water mixes.
+In **Tours → Night Glass FM**, open **Field Recorder → Loop & fades · Night glass**.
+Turn the Night glass dial to zero to compare the original voices. The next
+notes follow the dial. Existing scenes start at zero. One shared 18-second
+stereo tape holds nine blends of instruments, surf and rain. The web player
+loads it on first use. The offline edition includes it.
 
-| Instrument | Candidate | First experiment |
+| Instrument | Additional sounds | Where to listen |
 | --- | --- | --- |
-| Hammer | K4 DigiAnvil | Use the first 180 ms for the strike in The Drowned Forge. Keep the synthesized ring responsive to hammer size and pan. |
-| Belfry | K4 DigiMetalBell and SY35 Bellotopy2hi | Use the C4 and C5 zones on the existing strike, retaining the upper partial in The First Peal. |
-| Firefly keys | Alpha Juno Harpsoft1 | Trigger one short pluck per branch opening in The Bell in the Leaf. |
-| Rivet Beat | Drumnibus AnalogShaker3 | Compare it on the hat lane against the spray in Nine Tons on the One. |
-| Agate | Drumnibus Losimple rim and PSS795 BongoHigh | Change one lane at a time in The Ferryman’s Toll and A Quorum of Frogs. |
-| Grains | Matrix 1000 Icepalace | Sweep the recorded playhead through the 693 ms rise in Turn the Glass Over. Keep the live input independent. |
-| Pad | Juno 106 English Coast Fog and Jupiter-8 Moodwaves3 | Listen for masking by low water in The Frost Seal. Compare a higher sustain. |
-| Choir | K4 12BitsChoirHigher2 and JV-2080 PoseidonVoice 3 | Compare slow and fast vowel layers in No Clocks Downstairs. The JV pack is by Legowelt and Elektrovolt. |
+| Hammer | K4 DigiAnvil | The Drowned Forge. The mechanical impact adds an attack above the original ring. |
+| Belfry | K4 DigiMetalBell and SY35 Bellotopy2hi | Saturn. The two sounds track each bell strike together. |
+| Firefly keys | Alpha Juno Harpsoft1 | The Bell in the Leaf. Branch growth triggers the pluck. |
+| Rivet Beat | Drumnibus AnalogShaker3 | Midnight Spillway. The shaker follows the hats. |
+| Agate | Drumnibus Losimple rim and PSS-795 BongoHigh | The Drowned Forge. Listen to the rim and talking drum lanes. |
+| Grains | Matrix 1000 Icepalace | Nothing on Channel Three. Try reversing the recorded grains. |
+| Strata | Juno 106 English Coast Fog and Jupiter-8 Moodwaves3 | The Dreaming Reef. A new swell comes in on the downbeat. |
+| Choir | K4 12BitsChoirHigher2 and JV-2080 PoseidonVoice 3 | The Dreaming Reef. The voices share the choir’s envelope. The JV pack is by Legowelt and Elektrovolt. |
 
-In the 582-preset 1.12.0 survey, 344 had Grains enabled. Of those, 308
-used the recorded side alone, nine blended it with live water and 27 were
-fully live. A recorded option would therefore be audible in up to 317
-presets. This count describes potential reach, not an edit to those presets.
+## Regenerate the mixes
+
+The regular build uses the finished MP3s. To replace them and their waveform
+previews from a local instrument library, use Node 22 or newer and FFmpeg
+with libmp3lame. The exact WAV stems, trims and cuts are in
+`build/local-water.mjs`. Keep the original sample files outside the project.
+
+```sh
+node build/local-water.mjs "/path/to/instruments"
+```

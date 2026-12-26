@@ -106,8 +106,8 @@ export class FieldRecorder extends InstrumentPanel {
         .running=${this.running} .readField=${this.readField} .pins=${this.pins}></field-mic-desk>
       <footer>
         <details>
-          <summary data-tip="Adjust loop points and fades precisely or drag the handles on the display. Double-click a dial to restore its default.">
-            Loop &amp; fades
+          <summary data-tip="Set loop points and fades or blend Night glass into the instruments. Double-click a dial to restore its default.">
+            Loop &amp; fades · Night glass
             <span class="swell" data-tip=${water}>${s.audioSwell ? `Swell ${s.audioSwell}% · ${s.audioCycle.toFixed(1)} s` : 'Swell off'}</span>
           </summary>
           <div class="trim" @tune=${this.limit}>
@@ -115,6 +115,7 @@ export class FieldRecorder extends InstrumentPanel {
             ${this.dial('audioFieldOut', 'Loop out')}
             ${this.dial('audioFieldAttack', 'Fade in')}
             ${this.dial('audioFieldRelease', 'Fade out')}
+            ${this.dial('audioNightGlass', 'Night glass')}
           </div>
         </details>
       </footer>
