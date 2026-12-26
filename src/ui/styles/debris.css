@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: debris / inline-size;
+}
+article {
+  --silver-ink: #142f2d;
+  --ui-muted: #405946;
+  --aqua: #14675b;
+  --desk-mid: #6b7353;
+  --desk-field-bg: #fffdf4;
+  --desk-field-ink: var(--silver-ink);
+  --ui-hover: #1d625215;
+  --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  padding: 14px 18px;
+  color: var(--silver-ink);
+  color-scheme: light;
+  background: #f5eed8;
+  font: 13px/1.35 var(--desk-font);
+}
+header, h3 { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+header { margin-bottom: 10px; }
+h2 { margin: 0; font: 850 20px/1 var(--desk-font); text-transform: uppercase; letter-spacing: .12em; }
+maker-mark { --maker-ink: #425b4a; --maker-weight: 650; }
+h3 { margin: 0 0 6px; padding-bottom: 5px; font-size: 16px; border-bottom: 1px solid #52685778; }
+section + section { margin-top: 12px; }
+output { font: 650 12px/1.3 ui-monospace, monospace; }
+p { margin: 8px 0; color: var(--ui-muted); font-size: 12px; }
+.recipes { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+button {
+  cursor: pointer;
+  border: 1px solid #8c977d;
+  background: #fcf8e9;
+  color: var(--silver-ink);
+  border-radius: 6px;
+  min-height: 33px;
+  font: 630 13px/1.2 var(--desk-font);
+}
+button:hover { border-color: #073531; background: #fffdf4; }
+button[aria-pressed=true], .stop { background: #183c37; border-color: #183c37; color: #fff5db; }
+.stop { padding-inline: 14px; }
+.stop:hover { background: var(--aqua); }
+.level:is(:hover,:focus-within) { background: var(--ui-hover); }
+flow-slider { color: var(--silver-ink); font-size: 13px; }
+flow-slider::part(track) {
+  height: 18px;
+  margin: 0;
+  --rail: #244e4136;
+  --track: linear-gradient(90deg, var(--aqua) var(--fill), var(--rail) var(--fill));
+}
+@container debris (width < 690px) {
+  article { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; gap: 16px; }
+  button { min-height: 44px; }
+  flow-slider { font-size: 14px; }
+  flow-slider::part(track) { height: 26px; }
+  .level + .level { margin-top: 3px; }
+}
+@media (forced-colors: active) {
+  button[aria-pressed=true] { outline: 2px solid Highlight; }
+}

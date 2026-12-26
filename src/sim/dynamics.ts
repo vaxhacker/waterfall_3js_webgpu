@@ -1,4 +1,7 @@
 import { sceneFrame } from './scene-frame'
+import { type DebrisFeed, nextPiece, releaseRate } from './debris'
+import { debrisLimit, debrisMaterials, type DebrisForm } from './debris-design'
+import { poolFlow, type PoolFlow } from './pool-flow'
 import { landedShare } from './boil-away'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
@@ -111,6 +114,8 @@ export const solidDensity = {
 type Kind = 'drop' | keyof typeof solidDensity
 export interface Body {
   kind: Kind
+  /** A generated piece uses the crate's solid path, never a manual Drop. */
+  debris?: DebrisForm
   p: Vector3
   v: Vector3
   radius: number
@@ -134,6 +139,7 @@ export function halfHeight(b: Body, s: Settings) {
   if (b.kind === 'stone') return b.radius * stoneProfiles[(b.stone ?? s).skipShape].half
   if (b.kind === 'Rubber duck') return duckDraft(b)
   if (b.kind === 'Door') return b.radius * 0.093
+  if (b.debris) return b.radius * debrisMaterials[b.debris].depth
   if (b.kind === 'Crate') return b.radius * 0.8
   if (b.kind === 'Oil drum') return b.radius * 1.4375
   if (b.drive) return b.radius * checkerScale(s, b)
@@ -168,8 +174,15 @@ function outsidePool(p: Vector3, span: number) {
   return Math.max(Math.abs(p.x), Math.abs(p.z - (span - POOL) * 0.5)) > span / 2
 }
 
+function debrisMass(form: DebrisForm, radius: number, s?: Settings) {
+  const { density, depth } = debrisMaterials[form]
+  // Approximate the submerged solid by a long axis and two short axes.
+  const width = form === 'Leaves' ? .53 : depth
+  return density * (s?.debrisDensity ?? 1) * radius ** 3 * depth * width / .64
+}
+
 // Resolve only solids, in a uniform spatial hash. Spray never enters the contact pairs.
-export function collide(bodies: Body[], bounce: number, dt = 0) {
+export function collide(bodies: Body[], bounce: number, dt = 0, s?: Settings) {
   if (bodies.length < 2) return
   // Bound each swept sphere by its end position plus one tick of travel.
   // A fast throw can cross a cell before the next rendered frame.
@@ -218,14 +231,15 @@ export function collide(bodies: Body[], bounce: number, dt = 0) {
             const overlap = Math.max(0, radii - d)
             if (d < 1e-7) axis.set(1, 0, 0)
             else axis.divideScalar(d)
-            const ma = solidDensity[a.kind] * a.radius ** 3,
-              mb = solidDensity[b.kind] * b.radius ** 3
+            const ma = a.debris ? debrisMass(a.debris, a.radius, s) : solidDensity[a.kind] * a.radius ** 3
+            const mb = b.debris ? debrisMass(b.debris, b.radius, s) : solidDensity[b.kind] * b.radius ** 3
             const weight = mb / (ma + mb)
             a.p.addScaledVector(axis, overlap * weight)
             b.p.addScaledVector(axis, -overlap * (1 - weight))
             const closing = relative.dot(axis)
             if (closing >= 0) continue
-            const impulse = -(1 + bounce) * closing
+            const rebound = s && (a.debris || b.debris) ? bounce * s.debrisBounce : bounce
+            const impulse = -(1 + rebound) * closing
             if (remaining) {
               a.p.addScaledVector(axis, remaining * impulse * weight)
               b.p.addScaledVector(axis, -remaining * impulse * (1 - weight))
@@ -248,6 +262,7 @@ export class Simulation {
   readonly ventData = new Float32Array(48 * 4)
   waterInput?: WaterInput
   readonly bodies: Body[] = []
+  readonly debrisFeed: DebrisFeed = { fraction: 0, sequence: 0 }
   private checker: Body | undefined
   readonly impacts: Impact[] = []
   readonly rings = new Float32Array(8 * 4)
@@ -398,6 +413,7 @@ export class Simulation {
     const out = new Simulation()
     if (this.terrain) out.terrain = this.terrain
     out.floor = this.floor?.fork()
+    Object.assign(out.debrisFeed, this.debrisFeed)
     out.budget = this.remainder
     out.seed = this.seed
     out.time = this.time
@@ -446,6 +462,7 @@ export class Simulation {
   clear() {
     this.waterInput?.resetWater?.()
     this.bodies.length = this.impacts.length = 0
+    this.debrisFeed.fraction = this.debrisFeed.sequence = 0
     this.floor = undefined
     this.checker = undefined
     this.roofShift = this.roofAge = 0
@@ -581,28 +598,46 @@ export class Simulation {
   }
 
   private releaseDebris(s: Settings, tide: number) {
-    const rate = s.debrisRate / 60
-    const count = Math.floor(this.time * rate + 1e-9)
-    if (count === Math.floor((this.time - STEP) * rate + 1e-9) || s.freeze >= 99 ||
-        s.fallDirection <= 0 || !riverFlow(s)) return
-    // A deterministic cross-stream sequence leaves the spray RNG alone.
-    // Limit even a closed basin with no path for objects to escape.
-    let crates = 0
-    for (const b of this.bodies) if (b.kind === 'Crate' && ++crates >= 48) return
+    const feed = this.debrisFeed
+    feed.fraction += STEP * releaseRate(s, this.time) / 60
+    if (feed.fraction < 1 - 1e-9) return
+    feed.fraction = Math.max(0, feed.fraction - 1)
+    if (s.freeze >= 99 || s.fallDirection <= 0 || !riverFlow(s)) return
+    this.dropDebris(s, tide)
+  }
+
+  /** A single hand release also works while the feed or simulation rests. */
+  dropDebris(s: Settings, tide = poolStage(s, this.time)) {
+    if (s.freeze >= 99 || this.bodies.length >= MAX_BODIES) return false
+    let pieces = 0
+    for (const b of this.bodies) if (b.debris && ++pieces >= debrisLimit) return false
+    const count = this.debrisFeed.sequence + 1
+    const { form, radius, x, z } = nextPiece(s, this.time, count)
+    const automatic = s.debrisOutlet === 'Automatic'
     const lane = .25 * Math.sin(count * 2.4)
-    const radius = .09 + .035 * Math.cos(count * 1.7)
-    if (s.riverEnabled) {
-      const p = riverPoint(s, Math.min(5, .7 * s.riverLength), lane)
+    let p: Vector3, v: Vector3
+    if (automatic && s.riverEnabled) {
+      p = riverPoint(s, Math.min(5, .7 * s.riverLength), lane)
       const stream = riverAt(s, p.x, p.z)
-      if (!stream) return
+      if (!stream) return false
       p.y += radius
-      this.emit('Crate', p, new Vector3(stream.vx, 0, stream.vz), radius)
-    } else if (landedShare(s)) {
-      const x = -.53 + .38 * sheetWind(s) + lane * s.lip
-      const z = -3.14 + jetReach(s) * (1.48 + .75 * Math.sqrt(riverFlow(s) / 10.5))
-      const y = this.floor?.level(x, z) ?? tide
-      this.emit('Crate', new Vector3(x, y + .38, z), new Vector3(0, -1, 0), radius)
+      v = new Vector3(stream.vx, 0, stream.vz)
+    } else {
+      if (automatic && !landedShare(s)) return false
+      const across = automatic ? -.53 + .38 * sheetWind(s) + lane * s.lip : x
+      const along = automatic ? -3.14 + jetReach(s) * (1.48 + .75 * Math.sqrt(riverFlow(s) / 10.5)) : z
+      const level = this.floor?.level(across, along) ?? tide
+      const bed = this.terrain?.at(across, along) ?? 0
+      p = new Vector3(across, Math.max(level, bed > 0 ? bed : level) + Math.max(.38, radius), along)
+      v = new Vector3(0, -1, 0)
     }
+    this.debrisFeed.sequence = count
+    this.bodies.push({ kind: 'Crate', debris: form, p, v, radius, angle: form === 'Crates' ? 0 : count * 2.4 % (2 * Math.PI), age: 0, skips: 0 })
+    return true
+  }
+
+  clearDebris() {
+    for (let i = this.bodies.length - 1; i >= 0; i--) if (this.bodies[i]!.debris) this.bodies.splice(i, 1)
   }
 
   private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
@@ -809,7 +844,7 @@ export class Simulation {
       const depth = floor.sample(p.x, p.z, 1)
       const shallow = Math.max(0, 1 - depth / (half * 2))
       const driven = drive ? Math.sqrt(2 * s.gravity * s.checkerHeight * s.bounce) : 0
-      const rebound = speed > 2 * STEP * s.gravity ? speed * bounce * s.bounce : 0
+      const rebound = speed > 2 * STEP * s.gravity ? speed * bounce * s.bounce * (b.debris ? s.debrisBounce : 1) : 0
       // Only the checker has a drive. Its next launch is triggered by
       // contact with the floor, even when a thin sheet lies over it.
       v.addScaledVector(normal, speed).multiplyScalar(slip)
@@ -915,6 +950,7 @@ export class Simulation {
     }
     const fan = s.fanPower ? fanField(s, this.time) : undefined
     const field = s.whirlSpeed ? whirlField(s) : undefined
+    let debrisCurrent: PoolFlow | undefined
     const rebound = grainRestitution(s)
     const wrapped = s.space === 'Klein bottle' || s.space === 'Möbius strip'
     const fires = (s.barrelCount > 0 && s.barrelFlame > 0) || s.fire || this.hearth.state !== 'Ready'
@@ -941,6 +977,9 @@ export class Simulation {
         oldZ = p.z,
         incoming = v.y
       const oldHalf = halfHeight(b, s)
+      const material = b.debris && debrisMaterials[b.debris]
+      const density = material ? material.density * s.debrisDensity : kind === 'drop' ? s.density : solidDensity[kind]
+      const impactBounce = material ? s.bounce * s.debrisBounce : s.bounce
       const vortex = field && oldY <= band + oldHalf ? whirlAt(s, field, p.x, p.z) : undefined
       b.age += STEP
       if (b.drive) steerChecker(s, b, STEP)
@@ -966,7 +1005,6 @@ export class Simulation {
         (vortex?.height ?? 0) +
           (oldY <= oldHalf + band ? poolBefore(p.x, p.z) : 0)
       if (kind !== 'drop') {
-        const density = solidDensity[kind]
         const water = floor && !before ? floor.sample(p.x, p.z, 1) : Infinity
         const depth = Math.min(water, oldHalf + previous - p.y)
         // A ledge can be dry at low water and buoyant again at high tide.
@@ -989,9 +1027,10 @@ export class Simulation {
           }
           trimDuck(b, s, fraction, STEP, slope)
         }
-        v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density
+        v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density * (material ? s.debrisLift : 1)
         if (fraction > 0) {
-          const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : duck ? 11 : 0))
+          const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : duck ? 11 : 0)) *
+            (material ? material.drag * s.debrisDrag : 1)
           v.multiplyScalar(Math.exp(-resistance))
           if (before) {
             const response = 1 - Math.exp(-resistance)
@@ -1000,6 +1039,12 @@ export class Simulation {
             if (before.margin < radius) {
               v.x -= Math.sign(before.u) * (radius - before.margin) * STEP * 94
             }
+          } else if (material && !floor) {
+            // Share the same impact jet, eddies and whirlpool as the map.
+            debrisCurrent ??= poolFlow(s, this.transit, this.time)
+            const flow = debrisCurrent.velocity(p.x, p.z), response = 1 - Math.exp(-resistance)
+            v.x += flow.vx * response
+            v.z += flow.vz * response
           } else {
             const response = 1 - Math.exp(-resistance)
             if (floor) {
@@ -1009,14 +1054,35 @@ export class Simulation {
             v.x += response * (vortex?.vx ?? 0)
             v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * landedShare(s) * (1 - s.freeze / 100)) / 10.5)
           }
+          if (material && s.debrisCatch) {
+            // Look one radius ahead. Friction on the wet edge lets pieces
+            // pile up, but a current pointing back out can pull them free.
+            const speed = Math.hypot(v.x, v.z)
+            const ahead = radius / Math.max(speed, .001)
+            const x = p.x + v.x * ahead, z = p.z + v.z * ahead
+            const shore = before ? before.margin < radius :
+              (this.terrain?.at(x, z) ?? 0) > Math.max(0, previous - oldHalf) ||
+              (floor && floor.sample(x, z, 0) > previous - oldHalf)
+            if (shore) {
+              const keep = Math.exp(-STEP * s.debrisCatch * 1.2)
+              v.x *= keep
+              v.z *= keep
+            }
+          }
           if (b.drive && water > 0.5 * oldHalf) reboundChecker(s, b, depth, incoming, STEP)
         }
-        if (!b.drive && !duck && b !== stick) b.angle += STEP * (kind === 'stone' ? skipSpin(b.stone ?? s) : 0.6)
+        if (material && fraction > 0) {
+          // Elongated pieces turn broadside under a cross-current and
+          // gradually align with the flow. A stranded piece stops turning.
+          const speed = Math.hypot(v.x, v.z)
+          const turn = material.mesh ? Math.sin(2 * (Math.atan2(v.z, v.x) - b.angle)) : .6
+          b.angle += STEP * Math.min(2, speed * 2) * turn
+        } else if (!b.drive && !duck && b !== stick) b.angle += STEP * (kind === 'stone' ? skipSpin(b.stone ?? s) : 0.6)
       }
       const half = b.drive || kind === 'Rubber duck' ? halfHeight(b, s) : oldHalf
       p.addScaledVector(v, STEP)
       if (lenses) {
-        const strength=this.spheres.collide(b,s,kind==='drop'?s.density:solidDensity[kind],oldX,oldY,oldZ,half,STEP,this.shed)
+        const strength=this.spheres.collide(b,s,density,oldX,oldY,oldZ,half,STEP,this.shed)
         if (strength) {
           const sensor=kind==='stone'?'senseStone':kind==='drop'?'senseDrops':'senseObjects'
           this.waterInput?.impact(s,sensor,strength,p.x,p.z)
@@ -1066,7 +1132,7 @@ export class Simulation {
           if (p.y < floor && v.y < 0) {
             const [rebound] = surfaceResponse[s.bed]
             p.y = floor
-            v.y *= -rebound * s.bounce * 0.55
+            v.y *= -rebound * impactBounce * 0.55
             v.z += s.gravity * s.riverGrade * STEP
           }
         }
@@ -1101,7 +1167,7 @@ export class Simulation {
           if (b === stick && !wall && speed > -0.3) this.hearth.state = 'Resting'
           if (speed < 0) {
             const [rebound, slip] = surfaceResponse[s.bed]
-            v.addScaledVector(normal, -speed * (1 + rebound * s.bounce))
+            v.addScaledVector(normal, -speed * (1 + rebound * impactBounce))
             v.multiplyScalar(slip)
             if (b.drive && !wall) b.drive.compression = Math.min(1, -speed / 5)
           }
@@ -1189,7 +1255,7 @@ export class Simulation {
       if (
         (kind === 'drop' && p.y <= surface) ||
         p.y < -poolDepth - 0.2 ||
-        (!b.drive && b !== stick && b.age > 30) ||
+        (!b.drive && b !== stick && b.age > (material ? s.debrisLife : 30)) ||
         (!river && outsidePool(p, basin) && !(lenses && this.spheres.inReach(p)))
       ) {
         if (b === stick) {
@@ -1202,7 +1268,7 @@ export class Simulation {
       }
     }
     if (this.hearth.moving) this.bodies.push(stick)
-    collide(this.bodies, s.bounce, STEP)
+    collide(this.bodies, s.bounce, STEP, s)
     // A pair resolution can push the lower body through a shallow bed.
     if (floor) for (const b of this.bodies)
       if (b.kind !== 'drop' && b.p.y < halfHeight(b, s)) this.floorBounce(s, floor, b)

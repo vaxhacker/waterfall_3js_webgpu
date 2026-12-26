@@ -7,6 +7,7 @@ import { cliffzApp } from './cliffz-app'
 import { frondzApp } from './frondz-app'
 import { underwaterApp } from './underwater-app'
 import { fathomzApp } from './fathomz-app'
+import { debrisApp } from './debris-app'
 import { hydroApp } from './hydro-app'
 import type { InstrumentSpec } from './instrument-catalog'
 import { muddApp } from './mudd-app'
@@ -24,7 +25,7 @@ import { wf33App } from './wf33-app'
  * instrument-view, and can move here one at a time. */
 export const definedApps = [
   opiumApp, frondzApp, openWideApp, shroomzApp, underwaterApp, fathomzApp, muddApp, toxicApp,
-  hydroApp, videoEffectsApp, tensionApp, wf33App, puremoodsApp, cliffzApp,
+  hydroApp, debrisApp, videoEffectsApp, tensionApp, wf33App, puremoodsApp, cliffzApp,
 ] as const
 
 export type DefinedApp = (typeof definedApps)[number]['id']

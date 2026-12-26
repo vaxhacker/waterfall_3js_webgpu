@@ -1,4 +1,5 @@
 import { html, literal, unsafeStatic } from 'lit/static-html.js'
+import type { DebrisMark } from '../sim/debris'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
@@ -151,6 +152,7 @@ export class InstrumentView extends AudioPanel {
     readTurn: { attribute: false },
     readTerrain: { attribute: false },
     readWasteTurn: { attribute: false },
+    readDebris: { attribute: false },
     readLand: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
@@ -200,6 +202,7 @@ export class InstrumentView extends AudioPanel {
   declare readTerrain?: () => Terrain
   /** How far toxic waste is in its pulse, from 0 to 1. */
   declare readWasteTurn?: () => number
+  declare readDebris?: () => DebrisMark[]
   /** The same without the boulders someone placed. */
   declare readLand?: () => Terrain | undefined
   declare readSpheres?: SphereFeed
@@ -274,7 +277,7 @@ export class InstrumentView extends AudioPanel {
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, readDebris: this.readDebris, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
       black: this.black,
     }
     const tag = unsafeStatic(element)
