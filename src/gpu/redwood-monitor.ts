@@ -249,7 +249,7 @@ export class RedwoodMonitor {
   }
 
   private tell(metres: number | undefined) {
-    if (metres === this.told) return
+    if (metres !== undefined && metres === this.told) return
     this.told = metres
     this.shot.shown(metres)
   }

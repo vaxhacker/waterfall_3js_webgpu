@@ -137,6 +137,7 @@ export async function checkOldGrowth(page) {
       return [!!root.querySelector('scene-glass'), root.querySelector('tree-scale').inView ?? null, !!root.querySelector('foot-drawing')]
     }, metres)
     assert.deepEqual(await pictures(null), [false, null, true])
+    assert.equal(await status.count(), 0, 'a failed video leaves a drawing without a permanent wait')
     assert.deepEqual(await pictures(17), [false, 17, false])
     assert.equal(await status.count(), 0)
 

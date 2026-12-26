@@ -1438,9 +1438,14 @@ export class Renderer {
   get compiling() {
     return !!this.looks.pending
   }
-  /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
+  /** Show the hourglass while the scene builds. Compiling a spare
+   * species for a window in the background need not change the pointer. */
+  get building() {
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing ||
+      this.christmas?.any && this.christmas.growing || this.looks.building)
+  }
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.any && this.christmas.growing || this.looks.pending)
+    return this.building || !!this.looks.pending
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {

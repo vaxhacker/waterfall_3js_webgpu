@@ -1656,7 +1656,7 @@ export class Lab {
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
     const waiting = !!this.waitingForScene?.()
-    this.reportWait(waiting || this.awaitsChoice(), now)
+    this.reportWait(waiting || this.awaitsChoice() || !!this.renderer?.building, now)
     if (waiting) {
       this.fit?.suspend()
       // Frames held back on purpose say nothing about the speed.

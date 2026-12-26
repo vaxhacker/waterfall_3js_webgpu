@@ -36,7 +36,7 @@ const feet = (metres: number) => Math.round(metres * 3.28084)
 export class OldGrowthStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    preview: { type: Boolean }, live: { attribute: false }, watchVideo: { attribute: false }, visible: { state: true }, growing: { state: true }, chosen: { state: true },
+    preview: { type: Boolean }, live: { attribute: false }, watchVideo: { attribute: false }, visible: { state: true }, growing: { state: true }, fallback: { state: true }, chosen: { state: true },
   }
   declare preview?: boolean
   declare live?: Settings
@@ -44,6 +44,7 @@ export class OldGrowthStudio extends InstrumentPanel {
   /** Metres of the trunk in the picture of its foot, once there is one. */
   declare private visible: number | undefined
   declare private growing?: boolean
+  declare private fallback?: boolean
   /** The look applied last. */
   declare private chosen: string | undefined
 
@@ -91,7 +92,7 @@ export class OldGrowthStudio extends InstrumentPanel {
       kind: s.redwoodKind, height: s.redwoodHeight, girth: s.redwoodGirth, limbs: s.redwoodLimbs / 100, crown: s.redwoodCrown,
       lean: s.redwoodLean, flare: s.redwoodFlare, hollow: s.redwoodHollow, bark: s.redwoodBark, color: s.redwoodColor, moss: s.redwoodMoss,
     }
-    const wait = !this.preview && this.watchVideo && (grown && this.growing ? 'Growing redwoods…' : !this.visible ? 'Rendering tree…' : '')
+    const wait = !this.preview && this.watchVideo && (grown && this.growing ? 'Growing redwoods…' : !this.visible && !this.fallback ? 'Rendering tree…' : '')
     const matching = looks.find(({ id }) => matchesRecipe(s, treeLooks[id] ?? {}))?.id
     return html`<article aria-label="OLD GROWTH">
       ${this.preview ? previewGrove() : html`<far-trees aria-hidden="true"></far-trees>`}
@@ -100,7 +101,7 @@ export class OldGrowthStudio extends InstrumentPanel {
           ${this.visible ? nothing : html`<foot-drawing .look=${look} .ferns=${s.redwoodFerns}>${previewTrunk()}</foot-drawing>`}
           <redwood-glass .watchVideo=${this.watchVideo}
             @grove-busy=${(event: CustomEvent<boolean>) => { this.growing = event.detail }}
-            @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail }}></redwood-glass>`}
+            @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail; this.fallback = event.detail === undefined }}></redwood-glass>`}
         <h2><tall-type text="OLD GROWTH" width="13.5"></tall-type></h2>
         ${wait ? html`<span class="working" role="status">
           <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 2h12M4 18h12M5 2c0 6 5 6 5 8s-5 2-5 8M15 2c0 6-5 6-5 8s5 2 5 8"/></svg>
