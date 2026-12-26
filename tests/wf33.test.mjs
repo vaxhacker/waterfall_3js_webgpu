@@ -64,6 +64,17 @@ const mean = (x) => x.reduce((sum, v) => sum + v, 0) / x.length
 
 export { m, player, rms, peak, mean, base, rate, sixteenth }
 
+test('the three sounds keep their factory stereo spread without a tuning control', () => {
+  assert.deepEqual(m.wf33Sounds.map(({ name }) => name), ['Vapor', 'Chimes', 'Engine'])
+  assert.ok(!('audioWf33Detune' in m.wf33.defaults))
+  for (const audioWf33Sound of m.wf33Sounds.keys()) {
+    const s = { ...base, audioWf33Sound }
+    const frame = m.wf33Frame(s)
+    assert.ok(!('detune' in frame))
+    assert.deepEqual(m.wf33Frame({ ...s, audioWf33Detune: 40 }), frame)
+  }
+})
+
 test('a corner has one element to itself, and the blend keeps its loudness', () => {
   const gains = new Float64Array(4)
   for (const [i, [x, y]] of [[-1, 1], [1, 1], [-1, -1], [1, -1]].entries()) {
@@ -116,9 +127,10 @@ test('every copy of a wave closes, is equally loud and has no offset', () => {
 
 /** One held note of one corner, after its attack. */
 function held(sound, [x, y], hz, sampleRate = rate, length = 1) {
-  const s = { ...base, audioWf33Sound: sound, audioWf33Path: 0, audioWf33X: x, audioWf33Y: y, audioWf33Chorus: 0, audioWf33Detune: 0 }
+  const s = { ...base, audioWf33Sound: sound, audioWf33Path: 0, audioWf33X: x, audioWf33Y: y, audioWf33Chorus: 0 }
   const p = player(sampleRate)
-  const step = 12 * Math.log2(hz / m.wf33Low(s.audioRoot))
+  // The left channel sits four cents low. Put its fundamental exactly on the test frequency.
+  const step = 12 * Math.log2(hz / m.wf33Low(s.audioRoot)) + 0.04
   p.start(s, [{ when: 0, phase: 0, pace: 0, sixteenth: 1, notes: [[step, 1, 60]] }])
   p.play(s, 5, false)
   return p.play(s, length, false).l

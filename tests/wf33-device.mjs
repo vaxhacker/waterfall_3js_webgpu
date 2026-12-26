@@ -89,6 +89,8 @@ export async function checkWf33(page) {
     })
     assert.deepEqual(issues, [])
     assert.equal(await synth.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
+    assert.equal(await synth.getByText('Detune', { exact: true }).count(), 0)
+    assert.equal(await synth.locator('[data-setting="audioWf33Detune"]').count(), 0)
   } finally {
     await view.evaluate((el) => el.remove())
   }

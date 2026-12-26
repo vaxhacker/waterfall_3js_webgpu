@@ -23,7 +23,7 @@ import { VisibleMeter } from './visible-meter'
 const groups = [
   { title: 'Path', keys: [['audioWf33Size', 'Size'], ['audioWf33Bars', 'Length']] },
   { title: 'Tone', keys: [['audioWf33Bright', 'Dark–bright'], ['audioWf33Attack', 'Attack'], ['audioWf33Release', 'Release']] },
-  { title: 'Space', keys: [['audioWf33Detune', 'Detune'], ['audioWf33Chorus', 'Chorus'], ['audioWf33Width', 'Width']] },
+  { title: 'Space', keys: [['audioWf33Chorus', 'Chorus'], ['audioWf33Width', 'Width']] },
 ] as const satisfies readonly { title: string; keys: readonly (readonly [Wf33Key, string])[] }[]
 
 // ── Drawings ────────────────────────────────────────────────────────────
