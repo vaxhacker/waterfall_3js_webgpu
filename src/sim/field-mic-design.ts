@@ -149,8 +149,8 @@ export function fitMic(s: FieldMix, n: Stand, model: number): Partial<FieldMix> 
   return patch
 }
 
-export const layouts = ['Close ribbon', 'Across the gorge', 'Stereo pair', 'Full circle', 'Under stone', 'Eight stands'] as const
-// Fixed trims measured against the five bundled stereo takes. Keep about
+export const layouts = ['Close ribbon', 'Across the gorge', 'Stereo pair', 'Full circle', 'Under stone', 'Eight stands', 'Warsaw garden'] as const
+// Fixed trims measured against the bundled stereo takes. Keep about
 // 1.5 dB of headroom on average. No compressor pumping when a bird calls.
 export function arrange(index: number): FieldMix {
   const s = { ...fieldMics.defaults, audioFieldRigEnable: 1 }
@@ -180,6 +180,15 @@ export function arrange(index: number): FieldMix {
     add(1, 10, 1, 33, 0, -28)
     add(2, 11, 1, 74, 0, 28, -4)
     s.audioFieldRigSpace = 3
+  } else if (index === 6) {
+    // Model the angles of the two stereo pairs on Freesound 790889.
+    // Rear bearings are 60° either side of the backward axis.
+    add(1, 5, 1, 39, -45, -75, -4)
+    add(2, 5, 1, 61, 45, 75, -4)
+    add(3, 4, 0, 39, -120, -80, -6)
+    add(4, 4, 0, 61, 120, 80, -6)
+    s.audioFieldRigSpace = 1
+    s.audioFieldRigWet = 10
   } else {
     add(1, 1, 2, 30, 18, -38, -11)
     add(2, 2, 2, 70, -18, 38, -11)

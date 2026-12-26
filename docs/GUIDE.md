@@ -484,7 +484,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 
 [![Shore wash loop with a shaped fade at each end](studio/field-open.webp)](studio/field-open.webp)
 
-The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash and Canopy rain download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
+The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 

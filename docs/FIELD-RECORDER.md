@@ -2,7 +2,7 @@
 
 Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses the four-channel **Glass rain** take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
 
-The input is the recording on the **Recording** strip. The five stereo takes are Flowing water, River falls, Mühlgraben, Shore wash and Canopy rain. The recorder never requests access to a microphone. Other instruments, including Grains, keep their own sources.
+The input is the recording on the **Recording** strip. The six stereo takes are Flowing water, River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn. The recorder never requests access to a microphone. Other instruments, including Grains, keep their own sources.
 
 ## Try a setup
 
@@ -29,8 +29,14 @@ These are tonal and directional approximations. Only directional mics use Tilt. 
 
 **Scene** follows the landscape when available. Try **Open river** for short reflections, **Gorge** for a long echo or **Under stone** for a darker sound. Adjust **Room** to change how much of the reflection you hear. The **Mics** slider blends that perspective with the original. These choices save with the scene.
 
+## Garden at dawn
+
+Select **Garden at dawn** and choose **Setup → Warsaw garden**. Press **Mics**, then **Original** to compare the same birdsong. In **Channel**, solo stands 1 and 2 individually for the forward directions and 3 and 4 for the rear.
+
+The 24-second loop starts at 2:06 in MaciekKubera’s [stereo preview](https://freesound.org/people/MaciekKubera/sounds/790889/). The four virtual cardioids model the angles of the original Sony MS5 front pair (90°) and Zoom H4n rear pair (120°). The stereo excerpt has no separate rear channels.
+
 ## Glass rain
 
 Select **Glass rain** and press **Mics**. Droplets move between four positions around the listener. The capsule hears each position separately. Turn a shotgun mic toward the back, then switch to **Original** to compare what you hear.
 
-WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The five stereo takes use a modeled perspective. All six choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
+WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The six stereo takes use a modeled perspective. All seven choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
