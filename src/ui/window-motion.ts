@@ -130,6 +130,7 @@ export class WindowMotion implements ReactiveController {
     this.grab = undefined
     this.held = undefined
     host.removeAttribute('beside')
+    host.style.removeProperty('--beside-room')
     host.style.removeProperty('left')
     host.style.removeProperty('top')
     if (host.hasAttribute('floating')) {
@@ -154,10 +155,12 @@ export class WindowMotion implements ReactiveController {
       !width || left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top
     if (!host || clear(host.getBoundingClientRect())) return
     // A window that is wider where it stands alone gives that width back.
+    const gap = 8, right = innerWidth - other.right
+    const after = right >= other.left
+    host.style.setProperty('--beside-room', Math.floor(Math.max(right, other.left) - 2 * gap) + 'px')
     host.setAttribute('beside', '')
-    const box = host.getBoundingClientRect(), { top, width } = box, gap = 8
+    const box = host.getBoundingClientRect(), { top, width } = box
     if (clear(box)) return
-    const after = innerWidth - other.right >= other.left
     this.float(after ? Math.min(other.right + gap, innerWidth - width - gap) : Math.max(gap, other.left - width - gap), top)
   }
   private readonly begin = (event: PointerEvent) => {

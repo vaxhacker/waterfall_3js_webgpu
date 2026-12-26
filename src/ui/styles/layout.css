@@ -159,6 +159,9 @@ studio-window#mixer:has(> sound-mixer[short]) {
     width: clamp(32px, calc((100vw - 175px) / 6), 55px);
     gap: 1px;
   }
+  .tool-pair:has([data-editor="splash"]) {
+    min-width: 36px;
+  }
   .wood {
     white-space: nowrap;
     max-width: 98vw;
@@ -251,6 +254,9 @@ studio-window#mixer:has(> sound-mixer[short]) {
   }
   .tool-pair {
     width: max(31px, calc((100vw - 144px) / 6));
+  }
+  .tool-pair:has([data-editor="splash"]) {
+    min-width: 34px;
   }
   .speed svg {
     display: none;
