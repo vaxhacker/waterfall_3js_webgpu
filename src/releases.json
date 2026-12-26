@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.12.0",
+    "title": "Place microphones, grow a grove and mix a tour",
+    "changes": [
+      "In Field recorder, open Microphones to place up to eight virtual mics. Try Garden at dawn with the four stands in Warsaw garden. Solo one stand or compare the mix with the original take.",
+      "TOASTER now sits in Tour Editor and A/B mix. Preview a wipe on the way out of a cue, then apply it. In A/B mix the vertical T-bar goes live. For a single scene, open Video effects.",
+      "In SHROOMZ, choose Honeycomb to grow morels. Turn a mushroom over in Inspect, try Black light and save a favorite. The same cap and stem shapes grow along the bank.",
+      "In DRYFT, drag a tube to set the amount of fog, mist or glitter. Drag the handles in the glass to place it. In PELT, use Place to choose where moss and lichen grow.",
+      "Turn the PUREMOODS disc to move existing voices into one of eight scales. Choose Off to hear the original pitches. SCRIPTURE has eight new programs, including Two banks.",
+      "Use Matrix in Sens0R to connect one signal to several controls. Drag a lit LFO letter on a control to change its amount, or click the letter to set a range.",
+      "Dye and foam curl together where the waterfall hits the pool. Try Ribbon Candy. SunO))) can shade rocks and foliage where the banks block the sky.",
+      "In Performance, try Virtualized Geometry for finer plants and boulders up close. Auto water ray tracing follows your frame target. In Photo, choose Path tracing to sample reflections and indirect light in a frozen pool view.",
+      "History remembers its window size. Automatic updates preserve unfinished tour JSON. A move queued for the beat keeps going when a frame lands exactly on that beat.",
+      "The gold spheres in Water Supply, Oxygen, One Gold Visor no longer cast a grid of bright spots. Radio at the Narrows and Two Signals West lose a stray side stream while older edits keep their original flow."
+    ]
+  },
+  {
     "version": "1.11.1",
     "title": "Smooth the crest of the falls",
     "changes": [
