@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** The active waveform, source buttons and knob travel must stay legible
@@ -134,17 +134,16 @@ export async function checkInfinityLook(page) {
     assert.equal(await value(), 1)
     assert.deepEqual(await host.evaluate(el => [el.settings.audioTempo, el.settings.audioMixInfinityMute]), [199.9, 1])
     await host.locator('summary').press('Enter')
-    for (const label of ['Loop', 'Speed', 'Start', 'Soften', 'Level']) {
+    const keys = ['audioInfinityLoop', 'audioInfinitySpeed', 'audioInfinityStart', 'audioInfinitySoften', 'audioInfinity']
+    for (const [i, label] of ['Loop', 'Speed', 'Start', 'Soften', 'Level'].entries()) {
       await button(`LFO A · ${label}`).click()
-      await toggleSidechain(button(`Sidechain · ${label}`))
+      await checkSidechain(button(`Sidechain · ${label}`), keys[i])
       await button(`Pin ${label}`).click()
       assert.ok(await button(`Unpin ${label}`).isVisible())
     }
     assert.ok(await host.locator('parameter-routes button').evaluateAll(nodes =>
       nodes.every(n => n.getBoundingClientRect().width >= 28 && n.getBoundingClientRect().height >= 28)))
-    assert.deepEqual(await host.evaluate(el => el.maps),
-      ['audioInfinityLoop', 'audioInfinitySpeed', 'audioInfinityStart', 'audioInfinitySoften', 'audioInfinity']
-      .flatMap(key => [1, 16].map(bit => ({ key, bit }))))
+    assert.deepEqual(await host.evaluate(el => el.maps), keys.map(key => ({ key, bit: 1 })))
   } finally {
     await page.keyboard.up('Shift')
     await page.mouse.up()

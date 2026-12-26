@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkConverter(page) {
@@ -107,7 +107,7 @@ export async function checkConverter(page) {
     assert.equal(await read('audioConverterRate'), 13579)
     await role('button', 'LFO C · Rate').click()
     await role('button', 'Pin Bits').click()
-    await toggleSidechain(role('button', 'Sidechain · Converter bypass'))
+    await checkSidechain(role('button', 'Sidechain · Converter bypass'), 'audioConverterBypass')
     await role('combobox', 'Filter').selectOption({ label: 'Band pass' })
     await role('combobox', 'Position').selectOption({ label: 'After' })
     assert.equal(await read('audioConverterFilter'), 3)
@@ -134,7 +134,6 @@ export async function checkConverter(page) {
     assert.equal(await role('slider', 'Rate').count(), 1)
     assert.deepEqual(await panel.evaluate(el => el.events), [
       ['map-lfo', { key: 'audioConverterRate', bit: 4 }], ['pin-setting', 'audioConverterBits'],
-      ['map-lfo', { key: 'audioConverterBypass', bit: 16 }],
     ])
     const before = (await writes()).length
     const result = await panel.evaluate(async el => {

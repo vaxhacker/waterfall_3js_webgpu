@@ -3,7 +3,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
-import { isPictureLane, isTrigger, pictureSensors, sceneMask, type SceneLane } from '../sim/scene-signals'
+import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit } from './events'
 import type { Field } from './fields'
@@ -89,7 +89,6 @@ export class SensorStudio extends RouteEditor {
   private selectView(view: View) {
     if (isPictureLane(this.lane)) this.pictureLane = this.lane
     else this.signalLane = this.lane
-    this.detail = false
     this.view = view
     if (view === 'Matrix') return
     this.lane = view === 'Synesthesia' ? this.pictureLane : this.signalLane
@@ -227,9 +226,11 @@ export class SensorStudio extends RouteEditor {
 
   private matrix() {
     return html`<section class="matrix">
-      <input-targets sensor matrix .version=${this.version}
-        .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}
-        @target-page=${(e: CustomEvent<boolean>) => { this.detail = e.detail }}></input-targets>
+      <input-targets matrix .initial=${this.lane} .version=${this.version}
+        @select-signal=${(e:CustomEvent<number>) => {
+          if (sensorIndex(e.detail) >= 0) this.lane = e.detail as SceneLane
+        }}
+        .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}></input-targets>
     </section>`
   }
   private links() {
@@ -239,21 +240,15 @@ export class SensorStudio extends RouteEditor {
     const glue = [...scene.glue, ...common?.glue ?? []].filter(g => !isPictureLane(this.lane) || isPictureLane(g.lane))
     const origin = water && (this.view === 'Water pickup' || this.view === 'Contacts') ? 0 : this.lane
     return html`<section class="links">
-      ${!this.detail && this.view === 'Water pickup' ? html`<environmental-meter></environmental-meter>` : nothing}
-      ${!this.detail && water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
+      ${this.view === 'Water pickup' ? html`<environmental-meter></environmental-meter>` : nothing}
+      ${water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
         <button class="link" @click=${() => emit(this,'open-input','chainDepth')}>Input depth · ${this.settings.chainDepth}% ↗</button>` : nothing}
       ${scene.targets.length && !this.settings.sceneDepth ? html`<small>Scene depth zero · ${scene.targets.length} targets</small>` : nothing}
-      <input-targets sensor .origin=${origin} .version=${this.version}
-        .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}
-        @target-page=${(e: CustomEvent<boolean>) => { this.detail = e.detail }}></input-targets>
-      ${!this.detail && !isPictureLane(origin) && !scene.targets.length && !water ? html`<div class="legend">
-        <b>Link a sensor</b>
-        Pick a source, choose Level or Trigger and map it to a control.
-        <span>Scene sensors work with shared input off.</span>
-      </div>` : nothing}
-      ${!this.detail ? html`${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
+      <input-targets matrix .origin=${origin} .version=${this.version}
+        .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}></input-targets>
+      ${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
           ${g.name} · ${signalName(g.lane, this.chain?.mode)} ↗</button>`)}
-        ${isPictureLane(origin) ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>`}` : nothing}
+        ${isPictureLane(origin) ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>`}
     </section>`
   }
   protected override render() {

@@ -36,6 +36,10 @@ export async function checkCaldera(page) {
       app.edits.push(e.detail)
       app.set(e.detail)
     })
+    app.addEventListener('route-amount', ({ detail }) => {
+      app.maps.push({ key: detail.key, bit: detail.bit })
+      app.settings = app.live = { ...app.settings, ...window.model.editMapping(app.settings, detail) }
+    })
     app.addEventListener('map-lfo', e => {
       app.maps.push(e.detail)
       const { key, bit } = e.detail
@@ -68,7 +72,7 @@ export async function checkCaldera(page) {
     assert.equal(await control('button', 'Unpin Cooling front').getAttribute('aria-pressed'), 'true')
     for (const name of ['LFO A', 'LFO B', 'LFO C', 'LFO D'])
       await control('button', `${name} · Cooling front`).click()
-    await toggleSidechain(control('button', 'Sidechain · Cooling front'))
+    await toggleSidechain(control('button', 'Sidechain · Cooling front'), 'magmaFront')
     assert.deepEqual(await app.evaluate(el => el.maps), [1, 2, 4, 8, 16].map(bit => ({ key: 'magmaFront', bit })))
     assert.equal(await control('button', 'Sidechain · Cooling front').getAttribute('aria-pressed'), 'true')
     const form = await front.boundingBox()
@@ -79,7 +83,7 @@ export async function checkCaldera(page) {
     for (let i = 0; i < 4; i++) await maps.nth(i).click()
     assert.deepEqual(await app.boundingBox(), home)
     assert.deepEqual(await fader.boundingBox(), bounds)
-    await toggleSidechain(control('button', 'Sidechain · Lava heat'))
+    await toggleSidechain(control('button', 'Sidechain · Lava heat'), 'magmaHeat')
     assert.deepEqual(await app.evaluate(el => el.maps.at(-1)), { key: 'magmaHeat', bit: 16 })
     for (let i = 0; i < 4; i++) await maps.nth(i).click()
     assert.equal(await changes(), 0)
@@ -160,7 +164,7 @@ export async function checkCaldera(page) {
     assert.equal(await preset.inputValue(), 'Fire opal')
     await control('button', 'Pin Viscosity').click()
     await control('button', 'Map LFO · Viscosity').click()
-    await toggleSidechain(control('button', 'Sidechain · Viscosity'))
+    await toggleSidechain(control('button', 'Sidechain · Viscosity'), 'magmaViscosity')
     await control('button', 'Map LFO · Viscosity').click()
     assert.equal(await app.evaluate(el => el.pins.at(-1)), 'magmaViscosity')
     assert.deepEqual(await app.evaluate(el => el.maps.at(-1)), {key:'magmaViscosity',bit:16})

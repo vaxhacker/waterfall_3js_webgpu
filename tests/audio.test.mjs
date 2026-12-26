@@ -1,3 +1,4 @@
+import { checkSidechain } from './sidechain-controls.mjs'
 import { levelKeys, sourceLevels } from './source-levels.mjs'
 import './grains.test.mjs'
 import './audio-lifecycle.test.mjs'
@@ -737,7 +738,6 @@ async function testMixer(page, context) {
         frame.addEventListener('tune', ({detail}) => tune(detail))
         studio.addEventListener('route-amount', ({detail}) => tune(editMapping(studio.base, detail)))
         studio.addEventListener('map-lfo', ({detail:{key, bit}}) => {
-          if (bit === 16) { studio.sensorTarget = key; return }
           const routes = { ...studio.base.routes }
           const mask = (routes[key] ?? 0) ^ bit
           if (mask) routes[key] = mask
@@ -1346,9 +1346,9 @@ async function testMixer(page, context) {
     assert.equal((await read('routeAmounts'))[key][1], -1)
     assert.ok(await route.evaluate(el => el.matches(':focus')))
     for (const source of ['B', 'C', 'D']) await click('LFO ' + source + ' · Gain')
-    await button('Sidechain · Gain').press('ArrowDown')
-    assert.equal(await mixer.locator('sidechain-fields').count(), 0)
-    assert.equal(await mixer.evaluate(el => el.sensorTarget), key)
+    const beforeSC = await writes()
+    await checkSidechain(button('Sidechain · Gain'), key, 'ArrowDown')
+    assert.equal(await writes(), beforeSC)
     assert.equal((await read('routes'))[key], 15)
     assert.equal((await read('routes')).audioMixChantMid, undefined)
     await route.click()

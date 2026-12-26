@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Works the sleeve against the running simulation, through the same .base
@@ -175,8 +175,8 @@ export async function checkSpheres(page) {
     assert.equal(await base('orbSatellites'), 2)
     assert.equal(await strip(), 'Satellite beads')
     await role('button', 'LFO B · Satellite beads').click()
-    await toggleSidechain(role('button', 'Sidechain · Satellite beads'))
-    assert.deepEqual(await view.evaluate(el => el.maps.map(map => [map.key, map.bit])), [['orbSatellites', 2], ['orbSatellites', 16]])
+    await checkSidechain(role('button', 'Sidechain · Satellite beads'), 'orbSatellites')
+    assert.deepEqual(await view.evaluate(el => el.maps.map(map => [map.key, map.bit])), [['orbSatellites', 2]])
     await role('button', 'Pin Satellite beads').click()
     await role('button', 'Unpin Satellite beads').click()
 

@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -492,8 +492,8 @@ export async function checkGrainPanel(page, mixer, read) {
   const map = studio.getByRole('button', { name: 'Map LFO · Grain Q', exact: true })
   if (await map.count()) await map.click()
   const pink = studio.getByRole('button', { name: 'Sidechain · Grain Q', exact: true })
-  await toggleSidechain(pink)
-  assert.equal(await studio.locator('sidechain-fields').count(), 0)
+  await checkSidechain(pink, 'audioGrainQ')
+  assert.equal(await read('audioGrainQ'), 72)
   await click('Skip spray')
   assert.equal((await read('chainLanes')).audioPlayhead, 12)
   assert.equal((await read('chainLanes')).sprayLight, 23)

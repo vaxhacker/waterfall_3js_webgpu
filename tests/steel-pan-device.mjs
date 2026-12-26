@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the real voice and scheduler API without a speaker or a live
@@ -269,7 +269,7 @@ export async function checkSteelPan(page) {
     assert.equal(await read('audioSteelRing'), 1.67)
     await button('Pin Level').click()
     await button('LFO B · Mallet').click()
-    await toggleSidechain(button('Sidechain · Bloom'))
+    await checkSidechain(button('Sidechain · Bloom'), 'audioSteelBloom')
     await host.evaluate(e => {
       e.settings = { ...e.settings, audioRoot: 220, audioMixSteelMute: 1 }
       e.beatClock = () => 26
@@ -287,7 +287,6 @@ export async function checkSteelPan(page) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioSteel'],
       ['map-lfo', { key: 'audioSteelMallet', bit: 2 }],
-      ['map-lfo', { key: 'audioSteelBloom', bit: 16 }],
     ])
     assert.ok(await host.evaluate(e => e.writes.every(patch => Object.keys(patch).every(key => key.startsWith('audioSteel')))))
     const overflow = await host.evaluate(el => {

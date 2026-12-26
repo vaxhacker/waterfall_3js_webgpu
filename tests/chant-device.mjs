@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // A single long note leaves enough time to reshape all four resonances.
@@ -235,11 +235,10 @@ export async function checkChant(page) {
     assert.equal(await read('Mouth'), 100)
     await button('Pin Vowel centre').click()
     await button('LFO A · Chant melody').click()
-    await toggleSidechain(button('Sidechain · Register'))
+    await checkSidechain(button('Sidechain · Register'), 'audioChantRegister')
     assert.deepEqual(await panel.evaluate(el => el.actions), [
       ['pin-setting', 'audioChantMouth'],
       ['map-lfo', { key: 'audioChantStyle', bit: 1 }],
-      ['map-lfo', { key: 'audioChantRegister', bit: 16 }],
     ])
     assert.equal(await panel.evaluate(el => el.reads), 0)
     await edit('Level', 28)
@@ -270,7 +269,7 @@ export async function checkChant(page) {
     await cursor.waitFor({ state: 'hidden' })
     assert.deepEqual(await panel.evaluate(el => [el.settings.audioTempo, el.settings.audioSynth, el.settings.routes]),
       [91, 35, { audioChantWidth: 4 }])
-    assert.equal(await panel.evaluate(el => el.actions.length), 3)
+    assert.equal(await panel.evaluate(el => el.actions.length), 2)
     assert.ok(await panel.evaluate(el => el.writes.every(patch => Object.keys(patch).every(key => key.startsWith('audioChant')))))
     const issues = await panel.evaluate(async el => {
       const problems = []

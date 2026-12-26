@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { explorerRows } from './explorer-rows.mjs'
 
@@ -159,11 +159,10 @@ export async function checkSkyboxDevice(page) {
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await button('Pin Drift').tap()
     else await button('Pin Drift').click()
     await button('LFO A · Drift').click()
-    await toggleSidechain(button('Sidechain · Drift'))
+    await checkSidechain(button('Sidechain · Drift'), 'skyDrift')
     assert.deepEqual(await host.evaluate((el) => el.signals), [
       ['pin-setting', 'skyDrift'],
       ['map-lfo', { key: 'skyDrift', bit: 1 }],
-      ['map-lfo', { key: 'skyDrift', bit: 16 }],
     ])
     for (const letter of 'BCD') await button(`LFO ${letter} · Drift`).click()
     assert.equal((await read('routes')).skyDrift, 31)

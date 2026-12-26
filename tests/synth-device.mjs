@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function checkAudio(page) {
@@ -215,12 +215,11 @@ export async function checkSynth(page) {
     await button('Map LFO · Seed').click()
     await button('LFO D · Seed').click()
     await button('Map LFO · Seed').click()
-    await toggleSidechain(button('Sidechain · Resonance'))
+    await checkSidechain(button('Sidechain · Resonance'), 'audioSynthPeak')
     await button('LFO A · Synth pattern').click()
     assert.deepEqual(await panel.evaluate(el => el.actions), [
       ['pin-setting', 'audioSynthSeed'],
       ['map-lfo', { key: 'audioSynthSeed', bit: 8 }],
-      ['map-lfo', { key: 'audioSynthPeak', bit: 16 }],
       ['map-lfo', { key: 'audioSynthPattern', bit: 1 }],
     ])
     await preset.selectOption('Acid · Frog hop')

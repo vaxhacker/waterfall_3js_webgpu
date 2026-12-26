@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -234,9 +234,9 @@ export async function checkFieldRecorder(page) {
     assert.equal(await value(), await page.evaluate(() => window.model.defaults.audioField))
     for (const name of ['Pin Field level', 'LFO A · Field level'])
       await host.getByRole('button', { name, exact: true }).click()
-    await toggleSidechain(host.getByRole('button', { name: 'Sidechain · Field level', exact: true }))
+    await checkSidechain(host.getByRole('button', { name: 'Sidechain · Field level', exact: true }), 'audioField')
     assert.deepEqual(await host.evaluate(el => el.signals), [
-      ['pin-setting', 'audioField'], ['map-lfo', { key: 'audioField', bit: 1 }], ['map-lfo', { key: 'audioField', bit: 16 }],
+      ['pin-setting', 'audioField'], ['map-lfo', { key: 'audioField', bit: 1 }],
     ])
     const take = host.getByRole('combobox', { name: 'Recording', exact: true })
     assert.match(await take.innerText(), /Flowing water/)
@@ -340,7 +340,7 @@ export async function checkFieldRecorder(page) {
     await host.locator('.source').getByText('Canopy rain').waitFor()
     assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[4][0])
     assert.match(await status(), /off or paused/)
-    assert.equal(await host.evaluate(el => el.signals.length), 3, 'no transport or capture command')
+    assert.equal(await host.evaluate(el => el.signals.length), 2, 'no transport or capture command')
     await host.evaluate(el => { el.running = true })
     await knob.press('Home')
     assert.match(await status(), /Raise Field level/)

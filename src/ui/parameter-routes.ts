@@ -1,8 +1,12 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import './route-amount'
+import './sidechain-fields'
+import type { SidechainFields, SidechainValue } from './sidechain-fields'
+import { sidechainConnection, setConnection } from '../sim/routing'
+import type { Sidechain } from '../sim/sidechain'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
-import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
+import { controls, defaults, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { icon } from './icons'
 import './route-range'
@@ -46,6 +50,7 @@ export class ParameterRoutes extends LitElement {
   /** The amount editor opens in the row's own place instead of above the page. */
   protected get docked() { return false }
   private stopPositioning?: () => void
+  private chain?: Sidechain
   private hold = 0
   private held = false
 
@@ -96,15 +101,14 @@ export class ParameterRoutes extends LitElement {
     this.listenOutside(false)
     this.stopPositioning?.()
     this.editing = 0
+    delete this.chain
     super.disconnectedCallback()
   }
   async openAmount(bit: number) {
     this.cancelHold()
     if (bit === 16) {
-      this.editing = 0
-      // The shell handles a sidechain socket as a jump, never a route toggle.
-      emit(this, 'map-lfo', { key: this.param, bit })
-      return
+      if (this.compact && !this.hasAttribute('rotary')) this.mapping = true
+      emit(this, 'get-chain', (chain: Sidechain) => { this.chain = chain })
     }
     this.editing = bit
     await this.updateComplete
@@ -135,7 +139,8 @@ export class ParameterRoutes extends LitElement {
       }
       place()
     }
-    if (!this.scrub?.moved) box.querySelector<HTMLElement>('route-amount')?.focus()
+    if (bit === 16) await box.querySelector<SidechainFields>('sidechain-fields')?.focusAmount()
+    else if (!this.scrub?.moved) box.querySelector<HTMLElement>('route-amount')?.focus()
   }
   protected closeAmount() {
     this.renderRoot.querySelector<HTMLButtonElement>(`[data-bit="${this.editing}"]`)?.focus({ preventScroll: true })
@@ -184,7 +189,7 @@ export class ParameterRoutes extends LitElement {
     const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
     const idle = !!this.rests && !active
     const help = this.rests || (!channel
-      ? (active ? 'Connected · ' + amount + '%. ' : '') + 'Open this destination in the Sens0R matrix.'
+      ? active ? 'Edit this sidechain · ' + amount + '%.' : 'No sidechain attached. Click to choose a source.'
       : active ? 'Amount ' + amount + '%. Drag sideways to adjust. Click to edit or disconnect.'
       : 'Click to connect. Hold or press ↓ for amount and range.')
     return html`<button
@@ -194,7 +199,7 @@ export class ParameterRoutes extends LitElement {
       data-bit=${bit} data-tip=${help}
       aria-label=${(channel ? 'LFO ' + channel : 'Sidechain') + ' · ' + label}
       aria-keyshortcuts="ArrowDown"
-      aria-expanded=${channel ? this.editing === bit : nothing}
+      aria-expanded=${this.editing === bit}
       aria-pressed=${active}
       aria-disabled=${idle ? 'true' : nothing}
       ?data-idle=${!!this.rests}
@@ -245,10 +250,12 @@ export class ParameterRoutes extends LitElement {
   }
   protected amountEditor(label: string) {
     const bit = this.editing
-    const channel = channels[Math.log2(bit)]!
-    const name = 'LFO ' + channel
+    const sc = bit === 16
+    const channel = sc ? undefined : channels[Math.log2(bit)]
+    const name = sc ? 'SC' : 'LFO ' + channel
+    const base = this.chain?.base?.() ?? this.sources ?? defaults
     const amount = this.amounts?.[bit] ?? 1
-    const depth = this.sources?.[`depth${channel}`]
+    const depth = channel ? this.sources?.[`depth${channel}`] : undefined
     return html`<div class="amount route-panel" popover=${this.docked ? nothing : 'manual'} role="group"
       aria-label=${name + ' mapping · ' + label}
       @keydown=${(e: KeyboardEvent) => {
@@ -259,10 +266,19 @@ export class ParameterRoutes extends LitElement {
         }
       }}>
       <div class="row route-title">
-        <b style=${'--signal:' + lfoColors[channel]}>${name}</b>
+        <b style=${'--signal:' + (channel ? lfoColors[channel] : '#fa91bc')}>${name}</b>
         <strong>${label}</strong>
         <button class="map route-key" aria-label="Close amount" @click=${this.closeAmount}>${icon('close', 14)}</button>
       </div>
+      ${sc ? html`<sidechain-fields .base=${base} .param=${this.param} .label=${label}
+        .active=${!!(this.mask & bit)} .value=${sidechainConnection(base, this.param)}
+        @sc-edit=${({ detail }: CustomEvent<SidechainValue>) => emit(this, 'route-amount', {
+          key: this.param, bit, lane: detail.lane, amount: detail.amount, range: detail.range ?? null,
+        })}></sidechain-fields>
+        ${this.mask & bit ? html`<div class="row links"><button class="route-key remove" @click=${() => {
+          this.closeAmount()
+          emit(this, 'tune', setConnection(base, this.param, bit, false))
+        }}>Disconnect</button></div>` : nothing}` : html`
       <route-amount .label=${name + ' amount · ' + label} .amount=${amount}
         @edit-amount=${(e: CustomEvent<number>) => this.setAmount(bit, e.detail)}></route-amount>
       <route-range .param=${this.param} .range=${this.ranges?.[bit]} .depth=${depth}
@@ -274,7 +290,7 @@ export class ParameterRoutes extends LitElement {
           this.closeAmount()
           emit(this, 'map-lfo', { key: this.param, bit })
         }}>${this.mask & bit ? 'Disconnect' : 'Connect'}</button>
-      </div>
+      </div>`}
     </div>`
   }
   protected routeRow(label: string, inline = false) {

@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -185,7 +185,7 @@ export async function checkAgate(page, pictures = false) {
     assert.equal(await read('audioRing2Voice'), 3)
     await button('Pin Instrument on ring 2').click()
     await button('LFO B · Instrument on ring 2').click()
-    await toggleSidechain(button('Sidechain · Instrument on ring 2'))
+    await checkSidechain(button('Sidechain · Instrument on ring 2'), 'audioRing2Voice')
     await button('LFO B · Instrument on ring 2').press('ArrowDown')
     const amount = host.getByLabel('LFO B amount · Instrument on ring 2',{ exact: true })
     await amount.press('Home')
@@ -263,7 +263,6 @@ export async function checkAgate(page, pictures = false) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioRing2Voice'],
       ['map-lfo', { key: 'audioRing2Voice', bit: 2 }],
-      ['map-lfo', { key: 'audioRing2Voice', bit: 16 }],
       ['pin-setting', 'audioRing2Steps'],
     ])
   } finally {

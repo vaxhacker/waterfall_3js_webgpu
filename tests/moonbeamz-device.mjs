@@ -164,7 +164,7 @@ export async function checkMoonbeamz(page) {
         view.events.push([name, detail])
         if (name === 'tune') view.apply(detail)
         if (name === 'map-lfo') view.apply({ routes: { ...view.base.routes, [detail.key]: (view.base.routes[detail.key] ?? 0) ^ detail.bit } })
-        if (name === 'route-amount') view.apply({ routeAmounts: { ...view.base.routeAmounts, [detail.key]: { [detail.bit]: detail.amount } } })
+        if (name === 'route-amount') view.apply(window.model.editMapping(view.base, detail))
       })
     }
     document.body.append(view)
@@ -319,10 +319,10 @@ export async function checkMoonbeamz(page) {
     const routes = app.locator('parameter-routes')
     const socket = name => routes.getByRole('button', { name: `${name} · Moonlit mist` })
     for (const [name, bit] of [['LFO A', 1], ['LFO B', 2], ['LFO C', 4], ['LFO D', 8], ['Sidechain', 16]]) {
-      if (bit === 16) await toggleSidechain(socket(name))
+      if (bit === 16) await toggleSidechain(socket(name), 'moonBeamMist')
       else await socket(name).click()
       assert.equal((await read('routes')).moonBeamMist, bit)
-      if (bit === 16) await toggleSidechain(socket(name))
+      if (bit === 16) await toggleSidechain(socket(name), 'moonBeamMist')
       else {
         await socket(name).press('ArrowDown')
         assert.ok(await routes.locator('.amount').evaluate(box => box.matches(':popover-open')))

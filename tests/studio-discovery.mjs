@@ -1,3 +1,4 @@
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { explorerRows } from './explorer-rows.mjs'
 
@@ -139,10 +140,9 @@ async function checkCompactRouting(page) {
     assert.ok(await focused(edit))
     await macro.getByRole('button', { name: /Map LFO/ }).click()
     const dot = macro.getByRole('button', { name: /Sidechain/ })
-    assert.match(await dot.getAttribute('aria-description'), /Sens0R matrix/)
-    await dot.press('ArrowDown')
+    await checkSidechain(dot, 'macro1', 'ArrowDown')
     assert.equal(await dot.getAttribute('aria-pressed'), 'false')
-    assert.equal(await macro.locator('sidechain-fields').count(), 0)
+    assert.ok(await focused(dot))
     const letter = macro.getByRole('button', { name: /^LFO A ·/ })
     await letter.press('ArrowDown')
     const toggle = macro.getByRole('checkbox')

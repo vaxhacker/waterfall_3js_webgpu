@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -122,7 +122,7 @@ export async function checkMushikago(page) {
     assert.equal(await preset.inputValue(), '')
     await button('Pin Level').click()
     await button('LFO D · Spread').click()
-    await toggleSidechain(button('Sidechain · Chirp rate'))
+    await checkSidechain(button('Sidechain · Chirp rate'), 'audioCricketRate')
     await button('LFO A · Voices').press('ArrowDown')
     const amount = dial('LFO A amount · Voices')
     await amount.press('ArrowLeft')
@@ -130,7 +130,6 @@ export async function checkMushikago(page) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioCrickets'],
       ['map-lfo', { key: 'audioCricketWidth', bit: 8 }],
-      ['map-lfo', { key: 'audioCricketRate', bit: 16 }],
       ['route-amount', { key: 'audioCricketCount', bit: 1, amount: .99 }],
     ])
 
@@ -237,7 +236,7 @@ export async function checkMushikago(page) {
       return issues
     })
     assert.deepEqual(overflow, [])
-    assert.equal(await host.evaluate(el => el.signals.length), 4)
+    assert.equal(await host.evaluate(el => el.signals.length), 3)
     console.log('Mushikago controls, pull cords, stereo and chirp previews, routing, presets and isolated audio passed')
   } finally {
     await host.evaluate(el => el.remove())

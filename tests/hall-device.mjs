@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkHall(page) {
@@ -161,14 +161,13 @@ export async function checkHall(page) {
     assert.equal(await get('hallHeight'), 7.035)
     await role('Pin Gallery ceiling').click()
     await role('LFO A · Tube brightness').click()
-    await toggleSidechain(role('Sidechain · Gallery haze'))
+    await checkSidechain(role('Sidechain · Gallery haze'), 'hallMist')
     await jump.selectOption({ label: 'Porcelain' })
     await role('Map LFO · Ceramic hue').click()
     await role('LFO D · Ceramic hue').click()
     assert.deepEqual(await host.evaluate((el) => el.signals), [
       ['pin-setting', 'hallHeight'],
       ['map-lfo', { key: 'tubePower', bit: 1 }],
-      ['map-lfo', { key: 'hallMist', bit: 16 }],
       ['map-lfo', { key: 'tileHue', bit: 8 }],
     ])
     await host.evaluate((el) => {

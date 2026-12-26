@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -133,7 +133,7 @@ export async function checkAviary(page) {
     const amount = slider('LFO A amount · Bird phrase')
     await amount.press('ArrowLeft')
     await amount.press('Escape')
-    await toggleSidechain(button('Sidechain · Distance'))
+    await checkSidechain(button('Sidechain · Distance'), 'audioNatureDistance')
     const pitch = slider('Pitch')
     await pitch.scrollIntoViewIfNeeded()
     const dial = await pitch.boundingBox()
@@ -204,7 +204,6 @@ export async function checkAviary(page) {
       ['pin-setting', 'audioBirdsong'],
       ['map-lfo', { key: 'audioSongType', bit: 1 }],
       ['route-amount', { key: 'audioSongType', bit: 1, amount: 0.99 }],
-      ['map-lfo', { key: 'audioNatureDistance', bit: 16 }],
     ])
     const overflow = await host.evaluate(async el => {
       const bad = []

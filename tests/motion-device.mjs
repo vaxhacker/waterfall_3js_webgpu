@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function create(page, app, width) {
@@ -90,8 +90,9 @@ async function verifyFlow(host, pad, canvas) {
   await host.getByLabel('Pigment A',{ exact:true }).fill('#fd6702')
   assert.deepEqual(Object.keys(await patch(host)).sort(), ['dyeAHue','dyeALightness','dyeASaturation'])
   await button(host,'Hold print').click()
-  await toggleSidechain(button(host,'Sidechain · Dose'))
-  assert.deepEqual(await host.evaluate(el => el.mapping), { key:'dyeDose', bit:16 })
+  const beforeSC = await host.evaluate(el => el.mapping)
+  await checkSidechain(button(host,'Sidechain · Dose'), 'dyeDose')
+  assert.deepEqual(await host.evaluate(el => el.mapping), beforeSC)
   await tab(host,'Pigments').click()
   await shot(host,'chroma-pigments')
   await button(host,'Use K0LORS palette').click()
@@ -247,9 +248,9 @@ async function verifyDive(host, scale) {
   assert.deepEqual(await host.evaluate(el => el.mapping), {key:'diveHeight',bit:1})
   await button(host,'Map LFO · Waterline height').click()
   await button(host,'Map LFO · Underwater muffle').click()
-  await toggleSidechain(button(host,'Sidechain · Underwater muffle'))
+  await checkSidechain(button(host,'Sidechain · Underwater muffle'), 'diveMuffle')
   await button(host,'Map LFO · Underwater muffle').click()
-  assert.deepEqual(await host.evaluate(el => el.mapping), {key:'diveMuffle',bit:16})
+  assert.deepEqual(await host.evaluate(el => el.mapping), {key:'diveHeight',bit:1})
   await canvas.press('Shift+ArrowUp')
   assert.deepEqual(await patch(host), {diveHeight:-.84})
   await canvas.press('ArrowRight')
