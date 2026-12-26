@@ -91,7 +91,9 @@ dye-print { min-height: clamp(206px, 27cqi, 246px); }
   align-items: center;
 }
 .deck flow-select, .deck output { grid-column: 1/-1; }
+.deck output b { display: block; margin-bottom: 3px; color: #00615f; }
 .deck output {
+  overflow-wrap: anywhere;
   text-align: center;
   padding: 6px 0;
   font: 700 13px/1.2 ui-monospace, monospace;

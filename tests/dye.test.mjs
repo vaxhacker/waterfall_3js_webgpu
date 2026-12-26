@@ -554,3 +554,59 @@ test('Cold and live lead-in agree. Manual, frozen, dry and disabled feeds stay e
   assert.equal(d.dye.prime(s, 0), false)
   assert.equal(d.dye.rows.length, 1)
 })
+
+test('Chroma Flow can pick and dose every Waterway channel without changing the architecture', () => {
+  for (const destination of m.destinations) for (const entry of m.entrances) {
+    for (const source of [...m.rivers, 'Hidden']) {
+      const choices = { destination, entry, source }
+      const s = m.sceneFrame(m.applyPatch(scene, m.routePatch(scene, choices)))
+      const ink = new m.DyeFlow()
+      const p = m.riverPoint(s, 2, 0.1)
+      const nozzle = m.dyeSource(s, p.x, p.z)
+      if (source === 'Hidden') {
+        assert.equal(nozzle, undefined)
+        assert.equal(ink.dispense(s), false)
+        assert.equal(ink.rows.length, 0)
+        continue
+      }
+      assert.ok(nozzle, JSON.stringify(choices))
+      close(nozzle.dyeStation, 20)
+      close(nozzle.dyeAcross, 10)
+      assert.ok(ink.dispense(s), JSON.stringify(choices))
+      close(ink.rows[0].points[1].z, -2)
+      assert.deepEqual(m.route(s), choices)
+    }
+  }
+})
+
+test('all six Follow the Water scenes carry each dye feed down to the basin', () => {
+  for (const name of ['Check In at the Weir', 'Room With an Aqueduct', 'The Canal Goes Indoors',
+    'Fluorescent Headwaters', 'Night Gate Seven', 'First Shift at the Baths']) {
+    const index = m.presets.findIndex(p => p.name === name)
+    assert.ok(index >= 0, name)
+    const base = m.preset(index)
+    for (const feed of ['Continuous', 'Pulse', 'Manual']) {
+      const s = m.sceneFrame(m.applyPatch(base, { ...m.dyeRecipes.Kingfisher, dyeStation: 12, dyeFeed: feed }))
+      const ink = new m.DyeFlow()
+      const clock = new m.CascadeTransit()
+      if (feed === 'Manual') assert.ok(ink.dispense(s))
+      let upstream = false, falling = false, landed = false
+      for (let i = 0; i < 8 * 60 && !landed; i++) {
+        clock.advance(s, 1/60, m.riverFlow(s), m.fallTime(s), i/60)
+        ink.advance(s, clock, i/60, 1/60)
+        for (const row of ink.rows) {
+          const p = row.points[1]
+          upstream ||= p.stage === 0 && p.z < 0
+          falling ||= p.stage === 0 && p.z > 0
+          landed ||= p.stage === 1
+        }
+      }
+      assert.ok(upstream && falling && landed, name + ' ' + feed)
+      assert.deepEqual(m.route(base), m.route(s))
+      const stored = ink.snapshot()
+      ink.wash()
+      assert.ok(ink.undoWash())
+      assert.deepEqual(ink.snapshot(), stored)
+    }
+  }
+})

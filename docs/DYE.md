@@ -8,6 +8,14 @@ Open [Before the Plunge](https://thewaterfall.co/#p=1p0cm88) and choose **Apps �
 
 The crosshair marks the source. Drag it in the trace or use **Pick source** in the scene. **Study** means the trace is an example. **Live** shows the simulation’s current pigment rows. **Hold print** freezes those rows.
 
+## Dye a Liminal river
+
+In **Fluorescent Headwaters**, open **Apps → Chroma Flow**. The channel above the readout should say **Liminal corridor**. Press **Dye this river** to enable the current pigments and release a pulse. **Dose now** adds another. A paused scene holds the first drop until you press Space.
+
+**No upstream river** means the falls get water directly. A Liminal room alone can still have a waterfall and a pool. Chroma Flow injects dye into an upstream channel. If you want one, choose **Liminal corridor** in **Waterway**. Keep the entrance and basin as they are.
+
+If the roof blocks **Pick source**, move the crosshair in Chroma Flow instead. **Study** shows sample colors. **Live** follows the dye in your scene.
+
 ## Follow one pulse
 
 1. In **Chroma Flow** set **Dye feed** to **Manual** and choose **Clear dye**. To see the channel from above, open **Apps › GR1PH4ND** and choose **River view**. The shot leaves the river and lens settings alone.
