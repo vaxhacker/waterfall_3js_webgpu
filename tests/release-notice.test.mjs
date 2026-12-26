@@ -8,7 +8,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { ReleaseNotice } from './src/ui/release'
-      export { nothing } from 'lit'
+      export { nothing, ReactiveElement } from 'lit'
+      export { Broadcast } from './src/ui/broadcast'
       export const page = { document, screen, location }
     `,
   },
@@ -36,7 +37,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { ReleaseNotice, nothing, page } = await import(
+const { ReleaseNotice, Broadcast, nothing, ReactiveElement, page } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -95,4 +96,96 @@ test('a failed draft save stops the countdown before the scene is stored and all
   notice.reload()
   assert.equal(snapshots, 1)
   assert.equal(location.replaced.length, 1)
+})
+
+test('an update waits out the broadcast and gives the host a fresh countdown after Stop', () => {
+  const { location } = page
+  location.replaced.length = 0
+  const notice = new ReleaseNotice()
+  const stream = new Broadcast(() => ({}))
+  notice.broadcast = stream
+  notice.snapshot = () => '{}'
+  notice.next = 'bbbbbbbbbbbbbbbb'
+  notice.seconds = 2
+  stream.previewing = true
+  notice.tick()
+  assert.equal(notice.seconds, 1, 'preview alone leaves the countdown running')
+  for (const state of ['connecting', 'live', 'retrying', 'live']) {
+    stream.state = state
+    for (let i = 0; i < 90; i++) notice.tick()
+    assert.equal(notice.render(), nothing, `the card stays out of the shared tab while ${state}`)
+    assert.equal(notice.seconds, 15)
+    assert.deepEqual(location.replaced, [])
+  }
+  stream.state = 'idle'
+  let editing = true
+  notice.busy = () => editing
+  notice.tick()
+  assert.notEqual(notice.render(), nothing)
+  assert.equal(notice.seconds, 15, 'other work still pauses the countdown')
+  editing = false
+  for (let i = 0; i < 14; i++) notice.tick()
+  assert.deepEqual(location.replaced, [])
+  notice.tick()
+  assert.deepEqual(location.replaced, ['https://falls.test/index.html?cascade-update=bbbbbbbbbbbbbbbb'])
+})
+
+test('a click queued before Go live cannot reload the tab while connecting', () => {
+  const { location } = page
+  location.replaced.length = 0
+  const notice = new ReleaseNotice()
+  const stream = new Broadcast(() => ({}))
+  notice.broadcast = stream
+  notice.next = 'bbbbbbbbbbbbbbbb'
+  notice.seconds = 1
+  let snapshots = 0
+  notice.snapshot = () => { snapshots++; return '{}' }
+  assert.notEqual(notice.render(), nothing)
+  stream.state = 'connecting'
+  notice.reload()
+  assert.equal(snapshots, 0)
+  assert.deepEqual(location.replaced, [])
+})
+
+test('Go live hides a pending notice before the next timer tick, even for a brief connection', async () => {
+  const notice = new ReleaseNotice()
+  const stream = new Broadcast(() => ({}))
+  notice.broadcast = stream
+  notice.next = 'bbbbbbbbbbbbbbbb'
+  notice.seconds = 1
+  // Let Lit handle controller events and updates without mounting a DOM tree.
+  notice.renderRoot = {}
+  notice.update = ReactiveElement.prototype.update
+  notice.connectedCallback()
+  try {
+    await notice.updateComplete
+    assert.notEqual(notice.render(), nothing)
+    stream.state = 'connecting'
+    stream.dispatchEvent(new Event('change'))
+    await notice.updateComplete
+    assert.equal(notice.render(), nothing)
+    stream.state = 'idle'
+    stream.dispatchEvent(new Event('change'))
+    await notice.updateComplete
+    assert.notEqual(notice.render(), nothing)
+    assert.equal(notice.seconds, 15)
+  } finally {
+    notice.disconnectedCallback()
+  }
+})
+
+test('a stream leaves the release check until after Stop', () => {
+  const notice = new ReleaseNotice()
+  const stream = new Broadcast(() => ({}))
+  notice.broadcast = stream
+  let checks = 0
+  notice.check = () => { checks++ }
+  for (const state of ['connecting', 'live', 'retrying']) {
+    stream.state = state
+    notice.tick()
+    assert.equal(checks, 0)
+  }
+  stream.state = 'idle'
+  notice.tick()
+  assert.equal(checks, 1)
 })

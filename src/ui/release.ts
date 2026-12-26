@@ -1,4 +1,5 @@
 import { logger } from '../sim/event-log'
+import { type Broadcast, BroadcastWatch } from './broadcast'
 import { foundation } from './foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
@@ -61,13 +62,14 @@ const fullScreen = () => !!document.fullscreenElement || matchMedia('(display-mo
 
 export class ReleaseNotice extends LitElement {
   static override properties = {
+    broadcast: { attribute: false },
     next: { state: true }, seconds: { state: true }, blocked: { state: true }, resting: { state: true },
   }
+  declare broadcast?: Broadcast
   declare next: string
   declare seconds: number
   declare blocked: boolean
-  /** A waterfall in full screen is left alone. A reload would end full screen
-   * and sound, and only a click brings them back. */
+  /** Reloading would end a broadcast or leave full screen and stop sound. */
   declare resting: boolean
   private timer = 0
   private checking = false
@@ -115,6 +117,11 @@ export class ReleaseNotice extends LitElement {
       }
     `,
   ]
+  constructor() {
+    super()
+    // Take the card off the shared tab as soon as Go live is pressed.
+    new BroadcastWatch(this, () => this.next ? this.broadcast : undefined)
+  }
   override connectedCallback() {
     super.connectedCallback()
     if (!build || !/^https?:$/.test(location.protocol)) return
@@ -128,12 +135,14 @@ export class ReleaseNotice extends LitElement {
     document.removeEventListener('visibilitychange', this.tick)
     document.removeEventListener('fullscreenchange', this.tick)
   }
+  private rest() {
+    this.resting = !!this.broadcast?.active || fullScreen()
+    if (this.resting) this.seconds = 15
+    return this.resting
+  }
+  protected override willUpdate() { this.rest() }
   private tick = () => {
-    this.resting = fullScreen()
-    if (this.resting) {
-      this.seconds = 15
-      return
-    }
+    if (this.rest()) return
     if (document.hidden || Date.now() < this.postponed) return
     if (!this.next) {
       if (Date.now() - this.lastCheck > 60000) void this.check()
@@ -177,7 +186,7 @@ export class ReleaseNotice extends LitElement {
     }
   }
   private reload() {
-    if (this.busy?.()) return
+    if (this.rest() || this.busy?.()) return
     try {
       if (!this.snapshot) return
       // Store drafts first. If either write fails the editor stays open.
