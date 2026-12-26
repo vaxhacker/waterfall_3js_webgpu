@@ -18,6 +18,7 @@ export class TapeJog extends LitElement {
   declare jog?: SpeakerJog
   declare private position: TapePosition
   private rewound = false
+  private replayed = false
   private inertia = 24
   private brake = 65
   private hand?: { id: number; x: number; moved: boolean; at: number }
@@ -33,12 +34,15 @@ export class TapeJog extends LitElement {
     this.cancel()
     this.watched?.watch()
     this.position = empty
-    this.rewound = false
+    this.rewound = this.replayed = false
     this.watched = next
     next?.watch(position => {
       this.track -= (position.behind - this.position.behind) * 24
       if (position.speed < 0) this.rewound = true
-      if (position.behind === 0) this.rewound = false
+      // A tap engages the brake on pointerdown. Remember the settled
+      // playback before the tap, while the head was still at normal speed.
+      if (this.rewound && position.behind >= 3 && position.speed === 1) this.replayed = true
+      if (position.behind === 0) this.rewound = this.replayed = false
       this.position = position
     })
   }
@@ -87,8 +91,8 @@ export class TapeJog extends LitElement {
     if (live) this.live()
   }
   private live() {
-    if (this.rewound && this.position.behind >= 3 && this.position.speed === 1) emit(this, 'tape-return', undefined)
-    this.rewound = false
+    if (this.replayed) emit(this, 'tape-return', undefined)
+    this.rewound = this.replayed = false
     this.watched?.move({ type: 'live' })
   }
   private key(e: KeyboardEvent) {
