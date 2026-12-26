@@ -302,6 +302,7 @@ struct Globals {
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
+  geometry:vec4f, // projected size multiplier (zero disables refinement), close detail, reserved
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
 }
 @group(0) @binding(0) var<uniform> g: Globals;

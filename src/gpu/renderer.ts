@@ -1,3 +1,5 @@
+import { originalScale, type GeometryScale } from '../sim/geometry-detail'
+import { linearProjection } from './scan-visibility'
 import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
@@ -322,6 +324,7 @@ class RenderAssets {
   readonly fallbackDepth: GPUTextureView
   /** What Looks has compiled on this device. */
   readonly looks = new Set<string>()
+  geometryScale = originalScale
   halfReflections = false
   /** A saved picture waits for trees that are still growing, and for looks that are being compiled. */
   finishTrees = false
@@ -394,6 +397,7 @@ class RenderAssets {
     this.props.destroy()
     this.scans.vertices.destroy()
     this.scans.indices.destroy()
+    this.scans.releaseFine()
     this.scans.releaseReflection()
     this.noise.destroy()
     this.sprite.destroy()
@@ -604,6 +608,10 @@ export class Renderer {
   // Both sides of a blend share one choice.
   set finishTrees(finish: boolean) {
     this.assets.finishTrees = finish
+  }
+  set geometryScale(scale: GeometryScale) {
+    if (!scale.projected && this.assets.geometryScale.projected) this.assets.scans.releaseFine()
+    this.assets.geometryScale = scale
   }
   set halfReflections(half: boolean) {
     this.assets.halfReflections = half
@@ -1836,6 +1844,8 @@ export class Renderer {
     const redwoods = wooded && this.redwoods?.plant(s, this.land, this.area, haste) ? this.redwoods : undefined
     // Where shadows are turned on later, the trees stay as they are until theirs can be drawn.
     const shaded = shows('redwood shadows', wooded && s.shadows, '', () => p.warmRedwoodShadows())
+    const geometry = this.miniature ? originalScale : this.assets.geometryScale
+    if (!geometry.projected) this.stones?.releaseFine()
     const grain = this.miniature ? 0 : q + 1
     if (s.xmasTrees) this.christmas ??= new ChristmasTrees(device, p.xmasFrame)
     else if (this.christmas) {
@@ -2430,7 +2440,8 @@ export class Renderer {
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps, ...weight)
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps,
+        geometry.projected, geometry.micro, 0, 0, ...weight)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2947,24 +2958,28 @@ export class Renderer {
         pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
         pass.drawIndexed(grid.n * grid.n * 6)
       }
-      const projected = this.field.project(s, vp, !!i)
+      const perMeter = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+      const detailScale = i ? 0 : geometry.projected
+      const finePixels = linearProjection(s) ? perMeter * detailScale : 0
+      const close = this.stones?.close(camera.camera.position, finePixels)
+      const projected = this.field.project(s, vp, !!i, undefined, finePixels)
       this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
       if (this.stones?.any) {
-        this.stones.draw(pass, variant(stone()))
-        if (parted) this.stones.draw(pass, variant(p.rockWater))
+        this.stones.draw(pass, variant(stone()), close)
+        if (parted) this.stones.draw(pass, variant(p.rockWater), close)
       }
       drawSlide(pass, variant)
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
       iceCone?.draw(pass, () => variant(p.icicles), () => variant(p.iceGround), () => variant(p.iceShell))
-      const perMeter = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+      const plantPixels = perMeter * (detailScale || 1)
       if (grove) {
-        grove.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature || !q ? 0 : i ? 1 : 2)
+        grove.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, plantPixels * [.6, 1, 1.3][q]!, this.miniature || !q ? 0 : i ? 1 : 2)
         pass.setPipeline(variant(p.grove))
         grove.draw(pass, i ? 'mirror' : 'camera')
       }
       if (poppies) {
         const finest = this.miniature ? 1 : i ? q : q ? 3 : 2
-        poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, finest)
+        poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, plantPixels * [.6, 1, 1.4][q]!, finest)
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
       }
@@ -2977,12 +2992,11 @@ export class Renderer {
         })
       }
       if (redwoods) {
-        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
-        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, i ? Math.min(1, grain) : grain)
+        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, plantPixels, i ? Math.min(1, grain) : grain)
         redwoods.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)))
       }
       const trimmed = i ? 'mirror' : 'camera'
-      christmas?.aim(trimmed, s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature ? 0 : q + 1)
+      christmas?.aim(trimmed, s, vp, camera.camera.position, plantPixels * [.6, 1, 1.3][q]!, this.miniature ? 0 : q + 1)
       christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)))
       iceFront?.drawSolid(pass, () => variant(p.frontIce), () => variant(p.frontBerg), i ? undefined : () => variant(p.frontSea))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
@@ -3004,13 +3018,14 @@ export class Renderer {
           if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, layers, first)
           const scan = variant(p.coat(plant, 'Scan'))
           this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
-          this.stones?.draw(pass, scan)
+          this.stones?.draw(pass, scan, close)
           treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
           slide?.drawStone(pass, variant(p.coat(plant, 'Slide')), layers)
         }
         if (stands) this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
       }
-      this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim, plainPalms)
+      this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim, plainPalms,
+        finePixels ? { roots: this.rooted, eye: camera.camera.position, pixels: finePixels } : undefined)
       if (s.shardCount > 0) {
         pass.setPipeline(variant(p.shards))
         pass.draw(72, Math.round(s.shardCount))

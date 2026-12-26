@@ -1,4 +1,5 @@
-import { placedBoxes, scanBoxes, ScanView } from './scan-visibility'
+import { refineSurface } from './scan-detail'
+import { placedBoxes, scanBoxes, ScanView, linearProjection, type ScanBatch } from './scan-visibility'
 import { reflectionRocks } from './reflection-rocks'
 import { hasVines } from './creepers'
 import { hasBranches } from '../sim/branches'
@@ -427,6 +428,7 @@ export function uploadScans(device: GPUDevice) {
   const narrow = scans.vertices.length / 8 <= 65536 && scans.indices.length % 2 === 0
   const indexFormat: GPUIndexFormat = narrow ? 'uint16' : 'uint32'
   const boxes = localBoxes(scans)
+  const plants = new Map<number, { vertices: GPUBuffer; indices: GPUBuffer; length: number }>()
   const createReflection = () => {
     const { data, ranges } = reflectionRocks(scans, boxes)
     return { indices: upload(data, GPUBufferUsage.INDEX), ranges }
@@ -438,6 +440,22 @@ export function uploadScans(device: GPUDevice) {
     indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE),
     indexFormat,
     boxes,
+    fine(mesh: ScanBatch) {
+      let buffers = plants.get(mesh.start)
+      if (!buffers) {
+        const { vertices, indices } = refineSurface(scans, mesh, boxes.get(mesh.start)!)
+        buffers = { vertices: upload(vertices, GPUBufferUsage.VERTEX), indices: upload(indices, GPUBufferUsage.INDEX), length: indices.length }
+        plants.set(mesh.start, buffers)
+      }
+      return buffers
+    },
+    releaseFine() {
+      for (const { vertices, indices } of plants.values()) {
+        vertices.destroy()
+        indices.destroy()
+      }
+      plants.clear()
+    },
     get reflection() {
       if (narrow) reflection ??= createReflection()
       return reflection
@@ -503,7 +521,7 @@ export class Field {
     delete this.local
     this.views.length = 2
   }
-  project(s: Settings, vp: Matrix4, mirror: boolean, face?: number) {
+  project(s: Settings, vp: Matrix4, mirror: boolean, face?: number, pixels = 0) {
     if (!this.draws.length) return
     let view = this.views[+mirror]!
     let buffer = this.instances
@@ -524,7 +542,8 @@ export class Field {
     }
     const packed = view.update(s, vp, mirror)
     if (packed) this.device.queue.writeBuffer(buffer, offset, packed)
-    return { draws: view.draws, buffer, offset }
+    const draws: ScanBatch[] = pixels && !mirror && face === undefined && linearProjection(s) ? view.detail(pixels) : view.draws
+    return { draws, buffer, offset }
   }
   draw(
     pass: GPURenderPassEncoder,
@@ -538,12 +557,24 @@ export class Field {
     pass.setVertexBuffer(0, this.meshes.vertices)
     pass.setVertexBuffer(1, projected?.buffer ?? this.instances, projected?.offset ?? 0, slotBytes)
     let bound: GPUBuffer | undefined
-    for (const d of projected?.draws ?? this.draws) {
+    const draws: ScanBatch[] = projected?.draws ?? this.draws
+    for (const d of draws) {
       if (!d.instances || (d.plant ? !foliage : mode === 'leaves')) continue
-      const compact = mode === 'reflection' && !d.plant ? this.meshes.reflection : undefined
+      if (d.level === 'fine') {
+        const fine = this.meshes.fine(d)
+        if (bound !== fine.indices) {
+          pass.setVertexBuffer(0, fine.vertices)
+          pass.setIndexBuffer(fine.indices, 'uint32')
+          bound = fine.indices
+        }
+        pass.drawIndexed(fine.length, d.instances, 0, 0, d.first)
+        continue
+      }
+      const compact = (mode === 'reflection' || d.level === 'coarse') && !d.plant ? this.meshes.reflection : undefined
       const range = compact ? compact.ranges.get(d.start)! : d
       const indices = compact?.indices ?? this.meshes.indices
       if (bound !== indices) {
+        if (bound) pass.setVertexBuffer(0, this.meshes.vertices)
         pass.setIndexBuffer(indices, this.meshes.indexFormat)
         bound = indices
       }

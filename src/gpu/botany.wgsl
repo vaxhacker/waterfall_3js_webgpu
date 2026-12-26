@@ -8,8 +8,10 @@ struct Flora {
 }
 fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
 fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x==7.);}
-@vertex fn floraVS(@builtin(vertex_index) id:u32,@builtin(instance_index) idx:u32)->Flora{
- let uv=(vec2f(f32(id/6u%10u),f32(id/60u))+corner(id))/vec2f(10.,20.);
+@vertex fn floraVS(@builtin(vertex_index) vertex:u32,@builtin(instance_index) idx:u32)->Flora{
+ let id=vertex%16384u;
+ let across=10u*(1u+vertex/16384u);
+ let uv=(vec2f(f32(id/6u%across),f32(id/(6u*across)))+corner(id))/vec2f(f32(across),2.*f32(across));
  let t=uv.y;
  let a=2.*PI*uv.x;
  let ring=vec3f(cos(a),0.,sin(a));
@@ -59,9 +61,17 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  let view=normalize(g.eye.xyz-v.p);
  let geom=cross(dpdx(v.p),dpdy(v.p));
  let normal=normalize(geom+vec3f(1e-10));
- let n=normal*select(-1.,1.,dot(normal,view)>0.);
+ var n=normal*select(-1.,1.,dot(normal,view)>0.);
  let t=v.uv.y;
  let kind=v.info.x;
+ // Fluted gills follow the underside of the cap and merge before aliasing.
+ let phase=v.uv.x*g.caps.w;
+ let close=g.geometry.y*(1.-smoothstep(.15,.48,fwidth(phase)*g.sampling.x));
+ if(kind==2.&&close>0.){
+   let a=2.*PI*v.uv.x;
+   let under=smoothstep(.55,.61,t)*(1.-smoothstep(.67,.71,t));
+   n=normalize(n+vec3f(-sin(a),0.,cos(a))*(.48*close*under*sin(phase*2.*PI)));
+ }
  let fine=noise(v.uv*vec2f(57.,143.));
  let grain=fract(t*36.+fine*.11+.095*sin(v.uv.x*16.));
  var albedo=vec3f(.23,.14,.064)*max(.16,.98+g.trunk.w*(fine*.41+.63*grain-.54));

@@ -1,6 +1,8 @@
 // Eight tapered trunk segments and 84 independent branch ribbons per tree.
 // The same rooted patch and growth function are used in the mirror pass.
-@vertex fn pineVS(@builtin(vertex_index) id:u32,@builtin(instance_index) idx:u32)->Flora{
+@vertex fn pineVS(@builtin(vertex_index) vertex:u32,@builtin(instance_index) idx:u32)->Flora{
+  let id=vertex%16384u;
+  let pieces=8u*(1u+vertex/16384u);
   let reserved=min(16u,u32(g.needles.w));
   let site=reserved+(idx+u32(g.needles.z))%max(1u,16u-reserved);
   let root=g.roots[min(15u,site)].xyz;
@@ -9,7 +11,7 @@
   let trunk=id<384u;
   let cell=id/6u;
   let offset=corner(id);
-  let branch=f32((cell-64u)/8u);
+  let branch=f32((cell-64u)/pieces);
   let k=seed+branch*5.387;
   let r=hash(k);
   var uv=(vec2f(f32(cell%8u),f32(cell/8u))+offset)/8.;
@@ -24,7 +26,7 @@
   }else{
     if(branch>=g.cone.z){return Flora(vec4f(2.,2.,2.,1.),root,uv,stain);}
     let u=(f32(cell%2u)+offset.x)-1.;
-    let t=(f32(cell%8u/2u)+offset.y)*.25;
+    let t=(f32((cell-64u)%pieces/2u)+offset.y)*2./f32(pieces);
     uv=vec2f(u,t);
     level=mix(g.cone.w,.986,(branch+.29*r)/g.cone.z);
     let a=seed+branch*2.399963+.27*(r-.5);

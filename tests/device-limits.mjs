@@ -78,6 +78,19 @@ export async function checkDeviceLimits(page) {
   assert.deepEqual(tourFit, [true, true, false], 'single-scene tour holds stay eligible')
   assert.equal(await option('Resolution cap').inputValue(), '960')
   await settle()
+  const virtual = option('Virtualized Geometry'), detail = option('Geometry Detail')
+  const micro = option('Micro Detail'), adaptive = option('Adaptive Performance')
+  assert.equal(await virtual.isChecked(), false)
+  assert.ok(await detail.isDisabled() && await micro.isDisabled() && await adaptive.isDisabled())
+  await virtual.check()
+  await detail.fill('96')
+  await micro.fill('48')
+  await adaptive.uncheck()
+  await settle()
+  assert.deepEqual(await app.evaluate(({lab}) => lab.geometry.options), {
+    enabled: true, detail: 96, micro: 48, adaptive: false,
+  })
+  assert.equal(await profiles.inputValue(), 'Auto fit')
   const before = await positions()
   for(const choice of ['Ultra light', 'Detail 30', 'Balanced','Unrestricted','Auto fit','Laptop']) {
     await selectProfile(choice)
@@ -192,6 +205,12 @@ export async function checkDeviceLimits(page) {
   assert.equal(await option('Frame cap').inputValue(), '24')
   assert.equal(await option('Render scale').inputValue(), '67')
   assert.equal(await sharpness.inputValue(), '100')
+  assert.ok(await virtual.isChecked())
+  assert.equal(await detail.inputValue(), '96')
+  assert.equal(await micro.inputValue(), '48')
+  assert.equal(await adaptive.isChecked(), false)
+  await virtual.uncheck()
+  assert.ok(await detail.isDisabled())
   const base = page.url().split('?')[0].split('#')[0]
   const saved = await app.evaluate(() => localStorage.getItem('cascade.device.v1'))
   await loaded(base + '?lite=ultra')

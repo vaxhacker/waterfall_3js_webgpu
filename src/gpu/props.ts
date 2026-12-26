@@ -271,6 +271,37 @@ const propNamed = (id: string) => sceneProps.find((prop) => prop.id === id)!
 /** The passes that a window with its own mushrooms borrows. */
 export const mushroomProp = propNamed('grove'), sporeProp = propNamed('spore')
 
+interface PlantView {
+  roots: Float32Array
+  eye: { x: number; y: number; z: number }
+  pixels: number
+}
+
+// Encode the subdivision in firstVertex. Draws in mirrors, previews and
+// the SHROOMZ window start at zero and retain their original grid.
+function plantGrid(pass: GPURenderPassEncoder, s: Settings, view: PlantView, pine: boolean, count: number) {
+  const { roots, eye, pixels } = view
+  const levelAt = (i: number) => {
+    const site = pine ? s.palms + (i + s.pineSeed) % Math.max(1, 16 - s.palms) : 16 + i % 16
+    const k = 4 * Math.floor(site)
+    const h = pine ? s.pineHeight : s.fungusSize
+    const distance = Math.hypot(eye.x - roots[k]!, eye.y - roots[k + 1]! - .5 * h, eye.z - roots[k + 2]!)
+    const size = h * pixels / Math.max(.15, distance)
+    return pine ? (size > 420 ? 2 : 1) : size > 320 ? 3 : size > 85 ? 2 : 1
+  }
+  let first = 0, previous = 0
+  for (let i = 0; i <= count; i++) {
+    const level = i === count ? 0 : levelAt(i)
+    if (level === previous) continue
+    if (previous) {
+      const vertices = pine ? 6 * (64 + 8 * 84 * previous) : 1200 * previous * previous
+      pass.draw(vertices, i - first, (previous - 1) * 16384, first)
+    }
+    first = i
+    previous = level
+  }
+}
+
 export class PropPass {
   private readonly meshes = new Map<string, { vertices: GPUBuffer | undefined; indices: GPUBuffer | undefined }>()
   constructor(
@@ -308,13 +339,17 @@ export class PropPass {
     }
   }
   draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation,
-    without?: string) {
+    without?: string, plants?: PlantView) {
     for (const item of this.catalog) {
       if (mirror && item.submerged || item.id === without) continue
       const count = item.instances(settings, sim)
       if (count <= 0) continue
       const pipeline = this.pipeline(item)
       pass.setPipeline(variant ? variant(pipeline) : pipeline)
+      if (plants && (item.id === 'grove' || item.id === 'evergreen')) {
+        plantGrid(pass, settings, plants, item.id === 'evergreen', Math.floor(count))
+        continue
+      }
       const mesh = this.mesh(item, settings, item.meshLevel?.(settings,level) ?? 0)
       if (typeof mesh === 'number') pass.draw(mesh, count)
       else {

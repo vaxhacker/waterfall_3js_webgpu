@@ -388,6 +388,12 @@ export class ScorePanel extends LitElement {
     const { fit, budget, dimensions, sim, pacer, settings } = this.lab
     return html`<device-limits
       .limits=${budget.limits}
+      .geometry=${this.lab.geometry.options}
+      .geometrySaved=${this.lab.geometrySaved}
+      @geometry-change=${(e: CustomEvent<import('../sim/geometry-detail').GeometryOptions>) => {
+        this.lab.setGeometry(e.detail)
+        this.requestUpdate()
+      }}
       .halfReflections=${budget.halfReflections}
       .reflectionsSaved=${this.lab.reflectionsSaved}
       .automatic=${!!fit}

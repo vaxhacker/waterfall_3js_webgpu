@@ -88,6 +88,9 @@ export function mirrorExtent(s: Settings) {
   return s.hardFloor ? 0 : 2 * (floodLimit(s) + (s.orreryEnabled ? s.orreryTide : 0))
 }
 
+type Batch = Placements['draws'][number]
+export type ScanBatch = Batch & { level?: 'fine' | 'coarse' | undefined }
+
 // Compact whole transforms in their original order. scanVS takes no
 // instance_index and the blended fern edges reuse exactly the same list.
 export class ScanView {
@@ -110,6 +113,59 @@ export class ScanView {
 
   fork() {
     return new ScanView(this.source, this.bounds)
+  }
+
+  private levels?: Uint8Array
+  private runs: ScanBatch[] | undefined
+  private lastScale = 0
+
+  /** Preserve instance order for blended edges. Only split runs at a
+   * change of mesh. Clip W gives depth along the view, even with zoom. */
+  detail(pixels: number) {
+    if (this.runs && pixels === this.lastScale) return this.runs
+    this.lastScale = pixels
+    this.levels ??= new Uint8Array(this.selected.length)
+    const levels = this.levels
+    const e = this.projection.elements
+    const candidates: { id: number; score: number; cost: number }[] = []
+    for (const d of this.draws) {
+      for (let i = d.first; i < d.first + d.instances; i++) {
+        const id = this.selected[i]! - 1
+        const { center, x, y, z } = this.bounds[id]!
+        const depth = e[3] * center.x + e[7] * center.y + e[11] * center.z + e[15]
+        const radius = Math.sqrt(x.lengthSq() + y.lengthSq() + z.lengthSq())
+        const size = radius * pixels / Math.max(.01, depth)
+        if (d.plant) {
+          // Prefer the plants already refined near a threshold.
+          const score = size * (levels[id] === 2 ? 1.15 : 1)
+          if (score > 175) candidates.push({ id, score, cost: d.length })
+          levels[id] = 0
+        } else levels[id] = +(size < (levels[id] === 1 ? 68 : 56))
+      }
+    }
+    // Four children replace each triangle. Three extra triangles cost
+    // exactly the original number of indices. Bound even a macro lens.
+    let left = 180000
+    for (const { id, cost } of candidates.sort((a, b) => b.score - a.score)) {
+      if (cost > left) continue
+      levels[id] = 2
+      left -= cost
+    }
+    const runs: ScanBatch[] = []
+    for (const d of this.draws) {
+      let run: ScanBatch | undefined
+      for (let i = d.first; i < d.first + d.instances; i++) {
+        const value = levels[this.selected[i]! - 1]
+        const level = value === 2 ? 'fine' : value === 1 ? 'coarse' : undefined
+        if (run && run.level === level) run.instances++
+        else {
+          run = { ...d, first: i, instances: 1, level }
+          runs.push(run)
+        }
+      }
+    }
+    this.runs = runs
+    return runs
   }
 
   private visible(box: Bounds, mirror: boolean, margin: number) {
@@ -141,6 +197,7 @@ export class ScanView {
     if (last && last.cull === cull && last.mirror === mirror &&
       last.margin === margin && last.shift === shift && last.shrubs === shrubs && last.foreground === foreground &&
       (!cull || this.projection.equals(vp))) return
+    this.runs = undefined
     this.previous = { cull, mirror, margin, shift, shrubs, foreground }
     if (cull) {
       frustum.setFromProjectionMatrix(this.projection.copy(vp), WebGPUCoordinateSystem)

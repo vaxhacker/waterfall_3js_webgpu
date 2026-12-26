@@ -226,7 +226,9 @@ fn mossFind(at:u32)->Found{
   let p=stand.p;
   let share=stand.share;
   if(share<=0.){return Found();}
-  let pixel=strandPixel(p);
+  // A smaller footprint keeps fine stalks and more joints on hanging strands.
+  let scale=select(1.,.5+1.2*g.geometry.y,g.geometry.x>0.&&g.detail.z==0.);
+  let pixel=strandPixel(p)/scale;
   if(pixel<=0.||p.y<poolStage()+.03){return Found();}
   let seat=siteSeat(site,p);
   let n=seat.n;
