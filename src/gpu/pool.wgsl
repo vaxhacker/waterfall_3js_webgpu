@@ -449,6 +449,19 @@ fn within(uv:vec2f,shift:vec2f)->vec2f {
   let rim=.5/vec2f(textureDimensions(opaque));
   return clamp(uv+shift*(1.-exp(-.6*room)),rim,1.-rim);
 }
+// The mirror covers the whole picture, including when Photo tiles the view.
+fn mirrorUV(uv:vec2f)->vec2f{
+  if(g.sampling.w>0.){return (uv-g.photoUV.zw)/g.photoUV.xy;}
+  return uv;
+}
+// A short trace can miss distant falls, mist and sky still visible in
+// the mirror. Fade to the world survey only beyond the mirror's edge.
+fn beyondMirror(end:vec4f)->f32{
+  if(end.w<=.001){return 1.;}
+  let uv=mirrorUV(end.xy/end.w*vec2f(.5,-.5)+.5);
+  let d=abs(uv-.5);
+  return smoothstep(.5,.54,max(d.x,d.y));
+}
 // Intersect the mirrored camera ray with the depth of this frame. Retain
 // the displaced UV from the water normal, including camera roll. The
 // radiance map covers the sky and geometry outside the visible buffer.
@@ -498,7 +511,7 @@ fn compactReflection(coords:vec2f, surface:vec3f)->vec4f {
 // origin and direction have already been flipped across the pool. Its
 // depth sees banks and falls outside the main camera. Never wrap a miss
 // to the other side of the image or accept a foreground depth jump.
-fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec3f {
+fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec4f {
   let base=g.vp*vec4f(start,1.);
   let delta=g.vp*vec4f(direction,0.);
   var lo=0.;
@@ -514,7 +527,7 @@ fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec3
     let q=base+d*delta;
     if(q.w<=.001){break;}
     var uv=q.xy/q.w*vec2f(.5,-.5)+.5;
-    if(mirrored&&g.sampling.w>0.){uv=(uv-g.photoUV.zw)/g.photoUV.xy;}
+    if(mirrored){uv=mirrorUV(uv);}
     if(any(abs(uv-.5)>=vec2f(.499))){break;}
     var z=1.;
     if(mirrored){
@@ -534,7 +547,9 @@ fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec3
   }
   let edge=.5-max(abs(site.x-.5),abs(site.y-.5));
   let trust=smoothstep(.002,.04,edge)*(1.-smoothstep(.004,.025,error));
-  return vec3f(site,trust*smoothstep(.04,.15,hi));
+  var outside=0.;
+  if(mirrored&&g.paths.z>0.){outside=beyondMirror(base+reach*delta);}
+  return vec4f(site,trust*smoothstep(.04,.15,hi),outside);
 }
 
 // A cosine-weighted diffuse bounce after refraction. Reconstruct a normal
@@ -961,8 +976,7 @@ fn poolExtras()->bool{return true;}
     let edge=min(uv,1.-uv);
     offset=clamp(deltaUV,vec2f(-.065),vec2f(.065))*mix(.4,.8,chop)*smoothstep(0.,.052,min(edge.x,edge.y));
   }
-  var sampleUV=uv+offset*(1.-contact);
-  if(g.sampling.w>0.){sampleUV=(sampleUV-g.photoUV.zw)/g.photoUV.xy;}
+  var sampleUV=mirrorUV(uv+offset*(1.-contact));
   sampleUV=clamp(sampleUV,vec2f(0.002),vec2f(0.998));
   var reflected:vec3f;
   if(g.sampling.w<0.){
@@ -996,10 +1010,11 @@ fn poolExtras()->bool{return true;}
       if(!reuse){
         let hit=waterHit(start,travel*vec3f(1.,-1.,1.),true,select(9,18,g.fx.w>=3.),14.);
         var fallback=reflected;
-        if(g.paths.z>0.&&hit.z<1.){
+        if(hit.w>0.&&hit.z<1.){
           let object=findStone(p,travel);
           if(object.material>0.){fallback=worldLight(object);}
           else{fallback=textureSampleLevel(surroundings,linear,travel,0.).rgb;}
+          fallback=mix(reflected,fallback,hit.w);
         }
         reflected=mix(reflected,mix(fallback,mirrorAt(hit.xy),hit.z),water*(1.-contact));
       }
@@ -1025,7 +1040,8 @@ fn poolExtras()->bool{return true;}
   // would lie as flat gray patches.
   var lift=.075;
   if(stainedPool()){lift*=1.-stainPool();}
-  color=mix(color,reflected*analyzer,sat((fresnel+lift)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
+  let reflectedShare=sat((fresnel+lift)*g.waves.w*g.surface.w);
+  color=mix(color,reflected*analyzer,reflectedShare)+lightColor()*spec*g.surface.w*analyzer;
   // Clean water hides that this light is far brighter than the sky in a real
   // pool. On dark water it would lie as gray sheets.
   var skyShare=1.;
@@ -1462,10 +1478,11 @@ fn poolExtras()->bool{return true;}
   var paintedPool=waterPaint(color);
   if(g.neon.w>0.){paintedPool=neonPool(paintedPool,p,pixel);}
   var result=dyeLayer(paintedPool,Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true,foam*water);
-  // The post stage sees the depth of the submerged curtain. Carry foam
-  // opacity in the fractional part of water tag 1 so it cannot cast
-  // vertical occlusion streaks on the roller. The probe rounds to 1.
-  let waterTag=1.+.25*max(sat(2.32*v.roller.x)*foam,select(0.,water,falling||atLake()));
+  // Post sees the depth of the bed and submerged curtain. Carry the
+  // coverage of reflections and foam in the fraction of water tag 1 so
+  // those depths cannot cast streaks across the surface. Probes round to 1.
+  let cover=max(sat(2.32*v.roller.x)*foam,select(smoothstep(.5,1.,reflectedShare),1.,falling||atLake())*water);
+  let waterTag=1.+.25*cover;
   if(join>0.){
     let curtain=textureLoad(opaque,vec2i(v.pos.xy),0);
     let rise=v.roller.x*(.04+.21*turbulence)*foam;
