@@ -67,6 +67,9 @@ fn stormBank(dir:vec3f,background:vec3f,day:bool)->vec4f{
   return vec4f(mix(overcast,scatter*.46+glow,curtain),1.-(1.-opacity)*(1.-curtain));
 }
 
+// Panoramas and distant terrain stay available to the next landscape.
+// Leave the planetarium, veil and city sky out until they are needed.
+fn otherSkies()->bool{return true;}
 fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   let day=g.scene.y<2.&&(g.orrery.x==0.||g.sun.y>-.06);
   let sun=sat(dot(dir,g.sun.xyz));
@@ -169,10 +172,12 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
     color*=mix(vec3f(.016,.035,.09),vec3f(1.),smoothstep(-.16,.1,g.sun.y)*(.07+.93*g.orrery.z));
   }
   color+=companionSky(dir);
-  color=planetariumLight(dir,rough,color);
+  if(otherSkies()){color=planetariumLight(dir,rough,color);}
   color=planetariumSky(dir,rough,color);
-  if(g.lunarDisc.x>0.||g.veilSky.x>0.){color=moonfallSky(dir,rough,color);}
-  color=foundryClouds(dir,rough,color);
+  if(otherSkies()){
+    if(g.lunarDisc.x>0.||g.veilSky.x>0.){color=moonfallSky(dir,rough,color);}
+    color=foundryClouds(dir,rough,color);
+  }
   if(g.halo.x+g.halo.y+g.iceLight.z+g.iceLight.w>0.){
     color+=iceOptics(dir,rough);
   }
