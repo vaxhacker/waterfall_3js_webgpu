@@ -76,7 +76,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 | [Last Window Awake](https://thewaterfall.co/#p=9u8x7s) | 7.2 · 6.5 · 6.7 | 6.80 | No. 176 |
 | Thundersnow ⚡ | 6.9 · 6.8 · 6.8 | 6.83 | No. 55 |
 | [Nothing but Rings](https://thewaterfall.co/#p=321m52) | 6.8 · 7.1 · 6.6 | 6.83 | No. 241 |
-| [Blue by Degrees](https://thewaterfall.co/#p=c20sz3) | 6.9 · 6.6 · 7.1 | 6.87 | No. 243 |
+| Blue by Degrees (retired) | 6.9 · 6.6 · 7.1 | 6.87 | No. 243 |
 | Mercury Loop | 6.4 · 7.4 · 6.9 | 6.90 | No. 19 |
 | Saddle of Stars | 6.4 · 7.3 · 7.1 | 6.93 | No. 16 |
 | [Fish in the Monitor](https://thewaterfall.co/#p=8z71y7) | 6.3 · 7.6 · 6.9 | 6.93 | No. 177 |
@@ -112,7 +112,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 | --- | --- | ---: | --- |
 | Scarlet Flyway | 8.1 · 9.0 · 6.9 | 8.00 | No. 50 |
 | Ruby Narrows | 7.0 · 9.1 · 7.0 | 7.70 | No. 77 |
-| [Executive Aquarium](https://thewaterfall.co/#p=t0q56s) | 6.6 · 8.6 · 7.1 | 7.43 | No. 255 |
+| Executive Aquarium (retired) | 6.6 · 8.6 · 7.1 | 7.43 | No. 255 |
 | [Acid Test No. 5](https://thewaterfall.co/#p=1o5naxc) | 7.1 · 9.0 · 7.7 | 7.93 | No. 392 |
 | Alien Spring | 6.7 · 8.6 · 6.8 | 7.37 | No. 22 |
 | [Scarlet in Profile](https://thewaterfall.co/#p=eyg4hh) | 8.7 · 9.2 · 7.3 | 8.40 | No. 99 |

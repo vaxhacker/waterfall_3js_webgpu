@@ -181,7 +181,15 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
     assert.equal(shows(query)[0], title, query)
   assert.ok(shows('After Dark').includes('Midnight desktop'))
   assert.ok(shows('FSOL').includes('Future Sound of Manchester'))
-  assert.ok(shows('#matrix').includes('After Hours'))
+})
+
+test('search still finds the scenes of a retired tour and any shows that play them', () => {
+  assert.ok(names('#matrix').includes('Green Screen at the End of the World'))
+  assert.ok(!shows('#matrix').includes('After Hours'))
+  assert.ok(names('Elden Ring').includes('A Crown for the Deep'))
+  assert.ok(names('Moonfall').includes('The Drowned Choir'))
+  assert.ok(shows('Moonfall').includes('Macro Sessions'))
+  assert.ok(!shows('Moonfall').includes('Moonfall'))
 })
 
 test('both search indexes can be built in small steps, so the first letter has nothing left to read', async () => {

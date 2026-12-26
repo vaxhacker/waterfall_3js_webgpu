@@ -40,7 +40,7 @@ test('source line references stay within the linked document, alongside named he
 
 test('every scene list marks the lightning scenes', async () => {
   for (const file of ['docs/CATALOG.md', 'docs/reviews/MACROS.md', 'docs/reviews/SCENE-FINAL.md'])
-    assert.match(await read(file), /\[Florida Electric\]\([^)]*\) ⚡/, file)
+    assert.match(await read(file), /\[Jade Monsoon\]\([^)]*\) ⚡/, file)
 })
 
 test('no guide leads to the Sound tab, which went away with the Simulation panel', async () => {

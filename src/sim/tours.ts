@@ -706,7 +706,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       }),
     ],
   },
-  ...reels.map(({ name, scenes, cues }) => ({
+  ...reels.filter(reel => !reel.tourRedirect).map(({ name, scenes, cues }) => ({
     name,
     loop: true,
     cues: cues ?? scenes.map(({ name, exit }) => ({
@@ -798,10 +798,6 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
   'Hotline Broward County': {
     'Sawgrass Wiretap': { pulseRate: 0.25 },
     'The Levee Burns': { pulseRate: 0.25 },
-  },
-  Minimalist: {
-    'Three Measures of Chalk': { moonType: 'Mars' },
-    'The Sand Clock': { moonType: 'Mars' },
   },
   'Divine Moment of Truth': {
     'Prism Tide': { demoRate: 0.24 },
@@ -937,7 +933,7 @@ function validateTour(data: unknown, compact = false): Tour {
       ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
       ...(c.mode === 'Video transition' && { video: readVideoTransition(c.video) }),
-      ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
+      ...(c.settings !== undefined ? { settings: validateSettings(c.settings, c.scene) } : {}),
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })

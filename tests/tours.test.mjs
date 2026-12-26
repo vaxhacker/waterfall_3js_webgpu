@@ -23,7 +23,9 @@ const { outputFiles } = await build({
       export { present } from './src/ui/present'
       export { transitions, SlideTrack, morphTravel } from './src/sim/slides'
       export { morphTraces } from './src/ui/morph-traces'
-      export { preset } from './src/sim/settings'
+      export { preset, presets } from './src/sim/settings'
+      export { category } from './src/sim/gallery'
+      export { tourFlashes } from './src/sim/flashes'
       export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
       export { saverScenes } from './src/sim/saver'
     `,
@@ -47,7 +49,7 @@ const {
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
   saveTour, cueView, compactTour, sameTour,
-  preset, presetIndex, formerScene,
+  preset, presets, presetIndex, formerScene, category, tourFlashes,
   lanes,
   laneSettings,
   euclideanHit,
@@ -77,6 +79,90 @@ const example = {
     cue('The Manta Garden', 3),
   ],
 }
+
+test('a retired tour leaves its other scenes in the gallery and its bookmark opens a related tour', async () => {
+  // Some scenes also belong to another tour. Only those should still appear in a show.
+  const shared = new Map([
+    ['Parallax at Dam Seven', ['Dub at Low Water']],
+    ['Nothing on Channel Three', ['Dub at Low Water', 'Night Glass FM']],
+    ['The Drowned Choir', ['Macro Sessions']],
+    ['A Pocket of Air', ['Macro Sessions']],
+    ['The Sun at Your Back', ['Macro Sessions']],
+  ])
+  for (const [name, code, target, titles] of [
+    ['Minimalist', '1gi8xes', 'The Quiet Brush', [
+      'The Sand Clock', 'Nothing but Rings',
+    ]],
+    ['In the Light', '1bvleg5', 'After Rain', [
+      'The Two Operators', 'Sundog Passage', 'Parallax at Dam Seven', 'The Aperture Opens',
+    ]],
+    ['After Hours', '1on5a02', 'Midnight desktop', [
+      'Green Screen at the End of the World', 'Nothing on Channel Three', 'Escape Key Observatory',
+    ]],
+    ['Moonfall', '1tiai4p', 'After dark', [
+      'The Blue Inheritance', 'The Drowned Choir', 'A Crown for the Deep', 'The Last Ferryman',
+    ]],
+    ['Headwaters', '1aa6fur', 'Water study', [
+      'The Last Bend', 'Clear Over the Lip', 'In the White Room', 'The Downstream Side',
+    ]],
+    ['Inside the Drop', '16c248b', 'Sugar House', [
+      'One Step from the Edge', 'First Light in Amber', 'A Pocket of Air', 'Liquid Negative', 'The Sun at Your Back',
+    ]],
+  ]) {
+    assert.ok(!tours.some(t => t.name === name), name)
+    assert.deepEqual(presets.filter(p => category(p.name) === name).map(p => p.name), titles, name)
+    const replacement = await readTour(`#t=${code}`)
+    assert.equal(replacement.name, target)
+    assert.ok(tours.includes(replacement))
+    assert.ok(!tourFlashes(replacement), target)
+    for (const scene of titles) {
+      const shows = tours.filter(t => t.cues.some(c => c.scene === scene)).map(t => t.name)
+      assert.deepEqual(shows, shared.get(scene) ?? [], scene)
+      assert.equal(presets[sceneIndex(scene)].name, scene)
+    }
+  }
+})
+
+test('a saved tour with a retired title keeps its own stops and edits', async () => {
+  const tour = {
+    name: 'Minimalist', loop: false, format: 2, shots: [
+      cue('Single Thread', 17, 'Cut'),
+      { ...cue('Blue by Degrees', 16, 'Fade', 2), patch: { $mix: 1, flow: 7.25 } },
+      cue('The Sand Clock', 18, 'Cut'),
+    ],
+  }
+  const saved = tourShelf(JSON.stringify([tour])).tours[0]
+  assert.equal(saved.name, 'Minimalist')
+  assert.deepEqual(saved.cues.map(c => [c.scene, c.hold]), [
+    ['Please Do Not Pull the Thread', 17], ['Ice Cathedral', 16], ['The Sand Clock', 18],
+  ])
+  assert.equal(saved.cues[1].settings.flow, 7.25)
+  assert.equal(saved.cues[1].settings.terrainSeed, regressionScene({ preset, presetIndex, formerScene }, 'Blue by Degrees').terrainSeed)
+  const url = new URL(await tourURL(saved))
+  assert.match(url.hash, /^#tour=1\./)
+  assert.ok(sameTour(saved, await readTour(url.hash)))
+  assert.ok(sameTour(saved, tourShelf(saveTour(null, saved)).tours[0]))
+})
+
+test('older tour files keep automatic and custom panels on edited stops from a retired scene', () => {
+  const name = 'The Diner at Light Speed'
+  const settings = regressionScene({ preset, presetIndex, formerScene }, name)
+  const custom = { wallpaper: 'Graphite', control: 'Slider', label: 'Masking tape' }
+  const stop = cue(name, 15, 'Cut')
+  const tour = parseTour(JSON.stringify({
+    name: 'After Hours', loop: false, cues: [
+      { ...stop, settings: { ...settings, flow: 7.25, macroLook: undefined } },
+      { ...stop, settings: { ...settings, macroLook: custom } },
+      stop,
+    ],
+  }))
+  assert.ok(tour.cues.every(c => c.scene === 'Butter Beyond Orion'))
+  assert.equal(tour.cues[0].settings.flow, 7.25)
+  assert.deepEqual(tour.cues[0].settings.macroLook, { wallpaper: 'Champagne', control: 'Machined knob', label: 'Engraved' })
+  assert.deepEqual(tour.cues[1].settings.macroLook, custom)
+  assert.equal(tour.cues[2].settings, undefined)
+  assert.ok(sameTour(tour, tourShelf(saveTour(null, tour)).tours[0]))
+})
 
 test('Last Call at the Pier stays on the waterfront and lands every cut on a bar', () => {
   const night = tours.find(t => t.name === 'Last Call at the Pier')
@@ -263,8 +349,9 @@ test('Briarfall withholds the abbey bell and brings it back above the original d
 })
 
 test('the score follows the visible counts in the chalk bands, ribs and helical stream', () => {
+  const settings = name => regressionScene({ preset, presetIndex, formerScene }, name)
   const figures = (name) => {
-    const s = preset(sceneIndex(name))
+    const s = settings(name)
     assert.ok(s.audioEuclid && !s.audioMixRingsMute)
     return lanes.map((id) => laneSettings(s, id)).filter((p) => p.pulses && p.level).map((p) => {
       const hits = Array.from({ length: p.steps }, (_, step) => euclideanHit(step, p)).filter(Boolean)
@@ -273,10 +360,10 @@ test('the score follows the visible counts in the chalk bands, ribs and helical 
   }
   const chalk = 'Three Measures of Chalk'
   const spine = 'The Singing Spine'
-  assert.deepEqual(figures(chalk), [['Glass', preset(sceneIndex(chalk)).fallBands]])
-  assert.deepEqual(figures(spine), [['Glass', preset(sceneIndex(spine)).machineRibs]])
+  assert.deepEqual(figures(chalk), [['Glass', settings(chalk).fallBands]])
+  assert.deepEqual(figures(spine), [['Glass', settings(spine).machineRibs]])
   assert.deepEqual(figures('Helical Spring'), [['Glass', 2], ['Water tap', 3]])
-  const kiln = regressionScene({ preset, presetIndex, formerScene }, 'Kiln Run')
+  const kiln = settings('Kiln Run')
   assert.ok(kiln.audioPulse > 0)
   assert.equal(kiln.audioTempo, kiln.tempo)
 })

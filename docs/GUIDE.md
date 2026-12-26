@@ -10,7 +10,7 @@ New visits open on the waterfall with sound off. Open **Tours** or press **F**. 
 
 To make a version of your own, select the tour and open **Edit tour**. You can change [camera moves, match cuts and beat timing](MATCH-CUTS.md) at each stop.
 
-[![From upstream to the pool](../renders/River-to-pool.webp)](https://thewaterfall.co/#t=1aa6fur)
+[![From upstream to the pool](../renders/River-to-pool.webp)](https://thewaterfall.co/#p=dx9o7b)
 
 ## Open an app
 
@@ -172,7 +172,7 @@ Select **Filters** beside Quick Tags. Within **Material** select **Mercury** and
 
 Use the star on a card to save a favorite. The star beside Filters shows your favorites. Favorites are bookmarks. To rate a scene, point at its card and give it one to five stars in the details at the right, for the whole scene and for its picture, water, camera, sound and originality. On a card that has the keyboard, 1 to 5 rate the whole scene and 0 takes that away. Click a star again to remove it. **Rated** lists your ratings, best first, and **Export ratings** copies them all as JSON, together with the stars of your apps. Favorites and ratings survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
 
-If an old preset link opens a different scene, find the original beside its replacement in the [first gallery review](reviews/SCENE-CUTS.md) or the [second gallery review](reviews/SCENE-CUTS-2.md). Edited copies keep their settings. Favorites and ratings do not transfer to the replacement.
+If an old bookmark opens a different scene, compare the openings in the [first](reviews/SCENE-CUTS.md), [second](reviews/SCENE-CUTS-2.md) and [third gallery reviews](reviews/SCENE-CUTS-3.md). The third also lists the retired tours and where to find their remaining scenes. Edited copies keep their settings. Favorites and ratings do not transfer to the replacement.
 
 ### Drop a rubber duck
 
@@ -588,7 +588,7 @@ Use **ALT4R** to place the stone tablet, change its form and vary the engraving.
 
 ## Photograph a drop
 
-[![Nine views moving from fast water through syrup, honey, molasses and mercury to bows in spray](../renders/Inside-the-drop.webp)](https://thewaterfall.co/#t=16c248b)
+[![Nine views moving from fast water through syrup, honey, molasses and mercury to bows in spray](../renders/Inside-the-drop.webp)](https://thewaterfall.co/#p=1ooz897)
 
 Start with [A Pocket of Air](https://thewaterfall.co/#p=1ooz897). Pause with **Space** to inspect the bubbles. For your own shot, press **P** and pin a solid surface or a sheet of water. Select **Macro here** to aim at that point at 1∶8. Under **Render → Lens & bokeh → Macro lens**, increase magnification gradually. At 1∶1 a 24 mm sensor sees about 24 mm vertically at focus. Orbit gently before approaching a concave face.
 
@@ -596,7 +596,7 @@ Start with [A Pocket of Air](https://thewaterfall.co/#p=1ooz897). Pause with **S
 - At magnification *m*, effective aperture is approximately *N* × (1 + *m*). **Extension compensation** can restore the resulting loss of light. The displayed working distance uses a thin lens with a near limit. Set magnification to zero to leave macro mode.
 - Try [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo). **Fluid → Mercury** selects the reflective liquid. Start with **Spun silver**, then increase roughness for a satin highlight. Share links keep the original Liquid metal identifier.
 
-**Fluid → Water light & rainbows** controls the brightness of the body, foam cells, bright edges and filaments. In [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h), choose **Double bow**. Turn away from the spray or change the light angle to move out of the arc. Compare [A Bow by Moonlight](https://thewaterfall.co/#p=wdon6q). The primary arc is centered opposite the light. Sunlit droplets and mist in front of the nearest solid surface carry the colors.
+**Fluid → Water light & rainbows** controls the brightness of the body, foam cells, bright edges and filaments. In [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h), choose **Double bow**. Turn away from the spray or change the light angle to move out of the arc. Compare [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq). The primary arc is centered opposite the light. Sunlit droplets and mist in front of the nearest solid surface carry the colors.
 
 ### Build a rainbow
 

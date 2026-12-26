@@ -40,12 +40,12 @@ Crest and dip in the data use 500 ms of signal at a time, sliding in 100 ms incr
 | [Committees of Manitoba](https://thewaterfall.co/#t=1q35x5v) | 8 | −12.15 | 2.37 | 3.50 | The Vacant Chair → Seven Names Under Water |
 | [The Orchard Above the Storm](https://thewaterfall.co/#t=16im3c8) | 8 | −12.17 | 3.44 | 5.17 | The Carp That Swallowed Summer → The Hailstone Stair |
 | [Hotline Broward County](https://thewaterfall.co/#t=1lbp9gp) | 8 | −8.87 | 0.96 | 2.71 | Westbound on the Canal → Sawgrass Wiretap |
-| [Minimalist](https://thewaterfall.co/#t=1gi8xes) | 8 | −11.56 | 2.53 | 3.33 | The Sand Clock → Nothing but Rings |
-| [In the Light](https://thewaterfall.co/#t=1bvleg5) | 8 | −11.81 | 1.81 | 4.72 | Ultraviolet Orchard → Parallax at Dam Seven |
+| Minimalist (retired) | 8 | −11.56 | 2.53 | 3.33 | The Sand Clock → Nothing but Rings |
+| In the Light (retired) | 8 | −11.81 | 1.81 | 4.72 | Ultraviolet Orchard → Parallax at Dam Seven |
 | [Other Frequencies](https://thewaterfall.co/#t=5bwk7j) | 10 | −11.17 | 1.81 | 5.18 | The Birds Answer First → Under the Mango Trees |
 | [Divine Moment of Truth](https://thewaterfall.co/#t=1dmqxf6) | 4 | −12.68 | 1.74 | 2.92 | Folded Halo → Clear Return |
 | [Into K-Space](https://thewaterfall.co/#t=geeo1t) | 4 | −11.26 | 1.31 | 5.09 | The Floor Drops Out → Pale Blue Exit Sign |
-| [Moonfall](https://thewaterfall.co/#t=1tiai4p) | 8 | −11.45 | 1.65 | 4.87 | The Mourning Mantle → A Crown for the Deep |
+| Moonfall (retired) | 8 | −11.45 | 1.65 | 4.87 | The Mourning Mantle → A Crown for the Deep |
 | [Cloud Terraces](https://thewaterfall.co/#t=129cgih) | 6 | −11.61 | 0.76 | 2.32 | The White Causeway → The Twin Stairways |
 | [The Grand Tour](https://thewaterfall.co/#t=prot2o) | 8 | −11.30 | 2.69 | 5.04 | Uranus · Sideways Light → Neptune · Eye of the Wind |
 | [Machine Garden](https://thewaterfall.co/#t=1t2j7f3) | 6 | −11.96 | 2.27 | 5.13 | The Last Dry Dock → The Singing Spine |
@@ -53,7 +53,7 @@ Crest and dip in the data use 500 ms of signal at a time, sliding in 100 ms incr
 | [The Black Index](https://thewaterfall.co/#t=c5xkff) | 5 | −11.90 | 3.24 | 5.84 | The Lacquer Garden → The White Cut |
 | [The Quiet Brush](https://thewaterfall.co/#t=3121ck) | 4 | −12.21 | 2.63 | 4.02 | A Place for the Mist → Snow Above Stillwater |
 | [Disk Two](https://thewaterfall.co/#t=140cx1i) | 6 | −11.15 | 2.48 | 4.15 | After the Test Card → The Mill Without a Key |
-| [Headwaters](https://thewaterfall.co/#t=1aa6fur) | 6 | −11.10 | 1.10 | 3.65 | The Downstream Side → Rain at the Narrows |
+| Headwaters (retired) | 6 | −11.10 | 1.10 | 3.65 | The Downstream Side → Rain at the Narrows |
 | [Sugar House](https://thewaterfall.co/#t=miaotl) | 4 | −13.54 | 0.94 | 1.32 | First Draw → Maple After Rain |
 | [The Last Starwood](https://thewaterfall.co/#t=8upzrt) | 6 | −11.44 | 1.95 | 4.22 | The Oath Stones → The Red Mountain |
 | [Worlds on a Wire](https://thewaterfall.co/#t=weotl3) | 5 | −11.41 | 1.97 | 3.89 | Space Two → Annex D |
@@ -61,7 +61,7 @@ Crest and dip in the data use 500 ms of signal at a time, sliding in 100 ms incr
 | [Julia After Rain](https://thewaterfall.co/#t=pmtuxe) | 5 | −11.32 | 3.27 | 4.35 | Keel of the Burning Ship → Three Mouths of the River |
 | [Second Shift](https://thewaterfall.co/#t=knkw0d) | 5 | −10.81 | 2.27 | 4.28 | Flood Control Room → Weathering Yard |
 | [Sound into Light](https://thewaterfall.co/#t=4rvi) | 6 | −13.59 | 4.50 | 11.04 | Hot Master → Signal Check |
-| [Inside the Drop](https://thewaterfall.co/#t=16c248b) | 9 | −11.86 | 2.07 | 5.45 | A Bow by Moonlight → One Step from the Edge |
+| Inside the Drop (retired) | 9 | −11.86 | 2.07 | 5.45 | A Bow by Moonlight → One Step from the Edge |
 | [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) | 8 | −10.49 | 1.01 | 3.71 | Static in the Fruit Bowl → The Orchard Is Weightless |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 5 | −9.27 | 1.72 | 2.76 | Blackwater Exchange → Nothing on Channel Three |
 

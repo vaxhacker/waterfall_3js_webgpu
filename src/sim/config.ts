@@ -138,7 +138,7 @@ const successors = {
   'Low Battery, High Water': ['Four Shades of Moss'],
   'The Ibis Gate': ['A Wizard’s Palace'],
   'The Fourteenth Mark': ['The Bronze Meridian', 'The Missing Astronomer'],
-  'Ice Cathedral': ['Winter Orrery', 'The Pale Choir', 'Three Lanterns'],
+  'Ice Cathedral': ['Winter Orrery', 'The Pale Choir', 'Three Lanterns', 'Blue by Degrees'],
   'Catchment': ['The Orchard Is Weightless', 'Rain Made of Mirrors'], // Weightless Records
   'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side'],
   'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],
@@ -154,9 +154,9 @@ const successors = {
   'The Last Dry Dock': ['Salvage Weather'],
   'Check the Loop for Leaks': ['Mind Your Head on the Hatch'],
   'The Lacquer Garden': ['Neon Mycelium'], // The Black Index
-  'Moth Light': ['Lantern Hollow'],
+  'Moth Light': ['Lantern Hollow', 'The Mourning Mantle'],
   'Golden Hour': ['Last Light'],
-  'Heather Honey': ['Amber Thread'],
+  'Heather Honey': ['Amber Thread', 'Heather Under Glass'],
   'Lunar Falls': ['Lunar Tide'],
   'The Red Sacrament': ['Event Horizon'],
   'Firefly Garden': ['Quiet Current'],
@@ -165,13 +165,33 @@ const successors = {
   'Gravity Rose': ['Negative Time'],
   'Yellowstone · Sky Vent': ['Hot Springs'],
   'Havasu Falls': ['River Glass'],
-  'Autumn Takes the Floor': ['The Ninth Bath'],
+  'Autumn Takes the Floor': ['The Ninth Bath', 'The Threadbare Sky'],
   'The Sysop Breaks In': ['Terminal Velocity'],
   'Bass Fissure': ['Kiln Run'],
-  'The Melt Line': ['Under the Ice Shelf'],
+  'The Melt Line': ['Under the Ice Shelf', 'Ice in the Blue Hour'],
   'Palm Spring': ['Sandstone Oasis'],
   'Ember Grotto': ['Camp at Blue Hour'],
   'Before the Plunge': ['Time Is a River'],
+  'Jade Monsoon': ['Florida Electric'],
+  'Please Do Not Pull the Thread': ['Single Thread'],
+  'Mosquito Falls': ['Three Measures of Chalk'],
+  'Uranus · Sideways Light': ['Red at a Distance'],
+  'Silver Before Breakfast': ['Unbroken Silver'],
+  'The Emerald Window': ['A Green Interval'],
+  'Worth Its Weight': ['Amber in the Bell Jar'],
+  'Keeper of the Coals': ['Burning through the Glass'],
+  'Last Call at the Spillway': ['Ultraviolet Orchard'],
+  'Each Skip a Lantern': ['Runway beneath the Tide'],
+  'The Gilded Shoal': ['Executive Aquarium'],
+  'Butter Beyond Orion': ['The Diner at Light Speed'],
+  'Breakfast at 3 AM': ['Ninety-Nine Open Windows'],
+  'Rose Plotter': ['Last Screen before Sleep'],
+  'Neptune · Eye of the Wind': ['The Bell of Rime'],
+  'The Blue Inheritance': ['The Pale Flood'],
+  'Off Air at Dawn': ['Rain at the Narrows'],
+  'Clear Over the Lip': ['Cold Flow'],
+  'Blackstrap Nocturne': ['The Last Molasses'],
+  'Moon Crossing the Spray': ['A Bow by Moonlight'],
 }
 /** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
@@ -325,7 +345,7 @@ const introduced = once(() => Object.entries({
   ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...laterDefaults,
 }))
 
-export function validateSettings(input: unknown): Settings {
+export function validateSettings(input: unknown, title?: string): Settings {
   const source = record(input)
   const values = needsRoomMigration(source) ? migrateRoom(source) : source
   // validateFields makes the final copy. Until then, a frame over the supplied
@@ -333,6 +353,10 @@ export function validateSettings(input: unknown): Settings {
   const o: Record<string, unknown> = draftFrame(values as Settings)
   for (const [key, value] of [...introduced(), ...Object.entries(returnPower(values))])
     if (!Object.hasOwn(values, key)) o[key] = value
+  // Scene files and older tour stops omit automatic Macros panels. Resolve
+  // them against the original title before switching to its replacement.
+  const panel = formerScene(title)?.macroLook
+  if (panel && !Object.hasOwn(values, 'macroLook')) o.macroLook = panel
   inheritGate(o, values)
   inheritStrips(o, values)
   // Most files are complete. Reading thousands of fields through an empty
@@ -605,14 +629,10 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const c = record(data.camera),
     physics = record(data.physics),
     h = record(physics.hearth)
-  // An automatic Macros panel was omitted from the file. A retired scene
-  // may have worn a different panel from the scene its bookmark opens now.
-  const panel = typeof data.preset === 'string' ? formerScene(data.preset)?.macroLook : undefined
   const settings = validateSettings({
     timeScale: number(physics.speed, 0.05, 2),
-    ...(panel && { macroLook: panel }),
     ...record(data.settings),
-  })
+  }, typeof data.preset === 'string' ? data.preset : undefined)
   if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
   let hasChecker = false
   const bodies: Body[] = physics.bodies.map((item) => {

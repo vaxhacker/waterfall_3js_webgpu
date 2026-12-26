@@ -2637,12 +2637,12 @@ test('a random tour is any built-in one that never flashes, apart from the ones 
   t.after(() => m.tours.splice(-flashing.length))
   const found = new Set()
   for (let i = 0; i < m.tours.length; i++) {
-    const { name } = m.randomTour(['Moonfall', 'One Heat'], () => i / m.tours.length)
+    const { name } = m.randomTour(['Water study', 'One Heat'], () => i / m.tours.length)
     found.add(name)
   }
   const calm = m.tours.filter((tour) => !m.tourFlashes(tour)).map(({ name }) => name)
   assert.ok(calm.length < m.tours.length - flashing.length && found.size > 60)
-  assert.ok([...found].every((name) => calm.includes(name) && name !== 'Moonfall' && name !== 'One Heat'))
+  assert.ok([...found].every((name) => calm.includes(name) && name !== 'Water study' && name !== 'One Heat'))
 })
 
 test('achievements count the end of a tour, and none that comes at random', () => {
@@ -2697,10 +2697,10 @@ const returns = {
 for (const [way, restored] of Object.entries(returns)) {
   test(`${way} keeps the follow action and the last random tours`, () => {
     const made = watching({ ...short, loop: false, after: {} })
-    made.shell.randomTours = m.tours.map(({ name }) => name).filter((name) => name !== 'Moonfall')
+    made.shell.randomTours = m.tours.map(({ name }) => name).filter((name) => name !== 'Water study')
     const { shell } = restored(made)
     shell.advanceTour(0)
-    assert.equal(shell.tour.follow.tour.name, 'Moonfall', 'the only one left')
+    assert.equal(shell.tour.follow.tour.name, 'Water study', 'the only one left')
   })
 
   test(`${way} goes on with the tour that another one flowed into`, () => {

@@ -327,6 +327,31 @@ test('links and saved tours with a scene that was taken out open the one that to
     ['Camp at Blue Hour', '1yq8lif', 'Ember Grotto'],
     ['Time Is a River', '1fyrpz5', 'Before the Plunge'],
     ['Three Lanterns', 'sdaua8', 'Ice Cathedral'],
+    ['Florida Electric', '4kotyt', 'Jade Monsoon'],
+    ['Single Thread', '1rqmpcz', 'Please Do Not Pull the Thread'],
+    ['Three Measures of Chalk', 'i47isi', 'Mosquito Falls'],
+    ['Red at a Distance', 'xsl3ex', 'Uranus · Sideways Light'],
+    ['Unbroken Silver', '19h7dw4', 'Silver Before Breakfast'],
+    ['Blue by Degrees', 'c20sz3', 'Ice Cathedral'],
+    ['A Green Interval', 'b2rf4w', 'The Emerald Window'],
+    ['Amber in the Bell Jar', '1mcxzo0', 'Worth Its Weight'],
+    ['Burning through the Glass', 'r09ogu', 'Keeper of the Coals'],
+    ['Ultraviolet Orchard', '17yig2d', 'Last Call at the Spillway'],
+    ['Runway beneath the Tide', 'ta394j', 'Each Skip a Lantern'],
+    ['Executive Aquarium', 't0q56s', 'The Gilded Shoal'],
+    ['The Diner at Light Speed', '1fztvq2', 'Butter Beyond Orion'],
+    ['Ninety-Nine Open Windows', 'z5xhhu', 'Breakfast at 3 AM'],
+    ['Last Screen before Sleep', '1fmtoql', 'Rose Plotter'],
+    ['The Threadbare Sky', '1o5y1c1', 'Autumn Takes the Floor'],
+    ['The Bell of Rime', 'a9fk2h', 'Neptune · Eye of the Wind'],
+    ['The Mourning Mantle', 'x86klk', 'Moth Light'],
+    ['The Pale Flood', 'j5r04g', 'The Blue Inheritance'],
+    ['Rain at the Narrows', 'xato77', 'Off Air at Dawn'],
+    ['Ice in the Blue Hour', 'ouck1i', 'The Melt Line'],
+    ['Cold Flow', '1kt03v1', 'Clear Over the Lip'],
+    ['Heather Under Glass', '4077ro', 'Heather Honey'],
+    ['The Last Molasses', 'jf9xh9', 'Blackstrap Nocturne'],
+    ['A Bow by Moonlight', 'wdon6q', 'Moon Crossing the Spray'],
   ]
   const saved = await readTour(wire('tour', {
     name: 'Local test', loop: false, cues: gone.map(([scene]) => ({ scene, hold: 6, mode: 'Cut', in: 0, out: 0 })),
@@ -412,6 +437,7 @@ test('a title from before leads straight to a scene, and one that was taken out 
 // Some scenes were revised before leaving the browser. A 1.14 link
 // included the changes, but a much older edit could leave them all out.
 const revised = {
+  'Executive Aquarium': { was: { impactMist: 22, fillY: 2 }, edit: { fillY: 3 }, dial: 'Air pump' },
   'Lunar Tide': { was: { reach: 1, fallGather: 0 }, edit: { reach: .93 }, dial: 'Moonrise' },
   'Event Horizon': { was: { reach: 1 }, edit: { fallGather: 35 }, dial: 'Fold space' },
   'River Glass': {
@@ -811,10 +837,6 @@ test('three wide falls keep the original water paths in edited links, A/B and to
     for (const [key, value] of Object.entries(old)) assert.equal(legacy[key], value, name + ' ' + key)
     await checkEarlierScene(name, old, { reach: 1.21, fallSpread: 0.2 }, saved[name])
   }
-})
-
-test('edited Executive Aquarium keeps its original mist', async () => {
-  await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
 })
 
 test('Green Wall edits keep their light and moss when the factory look changes', async () => {

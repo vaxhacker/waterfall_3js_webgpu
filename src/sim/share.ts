@@ -1,6 +1,7 @@
 import { brand } from '../brand'
 import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
 import { Crossfader } from './crossfader'
+import { reels } from './reels'
 import { preset, presets } from './settings'
 import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
 import { Simulation } from './dynamics'
@@ -90,6 +91,8 @@ const previousTourCodes = new Map([
   ['77307a', entryCode('300% Electronica')],
   ['1g421vt', entryCode('The Sunken Meridian')],
 ])
+for (const { name, tourRedirect } of reels)
+  if (tourRedirect) previousTourCodes.set(entryCode(name), entryCode(tourRedirect))
 
 export async function readTour(hash: string): Promise<Tour> {
   return (await readTourLink(hash)).tour

@@ -21,7 +21,6 @@ const inspirations = new Map([
     'Other Frequencies',
     ['chant', 'Gregorian', 'Thai chant', 'Androcell', 'Infected Mushroom', 'Ambient Swim'],
   ],
-  ['Moonfall', ['Elden Ring', 'veil', 'glintstone', 'dark fantasy']],
   ['Cloud Terraces', ['Aztec', 'Maya', 'Mayan', 'Mexica', 'Mesoamerican', 'Chac Mool']],
   ['The Grand Tour', ['planetary', 'solar system', 'planets', 'orrery']],
   ['Neon Runoff', ['cyberpunk', 'skycity', 'sewage', 'toxic waste', 'oil drum']],

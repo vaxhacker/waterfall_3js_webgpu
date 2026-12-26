@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
-**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 534 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 509 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
@@ -122,7 +122,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 ## A minute at the falls
 
-1. Press **F** or open **Tours** to browse [92 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse [86 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -182,9 +182,9 @@ Use **Depth** for more or less motion. Auto sensitivity follows changes in volum
 
 ## Get close to the water
 
-[![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://thewaterfall.co/#t=16c248b)
+[![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://thewaterfall.co/#p=11burg7)
 
-[Inside the Drop](https://thewaterfall.co/#t=16c248b) follows the curve over the lip at arm’s length. It moves into [honey](https://thewaterfall.co/#p=4077ro) and [mercury](https://thewaterfall.co/#p=1uqy4qo), then pulls back to catch sunlight in the spray. For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
+Explore the [Inside the Drop collection](docs/CATALOG.md#inside-the-drop). Start at [the lip](https://thewaterfall.co/#p=11burg7), look for [air bubbles in maple syrup](https://thewaterfall.co/#p=1ooz897), then compare [mercury](https://thewaterfall.co/#p=1uqy4qo) with [sunlight in the spray](https://thewaterfall.co/#p=t80a4h). For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
 
 Use **Loupe** or **7** to magnify a detail without moving the camera. Click to pin, scroll to zoom and use **Split** to compare a held image with moving water. In **Apps → [PHiLTER](docs/PHILTER.md)**, compare ten display treatments against the original.
 
@@ -236,7 +236,7 @@ In **Apps → Chroma Flow**, release [dye in the river](docs/DYE.md). A material
 
 ## Follow a drop
 
-[![The river upstream, the translucent lip from the side and the mist where the water lands](renders/River-to-pool.webp)](https://thewaterfall.co/#t=1aa6fur)
+[![The river upstream, the translucent lip from the side and the mist where the water lands](renders/River-to-pool.webp)](https://thewaterfall.co/#p=dx9o7b)
 
 [The Last Bend](https://thewaterfall.co/#p=dx9o7b) → [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) → [In the White Room](https://thewaterfall.co/#p=1ca8sav) → [The Downstream Side](https://thewaterfall.co/#p=fhmmmj)
 
@@ -246,11 +246,8 @@ In **Fluid → Upstream river**, link the river to the fall or set its current i
 
 Select a screenshot to play its tour. Each caption opens the individual scene.
 
-| [Headwaters](https://thewaterfall.co/#t=1aa6fur) | [Moonfall](https://thewaterfall.co/#t=1tiai4p) |
+| [The Grand Tour](https://thewaterfall.co/#t=prot2o) | [Cloud Terraces](https://thewaterfall.co/#t=129cgih) |
 | --- | --- |
-| [![A low view across sunlit ripples toward the falls](renders/Downstream.webp)](https://thewaterfall.co/#t=1aa6fur) | [![A blue moon fills the sky over a distant wall of water](renders/Pale-flood.webp)](https://thewaterfall.co/#t=1tiai4p) |
-| [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) · Look up through the mist. | [The Pale Flood](https://thewaterfall.co/#p=j5r04g) · Follow the folds in the sky. |
-| **[The Grand Tour](https://thewaterfall.co/#t=prot2o)** | **[Cloud Terraces](https://thewaterfall.co/#t=129cgih)** |
 | [![A blue planet rises over the canopy and a narrow waterfall](renders/Earth.webp)](https://thewaterfall.co/#t=prot2o) | [![A vine-covered gate frames a forest waterfall](renders/Orchid-gate.webp)](https://thewaterfall.co/#t=129cgih) |
 | [Earth · The Blue Hour](https://thewaterfall.co/#p=speku7) · Eight planetary skies. | [Orchid Gate](https://thewaterfall.co/#p=v8nce9) · Mist catches the stepped stone. |
 | **[Neon Runoff](https://thewaterfall.co/#t=efon7h)** | **[Second Shift](https://thewaterfall.co/#t=knkw0d)** |

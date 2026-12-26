@@ -369,7 +369,7 @@ const sprayBow: Entry = {
     {
       title: 'On the set',
       text: [
-        'In [The Sun at Your Back](scene:The Sun at Your Back) the simulator puts the sun behind the camera. Change the [height of the sun](control:elevation) and watch the bow rise or sink. Under the diagram a button loads the scene with the sun at the angle you chose. [Double Rainbow All the Way](scene:Double Rainbow All the Way) has both bows, and [A Bow by Moonlight](scene:A Bow by Moonlight) the night version. For what sunset does to a fall, see [tricks of light](fire-falls).',
+        'In [The Sun at Your Back](scene:The Sun at Your Back) the simulator puts the sun behind the camera. Change the [height of the sun](control:elevation) and watch the bow rise or sink. Under the diagram a button loads the scene with the sun at the angle you chose. [Double Rainbow All the Way](scene:Double Rainbow All the Way) has both bows, and [Moon Crossing the Spray](scene:Moon Crossing the Spray) shows a moonbow. For what sunset does to a fall, see [tricks of light](fire-falls).',
       ],
     },
   ],
