@@ -41,13 +41,17 @@ export class WaterRays {
   }
   // Consume whole FPS reporting windows. Require sustained pressure to
   // step down, and a longer stable period before trying a costlier tier.
-  sample(fps: number, gpuMs: number, target: number, eligible: boolean) {
+  sample(fps: number, gpuMs: number, target: number, eligible: boolean, gpuIdle = false) {
     if (this.mode !== 'Auto' || !eligible || fps <= 0) {
       this.streak = 0
       return
     }
     const budget = 1000 / target
-    if (fps < target * .93 || gpuMs > budget) {
+    // A slow compositor or CPU can miss vsync with an empty GPU queue.
+    // Do not pay for that delay by cutting rays. If they were already
+    // shed, sustained spare GPU time can restore Economy on its own.
+    const spare = gpuIdle && gpuMs > 0 && gpuMs < budget * .5
+    if ((!spare && fps < target * .93) || gpuMs > budget) {
       this.streak = Math.min(0, this.streak) - 1
       if (this.streak <= -2) {
         if (this.adaptive >= 2 && !this.reduced && fps >= target * .8 && gpuMs < budget * 1.25) {
@@ -58,7 +62,8 @@ export class WaterRays {
         }
         this.streak = 0
       }
-    } else if (fps >= target * .98 && (gpuMs > 0 ? gpuMs < budget * .76 : this.reduced || this.adaptive < 2 || fps > target * 1.2)) {
+    } else if ((spare && !this.adaptive) ||
+        (fps >= target * .98 && (gpuMs > 0 ? gpuMs < budget * .76 : this.reduced || this.adaptive < 2 || fps > target * 1.2))) {
       this.streak = Math.max(0, this.streak) + 1
       if (this.streak >= 6) {
         if (this.adaptive === 1) this.reduced = true

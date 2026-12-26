@@ -1959,7 +1959,7 @@ export class Lab {
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
         this.budget.rays.sample(this.fps, this.pacer.gpuMs, this.budget.rayTarget,
-          measuring && this.measuringFrame && !this.besideEffect && requested.trace)
+          measuring && this.measuringFrame && !this.besideEffect && requested.trace, this.gpuIdle)
         this.compiled = this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job

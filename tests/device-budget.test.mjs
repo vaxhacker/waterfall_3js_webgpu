@@ -580,3 +580,19 @@ test('the water ray preference survives profiles and rejects unknown storage val
   assert.equal(fresh.rays.saved, false)
   assert.equal(fresh.rays.level, 0)
 })
+
+test('slow display updates alone do not discard rays while the GPU is idle', () => {
+  const { rays } = new DeviceBudget()
+  const tick = (windows, gpuMs, idle) => {
+    for (let i = 0; i < windows; i++) rays.sample(43, gpuMs, 60, true, idle)
+    return rays.level
+  }
+  assert.equal(tick(8, 4, true), 2)
+  assert.equal(rays.scale, 1)
+  assert.equal(tick(2, 4, false), 1, 'a congested queue still throttles')
+  assert.equal(tick(2, 20, true), 0, 'a high GPU cost overrides stale idle state')
+  assert.equal(tick(5, 5, true), 0)
+  assert.equal(tick(1, 5, true), 1)
+  assert.equal(tick(8, 5, true), 1, 'only Economy returns until the display catches up')
+  assert.equal(tick(2, 0, true), 0, 'without GPU measurements the frame rate still governs')
+})
