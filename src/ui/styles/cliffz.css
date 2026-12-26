@@ -48,7 +48,8 @@ h2 {
 .handle[aria-orientation=vertical] svg { transform: rotate(90deg); }
 .handle:focus-visible { outline: none; }
 .handle:is(:focus-visible, :hover, [data-active]) { z-index: 2; }
-.handle:is(:focus-visible, :hover, [data-active]) svg { background: #fff9df; box-shadow: 0 0 0 3px #af4022, 0 0 0 5px #fff9df; }
+.handle:focus-visible svg { color: #fff9df; background: #a4361b; }
+.handle:is(:hover, [data-active]) svg { color: #142f36; background: #fff9df; box-shadow: 0 0 0 3px #af4022, 0 0 0 5px #fff9df; }
 .handle span {
   position: absolute; top: calc(100% - 1px); left: 50%; transform: translateX(-50%);
   width: max-content; padding: 5px 9px; border-radius: 4px; visibility: hidden;
@@ -81,4 +82,5 @@ p { margin: 4px 0 0; color: #4a584d; font-size: 12px; }
 }
 @media (forced-colors: active) {
   .handle svg { background: Canvas; border: 1px solid ButtonText; }
+  .handle:focus-visible { outline: 2px solid Highlight; outline-offset: -5px; }
 }
