@@ -1,0 +1,121 @@
+/* Pale stone in daylight around one hot pool. */
+.chassis {
+  --metal: #eadfc8;
+  --aqua: #0a6076;
+  --edge: #6b4c3329;
+  --gap: clamp(9px, 1.7cqi, 18px);
+  --ring: #0f7f95;
+  --silver-ink: #35251a;
+  --ui-muted: #5d4939;
+  --desk-mid: #5d4939;
+  --route-ink: #1d0f06;
+  --route-share: 46%;
+  --desk-field-bg: #fbf6ea;
+  --desk-field-ink: #35251a;
+  --ui-on-accent: #fff9ec;
+  --ui-stroke: 1px solid #6b4c3355;
+  --ui-label: 13px;
+  --ui-detail: 13px;
+  --desk-font: "Gill Sans", "Gill Sans MT", "Trebuchet MS", "Noto Sans", sans-serif;
+  color-scheme: light;
+  font-family: var(--desk-font);
+  border-color: #a78f6e;
+  background:
+    repeating-radial-gradient(ellipse 130% 90% at 18% 58%, transparent 0 46px, #b795692b 47px 48px, transparent 50px 62px),
+    linear-gradient(#efe5d0, #ddcdae);
+  box-shadow: inset 0 1px #fffaf0;
+}
+.ground {
+  display: grid;
+  grid-template: "pool head" auto "pool side" 1fr / minmax(230px, 300px) minmax(0, 1fr);
+  gap: var(--gap) calc(1.6 * var(--gap));
+  align-items: center;
+}
+/* The dial lies under the painted pool. It shows its arc around it and takes the hand. */
+.pool {
+  grid-area: pool;
+  --size-of-pool: min(292px, 100cqi - 40px);
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.pool flow-slider {
+  --knob: var(--size-of-pool);
+  --value-size: 17px;
+  --value-weight: 700;
+  width: 100%;
+}
+.pool flow-slider::part(label) { font-size: 17px; font-weight: 700; height: 22px; }
+spring-pool {
+  position: absolute;
+  top: 23px;
+  width: var(--size-of-pool);
+  height: var(--size-of-pool);
+}
+.pool flow-slider::part(knob) {
+  background: conic-gradient(from -135deg, #c5531f 0 var(--turn), #6b4c3333 var(--turn) 270deg, transparent 270deg);
+}
+.pool flow-slider::part(wheel) { width: 97%; height: 97%; background: #e8dcc3; box-shadow: none; }
+.pool flow-slider::part(wheel)::after { background: none; }
+.side { grid-area: side; display: grid; gap: var(--gap); min-width: 0; }
+header { grid-area: head; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+strong {
+  display: var(--rack-context, block);
+  font: 700 21px/1.2 var(--desk-font);
+  letter-spacing: .16em;
+  color: #35251a;
+}
+strong b { color: #c5531f; }
+.read { display: flex; flex-wrap: wrap; gap: 3px 16px; margin: 0; font-size: 14px; }
+.read b { display: inline-block; min-width: 3.4em; font-variant-numeric: tabular-nums; }
+.read span::before {
+  content: '';
+  display: inline-block;
+  width: 15px;
+  height: 4px;
+  margin: 0 6px 3px 0;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #35251a88;
+}
+.level::before { background: #fff6df; }
+.back::before { background: #ffb52e; }
+em { display: var(--rack-context, inline); font-style: normal; font-weight: 700; color: #97380f; }
+.stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
+.bands { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
+picture-choice {
+  --columns: 2;
+  --picture-height: 18px;
+  --choice-height: 44px;
+  --choice-pad: 6px 0 5px;
+  --choice-size: 14px;
+  --choice-off: #5d4939;
+  --choice-on: #0a6076;
+  --choice-paper: #fffaf0b8;
+  --choice-corner: 6px;
+}
+.way { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px; }
+maker-mark { justify-self: end; --maker-ink: #7b6148; --maker-font: var(--desk-font); --maker-size: 13px; }
+/* Pebbles with a dark mark, and an arc of water for the value. */
+flow-slider::part(knob) {
+  background: conic-gradient(from -135deg, var(--dial-colour) 0 var(--turn), #6b4c3333 var(--turn) 270deg, transparent 270deg);
+}
+flow-slider::part(knob)::before { background: none; }
+flow-slider::part(value) { font-family: var(--desk-font); font-variant-numeric: lining-nums tabular-nums; }
+.stones flow-slider::part(wheel) {
+  width: 86%;
+  height: 86%;
+  background: radial-gradient(circle at 40% 25%, #fffaf0, #d8c8ab 58%, #b89f7b);
+  box-shadow: 0 0 0 2px #e4d7bd, 0 3px 5px 1px #4a352466;
+}
+flow-slider::part(wheel)::before { background: none; box-shadow: none; }
+.stones flow-slider::part(wheel)::after {
+  background: linear-gradient(#4a3524, #4a3524) center 9% / 3px 24% no-repeat;
+  filter: none;
+}
+@container (width < 640px) {
+  .ground { grid-template: "head" "pool" "side" / minmax(0, 1fr); }
+  .way { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+/* The long name and the presets need two rows here. The strip stacks below 303px. */
+@container (width < 385px) { device-strip { width: min(100%, 300px); justify-self: center; } }
+@media (forced-colors: active) { .read span::before { border: 1px solid CanvasText; } }

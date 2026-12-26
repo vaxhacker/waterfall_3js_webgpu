@@ -5,7 +5,7 @@
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
-import { insertDefaults } from './insert-design'
+import { insertDefaults, insertOwners, type Processor } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
 import { mood } from './mood-design'
@@ -31,6 +31,10 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 // Before standalone foundations, pools kept the banks and galleries
 // cleared only the room. New edits save their chosen landscape.
 export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
+/** Effects that came after scenes were being shared, on every strip. */
+const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate']
+const effects = Object.fromEntries(Object.entries(insertDefaults)
+  .filter(([key]) => laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
@@ -42,6 +46,7 @@ export const laterDefaults = {
   ...dyeEddyDefaults,
   ...strip('Wf2080'),
   ...strip('Wf33'),
+  ...effects,
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,

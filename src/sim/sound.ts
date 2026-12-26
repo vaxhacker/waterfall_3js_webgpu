@@ -72,6 +72,18 @@ export class FallsAudio {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.hole : this.studio?.insert(id)?.hole
   }
+  vent(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.vent : this.studio?.insert(id)?.vent
+  }
+  warmth(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.warmth : this.studio?.insert(id)?.warmth
+  }
+  gate(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.gate : this.studio?.insert(id)?.gate
+  }
   insert(id:ChannelId){return this.state==='running'?this.studio?.insert(id):undefined}
   get eqScope() {
     return this.state === 'running' ? this.studio?.eqScope : undefined

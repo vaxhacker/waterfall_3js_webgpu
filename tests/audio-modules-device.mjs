@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 
 /** Everything that runs as an audio module, switched on in the app's mixer. */
-const effects = ['Glue', 'Converter', 'Limiter', 'Tape', 'BLKH0LE', 'Multitap', 'Live grains']
+const effects = ['Glue', 'Converter', 'Limiter', 'Tape', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate', 'Multitap', 'Live grains']
 
 /** Render each effect twice with the same settings and the same noise: as it
  * is, and with audio modules refused. Any difference is the module's work. */
@@ -23,6 +23,9 @@ export async function renderModules(page) {
       Limiter: { audioLimiterBypass: 0, audioLimiterGain: 12, audioLimiterCeiling: -30 },
       Tape: { audioTapeBypass: 0, audioTapeMix: 100, audioTapeSaturation: 80 },
       BLKH0LE: { audioFxMasterHoleMix: 60, effectChains: { Master: ['BLKH0LE'] } },
+      FUMAR0LE: { effectChains: { Master: ['FUMAR0LE'] } },
+      Gate: { audioFxMasterGateThreshold: 0, effectChains: { Master: ['Gate'] } },
+      AUDIOWARMER: { audioFxMasterWarmDrive: 30, effectChains: { Master: ['AUDIOWARMER'] } },
       Multitap: { ...tapPresets.at(-1).patch, audioTapeALevel: 0, audioMixFallsTapeA: 0 },
       'Live grains': { audioGrains: 80, audioGrainLive: 100, audioGrainHistory: 360 },
     }

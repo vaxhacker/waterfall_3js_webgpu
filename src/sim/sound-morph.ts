@@ -8,6 +8,10 @@ import type { EQScope, EQSolo } from './equalizer'
 import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
 import { blkhole } from './blkhole-design'
+import { fumarole } from './fumarole-design'
+import { audiowarmer } from './audiowarmer-design'
+import { gate, gateWorks } from './gate-design'
+import { keepBeat } from './score-beat'
 import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
 import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
@@ -26,7 +30,7 @@ import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import { isBlend } from './transition'
 import type { SoundScene } from './soundscape'
-import { createStudio, soundLibrary } from './sound-studio'
+import { createStudio, deckLoudness, soundLibrary } from './sound-studio'
 import { eqProbe } from './insert-path'
 
 // The renderer owns the two simulations. Read their clocks, listener
@@ -97,6 +101,12 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
     else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
     else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
       (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0
+    else if (name === 'FUMAR0LE') common ||= worklets && (s.audioFxMasterVentBypass ?? 0) < .5 &&
+      (s.audioFxMasterVentMix ?? fumarole.defaults.audioVentMix) > 0
+    else if (name === 'AUDIOWARMER') common ||= worklets && (s.audioFxMasterWarmBypass ?? 0) < .5 &&
+      (s.audioFxMasterWarmMix ?? audiowarmer.defaults.audioWarmMix) > 0
+    else if (name === 'Gate') common ||= worklets && gateWorks(s.audioFxMasterGateBypass ?? 0,
+      s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor)
     else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
       (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
     else if (common) return true
@@ -212,6 +222,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   ) {
     this.meters = meterBank(ctx)
     this.library = soundLibrary(ctx)
+    keepBeat(ctx, () => this.lead?.beat)
     this.fade = fader(ctx, this.library, key)
     // Both sides of a transition hear the same momentary solo request.
     // The editor follows the leading cue, just like the channel meters.
@@ -241,6 +252,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return this.view
   }
   get hole() { return this.quiet ? undefined : this.fade.master.hole }
+  get vent() { return this.quiet ? undefined : this.fade.master.vent }
+  get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
+  get gate() { return this.quiet ? undefined : this.fade.master.gate }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){
     const timing = this.lead?.timing ?? immediate
@@ -482,7 +496,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       toShared = previous.deck.some(name => this.route.shared.includes(name))
       for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck)
     }
-    this.fade.master.updateMaster(design, this.route.shared, toShared, area)
+    // Beside a volume of 55, for what listens to levels behind the volume.
+    const loudness = deckLoudness(design, flow, distance, this.ceiling?.()) / 0.77
+    this.fade.master.updateMaster(design, this.route.shared, toShared, area, loudness)
     this.fade.limiter.update(design)
     if (mix) this.scrub(mix)
     else if (this.passage?.kind === 'ab') this.cancelTransition()

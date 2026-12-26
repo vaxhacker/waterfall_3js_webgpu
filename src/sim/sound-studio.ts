@@ -169,6 +169,15 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
   }
 }
 
+/** How much of the falls arrives where the listener stands, 0 to 1. */
+const flowIntensity = (flow: number, distance: number) =>
+  Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
+/** The gain of a whole deck: the volume, no more than the listener allows, and the pull of the falls. */
+export function deckLoudness(s: Pick<SoundScene, 'audioLevel' | 'audioResponse'>, flow: number, distance: number, most = Infinity) {
+  const follow = s.audioResponse / 100
+  return 0.014 * Math.min(s.audioLevel, most) * (1 - follow + follow * flowIntensity(flow, distance))
+}
+
 export function createStudio(
   ctx: AudioContext | OfflineAudioContext,
   destination: AudioNode = ctx.destination,
@@ -564,7 +573,7 @@ export function createStudio(
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
     const follow = s.audioResponse / 100
-    const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
+    const intensity = flowIntensity(flow, distance)
     const response = 1 - follow + follow * intensity
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
@@ -676,6 +685,7 @@ export function createStudio(
     silence,
     close,
     breakEntry: (next: SoundScene) => timer === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
+    get beat() { return timer === undefined ? undefined : timeline.beat(ctx.currentTime) },
     readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
     readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,

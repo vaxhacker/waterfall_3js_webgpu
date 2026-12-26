@@ -13,7 +13,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Return B | Reverb | Strip tone → inserts | Return pan and level into Master |
 | Master | Dry mix and both returns | Strip tone → inserts | Limiter, peak guard, speakers and capture |
 
-Choose **Add effect** to preview a processor. Selecting **Equalizer**, **Tape**, **Glue**, **Reverb** or **BLKH0LE** adds it to that channel. Master also offers Converter. You can move a processor, bypass it for comparison or remove it and retain its dials for recall. The fixed instruments, the two return generators and the final limiter keep their positions.
+Choose **Add effect** to preview a processor. Selecting **Equalizer**, **Tape**, **Glue**, **Reverb**, **BLKH0LE**, **FUMAR0LE**, **AUDIOWARMER** or **Gate** adds it to that channel. Master also offers Converter. You can move a processor, bypass it for comparison or remove it and retain its dials for recall. The fixed instruments, the two return generators and the final limiter keep their positions.
 
 **Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Converter on Master. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.
 

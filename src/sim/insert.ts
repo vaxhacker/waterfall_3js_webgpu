@@ -182,7 +182,7 @@ export function createInsert(
   }
   function render(
     s: InsertFrame, order: Order, wait: number | undefined, open: boolean, parallel: boolean, stagger: boolean,
-    area?: AreaResponse,
+    area?: AreaResponse, loudness?: number,
   ) {
     if (closed) return
     if (!active && isFlat && !wait && !solo && !parallel && sameOrder(order, channelEffects) && isFlat(s, open)) {
@@ -204,7 +204,7 @@ export function createInsert(
         else if (wait !== undefined) fade.path.align(wait)
       }
     }
-    path.update(s, wait, open, parallel, area)
+    path.update(s, wait, open, parallel, area, loudness)
   }
   function silence() {
     solo = undefined
@@ -230,8 +230,8 @@ export function createInsert(
     update(s: InsertFrame, wait?: number, open = true, parallel = false, area?: AreaResponse) {
       render(s, effectOrder(s, id), wait, open, parallel, false, area)
     },
-    updateMaster(s: InsertFrame, order: Order, stagger = false, area?: AreaResponse) {
-      render(s, order, undefined, true, false, stagger, area)
+    updateMaster(s: InsertFrame, order: Order, stagger = false, area?: AreaResponse, loudness?: number) {
+      render(s, order, undefined, true, false, stagger, area, loudness)
     },
     get hasEQ() { return !!latestFlat || !!active?.eq },
     get pendingGlue() { return active?.compressor?.ready },
@@ -240,18 +240,27 @@ export function createInsert(
     get tape() { return active?.deck?.meter },
     get tapeStage() { return expand(true)?.deck },
     get hole() { return active?.hole },
+    get vent() { return active?.vent },
+    get warmth() { return active?.warmth },
+    get gate() { return active?.gate },
     get converter() { return active?.sampler?.meter },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {
-      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready])
+      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready])
     },
     pause() {
       active?.sampler?.unwatch()
       active?.reverb?.silence()
       active?.hole?.silence()
+      active?.vent?.silence()
+      active?.warmth?.silence()
+      active?.gate?.silence()
       for (const fade of fading) {
         fade.path.reverb?.silence()
         fade.path.hole?.silence()
+        fade.path.vent?.silence()
+        fade.path.warmth?.silence()
+        fade.path.gate?.silence()
       }
     },
     close() {

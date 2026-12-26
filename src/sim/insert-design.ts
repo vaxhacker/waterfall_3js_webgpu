@@ -1,6 +1,9 @@
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { defineDials } from './dials'
+import { fumarole, ventFields, type VentKey } from './fumarole-design'
+import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
+import { gate, gateFields, type GateKey } from './gate-design'
 import { glue, type GlueDesign } from './glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
 import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from './tape-design'
@@ -9,7 +12,7 @@ import type { ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE'
+export type Processor = 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
 type MasterKey = OutputKey | keyof GlueDesign | DeckKey
@@ -26,7 +29,9 @@ export const insertReverbDefaults = { ...reverbDefaults, ...blend.defaults }
 const roomControls = { ...reverbControls, ...blend.controls }
 const roomAdvice = { ...reverbAdvice, ...blend.advice }
 export type ReverbKey = keyof typeof insertReverbDefaults
-export type DeviceKey = MasterKey | ReverbKey | HoleKey
+/** Effects with settings of their own on every track, Master and both returns. */
+type LocalKey = ReverbKey | HoleKey | VentKey | WarmKey | GateKey
+export type DeviceKey = MasterKey | LocalKey
 
 // An old three-filter strip is the first shelf, third bell and sixth shelf
 // of the full EQ. Preserve its keys, including any links or automation.
@@ -39,7 +44,7 @@ type LocalName<K extends DeviceKey> = K extends `audio${infer Part}` ? Part : ne
 export type InsertKey =
   | `audioFx${ChannelId}${LocalName<Exclude<OutputKey, keyof typeof historic> | keyof GlueDesign>}`
   | `audioFx${Bus}${LocalName<DeckKey>}`
-  | `audioFx${TrackId}${LocalName<ReverbKey | HoleKey>}`
+  | `audioFx${TrackId}${LocalName<LocalKey>}`
 export type InsertState = Record<InsertKey, number>
 type Range = readonly [string, number, number, number, string]
 export const insertDefaults = {} as InsertState
@@ -66,7 +71,7 @@ const create = (id: TrackId) => {
   const keys = {} as Record<DeviceKey, Binding>
   const label = trackName(id)
   function bind(key: DeviceKey, device: Processor, value: number, range: Range, help: string) {
-    if ((id === 'Master' && device !== 'Reverb' && device !== 'BLKH0LE') || (isReturn(id) && device === 'Tape')) {
+    if ((id === 'Master' && (device === 'EQ' || device === 'Glue' || device === 'Tape')) || (isReturn(id) && device === 'Tape')) {
       keys[key] = key as MasterKey
       return
     }
@@ -91,6 +96,9 @@ const create = (id: TrackId) => {
   for (const key of deckFields) bind(key,'Tape',tape.defaults[key],tape.controls[key],tape.advice[key])
   for (const key of reverbFields) bind(key, 'Reverb', insertReverbDefaults[key], roomControls[key], roomAdvice[key])
   for (const key of holeFields) bind(key, 'BLKH0LE', blkhole.defaults[key], blkhole.controls[key], blkhole.advice[key])
+  for (const key of ventFields) bind(key, 'FUMAR0LE', fumarole.defaults[key], fumarole.controls[key], fumarole.advice[key])
+  for (const key of warmFields) bind(key, 'AUDIOWARMER', audiowarmer.defaults[key], audiowarmer.controls[key], audiowarmer.advice[key])
+  for (const key of gateFields) bind(key, 'Gate', gate.defaults[key], gate.controls[key], gate.advice[key])
   return keys
 }
 const mappings = new Map<TrackId, KeyMap>()

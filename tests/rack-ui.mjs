@@ -235,6 +235,9 @@ export async function checkRack(page) {
       ['EQ', 'eq-studio'],
       ['Tape', 'tape-studio'],
       ['Reverb', 'reverb-device'],
+      ['FUMAR0LE', 'fumarole-device'],
+      ['AUDIOWARMER', 'audiowarmer-device'],
+      ['Gate', 'gate-device'],
       ['BLKH0LE', 'blkhole-device'],
     ]) {
       await picker.locator(`[role="option"][data-id="${id}"]`).hover()
@@ -272,7 +275,16 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb'])
     await add('BLKH0LE')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE'])
+    await add('FUMAR0LE')
+    assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE'])
+    await add('AUDIOWARMER')
+    assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER'])
+    await add('Gate')
+    assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate'])
     assert.equal(await mixer.locator('rack-add face-picker').count(), 0)
+    await mixer.getByRole('button', { name: 'Remove Gate', exact: true }).click()
+    await mixer.getByRole('button', { name: 'Remove AUDIOWARMER', exact: true }).click()
+    await mixer.getByRole('button', { name: 'Remove FUMAR0LE', exact: true }).click()
     await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await mixer.getByRole('button', { name: 'Remove Reverb' }).click()
     await mixer.getByLabel('Position of Tape').press('Home')

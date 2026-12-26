@@ -60,6 +60,10 @@ export class PulseClock {
     }
     return undefined
   }
+  /** The step that plays now, or the first one still to come. */
+  beat(time: number): Readonly<Pulse> | undefined {
+    return this.beats.findLast(point => point.time <= time) ?? this.beats[0]
+  }
   clear() {
     this.beats.length = 0
   }

@@ -12,6 +12,9 @@ export const effectNames: Record<RackEffect, string> = {
   Tape: 'Tape',
   Reverb: 'Reverb',
   BLKH0LE: 'BLKH0LE',
+  FUMAR0LE: 'FUMAR0LE',
+  AUDIOWARMER: 'AUDIOWARMER',
+  Gate: 'Gate',
   Converter: 'Converter',
 }
 

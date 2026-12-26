@@ -44,7 +44,7 @@ import mixerSkin from './styles/mixer.css'
 
 const titles:Record<Editor,string>={
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  BLKH0LE:'BLKH0LE', Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
+  BLKH0LE:'BLKH0LE', FUMAR0LE:'FUMAR0LE', AUDIOWARMER:'AUDIOWARMER', Gate:'Gate', Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
 const maker = html`<div class="maker" aria-hidden="true">
   <div class="plate"><company-seal></company-seal><i>${brand.company}</i></div>
@@ -221,7 +221,7 @@ export class SoundMixer extends AudioPanel {
     this.track=track
     this.short=false
     if(device) {
-      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='BLKH0LE' || device==='Converter') this.effects.open(track,device)
+      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='BLKH0LE' || device==='FUMAR0LE' || device==='AUDIOWARMER' || device==='Gate' || device==='Converter') this.effects.open(track,device)
       else this.fold(device,false)
     }
     const request=++this.selectionId

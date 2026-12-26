@@ -1,0 +1,46 @@
+/* The canvas of FUMAR0LE and the two handles over it. */
+canvas {
+  touch-action: pan-y;
+  cursor: default;
+}
+button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--vent);
+  background: #140f12d9;
+  color: var(--vent);
+  font: 700 15px/1 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  touch-action: none;
+  cursor: grab;
+}
+/* A finger needs more room than the ring shows. */
+button::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+button:active { cursor: grabbing; }
+button:hover, button:focus-visible { background: var(--vent); color: #140f12; }
+.vent1 { --vent: #ff9a68; }
+.vent2 { --vent: #ecd873; }
+[data-off] { opacity: .45; border-style: dashed; }
+span {
+  inset: 13px 16px auto auto;
+  padding: 0;
+  background: none;
+  color: #eaddd8;
+  font: 13px/1.3 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  text-shadow: 0 1px 3px #0b0d15;
+}
+@media (forced-colors: active) {
+  button { border-color: ButtonText; color: ButtonText; }
+}
