@@ -26,6 +26,40 @@ export async function checkMixBanks(page, app) {
     if (!raw.some(n=>n>0) || mixed.some((n,i)=>Math.abs(n-raw[i]*Math.sin(.37*Math.PI/2))>1e-6))
       throw Error('MIX meter should follow the audio fader')
   })
+  // Step a brief stereo peak through the mounted MIX meter without
+  // depending on the playback waveform or the browser's frame cadence.
+  const peaks = await light.locator('stereo-meter').evaluate(async meter => {
+    const reader = meter.reader
+    let pair = [1, .25]
+    meter.reader = () => pair
+    await meter.updateComplete
+    const rails = [...meter.shadowRoot.querySelectorAll('.rail')]
+    const sample = now => {
+      meter.tick(now)
+      return rails.map(rail => ({
+        level: Number(rail.getAttribute('aria-valuenow')),
+        peak: new DOMMatrix(getComputedStyle(rail.querySelector('.hold')).transform).m41,
+      }))
+    }
+    const start = sample(100)
+    pair = [0, 0]
+    const held = sample(900)
+    const falling = sample(1100)
+    sample(5000)
+    const dark = !meter.hasAttribute('data-active')
+    const height = rails[0].getBoundingClientRect().height
+    meter.reader = reader
+    await meter.updateComplete
+    return {start, held, falling, dark, height}
+  })
+  assert.equal(peaks.height, 3)
+  assert.ok(peaks.start[0].peak > peaks.start[1].peak)
+  for (const i of [0,1]) {
+    assert.ok(peaks.held[i].level < peaks.start[i].level)
+    assert.equal(peaks.held[i].peak, peaks.start[i].peak)
+    assert.ok(peaks.falling[i].peak < peaks.held[i].peak)
+  }
+  assert.ok(peaks.dark)
   await light.click()
   await mixer.locator('.banks button[aria-pressed=true]').getByText('B',{exact:true}).waitFor()
   assert.deepEqual(await state(), before)

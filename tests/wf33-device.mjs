@@ -52,7 +52,14 @@ export async function checkWf33(page) {
     const end = await grip.boundingBox()
     assert.ok(end.x > start.x && end.y < start.y && end.x + end.width < well.x + well.width && end.y > well.y)
     assert.deepEqual(await view.evaluate(el => [el.settings.audioWf33X, el.settings.audioWf33Y]), [100, 100])
-    await page.mouse.click(well.x + well.width / 2, well.y + well.height / 2)
+    await tuned()
+    await grip.dblclick()
+    assert.deepEqual(await tuned(), [{ audioWf33X: 0, audioWf33Y: 0 }])
+    await grip.dblclick()
+    assert.deepEqual(await tuned(), [], 'centering twice makes no extra edit')
+    await page.mouse.click(well.x + well.width * .1, well.y + well.height * .9, { clickCount: 2 })
+    assert.deepEqual(await tuned(), [{ audioWf33X: -80, audioWf33Y: -80 }], 'pad taps still set the blend')
+    await grip.dblclick()
     await tuned()
     await key('Eight').click()
     assert.deepEqual(await tuned(), [{ audioWf33Path: 2 }])
@@ -69,6 +76,10 @@ export async function checkWf33(page) {
     assert.equal(audioWf33X, 100)
     assert.ok(audioWf33Y > 40 && audioWf33Y < 60, String(audioWf33Y))
     await tuned()
+
+    await grip.dblclick()
+    assert.deepEqual(await tuned(), [{ audioWf33X: 0, audioWf33Y: 0 }])
+    assert.equal(await view.evaluate(el => el.settings.audioWf33Path), 2, 'reset keeps the Eight path')
 
     // An LFO holds the stick to the right. A drag straight up keeps the scene's own value.
     await view.evaluate((el) => {

@@ -58,11 +58,16 @@ export class VectorField extends LitElement {
     if (place[0] !== this.own[0] || place[1] !== this.own[1]) emit<FieldPlace>(this, 'place', place)
   }
   private readonly grab = (event: PointerEvent) => {
+    // The grip takes its own pointer capture so the browser delivers
+    // double-clicks to it. Ignore its bubbling press at the well.
+    if (this.pull.active) return
     const before = this.own
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    const target = event.currentTarget as HTMLElement
+    const box = target.closest('.well')?.getBoundingClientRect()
+    if (!box) return
     // The grip travels inside the socket. Dragging it directly follows the
     // hand. The full pad still accepts fine drags and taps at the corners.
-    const grip = event.target instanceof Element && event.target.closest('.cap')
+    const grip = target.classList.contains('cap')
     const travel = grip ? .25 : .5
     this.pull.start(event, {
       press: () => !grip && this.put(((event.clientX - box.x) / box.width) * 2 - 1, 1 - ((event.clientY - box.y) / box.height) * 2),
@@ -91,7 +96,11 @@ export class VectorField extends LitElement {
         <i class="own" style=${`left:${across(own)}%;top:${down(own)}%`}></i>` : nothing}
       <i class="shaft" style=${shaft}></i>
       <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%`}>
-        <i class="shade"></i><i class="cap"></i></div>
+        <i class="shade"></i><i class="cap" @pointerdown=${this.grab}
+          @dblclick=${(event: MouseEvent) => {
+            event.stopPropagation()
+            this.put(0, 0)
+          }}></i></div>
     </div>`
   }
 }

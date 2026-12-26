@@ -272,7 +272,9 @@ strong, .gates { grid-area: switches; }
 }
 .mix-light stereo-meter {
   grid-area: auto;
-  --stereo-compact: 2px;
+  --stereo-compact: 3px;
+  /* Keep one dark pixel between the amber fill and the held peak. */
+  --stereo-hold: linear-gradient(to right, #07191e 1px, #a2fff5 1px) right / 3px 100% no-repeat;
   --stereo-gap: 1px;
   --aqua: #ffbf4b;
   pointer-events: none;

@@ -2,7 +2,7 @@
 
 A small vector synthesizer. Open **Apps → Voices & drones → WF-33** and press **Vapor**, **Chimes** or **Engine**. Press the lit button again to turn it off.
 
-Every note plays four elements at once, one for each corner of the field. **Drag the grip** to pivot the stick toward a voice. Click anywhere in the square to set the blend directly. Hold Shift while dragging for fine adjustments. In a corner that element is alone.
+Every note plays four elements at once, one for each corner of the field. **Drag the grip** to pivot the stick toward a voice. Double-click the grip to center both axes. Any path or modulation keeps running around that center. Click the pad to set the blend directly. Hold Shift while dragging for fine adjustments. In a corner that element is alone.
 
 | Sound | Plays | Upper corners | Lower corners |
 | --- | --- | --- | --- |

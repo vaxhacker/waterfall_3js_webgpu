@@ -163,7 +163,7 @@ export class MixStrip extends SettingsPanel {
     const id = this.track
     return this.otherScene ? html`<button class="mix-light" type="button"
           aria-label=${'Edit '+name+' on '+this.otherScene}
-          data-tip=${this.otherScene+' · '+name+'. Edit this channel without moving the crossfader.'}
+          data-tip=${this.otherScene+' · '+name+'. The mint marks hold recent peaks. Click to edit without moving the crossfader.'}
           @click=${()=>emit(this,'flip-channel',id)}>MIX
           ${keyed(this.otherScene, html`<stereo-meter compact .bus=${id} .label=${this.otherScene+' '+name}
             .reader=${this.paused ? undefined : this.otherReader}></stereo-meter>`)}

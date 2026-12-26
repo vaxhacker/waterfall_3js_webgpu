@@ -144,7 +144,7 @@ export class Wf33Studio extends InstrumentPanel {
       [clamp(live[0] + size * right), clamp(live[1] + size * up)])
     return html`<vector-field .corners=${cornersOf[wf33SoundAt(s)]?.() ?? []} .own=${own} .now=${this.stick ?? live}
       .way=${size ? way : []} ?on=${s.audioWf33 > 0 && !this.blocked} @place=${this.place}
-      hint="Drag the stick. Each corner holds one element of the sound."></vector-field>`
+      hint="Drag toward a corner to bring out its voice. Double-click the grip to center the blend."></vector-field>`
   }
   private paths() {
     const path = wf33PathAt(this.settings)

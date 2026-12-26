@@ -522,7 +522,7 @@ Press **L** or choose **Apps → Mixer**. Drag its title bar to keep the desk op
 
 In **A/B mix**, **Active** includes sources from both scenes. The highlighted **A** or **B** key and the window title tell you which scene you’re editing.
 
-1. Look for an amber **MIX** light. Its tiny level bars show the other scene’s contribution to that channel. “Off here” means the source is off on your current side.
+1. Look for an amber **MIX** light. Its tiny level bars show the other scene’s contribution to that channel. The mint marks hold the left and right peaks for just under a second before falling back. “Off here” means the source is off on your current side.
 2. Hover over **MIX** to see the other scene’s name. Click it to edit that channel on the other side. Playback and the crossfader continue as before.
 3. Use the **A** and **B** keys at the top to switch back and forth on the same channel. Separate instrument windows and Sens0R still follow the picture.
 
