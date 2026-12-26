@@ -299,6 +299,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .vents { grid-area: vents; justify-self: center; width: 45px; height: 90px; background: repeating-linear-gradient(90deg, #070808 0 3px, transparent 3px 7px); }
 .value {
   grid-area: value;
+  /* The transparent corners of the rotating wheel can extend past the case. */
+  overflow-x: clip;
   display: grid;
   align-content: start;
   padding-top: 10px;
@@ -422,7 +424,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   grid-template: 48px 56px auto auto auto / 92px 92px 1fr;
   grid-template-areas: 'head head head' 'sounds sounds sounds' 'glass glass glass' 'pages pages pages' 'volume value layers';
 }
-[data-phone] header { gap: 10px; padding: 0 4px; }
+[data-phone] header { container: wf-header / inline-size; gap: 10px; padding: 0 4px; }
 [data-phone] header maker-mark { --maker-size: 16px; }
 [data-phone] h1 svg { width: 126px; height: 19.5px; }
 [data-phone] h1 span { font-size: 9.5px; letter-spacing: 0; }
@@ -450,6 +452,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-phone] .sound { font-size: 20px; }
 [data-phone] .fader { height: 182px; --travel: 96px; }
 [data-phone] .strip parameter-routes::part(socket) { width: 32px; height: 28px; }
+
+/* In a narrow standalone window, keep the module name and sound label in view. */
+@container wf-header (width < 350px) {
+  [data-phone] header maker-mark { display: none; }
+}
 
 /* Leave room for the rails and full-height layer keys in a phone mixer. */
 @container studio-chain (width < 440px) {

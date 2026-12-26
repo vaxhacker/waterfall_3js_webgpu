@@ -213,7 +213,7 @@ async function checkMixerRack(page) {
 }
 
 async function checkLayout(host, rack, inMixer) {
-  const widths = inMixer ? [1100, 924, 784, 700, 640, 590, 420, 360, 288, 1100] : [374, 565, 600, 617, 618, 627, 640]
+  const widths = inMixer ? [1100, 924, 784, 700, 640, 590, 420, 360, 288, 1100] : [302, 320, 342, 356, 370, 374, 565, 600, 617, 618, 627, 640]
   for (const width of widths) {
     await host.evaluate(async (el, width) => {
       el.style.width = `${width}px`
@@ -222,7 +222,7 @@ async function checkLayout(host, rack, inMixer) {
     const layout = await rack.evaluate(el => {
       const box = css => [...el.shadowRoot.querySelectorAll(css)].map(item => item.getBoundingClientRect()).filter(item => item.width)
       const [face] = box('.main'), [screen] = box('.glass')
-      const ears = box('.ear'), controls = box('.pad, .value .knob')
+      const ears = box('.ear'), controls = box('header > *, .pad, .value .knob')
       return {
         phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
         width: el.clientWidth,
@@ -239,7 +239,7 @@ async function checkLayout(host, rack, inMixer) {
     })
     const { phone, width: panelWidth, out, over, left, right, clipped, marks, screws } = layout
     const label = `${inMixer ? 'Mixer' : 'App'} ${width}px, panel ${panelWidth}px`
-    if (inMixer) assert.equal(layout.overflow, false, label)
+    assert.equal(layout.overflow, false, label)
     assert.equal(phone, panelWidth < 618, label)
     assert.deepEqual({ out, over, clipped }, { out: false, over: false, clipped: false }, label)
     assert.deepEqual([left, right, marks, screws], inMixer ? [2, 2, 2, 8] : [0, 0, 0, 0], label)
