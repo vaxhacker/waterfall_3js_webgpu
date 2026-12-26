@@ -1025,6 +1025,14 @@ fn foldLight(rgb:vec3f,crest:f32,strength:f32)->vec3f{
   let gain=(1.+.13*crest-.39*valley)*(1.-(excess-shoulder)/max(.001,y));
   return rgb*mix(1.,gain,strength);
 }
+// A channel at the lip should not paint a dark stripe all the way to
+// the pool. Let the two moving scales of the sheet take over as it falls.
+// Keep the original masks for ice and for the other materials.
+fn sheetStreak(lip:f32,front:f32,swirl:f32,age:f32,water:f32)->f32{
+  let travel=smoothstep(.07,.77,age)*water;
+  let packet=.5+.78*(front-.5)+.52*(swirl-.5);
+  return smoothstep(.25,.61,mix(lip,packet,travel));
+}
 fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:f32,threads:bool,
   waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
   if(g.ice.x>.999){discard;}
@@ -1060,7 +1068,11 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     brim/=mix(.5,1.,smoothstep(-.06,.4,t+.2*(front-.5)+.12*(strands-.5)));
   }
   let edge=(1.-smoothstep(0.39,0.5,brim));
-  let streak=smoothstep(0.25,0.61,flowNoise(vec2f(track*3.1+t*0.23+.46*front,8.5)));
+  let phases=stirred(vec2f(track,6.48-p.y));
+  let waterPart=phaseShare(0.,phases.weights);
+  let photoWater=waterPart>0.&&photoSheet();
+  let lipDepth=flowNoise(vec2f(track*3.1+t*.23+.46*front,8.5));
+  let streak=sheetStreak(lipDepth,front,swirl,t,select(0.,waterPart*(1.-g.ice.x),photoWater));
   let liquidAlpha=sat((clump*0.48+strands*0.52-0.29-r.layer*0.097)*4.9)*edge*(0.33+streak*0.67);
   let ice=g.ice.x;
   // Ice grows fastest at the margins, leaving a continuous central
@@ -1075,9 +1087,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     open=smoothstep(ice-.2,ice+.21,thawLine)*(1.-smoothstep(.83,1.,ice));
   }
   var alpha=liquidAlpha*min(1.,pulse*3.)*open;
-  let phases=stirred(vec2f(track,6.48-p.y));
   let resin=phaseShare(3.,phases.weights)+phaseShare(6.,phases.weights);
-  let waterPart=phaseShare(0.,phases.weights);
   let gritWeight=phaseShare(12.,phases.weights);
   let metal=phaseShare(2.,phases.weights);
   var capillary=vec3f(0.);
@@ -1105,7 +1115,6 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     // A thin film at the lip draws out into separate cords.
     alpha=mix(alpha,taper*open*rope*pulse*(.94+.06*cord.y),treacle);
   }
-  let photoWater=waterPart>0.&&photoSheet();
   let airy=select(0.,whiteLight(),photoWater);
   let surging=select(0.,surgeAmount(),photoWater&&r.feed<0.);
   let section=waterSection(t,discharge);
