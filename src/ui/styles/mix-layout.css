@@ -44,3 +44,7 @@ footer {
   }
 }
 footer { flex-wrap: wrap; }
+mix-tools { display: block; min-width: 0; flex: 1 0 min(182px, 100%); }
+@container (width < 530px) {
+  mix-tools { flex-basis: 100%; order: -1; }
+}
