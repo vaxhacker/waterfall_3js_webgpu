@@ -29,7 +29,7 @@ export type MixAction = 'cancel' | 'keep' | 'apply'
 export class SceneCrossfader extends MixPart {
   static override styles = [...super.styles, layout, button, actions, crossfader]
   static override properties = {
-    expanded: { state: true }, desk: { state: true },
+    expanded: { state: true }, desk: { reflect: true },
     watchVideo: { attribute: false }, black: { type: Boolean },
     live: { attribute: false },
     notice: {},

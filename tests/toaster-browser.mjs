@@ -177,6 +177,10 @@ export async function checkToaster(page) {
     await lever.waitFor()
     await ready()
     await fits(sheet, 'desk', true)
+    if (width === 844) {
+      const panel = await sheet.boundingBox(), rail = await slider.boundingBox()
+      assert.ok(panel.x + panel.width <= rail.x, 'landscape keeps the fader clear')
+    }
     await button(desk, 'Moves').click()
     await fits(desk.locator('.grid'), 'keys', true)
     await shot(`desk-${width}`)

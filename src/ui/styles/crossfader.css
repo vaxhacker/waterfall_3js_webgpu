@@ -89,3 +89,11 @@ footer button.toaster[aria-expanded=true] { color: #081628; background: #7df3dc;
   footer { gap: 4px; }
   footer button { padding-inline: 6px; }
 }
+/* In phone landscape there is room beside the transport, but rarely above it. */
+@media (min-width: 780px) and (max-height: 427px) {
+  :host([desk]) {
+    width: min(760px, calc(100vw - 2 * var(--edge, 12px) - 378px));
+    translate: calc(-50% + 189px);
+  }
+  aside.switcher { width: 368px; left: -378px; translate: 0; }
+}
