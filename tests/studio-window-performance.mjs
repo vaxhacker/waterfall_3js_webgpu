@@ -22,11 +22,13 @@ const bundle = await build({
     import { LitElement } from 'lit'
     import { CascadeLab } from './src/main'
     import { defaults } from './src/sim/settings'
+    import { arrival } from './src/sim/arrival'
     import { advanceLive } from './src/sim/modulation'
     import { riverFlow } from './src/sim/environment'
     import { fallTime } from './src/sim/nappe'
     class WindowFixture extends CascadeLab {
       static element = LitElement
+      steelLevel(settings) { return arrival(settings, 'audioSteel') }
       advanceTransport(dt) {
         const { live, sim } = this.lab
         sim.transit.advance(live, dt, riverFlow(live), fallTime(live), sim.time)
