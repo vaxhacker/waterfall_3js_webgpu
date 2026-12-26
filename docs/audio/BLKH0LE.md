@@ -31,11 +31,11 @@ Power, Freeze, Infinite and Mix keep their positions when you select a program. 
 
 The eight lines of the [processor](../../src/sim/blkhole-processor.ts) run in an AudioWorklet. The [insert](../../src/sim/blkhole.ts) loads when needed and keeps a dry route if a worklet is unavailable. Reordering across the short digital reverb preserves the long tail. The short reverb must restart in that case to prevent a feedback path while the rack changes.
 
-The [unit checks](../../tests/blkhole.test.mjs) cover control ownership, older files, settings and decay. The [browser measurements](../../tests/blkhole-browser.mjs) measured a 15.01 dB drop over 60 seconds at the 240 s setting. That measurement checks the decay slope over the first minute.
+The [unit checks](../../tests/blkhole.test.mjs) cover control ownership, older files, settings and decay. With Decay at 240 s the original model dropped 14.95 dB over the first minute in the unit check. The [browser checks](../../tests/blkhole-browser.mjs) cover live pedal gestures and offline stereo tails at 32, 44.1, 48 and 96 kHz.
 
 ## Vintage emulation and live Hold
 
-**Freeze** latches the current cloud and closes its input. **Hold** does that only while a finger, mouse button, Space or Enter stays down. Release returns to the current switches. **Infinite** keeps accepting sound while decay is suspended. Hold works on the running insert and never writes into scene history. Turning off the effect or taking Mix to zero clears its memory.
+**Freeze** latches the current cloud and closes its input. **Hold** does that only while a finger, mouse button, Space or Enter stays down. Release returns to the current switches. Escape or leaving the window also releases Hold. **Infinite** keeps accepting sound while decay is suspended. Hold works on the running insert and never writes into scene history. Turning off the effect or taking Mix to zero clears its memory.
 
 Use **Vintage emulation** to audition the same settings through four networks. Original keeps the previous response. DSP4000 uses more closely spaced paths, less motion and darker recirculation. H8000 staggers short and long paths. Space packs the reflections closer and softens the top. A new model or Size waits for both sustain switches and the pedal to release. Presets include the model and preserve Mix, power and the sustain switches.
 

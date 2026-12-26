@@ -11,6 +11,7 @@ export class PerformancePad extends LitElement {
     hint: {},
     active: { type: Boolean },
     momentary: { type: Boolean },
+    disabled: { type: Boolean },
     held: { state: true },
     preview: { attribute: false },
     levels: { attribute: false },
@@ -20,6 +21,7 @@ export class PerformancePad extends LitElement {
   declare hint: string
   declare active: boolean
   declare momentary: boolean
+  declare disabled?: boolean
   declare private held?: boolean
   declare preview?: () => (() => void) | undefined
   declare levels?: readonly number[]
@@ -29,14 +31,14 @@ export class PerformancePad extends LitElement {
   private release: (() => void) | undefined
 
   private begin(pointer?: number) {
-    if (this.pressing) return
+    if (this.disabled || this.pressing) return
     this.pressing = true
     this.pointer = pointer
     window.addEventListener('blur', this.cancel)
     document.addEventListener('visibilitychange', this.cancel)
     if (!this.preview) return
     const play = () => {
-      if (!this.pressing || !this.isConnected) return
+      if (!this.pressing || !this.isConnected || this.disabled) return
       this.held = true
       this.release = this.preview?.()
     }
@@ -63,7 +65,7 @@ export class PerformancePad extends LitElement {
     super.disconnectedCallback()
   }
   private down(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary || this.pressing) return
+    if (this.disabled || e.button !== 0 || !e.isPrimary || this.pressing) return
     const button = e.currentTarget as HTMLElement
     button.setPointerCapture(e.pointerId)
     this.begin(e.pointerId)
@@ -83,10 +85,13 @@ export class PerformancePad extends LitElement {
     e.stopPropagation()
     e.preventDefault()
   }
+  protected override willUpdate() {
+    if (this.disabled) this.cancel()
+  }
   protected override render() {
-    return html`<button type="button" aria-label=${this.label} aria-pressed=${this.held || this.active || false}
+    return html`<button part="button" type="button" ?disabled=${this.disabled} aria-label=${this.label} aria-pressed=${this.held || this.active || false}
       class=${this.held ? 'held' : ''}
-      aria-description=${this.hint + ' Hold to audition. Release to restore.' + (this.momentary ? '' : ' Tap to apply.')}
+      aria-description=${this.momentary ? this.hint : this.hint + ' Hold to audition. Release to restore. Tap to apply.'}
       data-tip=${this.hint}
       @pointerdown=${this.down} @pointerup=${this.up} @pointercancel=${this.cancel}
       @lostpointercapture=${this.cancel} @blur=${this.cancel} @keydown=${this.key} @keyup=${this.key}
