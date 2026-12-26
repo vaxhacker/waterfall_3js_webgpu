@@ -1,17 +1,16 @@
 # Field Recorder
 
-Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses the four-channel **Glass rain** take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare, or **Reverb only** to hear just the reflections. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
+Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses the four-channel **Glass rain** take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
 
 The input is the recording on the **Recording** strip. The five stereo takes are Flowing water, River falls, Mühlgraben, Shore wash and Canopy rain. The recorder never requests access to a microphone. Other instruments, including Grains, keep their own sources.
 
 ## Try a setup
 
-1. Choose **River falls**, then **Load setup → Across the gorge**.
+1. Choose **River falls**, then **Setup → Across the gorge**.
 2. Drag the mic from the bank toward the crest. Dotted lines mark the bank, pool and crest. Adjust **Reach** to move a little beyond a line. **Height** covers 0 to 450 cm.
 3. Turn the arrow to aim, then adjust **Tilt**. With a mic or its arrow focused, the arrow keys move or turn it. Shift gives larger key steps and finer pointer movement. Escape cancels a drag.
 4. Click the selected mic’s picture to change its capsule. Pick **+** to add one of up to eight mics. Every stand accepts all thirteen types.
-5. Use **Channel** to set pan, stereo width, send and trim. **M** mutes a mic. **S** solos it, including an otherwise muted mic. Press **S** again to restore the mix. **Remove** or Delete takes it off the stage. Removing the last mic restores the original recording.
-6. Choose **Copy A to B** to hold the current setup while you edit B. Compare A and B without restarting the tape. Both setups stay in this panel until it closes. The active mic settings travel with the scene.
+5. Select a stand and open **Channel** to adjust just that microphone. **Mute** silences it. **Solo** lets you hear it on its own. Choose **Remove** or press Delete to take it off the map. Removing the last mic restores the original recording.
 
 The waterfall illustration guides placement. The sound comes from the selected take. On a stereo recording, distance, apparent direction and height are modeled using the original left and right channels. Moving a stand does not recover sounds that the recorder missed.
 
@@ -26,11 +25,9 @@ To compare directionality, put a stand in the middle of **Pool**. Aim the **Long
 
 These are tonal and directional approximations. Only directional mics use Tilt. The stereo output works over headphones or a pair of speakers.
 
-## Shape the room
+## Pick a space
 
-**Scene** uses the landscape’s estimate of decay, absorption, scattering and reflection timing when available. **Open river**, **Gorge** and **Under stone** use fixed spaces. Changing pre-delay, decay, damping or diffusion copies what you are hearing into **Custom** before adjusting that control. You can switch back to your custom values after sampling a preset.
-
-Each channel has its own **Send**. **Room mix** balances the direct mic signal with the common reverb. **Mic blend** mixes that result with the original recording. Reverb only listens directly to the return. If it is quiet, check that a mic is open and its Send is above zero.
+**Scene** follows the landscape when available. Try **Open river** for short reflections, **Gorge** for a long echo or **Under stone** for a darker sound. Adjust **Room** to change how much of the reflection you hear. The **Mics** slider blends that perspective with the original. These choices save with the scene.
 
 ## Glass rain
 

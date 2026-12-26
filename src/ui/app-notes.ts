@@ -235,7 +235,7 @@ export const appNotes = {
     'Build a night chorus of cricket calls and vary its rhythm.',
     'A little reed cage hangs in the open window of the station.'),
   field: note(['audio', 'microphones', 'nature'],
-    'Trim a recording, place up to eight microphones and shape their reverb.',
+    'Pick a recording, move the microphones and listen from the pool or crest.',
     'A reel of river sounds from a suitcase found in the reeds.'),
   apollo: note(['audio', 'samples', 'space'],
     'Scatter real mission recordings, radio calls and telemetry through the mix.',

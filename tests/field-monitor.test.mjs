@@ -164,8 +164,8 @@ test('all mic parameters belong to Field, survive sharing and default to dry on 
   }
   assert.deepEqual(m.validateSettings(legacy), m.defaults)
   assert.equal(m.defaults.audioFieldRigEnable, 0)
-  const changed = { ...m.preset(0), ...m.arrange(5), audioFieldMic8Aim: 75, audioFieldRigDecay: 4.12,
-    audioFieldRigSpace: 4, routes: { audioFieldMic3Height: 4, audioFieldRigDecay: 2 } }
+  const changed = { ...m.preset(0), ...m.arrange(5), audioFieldMic8Aim: 75, audioFieldRigWet: 41,
+    audioFieldRigSpace: 2, routes: { audioFieldMic3Height: 4, audioFieldRigWet: 2 } }
   const patch = JSON.parse(JSON.stringify(m.presetPatch(0, changed)))
   const read = m.validateSettings(m.restorePatch(0, patch, () => Error('bad')))
   for (const key of [...m.micKeys, 'routes', 'audioGrains', 'audioLevel', 'audioFieldTake']) assert.deepEqual(read[key], changed[key], key)

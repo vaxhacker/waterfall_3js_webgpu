@@ -21,7 +21,7 @@ export const capsules = [
 export const stands = [1, 2, 3, 4, 5, 6, 7, 8] as const
 export type Stand = (typeof stands)[number]
 export const tracks = ['Bank', 'Pool', 'Crest'] as const
-export const rooms = ['Scene', 'Open river', 'Gorge', 'Under stone', 'Custom'] as const
+export const rooms = ['Scene', 'Open river', 'Gorge', 'Under stone'] as const
 export const parts = ['Model', 'Rail', 'Across', 'Depth', 'Height', 'Aim', 'Tilt', 'Pan', 'Width', 'Level', 'Send', 'Mute'] as const
 export type Part = (typeof parts)[number]
 export const micKey = <N extends Stand, K extends Part>(n: N, part: K) => `audioFieldMic${n}${part}` as const
@@ -50,13 +50,8 @@ export const fieldMics = defineDials({
   audioFieldRigEnable: [0, 'Mic rack enabled', 0, 1, 1, '', 'Switch Field Recorder between the original loop and the microphones.'],
   audioFieldRigListen: [0, 'Listen to mic', 0, 8, 1, '', 'Hear one mic, or choose zero to hear the mix.'],
   audioFieldRigMix: [100, 'Mic blend', 0, 100, 1, '%', 'Blend the processed perspective with the original take.'],
-  audioFieldRigSpace: [0, 'Recording space', 0, 4, 1, '', 'Follow the landscape or choose a fixed acoustic space.'],
-  audioFieldRigDecay: [1.35, 'Tail length', 0.12, 6.2, 0.01, 's', 'How long reflections take to taper away.'],
-  audioFieldRigDamp: [38, 'High damping', 0, 100, 1, '%', 'Soften high frequencies with each reflection.'],
-  audioFieldRigPre: [18, 'First reflection', 1, 160, 1, 'ms', 'Delay between the direct sound and the early reflections.'],
-  audioFieldRigDiffuse: [73, 'Diffusion', 0, 100, 1, '%', 'Spread distinct reflections into a smooth tail.'],
+  audioFieldRigSpace: [0, 'Recording space', 0, rooms.length - 1, 1, '', 'Follow the landscape or choose a fixed acoustic space.'],
   audioFieldRigWet: [34, 'Room mix', 0, 100, 1, '%', 'Control the balance of direct and reflected sound.'],
-  audioFieldRigReturn: [0, 'Solo reverb', 0, 1, 1, '', 'Audition just the reflections on the Recording strip.'],
   ...channels,
 })
 export type FieldMix = typeof fieldMics.defaults
@@ -118,7 +113,7 @@ export function fieldFrame(s: FieldMix, area?: FieldArea) {
       width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,
     }
   })
-  return { mics, space: { ...fieldSpace(s, area), wet: s.audioFieldRigWet / 100, solo: s.audioFieldRigReturn >= .5 } }
+  return { mics, space: { ...fieldSpace(s, area), wet: s.audioFieldRigWet / 100 } }
 }
 
 export function fieldSpace(s: FieldMix, area?: FieldArea) {
@@ -128,24 +123,10 @@ export function fieldSpace(s: FieldMix, area?: FieldArea) {
     : choice === 1 ? { decay: .43, cutoff: 11500, diffuse: .42, pre: .009 }
       : choice === 2 ? { decay: 3.55, cutoff: 6700, diffuse: .85, pre: .093 }
         : choice === 3 ? { decay: 1.93, cutoff: 3200, diffuse: .64, pre: .027 }
-          : { decay: s.audioFieldRigDecay, cutoff: 15000 * .055 ** (s.audioFieldRigDamp / 100),
-            diffuse: s.audioFieldRigDiffuse / 100, pre: s.audioFieldRigPre / 1000 }
+          : { decay: 1.35, cutoff: 15000 * .055 ** .38, diffuse: .73, pre: .018 }
 }
 
 export type FieldArea = { decay: number; cutoff: number; scatter: number; predelay: number }
-
-/** The first manual edit starts from the sound on the dial, including
- * a scene's current reflections. Selecting another space keeps the custom one. */
-export function roomDials(s: FieldMix, area?: FieldArea) {
-  const space = fieldSpace(s, area)
-  const round = (v: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, v)))
-  return {
-    audioFieldRigDecay: round(space.decay * 100, 12, 620) / 100,
-    audioFieldRigDamp: round(100 * Math.log(space.cutoff / 15000) / Math.log(.055), 0, 100),
-    audioFieldRigPre: round(space.pre * 1000, 1, 160),
-    audioFieldRigDiffuse: round(space.diffuse * 100, 0, 100),
-  }
-}
 
 /** A new mic gets a clear seat where possible. A swap changes just the
  * capsule, so there is no level jump from resetting the fader or the send. */
@@ -154,7 +135,7 @@ export function fitMic(s: FieldMix, n: Stand, model: number): Partial<FieldMix> 
   if (!model) {
     const last = !stands.some(k => k !== n && Math.round(s[micKey(k, 'Model')]))
     return { [key]: 0, ...(Math.round(s.audioFieldRigListen) === n ? { audioFieldRigListen: 0 } : {}),
-      ...(last ? { audioFieldRigEnable: 0, audioFieldRigReturn: 0 } : {}) }
+      ...(last ? { audioFieldRigEnable: 0 } : {}) }
   }
   if (Math.round(s[key])) return { [key]: model }
   const taken = stands.filter(k => Math.round(s[micKey(k, 'Model')])).map(k => placement(s, k))

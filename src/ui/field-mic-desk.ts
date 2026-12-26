@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { fieldRecordings } from '../sim/field-design'
-import { arrange, capsules, fieldMics, fitMic, layouts, micKey, micKeys, roomDials, rooms, stands, tracks,
+import { arrange, capsules, fieldMics, fitMic, layouts, micKey, micKeys, rooms, stands, tracks,
   type FieldMix, type Stand } from '../sim/field-mic-design'
 import type { FieldReader, FieldSource } from '../sim/field-monitor'
 import type { RoomState } from '../sim/field-room'
@@ -12,22 +12,21 @@ import { VisibleMeter } from './visible-meter'
 import './field-stand-map'
 import styles from './styles/field-mic-desk.css'
 
+const setups = layouts.map((label, i) => ({ label, mix: arrange(i) }))
 const pattern = {
   off: 'Select a capsule', eight: 'Figure eight', heart: 'Cardioid', dynamic: 'Dynamic', beam: 'Shotgun', dish: 'Narrow focus',
   omni: 'Omnidirectional', pair: 'Stereo', sphere: 'Rotating stereo', water: 'Submerged', rock: 'Contact',
 }
 const groups = ['Vintage', 'Modern', 'Spatial', 'Special']
 const pick = (s: FieldMix, n: Stand) => Math.round(s[micKey(n, 'Model')])
-const mode = (s: FieldMix) => s.audioFieldRigEnable < .5 || (s.audioFieldRigMix === 0 && s.audioFieldRigReturn < .5)
-  ? 0 : s.audioFieldRigReturn >= .5 ? 2 : 1
-const copy = (s: FieldMix) => Object.fromEntries(micKeys.map(k => [k, s[k]])) as FieldMix
+const mode = (s: FieldMix) => s.audioFieldRigEnable >= .5 && s.audioFieldRigMix > 0 ? 1 : 0
 
 class FieldMicDesk extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
     active: { type: Boolean }, readField: { attribute: false }, selected: { state: true },
     cabinet: { state: true }, source: { attribute: false }, room: { state: true }, routeKey: { state: true },
-    saved: { state: true }, alternate: { state: true }, unavailable: { state: true }, page: { state: true },
+    unavailable: { state: true }, page: { state: true },
   }
   declare active: boolean
   declare readField?: FieldReader
@@ -35,12 +34,9 @@ class FieldMicDesk extends InstrumentPanel {
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
   private declare room: RoomState
-  private declare saved: FieldMix | undefined
-  private declare alternate: boolean
   private declare unavailable: string
   private declare page: 'Position' | 'Channel'
   private declare routeKey: keyof FieldMix
-  private knobState?: Settings
 
   constructor() {
     super()
@@ -53,8 +49,6 @@ class FieldMicDesk extends InstrumentPanel {
   }
 
   protected override get directEdits() { return true }
-
-  protected override get dialValues() { return this.knobState ?? this.settings }
 
   private resetLevels() {
     for (const node of this.renderRoot.querySelectorAll<HTMLElement>('[data-meter]')) node.style.setProperty('--fill', '0%')
@@ -79,17 +73,17 @@ class FieldMicDesk extends InstrumentPanel {
     if (!Object.hasOwn(fieldMics.controls, key)) return
     this.routeKey = key as keyof FieldMix
     const match = key.match(/^audioFieldMic([1-8])(.+)$/)
+    if (key === 'audioFieldRigListen') this.page = 'Channel'
     if (match) {
       this.selected = Number(match[1]) as Stand
-      this.page = /Pan|Width|Send|Level/.test(match[2]!) ? 'Channel' : 'Position'
+      this.page = /Pan|Width|Send|Level|Mute/.test(match[2]!) ? 'Channel' : 'Position'
     }
     this.cabinet = false
   }
 
   private routeFocus(e: FocusEvent) {
-    const key = e.composedPath().map(item => item instanceof HTMLElement
-      ? item.localName === 'flow-slider' ? (item as HTMLElement & { param: string }).param : item.dataset.setting
-      : undefined).find(k => k && Object.hasOwn(fieldMics.controls, k))
+    const key = e.composedPath().map(item => item instanceof HTMLElement ? item.dataset.setting : undefined)
+      .find(k => k && Object.hasOwn(fieldMics.controls, k))
     if (key) this.routeKey = key as keyof FieldMix
   }
 
@@ -101,7 +95,7 @@ class FieldMicDesk extends InstrumentPanel {
   private hear(i: number) {
     const empty = !stands.some(n => pick(this.own, n))
     this.editOwn({
-      audioFieldRigEnable: i ? 1 : 0, audioFieldRigReturn: i === 2 ? 1 : 0,
+      audioFieldRigEnable: i,
       ...(i && !this.own.audioFieldRigMix ? { audioFieldRigMix: 100 } : {}),
       ...(i && empty ? fitMic(this.own, this.selected, 5) : {}),
     })
@@ -120,18 +114,7 @@ class FieldMicDesk extends InstrumentPanel {
 
   private apply(e: CustomEvent<Partial<Settings>>) {
     e.stopPropagation()
-    const patch = e.detail
-    const keys = Object.keys(patch)
-    const custom = Math.round(this.settings.audioFieldRigSpace) !== 4 &&
-      keys.some(k => /^audioFieldRig(Decay|Damp|Pre|Diffuse)$/.test(k))
-    this.edit(custom ? { ...roomDials(this.settings, this.source?.area), audioFieldRigSpace: 4, ...patch } : patch)
-  }
-
-  private compare() {
-    const snapshot = this.saved
-    this.saved = copy(this.own)
-    if (snapshot) this.editOwn(snapshot)
-    this.alternate = !this.alternate
+    this.edit(e.detail)
   }
 
   private choose(n: Stand) {
@@ -160,14 +143,17 @@ class FieldMicDesk extends InstrumentPanel {
     const picker = e.currentTarget as HTMLSelectElement
     if (picker.selectedIndex < 1) return
     this.editOwn(arrange(picker.selectedIndex - 1))
-    this.selected = 1
+    this.choose(1)
     this.cabinet = false
-    picker.selectedIndex = 0
+    this.page = 'Position'
   }
 
   private toolbar() {
     const s = this.settings
     const current = mode(s)
+    const base = this.own
+    const setup = setups.findIndex(({ mix }) => micKeys.every(key =>
+      key === 'audioFieldRigEnable' || base[key] === mix[key]))
     const take = Math.round(s.audioFieldTake)
     return html`<div class="sources">
       <label class="take">
@@ -177,19 +163,25 @@ class FieldMicDesk extends InstrumentPanel {
         </select>
       </label>
       <div class="buttons" role="group" aria-label="Audition recording">
-        ${['Original', 'Mics', 'Reverb only'].map((name, i) => html`<button type="button"
-          data-setting=${i === 2 ? 'audioFieldRigReturn' : i === 1 ? 'audioFieldRigEnable' : nothing}
-          aria-pressed=${current === i} aria-label=${name} aria-description=${i === 2 ? fieldMics.advice.audioFieldRigReturn : fieldMics.advice.audioFieldRigEnable}
+        ${['Original', 'Mics'].map((name, i) => html`<button type="button"
+          data-setting=${i === 1 ? 'audioFieldRigEnable' : nothing}
+          aria-pressed=${current === i} aria-label=${name} aria-description=${fieldMics.advice.audioFieldRigEnable}
           @click=${() => this.hear(i)}>${name}</button>`)}
       </div>
     </div>
     <div class="tools">
-      <select aria-label="Mic arrangement" @change=${this.arrange}>
-        <option value="" disabled selected>Load setup…</option>
-        ${layouts.map(label => html`<option>${label}</option>`)}
-      </select>
-      <button type="button" class="ab" @click=${this.compare} title="Keep two mic setups for comparison on this take">
-        ${this.saved ? this.alternate ? 'B → A' : 'A → B' : 'Copy A to B'}</button>
+      <label class="take"><span>Setup</span>
+        <select aria-label="Mic arrangement" @change=${this.arrange}>
+          <option value="" disabled .selected=${setup < 0}>Choose a setup…</option>
+          ${setups.map(({ label }, i) => html`<option .selected=${setup === i}>${label}</option>`)}
+        </select>
+      </label>
+      <label class="take"><span>Space</span>
+        <select aria-label="Recording space" data-setting="audioFieldRigSpace" aria-description=${fieldMics.advice.audioFieldRigSpace}
+          @change=${(e: Event) => this.edit({ audioFieldRigSpace: (e.target as HTMLSelectElement).selectedIndex })}>
+          ${rooms.map((label, i) => html`<option .selected=${Math.round(s.audioFieldRigSpace) === i}>${label}</option>`)}
+        </select>
+      </label>
       <span role="status">${this.info()}</span>
     </div>`
   }
@@ -206,13 +198,13 @@ class FieldMicDesk extends InstrumentPanel {
     return 'Waiting for the recording'
   }
 
-  private range(key: keyof FieldMix, label: string, disabled = false) {
+  private range(key: keyof FieldMix, label: string) {
     const [name, min, max, step, unit] = controls[key]
     const v = this.settings[key]
     const read = key.endsWith('Level') && v <= -60 ? '−∞' : Math.round(v) + unit
     return html`<label class="adjust" data-tip=${fieldMics.advice[key]}>
       <span>${label}</span>
-      <input type="range" ?disabled=${disabled} data-setting=${key} aria-label=${name} aria-description=${fieldMics.advice[key]}
+      <input type="range" data-setting=${key} aria-label=${name} aria-description=${fieldMics.advice[key]}
         aria-valuetext=${read} min=${min} max=${max}
         step=${step} .value=${String(v)} style=${`--value:${(v - min) / (max - min) * 100}%`}
         @dblclick=${() => this.edit({ [key]: fieldMics.defaults[key] })}
@@ -241,6 +233,7 @@ class FieldMicDesk extends InstrumentPanel {
     const m = capsules[id] ?? capsules[0]
     const rail = micKey(n, 'Rail')
     const orient = m.pattern === 'sphere' ? 'Rotate' : 'Aim'
+    const mute = micKey(n, 'Mute'), solo = Math.round(s.audioFieldRigListen) === n
     return html`<section class="inspector" aria-label=${`Mic ${n} controls`}>
       <button type="button" class="capsule" data-setting=${micKey(n, 'Model')} aria-expanded=${!!this.cabinet}
         aria-label=${`Choose mic ${n} · ${m.name}`} aria-description=${fieldMics.advice[micKey(n, 'Model')]}
@@ -269,58 +262,33 @@ class FieldMicDesk extends InstrumentPanel {
           ${this.range(micKey(n, 'Width'), 'Width')}
           ${this.range(micKey(n, 'Send'), 'Send')}
           ${this.range(micKey(n, 'Level'), 'Trim')}
-          <p>Send feeds the shared reverb. Trim sets this mic’s level.</p>`}
+          <div class="buttons">
+            <button type="button" ?disabled=${!id} data-setting=${mute} aria-label=${`Mute mic ${n}`} aria-pressed=${s[mute] >= .5}
+              aria-description=${fieldMics.advice[mute]}
+              @click=${() => this.edit({ [mute]: s[mute] >= .5 ? 0 : 1, ...(solo ? { audioFieldRigListen: 0 } : {}) })}>Mute</button>
+            <button type="button" ?disabled=${!id} data-setting="audioFieldRigListen" aria-label=${`Solo mic ${n}`} aria-pressed=${solo}
+              aria-description=${fieldMics.advice.audioFieldRigListen}
+              @click=${() => this.edit({ audioFieldRigListen: solo ? 0 : n })}>Solo</button>
+          </div>`}
     </section>`
   }
 
   private strip(n: Stand) {
     const s = this.settings, id = pick(s, n)
-    const key = micKey(n, 'Mute'), solo = Math.round(s.audioFieldRigListen) === n
+    const muted = s[micKey(n, 'Mute')] >= .5, solo = Math.round(s.audioFieldRigListen) === n
     const name = capsules[id]?.name ?? ''
-    return html`<div class="strip" ?data-selected=${this.selected === n} ?data-occupied=${!!id}>
-      <button type="button" class="pick" aria-label=${id ? `Select mic ${n}, ${name}` : `Add mic ${n}`}
+    return html`<div class="strip" ?data-selected=${this.selected === n} ?data-muted=${!!id && muted && !solo} ?data-solo=${!!id && solo}>
+      <button type="button" class="pick" aria-label=${id ? `Select mic ${n}, ${name}${solo ? ', solo' : muted ? ', muted' : ''}` : `Add mic ${n}`}
         aria-pressed=${this.selected === n} @click=${() => this.choose(n)}>
         <strong>0${n}</strong>${id ? html`<svg viewBox="0 0 44 84" aria-hidden="true">${micDrawing(id)}</svg>` : html`<span>+</span>`}
       </button>
       <div class="meter" aria-hidden="true"><i data-meter=${n}></i></div>
-      ${this.range(micKey(n, 'Level'), 'Level', !id)}
-      <div class="buttons">
-        <button type="button" ?disabled=${!id} data-setting=${key} aria-label=${`Mute mic ${n}`} class="mute" aria-pressed=${s[key] >= .5}
-          aria-description=${fieldMics.advice[key]}
-          @click=${() => this.edit({ [key]: s[key] >= .5 ? 0 : 1, ...(solo ? { audioFieldRigListen: 0 } : {}) })}>M</button>
-        <button type="button" ?disabled=${!id} data-setting="audioFieldRigListen" aria-label=${`Solo mic ${n}`} class="solo" aria-pressed=${solo}
-          aria-description=${fieldMics.advice.audioFieldRigListen}
-          @click=${() => this.edit({ audioFieldRigListen: solo ? 0 : n })}>S</button>
-      </div>
+      ${id && (solo || muted) ? html`<span>${solo ? 'Solo' : 'Mute'}</span>` : nothing}
     </div>`
-  }
-
-  private reverb() {
-    const s = this.settings
-    return html`<section class="room" aria-label="Field reverb">
-      <div class="space">
-        <label for="room">Reverb</label>
-        <select id="room" aria-label="Recording space" data-setting="audioFieldRigSpace" aria-description=${fieldMics.advice.audioFieldRigSpace}
-          @change=${(e: Event) => this.edit({ audioFieldRigSpace: (e.target as HTMLSelectElement).selectedIndex })}>
-          ${rooms.map((label, i) => html`<option .selected=${Math.round(s.audioFieldRigSpace) === i}>${label}</option>`)}
-        </select>
-        <small>${Math.round(s.audioFieldRigSpace) === 0 && !this.source?.area ? 'Default space' : 'Field return'}</small>
-      </div>
-      <div class="knobs" @tune=${this.apply}>
-        ${this.dial('audioFieldRigPre', 'Pre-delay')}
-        ${this.dial('audioFieldRigDecay', 'Decay')}
-        ${this.dial('audioFieldRigDamp', 'Damping')}
-        ${this.dial('audioFieldRigDiffuse', 'Diffusion')}
-        ${this.dial('audioFieldRigWet', 'Room mix')}
-        ${this.dial('audioFieldRigMix', 'Mic blend')}
-      </div>
-    </section>`
   }
 
   protected override render() {
     if (!this.active) return nothing
-    const s = this.settings
-    this.knobState = Math.round(s.audioFieldRigSpace) === 4 ? s : Object.assign(Object.create(s), roomDials(s, this.source?.area))
     return html`<div class="desk" @focusin=${this.routeFocus}>
       <svg class="inks" aria-hidden="true" width="0" height="0">${micInks}</svg>
       ${this.toolbar()}
@@ -331,8 +299,11 @@ class FieldMicDesk extends InstrumentPanel {
           @tune=${this.apply}></field-stand-map>`}
         ${this.inspector()}
       </div>
-      <section class="strips" aria-label="Microphone mixer">${stands.map(n => this.strip(n))}</section>
-      ${this.reverb()}
+      <section class="strips" aria-label="Microphone stands">${stands.map(n => this.strip(n))}</section>
+      <section class="blend" aria-label="Perspective">
+        ${this.range('audioFieldRigWet', 'Room')}
+        ${this.range('audioFieldRigMix', 'Blend')}
+      </section>
       ${this.pins ? html`<div class="routes">
         <span>Map · ${controls[this.routeKey][0]}</span>
         ${this.routing(this.routeKey)}

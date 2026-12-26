@@ -12,7 +12,7 @@ const { outputFiles } = await build({
 })
 const api = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const { capsules, fieldMics, micKey, micKeys, stands, fitMic, placement, moveMic, nudgeMic, wrapAim, arrange,
-  fieldFrame, roomDials, fieldRoomProcessor, fieldRoomSource } = api
+  fieldFrame, rooms, fieldRoomProcessor, fieldRoomSource } = api
 const clean = { ...fieldMics.defaults, audioFieldRigEnable: 1, audioFieldRigWet: 0 }
 
 test('Each of eight stands accepts all thirteen profiles and keeps placement when swapped', () => {
@@ -21,7 +21,10 @@ test('Each of eight stands accepts all thirteen profiles and keeps placement whe
   assert.equal(capsules.filter(m => m.pattern === 'sphere').length, 1)
   assert.equal(capsules.length - 1, 13)
   assert.equal(capsules[13].pattern, 'dish')
-  assert.equal(new Set(micKeys).size, 106)
+  assert.equal(new Set(micKeys).size, 8 * 12 + 5)
+  assert.deepEqual(micKeys.filter(key => key.startsWith('audioFieldRig')), [
+    'audioFieldRigEnable', 'audioFieldRigListen', 'audioFieldRigMix', 'audioFieldRigSpace', 'audioFieldRigWet',
+  ])
   const s = { ...clean }
   for (const n of stands) {
     Object.assign(s, fitMic(s, n, 5))
@@ -76,24 +79,24 @@ test('Solo previews muted stands, deletion clears solo, the last removal returns
   Object.assign(s, fitMic(s, 1, 0))
   assert.equal(s.audioFieldRigListen, 0)
   assert.ok(fieldFrame(s).mics[1])
-  s.audioFieldRigReturn = 1
   Object.assign(s, fitMic(s, 2, 0))
-  assert.equal(s.audioFieldRigReturn, 0)
   assert.equal(s.audioFieldRigEnable, 0)
   for (let i = 0; i < 6; i++) assert.equal(fieldFrame(arrange(i)).mics.filter(Boolean).length, [1, 1, 2, 1, 2, 8][i])
 })
 
-test('Room controls duplicate the current scene or fixed room before manual adjustment', () => {
+test('the four spaces follow the scene or a named room', () => {
   const area = { decay: 2.24, cutoff: 4100, scatter: .61, predelay: .042 }
-  for (let i = 0; i < 5; i++) {
-    const s = { ...clean, audioFieldRigSpace: i }
-    const from = fieldFrame(s, area).space
-    const custom = fieldFrame({ ...s, ...roomDials(s, area), audioFieldRigSpace: 4 }).space
-    assert.equal(from.decay, custom.decay)
-    assert.equal(from.diffuse, custom.diffuse)
-    assert.ok(Math.abs(from.pre - custom.pre) < .00001)
-    assert.ok(Math.abs(from.cutoff - custom.cutoff) / from.cutoff < .016)
-    if (i === 0) assert.equal(from.decay, area.decay)
+  assert.deepEqual(rooms, ['Scene', 'Open river', 'Gorge', 'Under stone'])
+  const scene = fieldFrame(clean, area).space
+  assert.equal(scene.decay, area.decay)
+  assert.equal(scene.cutoff, area.cutoff)
+  assert.equal(scene.diffuse, area.scatter)
+  close(scene.pre, area.predelay + .007)
+  assert.equal(fieldFrame(clean).space.decay, 1.35)
+  for (const [i, decay] of [.43, 3.55, 1.93].entries()) {
+    const s = { ...clean, audioFieldRigSpace: i + 1 }
+    assert.deepEqual(fieldFrame(s, area).space, fieldFrame(s).space)
+    assert.equal(fieldFrame(s).space.decay, decay)
   }
 })
 
@@ -194,18 +197,18 @@ for (const rate of [44100, 48000, 96000]) {
     close(energy(l), energy(r))
   })
   test(`${rate} Hz · the shared return arrives after pre-delay and decays with no new input`, () => {
-    const only = { ...clean, audioFieldRigSpace: 4, audioFieldRigReturn: 1, audioFieldRigPre: 37, audioFieldRigDecay: .7 }
+    const only = { ...clean, audioFieldRigSpace: 1, audioFieldRigWet: 100 }
     const p = processor(rate, only)
     const out = p.play(0, rate)
     const onset = out[0].findIndex(v => v !== 0)
-    assert.ok(Math.abs(onset / rate - .037) <= 1.01 / rate)
+    assert.ok(Math.abs(onset / rate - .009) <= 1.01 / rate)
     assert.ok(energy(out[0].subarray(Math.round(rate * .06), Math.round(rate * .25))) > 1e-7)
     assert.ok(energy(out[0].subarray(Math.round(rate * .8))) < 1e-9)
     assert.ok(p.levels[0][0] > 0 && p.levels.at(-1)[0] === 0)
     assert.equal(total(processor(rate, { ...only, audioFieldMic1Send: 0 }).play(0)), 0)
     assert.equal(total(processor(rate, { ...clean, audioFieldMic1Mute: 1 }).play(0)), 0)
     assert.equal(total(processor(rate, { ...clean, audioFieldMic1Level: -60 }).play(0)), 0)
-    const high = { ...arrange(5), audioFieldRigDecay: 6.2, audioFieldRigWet: 99 }
+    const high = { ...arrange(5), audioFieldRigSpace: 2, audioFieldRigWet: 99 }
     for (const n of stands) high[micKey(n, 'Level')] = 6
     p.tune(high)
     for (const ear of p.play(0, rate / 2, 1, true)) assert.ok(ear.every(v => Number.isFinite(v) && Math.abs(v) <= 1))

@@ -91,8 +91,8 @@ class WaterRoom {
     t[4]=ease(limit(space.cutoff,520,17600))
     t[5]=unit(space.diffuse)
     t[6]=limit(space.pre,.001,.16)*sampleRate
-    t[7]=space.solo ? 0 : Math.cos(space.wet * Math.PI *.5)
-    t[8]=space.solo ? 1 : Math.sin(space.wet * Math.PI *.5)
+    t[7]=space.wet === 1 ? 0 : Math.cos(space.wet * Math.PI *.5)
+    t[8]=Math.sin(space.wet * Math.PI *.5)
     if (first) this.p.set(t)
   }
   read(buf,offset) {

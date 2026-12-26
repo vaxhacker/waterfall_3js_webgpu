@@ -70,7 +70,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
   function blend() {
     // Both paths begin with the same loop. Complementary gains avoid adding a
     // second dry signal at the middle of the comparison slider.
-    const amount = on && wet ? settings.audioFieldRigReturn >= .5 ? 1 : Math.sin(settings.audioFieldRigMix * Math.PI / 200) ** 2 : 0
+    const amount = on && wet ? Math.sin(settings.audioFieldRigMix * Math.PI / 200) ** 2 : 0
     set(dry.gain, 1 - amount, .014)
     if (wet) set(wet.gain, amount, .014)
   }
@@ -106,7 +106,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     if (closed) return
     settings = s
     space = area
-    on = s.audioFieldRigEnable >= .5 && (s.audioFieldRigMix > 0 || s.audioFieldRigReturn >= .5)
+    on = s.audioFieldRigEnable >= .5 && s.audioFieldRigMix > 0
     if (!on) {
       if (processor && !release) {
         blend()
