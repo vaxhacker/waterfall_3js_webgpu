@@ -3,13 +3,14 @@
  * with notes and settings, and tells the window where the stick is.
  */
 import { audioModule } from './audio-module'
+import { moodOf, writtenRoot } from './mood-design'
 import type { PulseClock } from './pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
 import { wf33, wf33BarsOf, wf33PathAt, wf33SoundAt, wf33Sounds, type Wf33Key, type Wf33Settings } from './wf33-design'
 import { wf33Frame, type Wf33Frame } from './wf33-kernel'
 import { wf33Way } from './wf33-path'
 import { wf33Processor, wf33Source, type Wf33Beat, type Wf33Message } from './wf33-processor'
-import { wf33Notes, wf33UnderWay } from './wf33-score'
+import { wf33Notes, wf33Pitches, wf33UnderWay } from './wf33-score'
 import { tableNames, wf33Table } from './wf33-tables'
 
 export interface Wf33Reading extends VoiceReading {
@@ -79,7 +80,7 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
     }
   }
   function beat(when: number, at: number, seconds: number, notes: Wf33Beat['notes']): Wf33Beat {
-    return { when, phase: wf33PhaseAt(at, current), pace: 1 / (16 * wf33BarsOf(current) * seconds), sixteenth: seconds, notes }
+    return { when, phase: wf33PhaseAt(at, current), pace: 1 / (16 * wf33BarsOf(current) * seconds), sixteenth: seconds, notes: wf33Pitches(current, notes) }
   }
   /** The chord under way, and the steps that were sent ahead of their time. */
   function* restart(): Generator<Wf33Beat> {
@@ -129,8 +130,12 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
     get ready() { return ready },
     update(s: Wf33Settings) {
       if (closed) return
-      const enter = resting
-      let turned = resting
+      // A different scale in the same key also changes the held chord.
+      const enter = resting || moodOf(s) !== moodOf(current)
+      const root = writtenRoot(s)
+      let turned = enter || root !== current.writtenRoot
+      current.writtenRoot = root
+      current.audioMood = s.audioMood
       resting = false
       for (const key of keys) {
         if (current[key] === s[key]) continue

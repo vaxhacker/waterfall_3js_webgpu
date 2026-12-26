@@ -3,6 +3,7 @@
  * slow chords, as chimes or as a sequence. Any step can be asked for by itself,
  * so the music is the same wherever playback began.
  */
+import { moodOf, moodStep } from './mood-design'
 import type { Wf33Part } from './wf33-design'
 import { wfFold } from './wf2080-score'
 
@@ -64,4 +65,10 @@ export function wf33UnderWay(part: Wf33Part, step: number): readonly Wf33Note[] 
 }
 
 /** The root, brought into the octave around 65 Hz. */
-export const wf33Low = (root: number) => root * 2 ** -wfFold(root)
+export const wf33Low = (root: number, written = root) => root * 2 ** -wfFold(written)
+
+/** Retune just the pitches, keeping the accents and lengths. */
+export function wf33Pitches(s: { audioMood: number }, notes: readonly Wf33Note[]): readonly Wf33Note[] {
+  if (!notes.length || !moodOf(s)) return notes
+  return notes.map(([note, velocity, length]) => [moodStep(s, note), velocity, length])
+}

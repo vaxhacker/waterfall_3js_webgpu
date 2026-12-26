@@ -1,3 +1,4 @@
+import { moodStep } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import { steelAngle, steelPitch, steelStroke } from './steel-pan-design'
 import type { VoiceBuilder } from './voice'
@@ -139,6 +140,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
       }
       if (count >= 10 && oldest) damp(oldest, at)
     }
+    note = Math.min(24, moodStep(s, note))
     const hz = steelPitch(s.audioRoot, note)
     const life = s.audioSteelRing * 2 ** (-note / 36)
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * life), ctx.sampleRate)

@@ -24,6 +24,8 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
+import { moodScore } from './mood-score'
+import { chordPitch, overlay } from './mood-design'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
 import { masterEffects, type RackEffect } from './effect-chains'
@@ -339,7 +341,7 @@ export function createStudio(
     return {
       tune(s, adjust) {
         voices.forEach(({ o, motion, ratio }, i) => {
-          adjust(o.frequency, ratio * s.audioRoot, 0.12)
+          adjust(o.frequency, chordPitch(s, s.audioRoot * ratio), 0.12)
           adjust(o.detune, (i % 2 ? -1 : 1) * s.audioDetune * (1 - i * 0.12))
           adjust(motion.frequency, (1 + Math.sqrt(i + 1) * 0.7) / s.audioDrift)
         })
@@ -394,23 +396,28 @@ export function createStudio(
     src.start(time, Math.random() * 3, length)
     if (snare) strike(drums, time, 232*pitch, 164*pitch, .105*design.audioBreakDecay, .29*level/.85)
   }
+  const harmony = moodScore()
+  let written: SoundScene = audioDefaults
+  let currentBar = 0
   let design = audioDefaults
   let wildlife: ReturnType<typeof wildlifeVoices> | undefined
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
-  function pulseDesign(swing: number) {
-    // Read through to the scene. A spread copies only what this frame changed.
-    return swing === design.audioSwing ? design
-      : Object.create(design, { audioSwing: { value: swing, enumerable: true } }) as typeof design
+  function pulseDesign(step: number, swing: number) {
+    // Scheduled attacks may already belong to the next bar. Do not change
+    // the sustained voices until the audio clock reaches that downbeat.
+    const bar = Math.floor(step / 16)
+    const score = bar === currentBar ? design : harmony(written, bar)
+    return swing === score.audioSwing ? score : overlay(score, { audioSwing: swing })
   }
   function pulse(step: number, time: number, tick: number, swing: number) {
-    const s = pulseDesign(swing)
+    const s = pulseDesign(step, swing)
     const j = step % 16
     if (!j) padEntry.downbeat(time)
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
-    if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(step, time, s.audioRoot))
+    if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     if (s.audioBeat) parts.run('Drums', () => {
       playBreak(s,step,(voice,fraction,level)=>{
         const due=time+fraction*tick
@@ -420,7 +427,7 @@ export function createStudio(
     })
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
-      const f = s.audioRoot * ratio
+      const f = chordPitch(s, s.audioRoot * ratio)
       const x = ((Math.random() * 2 - 1) * s.audioBellWidth) / 100
       strike(bells, time, f, f, 2.6, 0.37, x)
       strike(bells, time, f * 2.71, f * 2.71, 0.54, 0.1, x)
@@ -448,7 +455,7 @@ export function createStudio(
       // entrance. Other strips keep their scheduled nodes across a pause.
       for (const p of timeline.resume(clock, origin ?? now)) {
         if (p.step % 16 === 0) padEntry.downbeat(p.time)
-        instruments.pulse(pulseDesign(p.swing), p.step, p.swung, p.seconds)
+        instruments.pulse(pulseDesign(p.step, p.swing), p.step, p.swung, p.seconds)
       }
     }
     timeline.schedule(clock, horizon, tick, s.audioSwing, ({ step, time, seconds, swing, swung }) => {
@@ -500,13 +507,16 @@ export function createStudio(
   function update(
     flow: number,
     distance: number,
-    s: SoundScene,
+    scene: SoundScene,
     sceneTime: number,
     area?: AreaResponse,
     impact?: HammerBlow,
     timing?: MixTiming,
     origin?: number,
   ) {
+    written = scene
+    currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
+    const s = harmony(scene, currentBar)
     design = s
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
