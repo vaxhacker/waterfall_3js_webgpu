@@ -4094,8 +4094,8 @@ export function scenesToPrepare(from: number) {
   const slow: number[] = [], quick: number[] = []
   for (let i = 0; i < presets.length; i++) {
     const scene = (from + i) % presets.length
-    const { options } = presets[scene]!, { region = defaults.region, altar = defaults.altar } = options
-    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts({ region, altar }).length > 0
+    const { options } = presets[scene]!
+    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts(presetView(scene)).length > 0
     ;(heavy ? slow : quick).push(scene)
   }
   return { slow, quick }

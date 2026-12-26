@@ -696,6 +696,15 @@ test('the banks are drawn with the code of the objects for as long as their mesh
   assert.ok(count.plain > 1 && count.objects > 4, JSON.stringify(count))
 })
 
+test('replacing a lake bank skips its shader variants until the foundation is bypassed', () => {
+  const lake = { ...m.defaults, region: 'Lake cliff', altar: true, hallBays: 0, resortEnabled: true, resortReplace: 1 }
+  assert.deepEqual(m.landParts(lake), [])
+  assert.deepEqual(m.landParts({ ...lake, resortReplace: 0 }), ['lake', 'objects'])
+  const gallery = { ...lake, resortEnabled: false, hallBays: 2, hallBypass: false, hallCut: 2 }
+  assert.deepEqual(m.landParts(gallery), [])
+  assert.deepEqual(m.landParts({ ...gallery, hallBypass: true }), ['lake', 'objects'])
+})
+
 test('scenes that share a mesh share the parts it is drawn with', () => {
   const parts = new Map()
   for (const i of m.presets.keys()) for (const patch of [{}, { altar: true }, { foliage: false }, { slideRun: 3 }]) {
