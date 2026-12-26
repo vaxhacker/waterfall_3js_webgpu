@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({ entryPoints: ['src/audio/core/audio-module.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
-const { audioModule, nextScene, sceneFailure } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { failedInstalls, audioModule, nextScene, sceneFailure } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('audio modules load through one helper, which alone knows about pages opened as files', async () => {
   const files = (await readdir('src', { recursive: true })).filter(name => name.endsWith('.ts'))
@@ -47,6 +47,8 @@ test('a refused module is asked for once in each scene, at a new address, until 
     for (let scenes = 1; scenes <= 3; scenes++) {
       for (let frame = 0; frame < 50; frame++) await assert.rejects(load(ctx))
       assert.equal(urls.length, scenes)
+      assert.equal(failedInstalls(ctx), scenes)
+      assert.equal(failedInstalls(other), 0)
       await load(other)
       nextScene(ctx)
     }
@@ -56,6 +58,7 @@ test('a refused module is asked for once in each scene, at a new address, until 
       nextScene(ctx)
     }
     assert.equal(urls.length, 4)
+    assert.equal(failedInstalls(ctx), 3)
     assert.equal(new Set(urls).size, 4, 'a browser can call an address that failed loaded')
     for (const url of urls) assert.match(await (await fetch(url)).text(), /^code\(\)/)
     await assert.rejects(load({}), TypeError)

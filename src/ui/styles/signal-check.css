@@ -1,0 +1,11 @@
+:host { display: block; min-width: 0; }
+section { padding: 10px; border: var(--ui-stroke); }
+table { width: 100%; margin: 8px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 3px; }
+th:first-child { text-align: left; }
+tbody th { font-weight: normal; }
+td { color: var(--aqua); }
+tbody tr { border-top: var(--ui-stroke); }
+small, p { color: var(--ui-muted); font-size: var(--ui-detail); }
+p { margin: 5px 0; }
+.warn { color: #ffab74; font-weight: bold; }

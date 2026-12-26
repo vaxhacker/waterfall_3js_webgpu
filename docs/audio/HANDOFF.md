@@ -30,3 +30,14 @@ Reuse the existing feature folder. A new one needs an independent responsibility
 - Run npm run check for types. Run node --test tests/audio-boundary.test.mjs tests/voice-rack.test.mjs tests/strip-migration.test.mjs tests/app-definitions.test.mjs for imports, IDs, strip ownership and lifecycle.
 - Run npm run test:audio-layout -- --report for the current app directory and narrow layouts. Run npm run test:routing for offline routing. These exercise different failure modes.
 - Use npm run test:delivery -- --compare --strict for real-time stress. See [known stress findings](../reviews/ROUTING-UX.md). A clean offline signal cannot establish uninterrupted playback on a particular device.
+
+## Diagnosing lost audio
+
+The layout change is [#368](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/368). In the dependent diagnostics change, open Mixer, select a strip and press Signal check. Close it to stop polling. The diagnostic owns no audio nodes. The existing meter bank retires idle taps on the audio clock.
+
+1. Check playback state and output. Dropouts and rejected worklet loads accumulate over the context lifetime, including earlier presets. A retry that succeeds leaves history intact. A browser can withhold playback statistics. A late UI update alone says nothing about missed audio.
+2. Compare Source, Channel and Dry. Source is upstream of tone. Channel is its output before rack effects. Dry includes the strip fader. Solo, mute and return-only routing can silence it while another signal reaches Master. A disconnected or silent tap reads −∞. Polling every 250 ms can miss transients.
+3. Check Return A and B separately. These are shared totals. Limiter out includes the safety shaper. Master out precedes the separate speaker and stream levels. Peaks at or above 0 dBFS flag headroom risk at that tap. They cannot prove audible clipping.
+4. On Recording, compare Original and the mic mix on the same take. Watch the loop, fallback and room states. If only the mic meters freeze, check the watch messages in field-room and room-processor. The live processor stops reporting after 400 ms without a reader and resumes on demand. Offline renders retain the original reporting cadence.
+
+Run node --test tests/field-room.test.mjs tests/field-monitor.test.mjs tests/audio-module.test.mjs tests/audio-nodes.test.mjs for the worklet, timing of subscriptions, context failures and path selection. Then reproduce on a device using the same scene, take, buffer conditions and load. Log counts before and after the gesture.

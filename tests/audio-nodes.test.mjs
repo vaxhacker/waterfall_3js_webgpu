@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'
+      export { signalPath } from './src/sim/signal-path'
       export { FallsAudio } from './src/sim/sound'
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
@@ -587,4 +588,21 @@ test('a scene reads its levels with the analysers of one that has gone', () => {
   assert.equal(new Set([...first.meters, ...third.meters, ...fourth.meters]).size, 6)
   assert.ok(third.meters.every(meter => meter.fftSize === 2048 && meter.smoothingTimeConstant === 0.8))
   assert.equal(made.length, 6)
+})
+
+test('diagnostics read separate stereo stages and never present shared returns as dry sound', () => {
+  const taps = []
+  const read = (track, stage) => {
+    taps.push([track, stage])
+    return [taps.length, 0]
+  }
+  const master = [['Master', 'Limiter'], ['Master', undefined]]
+  for (const id of ['Field', 'PanFord', 'TapeA', 'TapeB', 'Master']) {
+    taps.length = 0
+    const rows = m.signalPath(id, read)
+    const expected = id === 'Master' ? [] : [[id, 'Source'], [id, 'Channel'], [id, undefined]]
+    if (id === 'Field' || id === 'PanFord') expected.push(['TapeA', undefined], ['TapeB', undefined])
+    assert.deepEqual(taps, [...expected, ...master])
+    assert.deepEqual(rows.map(row => row.peaks), taps.map((_, i) => [i + 1, 0]))
+  }
 })
