@@ -6,15 +6,20 @@ The input is the recording on the **Recording** strip. The original stereo takes
 
 ## Night Glass FM
 
-Open **Tours → Night Glass FM** and turn on audio for a seven-stop loop. The three new stereo mixes also work in any scene. Choose them from the tape deck or the recording menu in **Microphones**.
+Open **Tours → Night Glass FM** and turn on audio for a seven-stop loop. The first three mixes below feature in the tour. All six pair field recordings with Legowelt samples and work in any scene. Choose them from the tape deck or the recording menu in **Microphones**.
 
 | Take | Original recording | Listen for |
 | --- | --- | --- |
 | Midnight spillway | River falls | A distant synthesizer roar and a bright edge to the spray |
 | Glass cistern | Canopy rain | Two close, glassy drops about five seconds in |
 | Below the pier | Shore wash | A low wharf sound under the waves, with brushes as they recede |
+| Electric marsh | Mühlgraben | Bog birds and electronic insect calls above the creek |
+| Ghost shore | Shore wash | A ghostly Yamaha DX tone and the JV-2080’s Haunted Sea Cucumber |
+| Satellite rain | Canopy rain | Radio Salamander and Quarkulator signals between the drops |
 
-Open **Loop & fades · Night glass** at the bottom of either panel. The **Night glass** dial adds layers to the playing instruments. Try raising it with Grains or Belfry soloed. At 100% all recorded grains come from the Icepalace blend. Live water stays independent. The dial defaults to zero outside this tour.
+Open **Loop & fades · Night glass** at the bottom of either panel. The **Night glass** dial adds layers to the playing instruments. Solo Grains or Belfry, raise the dial and switch **Night glass bank** between **Original** and **Marsh radio**. With the dial at 100%, recorded grains come from Icepalace in Original or GrindWorm and Robotjunk in Marsh radio. Live water stays independent.
+
+For drums, open **Rivet** and raise **Drum level**. Choose **Legowelt · Punch** for a Punchtron kick and tight hats or **Legowelt · Mutant** for a laser kick, alien snare and scratched hats. Both work with Night glass at zero. Changing the groove keeps your drum sound. Choose **Synth** to follow the Night glass dial again.
 
 ## Try a setup
 

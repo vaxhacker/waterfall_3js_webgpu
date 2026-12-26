@@ -141,6 +141,7 @@ Please return your towel, your visitor badge and any water you did not arrive wi
 
 This part is real.
 
+- Instrument and drum samples by [Legowelt](https://www.legowelt.org/samples/), including the Roland JV-2080 pack by Legowelt and Elektrovolt. Listen in Rivet, Night glass and the Field recorder.
 - WaterfallSim is licensed under the [GNU Affero General Public License v3](LICENSE).
 - Three.js, Lit, recordings, textures and other assets are listed with their authors and licenses in the [third-party notices](public/THIRD-PARTY-NOTICES.txt).
 

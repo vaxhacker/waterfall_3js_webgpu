@@ -48,5 +48,7 @@ export const laterDefaults = {
   ...fieldMics.defaults,
   ...mood.defaults,
   audioNightGlass: 0,
+  audioNightBank: 0,
+  audioBreakKit: 0,
   ...fittedLandscape,
 }

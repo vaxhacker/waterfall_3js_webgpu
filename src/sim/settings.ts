@@ -151,8 +151,8 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, ...originalAudio } = audioDefaults
-const { audioNightGlass: glassControl, ...originalAudioControls } = audioControls
+const { audioNightGlass, audioNightBank, audioBreakKit, ...originalAudio } = audioDefaults
+const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, ...originalAudioControls } = audioControls
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // These dials extend older instruments. Append them after the last group
@@ -1075,6 +1075,8 @@ export const controls = {
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }),
+  audioNightBank: bankControl,
+  audioBreakKit: kitControl,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1290,6 +1292,8 @@ export const defaults: Settings = {
   ...surgeShape.defaults,
   ...repeatDefaults,
   ...orderedGroups('defaults', { resortReplace, audioNightGlass }),
+  audioNightBank,
+  audioBreakKit,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

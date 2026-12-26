@@ -425,13 +425,12 @@ export function createStudio(
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
     if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     if (s.audioBeat) parts.run('Drums', () => {
-      playBreak(s,step,(voice,fraction,level)=>{
-        const due=time+fraction*tick
-        if(voice===0)strike(drums,due,157*s.audioBreakRate,44*s.audioBreakRate,.25*s.audioBreakDecay,.83*level)
-        else {
-          hit(due,voice===1,(voice===1?.85:.416)*level)
-          if (voice !== 1) glass.play('shaker', drums, due, s.audioBreakRate, level * .47, step % 4 ? .35 : -.35)
-        }
+      playBreak(s, step, (voice, fraction, level) => {
+        const due = time + fraction * tick
+        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
+        if (!dry) return
+        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
+        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
       })
     })
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
@@ -528,6 +527,7 @@ export function createStudio(
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
     const s = harmony(scene, currentBar)
     design = s
+    glass.select(s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
     glass.update(s.audioNightGlass)
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)

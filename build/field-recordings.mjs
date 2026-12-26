@@ -11,7 +11,7 @@
 //   node build/field-recordings.mjs --previews
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 if (!process.argv[2]) throw Error('Provide the originals folder')
@@ -54,8 +54,8 @@ async function overview(path) {
   return bins.toString('base64')
 }
 const print = {}
-for (const file of ['water', 'waterfall', 'forest', 'shore', 'canopy', 'garden', 'spillway', 'cistern', 'breakwater'])
-  print[file] = await overview(file === 'water' ? 'public/audio/water.wav' : `public/audio/field/${file}.mp3`)
-// Glass rain comes from the existing quad generator. Its four channels stay separate until playback.
-print['glass-rain'] = await overview('public/audio/field/glass-rain.ogg')
+print.water = await overview('public/audio/water.wav')
+const recordings = JSON.parse(readFileSync('src/sim/field-recordings.json', 'utf8'))
+for (const { file, format = 'mp3' } of recordings)
+  print[file] = await overview(`public/audio/field/${file}.${format}`)
 writeFileSync('src/ui/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)

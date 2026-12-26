@@ -391,7 +391,7 @@ for (const fault of ['offline', 'truncated']) {
     b.update(72)
     assert.equal(a.ready, b.ready)
     await a.ready
-    assert.equal(bank.tape, undefined)
+    assert.equal(bank.original.tape, undefined)
     assert.equal(a.grain(), undefined)
     a.play('hammer', ctx.destination, 0, 1, 1)
     for (let i = 0; i < 60; i++) a.update(i)
@@ -401,7 +401,7 @@ for (const fault of ['offline', 'truncated']) {
     b.update(65)
     await Promise.all([a.ready, b.ready])
     assert.equal(requests, 2)
-    assert.equal(bank.tape.duration, 18)
+    assert.equal(bank.original.tape.duration, 18)
     m.nextScene(ctx)
     b.update(100)
     assert.equal(requests, 2)
@@ -411,7 +411,7 @@ for (const fault of ['offline', 'truncated']) {
 test('Night glass keeps two decks independent and selects the requested percentage of grains', async () => {
   const { nodes } = audioGraph()
   const ice = {}
-  const bank = { load: async () => {}, grains: () => ice }
+  const bank = { original: { load: async () => {}, grains: () => ice } }
   for (const amount of [1, 10, 33, 50, 82, 99, 100]) {
     const a = m.nightGlass(nodes, bank), b = m.nightGlass(nodes, bank)
     a.update(amount)
@@ -433,7 +433,7 @@ test('Night glass extracts only the last six seconds in both ears and shares the
   const bank = m.glassTape(ctx, async () => ({
     duration: 18, numberOfChannels: 2, sampleRate: 10,
     getChannelData: ear => Float32Array.from({ length: 180 }, (_, i) => i + 1000 * ear),
-  }))
+  })).original
   assert.equal(bank.grains(), undefined)
   await bank.load()
   const ice = bank.grains()
@@ -473,4 +473,91 @@ test('Field Room ignores redundant frames, sends changed paths and retires with 
   finish()
   assert.equal(work.closed, true)
   room.close()
+})
+
+test('Marsh radio and Rivet share a lazy tape, with independent kit choices on both decks', async () => {
+  const { nodes, ctx } = audioGraph()
+  const hits = [], requests = []
+  const read = async file => { requests.push(file); return { file, duration: 21 } }
+  const tapes = m.glassTape(ctx, read)
+  const gain = nodes.gain
+  nodes.gain = level => {
+    const out = gain(level)
+    Object.assign(out.gain, { setValueAtTime() {}, linearRampToValueAtTime() {} })
+    return out
+  }
+  nodes.pan = () => Object.assign(gain(1), { pan: {} })
+  ctx.createBufferSource = () => ({
+    playbackRate: {}, connect() {},
+    start(time, at, length) { hits.push({ file: this.buffer.file, rate: this.playbackRate.value, time, at, length }) },
+    stop(end) { hits.at(-1).end = end },
+  })
+  const a = m.nightGlass(nodes, tapes), b = m.nightGlass(nodes, tapes)
+  const drum = (deck, voice) => deck.drum(voice, ctx.destination, 2, 1.5, .5, .7, -.35)
+  a.select(1, 0)
+  a.update(0)
+  b.update(0)
+  assert.deepEqual(requests, [])
+  a.select(1, 1)
+  a.update(0)
+  b.select(0, 2)
+  b.update(0)
+  assert.equal(drum(a, 0), 1, 'synth covers the download')
+  assert.equal(a.ready, b.ready)
+  await b.ready
+  assert.deepEqual(requests, ['audio/marsh-radio.mp3'])
+  for (const voice of [0, 1, 2]) {
+    assert.equal(drum(a, voice), 0)
+    assert.equal(drum(b, voice), 0)
+  }
+  assert.deepEqual(hits.map(hit => hit.at), [18, 19.5, 18.625, 20.125, 19.125, 20.625])
+  assert.ok(hits.every(h => h.time === 2 && h.rate === 1.5 && h.end <= h.time + h.length / h.rate))
+  a.select(1, 0)
+  a.update(40)
+  b.select(0, 0)
+  b.update(100)
+  await b.ready
+  assert.equal(drum(a, 0), .6)
+  assert.equal(drum(b, 0), 1)
+  a.play('bell', ctx.destination, 3, 1, 1)
+  b.play('bell', ctx.destination, 3, 1, 1)
+  assert.deepEqual(hits.slice(-2).map(hit => hit.file), ['audio/marsh-radio.mp3', 'audio/night-glass.mp3'])
+  assert.equal(requests.length, 2)
+})
+
+test('a short Marsh radio tape leaves the synth playing, then retries in a new scene without leaking drums into grains', async () => {
+  const { nodes, ctx } = audioGraph()
+  let reads = 0
+  const read = async () => ({
+    duration: ++reads === 1 ? 18 : 21, sampleRate: 10, numberOfChannels: 2,
+    getChannelData: () => Float32Array.from({ length: 210 }, (_, i) => i),
+  })
+  ctx.createBuffer = () => ({ copyToChannel(chunk) { assert.equal(chunk.length, 60); assert.equal(chunk.at(-1), 179) } })
+  const deck = m.nightGlass(nodes, m.glassTape(ctx, read))
+  deck.select(1, 0)
+  deck.update(100)
+  await deck.ready
+  assert.equal(deck.drum(0, ctx.destination, 1, 1, 1, 1, 0), 1)
+  assert.equal(deck.grain(), undefined)
+  deck.select(1, 0)
+  deck.update(100)
+  assert.equal(reads, 1)
+  m.nextScene(ctx)
+  deck.select(1, 0)
+  deck.update(100)
+  await deck.ready
+  assert.ok(deck.grain())
+  assert.equal(reads, 2)
+})
+
+test('sample choices round-trip and all original recording indexes stay in place', () => {
+  assert.deepEqual(m.fieldRecordings.map(r => r.file), ['water', 'waterfall', 'forest', 'shore', 'canopy', 'glass-rain',
+    'garden', 'spillway', 'cistern', 'breakwater', 'bog', 'ghost-shore', 'relay'])
+  const changed = { ...m.preset(0), audioFieldTake: 12, audioBreakKit: 2, audioNightBank: 1, audioNightGlass: 76 }
+  const patch = JSON.parse(JSON.stringify(m.presetPatch(0, changed)))
+  const saved = m.validateSettings(m.restorePatch(0, patch, () => Error('bad')))
+  for (const key of ['audioFieldTake', 'audioBreakKit', 'audioNightBank', 'audioNightGlass']) assert.equal(saved[key], changed[key])
+  assert.equal(m.instrumentFor('audioBreakKit'), m.instrumentFor('audioBeat'))
+  assert.equal(m.defaults.audioBreakKit, 0)
+  assert.equal(m.defaults.audioNightBank, 0)
 })

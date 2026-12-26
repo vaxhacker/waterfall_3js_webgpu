@@ -48,8 +48,8 @@
 }
 header {
   display: grid;
-  grid-template-columns: minmax(155px, 1fr) minmax(163px, .95fr) minmax(130px, 1fr) minmax(153px, 1.05fr);
-  gap: clamp(10px, 2cqi, 24px);
+  grid-template-columns: 1fr .92fr .87fr 1.06fr 1.25fr;
+  gap: 12px;
   align-items: center;
   min-height: 68px;
   padding: 2px 0 9px;
@@ -121,6 +121,49 @@ h2 {
 }
 .device-choice parameter-routes { width: min(100%, 135px); min-width: 0; justify-self: end; }
 preset-picker { width: min(100%, 233px); }
+/* Keep the three selectors together without pushing the roll down. */
+@container (width >= 750px) {
+  .brand { gap: 7px; }
+  .mark { width: 38px; }
+  h2 { font-size: 30px; }
+  .sounds { display: contents; }
+  .sounds span { display: none; }
+}
+@container (750px <= width < 1000px) {
+  header {
+    grid-template-columns: minmax(150px, 1fr) minmax(130px, 1fr) minmax(167px, 1.12fr) minmax(208px, 1.35fr);
+    gap: 1px 8px;
+    padding-bottom: 5px;
+  }
+  .brand { grid-area: 1 / 1; gap: 6px; }
+  .clock { grid-area: 2 / 1; }
+  .mark { width: 26px; }
+  h2 { font-size: 22px; }
+  .brand span { display: none; }
+  .clock { font-size: 11px; gap: 0; }
+  header > :is(preset-picker, .device-choice), .sounds .device-choice { grid-row: 1 / 3; }
+}
+@container (width < 750px) {
+  .sounds {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+    align-items: center;
+    color: var(--mid);
+    font-size: 12px;
+  }
+  .sounds .device-choice { width: min(100%, 410px); }
+  .sounds span { flex: 1 1 212px; }
+}
+@container (465px <= width < 750px) {
+  .sounds .device-choice { grid-template-columns: auto minmax(0, 1fr) 135px; gap: 8px; }
+  .sounds .device-choice select { grid-area: auto; }
+}
+@container (width < 465px) {
+  .sounds .device-choice { grid-template-columns: 1fr auto; gap: 4px; }
+  .sounds .device-choice parameter-routes { grid-area: 1 / 2; }
+}
 section { display: grid; gap: 0; }
 .bank {
   display: grid;
