@@ -3,6 +3,7 @@
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { debrisSettings } from './debris-design'
 import { waterwaySettings } from './waterway'
 import { boilSettings } from './boil-away'
 import { iceSettings } from './ice-cone'
@@ -61,6 +62,7 @@ export const settingGroups = [
   patchSettings,
   waterwaySettings,
   underwaterSettings,
+  debrisSettings,
 ] as const
 
 type Groups = typeof settingGroups

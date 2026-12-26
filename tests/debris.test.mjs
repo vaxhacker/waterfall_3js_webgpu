@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Vector3 } from 'three'
+import { m } from './gpu-commands.mjs'
+
+const pool = { ...m.defaults, wind: 0, ripple: 0, swell: 0, freeze: 0, fallDirection: 1, flow: 8, spray: 0,
+  hardFloor: false, riverEnabled: false, debrisRate: 0, debrisOutlet: 'A + B', debrisSpread: 0 }
+const run = (sim, s, seconds) => {
+  for (let i = 0; i < Math.round(seconds / m.STEP); i++) sim.tick(s)
+}
+const pieces = sim => sim.bodies.filter(b => b.debris)
+
+test('a release clock integrates edits, skips frozen releases and alternates both outlets', () => {
+  const sim = new m.Simulation(), s = { ...pool, debrisRate: 60 }
+  run(sim, s, .5)
+  run(sim, { ...s, debrisRate: 30 }, .9)
+  assert.equal(pieces(sim).length, 0)
+  run(sim, { ...s, debrisRate: 30 }, .1)
+  assert.equal(pieces(sim).length, 1)
+  assert.equal(pieces(sim)[0].p.x, s.debrisAX)
+  run(sim, { ...s, freeze: 100 }, 1)
+  run(sim, { ...s, fallDirection: -1 }, 1)
+  assert.equal(pieces(sim).length, 1)
+  assert.ok(sim.dropDebris(s))
+  assert.equal(pieces(sim)[1].p.x, s.debrisBX)
+  assert.equal(pieces(sim)[1].p.z, s.debrisBZ)
+  run(sim, { ...pool, debrisLife: 1 }, 1.1)
+  assert.equal(pieces(sim).length, 0)
+})
+
+test('the six materials share a bounded pool separate from hand throws and spray', () => {
+  const sim = new m.Simulation(), s = { ...pool, debrisKind: 'Mixed' }
+  sim.float(new Vector3(0, 2, 0), { ...s, ball: 'Crate' }, new Vector3())
+  const manual = sim.bodies[0]
+  for (let i = 0; i < 48; ++i) assert.ok(sim.dropDebris(s))
+  assert.equal(sim.dropDebris(s), false)
+  assert.deepEqual(pieces(sim).slice(0, 6).map(b => b.debris), m.debrisForms)
+  for (const b of pieces(sim)) assert.equal(m.halfHeight(b, s), m.debrisMaterials[b.debris].depth * b.radius)
+  sim.clearDebris()
+  assert.deepEqual(sim.bodies, [manual])
+  assert.equal(manual.kind, 'Crate')
+})
+
+test('density, lift, drag and rebound change the solid response without affecting ordinary bodies', () => {
+  const sample = patch => {
+    const sim = new m.Simulation(), s = { ...pool, debrisKind: 'Logs', ...patch }
+    sim.dropDebris(s)
+    const piece = pieces(sim)[0]
+    piece.p.y = -.1
+    piece.v.set(3, 0, 0)
+    sim.tick(s)
+    return piece.v
+  }
+  assert.ok(sample({}).y > sample({ debrisDensity: 2 }).y)
+  assert.ok(sample({ debrisLift: 0 }).y < 0)
+  assert.ok(sample({ debrisDrag: 3 }).x < sample({ debrisDrag: 0 }).x)
+  const sim = new m.Simulation()
+  sim.dropDebris(pool)
+  sim.dropDebris(pool)
+  const [a, b] = sim.bodies
+  a.p.set(-.04, 0, 0)
+  b.p.set(.04, 0, 0)
+  a.v.set(2, 0, 0)
+  b.v.set(-2, 0, 0)
+  m.collide(sim.bodies, 1, 0, { ...pool, debrisBounce: 0 })
+  assert.equal(a.v.x, 0)
+  assert.equal(b.v.x, 0)
+  assert.ok(a.p.distanceTo(b.p) >= a.radius + b.radius - 1e-8)
+})
+
+test('bank contact slows debris heading into a rock and lets it drift away when the flow reverses', () => {
+  const speed = (retention, direction) => {
+    const sim = new m.Simulation(), s = { ...pool, debrisCatch: retention, debrisSize: .2, debrisAX: -.12 }
+    sim.terrain = { at: x => x >= 0 ? .75 : -2, normal: () => new Vector3(-1, 0, 0) }
+    sim.dropDebris(s)
+    const piece = sim.bodies[0]
+    piece.p.y = -.08
+    piece.v.set(direction, 0, 0)
+    sim.tick(s)
+    return piece.v.x
+  }
+  assert.ok(speed(100, 1) < .5 * speed(0, 1))
+  assert.equal(speed(100, -1), speed(0, -1))
+})
+
+test('older steady feeds keep the next boundary, and a new scene leaves its saved remainder alone', () => {
+  const camera = new m.CameraRig(), sim = new m.Simulation(), s = { ...pool, debrisRate: 30 }
+  sim.time = 5.5
+  const data = JSON.parse(m.sceneJSON(s, camera, sim, 0))
+  const next = new m.Simulation()
+  m.restoreScene(JSON.stringify(data), camera, next)
+  assert.deepEqual(next.debrisFeed, { fraction: 0, sequence: 0 })
+  delete data.physics.debrisFeed
+  m.restoreScene(JSON.stringify(data), camera, next)
+  assert.deepEqual(next.debrisFeed, { fraction: .75, sequence: 2 })
+  run(next, s, .5)
+  assert.equal(pieces(next).length, 1)
+  assert.equal(pieces(next)[0].p.x, s.debrisAX)
+})
+
+test('storm and seasonal presets follow simulation time without changing the camera or the outlets', () => {
+  const looks = m.debrisPresets.map(({ patch }) => m.validateSettings({ ...pool, ...patch }))
+  assert.ok(m.releaseRate(looks[0], 0) > m.releaseRate(looks[0], 10) * 10)
+  const spring = looks[1]
+  assert.ok(m.releaseRate(spring, spring.seasonLength / 4) > m.releaseRate(spring, 0))
+  assert.equal(m.nextPiece(spring, spring.seasonLength * .75, 2).form, 'Leaves')
+  for (const look of looks) {
+    assert.equal(look.debrisOutlet, pool.debrisOutlet)
+    assert.equal(look.path, pool.path)
+    assert.equal(look.weather, pool.weather)
+  }
+})
+
+test('files and links preserve released bodies and the next release, rejecting malformed debris', async () => {
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const s = { ...pool, debrisKind: 'Mixed', debrisLife: 120, debrisRate: 60, routes: { debrisAX: 1 } }
+  const macroMap = m.macroKeys.map(label => ({ label, targets: [] }))
+  macroMap[0].targets.push(m.makeTarget(s, 'macro1', 'debrisSize'))
+  s.macroMap = macroMap
+  for (const key of Object.keys(m.debrisDials.controls)) assert.ok(m.assignable(key), key)
+  run(sim, s, 1.25)
+  pieces(sim)[0].age = 58
+  const json = m.sceneJSON(s, camera, sim, 0)
+  const url = await m.shareURL(json, m.playSite)
+  for (const file of [json, await m.readShare(new URL(url).hash)]) {
+    const next = new m.Simulation()
+    const { settings } = m.restoreScene(file, new m.CameraRig(), next)
+    assert.deepEqual(next.debrisFeed, sim.debrisFeed)
+    assert.deepEqual(pieces(next), pieces(sim))
+    assert.equal(settings.routes.debrisAX, 1)
+    assert.equal(settings.macroMap[0].targets[0].key, 'debrisSize')
+    assert.equal(settings.debrisKind, 'Mixed')
+    run(next, settings, .75)
+    assert.equal(pieces(next)[1].debris, 'Logs')
+  }
+  for (const patch of [{ debris: 'Straw' }, { kind: 'drop' }, { age: 301 }]) {
+    const data = JSON.parse(json)
+    Object.assign(data.physics.bodies.find(b => b.debris), patch)
+    assert.throws(() => m.restoreScene(JSON.stringify(data), camera, sim))
+  }
+  const data = JSON.parse(json)
+  data.physics.debrisFeed.fraction = 1
+  assert.throws(() => m.restoreScene(JSON.stringify(data), camera, sim))
+  assert.equal(m.sceneJSON(s, camera, sim, 0), json)
+})
+
+test('bounded debris meshes coexist with ducks, normal solids and spray at every live budget', () => {
+  const sim = new m.Simulation()
+  for (let i = 0; i < 6; i++) sim.dropDebris({ ...pool, debrisKind: 'Mixed' })
+  const solid = { ...sim.bodies[0], debris: undefined }
+  const bodies = [{ ...solid, kind: 'Steel' }, ...sim.bodies, { ...solid, kind: 'drop' }, { ...solid, kind: 'Rubber duck' }]
+  for (const detail of [0, 1, 2]) {
+    const data = new Float32Array(bodies.length * 12)
+    const batch = m.packBodies(data, bodies, pool, 0, false, 0, 2, detail)
+    assert.equal(batch.debris, 5)
+    assert.equal(batch.sides, [6, 8, 12][detail])
+    const order = bodies.map((_, i) => data[i * 12 + 8])
+    assert.equal(order[0], 13)
+    assert.deepEqual(order.slice(1, 6).sort(), [14, 15, 16, 17, 18])
+    assert.deepEqual(order.slice(6, 8).sort(), [4, 8])
+    assert.equal(order[8], 0)
+    const calls = []
+    m.drawSolids({ draw: (...args) => calls.push(args) }, batch)
+    assert.deepEqual(calls, [[3456 * 9, 1], [6 * 12 * batch.sides, 5, 0, 1], [3456, 2, 0, 6]])
+  }
+})

@@ -16,6 +16,7 @@ export type AppNeed =
   | 'readTransit'
   | 'readTerrain'
   | 'readWasteTurn'
+  | 'readDebris'
   | 'rig'
   | 'scene'
   | 'sceneName'

@@ -2541,6 +2541,7 @@ struct Solid {
   let stone=b.info.x==1.;
   let a=b.info.y;
   let rot=mat3x3f(vec3f(cos(a),0.,sin(a)),vec3f(0.,1.,0.),vec3f(-sin(a),0.,cos(a)));
+  if(b.info.x>13.){return debrisVS(id,b,rot);}
   if(b.info.x==13.){
     return rubberDuckVS(id,b.p,rot,b.info.z,u32(b.info.w),length(b.v.xyz));
   }
@@ -2684,6 +2685,7 @@ struct Solid {
     base=mix(vec3f(.016),vec3f(.73,.129,.019),smoothstep(.018,.035,seam))*(.64+.76*grainMask);
   }
   if(v.kind==11.){base=vec3f(.032,.18,.79);rough=.17;}
+  if(v.kind>13.){base=debrisColor(v,grainMask,drumPixel);rough=select(.57,.26,v.kind==18.);}
   var wet=1.-smoothstep(.03,.32,v.p.y-poolStage());
   if(g.checkTone.y>0.){
     let cell=floorSample(v.p.xz);

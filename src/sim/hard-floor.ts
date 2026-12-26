@@ -28,7 +28,7 @@ export const floorDials = defineDials({
   ],
   debrisRate: [
     0, 'Floating debris', 0, 60, 1, '/min',
-    'Release small wooden crates into the river or below the falls. Buoyancy, current and collisions carry them downstream.',
+    'Set the base release rate for DEBRIS. Choose materials and position the outlets in the app. Zero stops automatic releases.',
   ],
   floorDrain: [
     100, 'Floor drains', 0, 100, 1, '%',

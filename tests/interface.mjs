@@ -478,6 +478,7 @@ const plants = bench(async page => {
   await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./frondz-device.mjs')).checkFrondz(page)
   await (await import('./hydro-device.mjs')).checkHydro(page)
+  await (await import('./debris-device.mjs')).checkDebris(page)
   await (await import('./open-wide-device.mjs')).checkOpenWide(page)
   await (await import('./shroomz-device.mjs')).checkShroomz(page)
 })

@@ -2874,7 +2874,9 @@ export class Renderer {
         device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, uniformLength)
       }
     }
-    const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
+    const objectDetail = this.miniature ? 0 : q
+    const debrisDetail = this.focusRays && !film ? Math.min(this.rayLevel, objectDetail) : objectDetail
+    const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, objectDetail, debrisDetail)
     const { solidCount, bodyCount, burningDrums } = instances
     if (bodyCount) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, bodyCount * 12)
     const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]!

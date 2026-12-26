@@ -49,6 +49,7 @@ import { assignable, liveSettings, snapshotLfo } from './modulation'
 import { checkLane, checkRange } from './routing'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
+import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
 import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
@@ -531,6 +532,7 @@ export function sceneJSON(
       airMotion: sim.airMotion.snapshot(),
       floodMemory: keepFlood(settings, sim) ? sim.floodMemory.snapshot() : undefined,
       mossGrowth: sim.mossGrowth.snapshot(settings, sim.time),
+      debrisFeed: settings.debrisRate || sim.debrisFeed.sequence || sim.debrisFeed.fraction ? sim.debrisFeed : undefined,
       forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
       paused: sim.paused,
       skips: sim.skips,
@@ -574,11 +576,15 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     ...record(data.settings),
   })
   if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
+  let debrisCount = 0
   let hasChecker = false
   const bodies: Body[] = physics.bodies.map((item) => {
     const b = record(item)
     if (typeof b.kind !== 'string' || (b.kind !== 'drop' && !Object.hasOwn(solidDensity, b.kind)))
       throw Error('Unknown body')
+    const debris = b.debris as DebrisForm | undefined
+    if (debris !== undefined && (b.kind !== 'Crate' || !debrisForms.includes(debris) || ++debrisCount > debrisLimit))
+      throw Error('Invalid debris')
     const drive = b.kind === 'Checkerball' ? record(b.drive) : undefined
     if (drive && hasChecker) throw Error('Duplicate checkerball')
     if (drive) hasChecker = true
@@ -586,7 +592,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
       kind: b.kind as Body['kind'],
       p: vec(b.p),
       v: vec(b.v),
-      age: number(b.age, 0, drive ? 1e6 : 30),
+      ...(debris && { debris }),
+      age: number(b.age, 0, drive ? 1e6 : debris ? controls.debrisLife[2] : 30),
       radius: drive
         ? number(b.radius, Number.MIN_VALUE, controls.checkerBall[2])
         : number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
@@ -690,6 +697,13 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
   const airMotion = readAirMotion(physics.airMotion)
+  const feed = physics.debrisFeed == null ? undefined : record(physics.debrisFeed)
+  // Before the feed had its own clock, time times the rate determined
+  // both the delay until the next crate and its cross-stream lane.
+  const elapsed = state.time * settings.debrisRate / 60
+  const fraction = feed ? number(feed.fraction, 0, 1) : elapsed % 1
+  const sequence = feed ? number(feed.sequence, 0, Number.MAX_SAFE_INTEGER) : Math.floor(elapsed)
+  if (fraction === 1 || !Number.isSafeInteger(sequence)) throw Error('Invalid debris feed')
   const headworks = readWorksSnapshot(physics.headworks)
   if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
   const floodMemory = readFlood(physics.floodMemory)
@@ -721,6 +735,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.transit.restore(profile)
   sim.works.restore(settings.worksEnabled ? headworks : undefined, sim.transit.profile)
   sim.airMotion.restore(airMotion)
+  Object.assign(sim.debrisFeed, { fraction, sequence })
   if (floor && settings.hardFloor) {
     floor.field.configure(settings)
     sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)

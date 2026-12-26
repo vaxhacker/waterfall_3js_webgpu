@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from 'lit'
+import type { DebrisMark } from '../sim/debris'
 import type { Lab } from '../lab'
 import { airState } from '../sim/environment'
 import { modulate } from '../sim/modulation'
@@ -81,6 +82,17 @@ export class AppHost {
   private readonly readMotes = () => this.lab.sim.motes
   private readonly readPaces = () => this.lab.sim.paces
   private readonly readSpheres = () => this.lab.sim
+  private readonly readDebris = () => {
+    const marks: DebrisMark[] = []
+    for (const b of this.lab.sim.bodies) if (b.debris) marks.push({ x: b.p.x, z: b.p.z, form: b.debris })
+    return marks
+  }
+  private readonly handleDebris = (event: CustomEvent<'release' | 'clear'>) => {
+    const { lab } = this
+    if (event.detail === 'clear') lab.sim.clearDebris()
+    else if (event.detail === 'release') lab.sim.dropDebris(lab.live)
+    lab.invalidate()
+  }
   private readonly liveSwitch = () => this.lab.crossfader?.switcher
   private readonly rhythmClock = (e: CustomEvent<(read: () => number) => void>) => {
     const { lab } = this
@@ -161,6 +173,8 @@ export class AppHost {
       .sessions=${id === 'history' ? frame?.sessions : undefined} .moving=${listener && frame?.moving}
       .readOpenApps=${frame?.readOpenApps} .readOpened=${frame?.readOpened}
       .readSpheres=${frame && id === 'spheres' ? this.readSpheres : undefined}
+      .readDebris=${id === 'debris' ? this.readDebris : undefined}
+      @debris-action=${id === 'debris' ? this.handleDebris : undefined}
       .dye=${dye} .traceRevision=${!dye || !live ? undefined :
         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
           ? dye.revision : Number(dye.canUndoWash)}
