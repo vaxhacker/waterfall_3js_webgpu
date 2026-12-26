@@ -87,7 +87,7 @@ maker-mark { display: block; text-align: right; --maker-ink: var(--soft); --make
 @container hush (width < 385px) {
   article { padding: 8px 10px 2px; }
   .plain { min-height: 44px; padding: 0 8px; }
-  deer-map { margin-inline: -10px; --map-corner: 0; }
+  deer-map { margin-inline: -10px; width: calc(100% + 20px); --map-corner: 0; }
   .poses { --columns: 3; --picture-width: 62px; }
 }
 
