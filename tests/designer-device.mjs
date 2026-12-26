@@ -110,7 +110,7 @@ export async function checkDesigner(page) {
             el.deliver = () => {
               show.call(this, event)
               delete el.deliver
-              return event.data.width
+              return event.data.image.width
             }
           }
           el.transit.advance(el.settings, 0.15, 11, 1)
@@ -127,6 +127,22 @@ export async function checkDesigner(page) {
       await page.mouse.move(1, 1)
       await settle()
       assert.equal(await host.evaluate(el => el.transfers), 1, 'no repeat transfers for a held strip')
+      // Narrow windows still animate off the main thread. A resize itself
+      // paints immediately. The following transit tick belongs to the worker.
+      const width = await host.evaluate(el => {
+        const before = el.style.width
+        el.style.width = '368px'
+        return before
+      })
+      await settle()
+      assert.ok((await canvas.boundingBox()).width < 460)
+      await host.evaluate(el => el.transit.advance(el.settings, 0.12, 11, 1))
+      await page.waitForFunction(() => {
+        const app = document.getElementById('designer-test')
+        return app.transfers > 1 && !app.shadowRoot.querySelector('designer-screen').raster.present
+      })
+      await host.evaluate((el, value) => { el.style.width = value }, width)
+      await settle()
       await host.evaluate(el => { el.style.display = 'none' })
       await page.waitForFunction(() =>
         !document.getElementById('designer-test').shadowRoot.querySelector('designer-screen').raster.worker,

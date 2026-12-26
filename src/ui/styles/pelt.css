@@ -146,7 +146,17 @@ section { display: grid; gap: 3px; align-content: start; min-width: 0; }
 .amount { display: grid; align-items: center; min-height: 28px; }
 .amount[data-group=Moss] { grid-area: moss-amount; }
 .amount[data-group=Lichen] { grid-area: lichen-amount; }
-h3 { display: flex; align-items: center; min-height: 28px; margin: 0 0 -3px; color: #fff; font: 650 15px/1.2 var(--desk-font); }
+flow-select {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  --select-height: 28px;
+  --silver-ink: #fff;
+  font: 600 13px/1.2 var(--desk-font);
+}
+flow-select::part(input) { flex: 1; min-width: 0; margin: 0; }
+flow-select::part(label) { font-size: 15px; }
 .balance { grid-area: pad; display: grid; align-content: center; justify-items: center; gap: 3px; color: var(--soft); }
 balance-pad { width: 100%; --pad-ground: var(--stone-ground); }
 [data-idle] { opacity: .5; }
@@ -201,7 +211,7 @@ maker-mark {
   .amount[data-group=Lichen] { justify-self: end; }
   .balance { justify-self: center; width: var(--pad); margin-bottom: 14px; }
   section, [data-group=Moss]:is(section) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin-bottom: 16px; }
-  h3 { grid-column: 1 / -1; }
+  flow-select { grid-column: 1 / -1; --select-height: 40px; max-width: 310px; }
   flow-slider { font-size: 14px; }
   .amount flow-slider { font-size: 14px; }
   flow-slider::part(track) { height: 24px; }

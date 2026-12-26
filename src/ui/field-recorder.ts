@@ -1,4 +1,5 @@
 import { html, type PropertyDeclarations } from 'lit'
+import './field-mic-desk'
 import { fieldRecordings, fieldRegion } from '../sim/field-design'
 import type { FieldReader } from '../sim/field-monitor'
 import { busAudible, type MeterReader } from '../sim/mixer'
@@ -20,10 +21,22 @@ export class FieldRecorder extends InstrumentPanel {
   static override properties: PropertyDeclarations = {
     readField: { attribute: false },
     meterLevels: { attribute: false },
+    desk: { state: true },
   }
   static override styles = [...super.styles, styles]
   declare readField?: FieldReader
   declare meterLevels?: MeterReader
+  private declare desk?: boolean
+
+  protected override willUpdate() {
+    // Decide once, before the first paint. A setting jump or an explicit
+    // choice of Tape must survive live updates and edits to the rack.
+    this.desk ??= this.own.audioFieldRigEnable >= .5 || fieldRecordings[Math.round(this.own.audioFieldTake)]?.channels === 4
+  }
+
+  openSetting(key: string) {
+    this.desk = /^audioField(Mic|Rig)/.test(key)
+  }
 
   private status() {
     const s = this.settings
@@ -68,10 +81,14 @@ export class FieldRecorder extends InstrumentPanel {
           </svg>
           Field recorder
         </h2>
-        <small>Stereo</small>
+        <small>FR-08</small>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
       </header>
-      <field-screen .readField=${this.running ? this.readField : undefined}
+      <nav aria-label="Field recorder panels">
+        <button type="button" aria-pressed=${!this.desk} @click=${() => { this.desk = false }}>Tape</button>
+        <button type="button" aria-pressed=${this.desk} @click=${() => { this.desk = true }}>Microphones</button>
+      </nav>
+      <field-screen ?hidden=${this.desk} .readField=${this.running && !this.desk ? this.readField : undefined}
         .take=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}>
         <div class="gain" slot="gain">${this.dial('audioField', 'Field level')}</div>
         <div class="pick device-choice" slot="pick">
@@ -85,6 +102,8 @@ export class FieldRecorder extends InstrumentPanel {
           ${this.routing('audioFieldTake', 'Recording')}
         </div>
       </field-screen>
+      <field-mic-desk ?hidden=${!this.desk} .active=${this.desk} .settings=${s} .base=${this.own}
+        .running=${this.running} .readField=${this.readField} .pins=${this.pins}></field-mic-desk>
       <footer>
         <details>
           <summary data-tip="Adjust loop points and fades precisely or drag the handles on the display. Double-click a dial to restore its default.">

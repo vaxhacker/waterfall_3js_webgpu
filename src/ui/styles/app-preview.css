@@ -6,6 +6,9 @@
   contain: strict;
 }
 
+/* Size the full panel while its illustrations decode. */
+:host([drawing]) :is(.device, .hit) { visibility: hidden; }
+
 .screen {
   position: absolute;
   inset: 0;

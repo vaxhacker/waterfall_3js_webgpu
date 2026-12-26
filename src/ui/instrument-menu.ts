@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
 import './app-preview'
+import { warmPreview } from './preview-picture'
 import { launcherFinish } from './waterfall-orb'
 import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
 import { toggleTag } from '../sim/library-search'
@@ -154,6 +155,7 @@ export class InstrumentMenu extends LitElement {
       return
     }
     if (this.shown === id) return
+    warmPreview(id)
     this.next = id
     // The mouse is heard once in a frame. When frames are slow it can be
     // somewhere else by now, and the next frame says so first.

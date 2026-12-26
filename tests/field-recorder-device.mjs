@@ -128,7 +128,39 @@ async function checkTransport(page, host, meters) {
     takeUp: [first.radius[1], second.radius[1]], travel, needles: playing })
 }
 
+// Opening the recorder is a view choice. It must never switch on audio, write
+// the scene or keep changing tabs as the live controls move.
+async function checkOpening(page) {
+  const opened = await page.evaluate(async () => {
+    const { defaults } = window.model
+    const cases = []
+    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [0, 0, 'audioFieldMic3Aim']]) {
+      const el = document.createElement('field-recorder')
+      el.pins = []
+      el.settings = { ...defaults, audioFieldRigEnable: rig, audioFieldTake: take }
+      el.running = false
+      const writes = []
+      for (const type of ['tune', 'get-audio', 'toggle-audio']) el.addEventListener(type, () => writes.push(type))
+      if (key) el.openSetting(key)
+      document.body.append(el)
+      try {
+        await el.updateComplete
+        const tab = () => el.shadowRoot.querySelector('nav [aria-pressed=true]').textContent
+        const first = tab()
+        el.shadowRoot.querySelector('nav [aria-pressed=false]').click()
+        el.settings = { ...el.settings, audioFieldRigEnable: 1 - rig }
+        await el.updateComplete
+        cases.push([first, tab(), writes])
+      } finally { el.remove() }
+    }
+    return cases
+  })
+  const tape = ['Tape', 'Microphones', []], mics = ['Microphones', 'Tape', []]
+  assert.deepEqual(opened, [tape, mics, mics, tape, mics])
+}
+
 export async function checkFieldRecorder(page) {
+  await checkOpening(page)
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const host = page.locator('#field-recorder-test')
@@ -216,8 +248,8 @@ export async function checkFieldRecorder(page) {
       const rect = path?.getBoundingClientRect()
       return [path?.getAttribute('d'), rect?.width, rect?.height]
     }))
-    assert.equal(waves.length, 5)
-    assert.equal(new Set(waves.map(([path]) => path)).size, 5)
+    assert.equal(waves.length, 7)
+    assert.equal(new Set(waves.map(([path]) => path)).size, waves.length)
     assert.ok(waves.every(([path, width, height]) => path && width > 90 && height > 5))
     await choices.last().hover()
     await take.press('Escape')
@@ -279,10 +311,21 @@ export async function checkFieldRecorder(page) {
     await take.click()
     await take.press('End')
     await take.press('Enter')
-    assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[4][0])
+    await host.locator('.source').getByText('Garden at dawn').waitFor()
+    assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[6][0])
+    await take.click()
+    await take.press('ArrowUp')
+    await take.press('Enter')
+    assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[5][0])
     assert.equal(await host.locator('.preview').count(), 1)
     assert.equal(await host.locator('.wave i').count(), 0)
+    await host.locator('.source').getByText('Glass rain').waitFor()
+    assert.match(await host.locator('.format').textContent(), /Quad Opus/)
+    await take.click()
+    await take.press('ArrowUp')
+    await take.press('Enter')
     await host.locator('.source').getByText('Canopy rain').waitFor()
+    assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[4][0])
     assert.match(await status(), /off or paused/)
     assert.equal(await host.evaluate(el => el.signals.length), 3, 'no transport or capture command')
     await host.evaluate(el => { el.running = true })
@@ -335,6 +378,59 @@ export async function checkFieldRecorder(page) {
       return bad
     })
     assert.deepEqual(problems, [])
+    await host.evaluate(el => {
+      el.style.width = '390px'
+      el.style.maxHeight = '100dvh'
+      el.running = false
+      el.settings = { ...window.model.defaults }
+    })
+    await host.getByRole('button', { name: 'Microphones', exact: true }).click()
+    const desk = host.locator('field-mic-desk')
+    assert.equal(await host.locator('input[type=file]').count(), 0)
+    const takes = desk.getByLabel('Nature recording', { exact: true })
+    await takes.selectOption({ label: 'Glass rain' })
+    assert.equal(await host.evaluate(el => el.settings.audioFieldTake), 5)
+    await desk.locator('.take').getByText('Quad', { exact: true }).waitFor()
+    await takes.selectOption({ label: 'Flowing water' })
+    const mic = desk.locator('.strip').first()
+    await desk.getByRole('button', { name: 'Remove mic 1' }).click()
+    assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isDisabled(), true)
+    assert.equal(await desk.locator('.strips input').count(), 0)
+    assert.equal(await desk.getByLabel('Recording space', { exact: true }).locator('option').count(), 4)
+    assert.equal(await desk.getByLabel('Mic arrangement', { exact: true }).locator('option:enabled').count(), 7)
+    await desk.getByLabel('Recording space', { exact: true }).selectOption({ label: 'Gorge' })
+    assert.equal(await host.evaluate(el => el.settings.audioFieldRigEnable), 0, 'room edits on an empty stand leave the tape audible')
+    await mic.getByRole('button', { name: 'Add mic 1' }).click()
+    assert.equal(await desk.locator('.locker section button').count(), 13)
+    await desk.locator('.locker').getByRole('button', { name: /Parabolic dish/ }).click()
+    assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Model), 13)
+    await desk.getByRole('button', { name: /Choose mic 1 · Parabolic dish/ }).click()
+    await desk.locator('.locker').getByRole('button', { name: /Long shotgun/ }).click()
+    assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isEnabled(), true)
+    await desk.getByRole('button', { name: 'Channel', exact: true }).click()
+    await desk.getByRole('button', { name: 'Mute mic 1' }).click()
+    assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Mute), 1)
+    await desk.getByRole('button', { name: 'Solo mic 1' }).click()
+    assert.equal(await host.evaluate(el => el.settings.audioFieldRigListen), 1)
+    await desk.getByRole('button', { name: 'Solo mic 1' }).click()
+    await desk.getByRole('button', { name: 'Mute mic 1' }).click()
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioFieldRigEnable, el.settings.audioFieldMic1Model]), [1, 6])
+    await desk.getByLabel('Mic arrangement', { exact: true }).selectOption({ label: 'Full circle' })
+    assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Model), 9)
+    const setup = desk.getByLabel('Mic arrangement', { exact: true })
+    assert.equal(await setup.inputValue(), 'Full circle')
+    await desk.getByRole('button', { name: 'Original', exact: true }).click()
+    assert.equal(await setup.inputValue(), 'Full circle')
+    await desk.getByLabel('Recording space', { exact: true }).selectOption({ label: 'Gorge' })
+    assert.equal(await setup.inputValue(), '')
+    assert.equal(await desk.getByRole('button', { name: 'Position' }).getAttribute('aria-pressed'), 'true')
+    await takes.selectOption({ label: 'Garden at dawn' })
+    await setup.selectOption({ label: 'Warsaw garden' })
+    assert.equal(await setup.inputValue(), 'Warsaw garden')
+    await desk.locator('.take').getByText('Stereo', { exact: true }).waitFor()
+    assert.deepEqual(await host.evaluate(({ settings: s }) => [
+      s.audioFieldTake, s.audioFieldMic1Aim, s.audioFieldMic2Aim, s.audioFieldMic3Aim, s.audioFieldMic4Aim,
+    ]), [6, -45, 45, -120, 120])
     console.log('Field recorder waveform, dry meters, exact entry, routing, visibility and 245–940 px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())

@@ -5,8 +5,7 @@ import { limit, type Projection, type Surface, type Pixel } from './designer-vie
 
 const seed = (index: number) => fract(Math.sin(751.3 * index + 0.185) * 43758.545)
 
-/** Send the worker projected points and the station samples for their
- * highlights. The simulation tab owns the scene and hit testing. */
+/** Project each filament once for both the image and its hit testing. */
 export function projectSheet(surface: Surface, view: Projection, pointer?: Pixel) {
   const { width, height, scale, floorAspect, project } = view
   let probe: Probe | undefined

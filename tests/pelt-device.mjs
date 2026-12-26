@@ -37,6 +37,10 @@ export async function checkPelt(page) {
   try {
     await stone('Kind of moss', 'Carpet').waitFor()
     assert.deepEqual(await asked(), [], 'opening changes nothing')
+    const placement = panel.getByRole('combobox', { name: 'Place', exact: true })
+    assert.equal(await placement.inputValue(), 'Natural')
+    await placement.selectOption({ label: 'Tideline' })
+    assert.deepEqual(await asked(), [{ mossPlacement: 'Tideline' }])
     assert.equal(await panel.getByRole('radio').count(), 14)
     assert.ok(await slider('Spread').isDisabled(), 'flat growth has no spread')
 
@@ -100,6 +104,7 @@ export async function checkPelt(page) {
     await panel.getByRole('combobox', { name: 'Look', exact: true }).click()
     await panel.getByRole('option', { name: 'Peat red', exact: true }).click()
     const [look, ...rest] = await asked()
+    assert.equal(await placement.inputValue(), 'Tideline', 'a new look keeps the placement')
     assert.deepEqual([look.mossKind, look.mossSpread, look.propGrowth, rest], ['Peat', 100, undefined, []])
     assert.equal(await panel.locator('program-bar').getByText('edited').count(), 0)
     await slider('Dryness').fill('0.4')
@@ -138,7 +143,7 @@ export async function checkPelt(page) {
     await button('Map LFO · Backlight').click()
     const settings = await page.evaluate(() => window.model.instruments.pelt.keys.length)
     assert.equal(await panel.getByRole('button', { name: /^(Pin|Unpin) / }).count(), settings)
-    assert.equal(await panel.getByRole('button', { name: /^Map LFO/ }).count(), settings - 2)
+    assert.equal(await panel.getByRole('button', { name: /^Map LFO/ }).count(), settings - 3)
     const missing = await host.evaluate(async el => {
       const { instruments, revealSetting } = window.model, lost = []
       for (const key of instruments.pelt.keys) if (!(await revealSetting(el, key))) lost.push(key)
@@ -150,7 +155,7 @@ export async function checkPelt(page) {
     /** What does not fit: rows too wide, names on two lines, parts of a row over each other or outside, stones outside. */
     const crowded = () => panel.evaluate(el => {
       const root = el.shadowRoot, all = selector => [...root.querySelectorAll(selector)], frame = el.getBoundingClientRect(), box = part => part.getBoundingClientRect()
-      const wide = [el, ...all('section, .level, flow-slider, program-bar, .panel')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => `${n.param ?? n.className ?? n.localName} is too wide`)
+      const wide = [el, ...all('section, .level, flow-slider, flow-select, program-bar, .panel')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => `${n.param ?? n.className ?? n.localName} is too wide`)
       const rows = all('flow-slider').flatMap(slider => {
         const inner = slider.shadowRoot, name = box(inner.querySelector('label')), figure = box(inner.querySelector('precise-value')), pin = box(slider.querySelector('.pin'))
         const parts = [name, figure, box(inner.querySelector('.map')), pin]
@@ -204,7 +209,7 @@ export async function checkPelt(page) {
     await wait()
     const place = await shell.boundingBox()
     assert.ok(place.y >= 66 && place.y + place.height <= 844, 'the main bar of the app stays in view on a phone')
-    console.log('PELT · 23 settings, stones, ring, diamond, looks and eleven sizes, at rest and under automation')
+    console.log('PELT ·', settings, 'settings, placement, stones, ring, diamond, looks and eleven sizes, at rest and under automation')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

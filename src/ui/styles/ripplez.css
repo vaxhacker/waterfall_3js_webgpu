@@ -32,7 +32,7 @@
 }
 /* Scale the complete slab in the menu, even on a short screen. */
 :host([preview]) .slab { position: relative; height: 800px; overflow: clip; background: #1d2023; }
-.puddle { display: block; width: 100%; height: auto; mask-image: linear-gradient(#000 92%, transparent); }
+.puddle { display: block; width: 100%; aspect-ratio: 8 / 5; mask-image: linear-gradient(#000 92%, transparent); }
 h1 { margin: 0; }
 .mark {
   position: absolute;

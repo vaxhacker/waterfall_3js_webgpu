@@ -22,7 +22,7 @@ Switch on a silent instrument, or give it a ready-made sound, and it comes in 5 
 
 If the next sound you pick belongs to the same instrument, it gets its own level until you move the fader. From then on the fader stays where you put it. Saved scenes, tours, links and full sound presets bring their own levels and play as before.
 
-The levels come from [a table](../../src/sim/arrival-levels.json) with the loudness of 210 source and preset entries at full level. After adding a sound or changing its settings, run `npm run sound-levels`. It renders what is new by itself in Chrome without playing it and writes the table again. After changing the sound engine, add `-- --fresh` to measure everything again.
+The levels come from [a table](../../src/sim/arrival-levels.json) with the loudness of 212 source and preset entries at full level. After adding a sound or changing its settings, run `npm run sound-levels`. It renders what is new by itself in Chrome without playing it and writes the table again. After changing the sound engine, add `-- --fresh` to measure everything again.
 
 ## Reading the tables
 

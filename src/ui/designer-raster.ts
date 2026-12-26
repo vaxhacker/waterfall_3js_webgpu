@@ -1,26 +1,7 @@
-import { createFilaments } from './designer-filaments'
-import { paintSheet, type ProjectedSheet } from './designer-sheet'
+import type { DesignerJob } from './designer-paint'
 
-type Job = { sheet: ProjectedSheet; width: number; height: number }
-type Present = (image: ImageBitmap) => void
-
-// Inline the same rasterizer for hosted and single-file builds. The worker
-// receives no scene settings and never touches the user-facing canvas.
-function rasterThread(create: typeof createFilaments, draw: typeof paintSheet) {
-  const layer = create()
-  let canvas: OffscreenCanvas
-  self.onmessage = ({ data }: MessageEvent<Job>) => {
-    const { sheet, width, height } = data
-    if (!canvas || canvas.width !== width || canvas.height !== height)
-      canvas = new OffscreenCanvas(width, height)
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) throw new Error('Missing 2D context')
-    ctx.setTransform(width / sheet.width, 0, 0, height / sheet.height, 0, 0)
-    draw(ctx, sheet, layer)
-    const image = canvas.transferToImageBitmap()
-    self.postMessage(image, { transfer: [image] })
-  }
-}
+declare const DESIGNER_WORKER_SOURCE: string
+type Present = (image: ImageBitmap, probing: boolean) => void
 
 /** One in-flight animation frame at most. Direct edits can invalidate a
  * pending image without waiting for it or starting a second worker. */
@@ -46,16 +27,21 @@ export class DesignerRaster {
       typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function'
   }
 
-  submit(sheet: ProjectedSheet, canvas: HTMLCanvasElement, present: Present) {
+  submit(job: DesignerJob, canvas: HTMLCanvasElement, present: Present) {
     if (!this.available || this.timeout) return false
     try {
       if (!this.worker) {
-        const code = `(${rasterThread})(${createFilaments},${paintSheet})`
-        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+        const code = typeof DESIGNER_WORKER_SOURCE === 'string' && DESIGNER_WORKER_SOURCE
+        const own = code && URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+        const url = own || document.querySelector<HTMLMetaElement>('meta[name=designer-worker]')?.content
+        if (!url) {
+          this.failed = true
+          return false
+        }
         try {
           this.worker = new Worker(url)
         } finally {
-          URL.revokeObjectURL(url)
+          if (own) URL.revokeObjectURL(own)
         }
         const worker = this.worker
         const failed = (event: Event) => {
@@ -64,27 +50,26 @@ export class DesignerRaster {
         }
         worker.onerror = failed
         worker.onmessageerror = failed
-        worker.onmessage = ({ data }: MessageEvent<ImageBitmap>) => {
+        worker.onmessage = ({ data }: MessageEvent<{ image: ImageBitmap; probing: boolean }>) => {
           try {
             if (worker !== this.worker) return
             const show = this.present
             const next = this.queued
             this.clear()
-            show?.(data)
+            show?.(data.image, data.probing)
             next?.()
           } finally {
-            data.close()
+            data.image.close()
           }
         }
       }
       const { width, height } = canvas
-      this.worker.postMessage({ sheet, width, height }, [sheet.points.buffer])
+      this.worker.postMessage({ job, width, height })
       this.present = present
       this.timeout = window.setTimeout(this.fail, 1000)
       return true
     } catch {
-      // CSP, missing transfer support or a failed worker constructor. In
-      // these cases postMessage did not take ownership of the positions.
+      // Keep direct painting available when the browser cannot start a worker.
       this.failed = true
       this.close()
       return false

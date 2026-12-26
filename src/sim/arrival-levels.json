@@ -137,7 +137,9 @@
     "River falls": -20.6,
     "Mühlgraben": -21,
     "Shore wash": -21.4,
-    "Canopy rain": -22.4
+    "Canopy rain": -22.4,
+    "Glass rain": -23.5,
+    "Garden at dawn": -21.7
   },
   "audioChant": {
     "": -21.8,
