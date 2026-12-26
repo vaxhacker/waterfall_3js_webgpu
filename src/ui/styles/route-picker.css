@@ -27,7 +27,8 @@
 }
 .route-picker input[type=search] { background: #c8d2b8; padding-right: 5px; }
 .route-picker input::placeholder { color: #394738; }
-.route-picker :is(select,input):is(:hover,:focus-visible) { border-color: #ffca7a; }
+.route-picker :is(select,input):hover { border-color: #ffca7a; }
+.route-picker :is(select,input):focus-visible { filter: brightness(1.25); text-decoration: underline; }
 .route-picker :is(option,optgroup) { color: #131e18; background: #c8d2b8; }
 @supports (appearance: base-select) and selector(select::picker(select)) {
   .route-picker select:not([multiple]), .route-picker select::picker(select) { appearance: base-select; }

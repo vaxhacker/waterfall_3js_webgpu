@@ -75,8 +75,9 @@ button.route-key.primary:not(.toggle,.pin) {
   box-shadow: inset 0 1px #fff5cb, inset 0 -2px #ac5f26;
 }
 .route-panel .route-key.remove { color: #ffb7a5; }
-button.route-key:enabled:is(:hover,:focus-visible) {
+button.route-key:enabled:hover {
   filter: brightness(1.25);
   border-color: #ffd28c;
 }
+button.route-key:enabled:focus-visible { background: #ffe09f; color: #16191c; }
 button.route-key:enabled:active { box-shadow: inset 0 2px 4px #0007; }

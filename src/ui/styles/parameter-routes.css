@@ -27,9 +27,13 @@
     box-shadow: inset 0 -3px #0004, inset 0 1px #ffffffb0 !important;
     text-shadow: none !important;
   }
-  .channels button[data-bit]:is(:hover,:focus-visible,[aria-expanded=true]) {
+  .channels button[data-bit]:is(:hover,[aria-expanded=true]) {
     filter: brightness(1.25);
     border-color: #ffcd79 !important;
+  }
+  .channels button[data-bit]:focus-visible {
+    filter: brightness(1.5);
+    text-decoration: underline;
   }
 }
 .channels button[data-idle] { opacity: .5; }

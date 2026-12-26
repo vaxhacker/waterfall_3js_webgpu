@@ -31,7 +31,7 @@ input[type=checkbox]:checked {
   background: linear-gradient(#ffdc97,#f9a546) right 2px center / 12px 12px no-repeat,
     linear-gradient(#ffbc59,#ffbc59) left 6px center / 3px 6px no-repeat, #090b0d;
 }
-input[type=checkbox]:focus-visible { box-shadow: 0 0 0 1px #ffe09f; }
+.toggle:has(input:focus-visible) { color: #ffdc97; text-decoration: underline; }
 .endpoint {
   display: grid;
   grid-template-columns: 28px minmax(0,1fr) minmax(60px,auto);
