@@ -11,75 +11,75 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { CameraRig, Flight, excursion, excursions, pose, duration, defaults, validTrack, PilotControls } =
+const { CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
-const flight = () => {
-  const route = excursion(0, defaults)
-  return new Flight(route.points[0], route)
-}
-test('five scenic rails interpolate at every station and clear solid ground', () => {
-  for (const [i, name] of excursions.entries()) {
-    const route = excursion(i, defaults)
-    assert.equal(name, route.name)
-    assert.ok(validTrack(route))
-    for (const p of route.points) {
-      const sample = pose(route, p.t)
-      for (const key of ['x','y','z','pitch','zoom']) assert.ok(Math.abs(p[key] - sample[key]) < 1e-6)
-    }
-    const f = new Flight(route.points[0], route)
-    f.speed = -1
-    f.play()
-    f.advance(.05, defaults, {at: () => 20})
-    assert.equal(f.time, duration(route) - .05)
-    assert.equal(f.eye.y, 20.35)
-    assert.ok(f.lifted > 0)
-    f.seek(0)
-    f.advance(.08, defaults)
-    assert.ok(f.time > duration(route) - .09)
+const start = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
+test('replay follows each frame including holds, bank and lens despite sticks and terrain', () => {
+  const f = new Flight({ ...start })
+  f.record()
+  const deltas = [.02, .1, .05, .04, .08]
+  const frames = [{ ...start }]
+  for (const [i, dt] of deltas.entries()) {
+    const drive = [1, 0, 0, -1, 1][i]
+    Object.assign(f.input, { drive, turn: drive, zoom: drive, bank: drive, lift: drive, tilt: drive })
+    f.advance(dt)
+    frames.push({ ...f.eye, t: f.time })
   }
-})
-
-test('free flight becomes a seekable take with independent aim and zoom', () => {
-  const f = flight()
+  f.stop()
+  assert.deepEqual(f.track, frames)
+  assert.ok(validTrack(f.track))
+  assert.ok(!validTrack([start, start]))
+  assert.ok(!validTrack([{}, {}]))
+  assert.deepEqual(pose(f.track, .09), { ...frames[1], t: .09 })
+  f.play()
+  for (const [i, dt] of [0, ...deltas].entries()) {
+    f.advance(dt, { at: () => 20 })
+    assert.deepEqual(f.eye, frames[i])
+  }
+  assert.ok(!f.playing)
   const rig = new CameraRig()
   rig.frame(defaults)
   const before = rig.target.clone()
-  f.record('Test')
-  f.input.drive = .8
-  f.input.turn = .5
-  f.input.zoom = .1
-  for (let i = 0; i < 60; i++) f.advance(1/60, defaults)
-  f.finish()
-  const saved = JSON.parse(JSON.stringify(f.completed))
-  assert.ok(validTrack(saved))
-  assert.equal(saved.points.length, 11)
-  assert.ok(!validTrack({ ...saved, points:[saved.points[0], saved.points[0]] }))
-  assert.ok(!validTrack({ ...saved, points:[{},{}] }))
-  const mid = pose(saved, .5)
-  assert.ok(mid.zoom > 1 && mid.yaw < 0)
-  f.seek(.5)
-  rig.update(1, 55, 0, defaults)
+  rig.update(1, 80, 0, defaults)
   f.project(rig)
-  assert.ok(Math.abs(rig.camera.position.x - mid.x) < 1e-6)
+  assert.equal(rig.camera.fov, frames.at(-1).fov)
+  assert.equal(rig.camera.position.z, frames.at(-1).z)
   assert.deepEqual(before, rig.target)
+})
+
+test('one completed path survives empty starts and is replaced on stop', () => {
+  const f = new Flight({ ...start })
+  f.record()
+  f.advance(.1)
+  f.stop()
+  const first = f.track
+  f.record()
+  f.stop()
+  assert.equal(f.track, first)
+  f.record()
+  f.input.turn = 1
+  f.advance(.07)
   f.play()
-  f.advance(1, defaults)
   assert.ok(!f.playing)
-  assert.equal(f.time, duration(saved))
-  rig.update(1, 55, 0, defaults)
-  assert.ok(rig.camera.position.distanceTo(mid) > .1)
+  assert.equal(f.track, first)
+  f.stop()
+  assert.notEqual(f.track, first)
+  assert.equal(duration(f.track), .07)
+  f.play()
+  f.record()
+  assert.ok(!f.take)
 })
 
 test('angle seam takes the short path and recording stops after five minutes', () => {
-  const f = flight()
-  f.track.points[0].yaw = 3.12
-  f.track.points[1].yaw = -3.12
-  assert.ok(Math.abs(pose(f.track, 2.5).yaw - Math.PI) < 1e-7)
-  f.record('Five')
-  for (let i = 0; i < 3010; i++) f.advance(.1, defaults)
-  assert.ok(!f.take && validTrack(f.completed))
-  assert.ok(f.completed.points.length <= 3002)
+  const track = [{ ...start, yaw: 3.12 }, { ...start, yaw: -3.12, t: 1 }]
+  assert.ok(Math.abs(pose(track, .5).yaw - Math.PI) < 1e-7)
+  const f = new Flight({ ...start })
+  f.record()
+  for (let i = 0; i < 3010; i++) f.advance(.1)
+  assert.ok(!f.take && validTrack(f.track))
+  assert.equal(duration(f.track), 300)
+  assert.equal(f.advance(.1), false)
 })
 
 test('pilot input waits for neutral, fires once, learns swaps and releases an unplugged pad', () => {
@@ -101,10 +101,10 @@ test('pilot input waits for neutral, fires once, learns swaps and releases an un
   p.learn('Record')
   pad.axes[1] = pad.buttons[8].value = 0
   sample()
-  pad.buttons[2].value = 1
+  pad.buttons[3].value = 1
   sample()
-  assert.equal(p.source('Record'), 'pad:b2')
-  assert.equal(p.source('Station'), 'pad:b8')
+  assert.equal(p.source('Record'), 'pad:b3')
+  assert.equal(p.source('Fold'), 'pad:b8')
   assert.deepEqual(events, ['Record'])
   p.press({key:'r',code:'KeyR'}, a => events.push(a))
   p.device.release({key:'r',code:'KeyR'})

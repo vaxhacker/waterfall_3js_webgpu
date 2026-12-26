@@ -4,353 +4,199 @@ import { PilotControls, actions, pilotMap, type PilotAction } from '../controls/
 import { sourceLabel } from '../controls/devices'
 import { response, shapes, type Shape } from '../controls/bindings'
 import type { CameraRig } from '../sim/camera'
-import { Flight, clampFlight, duration, excursion, excursions, neutral, validTrack, type Track } from '../sim/pathfinder'
-import type { Terrain } from '../sim/terrain'
-import type { Settings } from '../sim/settings'
-import { FlightChart } from './flight-chart'
+import { Flight, duration, neutral, type Track } from '../sim/pathfinder'
 import { emit } from './events'
-import { readJSON, saveJSON } from './json-files'
-import cockpit from './samples/pathfinder.webp'
+import type { Terrain } from '../sim/terrain'
+import { FlightChart } from './flight-chart'
+import { scenePath } from './path-store'
+import type { StudioWindow } from './studio-window'
 import panel from './samples/pilot.webp'
 import style from './styles/pathfinder.css'
 
 const timecode = (t: number) => [Math.floor(t / 60), Math.floor(t % 60), Math.floor(t * 100 % 100)]
   .map(n => String(n).padStart(2, '0')).join(':')
-type Page = 'Bridge' | 'Route' | 'Controls' | 'Clean'
-export type PilotSession = { flight: Flight; update: (dt: number, enabled: boolean, zone: number) => void; leave?: () => void }
+export type PilotSession = {
+  flight: Flight
+  update: (dt: number, enabled: boolean, zone: number) => void
+  key: (event: KeyboardEvent) => boolean
+  release: (event: KeyboardEvent) => void
+  panel?: StudioWindow
+  exit: () => void
+  leave?: () => void
+}
 
 class PathfinderStudio extends LitElement {
   static override styles = style
   static override properties = {
-    rig: { attribute: false }, sceneName: {}, preview: { type: Boolean }, readTerrain: { attribute: false },
-    live: { attribute: false, hasChanged: () => false },
+    rig: { attribute: false }, readTerrain: { attribute: false }, sceneName: {}, preview: { type: Boolean },
   }
   declare rig?: CameraRig
-  declare live: Settings
   declare readTerrain?: () => Terrain
+  private readonly chart = new FlightChart()
   declare preview?: boolean
   declare sceneName?: string
-  private readonly chart = new FlightChart()
   private readonly pad = new PilotControls()
   private session?: PilotSession
   private owner?: CameraRig
-  private flight?: Flight
-  private page: Page = 'Bridge'
-  private route = 0
-  private stored: Track[] = []
+  private track: Track | undefined
+  private scene = ''
+  private revision = 0
   private status = ''
-  private station = 0
   private axis: PilotAction = 'Look right'
   private elapsed = 0
-  private side = false
   private pilotEnabled = true
-  private braking = 0
+  private get flight() { return this.session?.flight }
 
-  private shelf = ''
-  private sessionOnly = new Set<Track>()
-  private load(): Track[] {
-    const data = JSON.parse(localStorage.getItem(this.shelf) || '[]')
-    if (!Array.isArray(data) || !data.every(validTrack)) throw Error('Unreadable routes')
-    return data
-  }
   protected override willUpdate(changes: Map<PropertyKey, unknown>) {
     if (changes.has('sceneName') && !this.preview) {
       this.exit()
-      this.shelf = 'waterfallsim.pathfinder.1.' + this.sceneName
-      this.sessionOnly.clear()
+      this.scene = this.sceneName ?? ''
+      this.track = undefined
       this.status = ''
-      this.stored = []
-      this.route = 0
-      delete this.flight
-      try { this.stored = this.load() } catch { this.status = 'Storage unavailable. Keep this window open for this session.' }
+      const revision = ++this.revision
+      if (!this.scene) return
+      scenePath(this.scene).then(track => {
+        if (revision !== this.revision) return
+        this.track = track
+        if (this.flight) this.flight.track = track
+        this.requestUpdate()
+      }).catch(() => this.message(revision, 'Could not read this scene’s path.'))
     }
   }
-  private save(track: Track) {
-    const copy = structuredClone(track)
-    try {
-      const all = this.load()
-      all.unshift(copy)
-      localStorage.setItem(this.shelf, JSON.stringify(all))
-      this.stored = [copy, ...this.sessionOnly, ...all.slice(1)]
-      this.status = 'Saved · ' + copy.name
-    } catch {
-      this.sessionOnly.add(copy)
-      this.stored.unshift(copy)
-      this.status = 'Session only · storage full or unavailable'
-    }
-    this.route = excursions.length
+  private message(revision: number, text: string) {
+    if (revision !== this.revision) return
+    this.status = text
     this.requestUpdate()
   }
-  private async openFile(e: Event) {
-    const input = e.target as HTMLInputElement
-    const file = input.files?.[0], shelf = this.shelf
-    input.value = ''
-    if (!file) return
-    try {
-      const data = JSON.parse(await readJSON(file))
-      if (!this.isConnected || this.shelf !== shelf) return
-      if (data?.format !== 'pathfinder-1' || !validTrack(data.track)) throw Error('Choose a PATHFINDER journey.')
-      this.save(data.track)
-    } catch (err) {
-      this.status = err instanceof Error ? err.message : 'Could not open this journey.'
-      this.requestUpdate()
-    }
+  private collect() {
+    const f = this.flight
+    if (!f || !this.session?.panel) return
+    if (this.session.panel.hasAttribute('recording') !== !!f.take)
+      this.session.panel.toggleAttribute('recording', !!f.take)
+    if (!f.track || f.track === this.track) return
+    this.track = f.track
+    const revision = ++this.revision
+    this.status = 'Saving…'
+    scenePath(this.scene, this.track).then(() => this.message(revision, 'Path saved · REC replaces it'))
+      .catch(() => this.message(revision, 'Storage unavailable. Keep this window open to replay.'))
   }
-  private removeStored() {
-    const track = this.stored[this.route - excursions.length]
-    if (!track || !confirm('Remove “' + track.name + '” from this browser?')) return
-    try {
-      if (!this.sessionOnly.delete(track)) {
-        const all = this.load()
-        const text = JSON.stringify(track)
-        const index = all.findIndex(t => JSON.stringify(t) === text)
-        if (index >= 0) all.splice(index, 1)
-        localStorage.setItem(this.shelf, JSON.stringify(all))
-      }
-      this.stored.splice(this.route - excursions.length, 1)
-      this.route = 0
-      this.status = 'Removed · ' + track.name
-    } catch { this.status = 'Storage unavailable. Nothing removed.' }
-    this.requestUpdate()
-  }
-  private get selected() {
-    return this.route < excursions.length ? excursion(this.route, this.live) : structuredClone(this.stored[this.route - excursions.length]!)
-  }
-  private get modal() { return this.renderRoot.querySelector('dialog')! }
-  private enter(ride: boolean) {
+  private enter() {
     const rig = this.rig
-    if (!rig || this.session) return
+    if (!rig || this.preview || !this.scene) return
+    if (this.flight) return this.flight
     const camera = rig.camera, { x, y, z } = camera.position
     const e = new Euler().setFromQuaternion(camera.quaternion, 'YXZ')
-    const f = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, zoom: 1, t: 0 }, this.selected)
-    if (ride) f.play()
-    const gate: PilotSession = { flight: f, update: this.updatePilot }
+    const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
+    const gate: PilotSession = { flight, update: this.updatePilot, key: this.key, exit: () => this.exit(), release: e => this.pad.device.release(e) }
     emit(this, 'pilot-enter', gate)
     if (!gate.leave) {
-      this.status = 'Open one scene and finish any tour or A/B mix before boarding.'
+      this.status = 'Finish the tour or A/B mix to fly.'
       this.requestUpdate()
       return
     }
     this.session = gate
     this.owner = rig
-    this.flight = f
-    this.page = 'Bridge'
-    this.pad.testing = false
-    this.braking = 0
-    this.status = ''
-    this.station = 0
-    this.modal.showModal()
-    this.modal.focus()
     this.requestUpdate()
-  }
-  private collect(f: Flight) {
-    if (!f.completed) return
-    this.save(f.completed)
-    delete f.completed
-    this.station = 0
-    this.chart.redraw()
+    return flight
   }
   private exit() {
     if (!this.session) return
-    const f = this.flight!
-    f.finish()
-    this.collect(f)
+    this.session.flight.stop()
+    this.collect()
+    this.pad.testing = false
     this.pad.clear()
     this.session.leave?.()
     delete this.owner
     delete this.session
-    this.modal.close()
     this.requestUpdate()
   }
   override disconnectedCallback() {
     this.exit()
     super.disconnectedCallback()
   }
-  private goto(page: Page) {
-    this.page = page
-    this.pad.clear()
-    this.modal.focus()
-    this.pad.testing = page === 'Controls' || page === 'Route'
-    if (this.pad.testing) {
-      this.flight!.playing = false
-      this.flight!.input = neutral()
-    }
-    this.requestUpdate()
-  }
-  private back() {
-    if (this.pad.learning) this.pad.clear()
-    else if (this.page === 'Bridge') this.exit()
-    else this.goto('Bridge')
-  }
   private readonly updatePilot = (dt: number, enabled: boolean, zone: number) => {
     const f = this.flight!
     if (!this.isConnected || this.rig !== this.owner) return this.exit()
     this.pilotEnabled = enabled
+    this.collect()
     if (!dt) {
       f.input = neutral()
       this.pad.clear()
       return
     }
     const device = this.pad.device
-    f.input = this.pad.read(dt, enabled ? device.gamepads() ?? [] : [], zone, this.command)
-    this.collect(f)
-    if (this.pad.level('Brake') >= .55) f.input = neutral()
-    this.braking = !this.pad.testing && this.pad.level('Brake') >= .55 ? this.braking + dt : 0
-    if (this.braking >= 1.2) {
-      this.braking = 0
-      return this.exit()
-    }
+    const input = this.pad.read(dt, enabled ? device.gamepads() ?? [] : [], zone, this.command)
+    f.input = f.playing || this.pad.level('Brake') >= .55 ? neutral() : input
     this.elapsed += dt
-    if (this.elapsed >= .05) {
+    const panel = this.session?.panel
+    if (this.elapsed >= .1 && panel && !panel.folded && !panel.hidden) {
       this.elapsed = 0
       this.requestUpdate()
     }
   }
   private command = (a: PilotAction) => {
-    const f = this.flight!
+    const f = this.flight ?? this.enter()
+    if (!f) return
     switch (a) {
       case 'Record':
-        if (f.take) { f.finish(); this.collect(f) }
-        else { this.status = ''; f.record('Take ' + (this.stored.length + 1)) }
+        if (f.playing || this.pad.testing) return
+        if (f.take) f.stop()
+        else { this.status = ''; f.record() }
         break
-      case 'Play': f.play(); break
-      case 'Brake': f.playing = false; break
-      case 'Target': f.look = f.look === 'Pilot' ? 'Lip' : f.look === 'Lip' ? 'Impact' : 'Pilot'; break
-      case 'Canopy': this.goto(this.page === 'Clean' ? 'Bridge' : 'Clean'); break
-      case 'Controls': if (!f.take) this.goto(this.page === 'Controls' ? 'Bridge' : 'Controls'); break
-      case 'Previous':
-      case 'Next': {
-        const next = a === 'Next'
-        const points = f.track.points
-        const p = next ? points.find(p => p.t > f.time + .001) : points.findLast(p => p.t < f.time - .001)
-        this.select(p ? points.indexOf(p) : next ? 0 : points.length - 1)
+      case 'Play':
+        if (f.playing) f.stop()
+        else f.play()
         break
+      case 'Brake': f.stop(); break
+      case 'Fold': {
+        const panel = this.session?.panel
+        if (panel) panel.folded = !panel.folded
+        return
       }
-      case 'Station': {
-        if (f.take) break
-        const points = f.track.points
-        if (points.length >= 4000) break
-        const t = f.mode === 'Fly' ? duration(f.track) + 4 : f.time
-        let index = points.findIndex(p => p.t >= t)
-        if (index < 0) { index = points.length; f.track.loop = false }
-        points.splice(index, points[index]?.t === t ? 1 : 0, { ...f.eye, t })
-        this.chart.redraw()
-        this.station = index
-        this.status = 'Station ' + (index + 1) + ' · save in Route'
+      case 'Controls':
+        if (f.take || f.playing) return
+        this.pad.clear()
+        this.pad.testing = !this.pad.testing
         break
-      }
       default: return
     }
+    this.collect()
     this.requestUpdate()
   }
-  private select(index: number) {
-    const f = this.flight!
-    this.station = index
-    f.playing = false
-    f.seek(f.track.points[index]!.t)
-  }
-  private key(e: KeyboardEvent) {
-    if (e.key === 'Escape') { e.preventDefault(); this.back(); return }
-    if (this.pad.testing) return
-    if ((e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) &&
-      (e.key.startsWith('Arrow') || e.key === ' ' || e.key === 'Enter')) return
-    if (e.key === ' ' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return
-    if (this.pad.press(e, this.command)) e.preventDefault()
-  }
-  private routes() {
-    return html`<select aria-label="Journey" .value=${String(this.route)} ?disabled=${!!this.flight?.take}
-      @change=${(e: Event) => {
-        this.route = +(e.target as HTMLSelectElement).value
-        if (this.session) {
-          this.flight!.track = this.selected
-          this.select(0)
-        }
-        this.status = ''
-        this.requestUpdate()
-      }}>${[...excursions, ...this.stored.map(t => t.name)].map((name, i) =>
-        html`<option value=${i} ?selected=${i === this.route}>${name}</option>`)}</select>`
-  }
-  private scrub(f: Flight) {
-    return html`<input type="range" min="0" max=${duration(f.track)} step=".01" .value=${String(f.time)}
-      aria-label="Seek rail" @input=${(e: Event) => {
-        f.playing = false
-        f.seek((e.target as HTMLInputElement).valueAsNumber)
-      }}>`
-  }
-  private moveStation(e: PointerEvent) {
-    const surface = e.currentTarget as HTMLElement
-    const f = this.flight!, points = f.track.points
-    const rect = surface.getBoundingClientRect()
-    const x = 200 * (e.clientX - rect.left) / rect.width, y = 140 * (e.clientY - rect.top) / rect.height
-    if (e.type === 'pointerdown') {
-      if (e.button !== 0 || !e.isPrimary) return
-      let score = Infinity
-      points.forEach((p, i) => {
-        const error = this.side ? Math.abs(8 + p.t / duration(f.track) * 184 - x) :
-          Math.hypot(100 + p.x * 5 - x, 70 + p.z * 4 - y)
-        if (error < score) {
-          score = error
-          this.station = i
-        }
-      })
-      surface.setPointerCapture(e.pointerId)
-      this.select(this.station)
-      this.requestUpdate()
-      return
+  private key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      if (this.pad.testing) this.command('Controls')
+      else if (this.flight?.take || this.flight?.playing) this.command('Brake')
+      else this.exit()
+    } else {
+      const field = e.composedPath()[0]
+      if (e.key === ' ' && field instanceof HTMLButtonElement && field.matches(':focus-visible')) return false
+      if (this.pad.testing) {
+        if (e.key.toLowerCase() !== 'c') return false
+        if (!e.repeat) this.command('Controls')
+      } else if (!this.pad.press(e, this.command)) return false
     }
-    if (!surface.hasPointerCapture(e.pointerId)) return
-    const p = points[this.station]!
-    if (this.side) p.y = clampFlight((117 - y) / 5, .15, 27)
-    else {
-      p.x = (x - 100) / 5
-      p.z = (y - 70) / 4
-    }
-    if (f.track.loop && (!this.station || this.station === points.length - 1)) {
-      const end = points[this.station ? 0 : points.length - 1]!
-      Object.assign(end, p, { t: end.t })
-    }
-    this.chart.redraw()
-    this.select(this.station)
-    this.requestUpdate()
+    e.preventDefault()
+    return true
   }
-  private editor(f: Flight) {
-    const points = f.track.points, p = points[this.station]!
-    return html`<section class="console editor">
-      <header><strong>PATHFINDER / TRACK</strong>${this.routes()}<button @click=${this.back}>Back</button></header>
-      <div class="tabs"><button aria-pressed=${!this.side} @click=${() => { this.side = false; this.requestUpdate() }}>Plan</button>
-        <button aria-pressed=${this.side} @click=${() => { this.side = true; this.requestUpdate() }}>Elevation</button>
-        <output>${timecode(f.time)} · ${f.lifted ? 'Lift ' + f.lifted.toFixed(2) + ' m' : 'Clear'}</output></div>
-      <div class="plot" @pointerdown=${this.moveStation} @pointermove=${this.moveStation}>${this.chart.draw(f, this.readTerrain?.(), this.side)}</div>
-      ${this.scrub(f)}
-      <div class="tabs">
-        <button @click=${() => this.command('Previous')}>◀</button>
-        Station ${this.station + 1} / ${points.length}
-        <button @click=${() => this.command('Next')}>▶</button>
-        <button @click=${() => this.command('Station')}>Set at cursor</button>
-        <button ?disabled=${!this.station || this.station === points.length - 1} @click=${() => {
-          points.splice(this.station, 1)
-          this.chart.redraw()
-          this.select(this.station)
-        }}>Remove</button>
+  private instruments() {
+    const f = this.flight, p = f?.eye
+    const ground = this.preview ? undefined : this.readTerrain?.()
+    const degrees = 180 / Math.PI
+    const heading = Math.round(360 - (p?.yaw ?? 0) * degrees) % 360
+    const time = f?.take || f?.playing ? f.time : duration(this.track)
+    const mode = f?.take ? '● REC' : f?.playing ? '▶ PLAY' : f ? 'FLY' : 'STBY'
+    return html`<div class="hud">
+      <div class="survey">${ground ? this.chart.draw(ground, f, this.track) : nothing}</div>
+      <div class="data">
+        <strong class=${f?.take ? 'hot' : ''}>${mode}</strong>
+        <output>${timecode(time)}</output>
+        <span>HDG <b>${p ? String(heading).padStart(3, '0') : '—'}°</b></span>
+        <span>ALT <b>${p ? p.y.toFixed(1) : '—'} m</b></span>
+        <span>FOV <b>${p ? Math.round(p.fov) : '—'}°</b></span>
       </div>
-      ${(['x', 'y', 'z', 'yaw', 'pitch'] as const).map((key, i) => html`<label>
-        ${['East', 'Height', 'South', 'Pan', 'Tilt'][i]}
-        <input type="range" min=${[-25,.15,-25,-3.142,-1.54][i]} max=${[25,27,25,3.142,1.54][i]}
-          step=".01" .value=${String(p[key])} @input=${(e: Event) => {
-            p[key] = (e.target as HTMLInputElement).valueAsNumber
-            if (f.track.loop && (!this.station || this.station === points.length - 1)) points[this.station ? 0 : points.length - 1]![key] = p[key]
-            this.chart.redraw()
-            this.select(this.station)
-          }}><output>${p[key].toFixed(2)} ${i < 3 ? 'm' : 'rad'}</output></label>`)}
-      <footer><label><input type="checkbox" .checked=${f.track.loop}
-        @change=${() => f.track.loop = !f.track.loop}> Repeat</label>
-        <button @click=${() => {
-          f.track.name = 'Rail ' + (this.stored.length + 1)
-          this.save(f.track)
-        }}>Save copy</button>
-        <button @click=${() => { f.seek(0); this.goto('Bridge'); f.play() }}>Ride</button></footer>
-      <small>${this.status || 'Drag a station in plan or elevation. The camera stays 35 cm above terrain.'}</small>
-    </section>`
+      <div class="tape"><i style="width:${f?.take ? time/3 : this.track ? time/duration(this.track)*100 : 0}%"></i></div>
+    </div>`
   }
   private meter() {
     const pad = this.pad
@@ -369,27 +215,18 @@ class PathfinderStudio extends LitElement {
   private controls() {
     const pad = this.pad, value = pad.level(this.axis), shaped = response(pad.curve, value)
     const line = Array.from({length: 51}, (_,i) => (i * 2) + ',' + (100 - response(pad.curve, i / 50) * 100)).join(' ')
-    return html`<section class="console calibration">
-      <div class="panel" style="background-image:url(${panel})">
-        <div class="scope">
+    return html`<div class="scope">
           <div>${this.meter()}</div>
           <div><b>${this.axis.toUpperCase()}</b>
           ${svg`<svg viewBox="-5 -5 110 110" aria-hidden="true"><polyline points=${line} fill="none" stroke="#ffcf55" stroke-width="2"/>
             <circle cx=${value * 100} cy=${100 - shaped * 100} r="4" fill="#fff"/></svg>`}
           </div>
           <output>${Math.round(100 * value)}% → ${Math.round(shaped * 100)}% · ${pad.curve.toUpperCase()}</output>
-        </div>
-        <button class="test" aria-label="Test input" @pointerdown=${(e:PointerEvent) => {
-          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-          pad.touch.set(this.axis,.75)
-        }} @lostpointercapture=${() => pad.touch.clear()}></button>
-        <button class="store" aria-label="Save pilot settings" @click=${() => { pad.save(); this.back() }}></button>
-        ${(['Forward', 'Play', 'Look right'] as const).map((a, i) => html`<button class="mode"
-          style="top:${24 + i * 12}%" aria-label=${'Select ' + a} @click=${() => { pad.clear(); this.axis = a }}></button>`)}
-        <button class="learn" @click=${() => pad.learning ? pad.clear() : pad.learn(this.axis)} aria-label="Learn gamepad input"></button>
-        <button class="return" @click=${this.back} aria-label="Back to cockpit"></button>
-      </div>
-      <header><strong>PILOT CONTROLS</strong><button @click=${this.back}>Back</button></header>
+        </div>`
+  }
+  private padSettings() {
+    const pad = this.pad
+    return html`<section>
       <small>${this.pilotEnabled ? pad.device.status : 'Gamepad disabled in KEYBINDINGZZZZZ'}</small>
       <div class="tabs">
         <select aria-label="Pilot action" @change=${(e:Event) => { pad.clear(); this.axis = (e.target as HTMLSelectElement).value as PilotAction }}>
@@ -410,43 +247,6 @@ class PathfinderStudio extends LitElement {
         pad.saved ? 'Test here without moving the camera. Changes save automatically.' : 'Session only · storage unavailable'}</small>
     </section>`
   }
-  private bridge(f: Flight) {
-    const ground = this.readTerrain?.()
-    return html`<div class="deck">
-      <div class="rim" style="background-image:url(${cockpit})"></div>
-      <div class="shell" style="background-image:url(${cockpit})"></div>
-      <button class="crt plan" aria-label="Edit rail plan" ?disabled=${!!f.take}
-        @click=${() => { this.side = false; this.goto('Route') }}>${this.chart.draw(f, ground, false)}<b>${f.mode} / ${f.look}</b></button>
-      <button class="crt side" aria-label="Edit elevation" ?disabled=${!!f.take}
-        @click=${() => { this.side = true; this.goto('Route') }}>${this.chart.draw(f, ground, true)}
-        <b>${f.lifted ? 'LIFT +' + f.lifted.toFixed(1) : f.eye.y.toFixed(1) + ' m'} / ${f.eye.zoom.toFixed(1)}×</b></button>
-      <output class="time" ?data-hot=${!!f.take}>${timecode(f.take ? f.elapsed : f.time)}</output>
-      <button class="physical rewind" aria-label="Rewind" @click=${() => { f.playing = false; f.seek(0) }}></button>
-      <button class="physical play" aria-label="Play or pause rail" aria-pressed=${f.playing} @click=${() => this.command('Play')}></button>
-      <button class="physical stop" aria-label="Stop" @click=${() => { f.finish(); f.playing = false; this.collect(f) }}></button>
-      <button class="physical rec" aria-label="Record flight" aria-pressed=${!!f.take} @click=${() => this.command('Record')}></button>
-      <button class="physical stick" ?disabled=${!!f.take} aria-label="Pilot controls" @click=${() => this.command('Controls')}></button>
-      <input class="lever" aria-label="Rail speed" type="range" min="-2" max="2" step=".05" .value=${String(f.speed)}
-        @input=${(e: Event) => { f.speed = (e.target as HTMLInputElement).valueAsNumber }}>
-      <div class="seek">${this.scrub(f)}</div>
-    </div>
-    <nav>
-      <button @click=${() => f.fly()} aria-pressed=${f.mode === 'Fly'}>Fly</button>
-      <button @click=${() => this.command('Play')} aria-pressed=${f.playing}>${f.playing ? 'Hold' : 'Ride'} ${f.speed.toFixed(1)}×</button>
-      ${this.routes()}
-      <button @click=${() => this.command('Target')}>Aim · ${f.look}</button>
-      <button ?disabled=${!!f.take} @click=${() => this.goto('Route')}>Route</button>
-      <button ?disabled=${!!f.take} @click=${() => this.goto('Controls')}>Controls</button>
-      <button @click=${() => this.goto('Clean')}>Clean</button>
-      <button @click=${this.exit}>Exit</button>
-    </nav>
-    <div class="foot">
-      <output>${f.take ? '● REC ' + timecode(f.elapsed) : this.status || (f.mode === 'Fly' ?
-        this.pad.device.hasPad ? 'PAD · FLY' : 'WASD · Q/E · ARROWS' : f.track.name)}</output>
-      <button class="mobile-rec" aria-pressed=${!!f.take} @click=${() => this.command('Record')}>● REC</button>
-    </div>
-    ${this.joystick(false)}${this.joystick(true)}`
-  }
   private joystick(right: boolean) {
     const [l, r, u, d]: [PilotAction, PilotAction, PilotAction, PilotAction] = right ? ['Look left', 'Look right', 'Look up', 'Look down'] :
       ['Left', 'Right', 'Forward', 'Reverse']
@@ -465,30 +265,40 @@ class PathfinderStudio extends LitElement {
     </div>`
   }
   protected override render() {
-    const f = this.flight
+    const f = this.flight, testing = this.pad.testing
+    const busy = !!(f?.take || f?.playing)
     return html`<article>
-      <img src=${cockpit} alt="PATHFINDER cockpit with route and elevation displays">
-      <header><strong>PATHFINDER</strong><span>CAMERA RAIL / 01</span></header>
-      <div class="tabs">${this.routes()}
-        <button @click=${() => this.enter(true)}>Ride</button><button @click=${() => this.enter(false)}>Fly free</button>
+      <div class="panel" style="background-image:url(${panel})">
+        <div class="screen">${testing ? this.controls() : this.instruments()}</div>
+        <div class="modes">
+          <button aria-pressed=${!!f && !testing} ?disabled=${busy}
+            @click=${() => testing ? this.command('Controls') : this.enter()}>Fly</button>
+          <button aria-label="Pilot controls" aria-pressed=${testing} ?disabled=${busy}
+            @click=${() => this.command('Controls')}>Pad</button>
+          <button aria-label="Release camera" ?disabled=${!f || busy} @click=${this.exit}>Off</button>
+        </div>
+        <div class="transport">
+          <button class="rec" aria-label="Record flight" aria-pressed=${!!f?.take}
+            ?disabled=${testing || !!f?.playing} @click=${() => this.command('Record')}>● Rec</button>
+          <button ?disabled=${!busy} @click=${() => this.command('Brake')}>■ Stop</button>
+          <button ?disabled=${testing || !this.track || busy} @click=${() => this.command('Play')}>▶ Play</button>
+        </div>
       </div>
-      <small>Fly with sticks or WASD. R or Back on the pad records a flight. Tap a clean view to return. Esc steps back.</small>
-      ${this.status ? html`<output>${this.status}</output>` : nothing}
-      <div class="tabs">
-        <input type="file" accept=".json,application/json" hidden @change=${this.openFile}>
-        <button @click=${() => this.renderRoot.querySelector<HTMLInputElement>('input[type=file]')?.click()}>Import</button>
-        <button @click=${() => saveJSON(JSON.stringify({ format: 'pathfinder-1', track: this.selected }), 'pathfinder')}>Export</button>
-        ${this.route >= excursions.length ? html`<button @click=${this.removeStored}>Remove</button>` : nothing}
-        <button @click=${() => emit(this, 'pilot-video', null)}>Video recorder ↗</button>
-      </div>
-      <footer>
-        <span>${this.stored.length} saved · ${this.sceneName}</span></footer>
-    </article>
-    <dialog aria-label="PATHFINDER cockpit" @keydown=${this.key} @keyup=${(e: KeyboardEvent) => this.pad.device.release(e)}
-      @cancel=${(e: Event) => { e.preventDefault(); this.back() }}>
-      ${this.session && f ? this.page === 'Bridge' ? this.bridge(f) : this.page === 'Route' ? this.editor(f) :
-        this.page === 'Controls' ? this.controls() : html`<button class="reveal" aria-label="Return to cockpit" @click=${this.back}><span>Cockpit</span></button>` : nothing}
-    </dialog>`
+      ${testing ? this.padSettings() : html`
+        <div class="legend" role="status">${f?.take ? 'Recording · Stop to save this scene’s path' :
+          f?.playing ? 'Playing recorded path' : this.status || (this.track ? 'REC replaces this scene’s path' : 'Fly to explore · REC to start a path')}</div>
+        ${f && !f.playing ? html`<div class="sticks">
+          ${this.joystick(false)}
+          <div>${(['Climb','Descend'] as const).map((action, i) => html`<button aria-label=${action}
+            @pointerdown=${(e: PointerEvent) => {
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+              this.pad.touch.set(action, 1)
+            }} @lostpointercapture=${() => this.pad.touch.delete(action)}>${i ? '−' : '+'}</button>`)}</div>
+          ${this.joystick(true)}
+        </div>` : nothing}
+        <small>${this.pad.device.hasPad ? 'L Move · R Look · LT/RT Lift · Back REC · Y Fold' :
+          'WASD Move · Arrows Look · Q/E Lift · R REC · H Fold'}</small>`}
+    </article>`
   }
 }
 customElements.define('pathfinder-studio', PathfinderStudio)

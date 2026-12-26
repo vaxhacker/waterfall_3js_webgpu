@@ -15,8 +15,6 @@ canvas {
   touch-action: none;
   cursor: var(--busy, var(--pointer, crosshair));
 }
-/* The modal cockpit exposes only the rendered scene through its canopy. */
-:host([piloting]) > :not(canvas,clip-recorder) { visibility: hidden; }
 canvas:active {
   cursor: var(--busy, var(--pointer-down, crosshair));
 }

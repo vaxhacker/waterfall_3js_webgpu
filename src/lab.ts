@@ -1754,7 +1754,8 @@ export class Lab {
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
-      const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
+      const elapsed = Math.max(0, (now - this.before) / 1000)
+      const dt = Math.min(0.1, elapsed)
       this.before = now
       const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
       const requested = this.budget.render(settings)
@@ -1776,8 +1777,7 @@ export class Lab {
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       const pilot = this.pilot
-      pilot?.advance(dt, settings, this.sim.terrain)
-      const moving = !!pilot || navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
+      const moving = pilot ? pilot.advance(elapsed, this.sim.terrain) : navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.

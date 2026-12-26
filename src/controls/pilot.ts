@@ -10,10 +10,9 @@ export const pilotMap = {
   'Look up': ['pad:a3-', 'key:arrowup'], 'Look down': ['pad:a3+', 'key:arrowdown'],
   'Bank left': ['pad:b4', 'key:z'], 'Bank right': ['pad:b5', 'key:x'],
   Precision: ['pad:b10', 'key:shift'], Play: ['pad:b0', 'key: '], Brake: ['pad:b1', 'key:b'],
-  Station: ['pad:b2', 'key:m'], Canopy: ['pad:b3', 'key:h'], Record: ['pad:b8', 'key:r'],
-  Controls: ['pad:b9', 'key:c'], Target: ['pad:b11', 'key:t'],
+  Fold: ['pad:b3', 'key:h'], Record: ['pad:b8', 'key:r'],
+  Controls: ['pad:b9', 'key:c'],
   'Zoom in': ['pad:b12', 'key:='], 'Zoom out': ['pad:b13', 'key:-'],
-  Previous: ['pad:b14', 'key:['], Next: ['pad:b15', 'key:]'],
 } as const
 export type PilotAction = keyof typeof pilotMap
 export const actions = Object.keys(pilotMap) as PilotAction[]
