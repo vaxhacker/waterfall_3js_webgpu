@@ -4,7 +4,7 @@ import { exportName } from '../brand'
 import { html, LitElement, nothing } from 'lit'
 import './photo-proof'
 import type { PhotoProof } from '../sim/photo-proof'
-import { moves, type Movie } from '../gpu/movie'
+import { movieRates, moves, type Movie } from '../gpu/movie'
 import type { Lab } from '../lab'
 import {
   photoEdges,
@@ -198,7 +198,7 @@ export class PhotoStudio extends LitElement {
           (move) => { this.movie = { ...movie, move } })}
         ${this.select('Seconds', 'Duration in simulated seconds', [1, 3, 5, 10] as const, movie.seconds,
           (seconds) => { this.movie = { ...movie, seconds } })}
-        ${this.select('Frames per second', 'Each frame finishes before the next one starts.', [24, 30] as const, movie.fps,
+        ${this.select('Frames per second', 'Playback speed is independent of how long it takes to render each frame.', movieRates, movie.fps,
           (fps) => { this.movie = { ...movie, fps } })}
       ` : html`<div class="sizes" role="group" aria-label="Photo size">
         ${photoEdges.map(

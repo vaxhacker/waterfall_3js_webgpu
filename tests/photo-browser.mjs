@@ -42,6 +42,8 @@ export async function checkPhoto(page) {
   await select('Movie size').selectOption('7680')
   await select('Camera move').selectOption('Arc left')
   await select('Seconds').selectOption('1')
+  await select('Frames per second').selectOption('60')
+  await dialog.getByText(/60 frames ·/).waitFor()
   assert.match(await dialog.locator('.dimensions').innerText(), /7,?680.+4,?320/)
   assert.equal(await action('Render video').count(), 1)
   // Exercise the real encoder separately on WebCodecs-capable GPU hosts.

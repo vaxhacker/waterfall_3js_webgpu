@@ -841,7 +841,7 @@ Open the camera or press **Shift+P** when the water is in the right place. The p
 
 For a progressive preview, choose **Path tracing** and **Render photo**. The first layer covers the whole view. Watch it refine after 1, 2, 4, 8 and further powers of two samples while the simulation stays paused. The final PNG includes every layer.
 
-For a clip, choose **Output → Offline video**. Start with a one-second 1920 × 1080 test at one sample per pixel. Choose **Hold**, **Push in**, **Arc left**, **Arc right** or **Crane up**. Each move starts and settles smoothly. Check the framing before a long render, since the path can cross rocks. Choose 24 or 30 fps and up to 10 seconds. A private simulation advances once per frame. The time it takes to render each frame has no effect on playback speed.
+For a clip, choose **Output → Offline video**. Start with a one-second 1920 × 1080 test at one sample per pixel. Choose **Hold**, **Push in**, **Arc left**, **Arc right** or **Crane up**. Each move starts and settles smoothly. Check the framing before a long render, since the path can cross rocks. Choose 24, 30 or 60 fps and up to 10 seconds. At 60 fps a one-second clip contains 60 frames, even if the live view runs more slowly. A private simulation advances once per frame. The time it takes to render each frame has no effect on playback speed.
 
 **Render video** produces a silent 16∶9 VP9 WebM. 4K and 8K use 3840 × 2160 and 7680 × 4320 pixels. Encoding needs WebCodecs and sufficient memory. Try a smaller size if the browser cannot encode the clip. Finish any scene transition before starting. A path-traced movie samples each frame independently and can take much longer than a live recording.
 

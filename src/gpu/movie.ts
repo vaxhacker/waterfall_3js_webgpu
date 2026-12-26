@@ -6,9 +6,10 @@ import { webm } from '../sim/replay'
 import { withPhotoFrames } from './photo'
 
 export const moves = ['Hold', 'Push in', 'Arc left', 'Arc right', 'Crane up'] as const
+export const movieRates = [24, 30, 60] as const
 export type Movie = {
   edge: 1920 | 3840 | 7680
-  fps: 24 | 30
+  fps: typeof movieRates[number]
   seconds: 1 | 3 | 5 | 10
   move: typeof moves[number]
 }
@@ -47,13 +48,16 @@ export async function renderMovie(device: GPUDevice, plan: PhotoPlan, origin: Ca
     throw Error('Offline video requires WebCodecs. Use a supported browser on HTTPS or localhost.')
   const { width, height } = plan
   const { fps, seconds, move } = movie
+  // 8K at 60 frames per second exceeds the VP9 level 6.0 sample rate.
+  const level = width <= 3840 ? '51' : fps === 60 ? '61' : '60'
+  const bitrate = width > 3840 ? 80_000_000 : width > 1920 ? 36_000_000 : 12_000_000
   const config: VideoEncoderConfig = {
-    codec: width > 3840 ? 'vp09.00.60.08' : 'vp09.00.51.08',
+    codec: `vp09.00.${level}.08`,
     width, height, framerate: fps, latencyMode: 'quality',
-    bitrate: width > 3840 ? 80_000_000 : width > 1920 ? 36_000_000 : 12_000_000,
+    bitrate: fps === 60 ? bitrate * 1.5 : bitrate,
   }
   if (!(await VideoEncoder.isConfigSupported(config)).supported)
-    throw Error('This device cannot encode VP9 at this resolution. Try a smaller clip.')
+    throw Error('This device cannot encode the selected VP9 format. Try a lower frame rate or a smaller size.')
   signal.throwIfAborted()
   const groups: EncodedVideoChunk[][] = []
   let failure: Error | undefined
