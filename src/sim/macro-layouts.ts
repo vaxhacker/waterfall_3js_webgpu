@@ -2515,4 +2515,60 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['poolLamps', 'river', 'flow', 'wind', 'longlight', 'sunhour', 'mist', 'glow'],
     'duet', { flow: 'surge', poolLamps: 'balance', mist: 'distance' },
   ),
+  'The Windows Hum in Fifths': cast(
+    ['notches', 'spillway', 'tape', 'rain', 'windows', 'beacon', 'fill', 'rim'],
+    'syncopation', { windows: 'drone', beacon: 'fills', tape: 'snare', rain: 'surge' },
+  ),
+  'The Pond Is a Ceiling': cast(
+    ['lilies', 'blossom', 'sink', 'shoal', 'grade', 'glow', 'raft', 'sun'],
+    'breath', { sink: 'phrases', blossom: 'bubbles', raft: 'ebb', sun: 'hall' },
+  ),
+  'Hail on Carbon Paper': cast(
+    ['frost', 'spill', 'rain', 'ice', 'ink', 'dots', 'spray', 'shade'],
+    'syncopation', { dots: 'fills', rain: 'snare', ice: 'drone', spray: 'bubbles' },
+  ),
+  'Ash That Remembers Green': cast(
+    ['smoke', 'ink', 'fire', 'emberspray', 'splinter', 'fill', 'dots', 'chute'],
+    'duet', { fire: 'fire', emberspray: 'snare', smoke: 'drone', dots: 'fills' },
+  ),
+  'Air Held in Amber': cast(
+    ['sugar', 'maple', 'glass', 'bubbles', 'fine', 'magnify', 'slow', 'key'],
+    'nocturne', { fine: 'trails', magnify: 'choir', bubbles: 'scatter', sugar: 'pluck' },
+  ),
+  'Indigo Takes the Stairs': cast(
+    ['spillway', 'spray', 'terrace', 'fan', 'fill', 'rim', 'wakes', 'key'],
+    'surge', { terrace: 'bells', fan: 'choir', spillway: 'surge', spray: 'scatter' },
+  ),
+  'A Fault in the Baths': cast(
+    ['fan', 'chute', 'tiles', 'hall', 'tubes', 'fault', 'splinter', 'glow'],
+    'negative', { tubes: 'trails', fault: 'choir', tiles: 'scatter', chute: 'surge' },
+  ),
+  'A Tide of Solder': cast(
+    ['mirror', 'cords', 'second', 'sunlight2', 'flare', 'amber', 'wirefall', 'longlight'],
+    'duet', { second: 'bells', sunlight2: 'sweep', mirror: 'pluck', cords: 'scatter' },
+  ),
+  'Snow Erases the Path': cast(
+    ['chute', 'pinch', 'pines', 'snow', 'brush', 'canvas', 'longlight', 'cobalt'],
+    'breath', { brush: 'reverse', pines: 'drone', snow: 'scatter' },
+  ),
+  'Lens Colony': cast(
+    ['glassorb', 'skin', 'orbsize', 'lift', 'fractal', 'gloworb', 'julia', 'trap'],
+    'negative', { lift: 'scatter', glassorb: 'drone', julia: 'trails', trap: 'snare' },
+  ),
+  'The Red Side of White': cast(
+    ['crest', 'lacefall', 'cone', 'shred', 'fringes', 'splitlight', 'rayveil', 'shade'],
+    'orbit', { fringes: 'bells', splitlight: 'scatter', cone: 'drone', shred: 'bubbles' },
+  ),
+  'The Pressure Door': cast(
+    ['tiles', 'fault', 'tubes', 'flow', 'longlight', 'glow', 'hall', 'mist'],
+    'nocturne', { flow: 'surge', fault: 'balance', mist: 'distance' },
+  ),
+  'Two Aisles of Water': cast(
+    ['threads', 'spill', 'glitterfall', 'flare', 'vines', 'glitter', 'pool', 'amber'],
+    'nocturne', { vines: 'vowels', glitter: 'chant', flare: 'hall', spill: 'surge' },
+  ),
+  'Hatch Open to the Sea': cast(
+    ['spillway', 'disc', 'coin', 'lunar', 'film', 'heatgold', 'wave', 'stars'],
+    'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
+  ),
 }

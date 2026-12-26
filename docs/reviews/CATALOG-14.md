@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-484 scenes across 89 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+498 scenes across 91 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -15,7 +15,7 @@
 | [07 · Electronic performance](#group-07) | 35 | 35 |
 | [08 · Showpieces and suspension](#group-08) | 38 | 38 |
 | [09 · Nocturnes and story worlds](#group-09) | 53 | 53 |
-| [10 · Ambient and experimental records](#group-10) | 32 | 32 |
+| [10 · Ambient and experimental records](#group-10) | 46 | 32 |
 | [11 · Cities and synthetic landscapes](#group-11) | 41 | 41 |
 | [12 · Print, paint and living scores](#group-12) | 44 | 44 |
 | [13 · Water that looks like something else](#group-13) | 11 | 11 |
@@ -651,6 +651,23 @@
 - [x] 196 · [Into K-Space](https://thewaterfall.co/#p=geeo1t) — The upper beacons were cropped and a blue flare filled the gate. Pitched grains and metallic hats crowded the four kicks. Framed the gate and used glass offbeats. Relative power above 4 kHz fell 10 dB.
 - [x] 197 · [Broken Orbit Club](https://thewaterfall.co/#p=469b8s) — Red rocks competed with the center of the blue whirlpool. The 38 ms grains peaked 5 dB above the drum kit. Shifted the vortex, lengthened the grains and set rim and shaker around the breakbeat.
 - [x] 198 · [The Floor Drops Out](https://thewaterfall.co/#p=1fp9w7w) — The eightfold pattern cut the green streams off at the edges. The largest sample jump fell from 0.130 to 0.020 at 48 kHz. Widened the view, cut the dense grains and gave the hi-hat pattern to a frame drum.
+
+### Listening studies
+
+- [ ] 485 · [The Windows Hum in Fifths](https://thewaterfall.co/#p=1h0ssag) — Watch the rain slant past the lit windows. Wind opens the high spray and takes the bass out of the river. Stop the wind to hear the building settle.
+- [ ] 486 · [The Pond Is a Ceiling](https://thewaterfall.co/#p=h8iqmh) — Look up from the bottom. Move the picture sensor off the school and onto the dark gap between the pads. Saturated color widens the reflections and clears the spray.
+- [ ] 487 · [Hail on Carbon Paper](https://thewaterfall.co/#p=1mllncj) — Hail whitens the stairs a little at a time. The Rain meter trades the low wash for bubbles. Change the weather to snow and listen to the same patch.
+- [ ] 488 · [Ash That Remembers Green](https://thewaterfall.co/#p=gh67xn) — The fire holds the bright grain layer above a dark pad. Cool it with water. Listen for the pad to come forward as the last orange flecks go out.
+- [ ] 489 · [Air Held in Amber](https://thewaterfall.co/#p=32yqae) — Follow a bubble through the narrow band of focus. A bright patch lets the room stretch and the wash recede. Slide the pickup onto the bank to hear the difference.
+- [ ] 490 · [Indigo Takes the Stairs](https://thewaterfall.co/#p=shm8vq) — The color leaves the lip before the pool can hear it. Pigment opens the bells and thins the drone only as the dye arrives. Change the flow to move that delay.
+- [ ] 491 · [A Fault in the Baths](https://thewaterfall.co/#p=17ka9wy) — Two banks of tubes share the red floor. The darker the room gets, the louder the low water becomes. Move the pickup onto one lamp to isolate its failing ballast.
+- [ ] 492 · [A Tide of Solder](https://thewaterfall.co/#p=12xdj6m) — The copper sun crosses the silver one in the reflection. Warm pixels spread the room and take away the hiss. Aim at cold metal to draw it back in.
+- [ ] 493 · [Snow Erases the Path](https://thewaterfall.co/#p=v0mcfp) — Snow thickens and fades at the edge of the pines. Rain measures the fine white wash. Its slow release leaves the high layer hanging over each gap.
+- [ ] 494 · [Lens Colony](https://thewaterfall.co/#p=7z5pg9) — The pickup watches the edge of a glass sphere. Movement pulls a fizz of spray out of the low river. Drag the camera gently to play the same detector by hand.
+- [ ] 495 · [The Red Side of White](https://thewaterfall.co/#p=3rfqau) — Change the spray at the foot of the fall. The airborne water brightens a bed of grains while the bells withdraw. Hold the mist steady and listen for the slower swell.
+- [ ] 496 · [The Pressure Door](https://thewaterfall.co/#p=c78grt) — A low drone gives way to a rougher layer as the plunge loads up. Drop a stone into the pool. Compare the short pressure change with a slow push on Flow.
+- [ ] 497 · [Two Aisles of Water](https://thewaterfall.co/#p=18blfco) — Deep calls to deep. The two walls answer at different distances. The crest changes the width and weight of the river underneath the reading. Try doubling the right delay.
+- [ ] 498 · [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) — The crew opens the hatch. A thin carrier hangs over the water between exchanges. Lift the view above the horizon to hear the moon open the room.
 
 <a id="group-11"></a>
 

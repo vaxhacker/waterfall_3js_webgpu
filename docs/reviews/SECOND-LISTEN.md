@@ -66,3 +66,14 @@ A long gallery makes it easy to leave before you hear a change. These fifty open
 | The Tree Was Left On | [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) |
 | Room With an Aqueduct | [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) |
 | Night Gate Seven | [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) |
+
+## Try the listening studies
+
+Turn sound on. Start [The River Is the Pickup](https://thewaterfall.co/#t=rk7zln) and pause the tour on a scene that catches your ear. Open Sens0R and watch the meter as you make one change.
+
+- In **Indigo Takes the Stairs**, follow a stripe of dye down to the pool. Adjust Flow and listen for the time between the stripe leaving the source and the bells coming forward.
+- In **A Fault in the Baths**, shrink the picture sample over one fluorescent light. Move it onto the unlit wall. The same two faders now have much less to say.
+- In **The Pressure Door**, throw a stone. A quick splash and a sustained surge both reach the same pressure meter. Lengthen Release to hear the difference.
+- In **Two Aisles of Water**, let SCRIPTURE play through a pause, then try 400 and 800 milliseconds on the echoes. Listen for the answers that arrive together.
+
+[APOLLO · Open Channel](https://thewaterfall.co/#t=1vd8g52) follows eight exchanges. The crew checks the signal, aims the camera, opens the hatch and settles down to sleep. The length of each transmission sets the time you spend there. Open **Hatch Open to the Sea** on its own to stay with the receiver after the first call.
