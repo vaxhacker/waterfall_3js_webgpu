@@ -2,6 +2,16 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.14.0 · Follow the Water from a hotel pool to an industrial basin
+
+- Open WATERWAY in Apps to choose an upstream channel, a waterfall entrance and a destination. Lock one part and shuffle the others, or save a favorite combination on this device.
+- Play Follow the Water in Tours. Six scenes follow a tiled canal from the hotel terrace through the old baths, past a steel floodgate and into a settling tank.
+- Match destination keeps the original river when a pool or gallery fits the banks. Ribbon Candy, Still Warm keeps its natural shelves.
+- Try High water ray tracing for steadier reflections. At Ultra, light can reach the pool from rocks and structures outside the camera view. Shadows from spray change with the mist.
+- In Photo, choose Water lighting and Path tracing to freeze a shot. Set Indirect bounces to control how far light travels around corners. More samples reduce grain and take longer to render.
+- Choose a wipe, move or layer in TOASTER and use the A/B fader to play it live. In Tour Editor, drag the preview to see a continuous transition before applying it to the cue.
+- Reopen a step in History and use Reset to return to the original settings for that step.
+
 ## 1.13.0 · Shape cliffs, place a herd and tune in to Night Glass FM
 
 - Open CLIFFZ from Apps or BOULDER. Drag the banks to change their height, width and tilt. Raise Efflorescence to move the mineral line. Release to apply the change or press Escape to cancel.
