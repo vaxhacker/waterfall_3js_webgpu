@@ -48,95 +48,127 @@ function surface(points: number[], indices?: number[]) {
   return mesh
 }
 
-// A pointed arch with a continuous soffit. The cornice closes its top
-// and the piers at the corners cover the two ends.
-function vault(m: ModelKit, radius: number, height: number, depth: number, ink: number) {
-  const points: number[] = []
-  const face = (a: Point3, b: Point3, c: Point3, d: Point3) => points.push(...a, ...b, ...c, ...c, ...d, ...a)
+// The six bays share a spring line and one profile. Trace the inner edge
+// out to the pier, then run the moulding back along the same curve.
+function arch(m: ModelKit) {
   const z = 1.6 * Math.cos(tau / 12)
-  function section(i: number) {
-    const t = Math.min(1, Math.abs(i) / 5)
-    const x = Math.sign(i) * (Math.abs(i) === 6 ? radius + 0.104 : radius * Math.sin((tau * t) / 4))
-    const y = 2.56 + height * (1 - 0.7 * t - 0.3 * t * t)
-    const front = z + depth / 2,
-      back = z - depth / 2
+  const trim: number[] = [], wall: number[] = []
+  const face = (p: number[], a: Point3, b: Point3, c: Point3, d: Point3) =>
+    p.push(...a, ...b, ...c, ...c, ...d, ...a)
+  function section(i: number, inset: number, depth: number) {
+    const t = Math.abs(i / 8)
+    const x = Math.sign(i) * (0.69 + inset) * Math.sin(t * tau / 4)
+    const y = 2.56 + (0.765 + inset) * (1 - 0.54 * t - 0.46 * t * t)
     return {
-      a: [x, y, front],
-      b: [x, 3.6, front],
-      c: [x, y, back],
-      d: [x, 3.6, back],
+      front: [x, y, z + depth],
+      back: [x, y, z - depth],
+      top: [x, 3.5, z + depth],
+      inside: [x, 3.5, z - depth],
     } as const
   }
-  for (let i = -6; i < 6; i++) {
-    const l = section(i),
-      r = section(i + 1)
-    face(l.a, r.a, r.b, l.b)
-    face(r.c, l.c, l.d, r.d)
-    face(l.c, r.c, r.a, l.a)
+  for (let i = -8; i < 8; i++) {
+    const a = section(i, 0, 0.12), b = section(i + 1, 0, 0.12)
+    const c = section(i, 0.067, 0.087), d = section(i + 1, 0.067, 0.087)
+    face(trim, a.front, b.front, d.front, c.front)
+    face(trim, b.back, a.back, c.back, d.back)
+    face(trim, a.back, b.back, b.front, a.front)
+    face(wall, c.front, d.front, d.top, c.top)
+    face(wall, d.back, c.back, c.inside, d.inside)
   }
-  m.add(surface(points), ink)
+  m.add(surface(trim), brass)
+  m.add(surface(wall), lapis)
+  for (const side of [-1, 1]) {
+    m.group(move(0.5 * side, 3.298, z + 0.089).multiply(roll(tau / 8)), () => {
+      m.box([0, 0, 0], [0.155, 0.155, 0.036], brass)
+      m.box([0, 0, 0.025], [0.094, 0.094, 0.038], lamp)
+    })
+  }
 }
 
 function arcade(m: ModelKit) {
   const z = 1.6
-  m.column([0, 0.55, z], 0.203, 0.233, 0.173, lapis, 0, 8)
-  m.column([0, 0.716, z], 0.124, 0.207, 0.167, brass, 0, 8)
-  m.column([0, 1.591, z], 0.083, 0.124, 1.653, limestone, 0, 10)
-  m.column([0, 0.878, z], 0.128, 0.133, 0.043, brass, 0, 10)
-  m.column([0, 2.247, z], 0.098, 0.096, 0.044, brass, 0, 10)
-  m.column([0, 2.37, z], 0.14, 0.092, 0.125, brass, 0, 8)
-  m.column([0, 2.474, z], 0.194, 0.146, 0.149, lapis, 0, 8)
-  m.column([0, 2.561, z], 0.212, 0.185, 0.08, brass, 0, 8)
-  m.column([0, 3.046, z], 0.139, 0.116, 0.956, copper, 0, 6)
-  m.column([0, 3.503, z], 0.176, 0.138, 0.154, brass, 0, 6)
-  m.group(turn(-tau / 12), () => {
-    vault(m, 0.657, 0.815, 0.189, brass)
-    vault(m, 0.712, 0.88, 0.222, lapis)
-    m.group(move(0, 3.475, 1.502).multiply(roll(tau / 8)), () =>
-      m.box([0, 0, 0], [0.133, 0.133, 0.063], brass),
-    )
-    m.box([0, 0.271, 1.69], [1.11, 0.034, 0.061], brass)
-    m.group(move(0, 0.273, 1.733).multiply(roll(tau / 8)), () =>
-      m.box([0, 0, 0], [0.114, 0.114, 0.046], brass),
-    )
-  })
-  // The outer ribs meet the joints between adjacent roof facets.
-  beam(m, [0, 3.748, 2.026], [0, 3.934, 1.342], 0.048, brass, 0)
-  beam(m, [0, 3.934, 1.342], [0, 4.434, 0.748], 0.048, brass, 0)
-  beam(m, [0, 4.434, 0.748], [0, 4.682, 0.338], 0.048, brass, 0)
+  // Stepped capitals carry both intersecting arches. The flutes stop
+  // between collars, leaving the inner clearance of the orrery intact.
+  m.column([0, 0.58, z], 0.182, 0.215, 0.19, lapis, 0, 8)
+  m.column([0, 0.718, z], 0.127, 0.196, 0.104, brass, 0, 8)
+  m.column([0, 1.57, z], 0.088, 0.12, 1.63, limestone)
+  for (let j = 0; j < 6; j++) {
+    const a = j * tau / 6
+    const flute = (y: number, r: number): Point3 => [r * Math.sin(a), y, z + r * Math.cos(a)]
+    beam(m, flute(0.81, 0.114), flute(2.29, 0.085), 0.021, alloy, 0)
+  }
+  for (const y of [0.8, 2.3]) {
+    const r = y < 1 ? 0.14 : 0.117
+    m.column([0, y, z], r, r, 0.062, brass)
+    m.column([0, y, z], r + 0.004, r + 0.004, 0.024, lapis)
+  }
+  m.column([0, 2.39, z], 0.175, 0.097, 0.13, brass, 0, 8)
+  m.column([0, 2.486, z], 0.184, 0.175, 0.074, lapis, 0, 8)
+  m.column([0, 2.561, z], 0.211, 0.185, 0.08, brass, 0, 8)
+  m.column([0, 3.035, z], 0.137, 0.13, 0.896, lapis, 0, 6)
+  m.column([0, 3.043, z + 0.131], 0.019, 0.019, 0.85, brass, 0, 6)
+  m.group(turn(-tau / 12), () => arch(m))
+}
+
+// A ribbed planetarium dome. Alternating blue panels catch the sunset
+// differently even in the flat-shaded WRLDS view. The ribs follow the
+// meridians of the same mesh all the way to the brass pole.
+function canopy(m: ModelKit) {
+  m.column([0, 3.517, 0], 1.92, 1.8, 0.092, brass, 0, 6)
+  m.column([0, 3.628, 0], 2.01, 1.92, 0.14, lapis, 0, 6)
+  m.column([0, 3.704, 0], 2.065, 2.035, 0.044, brass, 0, 6)
+  m.column([0, 3.771, 0], 1.55, 2.065, 0.097, copper, 0, 6)
+  m.column([0, 3.835, 0], 1.51, 1.58, 0.063, brass, 0, 24)
+  const profile = (i: number, j: number): Point3 => {
+    const a = i * tau / 24, t = j * 1.39 / 6
+    const r = 1.49 * Math.cos(t)
+    return [r * Math.sin(a), 3.86 + 0.93 * Math.sin(t), r * Math.cos(a)]
+  }
+  const dark: number[] = [], bright: number[] = []
+  for (let i = 0; i < 24; i++) {
+    const panel = i % 4 === 0 || i % 4 === 3 ? dark : bright
+    for (let j = 0; j < 6; j++) {
+      const a = profile(i, j), b = profile(i + 1, j)
+      const c = profile(i + 1, j + 1), d = profile(i, j + 1)
+      panel.push(...a, ...b, ...c, ...a, ...c, ...d)
+      if (i % 2 === 0) beam(m, a, d, 0.037, brass, 0)
+    }
+  }
+  m.add(surface(dark), lapis)
+  m.add(surface(bright), blue)
+  m.column([0, 4.795, 0], 0.18, 0.343, 0.103, brass)
+  m.column([0, 4.98, 0], 0.046, 0.126, 0.29, lapis)
+  m.ball([0, 5.14, 0], [0.163, 0.163, 0.163], alloy, 0, 12)
+  m.group(move(0, 5.14, 0).multiply(roll(0.42)).multiply(pitch(1.14)), () =>
+    m.loop([0, 0, 0], 0.343, 0.031, brass),
+  )
 }
 
 export function pavilion() {
   const m = new ModelKit()
   m.group(turn(tau / 12), () => {
-    // Stepped stylobate with a narrow gilt reveal at the waterline.
     m.column([0, -0.737, 0], 2.08, 2.19, 1.77, basalt, 0, 6)
     m.column([0, 0.152, 0], 2.061, 2.102, 0.124, slate, 0, 6)
     m.column([0, 0.268, 0], 1.921, 1.975, 0.131, lapis, 0, 6)
     m.column([0, 0.378, 0], 1.857, 1.93, 0.112, brass, 0, 6)
     m.column([0, 0.45, 0], 1.854, 1.857, 0.085, limestone, 0, 6)
     for (let i = 0; i < 6; i++) m.group(turn((i * tau) / 6), () => arcade(m))
-    m.column([0, 3.615, 0], 1.897, 1.745, 0.123, brass, 0, 6)
-    m.column([0, 3.707, 0], 2.028, 1.898, 0.082, lapis, 0, 6)
-    m.column([0, 3.84, 0], 1.34, 2.03, 0.193, copper, 0, 6)
-    m.column([0, 4.177, 0], 0.75, 1.347, 0.518, lapis, 0, 6)
-    m.column([0, 4.556, 0], 0.34, 0.76, 0.261, lapis, 0, 6)
+    canopy(m)
   })
-  m.column([0, 4.712, 0], 0.285, 0.383, 0.113, brass)
-  m.column([0, 4.85, 0], 0.087, 0.27, 0.216, copper)
-  m.column([0, 5.153, 0], 0.013, 0.124, 0.475, brass)
-  m.ball([0, 4.997, 0], [0.132, 0.138, 0.132], brass, 0, 8)
 
-  // The front flight continues below the pool surface.
+  // A splayed flight with light along the nosings and a pair of little
+  // planets on the newels. The lowest riser continues below the pool.
   for (let i = 0; i < 5; i++) {
-    const y = 0.468 - 0.101 * i,
-      z = 1.717 + 0.204 * i
-    m.box([0, y / 2 - 0.205, z], [1.144, y + 0.41, 0.226], slate)
-    m.box([0, y - 0.013, z], [1.18, 0.045, 0.224], limestone)
+    const y = 0.483 - 0.107 * i, z = 1.69 + 0.204 * i, w = 1.18 + i * 0.12
+    m.box([0, y / 2 - 0.15, z], [w, y + 0.3, 0.212], lapis)
+    m.box([0, y - 0.013, z], [w + 0.024, 0.044, 0.224], limestone)
+    m.box([0, y - 0.047, z + 0.105], [w, 0.025, 0.018], brass)
   }
   for (const side of [-1, 1]) {
-    m.column([0.632 * side, 0.116, 2.545], 0.121, 0.146, 0.664, lapis, 0, 6)
-    m.column([0.632 * side, 0.452, 2.545], 0.081, 0.146, 0.119, brass, 0, 6)
+    const x = 0.92 * side
+    m.column([x, 0.116, 2.545], 0.121, 0.146, 0.664, lapis, 0, 6)
+    m.column([x, 0.452, 2.545], 0.081, 0.146, 0.119, brass, 0, 6)
+    m.ball([x, 0.58, 2.545], [0.106, 0.106, 0.106], alloy, 0, 10)
   }
   m.column([0, 0.488, 0], 1.051, 1.12, 0.039, brass, 0, 12)
   m.column([0, 0.499, 0], 1, 1, 0.028, lapis, 0, 12)

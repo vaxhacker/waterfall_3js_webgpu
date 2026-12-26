@@ -5,7 +5,6 @@ import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
 import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
-import { boulderKeys } from './boulder-settings'
 import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
 import { floodKeys } from './flood-cycle'
@@ -101,13 +100,14 @@ export const instruments = {
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
-  boulder: { title: 'Boulder', group: 'World', keys: boulderKeys },
+  boulder: { title: 'Boulder', group: 'World', keys: ['rocks'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   flood: { title: 'Flood Memory', group: 'Water', keys: floodKeys, opaque: true },
   ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
   stacks: { title: 'Stacks', group: 'Water', keys: ['surgePattern'], opaque: true },
   whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
   foam: { title: 'Foam', group: 'Water', keys: foamAppKeys, opaque: true },
+  waterway: { title: 'WATERWAY', group: 'Water', keys: ['waterwaySource', 'waterwayEntry'], opaque: true },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
   spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },

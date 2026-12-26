@@ -70,11 +70,16 @@ function reaches(box: Bounds, n: Vector3, constant: number, margin: number) {
 
 // Upper bound in each axis of windBend, including flutter, the last
 // z oscillation, the local fan at peak speed and the fern multiplier.
-function plantMargin(s: Settings) {
+function plantMargin(s: Settings, previous?: number) {
   const speed = Math.abs(s.wind)
   const scale = s.sway * (0.032 + speed * 0.033)
   const motion = 1.31 * (1 + s.gust) + 0.32 * s.flutter + 0.48 * speed + 0.18
-  return (scale * motion + 0.025 * s.fanPower) * Math.max(1, s.fernFlex)
+  const reach = (scale * motion + 0.025 * s.fanPower) * Math.max(1, s.fernFlex)
+  // Keep the exact envelope for stills and steady wind. If a gust changes
+  // it, round outward to the next 2.5 cm so nearby bends share one list.
+  // The shader still gets the exact wind on every frame.
+  if (previous === undefined || previous === reach) return reach
+  return Math.ceil(reach * 40) / 40
 }
 
 // warp() leaves the first two spaces alone. Other spaces, patterns
@@ -203,7 +208,7 @@ export class ScanView {
     const cull = !!vp && linearProjection(s)
     const { draws, values } = this.source
     const { frustum, selected, packed } = this
-    const margin = s.foliage && cull ? plantMargin(s) : 0
+    const margin = s.foliage && cull ? plantMargin(s, this.previous?.margin) : 0
     // Enclose the translated mirror frustum for the whole cycle. A static
     // camera keeps its cached list while the water rises or falls.
     const shift = cull && mirror ? mirrorExtent(s) : 0

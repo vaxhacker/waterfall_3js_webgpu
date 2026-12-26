@@ -1,4 +1,6 @@
 import { html, LitElement, nothing, type CSSResultGroup, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit'
+import { Mask } from './placement/mask'
+import type { TextSetting } from './catalog'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Settings } from '../sim/settings'
@@ -46,6 +48,9 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** Why the one in the hand stays behind it. */
   declare private why: string | undefined
   private readonly drag = new PressDrag()
+  private readonly mask = new Mask()
+  private rejected = false
+  private aim: Place | undefined
   protected size = { w: 0, h: 0 }
   /** What the land on the canvas was drawn from. */
   private painted: { terrain: Terrain, opening: number, size: { w: number, h: number } } | undefined
@@ -56,6 +61,19 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** How far the picture of one gives way to the hand, in meters. */
   protected pulled: { slot: number, across: number, down: number } | undefined
   private spring = 0
+  private nextDrag = 0
+  private pendingDrag: readonly [number, number] | undefined
+  private readonly flushDrag = () => {
+    cancelAnimationFrame(this.nextDrag)
+    const move = this.pendingDrag
+    this.pendingDrag = undefined
+    this.nextDrag = 0
+    if (move) this.move(...move)
+  }
+  private cancelDrag() {
+    this.pendingDrag = undefined
+    this.flushDrag()
+  }
   private held: Held | undefined
   /** Companions and old scenes can start between marks. Keep their own
    * starting points through successive grabs until they change places. */
@@ -75,7 +93,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   })
 
   /** The setting that holds them, and what one and all of them are called. */
-  protected abstract readonly names: { readonly setting: 'deer' | 'xmasTrees', readonly one: string, readonly all: string }
+  protected abstract readonly names: { readonly setting: TextSetting, readonly one: string, readonly all: string }
   protected abstract readonly ring: Chosen
   protected abstract place(settings: Settings, land: Terrain): Placing<Place, Thing>
   /** Told when there is a new list, or one is pulled. */
@@ -92,14 +110,33 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** The mark of a free place. */
   protected abstract spot(site: Site): TemplateResult
 
+  constructor() {
+    super()
+    // Mouse, pen and touch can each have a primary pointer. Ignore a
+    // second press and its click, even if the drag ends before that click.
+    const blocked = new Map<string, number>()
+    this.addEventListener('pointerdown', event => {
+      if (!this.drag.active) {
+        blocked.delete(event.pointerType)
+        return
+      }
+      if (event.isPrimary) blocked.set(event.pointerType, event.pointerId)
+      // Otherwise the browser can move keyboard focus to the second mark.
+      event.preventDefault()
+      event.stopPropagation()
+    }, true)
+    this.addEventListener('click', event => {
+      if (this.drag.active || event.pointerType && blocked.get(event.pointerType) === event.pointerId) event.stopPropagation()
+    }, true)
+  }
   override connectedCallback() {
     super.connectedCallback()
     this.resize.observe(this)
   }
   override disconnectedCallback() {
+    this.letGo()
     this.resize.disconnect()
     clearTimeout(this.later)
-    cancelAnimationFrame(this.spring)
     super.disconnectedCallback()
   }
   protected get area(): LandArea { return poolArea }
@@ -109,7 +146,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     const { settings, land } = this, placing = settings && land ? this.place(settings, land) : undefined
     // Another scene, or Undo, brings another list. The hand must not write its own over that.
-    if (changed.has('settings') && settings[this.names.setting] !== this.written ||
+    if (changed.has('land') || changed.has('settings') && settings[this.names.setting] !== this.written ||
         changed.has('offer') && changed.get('offer')?.sites !== this.offer?.sites) {
       this.homes.clear()
       if (this.held) this.letGo()
@@ -147,7 +184,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     emit(this, 'tune', { [setting]: text })
   }
   /** Takes hold of one, which also chooses it. */
-  private take(slot: number) {
+  private take(slot: number, turning = false) {
+    if (this.drag.active && !turning) return
     this.held = this.offer && this.placing?.hold(slot, this.offer, this.homes.get(slot))
     if (this.held) {
       this.homes.set(slot, this.held.home)
@@ -158,9 +196,15 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   }
   /** What was in the hand is gone, so its picture does not spring back either. */
   private letGo() {
+    cancelAnimationFrame(this.spring)
+    this.why = undefined
     this.pulled = undefined
-    this.drag.drop()
+    this.cancelDrag()
     this.held = undefined
+    this.drag.drop()
+    this.aim = undefined
+    this.rejected = false
+    this.mask.stop()
   }
   /** Moves it by meters. What its ground does not allow, only its picture does. */
   private move(across: number, down: number) {
@@ -171,10 +215,13 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
       x: clamp(held.x + across, Math.min(area.x, held.x), Math.max(area.x + area.across, held.x)),
       z: clamp(held.z + down, Math.min(area.z, held.z), Math.max(area.z + size.h / unit, held.z)),
     }
-    const move = held.to(hand), far = apart(move, hand), part = far > .05 ? give(far) / far : 0
+    const move = held.to(hand, true, unit), far = apart(move, hand), part = far > .05 ? give(far) / far : 0
     this.homes.set(this.ring.slot, move.site ?? held.home)
     this.change(move.text)
     this.why = move.why
+    this.rejected = far > .32 && !move.site
+    this.aim = this.rejected ? hand : undefined
+    this.toggleAttribute('snapped', !!move.site)
     this.lean({ slot: this.ring.slot, across: (hand.x - move.x) * part, down: (hand.z - move.z) * part })
   }
   private lean(pulled: BankMap<Thing>['pulled']) {
@@ -186,10 +233,16 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   private let() {
     const { pulled } = this, start = performance.now()
     this.why = undefined
+    this.mask.stop()
+    this.aim = undefined
+    this.rejected = false
+    this.toggleAttribute('snapped', false)
     this.toggleAttribute('held', false)
     if (!pulled) return
     const back = () => {
-      const t = (performance.now() - start) / 1000, left = still.matches || t > .45 ? 0 : Math.exp(-11 * t) * Math.cos(15 * t)
+      const t = (performance.now() - start) / 1000
+      const left = still.matches ? 0 : this.names.setting === 'deer' ? Math.max(0, 1 - t / .15) ** 3
+        : t > .45 ? 0 : Math.exp(-11 * t) * Math.cos(15 * t)
       this.lean(left ? { ...pulled, across: left * pulled.across, down: left * pulled.down } : undefined)
       if (left) this.spring = requestAnimationFrame(back)
     }
@@ -203,16 +256,30 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) event.stopPropagation()
   }, { capture: true })
   private readonly grab = (event: PointerEvent) => {
-    // Another finger must not take over what the first one holds.
     if (!event.isPrimary || event.button !== 0) return
     cancelAnimationFrame(this.spring)
     const held = this.take(slotOf(event))
     if (!held) return
     this.drag.start(event, {
-      begin: () => this.toggleAttribute('held', true),
-      move: (across, down) => this.move(across / this.unit, down / this.unit),
-      undo: () => { this.homes.set(this.ring.slot, held.home); this.change(held.before) },
-      end: () => this.let(),
+      begin: () => {
+        this.toggleAttribute('held', true)
+        const canvas = this.renderRoot?.querySelector<HTMLCanvasElement>('canvas.mask')
+        if (canvas) this.mask.paint(canvas, this.area, this.size.h / this.size.w, point => held.accepts(point, this.unit), 44)
+      },
+      move: (across, down) => {
+        if (this.names.setting !== 'deer') return this.move(across / this.unit, down / this.unit)
+        this.pendingDrag = [across / this.unit, down / this.unit]
+        if (!this.nextDrag) this.nextDrag = requestAnimationFrame(this.flushDrag)
+      },
+      undo: () => { this.cancelDrag(); this.homes.set(this.ring.slot, held.home); this.change(held.before) },
+      end: () => {
+        this.flushDrag()
+        if (this.rejected && this.held === held) {
+          this.homes.set(this.ring.slot, held.home)
+          this.change(held.before)
+        }
+        this.let()
+      },
     })
   }
   /** Turns it toward the hand, which took hold of the handle at `from`. */
@@ -220,6 +287,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.change(this.held?.face(Math.atan2(from[0] + across, from[1] - up) * degrees))
   }
   private sendAway(slot: number) {
+    // Keep Delete on the held mark even if focus moves to a neighbour.
+    if (this.drag.active && slot !== this.ring.slot) return
     // Its button leaves before it hears the pointer come up.
     this.letGo()
     this.homes.delete(slot)
@@ -291,10 +360,11 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     return html`<button type="button" class="thing ${this.names.one}" data-slot=${slot} aria-pressed=${chosen}
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"
         aria-label=${`${name}, ${label}, ${whereabouts(thing, this.placing?.water)}`} aria-description="Arrow keys move it, with Shift to the next place. Delete removes it."
-        @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel}
+        @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
         @keydown=${this.keys} @click=${() => { this.ring.slot = slot }}>${this.mark(heading)}</button>
-      ${chosen ? html`<drag-target class="turn" style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
-          text=${facing} hint="Drag to turn it." @pull-start=${() => { this.take(slot); this.grip = turn }} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, this.grip)}
+      ${chosen ? html`<drag-target class="turn" .gesture=${this.drag} @lostpointercapture=${this.drag.cancel}
+          style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
+          text=${facing} hint="Drag to turn it." @pull-start=${() => { this.take(slot, true); this.grip = turn }} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, this.grip)}
           @step=${({ detail: { across, up } }: CustomEvent<Pull>) => this.change(this.take(slot)?.face(heading + 5.625 * (across || up)))}>${this.handle(heading)}</drag-target>
         <button type="button" class="off" style=${at(off)} aria-label=${`Remove this ${name.toLowerCase()}`} @click=${() => this.sendAway(slot)}>
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></button>` : ''}`
@@ -302,6 +372,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected override render() {
     const { placing } = this, chosen = placing?.chosen(this.ring.slot) ?? -1
     return html`<div class="ground"><canvas aria-hidden="true"></canvas>${this.picture()}</div>
+      <canvas class="mask" aria-hidden="true"></canvas>
+      ${this.aim ? html`<i class="blocked" aria-hidden="true" style="left:${(this.aim.x - this.area.x) * this.unit}px;top:${(this.aim.z - this.area.z) * this.unit}px"></i>` : nothing}
       <div class="pieces" role="group" @pointermove=${this.inside} aria-label=${`${this.names.all} on the map`}>${this.spots(chosen)}${repeat(placing?.all ?? [], ({ slot }) => slot, (thing) => this.marks(thing, thing.slot === chosen))}</div>
       <output class="why" aria-live="polite">${this.why ?? nothing}</output>`
   }

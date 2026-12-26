@@ -231,7 +231,7 @@ export class DeviceLimitsPanel extends LitElement {
       : this.rayLevel < 0 ? 'Ray-traced refraction is off in this scene.'
       : this.rayMode === 'Auto' ? `Aiming for ${this.rayTarget} FPS · ${['Off', 'Economy', 'High', 'Ultra'][this.rayLevel]}`
       : this.rayMode === 'Off' ? 'Use standard water shading.'
-      : this.rayMode === 'Ultra' ? 'Fine reflections and indirect light.' : 'Trace reflections and refraction.'
+      : this.rayMode === 'Ultra' ? 'Off-camera reflections and indirect light.' : 'Stabilize reflections and trace refraction.'
     return html`<section class="reflections" aria-label="Live water optics">
       <label>Water ray tracing
         <select aria-label="Water ray tracing" aria-describedby="ray-status" @change=${(e: Event) => {

@@ -1014,6 +1014,17 @@ fn wetRun()->bool {
   let w=batchShares();
   return syrupWeight(w)+phaseShare(2.,w)+phaseShare(3.,w)+phaseShare(4.,w)<.5;
 }
+// Keep folds legible as the water gets brighter. Compress only the excess
+// over diffuse white, with a gentler shoulder for the crest of each fold.
+// A single gain preserves hue and keeps the response monotone at every crest.
+fn foldLight(rgb:vec3f,crest:f32,strength:f32)->vec3f{
+  let y=dot(rgb,vec3f(.21,.72,.07));
+  let excess=max(0.,y-1.15);
+  let valley=1.-smoothstep(.12,.85,crest);
+  let shoulder=excess/(1.+(.13+.48*valley)*excess);
+  let gain=(1.+.13*crest-.39*valley)*(1.-(excess-shoulder)/max(.001,y));
+  return rgb*mix(1.,gain,strength);
+}
 fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:f32,threads:bool,
   waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
   if(g.ice.x>.999){discard;}
@@ -1394,7 +1405,13 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
               pale=stainFront(pale,color,alpha,cover,surge.light,soft);
               color*=soft/max(.05,surge.shade);
             }
-            color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
+            // Let the moving fibres show through the thinning lip of a
+            // surge. Keep the body solid and its simulated coverage intact.
+            let fringe=4.*cover*(1.-cover);
+            let fray=cascadeDetail()*fringe*(1.-smoothstep(.014,.06,waterPixel));
+            let tow=sat(.5+1.5*(strands-.5)+.9*(fine-.5));
+            let skin=cover*(1.-.84*fray*(1.-tow));
+            color=mix(color*mix(surge.shade,1.,.36*fray),pale*pow(surge.light,1.5),skin);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
             if(surgeKinds){alpha*=surge.body;}
             alpha=max(alpha,cover);
@@ -1403,6 +1420,15 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
             alpha*=1.-.4*(1.-bank)*surgeShare(surgeLook(),surging,t);
             if(surgeKinds){alpha*=surgeSkins(track,t+r.ledge.x,t,surging);}
           }
+        }
+        // On a thick sunlit column the print curve can bury the smaller
+        // moving ridges. Carve the troughs before exposure, leaving the
+        // brightest tips and the clear, reflective lip alone.
+        let relief=cascadeDetail()*smoothstep(.08,.34,t)*sat(entrained+2.*whiteAir);
+        if(relief>0.){
+          let folds=.5+.95*(front-.5)+.73*(swirl-.5)+.48*(strands-.5);
+          let heaps=.36*form.z*(water.mass-.5)+.22*form.z*water.front;
+          color=foldLight(color,sat(folds+select(0.,heaps,shaped)),relief);
         }
         // The main sheet writes depth. A clear part would hide the skins
         // behind it. Water that thins out between surges or turns to dust fades
@@ -2220,8 +2246,23 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
     let rim=.63+.55*r2+.52*fleck;
     let scatter=sprayGlow(dot(-view,g.sun.xyz));
     var color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
+    // The sun reaches the outer edge of each puff first. Even a cloud
+    // in shadow receives skylight between its dense knots.
+    let depthLight=cascadeDetail();
+    if(depthLight>0.){
+      let slope=dot(right*v.uv.x+up*v.uv.y,g.sun.xyz);
+      let shade=sat(.54-.54*slope+.4*depth);
+      let path=sat(density*shade);
+      let lining=smoothstep(.15,.9,slope)*(1.-shell);
+      color+=depthLight*(beam*scatter*(.85*lining-.5*path)+
+        .12*skyTint()*(1.-cotton)-.28*sky*path);
+    }
     if(stained()){color=stainSpray(color,p.y-poolStage());}
-    let cover=smoothstep(-.03,.16,p.y-poolStage())*density;
+    // Thin wisps separate from the dense spray before it disperses.
+    // When the flecks are too small to see, keep their average coverage.
+    let gaps=smoothstep(.24,.76,.65*bank+.35*fleck);
+    let broken=1.+depthLight*select(.74,1.26,tuft)*(gaps-.5);
+    let cover=smoothstep(-.03,.16,p.y-poolStage())*density*broken;
     let room=airRoom(v.pos,AIR_DEEP*min(v.grain.x,v.grain.y)*sqrt(1.-r2));
     return SprayTone(vec4f(color,sat(cover*v.attrs.y)*room),Z_SPRAY,p.y,1.);
   }

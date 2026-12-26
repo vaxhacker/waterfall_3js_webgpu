@@ -259,7 +259,10 @@ fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->
   let sky=skyTint();
   var pale=mix(sky,vec3f(dot(sky,vec3f(.3,.6,.1))),.35);
   if(stained()){pale=stainSpray(pale,p.y-poolStage());}
-  return pale*(.34+.3*open+.46*body)+pool+beam*mix(single,many,thick);
+  // Skylight still reaches the top of a sun-shadowed plume. Lower down,
+  // attenuate it along the upward path and let bounced pool light through.
+  let shelter=cascadeDetail()*(1.-open)*(.6+.4*(1.-visible));
+  return pale*(.34+.3*open+.46*body)*(1.-.53*shelter)+pool+beam*mix(single,many,thick);
 }
 
 // A point against the sheet, from the outline at two heights around it: x
@@ -408,9 +411,13 @@ fn mistAir(p:vec3f,burst:f32)->f32{
   let grain=sat(.68*eddy.x+.32*eddy.y);
   // Small plumes are too small to break into separate clouds.
   let hold=mix(.5,.2,m.tall)+mix(.6,1.25,m.tall)*smoothstep(.15,.85,grain);
+  // Curl the rising edge into pockets of clear air. Use the same drifting
+  // volume as the parent eddy so the gaps travel with the plume.
+  let fold=smoothstep(.21,.74,grain+.32*(eddy.w-.5));
+  let pockets=1.+cascadeDetail()*g.realMist.x*(fold-.5)*1.28;
   // Air that left the pool after the water stopped carries nothing.
   let fed=smoothstep(.05,.6,mistFlow(e.age));
-  return fed*(m.dense*(e.bank*burst*mix(.35+1.1*grain,.55+.75*grain,m.tall)+.4*e.run*(.3+1.2*grain))
+  return fed*pockets*(m.dense*(e.bank*burst*mix(.35+1.1*grain,.55+.75*grain,m.tall)+.4*e.run*(.3+1.2*grain))
     +m.thin*hold*(1.5*e.column*burst+1.2*e.side*burst));
 }
 // Water between a point and the light. The weights are those of mistAir with
@@ -431,6 +438,7 @@ fn mistShadow(p:vec3f,d:vec3f,steps:i32,first:f32)->f32{
 // One small block in the scene holds what changes slowly from place to place:
 // the water toward the sun and the sky, the sun that gets past the rock, and
 // the bursts. All views share it.
+@group(1) @binding(2) var<storage,read_write> sprayMap:SprayDepth;
 @group(1) @binding(1) var mistCalmOut:texture_storage_3d<rgba16float,write>;
 @compute @workgroup_size(4,4,4)
 fn mistSettle(@builtin(global_invocation_id) id:vec3u){
@@ -451,6 +459,20 @@ fn mistSettle(@builtin(global_invocation_id) id:vec3u){
   let along=dot(p.xz-m.middle,m.axis)/(1.+.5*min(1.,rel));
   let slow=smoothstep(.28,.72,noise(vec2f(mix(1.3,.8,m.tall)*along+5.3,clockCells(fallSeconds(-rel*m.life),.34,71.))));
   let burst=mix(1.,mix(.5,.15,m.tall)+mix(1.,1.7,m.tall)*slow,g.realMist.x);
+  if(g.transport.x>0.){
+    if(all(id==vec3u(0))){
+      sprayMap.low=mistField.low;
+      sprayMap.high=mistField.high;
+      sprayMap.width=dims.x;
+      sprayMap.height=dims.y;
+    }
+    var tau=toward*burst;
+    // The narrow falling veil needs closer samples than the spreading plume.
+    if(g.transport.y>0.){
+      for(var i=0;i<6;i++){tau+=.31*mistVeil(p+g.sun.xyz*(.155+.31*f32(i)));}
+    }
+    sprayMap.depth[id.x+dims.x*(id.y+dims.y*id.z)]=tau;
+  }
   textureStore(mistCalmOut,id,vec4f(toward,above,seen,burst));
 }
 

@@ -141,7 +141,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...effluent.advice,
   ...liminal.advice,
   ...resort.advice,
-  resortEnabled: 'Build the pool on the existing water. Switch off to restore the original banks and lighting without losing the pool design.',
+  resortEnabled: 'Replace the landscape with a swimming pool or fit it inside the active gallery. Switch off to restore the scene and keep the design.',
   ...machines.advice,
   ...suns.advice,
   ...printmaking.advice,

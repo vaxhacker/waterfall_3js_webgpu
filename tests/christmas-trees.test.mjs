@@ -62,7 +62,7 @@ test('the train of its scene runs, and the whole foot of its tree is in the pict
 test('an edited copy of the train scene from before it was done over opens as it was sent', () => {
   const index = r.presets.findIndex(({ name }) => name === 'The Train Is on Time'), now = r.preset(index), refuse = () => Error('refused')
   const sent = {
-    ...now, bloom: 41, region: 'Mud flats', terrainSeed: 150, sky: 'Sunlight', elevation: 20, exposure: -.9,
+    ...now, hallCut: 1, resortReplace: 0, bloom: 41, region: 'Mud flats', terrainSeed: 150, sky: 'Sunlight', elevation: 20, exposure: -.9,
     xmasTrees: '1qUpsYA', xmasKind: 'Norway spruce', xmasTheme: 'Jewels', xmasBulb: 1.9, xmasGlow: 1.7,
     frameRadius: 4.8, frameYaw: 27, framePitch: 12, frameX: 6.35, frameY: 2.4, frameZ: 6,
   }

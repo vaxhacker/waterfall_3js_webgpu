@@ -17,7 +17,6 @@ import styles from './styles/boulder-studio.css'
 import './boulder-falls'
 import './boulder-shelf'
 import './maker-mark'
-import './rock-formation-controls'
 import './say-line'
 import './stone-chips'
 
@@ -27,7 +26,15 @@ let sprayed: string | undefined
 const stillWater: readonly StoneWater[] = []
 const counted = ['', 'One boulder', 'Two boulders', 'Three boulders', 'Four boulders', 'Five boulders', 'Six boulders', 'Seven boulders', 'All eight boulders']
 
-/** Up to eight boulders at the foot of the falls, and the cliffs around them.
+// If switching off the river would still leave boulders hidden, name that
+// obstacle first. A live frame may inherit settings from the base scene.
+function placementHint(s: Settings) {
+  if (!s.riverEnabled) return rockProblem(s)
+  const spring = Object.assign(Object.create(s) as Settings, { riverEnabled: false })
+  return rockProblem(spring) || 'Upstream river is on. Boulders at the foot of the falls need it off.'
+}
+
+/** Up to eight boulders at the foot of the falls.
  * The parts do the work. This only connects them to the scene. */
 export class BoulderStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
@@ -82,7 +89,7 @@ export class BoulderStudio extends SettingsPanel {
   private readonly measure = () => {
     const width = this.clientWidth
     if (!width) return
-    const layout = boulderLayout(width, innerWidth, innerHeight, this.renderRoot.querySelector('details')?.open)
+    const layout = boulderLayout(width, innerWidth, innerHeight)
     if (JSON.stringify(layout) !== JSON.stringify(this.layout)) this.layout = layout
   }
   /** Which boulders the water reaches, from the renderer's own contacts. */
@@ -202,12 +209,11 @@ export class BoulderStudio extends SettingsPanel {
   }
 
   protected override render() {
-    const s = this.settings, problem = rockProblem(this.live ?? s), { layout } = this
-    const live = this.live ?? s
+    const s = this.settings, live = this.live ?? s, problem = placementHint(live), { layout } = this
     // Until the renderer catches up, never paint the previous rock's runoff.
     const fallback = this.readTerrain && !this.preview ? stillWater : undefined
     const water = problem || !live.rockSpray ? stillWater : this.view?.water ?? fallback
-    return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}${layout.bank ? ' banked' : ''}`} aria-label="Boulder"
+    return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}`} aria-label="Boulder"
       style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px">
       <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .closed=${!!problem}
         .water=${water} .flowing=${!problem && riverFlow(live) > 0}
@@ -218,10 +224,11 @@ export class BoulderStudio extends SettingsPanel {
           @shape-grab=${({ detail: { event, shape } }: CustomEvent<ShapeGrab>) => this.falls?.fetch(event, shape)}></boulder-shelf>
         <div class="lower">${this.bouldersLine()}</div>`}
     </section>
-    <details @toggle=${this.measure}>
-      <summary><span>Cliffs</span><small>Terrain and minerals</small><maker-mark></maker-mark></summary>
-      <rock-formation-controls .settings=${s} .pins=${this.pins}></rock-formation-controls>
-    </details>`
+    <footer>
+      <button type="button" @click=${() => emit(this, 'open-instrument', 'cliffz')}
+        aria-label="Open CLIFFZ to shape the banks">CLIFFZ ↗ <small>Shape the banks</small></button>
+      <maker-mark></maker-mark>
+    </footer>`
   }
 }
 customElements.define('boulder-studio', BoulderStudio)

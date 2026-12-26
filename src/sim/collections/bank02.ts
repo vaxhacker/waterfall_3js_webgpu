@@ -169,6 +169,10 @@ export const bank02 = {
     audioMixFallsMidHz: 330,
   },
   'Victoria Falls': {
+    reach: 1.56,
+    fallSpread: -0.25,
+    fallFlare: 0.78,
+    fallWaist: 0.8,
     realHeight: 108, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.2,
     realLight: 1, realAir: .6, realCoarsen: .4, realGaps: .4, realClumps: .8, realPlume: .6, realVeil: .5,
     skyPower: 0.55,
@@ -547,6 +551,10 @@ export const bank02 = {
     audioMixBellsDry: 1.2,
   },
   'Gullfoss': {
+    lip: 1.08,
+    reach: 1.55,
+    fallSpread: -0.2,
+    fallWaist: 0.84,
     framePitch: 31,
     frameYaw: -42,
     riverFoam: 84,
@@ -804,6 +812,10 @@ export const bank02 = {
     audioPredelay: 36,
   },
   'Shoshone Falls': {
+    reach: 1.6,
+    fallSpread: -0.22,
+    fallFlare: 0.78,
+    fallWaist: 0.81,
     realHeight: 65, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1, surgeBetween: 0.6,
     skyPower: 0.82,
     sunHalo: 0.77,

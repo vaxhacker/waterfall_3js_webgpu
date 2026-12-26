@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -1319,3 +1321,50 @@ test('repeating pushes come at their moment in every round, with reverse and a p
   sim.clear()
   assert.equal(sim.surges.turn, 0)
 })
+
+if (process.env.CASCADE_DAWN)
+  test('Ultra water preserves hue and the order of highlights across folds, quality levels and liquid changes', async () => {
+    const count = 257
+    const code = await withParts(`
+      var<private> g:Globals;
+      @group(0) @binding(0) var<storage,read_write> out:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) i:vec3u){
+        if(i.x>=${count}u){return;}
+        g.style.x=4.;
+        g.post.w=1.;
+        g.cascadePhase.z=1.;
+        switch i.y {
+          case 1u:{g.cascadePhase.z=-1.;}
+          case 2u:{g.post.w=0.;}
+          case 3u:{g.style.x=3.;}
+          case 4u:{g.style.x=1.;}
+          case 5u:{g.stainForm.x=.5;}
+          case 6u:{g.ice.x=.4;}
+          case 7u:{g.scene.w=2.;}
+          case 8u:{g.cascadePhase.z=0.;}
+          case 9u:{g.blend.x=.25;g.ingredient.w=2.;}
+          case 10u:{g.post.w=2.;}
+          default:{}
+        }
+        let amount=cascadeDetail();
+        let rgb=vec3f(1.,.75,.5)*f32(i.x)/16.;
+        let crest=select(0.,1.,i.y==10u);
+        out[i.y*${count}u+i.x]=vec4f(foldLight(rgb,crest,amount),amount);
+      }`, 'common', 'falls')
+    const levels = [1, 1, 0, 0, 0, 0, 0, 0, 0, .75, 1]
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, count, levels.length)
+    for (const [row, level] of levels.entries()) {
+      let last = -1
+      for (let x = 0; x < count; x++) {
+        const i = (row * count + x) * 4
+        const [r, green, b, active] = data.subarray(i, i + 4)
+        assert.equal(active, level)
+        assert.ok(Number.isFinite(r) && r > last)
+        assert.ok(Math.abs(green - .75 * r) < .00001 && Math.abs(b - .5 * r) < .00001)
+        if (!level || !x) assert.equal(r, x / 16)
+        if (row === 1) assert.equal(r, data[x * 4], 'reversing the fall keeps its light')
+        if (row === 10 && x) assert.ok(r > data[x * 4], 'a crest stays brighter than a trough')
+        last = r
+      }
+    }
+  })

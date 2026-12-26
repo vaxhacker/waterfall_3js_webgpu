@@ -119,7 +119,7 @@ fn dyeStain(track:vec2f,pool:bool,span:f32,tap:vec2f,strain:f32)->vec4f {
     // The second scale is carried by the same wrapping dye clock.
     let shear=dyeNoise(vec2f(2.2,1.)*p);
     curl = dyeEddy(p+shear.yx*(.48*stir),detail);
-    curl.xy+=.57*shear.zw*(1.-g.dye.w);
+    curl = vec4f(curl.xy+.57*shear.zw*(1.-g.dye.w),curl.zw);
     scale = vec2f(.82,1.16)*(.47+.21*min(2.,g.raft.y));
   }else{
     let turn = smoothstep(0.,1.35,track.y);

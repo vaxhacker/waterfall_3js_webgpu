@@ -11,6 +11,12 @@ const { outputFiles } = await build({
       export {exampleFalls} from './src/ui/moon-optics'`,
   },
   loader: { '.wgsl': 'text', '.webp': 'empty', '.bin': 'empty', '.css': 'empty' },
+  // The renderer can finish loading its own flags during a monitor test.
+  // Keep this fixture's flags local to the bundle, including during teardown.
+  define: {
+    GPUBufferUsage: JSON.stringify({ UNIFORM: 64, COPY_DST: 8 }),
+    GPUTextureUsage: JSON.stringify({ TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 }),
+  },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -19,9 +25,7 @@ const shader = await readFile('src/gpu/moonfall.wgsl', 'utf8')
 const put = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
 
 function stage(t) {
-  // These doubles belong only to this monitor. The renderer uses other
-  // buffer and texture flags when both suites share a Node process.
-  const kept = Object.fromEntries(['navigator', 'fetch', 'createImageBitmap', 'GPUBufferUsage', 'GPUTextureUsage'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
+  const kept = Object.fromEntries(['navigator', 'fetch', 'createImageBitmap'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
   t.after(() => {
     for (const [name, was] of Object.entries(kept)) {
       if (was) Object.defineProperty(globalThis, name, was)
@@ -29,8 +33,6 @@ function stage(t) {
     }
   })
   put('navigator', { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } })
-  put('GPUBufferUsage', { UNIFORM: 64, COPY_DST: 8 })
-  put('GPUTextureUsage', { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 })
   let now = 1000
   t.mock.method(performance, 'now', () => now)
   t.mock.method(console, 'warn', () => {})

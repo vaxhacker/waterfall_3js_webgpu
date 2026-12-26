@@ -96,9 +96,10 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
   const { m } = await import('./gpu-commands.mjs')
   const gallery = 'WORKSTATIONS-30.md'
   // Preview 30 and 31 pictured Hidden Sanctuary before its water was retuned.
-  // Older links must still open with the exact spray and lighting in those shots.
+  // Keep the spray, lighting and fitted landscape used in those shots.
   const sanctuary = {
     ...m.preset(0),
+    hallCut: 1, resortReplace: 0,
     spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
   }
   const themes = new Set()

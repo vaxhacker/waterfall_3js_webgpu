@@ -388,7 +388,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get loading() { return !shell.lab.ready || shell.lab.switching || shell.waiting || shell.destination !== null || !!shell.tour?.entering },
     get waitingForMix() {
       const mix = shell.lab.crossfader
-      return !!mix && mix.dial !== mix.position && shell.lab.stage.waitingForPartner
+      // The landscape can be ready while the fader is still crossing from A to B.
+      return !!mix && mix.dial !== mix.position
     },
     get paused() { return shell.lab.sim.paused },
     get sound() { return shell.lab.audio.enabled ? shell.lab.audio.state : 'off' },
@@ -1078,6 +1079,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const cue = player.current
       const frame = player.next && offset >= cue.hold ? this.advanceTour(0, true) : undefined
       positionShot(this.lab.stage, this.shotPath, cue, target, offset, frame)
+      // A cold exit has no arriving world to position yet.
+      if (!frame && this.waitingForMorph) this.pendingShot = { cue, target, offset }
     }
     this.requestUpdate()
   }
@@ -1131,6 +1134,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     player.depart()
     // The world on screen keeps running while its successor is built.
+    this.pendingShot = undefined
     this.owed = 0
     this.pressed = pressed
     this.waitingForMorph = this.waitFor(this.planned(player.next!), player.exit)
@@ -1398,6 +1402,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
+  private pendingShot: { cue: Cue; target: Settings; offset: number } | undefined
   /** Time of the tour that has passed for its transition while that still waits. */
   private owed = 0
   /** Ask for all that the next scene is drawn with. This waits for it, and is
@@ -1423,6 +1428,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly awaitsChoice = () =>
     !!this.waitingForMorph && !this.lab.sim.paused && (this.destination !== null || this.pressed || (!!this.tour?.entering && !this.tour.atRandom))
   private stopWaiting() {
+    this.pendingShot = undefined
     this.waitingForMorph = undefined
     this.owed = 0
     this.pressed = false
@@ -1631,7 +1637,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** A sweep that an agent asked for, from a place the mix has yet to reach. */
   private lateSweep: { mix: Crossfader; position: number; seconds: number } | undefined
   private advanceTour = (dt: number, seeking = false) => {
-    const frame = this.stepTour(dt, seeking)
+    // Finish the seek even while paused. The waiting frame already owns
+    // the exit offset, so no paused time belongs to the transition.
+    const shot = this.pendingShot
+    const frame = this.stepTour(shot && this.lab.sim.paused ? 0 : dt, seeking || !!shot)
+    if (frame && shot && this.pendingShot === shot) {
+      this.pendingShot = undefined
+      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame)
+      this.lab.invalidate()
+    }
     // Also sample after a paused seek. Output, recording and Program share this pass.
     this.lab.stage.blackout = this.tour?.blackout ?? 0
     return frame
@@ -3778,11 +3792,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
         @unpin=${this.unpin}></scene-probe>` : nothing}
       ${lab.chain.mode ? html`<button class="glass disconnect" aria-label="Disconnect sidechain" @click=${() => lab.chain.disconnect()}>● ${lab.chain.mode} · Disconnect</button>` : nothing}
       <release-notice
+        .broadcast=${this.broadcast}
         .snapshot=${this.session}
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
-          this.recorder.busy || this.replay.busy || this.sharing.holding || this.broadcast.active || this.dialogOpen}
+          this.recorder.busy || this.replay.busy || this.sharing.holding || this.dialogOpen}
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting ? html`
         <studio-window id="timeline" .heading=${appDirectory.timeline.title}
@@ -3929,7 +3944,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || definitionOf(id)?.needs.includes('scene') ? sceneToken(seen.owner) : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'spheres' || definitionOf(id)?.needs.includes('scene') ? sceneToken(seen.owner) : undefined}
                       .origin=${id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' || id === 'fathomz' || id === 'mudd' || id === 'toxic' || id === 'tidepool' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}

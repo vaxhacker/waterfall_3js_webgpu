@@ -1,6 +1,6 @@
 import { audioModule, sceneFailure } from './audio-module'
 import { afterFade } from './audio-nodes'
-import { fieldFrame, micKeys, type FieldArea, type FieldMix } from './field-mic-design'
+import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from './field-mic-design'
 import { fieldRoomProcessor, fieldRoomSource } from './field-room-processor'
 import type { VoiceNodes } from './voice'
 
@@ -23,6 +23,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
   let release: (() => void) | undefined
   const failure = sceneFailure(ctx)
   let ready: Promise<void> | undefined
+  let impulse = false
   let loading = false, closed = false, on = false
   let settings: FieldMix
   let space: FieldArea | undefined
@@ -62,6 +63,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
       processor = undefined
       wet = undefined
     }
+    impulse = false
     again = 0
     previous = []
     levels.fill(0)
@@ -86,10 +88,11 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     loading = true
     ready = load(ctx).then(() => {
       if (closed || !on || ctx.state === 'closed') return
+      const frame = fieldFrame(settings, space)
       const node = new AudioWorkletNode(ctx, fieldRoomProcessor, {
         numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'max', channelInterpretation: 'discrete',
-        processorOptions: fieldFrame(settings, space),
+        processorOptions: frame,
       })
       node.onprocessorerror = unavailable
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => { levels.set(data) }
@@ -98,6 +101,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
       quad?.connect(node, 0, 1)
       node.connect(wet).connect(target)
       processor = node
+      impulse = !!frame.space.paths?.some(tap => tap.gain > 0)
       blend()
     }).catch(unavailable).finally(() => { loading = false })
   }
@@ -123,16 +127,20 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     blend()
     if (ctx.currentTime < again) return
     again = ctx.currentTime + .02
-    const room = Math.round(s.audioFieldRigSpace) === 0 ? area : undefined
+    const room = followsScene(s.audioFieldRigSpace) ? area : undefined
+    const frame = Math.round(s.audioFieldRigSpace) === sceneIR ? fieldFrame(s, room) : undefined
     const values = micKeys.map(key => s[key])
     if (room) values.push(room.decay, room.cutoff, room.scatter, room.predelay)
+    if (frame?.space.paths) for (const tap of frame.space.paths) values.push(tap.delay, tap.gain, tap.pan)
     if (previous.length === values.length && values.every((v, i) => previous[i] === v)) return
     previous = values
-    processor.port.postMessage(fieldFrame(s, room))
+    processor.port.postMessage(frame ?? fieldFrame(s, room))
+    impulse = !!frame?.space.paths?.some(tap => tap.gain > 0)
   }
 
   return {
     input, update, levels,
+    get impulse() { return on && impulse },
     get area() { return space },
     get ready() { return ready },
     state(): RoomState {

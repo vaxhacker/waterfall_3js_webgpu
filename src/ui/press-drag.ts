@@ -20,6 +20,8 @@ export interface Gesture {
 export class PressDrag {
   private grab?: { id: number, x: number, y: number, across: number, down: number, moved: boolean, slack: number, gesture: Gesture } | undefined
 
+  /** A pointer owns the control even before it moves past the slack. */
+  get active() { return !!this.grab }
   get dragging() { return !!this.grab?.moved }
 
   start(event: PointerEvent, gesture: Gesture) {

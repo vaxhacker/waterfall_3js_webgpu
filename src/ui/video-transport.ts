@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import type { Crossfader } from '../sim/crossfader'
 import { beatLengths } from '../sim/switcher'
 
-/** Shared by the A/B rail and the live T-bar. State belongs to the mix. */
+/** Transport controls on the A/B rail. State belongs to the mix. */
 export function videoKeys(mix: Crossfader, changed: () => void) {
   const run = () => {
     if (mix.running) mix.stop()

@@ -1,5 +1,51 @@
 [
   {
+    "version": "1.14.2",
+    "title": "Steadier map controls and a clear orbit",
+    "changes": [
+      "Drag a deer in HUSH or a tree in TINSEL without a second touch moving another one. Escape cancels the drag. Delete and Backspace can still remove the one you’re holding.",
+      "See the full ring of chrome spheres pass the rebuilt pavilion in Nine Hours per Frame. Earlier edited scenes and tour stops keep their camera and pavilion settings."
+    ]
+  },
+  {
+    "version": "1.14.1",
+    "title": "Restore the waterfall in Firefox",
+    "changes": [
+      "Fixed a water shader that could stop Firefox at startup with a Rock spray error, even when dye was off. Saved scenes and water settings stay the same."
+    ]
+  },
+  {
+    "version": "1.14.0",
+    "title": "Follow the Water from a hotel pool to an industrial basin",
+    "changes": [
+      "Open WATERWAY in Apps to choose an upstream channel, a waterfall entrance and a destination. Lock one part and shuffle the others, or save a favorite combination on this device.",
+      "Play Follow the Water in Tours. Six scenes follow a tiled canal from the hotel terrace through the old baths, past a steel floodgate and into a settling tank.",
+      "Match destination keeps the original river when a pool or gallery fits the banks. Ribbon Candy, Still Warm keeps its natural shelves.",
+      "Try High water ray tracing for steadier reflections. At Ultra, light can reach the pool from rocks and structures outside the camera view. Shadows from spray change with the mist.",
+      "In Photo, choose Water lighting and Path tracing to freeze a shot. Set Indirect bounces to control how far light travels around corners. More samples reduce grain and take longer to render.",
+      "Choose a wipe, move or layer in TOASTER and use the A/B fader to play it live. In Tour Editor, drag the preview to see a continuous transition before applying it to the cue.",
+      "Reopen a step in History and use Reset to return to the original settings for that step.",
+      "New seeds start with 1.14- and draw from all 588 scenes. Older seeds keep the same choices they had before Follow the Water.",
+      "ON AIR hides pending update notices while connecting, live or retrying. When the stream stops or fails to start, you get a fresh 15 seconds before a pending update can reload the page.",
+      "If a scene needs a library picture, the app prepares the small preview without loading shaders for a full-size view."
+    ]
+  },
+  {
+    "version": "1.13.0",
+    "title": "Shape cliffs, place a herd and tune in to Night Glass FM",
+    "changes": [
+      "Open CLIFFZ from Apps or BOULDER. Drag the banks to change their height, width and tilt. Raise Efflorescence to move the mineral line. Release to apply the change or press Escape to cancel.",
+      "Victoria Falls, Gullfoss and Shoshone Falls clear the banks. Rock layers, moss and leaves have more detail. Edited links keep their old view of Straight Down the Green Wall, and herds keep their footing.",
+      "In Ultra photorealistic mode at High or Ultra quality, look for sunlight along the spray, broken foam, deeper folds in the falling water and reflections on wet stone.",
+      "HUSH and TINSEL mark blocked ground while you drag. SHROOMZ and SPHERES have placement maps. HUSH shows free spots sooner and keeps the antler sliders beside the portrait on wide screens.",
+      "New Riveria pools and galleries can replace the landscape. Turn off Replace landscape to fit a pool to the banks, or set Gallery landscape to 1 to clear just the room. Older saves keep their original surroundings.",
+      "Play Night Glass FM in Tours for seven stops with three new recordings. In Field Recorder, choose Microphones and Scene IR to hear reflections change as the stands move. Switching mics at 48 kHz no longer risks silencing the room.",
+      "In Hydrodynamics, drag the funnel to set its depth. WHITEWATER opens with the artwork and controls together. SHROOMZ keeps Swap, Vary and saved looks and removes the Blend slider.",
+      "Bamboo Downpour reuses plants and their shadows during small gusts. Scene cuts can prepare water effects and recordings ahead of time.",
+      "Paused tour jumps return to the right point in a transition after the next scene loads. In WebMCP, mix_scenes waits for the fader before another edit can change a deck."
+    ]
+  },
+  {
     "version": "1.12.1",
     "title": "Keep instruments on the right scene and water clear of the rocks",
     "changes": [

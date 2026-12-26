@@ -72,7 +72,7 @@ function plan(slot, mic, headroom, first) {
 class WaterRoom {
   constructor() {
     this.pos = 0
-    this.size = Math.ceil(sampleRate * .25)
+    this.size = Math.ceil(sampleRate * .5)
     this.l = new Float32Array(this.size)
     this.r = new Float32Array(this.size)
     this.lengths = [.0297,.0367,.0411,.0479].map(seconds => Math.round(seconds * sampleRate) | 1)
@@ -80,8 +80,10 @@ class WaterRoom {
     this.head = new Int32Array(4)
     this.lp = new Float64Array(4)
     this.v = new Float64Array(4)
-    this.t = new Float64Array(9)
-    this.p = new Float64Array(9)
+    // Six sparse impulse taps, each with delay and two ear gains.
+    this.t = new Float64Array(27)
+    this.p = new Float64Array(27)
+    this.reflections = false
     this.left = 0
     this.right = 0
   }
@@ -93,11 +95,27 @@ class WaterRoom {
     t[6]=limit(space.pre,.001,.16)*sampleRate
     t[7]=space.wet === 1 ? 0 : Math.cos(space.wet * Math.PI *.5)
     t[8]=Math.sin(space.wet * Math.PI *.5)
+    const paths = space.paths
+    for (let i=0;i<6;i++) {
+      const j=9+i*3, tap=paths && paths[i]
+      if (tap) {
+        t[j]=limit(tap.delay,.0005,.48)*sampleRate
+        if (!this.reflections) this.p[j]=t[j]
+        t[j+1]=.45*tap.gain*Math.sqrt(.5*(1-tap.pan))
+        t[j+2]=.45*tap.gain*Math.sqrt(.5*(1+tap.pan))
+      } else {
+        t[j+1]=t[j+2]=0
+      }
+    }
+    if (paths) this.reflections=true
     if (first) this.p.set(t)
   }
   read(buf,offset) {
     let i = this.pos - offset
     if (i < 0) i += this.size
+    // A smoothed delay just above an integer can wrap to exactly size.
+    // Reading past the buffer would poison the feedback network with NaN.
+    if (i === this.size) i = 0
     const a = i|0
     return buf[a] + (buf[a+1===this.size ? 0 : a+1] - buf[a]) * (i-a)
   }
@@ -108,6 +126,21 @@ class WaterRoom {
     const a=this.read(this.l,p[6]), b=this.read(this.r,p[6])
     const left = a + .36*this.read(this.r,p[6]+sampleRate*.011)
     const right = b + .36*this.read(this.l,p[6]+sampleRate*.017)
+    let earlyL=0,earlyR=0
+    if (this.reflections) {
+      // Convolve the room send with the six arrivals directly. Delay
+      // interpolation and coefficient smoothing avoid rebuilding a graph
+      // or allocating an impulse buffer on every pointer event.
+      let audible=false
+      for (let j=9;j<27;j+=3) {
+        if (p[j+1]+p[j+2]<1e-6) continue
+        audible=true
+        const mono=.5*(this.read(this.l,p[j])+this.read(this.r,p[j]))
+        earlyL+=mono*p[j+1]
+        earlyR+=mono*p[j+2]
+      }
+      if (!audible) this.reflections=false
+    }
     if (++this.pos===this.size) this.pos=0
     for (let i=0;i<4;i++) {
       const x=this.line[i][this.head[i]]
@@ -122,8 +155,8 @@ class WaterRoom {
       this.line[i][this.head[i]]=.34*direct+p[i]*feedback
       if (++this.head[i]===this.lengths[i]) this.head[i]=0
     }
-    this.left=.51*left+.53*(v[0]+v[2]-v[3])
-    this.right=.51*right+.53*(v[1]+v[2]+v[3])
+    this.left=earlyL+.51*left+.53*(v[0]+v[2]-v[3])
+    this.right=earlyR+.51*right+.53*(v[1]+v[2]+v[3])
   }
 }
 

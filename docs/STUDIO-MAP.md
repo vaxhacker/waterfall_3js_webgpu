@@ -94,17 +94,17 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → Tidepool | Choose one of nine habitats. Living reef stocks all 22 groups and opens Reef. Dive to reef frames the community. In Macro, turn the specimen with the mouse and zoom with + or −. Stock & focus adds the selected species and any earlier ones on its slider, then switches to Scene for a close-up. Restore view recalls the camera and water settings. Remove pool life clears populations. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → TOXIC | Pour sewage or toxic waste into the water. Set its scum and sludge, and how it glows and pulses. |
-| Apps → HUSH | Place up to nine deer on the map or use Herd layouts. Choose each pose separately. Looks & movement controls the whole herd. |
+| Apps → HUSH | Place up to nine deer on the map or choose a group below it. Set poses individually and adjust appearance and movement for the herd. |
 | Apps → OLD GROWTH | Grow giant redwoods around the falls. Drag the top of the tree for its height, shape bark, foot and crown, or choose one of eight looks. |
 | Apps → TINSEL | Put up to seven Christmas trees on the banks by hand. Choose the tree, its lights, baubles, garland and topper, and what lies under it. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
 | Apps → SKYYB0X1000 | Drag the sky in the live monitor or place the light. The view uses the same sun and panorama as the water. |
 | Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. **Local contrast** brings out light and dark within each part of the picture. |
-| Apps → [Riveria](reviews/RIVERIA-18.md) | Fit a swimming pool, deck, lamps and intake around the fall. Pool power restores the natural banks when off. |
+| Apps → [Riveria](reviews/RIVERIA-18.md) | Replace the landscape with a swimming pool or fit the deck into the banks. |
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
-| A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Use the vertical T-bar to mix live or preview the transition to the next cue. |
+| A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Choose the effect for the live A/B fader or preview the transition to the next cue. |
 | Apps → [Video effects](VIDEO.md#video-effects) | Hold, tile, flatten or echo the finished picture. |
 | Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |

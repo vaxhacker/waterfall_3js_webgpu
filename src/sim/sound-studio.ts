@@ -1,3 +1,4 @@
+import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
@@ -118,7 +119,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
 }
 
@@ -266,9 +267,10 @@ export function createStudio(
   const recording = waterStrip(inputs.Field)
   const water = falls.inlet
   const noise = library.noise
-  const percussion = createPercussion(nodes, noise, inputs.Rings)
+  const glass = nightGlass(nodes, library.glass)
+  const percussion = createPercussion(nodes, noise, inputs.Rings, glass)
   const infinity = createInfinity(nodes, inputs.Infinity, timeline)
-  const sequencer = createSequencer(nodes, inputs.Synth, edge)
+  const sequencer = createSequencer(nodes, inputs.Synth, edge, glass)
   let chant: ReturnType<typeof createChant> | undefined
   let lastChant = 0
   let carrierPair: ReturnType<typeof createCarrier> | undefined
@@ -354,7 +356,7 @@ export function createStudio(
 
   const drums = gain(0)
   const bells = gain(0)
-  const grains = createGrains(nodes, falls.foam, inputs.Grains, () => sample, library)
+  const grains = createGrains(nodes, falls.foam, inputs.Grains, () => (design.audioGrainLive < 100 ? glass.grain() : undefined) ?? sample, library)
   drums.connect(inputs.Drums)
   bells.connect(inputs.Bells)
   const strikeOutput = noteOutputs(nodes)
@@ -379,6 +381,7 @@ export function createStudio(
   }
   const hammer = forgeBell((first, last, seconds, level, position) =>
     strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
+    (level, position) => glass.play('hammer', inputs.Bells, ctx.currentTime + .004, 1, level * .86, position),
   )
   function hit(time: number, snare: boolean, level: number) {
     const src = ctx.createBufferSource()
@@ -413,7 +416,10 @@ export function createStudio(
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(step, swing)
     const j = step % 16
-    if (!j) padEntry.downbeat(time)
+    if (!j) {
+      padEntry.downbeat(time)
+      if (s.audioPad) glass.play('fog', pad, time, chordPitch(s, s.audioRoot) / 65.65, 1.7, step % 32 ? .38 : -.38)
+    }
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
@@ -422,13 +428,17 @@ export function createStudio(
       playBreak(s,step,(voice,fraction,level)=>{
         const due=time+fraction*tick
         if(voice===0)strike(drums,due,157*s.audioBreakRate,44*s.audioBreakRate,.25*s.audioBreakDecay,.83*level)
-        else hit(due,voice===1,(voice===1?.85:.416)*level)
+        else {
+          hit(due,voice===1,(voice===1?.85:.416)*level)
+          if (voice !== 1) glass.play('shaker', drums, due, s.audioBreakRate, level * .47, step % 4 ? .35 : -.35)
+        }
       })
     })
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
       const f = chordPitch(s, s.audioRoot * ratio)
       const x = ((Math.random() * 2 - 1) * s.audioBellWidth) / 100
+      glass.play('bell', bells, time, f / 261.03, .64, x)
       strike(bells, time, f, f, 2.6, 0.37, x)
       strike(bells, time, f * 2.71, f * 2.71, 0.54, 0.1, x)
     })
@@ -518,6 +528,7 @@ export function createStudio(
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
     const s = harmony(scene, currentBar)
     design = s
+    glass.update(s.audioNightGlass)
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)
@@ -545,7 +556,7 @@ export function createStudio(
     }
     parts.run('Chant', () => chant?.update(s))
     if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
-      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind))
+      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind, glass))
     parts.run('Choir and birds', () => soundscape?.update(s, sceneTime))
     if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs))
     parts.run('Wildlife', () => wildlife?.update(s))
@@ -629,7 +640,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {

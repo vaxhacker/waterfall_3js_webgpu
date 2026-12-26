@@ -25,12 +25,6 @@ export async function checkShroomPlay() {
     }
     check(sliders.size === 36 && !view.writes.length, '36 different sliders and no write from browsing')
     const track = () => root.querySelector('.blend input')
-    const mix = async percent => {
-      track().value = String(percent)
-      track().dispatchEvent(new Event('input', { bubbles: true }))
-      await frame()
-      check(Number(track().value) === percent, 'blend holds its position')
-    }
     check(!track(), 'no second look yet')
     const original = current()
     await click('Shuffle')
@@ -45,15 +39,7 @@ export async function checkShroomPlay() {
     check(current() === shuffled, 'swap back')
     await click('Swap')
     check(current() === varied, 'swap forward')
-    await mix(38)
-    const halfway = current()
-    await mix(0)
-    check(current() === shuffled, 'left end of blend')
-    await mix(100)
-    check(current() === varied, 'right end of blend')
-    await mix(38)
-    check(current() === halfway, 'blending is reversible without drift')
-    await mix(100)
+    check(!track(), 'no Blend slider after changing looks')
     for (const [name, x, y] of [['Shape', 'capTilt', 'capCurl'], ['Color', 'capHue', 'capSaturation'], ['Motion', 'shroomSway', 'shroomBreath']]) {
       await click(name)
       const canvas = root.querySelector('shroom-pad').shadowRoot.querySelector('canvas')
@@ -67,10 +53,10 @@ export async function checkShroomPlay() {
       }
     }
     const edited = current()
-    await mix(0)
-    await mix(100)
-    check(current() === edited, 'a pad edit changes the right endpoint')
-    await mix(61)
+    await click('Swap')
+    check(current() === shuffled, 'previous look survives pad edits')
+    await click('Swap')
+    check(current() === edited, 'swap restores pad edits')
     const look = current(), n = view.writes.length
     const nameLook = async name => {
       const input = bar().querySelector('input')

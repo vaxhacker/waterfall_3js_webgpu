@@ -821,10 +821,13 @@ export class Broadcast extends EventTarget {
 /** Redraws a Lit element when the stream changes. */
 export class BroadcastWatch implements ReactiveController {
   private watched: Broadcast | undefined
-  constructor(private readonly host: ReactiveControllerHost, private readonly read: () => Broadcast | undefined) {
+  constructor(
+    host: ReactiveControllerHost,
+    private readonly read: () => Broadcast | undefined,
+    private readonly refresh: () => void = () => host.requestUpdate(),
+  ) {
     host.addController(this)
   }
-  private readonly refresh = () => this.host.requestUpdate()
   private follow(next: Broadcast | undefined) {
     if (next === this.watched) return
     this.watched?.removeEventListener('change', this.refresh)

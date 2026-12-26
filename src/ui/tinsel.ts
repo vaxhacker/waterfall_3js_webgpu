@@ -16,7 +16,7 @@ import './maker-mark'
 import './picture-choice'
 import type { PictureOption } from './picture-choice'
 import { plantingOf, type Planting } from './planting'
-import { awaited, groupFor, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
+import { pendingGroup, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
 import './step-slider'
 import styles from './styles/tinsel.css'
 import { colorOptions, garlandOptions, kindOptions, showOptions, themeOptions, topperOptions, treeGroups, word } from './tinsel-marks'
@@ -97,15 +97,12 @@ export class TinselStudio extends InstrumentPanel {
   protected override updated(changes: PropertyValues<this>) {
     super.updated(changes)
     const { coming, offer, settings: s } = this
-    // Undo or another scene leaves nothing to bring.
-    if (coming && (s.xmasTrees || !awaited(coming, s, this.here, this.pins))) this.coming = undefined
-    else if (coming && offer) {
-      const trees = groupFor(offer, coming.ids)
-      if (!trees && !offer.done) return
-      this.coming = undefined
-      if (trees) this.write(trees.text)
-      else this.refuse('There is no good place for a tree here.')
-    }
+    if (!coming) return
+    const choice = pendingGroup(coming, s, this.here, this.pins, s.xmasTrees, offer)
+    if (choice === 'wait') return
+    this.coming = undefined
+    if (choice === 'empty') this.refuse('There is no good place for a tree here.')
+    else if (choice !== 'cancel') this.write(choice.text)
   }
 
   private get planting() { return this.land && plantingOf(this.settings, this.land) }

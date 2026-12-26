@@ -490,6 +490,8 @@ export const scenes = [
       exposure: 0,
       // A bath-house painted one tangerine, so only the candy has other colours.
       hallBays: 3,
+      // Keep the upstream channel that supplies the three dye nozzles.
+      hallCut: 1,
       hallWidth: 3.6,
       hallHeight: 8,
       hallArch: 1,

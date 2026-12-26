@@ -48,6 +48,18 @@ test('a module keeps the declarations an entry point reaches, in their written o
   assert.throws(() => new m.ShaderSource(device, 'Cut', 'fn broken() {').module('broken'), /Incomplete/)
 })
 
+test('line starts keep their breaks and no indentation reaches the driver', () => {
+  const body = [
+    '  fn weight() -> f32 {',
+    '\t  let x = 2.; // still two',
+    '    return/* space between tokens */x;',
+    '  }',
+  ]
+  const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('weight')
+  assert.deepEqual(code.split('\n').map(line => line.trimEnd()),
+    ['fn weight() -> f32 {', 'let x = 2.;', 'return x;', '}'])
+})
+
 test('member names and locals do not pull unrelated functions into a shader', () => {
   const source = new m.ShaderSource(device, 'Study', `
     fn finish()->f32 { return 1.; }
@@ -172,6 +184,15 @@ test('the opening omits unused shaders and restores the direct-link programs on 
     (p) => p.poolWater(false, true), (p) => p.poolWater(true, false),
     (p) => p.bank('rocks', ['lake', 'objects']), (p) => p.falls('Glisten', 'clear', '', true),
   ]) assert.ok(code(material(first)) === code(material(full)))
+})
+
+test('Rock spray keeps dye vector writes portable to Firefox', () => {
+  const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  const { code, label } = p.falls('Curtain', 'struck', 'Real', true).fragment.module
+  assert.equal(label, 'Rock spray')
+  assert.match(code, /fn dyeStain\(/)
+  // Naga rejects assignment to multiple components even when Dawn accepts it.
+  assert.doesNotMatch(code, /\.(?:[xyzw]{2,4}|[rgba]{2,4})\s*[-+*/%&|^]?=(?!=)/)
 })
 
 test('fixed pipeline switches also remove the functions behind them', () => {

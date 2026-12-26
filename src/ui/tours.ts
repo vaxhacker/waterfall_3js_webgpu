@@ -711,17 +711,28 @@ export class TourEditor extends LitElement {
       opener.scrollIntoView({ block: 'nearest' })
     }
   }
+  // TourScrub keeps the two scenes resident by cue identity. Replacing
+  // the outgoing cue on every pointer move would reset the transition.
+  private videoDrag?: { draft: Tour, tour: Tour, index: number }
   private readonly previewVideo = (sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement }) => {
-    if (!sample) return this.scrub?.()
+    if (!sample) {
+      delete this.videoDrag
+      return this.scrub?.()
+    }
     const { video, position, screen } = sample
     const { index, cue } = this.interval
     const { out, in: arrival } = cue
     if (!this.toaster || !(out + arrival)) return
     const elapsed = !out || !arrival ? position * (out + arrival)
       : position < .5 ? position * 2 * out : out + (position * 2 - 1) * arrival
-    const cues = [...this.draft.cues]
-    cues[index] = { ...cue, mode: 'Video transition', video }
-    this.scrub?.({ tour: { ...this.draft, cues }, index, offset: cue.hold + elapsed }, screen)
+    let drag = this.videoDrag
+    if (drag?.draft !== this.draft || drag.index !== index || !alike(drag.tour.cues[index]?.video, video)) {
+      const cues = [...this.draft.cues]
+      cues[index] = { ...cue, mode: 'Video transition', video }
+      drag = { draft: this.draft, tour: { ...this.draft, cues }, index }
+      this.videoDrag = drag
+    }
+    this.scrub?.({ tour: drag.tour, index, offset: cue.hold + elapsed }, screen)
   }
   private inspector() {
     const { cues } = this.draft

@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-582 scenes across 88 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+588 scenes across 89 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -16,7 +16,7 @@
 | [08 · Showpieces and suspension](#group-08) | 44 | 44 |
 | [09 · Nocturnes and story worlds](#group-09) | 63 | 63 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
-| [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
+| [11 · Cities and synthetic landscapes](#group-11) | 50 | 50 |
 | [12 · Print, paint and living scores](#group-12) | 47 | 47 |
 | [13 · Water that looks like something else](#group-13) | 12 | 12 |
 | [14 · Things in the wrong place](#group-14) | 12 | 12 |
@@ -807,6 +807,17 @@
 - [x] 492 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) — Drainage canal · Street lamps. Checked from rendered stills and a measured mix, not by ear.
 - [x] 493 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
 - [x] 494 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
+
+### Follow the Water
+
+Checked the opening and frame 48 at High. Measured each stereo mix in the browser for 36 seconds at 48 kHz. Left and right levels stayed within 0.2 dB of each other.
+
+- [x] 583 · [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) — The parasols frame the blue pool and leave the splash clear. The opening mix measures −18.4 LUFS with a −10.4 dBTP peak.
+- [x] 584 · [Room With an Aqueduct](https://thewaterfall.co/#p=iht0ab) — The tighter crop keeps the whole arch in view above the water. The terrace mix changes by just 0.1 LU, to −18.3 LUFS.
+- [x] 585 · [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) — The green columns and ladders separate the pool from the corridor. The quieter interior measures −21.4 LUFS, down 3.1 LU from the terrace.
+- [x] 586 · [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) — The gold rails carry the eye upstream, with the moving surface visible beneath the lights. The mix holds close to the previous room at −21.1 LUFS.
+- [x] 587 · [Night Gate Seven](https://thewaterfall.co/#p=xufzk9) — The blue lights leave the gate and its opening distinct above the white water. The level stays at −21.2 LUFS with a −12.4 dBTP peak.
+- [x] 588 · [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) — Daylight brings out the rails on both sides of the basin. The mix rises to −19.6 LUFS as the roof opens and retains 11.4 dB of peak headroom.
 
 <a id="group-12"></a>
 

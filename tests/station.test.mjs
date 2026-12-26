@@ -274,7 +274,8 @@ test('roof crew is opt-in at the station and absent on excavated sites', () => {
   const fields = state => stationControlsFor(state).groups.flatMap(group => group.fields)
   assert.ok(fields(s).includes('roofInterval'))
   assert.ok(searchSettings('factory workers', s).includes('roofWorkers'))
-  assert.ok(stationRoof({ ...s, riverEnabled: true, resortEnabled: true }))
+  assert.ok(stationRoof({ ...s, riverEnabled: true, resortEnabled: true, resortReplace: 0 }))
+  assert.ok(!stationRoof({ ...s, riverEnabled: true, resortEnabled: true }))
   for (const patch of [
     {region:'Open highlands'}, {citySluice:1}, {cityBasin:2}, {hallBays:1,hallCut:1,hallBypass:false},
     {resortEnabled:true,hallBays:1,hallBypass:false}, {machineCut:1,machineCrew:1},

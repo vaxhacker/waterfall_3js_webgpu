@@ -1,10 +1,11 @@
+import type { NightGlass } from './night-glass'
 import { chordPitch } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { noteReserve } from './note-output'
 import { euclideanHit, lanes, laneSettings, type Pattern } from './rhythm'
 
-export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode) {
+export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode, glass?: NightGlass) {
   const { ctx, gain, pan, filter, set } = nodes
   const master = gain(0)
   master.connect(mix)
@@ -78,6 +79,10 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
       src.stop(end)
     }
     const root = s.audioRoot
+    if (part.instrument === 'Rim' || part.instrument === 'Talking drum') {
+      const rim = part.instrument === 'Rim'
+      glass?.play(rim ? 'rim' : 'bongo', master, time, pitch, level * .85, place.pan.value, duration * (rim ? .12 : .24))
+    }
     switch (part.instrument) {
       case 'Kick':
         tone(161, 49, 0.53, 0.88, 0.067)

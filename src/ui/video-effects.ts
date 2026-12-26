@@ -24,7 +24,7 @@ export const videoEffectLooks = {
   'Face withheld': effect({ vtMosaic: 62 }),
   'Security tape': effect({ vtStrobe: .5, vtChroma: 0, vtSetup: 7, vtVideo: 88 }),
 }
-const lookHint = 'Set the eleven video effects below. The two scenes, the switch and the T-bar stay as they are.'
+const lookHint = 'Set the eleven video effects below. The two scenes, the transition and the A/B fader stay as they are.'
 
 export class VideoEffectsStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]

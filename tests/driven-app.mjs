@@ -31,7 +31,7 @@ const entry = `
   export { isBlend } from './src/sim/slides'
   export * as slides from './src/sim/slides'
   export { snap } from './src/ui/press-drag'
-  export { agentTools } from './src/webmcp/tools'
+  export { agentTools, runTool } from './src/webmcp/tools'
 `
 const page = `
   const $clock = { now: 1e6 }, $frames = new Map

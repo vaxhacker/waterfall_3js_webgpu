@@ -1,11 +1,11 @@
 import { excavated } from '../sim/liminal'
 import { poolAxis, poolHead, resortPlan } from '../sim/resort'
 import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import { masonry, type Point, type Triangle } from './architecture'
 
 // The same plan clears the visible banks, the contact raster and the
 // planting sites. Keep a gallery's side aisles and rear passages clear only
-// when 'Clear natural banks' is on. A pool still owns its own deck.
+// when fitting the room into the banks. A pool still owns its own deck.
 export function poolSite(s: Settings) {
   const pool = s.resortEnabled ? resortPlan(s) : undefined
   if (excavated(s)) {
@@ -70,4 +70,34 @@ export function fitBank(site: PoolSite, points: Point[], count: number, scale: (
     point[axis] = (limit + sign * (band + (distance - band) * ratio)) / spread
   }
   return true
+}
+
+// Close the water grid around the new basin. The terrace tucks under
+// the coping so a sub-cell gap cannot leave a second shoreline behind it.
+// A deliberately submerged gallery deck can still flood to its outer wall.
+export function poolGround(s: Settings, tri: Triangle) {
+  const pool = s.resortEnabled ? resortPlan(s) : undefined
+  const wing = 2.5 + s.hallAisles * s.hallLength
+  const gallery = !pool || pool.indoor
+  // Below-water platforms still belong to the room, even with a
+  // smaller pool inside. Stop the dry surround at the outer columns.
+  const through = gallery && s.hallDeck <= 0
+  const width = pool && !through ? pool.half : s.hallWidth + wing
+  const end = pool && !through ? pool.end : poolHead + s.hallBays * s.hallLength
+  const top = Math.max(0.02, gallery ? s.hallDeck - 0.04 : pool.edge - 0.09)
+  const finish = gallery ? 101 : 116
+  const { block } = masonry(tri)
+  const reach = Math.max(64, s.basin + 2, end + 1)
+  const slab = (x: number, z: number, w: number, d: number) =>
+    block(x, (top - 9) / 2, z, w, top + 9, d, finish, true)
+  // Set the inner faces just behind the lining to avoid coplanar walls.
+  const inset = 0.005
+  const back = poolHead - inset
+  const front = end + inset
+  slab(poolAxis, (back - reach) / 2, reach * 2, reach + back)
+  slab(poolAxis, (front + reach) / 2, reach * 2, reach - front)
+  for (const side of [-1, 1]) {
+    slab(poolAxis + side * (reach + width + inset) / 2, (front + back) / 2,
+      reach - width - inset, front - back + 0.04)
+  }
 }

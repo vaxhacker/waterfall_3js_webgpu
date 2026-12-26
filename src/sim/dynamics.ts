@@ -1,3 +1,4 @@
+import { sceneFrame } from './scene-frame'
 import { landedShare } from './boil-away'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
@@ -801,7 +802,7 @@ export class Simulation {
   }
 
   tick(s: Settings) {
-    s = this.waterFrame(weatherFrame(s, this.time, this.airMotion))
+    s = this.waterFrame(sceneFrame(weatherFrame(s, this.time, this.airMotion)))
     const previousStage = worksRunning(s) ? poolStage(s, this.time) : undefined
     if (worksRunning(s)) {
       this.works.begin(s, STEP, this.works.active ? 0 : prescribedFlood(s, this.time))

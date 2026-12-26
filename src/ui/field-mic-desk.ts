@@ -24,15 +24,17 @@ const mode = (s: FieldMix) => s.audioFieldRigEnable >= .5 && s.audioFieldRigMix 
 class FieldMicDesk extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
-    active: { type: Boolean }, readField: { attribute: false }, selected: { state: true },
-    cabinet: { state: true }, source: { attribute: false }, room: { state: true }, routeKey: { state: true },
+    active: { type: Boolean }, scene: { attribute: false }, readField: { attribute: false }, selected: { state: true },
+    cabinet: { state: true }, source: { attribute: false }, room: { state: true }, impulse: { state: true }, routeKey: { state: true },
     unavailable: { state: true }, page: { state: true },
   }
   declare active: boolean
+  declare scene?: object
   declare readField?: FieldReader
   private declare selected: Stand
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
+  private declare impulse: boolean
   private declare room: RoomState
   private declare unavailable: string
   private declare page: 'Position' | 'Channel'
@@ -51,12 +53,14 @@ class FieldMicDesk extends InstrumentPanel {
   protected override get directEdits() { return true }
 
   private resetLevels() {
+    this.impulse = false
     for (const node of this.renderRoot.querySelectorAll<HTMLElement>('[data-meter]')) node.style.setProperty('--fill', '0%')
   }
 
   private refresh() {
     const reading = this.readField?.()
     this.source = reading?.source
+    this.impulse = reading?.state === 'loop' && !reading.unavailable && !!this.source?.impulse
     this.room = this.source?.room ?? 'off'
     this.unavailable = reading?.state === 'fallback' ? 'Recording unavailable · playing the substitute'
       : reading?.state === 'loop' && reading.unavailable ? 'Recording unavailable · previous take playing'
@@ -194,6 +198,7 @@ class FieldMicDesk extends InstrumentPanel {
     if (mode(this.settings) === 0) return 'Original recording · mics bypassed'
     if (!this.settings.audioFieldRigListen && !stands.some(n => pick(this.settings, n) &&
       this.settings[micKey(n, 'Mute')] < .5 && this.settings[micKey(n, 'Level')] > -60)) return 'No open microphones'
+    if (this.impulse && this.room === 'active') return 'Scene IR · modeled reflections'
     if (this.room === 'active') return this.source?.channels === 4 ? 'Four discrete channels → stereo' : 'Stereo · modeled perspective'
     return 'Waiting for the recording'
   }
@@ -293,7 +298,8 @@ class FieldMicDesk extends InstrumentPanel {
       <svg class="inks" aria-hidden="true" width="0" height="0">${micInks}</svg>
       ${this.toolbar()}
       <div class="console">
-        ${this.cabinet ? this.locker() : html`<field-stand-map .mix=${this.settings} .selected=${this.selected}
+        ${this.cabinet ? this.locker() : html`<field-stand-map .scene=${this.scene} .take=${Math.round(this.own.audioFieldTake)}
+          .impulse=${this.running && this.impulse && this.room === 'active' && !!mode(this.settings)} .mix=${this.settings} .selected=${this.selected}
           @choose-mic=${(e: CustomEvent<Stand>) => this.choose(e.detail)}
           @remove-mic=${(e: CustomEvent<Stand>) => this.fit(e.detail, 0)}
           @tune=${this.apply}></field-stand-map>`}
