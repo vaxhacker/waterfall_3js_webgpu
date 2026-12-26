@@ -39,7 +39,7 @@ export class UnderwaterStudio extends InstrumentPanel {
     return observed.some(key => previous[key] !== live[key])
   }
   private level(key: Parameter, name?: string) {
-    return this.liveLevel(key, { name, live: this.live, inPlace: true })
+    return this.liveLevel(key, { ...(name && { name }), live: this.live, inPlace: true })
   }
   private link(key: 'diveShafts' | 'diveParticles') {
     const shafts = key === 'diveShafts', label = shafts ? 'caustics' : 'bubbles'
