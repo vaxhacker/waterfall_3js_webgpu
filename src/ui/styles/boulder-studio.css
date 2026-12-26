@@ -33,3 +33,5 @@ maker-mark { margin-left: auto; --maker-ink: #93a5aa; }
 .side stone-chips { --stones-pad: 14px; overflow: visible; }
 .side say-line { margin-top: auto; }
 .side .why { left: auto; right: 0; top: 22px; width: var(--right); box-sizing: border-box; z-index: 2; }
+footer .cinematic { margin-inline-start: 10px; color: #a9d4e6; }
+.phone + footer small, .side + footer small { display: none; }

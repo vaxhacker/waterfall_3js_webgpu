@@ -321,7 +321,7 @@ struct Globals {
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
-  transport:vec4f, // volumetric sunlight, falling veil, reserved
+  transport:vec4f, // volumetric sunlight, falling veil, rock scan strength, reserved
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {

@@ -10,7 +10,8 @@ import {
   profileNames,
   unrestricted,
 } from '../sim/device-budget'
-import { cinematicDefaults, geology, standardGeometry, type Cinematic, type GeometryOptions } from '../sim/geometry-detail'
+import { cinematicShots } from '../sim/cinematic-shots'
+import { cinematicDefaults, geology, standardGeometry, toggleCinematic, type Cinematic, type GeometryOptions } from '../sim/geometry-detail'
 import { rayModes, type RayMode } from '../sim/water-rays'
 import { frameTargets } from '../sim/performance'
 import { detail } from '../sim/settings'
@@ -41,13 +42,17 @@ const hints = {
 }
 const formatRate = (n: number) => (n ? n + ' FPS' : 'Off')
 
-/** Device preferences deliberately have no access to the serialized scene. */
+/** The shell handles scene edits separately from device preferences. */
 export class DeviceLimitsPanel extends LitElement {
   static override properties = {
     limits: { attribute: false },
     geometry: { attribute: false },
     geometrySaved: { attribute: false },
     surfaceStatus: {},
+    sheetSize: { type: Number },
+    liveQuality: {},
+    reduced: { type: Boolean },
+    dense: { type: Boolean },
     rayMode: { attribute: false },
     rayLevel: { attribute: false },
     rayTarget: { attribute: false },
@@ -68,6 +73,10 @@ export class DeviceLimitsPanel extends LitElement {
   declare geometry: GeometryOptions
   declare geometrySaved: boolean
   declare surfaceStatus?: string
+  declare sheetSize?: number
+  declare liveQuality?: string
+  declare reduced: boolean
+  declare dense: boolean
   declare rayMode: RayMode
   declare rayLevel: number
   declare rayTarget: number
@@ -197,6 +206,18 @@ export class DeviceLimitsPanel extends LitElement {
     </section>`
   }
 
+  focusCinematic() {
+    const toggle = this.renderRoot.querySelector<HTMLInputElement>('#cinematic')
+    toggle?.focus({ preventScroll: true })
+    toggle?.scrollIntoView({ block: 'center' })
+  }
+
+  private get waterfallStatus() {
+    if (!this.geometry.cinematic?.denseWater) return ''
+    if (this.liveQuality !== 'Ultra') return 'Dense waterfall needs Ultra.'
+    return this.dense ? 'Dense waterfall active.' : 'Dense waterfall paused.'
+  }
+
   // A picture choice, not a limit. Profiles and Auto fit leave it alone.
   private geometryControls() {
     const value = this.geometry
@@ -222,7 +243,10 @@ export class DeviceLimitsPanel extends LitElement {
     return html`<section aria-label="Geometry">
       <div class="effects">
         <label><input type="checkbox" .checked=${value.enabled}
-          @change=${(e: Event) => change({ enabled: (e.currentTarget as HTMLInputElement).checked })}>
+          @change=${(e: Event) => change({
+            enabled: (e.currentTarget as HTMLInputElement).checked,
+            ...value.autoEnabled && { autoEnabled: undefined },
+          })}>
           Virtualized Geometry</label>
         <label title="Ease detail when frames fall behind the target, then recover gradually.">
           <input type="checkbox" .checked=${value.adaptive} ?disabled=${!value.enabled}
@@ -234,11 +258,8 @@ export class DeviceLimitsPanel extends LitElement {
         ${slider('micro', 'Micro Detail', 'Fine leaf surfaces, spray highlights, mushroom gills and moss strands.')}
       </div>
       <div class="effects">
-        <label title="Add close-up meshes, rock scans and a denser Ultra waterfall. Enables Virtualized Geometry."><input type="checkbox" .checked=${!!cinema && value.enabled}
-          @change=${(e: Event) => {
-            if ((e.currentTarget as HTMLInputElement).checked) change({ enabled: true, cinematic: cinema ?? cinematicDefaults })
-            else change({ cinematic: undefined })
-          }}>Cinematic</label>
+        <label title="Add close-up meshes, rock scans and a denser Ultra waterfall. Enables Virtualized Geometry."><input id="cinematic" type="checkbox" .checked=${!!cinema && value.enabled}
+          @change=${(e: Event) => emit(this, 'geometry-change', toggleCinematic(value, (e.currentTarget as HTMLInputElement).checked))}>Cinematic</label>
         ${cinema && value.enabled ? html`<label><input type="checkbox" .checked=${cinema.denseWater}
           @change=${(e: Event) => tune({ denseWater: (e.currentTarget as HTMLInputElement).checked })}>
           Dense waterfall</label>` : nothing}
@@ -258,9 +279,28 @@ export class DeviceLimitsPanel extends LitElement {
             </select>
           </label>
           ${slider('displacement', 'Displacement', 'Change the relief of bank and boulder silhouettes.')}
-          ${slider('vegetation', 'Vegetation', 'Increase the triangle budget for nearby plants.')}
+          ${slider('vegetation', 'Plant mesh detail', 'Increase the triangle budget for nearby plants.')}
         </div>
-        <small role="status">${this.surfaceStatus} Dense waterfall adds detail on Ultra.</small>
+        <div class="cinema">
+          <small role="status">
+            ${this.surfaceStatus || (cinema.surface === 'Original' ? 'Original rock.' : '')}
+            ${this.sheetSize ? `Sheet ${this.sheetSize} × ${this.sheetSize} · ${this.liveQuality}.` : ''}
+            ${this.reduced ? 'Adaptive detail reduced.' : ''}
+            ${this.waterfallStatus}
+          </small>
+          <div class="actions">
+            <button class="command" @click=${() => emit(this, 'compare-detail', undefined)}>Compare</button>
+            ${cinema.denseWater && this.liveQuality !== 'Ultra' ? html`
+              <button class="command" @click=${() => emit(this, 'use-ultra', undefined)}>Use Ultra</button>
+              ${this.limits.quality !== 'Ultra' ? html`<small>Raises the device quality cap${this.automatic ? ' and ends Auto fit' : ''}.</small>` : nothing}
+            ` : nothing}
+          </div>
+          <small>Load a showcase scene with close-up edits</small>
+          <div class="actions">
+            ${cinematicShots.map(shot => html`<button class="command" title=${'Load ' + shot.scene}
+              @click=${() => emit(this, 'cinematic-shot', shot)}>${shot.name}</button>`)}
+          </div>
+        </div>
       ` : nothing}
       <small>${cinema && value.enabled ? '' : 'Refine nearby plants and rocks as you move closer. '}${this.geometrySaved ? 'Applies to all scenes on this device.' : 'This tab only.'}</small>
     </section>`

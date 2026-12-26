@@ -240,7 +240,7 @@ fn mineral(p:vec3f,normal:vec3f,footprint:f32,base:vec3f)->vec3f{
     textureSampleLevel(geologyMap,linear,q.xy,lod).rgb*w.z;
   let scan=pow(rgb,vec3f(2.2));
   let replacement=min(scan/g.geometry.w,vec3f(3.))*(.75*base+.025);
-  return mix(base,replacement,.64*(1.-smoothstep(.025,.12,footprint)));
+  return mix(base,replacement,.64*g.transport.z*(1.-smoothstep(.025,.12,footprint)));
 }
 
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{

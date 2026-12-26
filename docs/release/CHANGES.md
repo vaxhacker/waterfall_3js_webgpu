@@ -4,6 +4,7 @@
 
 ## 1.15.0 · Build a control panel with WaterfallLISP
 
+- Open Cinematic from Textures, Boulder or WHITEWATER. Compare three close-up scenes, adjust Rock scan strength in Textures and check the live waterfall grid in Performance. Use Ultra activates the denser sheet when the device has enough headroom.
 - Open WaterfallLISP in Apps and try (help "topics"). Type (embed "Mixer") to put a live mixer in the answer. Try the flow slider and Surge button in the welcome example. One Undo restores the previous flow.
 - Arrange controls, buttons and instruments in your own panel with defapp. Save a route through several scenes with deftour and open a copy in Tour Editor. Seek through a paused tour without restarting playback. If you land in a transition, it finishes and holds the next scene.
 - Use (vars) to see where a name lives. In WaterfallLISP, setq now creates a temporary name when a saved global has the same name. Use setf to change the existing value.

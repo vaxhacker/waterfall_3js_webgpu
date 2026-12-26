@@ -227,6 +227,8 @@ export class BoulderStudio extends SettingsPanel {
     <footer>
       <button type="button" @click=${() => emit(this, 'open-instrument', 'cliffz')}
         aria-label="Open CLIFFZ to shape the banks">CLIFFZ ↗ <small>Shape the banks</small></button>
+      <button class="cinematic" type="button" title="Open Cinematic in Performance"
+        @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
       <maker-mark></maker-mark>
     </footer>`
   }
