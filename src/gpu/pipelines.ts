@@ -104,6 +104,7 @@ import channel from './channel.wgsl'
 import millShader from './mill.wgsl'
 import pyramidShader from './pyramids.wgsl'
 import scene from './scene.wgsl'
+import bankLightShader from './bank-lightmap.wgsl'
 import falls from './falls.wgsl'
 import rockSprayShader from './rock-spray.wgsl'
 import rockWaterShader from './rock-water.wgsl'
@@ -322,7 +323,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
-      pyramidShader,
+      bankLightShader, pyramidShader,
       bambooShader,
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
