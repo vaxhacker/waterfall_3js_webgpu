@@ -365,13 +365,21 @@ async function desktop(browser) {
   await studio.getByText('There is no good place for a deer here.', { exact: true }).waitFor()
   await page.evaluate(() => window.sink(false).then(() => window.start()))
 
-
   for (const width of [960, 768, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 815 })
     await rest()
-    const wide = await studio.evaluate((el) => [el, ...el.shadowRoot.querySelectorAll('article, section, .count, .level, flow-slider, picture-choice, look-pill, deer-map')]
-      .filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.param ?? n.localName))
-    assert.deepEqual(wide, [], `${width} px`)
+    // Refresh for this viewport before waiting on the new placement search.
+    await page.evaluate(() => window.start().then(() => window.places()))
+    for (const open of [true, false]) {
+      // Chromium can report the old scrollWidth for a closed drawer after
+      // resizing. Lay out the actual choices first, then check both states.
+      await studio.locator('.layouts').evaluate((drawer, open) => { drawer.open = open }, open)
+      await rest()
+      if (open) assert.ok(await arrangement.count(), `${width} px has layouts to measure`)
+      const wide = await studio.evaluate((el) => [el, ...el.shadowRoot.querySelectorAll('article, section, .count, .level, flow-slider, picture-choice, look-pill, deer-map')]
+        .filter((n) => n.clientWidth + 1 < n.scrollWidth).map((n) => n.param ?? (n.className || n.localName)))
+      assert.deepEqual(wide, [], `${width} px, layouts ${open ? 'open' : 'closed'}`)
+    }
   }
   assert.deepEqual(t.errors, [])
   await t.context.close()
