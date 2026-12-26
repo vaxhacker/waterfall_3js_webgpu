@@ -6,7 +6,7 @@ import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
 import { orreryAt } from '../sim/orrery'
 import { sceneChanges } from '../sim/scene-changes'
 import { frequency } from '../sim/modulation'
-import { sensorIndex } from '../sim/scene-detectors'
+import { isTrigger, sensorIndex } from '../sim/scene-detectors'
 import type { Parameter, Settings } from '../sim/settings'
 import { bandEnabled, bands, zones } from '../sim/zones'
 
@@ -116,7 +116,32 @@ export function movedTargets(now: Settings, start: Settings) {
 
 /** Things to build in one scene. Each is measured against the scene as it was
  * loaded, plus any preset applied since, so only a person's own work counts. */
+// Only hand-edited, continuous measurement lanes count. A trigger on
+// the same sensor or a route supplied by a preset earns nothing.
+function microphones(now: Settings, start: Settings, live: Readings) {
+  const lanes = new Map<number, number>()
+  if (!live.sound || !now.audioLevel) return lanes
+  for (const key of routed(now)) {
+    const id = now.chainLanes[key] ?? 0
+    const amount = amountOf(now, key, sidechain)
+    if (!key.startsWith('audio') || !amount || sensorIndex(id) < 0 || isTrigger(id)) continue
+    if (start.chainLanes[key] === id && amountOf(start, key, sidechain) === amount) continue
+    lanes.set(id, (lanes.get(id) ?? 0) | (amount > 0 ? 1 : 2))
+  }
+  return lanes
+}
+
 export const crafts = {
+  fieldMics: (now, start, live) => microphones(now, start, live).size,
+  counterCurrent: (now, start, live) => Number([...microphones(now, start, live).values()].includes(3)),
+  openCarrier: (s, start, { sound }) => Number(sound && s.audioLevel > 0 && s.audioApollo > 0 && !s.audioApolloGenesis &&
+    s.audioApolloScan && s.audioApolloGap >= 10 && s.audioApolloGap !== start.audioApolloGap &&
+    (s.audioApolloCall !== start.audioApolloCall || s.audioApolloReel !== start.audioApolloReel)),
+  twoAisles(s, start, { sound }) {
+    const a = s.audioScriptureLeft, b = s.audioScriptureRight
+    return Number(sound && s.audioLevel > 0 && s.audioScripture > 0 && !s.audioScriptureTiming && s.audioScriptureWet > 0 &&
+      a !== start.audioScriptureLeft && b !== start.audioScriptureRight && Math.max(a, b) === 2 * Math.min(a, b))
+  },
   changes(now, start) {
     const moved = new Set<string>(movedTargets(now, start))
     return sceneChanges(start, now).filter((key) => !moved.has(key)).length

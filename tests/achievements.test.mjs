@@ -1024,3 +1024,18 @@ test('a drawing is mirrored, then turned, then moved, and its brush keeps its wi
   const across = m.brush('0,0,4 10,0,4 20,0,4', { x: 0, y: 0, turn: 90 }).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2 === 0)
   assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
 })
+
+test('listening awards distinguish live edits from presets and individual trigger pulses', () => {
+  const sends = { ...wire(wire(m.defaults, 'audioRoar', 16), 'audioSpray', 16, -.5), chainLanes: { audioRoar: 7, audioSpray: 7 } }
+  assert.equal(craft('fieldMics', sends), 1)
+  assert.equal(craft('counterCurrent', sends), 1)
+  assert.equal(craft('counterCurrent', { ...sends, chainLanes: { audioRoar: 7, audioSpray: 8 } }), 0)
+  assert.equal(craft('fieldMics', { ...sends, chainLanes: { audioRoar: 14, audioSpray: 14 } }), 0)
+  const scan = { ...m.defaults, audioApollo: 70, audioApolloScan: 1, audioApolloGap: 17, audioApolloCall: 2 }
+  const chapel = { ...m.defaults, audioScripture: 70, audioScriptureLeft: 320, audioScriptureRight: 640 }
+  for (const [name, s] of [['fieldMics', sends], ['counterCurrent', sends], ['openCarrier', scan], ['twoAisles', chapel]]) {
+    assert.equal(craft(name, s), 1)
+    assert.equal(m.crafts[name](s, s, loud), 0)
+    assert.equal(m.crafts[name](s, m.defaults, quiet), 0)
+  }
+})

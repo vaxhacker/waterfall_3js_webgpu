@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '../sim/speaker-jog'
 import type { TapePosition } from '../sim/jog-kernel'
+import { emit } from './events'
 import styles from './styles/tape-jog.css'
 
 const empty: TapePosition = { available: 0, behind: 0, speed: 1 }
@@ -16,6 +17,7 @@ export class TapeJog extends LitElement {
   declare paused: boolean
   declare jog?: SpeakerJog
   declare private position: TapePosition
+  private rewound = false
   private inertia = 24
   private brake = 65
   private hand?: { id: number; x: number; moved: boolean; at: number }
@@ -31,9 +33,12 @@ export class TapeJog extends LitElement {
     this.cancel()
     this.watched?.watch()
     this.position = empty
+    this.rewound = false
     this.watched = next
     next?.watch(position => {
       this.track -= (position.behind - this.position.behind) * 24
+      if (position.speed < 0) this.rewound = true
+      if (position.behind === 0) this.rewound = false
       this.position = position
     })
   }
@@ -82,6 +87,8 @@ export class TapeJog extends LitElement {
     if (live) this.live()
   }
   private live() {
+    if (this.rewound && this.position.behind >= 3 && this.position.speed === 1) emit(this, 'tape-return', undefined)
+    this.rewound = false
     this.watched?.move({ type: 'live' })
   }
   private key(e: KeyboardEvent) {
