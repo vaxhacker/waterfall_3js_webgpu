@@ -88,3 +88,31 @@ test('gate steps mute and reopen the signal, and peak limit stays linked', () =>
   const [peaks] = render('Peak',{audioPeakCeiling:-12},x)
   assert.ok(peaks.every(v=>Math.abs(v)<.2512))
 })
+
+test('TURBULENCE starts on the actual step and smooths the next edge across render blocks', () => {
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    const s = { ...m.color.defaults, audioTempo: 120, audioFlightDepth: 100,
+      audioFlightPattern: 1, audioFlightEcho: 0, audioFlightMix: 100 }
+    const dsp = m.colorKernel(rate, s, 'TURBULENCE')
+    const input = new Float32Array(128).fill(.7)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    // Step 16 is off, step 1 is on. Open on a block boundary after a loop.
+    dsp.process(2 - 128 / rate, input, input, l, r)
+    assert.ok(l.every(v => v === 0) && r.every(v => v === 0), String(rate))
+    dsp.process(2, input, input, l, r)
+    assert.ok(l[0] > 0 && l[0] < .01 && l[127] > .05)
+    assert.deepEqual(r, l)
+    dsp.process(2 + 128 / rate, input, input, l, r)
+    assert.ok(l[0] > .05)
+  }
+})
+
+test('a peak in one ear attenuates both channels by the same amount', () => {
+  const s = { audioTempo: 120, audioPeakCeiling: -6, audioPeakRelease: 110 }
+  const dsp = m.colorKernel(48000, s, 'Peak')
+  const input = Float32Array.of(1, .8, .3, -.1), other = Float32Array.of(-.25, -.2, -.075, .025)
+  const l = new Float32Array(4), r = new Float32Array(4)
+  dsp.process(0, input, other, l, r)
+  assert.ok(Math.abs(l[0] - 10 ** (-6 / 20)) < 1e-6)
+  for (let i = 0; i < 4; i++) assert.equal(l[i], -4 * r[i])
+})
