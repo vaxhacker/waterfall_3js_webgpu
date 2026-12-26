@@ -36,6 +36,7 @@ import { oilUniforms } from '../sim/oil'
 import { skyUniforms } from '../sim/sky'
 import { lifeUniforms } from '../sim/life'
 import { LightGrid, WaterHistory } from './light-grid'
+import { ReefPositions } from '../sim/placed-reef'
 import { shroomUniforms } from '../sim/shroom-traits'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
@@ -487,6 +488,7 @@ export class Renderer {
   private readonly light = new Matrix4()
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
+  private readonly reefPositions = new ReefPositions()
   private readonly frameData = new Float32Array(frameRoom)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
@@ -2841,7 +2843,7 @@ export class Renderer {
         lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.lipFoam / 100,
         ...lipStones?.footprints ?? noLipStones,
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
-        ...shroomUniforms(s), s.reefZ, s.reefTempo, s.octopus, s.sculpins)
+        ...shroomUniforms(s), s.reefZ, s.reefTempo, s.octopus, s.sculpins, ...this.reefPositions.update(s))
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
         `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,

@@ -44,7 +44,7 @@ export const reefAdvice = {
   sculpins: 'Woolly and tidepool sculpins rest on their fins between short swims.',
   shellfish: 'Add a chiton, limpet, turban snail and two groups of gooseneck barnacles.',
   reefTempo: 'Set the speed of the reef animals, kelp and suspended particles. Zero holds them still.',
-  reefZ: 'Slide the whole reef toward the near bank. Deep or narrow pools may hide part of it.',
+  reefZ: 'Move automatic sites toward the bank. Placed sites stay put. Deep or narrow pools may hide part of it.',
   plankton: 'Suspend drifting plankton and small rising bubbles above the reef.',
 }
 

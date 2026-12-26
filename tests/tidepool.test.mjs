@@ -24,11 +24,12 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 
 const life = Object.entries(m.settingLocations)
   .filter(([path]) => path.startsWith('World › Pond life') || path === 'World › Sea life' || path === 'World › Living reef')
-  .flatMap(([, keys]) => keys.split(' ')).sort()
+  .flatMap(([, keys]) => keys.split(' ')).filter(k => k !== 'reefLayout').sort()
 
 test('Tidepool brings the three World folders and the clarity control together once', () => {
   assert.deepEqual([...m.tidepoolKeys].sort(), [...life, 'clearWater'].sort())
-  for (const key of m.tidepoolKeys) {
+  assert.ok(m.tidepoolApp.keys.includes('reefLayout'))
+  for (const key of m.tidepoolApp.keys) {
     assert.ok(m.otherLocations[key].includes('Apps › Tidepool'), key)
     assert.equal(m.instrumentFor(key), m.otherLocations[key].includes('Apps › FATHOMZ') ? 'fathomz' : 'tidepool', key)
   }

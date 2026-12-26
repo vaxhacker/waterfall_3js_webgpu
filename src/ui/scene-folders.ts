@@ -201,7 +201,7 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Sea life', body: (p) => html`
         <small>Raise the water clarity for a better view below the surface.</small>
         ${p.sliders('fish', 'rays', 'jellies', 'swimSpeed', 'animalSize', 'schoolSpread', 'swimDepth', 'schoolZ', 'seaHue', 'seaGlow', 'finBeat', 'shoalTurn', 'clearWater')}` },
-      { title: 'Living reef', body: (p) => p.sliders('anemones', 'seaSlugs', 'seaStars', 'urchins', 'crabs', 'octopus', 'shrimp', 'sculpins', 'shellfish', 'reefTempo', 'reefZ', 'plankton') },
+      { title: 'Living reef', body: (p) => html`${p.control('reefLayout')}${p.sliders('anemones', 'seaSlugs', 'seaStars', 'urchins', 'crabs', 'octopus', 'shrimp', 'sculpins', 'shellfish', 'reefTempo', 'reefZ', 'plankton')}` },
       { title: 'Deer', body: (p) => p.bank(deerBank) },
       { title: 'Bats', body: (p) => p.sliders('bats', 'batSize', 'batSpeed') },
       { title: 'Macaw flock', body: (p) => html`${p.control('birdDetail')}${p.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}` },

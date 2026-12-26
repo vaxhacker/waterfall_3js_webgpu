@@ -10,12 +10,14 @@ struct Resident {
 }
 
 @vertex fn residentVS(@location(0) model:vec4f,@location(1) axis:vec4f,@location(2) home:vec4f)->Resident{
+  let site=g.outcrops[u32(home.y)].xyz;
   let k=model.w;
   let part=axis.w;
   let t=g.eye.w*g.intertidal.y;
   let phase=t*.83+home.x*4.+home.z*3.;
   let flow=sin(phase+model.x*5.)+.32*cos(phase*2.7+model.z*10.);
-  let hunt=smoothstep(.56,.97,sin(.49*t-.79))*g.intertidal.z;
+  let nearHunter=1.-smoothstep(.87,1.25,distance(site,g.outcrops[13].xyz));
+  let hunt=smoothstep(.56,.97,sin(.49*t-.79))*g.intertidal.z*nearHunter;
   let shell=vec3u(u32(home.w),u32(home.w)>>8u,u32(home.w)>>16u)&vec3u(255u);
   let albedo=vec3f(shell)/255.;
   var paint=albedo*albedo;
@@ -29,7 +31,7 @@ struct Resident {
     }
   }else if(k<2.){
     // A passing sculpin makes the crown fold from the rim inward.
-    let reflex=select(0.,smoothstep(.58,.95,cos(.93*t+k*1.7-1.35)),g.intertidal.w>k+.5);
+    let reflex=select(0.,smoothstep(.58,.95,cos(.93*t+k*1.7-1.35)),g.intertidal.w>k+.5 && distance(site,g.outcrops[15u+u32(k)].xyz)<1.45);
     let tip=smoothstep(.09,.21,q.y);
     let fold=tip*reflex;
     q.x=q.x*(1.-.33*fold)+tip*.032*flow;
@@ -105,7 +107,7 @@ struct Resident {
   }else{
     q.x+=flow*q.y*.078;
   }
-  let p=warp(q+home.xyz+vec3f(-.53,0.,g.intertidal.x));
+  let p=warp(q+site);
   return Resident(clip(p),p,n,paint,model.xyz,k);
 }
 

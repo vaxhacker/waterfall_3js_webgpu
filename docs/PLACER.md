@@ -2,6 +2,12 @@
 
 WaterfallSim uses two placement interactions. In HUSH a hoofprint offers a checked destination, and small drags let the player adjust the animal on its footing. In SPHERES the whole pool is a target. Approaching a landmark helps with alignment, but the player can stop between landmarks. Both interactions should let someone judge a move by looking at the map.
 
+## Underwater placement
+
+In **Tidepool → Living reef → Reef → Place**, drag any of 22 residents and its rock, or select it from the list and tap open water. A plus marks an unstocked resident. Placing it includes earlier entries on its population slider. Switch between Pool, Reef and Zoom to reach separate outcrops. Stripes show where the selected base would intersect land, rocks, structures or its neighbours. Depth is measured below the normal pool surface. The limit at the current site leaves 4 cm of bed clearance.
+
+Peach marks follow the Reef position slider. Mint marks keep their own world coordinates and depth with the scene and its link. **Reset site** rejoins the reef, and **Auto all** restores the original arrangement. **Dive to resident** uses the saved site. The map checks the authored terrain when editing. Changing terrain, sliding automatic neighbours or lowering the water later can obstruct a site. Moving animals can still cross paths.
+
 ## First minute
 
 1. Open **SPHERES → Place → Map**. Drag from the pool across a bank with **Follow** selected. The group rises with the ground. Try **Fixed**, lower the group and watch the hatch cover more of the bank. Tap open space to move there. Switch to **Bend** to work along the river. **Pool** brings the group back.

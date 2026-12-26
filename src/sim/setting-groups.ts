@@ -14,6 +14,7 @@ import { lipSettings } from './lip-rapids'
 import { mossSettings, placementSettings } from './moss'
 import { palmSettings } from './palms'
 import { deerSettings } from './placed-deer'
+import { reefPlacement } from './placed-reef'
 import { patchSettings } from './placed-patches'
 import { rockSettings } from './placed-rocks'
 import { xmasSettings } from './placed-trees'
@@ -59,6 +60,7 @@ export const settingGroups = [
   placementSettings,
   patchSettings,
   waterwaySettings,
+  reefPlacement,
 ] as const
 
 type Groups = typeof settingGroups

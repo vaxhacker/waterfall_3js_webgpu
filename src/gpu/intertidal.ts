@@ -37,6 +37,8 @@ function colony(name: typeof reefNames[number], id: number, detail: number) {
     mesh.material.dispose()
   })
   outcrop(vertices, indices, sites[name], id)
+  // All vertices, including the shelter and kelp, follow this slot.
+  for (let i = 9; i < vertices.length; i += 12) vertices[i] = id
   return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices) }
 }
 
