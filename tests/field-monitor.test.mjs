@@ -197,6 +197,7 @@ function audioGraph() {
     },
     processor(id, options) {
       const node = make('worklet')
+      node.context = ctx
       node.messages = []
       node.id = id
       node.options = options
@@ -244,7 +245,6 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   assert.ok(Math.abs(dry.gain.value - .5) < 1e-6)
   assert.equal(dry.gain.value + wet.gain.value, 1)
   work.port.onmessage({ data: new Float32Array(8).fill(.25) })
-  assert.equal(room.levels[7], .25)
   room.update(m.defaults)
   assert.equal(dry.gain.value, 1)
   assert.equal(wet.gain.value, 0)
@@ -267,6 +267,32 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   room.close()
   assert.equal(edges(stereo).length, 0)
   assert.equal(edges(quad).length, 0)
+})
+
+test('mic meter reads share a subscription, expire stale peaks and never wake a bypassed room', async () => {
+  const { nodes, ctx, processors } = audioGraph()
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  room.update(m.arrange(0))
+  await room.ready
+  const [work] = processors
+  const requests = () => work.messages.filter(m => m === 'watch').length
+  assert.equal(work.options.processorOptions.live, true)
+  assert.equal(requests(), 0)
+  const peaks = room.levels
+  work.port.onmessage({ data: new Float32Array(8).fill(.25) })
+  assert.equal(room.levels, peaks)
+  assert.equal(room.levels[7], .25)
+  assert.equal(requests(), 1)
+  ctx.currentTime = .41
+  assert.ok(room.levels.every(p => p === 0))
+  assert.equal(requests(), 2)
+  work.port.onmessage({ data: new Float32Array(8).fill(.5) })
+  assert.equal(room.levels[7], .5)
+  room.update(m.defaults)
+  ctx.currentTime = 1
+  assert.equal(room.levels[7], 0)
+  assert.equal(requests(), 2)
+  room.close()
 })
 
 test('unsupported audio worklet leaves the exact direct gain and avoids repeated loads', async () => {
