@@ -1,0 +1,82 @@
+/* The same case surrounds the destination popover and the source matrix.
+   Instruments own the space around it, never the ink or glass inside it. */
+.route-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 10px 12px 11px;
+  border: 3px solid #050607;
+  border-radius: 13px;
+  background: linear-gradient(115deg, #24282e, #141619 70%);
+  box-shadow: inset 0 0 0 1px #64676b, inset 0 0 0 4px #30343a, inset 0 0 0 5px #08090a, 0 3px 5px #0006;
+  color-scheme: dark;
+  color: #f4f3e9;
+  font: 500 12px/1.35 Arial, sans-serif;
+  text-align: left;
+  letter-spacing: normal;
+  text-shadow: none;
+  text-transform: none;
+  --aqua: #70f1da;
+  --ui-muted: #c1ccd0;
+  --route-label: #d1deeb;
+  --silver-ink: #f4f3e9;
+  --desk-face: #f4f3e9;
+  --desk-text: #dfe9eb;
+  --desk-font: Arial, sans-serif;
+}
+.route-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  border-bottom: 2px solid #d95039;
+  padding: 0 0 5px;
+}
+.route-title b {
+  flex: none;
+  color: var(--signal, #fa91bc);
+  font: italic 900 14px/1 Arial, sans-serif;
+  letter-spacing: -.02em;
+}
+.route-title strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.route-title::after {
+  content: '';
+  flex: 0 1 32px;
+  height: 9px;
+  background: repeating-linear-gradient(-60deg, #eac17c 0 2px, transparent 2px 4px);
+}
+.route-panel small { font: 500 12px/1.35 Arial, sans-serif; color: #c1ccd0; }
+button.route-key:not(.toggle,.pin) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 29px;
+  margin: 0;
+  padding: 4px 9px;
+  border: 1px solid #020305;
+  border-radius: 5px;
+  background: linear-gradient(#41474c, #282c30);
+  box-shadow: inset 0 1px #ffffff4a, inset 0 -2px #171a1c, 0 1px 1px #0007;
+  font: 700 11px/1.25 Arial, sans-serif;
+  color: #f9f8ec;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+button.route-key.primary:not(.toggle,.pin) {
+  background: linear-gradient(#ffcc73, #f3a746);
+  color: #201d17;
+  box-shadow: inset 0 1px #fff5cb, inset 0 -2px #ac5f26;
+}
+.route-panel .route-key.remove { color: #ffb7a5; }
+button.route-key:enabled:is(:hover,:focus-visible) {
+  filter: brightness(1.25);
+  border-color: #ffd28c;
+}
+button.route-key:enabled:active { box-shadow: inset 0 2px 4px #0007; }

@@ -47,12 +47,5 @@ p { margin: 0; color: var(--part-accent); font-size: calc(13 * var(--part-u)); f
   inset: auto 0 calc(100% + 10 * var(--part-u));
   width: auto;
   max-height: calc(var(--amount-room, 340) * var(--part-u));
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--part-ink);
-  text-align: start;
-  font: 440 calc(13 * var(--part-u)) / 1.35 var(--part-sans);
 }
 @media (pointer: coarse) { :host([wide]) .sockets button { width: max(calc(33 * var(--part-u)), 36px); height: max(calc(33 * var(--part-u)), 36px); } }

@@ -1,3 +1,4 @@
+import { checkRouteDisplay } from './route-display.mjs'
 import assert from 'node:assert/strict'
 
 async function mount(page) {
@@ -159,8 +160,8 @@ export async function checkRoutingMatrix(page) {
   const target = targets.getByLabel('Target', {exact:true})
   const row = key => targets.locator('.connection').filter({has:page.locator('[data-edit="' + key + '"]')})
   const snapshot = () => page.evaluate(() => {
-    const {routes, routeAmounts, chainLanes} = window.survey.settings
-    return {routes, routeAmounts, chainLanes}
+    const {routes, routeAmounts, chainLanes, routeRanges} = window.survey.settings
+    return {routes, routeAmounts, chainLanes, routeRanges}
   })
   const add = async key => {
     const lane = await source.inputValue()
@@ -213,6 +214,21 @@ export async function checkRoutingMatrix(page) {
     for (const item of [targets, row('spray'), row('spray').locator('route-amount')])
       assert.ok(await item.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
     await page.locator('#sensor-test').screenshot({path:'.cache/modulation-phone.png'})
+    // A narrow preview must leave space for the destination name and
+    // discard the range without touching the scene.
+    const linked = await snapshot()
+    await page.setViewportSize({ width: 278, height: 740 })
+    await button(page, 'Add target').click()
+    await target.selectOption('audioPad')
+    const preview = targets.locator('section.route-panel')
+    await preview.getByRole('checkbox', { name: /Map range/ }).check()
+    await preview.locator('summary').click()
+    const heading = preview.locator('.route-title strong')
+    assert.ok((await heading.boundingBox()).width >= 90)
+    await checkRouteDisplay(preview, '+40%')
+    await targets.getByRole('button',{name:/Back to targets/}).click()
+    assert.deepEqual(await snapshot(), linked)
+    await page.setViewportSize({width:320,height:740})
     await row('spray').getByRole('button',{name:/Remove/}).click()
     assert.equal((await snapshot()).routes.spray,1)
     await button(page,'Undo Remove Spray').click()

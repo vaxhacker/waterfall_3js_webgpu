@@ -1,0 +1,65 @@
+/* The marked scale, zero point and digit cells use the same LCD surface. */
+:host {
+  --lcd-ink: #131e18;
+  --lcd-glass: linear-gradient(115deg, #c8d2b8, #b6c2a5 50%, #aeba9e);
+  --lcd-edge: inset 0 2px 3px #1d271b59, 0 1px #ffffff24;
+  --lcd-type: 700 13px/1.1 ui-monospace, monospace;
+}
+.lcd {
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 2px solid #050706;
+  color: var(--lcd-ink);
+  background: var(--lcd-glass);
+  box-shadow: var(--lcd-edge);
+  font: var(--lcd-type);
+}
+.lcd input[type=range] {
+  --segments: repeating-linear-gradient(90deg, transparent 0 4px, #bfcaaf 4px 5px),
+    linear-gradient(90deg, #1b261b26 var(--lo), currentColor var(--lo) var(--hi), #1b261b26 var(--hi));
+  --cap: linear-gradient(90deg,#182019 42%,#e5eed2 42% 58%,#182019 58%);
+  appearance: none;
+  box-sizing: border-box;
+  height: 30px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--lcd-ink);
+  background: transparent;
+  cursor: ew-resize;
+}
+.lcd input[type=range]::-webkit-slider-runnable-track { height: 8px; background: var(--segments); }
+.lcd input[type=range]::-moz-range-track { height: 8px; background: var(--segments); }
+.lcd input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 2px;
+  background: var(--cap);
+}
+.lcd input[type=range]::-moz-range-thumb {
+  width: 10px;
+  height: 18px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--cap);
+}
+.lcd input[type=number], .fields input[type=number] {
+  width: 100%;
+  min-width: 0;
+  appearance: textfield;
+  caret-color: currentColor;
+  font: var(--lcd-type);
+}
+input[type=number]::-webkit-inner-spin-button { appearance: none; }
+input:invalid { box-shadow: inset 0 0 0 2px #9e2610; }
+.lcd:has(:focus-visible) { box-shadow: inset 0 0 0 2px #526849, 0 0 0 1px #ffe09f; }
+@media (forced-colors: active) {
+  .lcd input[type=range] { appearance: auto; }
+  .lcd input[type=range]::-webkit-slider-thumb { appearance: auto; margin-top: 0; }
+  .lcd input[type=range]::-moz-range-thumb { background: ButtonText; }
+  .lcd { border-color: CanvasText; }
+}
