@@ -1,4 +1,5 @@
 import { toggleSidechain } from './sidechain-controls.mjs'
+import { designerWorker } from '../build/designer-worker.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
 import { strict as assert } from 'node:assert'
@@ -17,6 +18,7 @@ import { explorerRows } from './explorer-rows.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
+  define: await designerWorker(),
   plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
