@@ -151,20 +151,23 @@ export class Crossfader {
     this.switcher = { ...(this.switcher ?? switcherDefaults), ...patch }
     if (wasLayer !== this.videoLayer) this.holdBaseAudio = this.videoLayer
   }
-  private get nearerRight() {
+  private rightIsNear(phase: number) {
     // At exactly 50% a hard Match cut already shows the arriving world.
     // A double-click on the slider lands precisely on this frame.
     return (
-      this.phase > 0.5 ||
-      (this.phase === 0.5 && !this.coverage && !this.switcher && this.mode === 'Match' && this.shape.matchBlend === 0)
+      phase > 0.5 ||
+      (phase === 0.5 && !this.coverage && !this.switcher && this.mode === 'Match' && this.shape.matchBlend === 0)
     )
   }
+  private reversedAt(phase: number) {
+    return !this.layered && this.rightIsNear(phase)
+  }
   get near(): Side {
-    return this.nearerRight === this.swapped ? 'A' : 'B'
+    return this.rightIsNear(this.phase) === this.swapped ? 'A' : 'B'
   }
   get reverse() {
     // A material reveal never gives the background camera control.
-    return !this.layered && this.nearerRight
+    return this.reversedAt(this.phase)
   }
   get side(): Side {
     return this.reverse === this.swapped ? 'A' : 'B'
@@ -183,7 +186,7 @@ export class Crossfader {
   }
   get nextAction() {
     if (!this.videoLayer) return `Take to ${opposite(this.near)}`
-    return this.nearerRight ? 'Hide layer' : 'Show layer'
+    return this.rightIsNear(this.phase) ? 'Hide layer' : 'Show layer'
   }
   take() {
     this.seek(this.near === 'B' ? 0 : 1)
@@ -277,18 +280,26 @@ export class Crossfader {
     this.phase = end
   }
 
-  /** Go to the fader now, whether the other deck can be shown or not. */
-  private catchUp() {
-    if (this.later === undefined) return false
-    this.phase = this.later
+  // A key seek is held at the end of the fader. A drag only has a
+  // destination. For an ordinary glide, keep saving the displayed frame.
+  private pendingPhase(waitingForPartner: boolean) {
+    return this.later ?? (waitingForPartner ? this.destination : undefined)
+  }
+
+  private catchUp(waitingForPartner = false) {
+    const phase = this.pendingPhase(waitingForPartner)
+    if (phase === undefined) return false
+    this.phase = phase
     this.later = undefined
     return true
   }
 
   /** The mix ends, so nothing waits any longer. Says whether something did. */
-  hurry() {
+  hurry(waitingForPartner = false) {
     const chosen = this.arrive(true).length > 0
-    return this.catchUp() || chosen
+    const moved = this.catchUp(waitingForPartner)
+    this.stop()
+    return moved || chosen
   }
 
   seek(position: number) {
@@ -348,7 +359,7 @@ export class Crossfader {
     if (!this.waiting) this.beginPass()
   }
   private beginPass() {
-    this.velocity = this.nearerRight ? -1 : 1
+    this.velocity = this.rightIsNear(this.phase) ? -1 : 1
     if (this.loop) this.restartClock()
   }
 
@@ -380,10 +391,21 @@ export class Crossfader {
   }
 
   frame(audition?: Settings): SlideFrame {
-    const from = this.left.before ?? this.left, to = this.right.before ?? this.right
-    const a = audition && !this.reverse ? audition : from.settings
-    const b = audition && this.reverse ? audition : to.settings
-    const { mode, shape, phase } = this, active = this.reverse ? to : from
+    return this.frameAt(this.phase, this.left.before ?? this.left, this.right.before ?? this.right, audition)
+  }
+
+  /** Resolve a waiting move without advancing the picture or clearing the decks' waits. */
+  pendingFrame(waitingForPartner: boolean) {
+    const phase = this.pendingPhase(waitingForPartner)
+    if (phase !== undefined || this.left.before || this.right.before)
+      return this.frameAt(phase ?? this.phase, this.left, this.right)
+  }
+
+  private frameAt(phase: number, from: SceneSlot, to: SceneSlot, audition?: Settings): SlideFrame {
+    const reverse = this.reversedAt(phase)
+    const a = audition && !reverse ? audition : from.settings
+    const b = audition && reverse ? audition : to.settings
+    const { mode, shape } = this, active = reverse ? to : from
     if (this.coverage)
       return {
         coverage: this.coverage,
@@ -411,34 +433,36 @@ export class Crossfader {
       shape,
       mode,
       progress: phase,
-      settings: this.reverse ? right : left,
-      target: this.reverse ? left : right,
+      settings: reverse ? right : left,
+      target: reverse ? left : right,
       index: active.index,
       visibility: 1,
-      incoming: this.reverse,
+      incoming: reverse,
       swap: false,
       complete: false,
     }
   }
 
-  serialize(signalTime?: number): CrossfaderState {
+  serialize(signalTime?: number, pending = this.pendingFrame(false)): CrossfaderState {
+    const active = (pending?.incoming ?? this.reverse) ? this.right : this.left
+    const phase = pending?.progress ?? this.phase
     // Only the active simulation and its time travel with a scene link.
     // Restore its completed feedback tick before the next fader move.
     const save = (side: Side) => {
       const slot = this.slot(side)
-      if (slot !== this.active) {
+      if (slot !== active) {
         const saved = saveSlot(slot)
         if (saved.patch.lfoClock?.time) delete saved.patch.lfoClock
         return saved
       }
       if (signalTime === undefined || slot.before) return saveSlot(slot)
-      const frame = snapshotLfo(this.frame().settings, signalTime)
+      const frame = snapshotLfo((pending ?? this.frame()).settings, signalTime)
       return saveSlot({ index: slot.index, settings: { ...slot.settings, lfoClock: frame.lfoClock } })
     }
     return {
       a: save('A'),
       b: save('B'),
-      position: this.later === undefined ? this.position : this.dial,
+      position: this.swapped ? 1 - phase : phase,
       swapped: this.swapped,
       ...(this.coverage ? { coverage: this.coverage } : {}),
       ...(this.switcher ? { switcher: saveSwitcher(this.switcher) } : {}),

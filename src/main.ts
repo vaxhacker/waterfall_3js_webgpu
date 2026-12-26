@@ -547,13 +547,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       shell.syncMix()
     },
     finishMix(action) {
-      const { crossfader: mix, stage } = shell.lab
       shell.lateSweep = undefined
-      // One scene is made of the place that was asked for, also before the mix has reached it.
-      if (mix && action === 'apply' && stage.waitingForPartner && mix.moving) {
-        mix.seek(mix.dial)
-        shell.syncMix()
-      }
       shell.finishMix(action)
     },
     goToStep: id => shell.edits.go(id),
@@ -1269,7 +1263,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else this.countFrom(original, lab.settings)
     } else {
       this.edits.paused = action === 'cancel'
-      const { active } = mix, { before } = active, hurried = action === 'apply' && mix.hurry()
+      const { active } = mix, { before } = active
+      const hurried = action === 'apply' && mix.hurry(lab.stage.waitingForPartner)
       if (hurried) ({ index: lab.index, settings: lab.settings } = mix.frame())
       if (action === 'apply') this.keepMix()
       else this.resetTrack()
