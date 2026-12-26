@@ -4,7 +4,7 @@ export const bank06 = {
   // Game worlds
   'Bonus Lagoon': {
     altitude: 3.8, frameY: 2.92, framePitch: 27.8, spacing: 1.25, flight: 0.87, birdGlow: 0.94,
-    sun: 8, caustics: 1.47, spray: 34,
+    sun: -35, caustics: 1.47, spray: 34,
     audioSteel: 61, audioSteelHits: 6, audioSteelReach: 8, audioSteelMallet: 63, audioSteelRing: 0.72,
     audioSteelBloom: 64, audioSwing: 22, audioRoar: 58, audioField: 26, audioSpray: 27, audioBells: 19,
     audioMacawChance: 42, audioEcho: 19,
@@ -20,7 +20,8 @@ export const bank06 = {
     audioGrainSize: 249, audioSwell: 36, audioCycle: 8, audioNoise: 5, audioPad: 16,
   },
   'Memory Card Sea': {
-    longitude: -13.8, latitude: 31.2, skyPower: 0.46, bloom: 15, framePitch: -12.7, fallTwist: 33,
+    longitude: -4.5, latitude: 33, planetPhase: -33,
+    skyPower: 0.46, bloom: 15, framePitch: -12.7, fallTwist: 33,
     audioGrainFigure: 2, audioGrainStride: 4, audioGrainBurst: 57, audioGrainSize: 228, audioGrainRise: 72,
     audioGrains: 36, audioPitch: 0, audioGrainQ: 36, audioResonance: 79, audioSpread: 73,
     audioSynthLength: 1.2, audioMixSynthBass: -1.6, audioRoar: 23, audioOrbit: 38,
@@ -33,8 +34,8 @@ export const bank06 = {
     audioMixDrumsPan: 13, audioCycle: 10.1, audioGrainSize: 395, audioReverse: 64,
   },
   'Tithe of Gold': {
-    skyPower: 0.22, shafts: 29, sun: -42, leafSize: 1.46, leafFall: 46, pollen: 92, leafSpeed: 0.53,
-    mist: 34, groundFog: 27, bloom: 19, frameY: 4.12, frameX: -0.93,
+    skyPower: 0.22, shafts: 29, sun: -35, leafSize: 1.46, leafFall: 46, pollen: 92, leafSpeed: 0.53,
+    mist: 34, groundFog: 27, bloom: 19, frameY: 4.12, frameX: -0.62, frameYaw: 18,
     audioRoar: 65, audioField: 25, audioBells: 51, audioBellWidth: 31, audioChoir: 37, audioDrift: 28,
     audioVowel: 55, audioPredelay: 62, audioSwell: 34, audioCycle: 13, audioDamping: 3570,
   },
@@ -128,7 +129,7 @@ export const bank06 = {
     audioTekherRoute: 3, audioTekherDepth: 29,
   },
   'The Crimson Oath': {
-    skyPower: 0.72, pulseSpread: 0.12, pulseAmount: 0.46, pulseLight: 0.43, keyPower: 38,
+    skyPower: 0.72, pulseSpread: 0.12, pulseAmount: 0.46, pulseLight: 0.2, keyPower: 38,
     rimPower: 45, groundFog: 25, ash: 53, batSize: 1.47, fallThickness: 0.136, lip: 1.19,
     audioTempo: 60, audioPad: 48, audioChoir: 24, audioDetune: 21, audioVowel: 26, audioRoar: 17,
     audioEuclid: 35, audioRing1Voice: 1, audioRing1Pulses: 2, audioRing1Pitch: -9,
@@ -211,7 +212,9 @@ export const bank06 = {
     audioPulse: 32, audioRoar: 14, audioField: 21, audioSpray: 7, audioGrainSize: 174,
   },
   'Customs on Europa': {
-    egaDither: 0.45, egaEdges: 0.36, stars: 0.93, longitude: 26, latitude: 19.1,
+    egaDither: 0.45, egaEdges: 0.36, stars: 0.93,
+    frameRadius: 19, frameX: -4.1, fov: 61, panArc: 1.5,
+    longitude: 5.8, latitude: 28.3, planet: 7.8,
     machineGlow: 2.24, machineLift: 4.82, planetPhase: -57, tintWaterAmount: 39,
     audioEuclid: 43, audioRing1Rotation: 2, audioRing1Pitch: 5, audioRing2Steps: 14,
     audioRing2Pulses: 1, audioRing2Pitch: -7, audioRing2Level: 53,
@@ -242,8 +245,11 @@ export const bank06 = {
     audioPanMotion: 79, audioOrbit: 32, audioPulse: 17, audioRoar: 13, audioField: 10,
   },
   'After the Test Card': {
-    checkerX: 1.2, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3, checkerGloss: 0.76,
-    floorContrast: 0.87, frameYaw: 8, frameY: 2.36, skyPower: 0.86, vrSkyBands: 7,
+    checkerX: 1.35, checkerReach: 0.75, checkerRate: 0.04, checkerSpin: 0.07, checkerGloss: 0.76,
+    // The shorter path and higher viewpoint keep the bounce in frame on a phone.
+    checkerHeight: 1.4, gravity: 2.8,
+    frameX: 1.35, frameY: 3.18, frameYaw: 0, framePitch: 21, frameRadius: 11.5,
+    floorContrast: 0.87, skyPower: 0.86, vrSkyBands: 7,
     audioBeat: 61, audioGrains: 41, audioBells: 33, audioBreakRate: 1.21, audioBreakDecay: 0.67,
     audioGrainBurst: 46, audioGrainFigure: 4, audioGrainRoll: 2, audioGrainSize: 107,
     audioGrainRise: 16, audioResonance: 73, audioSwing: 15, audioOrbit: 31,

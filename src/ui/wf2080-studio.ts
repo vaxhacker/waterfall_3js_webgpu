@@ -1,10 +1,11 @@
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import type { WfReading } from '../sim/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
 import { logarithmicDial } from '../sim/dials'
 import { busAudible } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
+import './company-seal'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
@@ -13,8 +14,6 @@ import { VisibleMeter } from './visible-meter'
 import { layerRows, pageOf, paintWf2080, wfPages, wfScreen, type WfPage } from './wf2080-pages'
 import styles from './styles/wf2080.css'
 
-/** Loud enough to hear over the falls, with room above it. */
-const usual = 72
 const faders = [
   { title: 'Tone', keys: [['audioWf2080Bright', 'Dark–Bright']] },
   { title: 'Swell', keys: [['audioWf2080Attack', 'Attack'], ['audioWf2080Release', 'Release'], ['audioWf2080Bloom', 'Bloom']] },
@@ -41,6 +40,12 @@ function fraction(key: Wf2080Key, value: number) {
   return logarithmicDial(key) ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
 }
 
+function ear(side: 'left' | 'right', sticker: TemplateResult) {
+  return html`<div class="ear ${side}" aria-hidden="true">
+    <i class="screw"></i><i class="screw"></i>${sticker}
+  </div>`
+}
+
 /** WF-2080: a rack synthesizer that plays a drone, strings or both. */
 export class Wf2080Studio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -63,7 +68,8 @@ export class Wf2080Studio extends InstrumentPanel {
   private wakeTimer = 0
   private startedAt = -Infinity
   private readonly fit = new ResizeObserver(([entry]) => {
-    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 560
+    // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
+    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
   })
 
   constructor() {
@@ -135,11 +141,13 @@ export class Wf2080Studio extends InstrumentPanel {
   }
   /** Play this sound now, whatever kept it from being heard, over the sounds
    * already there. Press the lit one again to switch it off. */
-  private press(index: number) {
+  private press(index: number, clicks: number) {
+    // The browser can recognize a double click even if a long paint delayed its delivery.
+    if (clicks > 1) return
     const s = this.settings, on = !this.blocked && s.audioWf2080 > 0
     this.mapped = 'audioWf2080Sound'
     if (on && Math.round(s.audioWf2080Sound) === index) {
-      // The second half of a double click must not stop what the first began.
+      // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt > 600) {
         this.tune({ ...this.switchOff('audioWf2080', 'audioMixWf2080Mute'), audioMixWf2080Solo: 0 })
       }
@@ -148,7 +156,7 @@ export class Wf2080Studio extends InstrumentPanel {
     this.startedAt = performance.now()
     this.tune({
       audioWf2080Sound: index,
-      ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', usual),
+      ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', wfSounds[index]!.name),
       ...(s.audioMixWf2080Mute ? { audioMixWf2080Mute: 0 } : {}),
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixWf2080Mute: 0 }, 'Wf2080') ? {} : { audioMixWf2080Solo: 1 }),
@@ -194,10 +202,10 @@ export class Wf2080Studio extends InstrumentPanel {
     const playing = s.audioWf2080 && !this.blocked ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), strip = sliderLabel(mapped), touched = short[chosen]!
     const part = (dots: number, of: number) => `${(100 * dots / of).toFixed(2)}%`
     const sounds = html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf2080Sound">${wfSounds.map(({ name, hint }, i) => html`<button type="button" class="sound"
-          aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${() => this.press(i)}>${name}</button>`)}</div>`
+          aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}</div>`
     return html`<article aria-label="WF-2080" ?data-phone=${phone} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
+      ${ear('left', html`<maker-mark class="sticker stripes"></maker-mark>`)}
       <section class="unit main">
-        <i class="screw"></i><i class="screw"></i><i class="screw"></i><i class="screw"></i>
         <header>
           <maker-mark></maker-mark>
           <h1 aria-label="Waterfall 2080 synthesizer module">
@@ -226,13 +234,15 @@ export class Wf2080Studio extends InstrumentPanel {
             aria-pressed=${i === layer} data-tip=${`Pick layer ${i + 1}, ${soundOf(s).layers[i]!.wave}. Value then sets how loud it is.`} @click=${() => this.choose(key)}>${i + 1}</button>`)}
         </fieldset>
       </section>
+      ${ear('right', html`<company-seal class="sticker"></company-seal>`)}
+      ${ear('left', html`<span class="sticker inspection">QC<small>Passed</small></span>`)}
       <section class="unit controls">
-        <i class="screw"></i><i class="screw"></i><i class="screw"></i><i class="screw"></i>
         ${phone ? nothing : sounds}
         ${faders.map(({ title, keys }) => html`<fieldset class="bank ${title.toLowerCase()}" style=${`--count:${keys.length}`}>
           <legend>${title}</legend>${keys.map(([key, label]) => this.fader(key, label))}</fieldset>`)}
         <div class="strip" role="group" aria-label=${`Mapping and pin for ${strip}`}><strong>${strip.replace(/^WF-2080 /, '')}</strong>${this.routing(mapped, strip)}</div>
       </section>
+      ${ear('right', html`<maker-mark class="sticker blue"></maker-mark>`)}
     </article>`
   }
 }

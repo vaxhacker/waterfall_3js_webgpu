@@ -1,3 +1,4 @@
+import { sourceText, type Value } from '../sim/lisp'
 import { controls, preset, type Parameter } from '../sim/settings'
 import { choices, isChoice, isSwitch, isText } from './catalog'
 import type { Field } from './fields'
@@ -36,6 +37,13 @@ const rounded = (value: unknown) => typeof value === 'number' ? Number(value.toP
 /** The value as people read it, with its unit. */
 export const valueWords = (key: Field, value: unknown) => displayValue(key, isToggle(key) ? isOn(value) : rounded(value))
 export const reading = (key: Field, value: unknown) => `${lispName(key)} ${valueWords(key, value)}`
+/** What a setting is, as Lisp says it. 0 would be true there. */
+export function asValue(key: Field, value: unknown): Value {
+  if (isToggle(key)) return isOn(value) || null
+  return typeof value === 'number' || typeof value === 'string' ? value : null
+}
+/** The call that gives a setting this value, such as (flow 18). */
+export const settingCall = (key: Field, value: unknown) => `(${lispName(key)} ${sourceText(asValue(key, value))})`
 /** What a setting accepts, for the hint at the prompt and for a refusal. */
 export function accepts(key: Field) {
   if (isToggle(key)) return 't or nil'

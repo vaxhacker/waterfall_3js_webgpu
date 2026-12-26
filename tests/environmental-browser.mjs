@@ -1,3 +1,4 @@
+import { confirmSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -134,6 +135,7 @@ async function checkInputs(page) {
   assert.equal(await read('senseSheet'), 159.9)
   await button(side, 'Map LFO · Falling sheet').click()
   await button(side, 'Sidechain · Falling sheet').press('Enter')
+  await confirmSidechain(side)
   assert.deepEqual(await page.evaluate(() => window.input.map), { key: 'senseSheet', bit: 16 })
   await button(side, 'Pin Falling sheet').click()
   assert.equal(await page.evaluate(() => window.input.pin), 'senseSheet')

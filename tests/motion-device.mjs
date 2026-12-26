@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function create(page, app, width) {
@@ -89,7 +90,7 @@ async function verifyFlow(host, pad, canvas) {
   await host.getByLabel('Pigment A',{ exact:true }).fill('#fd6702')
   assert.deepEqual(Object.keys(await patch(host)).sort(), ['dyeAHue','dyeALightness','dyeASaturation'])
   await button(host,'Hold print').click()
-  await button(host,'Sidechain · Dose').click()
+  await toggleSidechain(button(host,'Sidechain · Dose'))
   assert.deepEqual(await host.evaluate(el => el.mapping), { key:'dyeDose', bit:16 })
   await tab(host,'Pigments').click()
   await shot(host,'chroma-pigments')
@@ -246,7 +247,7 @@ async function verifyDive(host, scale) {
   assert.deepEqual(await host.evaluate(el => el.mapping), {key:'diveHeight',bit:1})
   await button(host,'Map LFO · Waterline height').click()
   await button(host,'Map LFO · Underwater muffle').click()
-  await button(host,'Sidechain · Underwater muffle').click()
+  await toggleSidechain(button(host,'Sidechain · Underwater muffle'))
   await button(host,'Map LFO · Underwater muffle').click()
   assert.deepEqual(await host.evaluate(el => el.mapping), {key:'diveMuffle',bit:16})
   await canvas.press('Shift+ArrowUp')

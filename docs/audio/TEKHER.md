@@ -24,7 +24,7 @@ Use arrows on a focused control or on the voice plot. Shift takes larger steps o
 
 **Preview** shows a simulated pass from the beginning. While running, the marker follows events as they sound. An outline indicates a candidate, a slash a skipped trigger and stacked bars the number of strikes. Changes affect the next unscheduled hit. **Peak** measures either ear before the channel strip, so mixer mute, solo or level can still silence the patch.
 
-The **Seed** determines variation in fills, bursts, tone and stereo position at each shared step. Keep the same seed, settings, clock position and modulation to repeat a passage. A patch preset leaves Level, shared tempo, root, swing, mixer and modulation assignments alone. Save the scene to keep those together.
+The **Seed** determines variation in fills, bursts, tone and stereo position at each shared step. Keep the same seed, settings, clock position and modulation to repeat a passage. A patch preset leaves a Level you set, shared tempo, root, swing, mixer and modulation assignments alone. While the instrument is silent, a patch also [sets its level](MIXES.md#new-sounds-find-their-level). Save the scene to keep those together.
 
 ## Patches to try in future scenes
 

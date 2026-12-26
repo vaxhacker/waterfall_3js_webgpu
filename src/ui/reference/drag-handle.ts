@@ -50,6 +50,7 @@ export class DragHandle extends LitElement {
   }
   private readonly start = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return
+    // A native range would jump to the press. Chrome also does that on touchstart.
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
@@ -93,6 +94,7 @@ export class DragHandle extends LitElement {
           aria-description=${this.hint}
           data-tip=${this.hint}
           @input=${(e: Event) => emit(this, 'adjust', (e.currentTarget as HTMLInputElement).valueAsNumber)}
+          @touchstart=${(e: TouchEvent) => e.preventDefault()}
           @pointerdown=${this.start}
           @pointermove=${this.move}
           @pointerup=${() => delete this.grab}

@@ -99,17 +99,18 @@ export abstract class RouteEditor extends SettingsPanel {
     try { this.tune(patch) } finally { this.applying = false }
     this.requestUpdate()
   }
-  /** False if nothing changes, because the edit has been undone or changed elsewhere since. */
+  /** A conflicting local undo still consumes its shortcut. Do not undo a global edit too. */
   private restore(redo: boolean) {
     const { base } = this
-    const patch = this.editor.history.restore(base, redo) ?? {}
+    const patch = this.editor.history.restore(base, redo)
+    this.requestUpdate()
+    if (!patch) return false
     const changes = (Object.keys(patch) as (keyof Settings)[]).some((key) => patch[key] !== base[key])
     if (changes) {
       this.write(patch)
       this.restored = this.base
     }
-    this.requestUpdate()
-    return changes
+    return true
   }
   private keys = (e: KeyboardEvent) => {
     const target = e.composedPath()[0]

@@ -48,3 +48,16 @@ maker-mark { margin-left: auto; --maker-ink: #93a5aa; }
   grid-template-columns: minmax(0, 1fr); align-content: space-between; gap: 6px;
   padding: 14px 18px 6px 6px; overflow-y: auto; scrollbar-width: thin;
 }
+/* The inks of a light window are dark. Beside the falls the sliders wear those of the wall instead. */
+@container style(--desk-style: light) {
+  details rock-formation-controls {
+    --silver-ink: #e6edf0;
+    --aqua: #a9d4e6;
+    --ui-muted: #9aa8af;
+    --desk-style: dark;
+    --desk-face: initial;
+    --desk-mid: initial;
+    --desk-field-ink: initial;
+    --desk-field-bg: initial;
+  }
+}

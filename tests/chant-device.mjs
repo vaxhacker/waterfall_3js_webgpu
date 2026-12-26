@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // A single long note leaves enough time to reshape all four resonances.
@@ -176,16 +177,17 @@ export async function checkChant(page) {
       assert.equal(await panel.getByRole('button', { name: new RegExp(`^${source} · `) }).count(), 16)
     await panel.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /Raise Level/)
+    assert.equal(await panel.evaluate(el => el.reads), 0)
     for (const name of ['Gregorian line', 'Open fifth', 'Glass throat', 'Round dance', 'Deep answer', 'Thai response']) {
       const before = await count()
       await preset.selectOption(name)
       assert.equal(await preset.inputValue(), name)
       await preset.selectOption(name)
       assert.equal(await count(), before + 1)
-      assert.equal(await read(''), 0)
-      assert.equal(await panel.evaluate(el => Object.keys(el.writes.at(-1)).length), 15)
+      assert.ok(await read('') > 0, 'a chosen sound can be heard')
+      assert.equal(await panel.evaluate(el => Object.keys(el.writes.at(-1)).length), 16)
     }
-    assert.equal(await panel.evaluate(el => el.reads), 0)
+    await panel.evaluate(el => { el.settings = { ...el.settings, audioChant: 0 }; el.reads = 0 })
     assert.equal(await read('Group'), 4)
     await melody.selectOption({ index: 3 })
     assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioChantStyle: 3 })
@@ -233,7 +235,7 @@ export async function checkChant(page) {
     assert.equal(await read('Mouth'), 100)
     await button('Pin Vowel centre').click()
     await button('LFO A · Chant melody').click()
-    await button('Sidechain · Register').click()
+    await toggleSidechain(button('Sidechain · Register'))
     assert.deepEqual(await panel.evaluate(el => el.actions), [
       ['pin-setting', 'audioChantMouth'],
       ['map-lfo', { key: 'audioChantStyle', bit: 1 }],

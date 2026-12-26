@@ -13,6 +13,17 @@
   gap: 2px;
 }
 .destination b { color: var(--aqua); }
+.examples { display:grid; gap:5px; }
+.examples small { color:#bbd2d9; }
+.examples strong {
+  margin-top:6px;
+  color:var(--aqua);
+  font:600 11px/1.4 ui-monospace,monospace;
+  text-transform:uppercase;
+  letter-spacing:.09em;
+}
+.examples button { display:flex; align-items:center; justify-content:space-between; gap:5px; background:#10232d; }
+.examples span { color:#ffc57f; font:600 12px/1.2 ui-monospace,monospace; }
 .amount {
   display: grid;
   grid-template-columns: minmax(0,1fr) 6em;

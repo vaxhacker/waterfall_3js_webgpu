@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkSankyoku(page) {
@@ -53,7 +54,7 @@ export async function checkSankyoku(page) {
     assert.equal(await changes(), 0)
     assert.equal(await host.getByRole('slider').count(), 37)
     assert.equal(await host.locator('[data-string]').count(), 13)
-    assert.equal(await picker.inputValue(), 'Moon on water')
+    assert.equal(await picker.inputValue(), '', 'no sound is chosen while silent')
     assert.match(await key(0).getAttribute('aria-label'), /D4/)
     assert.match(await key(1).getAttribute('aria-label'), /G3.*196.0 Hz/)
     assert.match(await status(), /off or paused/)
@@ -144,7 +145,7 @@ export async function checkSankyoku(page) {
     assert.equal(await read('audioLevel'), 34)
     await button('Pin Level').click()
     await button('LFO C · Seed').click()
-    await button('Sidechain · Shime-daiko · Mix').click()
+    await toggleSidechain(button('Sidechain · Shime-daiko · Mix'))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioSankyoku'],
       ['map-lfo', { key: 'audioSankyokuSeed', bit: 4 }],

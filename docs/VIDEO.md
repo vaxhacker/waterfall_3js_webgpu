@@ -35,6 +35,30 @@ Open **Apps → Darkroom** for stills and film. The center monitor follows the s
 
 The T-bar and the joystick map directly to three continuous controls. The letters under each axis assign modulation. **Data corruption by material** limits the distortion to selected materials. If you set all the levels to zero, the monitor tells you why the stage is clean.
 
+## TOASTER
+
+**A/B mix** and **Apps → TOASTER** share two running scenes, one fader and one clock.
+
+1. Open **A/B mix → Settings → Blend → Video transition…**. Try **Zigzag**, scrub its illustration and adjust the border. **Cancel** or **Esc** discards the edit. **Use in A/B** changes the live picture at the current position. The two scenes stay put. **Edit…** opens the picker again.
+2. Choose **Open TOASTER** to work with the whole bank of live keys. Pressing one changes the output immediately. You can also start from **Apps → TOASTER**. Press a wipe to bring in a second scene, or choose **Stop tour and start live mix** if a tour is running. Click either scene to replace it.
+3. Pull the **T-bar** or move the A/B fader. Arrow keys move 1% and Shift with an arrow moves 10%. **Home** and **End** go to A and B. **Take to B** or **Take to A** cuts to the named scene. **Auto** goes there once. **Repeat** follows the A/B loop pattern and range.
+4. Choose **Length** in seconds or beats. A beat move waits for the next beat and uses the tempo when you pressed the key. **Stop** or moving the fader cancels a waiting move. Switching back to seconds restores your previous time.
+5. Closing the TOASTER window leaves the mix running. **Keep mix** holds the current position and hides the A/B strip. **End on** keeps the named scene alone. **Restore start** returns to the scene you started with.
+
+**Fade to Black** takes one second and affects the finished picture, including the live stream and recording. Sound continues. Press **Fade back up** to return, even halfway through the fade. The return button also appears outside the desk if you close it while the picture is black.
+
+| Bank | What it does |
+| --- | --- |
+| Wipes | An edge crosses the picture: 14 kinds from **Dissolve** and **Across** to **Star**, **Heart** and **Clock**. |
+| Moves | The pictures themselves move: **Push**, **Slide**, **Squeeze**, **Spin**, **Page peel**, **Tiles**, **Drips** and **Toast**. |
+| Layers | B lies over A and stays there. **Luma key** shows only its bright parts, **Chroma key** cuts one color out of it, **Inset** makes it a small picture. A keeps the camera. |
+
+**Layers** have separate **Show layer** and **Hide layer** controls. **Hold base audio** keeps the sound of the base scene even at full overlay. Clear it to crossfade the sound too. New layers start with it on. Older saved layers keep their original sound.
+
+The switch travels with the mix in files and links. An A/B mix without it blends as before. The live blackout belongs to the show and stays out of saved scenes.
+
+**The effects below** belong to the scene and work without a second one. **Strobe** holds each picture for a moment. **Mosaic** and **Paint** flatten it into tiles or steps of light. **Feedback** points a camera at its own monitor, and its zoom, turn and color shape the copies. **Setup**, **Video level**, **Chroma** and **Video hue** are the four knobs of a time base corrector. They take LFOs and the sidechain like any setting. In a mix each scene keeps its own. A large photo has no strobe and no feedback, because it has no picture before it.
+
 ## PHiLTER
 
 Use **Apps → PHiLTER → Display format** to see all ten examples with the same framing. Hovering inspects a picture. Selecting changes the stage. The [device guide](PHILTER.md) describes which controls also affect the texture or distortion pass.

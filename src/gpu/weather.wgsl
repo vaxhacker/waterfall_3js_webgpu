@@ -1,3 +1,84 @@
+// Each rain impulse has already disturbed the numerical pool. Shade
+// the finer crest and the drops it throws here without adding a second
+// displacement to the solver or replacing an object's travelling wake.
+@vertex fn rainContactVS(@builtin(vertex_index) id:u32,@location(0) hit:vec4f)->Particle{
+  let empty=Particle(vec4f(2.,2.,2.,1.),vec3f(0.),vec2f(0.),vec3f(0.),0.);
+  let water=openWater()*(1.-weatherImmersion());
+  if(water<=.001||!floatingWet(hit.xy)){return empty;}
+  let age=hit.z;
+  let size=clamp(sqrt(abs(hit.w)/.095),.45,1.85);
+  let hail=hit.w<0.;
+  let seconds=age*.56;
+  let seed=dot(hit.xy,vec2f(37.1,58.2));
+  let speed=(.41+.18*hash(seed))*sqrt(g.physics.x/9.81)*g.wakeSize.y;
+  if(id<24u){
+    // Four patches share the displaced centre and the midpoints of
+    // every side. This keeps the wave on the water in oblique views.
+    let gain=water*sat(g.waves.x*g.wakeSize.x)*min(1.5,size);
+    if(gain<=.001){return empty;}
+    let cell=vec2f(f32(id/6u%2u),f32(id/12u));
+    let uv=cell+corner(id)-1.;
+    let radius=(.032+seconds*speed)*size;
+    let xz=hit.xy+uv*(1.24*radius);
+    let p=warp(vec3f(xz.x,floatingSurface(xz).x+.006,xz.y));
+    let fade=gain*(1.-smoothstep(.04,1.,age))*select(0.,1.,floatingWet(xz));
+    return Particle(clip(p),p,uv,vec3f(radius,fade,seed),speed*size);
+  }
+  // A small jet breaks into beads on ballistic arcs. Softer drizzle
+  // seldom throws a visible bead and hail throws a taller one.
+  if(seconds>.31||g.fx.z<=0.){return empty;}
+  let j=f32(id/6u-4u);
+  let r=hash(seed+7.7*j);
+  let speedUp=(.67+.54*r)*sqrt(size)*select(1.,1.48,hail)*sqrt(g.physics.x/9.81);
+  let lift=seconds*(speedUp-.5*g.physics.x*seconds);
+  if(lift<=0.){return empty;}
+  let angle=seed+j*2.4;
+  let velocity=vec2f(cos(angle),sin(angle))*(.18+.38*r)*size;
+  let xz=hit.xy+velocity*seconds;
+  let p=warp(vec3f(xz.x,floatingSurface(xz).x+lift,xz.y));
+  let extent=(.006+.006*r)*size;
+  let px=2.*max(.001,clip(p).w)/(g.screen.y*max(.01,length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y))));
+  let axis=sqrt(extent*extent+px*px);
+  let fade=smoothstep(0.,.025,lift)*(1.-smoothstep(.19,.31,seconds));
+  let alpha=water*sat(g.fx.z)*fade*smoothstep(.49,1.12,size)*extent*extent/(axis*axis);
+  var drop=billboard(id,p,vec2f(axis,1.3*axis),-1.,alpha,angle);
+  drop.speed=length(vec3f(velocity,speedUp-g.physics.x*seconds));
+  return drop;
+}
+
+@fragment fn rainContactFS(v:Particle)->ZonePixel{
+  let d=length(v.uv);
+  let pixel=max(.0001,fwidth(d)*g.sampling.x);
+  if(d>=1.||v.attrs.y<.001){discard;}
+  let light=skyTint()*.86+lightColor()*.12;
+  var c=light;
+  var alpha=1.-smoothstep(.03,1.,d);
+  let crest=v.attrs.x>0.;
+  if(crest){
+    // Tilt both sides of the advancing crest. The reflected side flips
+    // across the ring with the viewer, and a shorter wave trails behind.
+    let rough=noise(25.*v.world.xz+v.attrs.z);
+    let width=clamp(.0062/(v.attrs.x*sqrt(g.wakeWave.x)),.021,.115);
+    let blur=sqrt(width*width+.32*pixel*pixel);
+    let x=(d-.8+.033*(rough-.5))/blur;
+    let y=x+min(.31,4.6*width*g.wakeSize.w)/blur;
+    let trail=.58*smoothstep(.036,.13,v.attrs.x);
+    let slope=x*exp(-.73*x*x)+trail*y*exp(-.94*y*y);
+    let view=normalize(g.eye.xyz-v.world);
+    let radial=v.uv/max(.001,d);
+    let tilt=radial*slope*(.45+.25*rough);
+    let n=normalize(vec3f(tilt.x,1.,tilt.y));
+    let reflection=reflect(-view,n);
+    let gleam=pow(sat(dot(reflection,g.sun.xyz)),64.);
+    let reflected=min(environment(reflection,.28),vec3f(1.4));
+    let facing=smoothstep(-.14,.14,-dot(tilt,view.xz));
+    let rim=light*(.4+.36*rough)+g.waves.w*(reflected*.42+lightColor()*.41*gleam);
+    c=mix(vec3f(.003,.017,.019),rim,facing);
+    alpha=abs(slope)*(.57+.6*rough)*width/blur*(1.-smoothstep(.86,1.,d));
+  }
+  return gradeSample(vec4f(c,sat(alpha*v.attrs.y)),select(Z_SPRAY,Z_POOL,crest),v.world.y,1.,v.speed,v.pos.xy);
+}
+
 // Piecewise-linear midpoint detail keeps both forks attached, even on
 // the same frame as a return stroke. No frame-dependent path jitter.
 fn arcNoise(t:f32,id:f32)->f32{

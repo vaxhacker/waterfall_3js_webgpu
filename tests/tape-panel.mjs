@@ -1,3 +1,4 @@
+import { confirmSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
@@ -117,9 +118,9 @@ export async function checkTapePanel(page) {
   assert.deepEqual(await page.evaluate(() => window.tapeCheck.route), { key: 'audioTapeFlutter', bit: 4 })
   await desk.getByRole('button', { name: 'Sidechain · Flutter', exact: true }).press('ArrowDown')
   await desk.getByRole('combobox', { name: 'Sidechain source · Flutter' }).selectOption({ label: 'Impact trigger' })
+  await confirmSidechain(desk)
   assert.equal((await read('chainLanes')).audioTapeFlutter, 12)
   assert.ok((await read('routes')).audioTapeFlutter & 16)
-  await click('Close amount')
   await click('Select Return A channel', mixer)
   await setSend('Falls','TapeA',-12)
   await use(desk,'Slow dub','Return A tape preset')

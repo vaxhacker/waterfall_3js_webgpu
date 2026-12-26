@@ -1,4 +1,5 @@
 import { type Ray, Vector3 } from 'three'
+import { dripMoment } from './drips'
 import { RibbonProfile } from './liquid-forms'
 import type { Body } from './dynamics'
 import type { Settings } from './settings'
@@ -188,14 +189,22 @@ export class SphereContacts {
       // Snap only the crossing so the visible neck and the contact agree.
       const nearest = Math.round(next)
       this.dripPhase = Math.abs(next - nearest) < 1e-10 ? nearest : next
-      for(let event=Math.floor(last)+1;event<=this.dripPhase;event++){
-        const p=new Vector3()
-        const r=this.end.hanging(s,event,1,p)
-        const j=base((event-1)%Math.round(s.orbCount))
-        const velocity=new Vector3(a[j]!-old[j]!,a[j+1]!-old[j+1]!,a[j+2]!-old[j+2]!)
-          .multiplyScalar(1/dt).clampLength(0,8)
-        velocity.y=Math.min(-s.orbDripKick,velocity.y-s.orbDripKick)
-        emit(p,velocity,r,a[j+5]!)
+      for (let event = Math.max(1, Math.floor(last)); event <= this.dripPhase + 1; event++) {
+        const moment = dripMoment(s, event)
+        if (moment <= last || moment > this.dripPhase) continue
+        const p = new Vector3(), drop = this.end.hanging(s, event, moment, p)
+        const j = base(this.end.host)
+        const velocity = new Vector3(a[j]! - old[j]!, a[j + 1]! - old[j + 1]!, a[j + 2]! - old[j + 2]!)
+          .multiplyScalar(1 / dt).clampLength(0, 8)
+        // The neck was drawn out between the still surface and the falling
+        // drop, so what is left of it falls more slowly.
+        const [high, small, low, smallest] = drop.beads
+        for (const [share, r] of [[1, drop.radius], [high, small], [low, smallest]] as const) {
+          if (!r) continue
+          const v = velocity.clone()
+          v.y = Math.min(-share * s.orbDripKick, v.y - share * drop.speed)
+          emit(new Vector3(p.x, p.y - share * drop.reach, p.z), v, r, a[j + 5]!)
+        }
       }
     }
     if(!s.orbContact)return false

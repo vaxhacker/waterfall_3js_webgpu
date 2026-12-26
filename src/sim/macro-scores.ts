@@ -611,9 +611,50 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Five-Second Rule': ['One each', 1, 2, 4, -3, 5, 6, -7, 8],
   'Someone Is Keeping Count': ['Day five', 1, 2, 4, -3, 5, 6, -7, 8],
 
+  // Two Thousand Rings
+  'Small Under Tall Trees': ['Nobody breathe', 1, 3, -4, 2, 5, 6, -7, 8],
+  'Sunlight, Cut to Length': ['Six o’clock', 1, 3, 4, 2, 5, 6, -7, 8],
+  'Lights That Last Three Weeks': ['Every light on', 1, 2, -4, 3, 5, 6, -7, 8],
+  'Snow Has a Long Way Down': ['What was the hurry', 1, 2, -5, 3, 4, 6, -7, 8],
+
+  // Walk Softly
+  'First Down to the Water': ['Ears up', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Every Drop Takes the Long Way': ['Drip by drip', 1, 2, 5, 3, 4, 6, -7, 8],
+  'Not One of Them Slouches': ['Chin up', 1, 4, 3, 2, 5, 6, -7, 8],
+  'The Palms Bow First': ['Batten down', 1, 2, 5, 4, 3, 6, -7, -8],
+  'Somebody Upholstered the Rocks': ['Take a seat', 1, 4, -2, 3, 6, 5, -7, 8],
+  'Still Deciding About You': ['He saw you first', 1, 2, 3, -4, 5, 6, -7, 8],
+
   // A Week in December
   'The Lights Stay On Tonight': ['Lights out at midnight', -1, 2, 5, 3, 4, 6, -7, 8],
   'The Train Is on Time': ['Express service', 1, 4, -6, 3, 2, 5, -7, 8],
   'Candles for the Ice': ['Every candle at once', 1, 2, -5, 3, 4, 6, -7, 8],
   'Nobody Lives Out Here': ['Brighter than the sky', 2, 1, -4, 3, 5, 6, -7, 8],
+
+  // The Wrong Side of the Railing
+  'Here It Comes': ['Too late to move', 1, 3, -2, 4, 5, 6, -7, 8],
+  'Nothing Is Holding It Up': ['Still falling', 2, 1, -5, 4, 3, 6, -7, 8],
+  'Worth Its Weight': ['Eighteen karat', 1, 3, -2, 4, 5, 6, -8, 7],
+  'Hot Tap, Cold Tap': ['Nobody told the plumber', 1, 3, -4, 2, 5, 6, -7, 8],
+  'Full of Holes': ['One more hole', 1, 2, -4, 3, 6, 5, -7, 8],
+  'The Stone Says No': ['Ask again', 1, 2, -5, 3, 4, 6, -8, 7],
+  'A Penny for the River': ['Make it two', 1, 3, -5, 2, 4, 6, -7, 8],
+  'Still Polishing': ['Left one again', 2, 1, -5, 4, 3, 6, -7, 8],
+  'Soft Landing': ['Both feet down', 1, 3, -5, 2, 4, 6, -7, 8],
+  'Do Not Look Up': ['You looked again', 1, 3, -6, 2, 4, 5, -7, 8],
+  'Step Back, Please': ['One step too far', 2, 1, -4, 3, 5, 6, -7, 8],
+  // Count Until It Lands
+  'Nobody Planted the Poppies': ['More came up overnight', 1, 3, 2, -5, 4, 6, 7, 8],
+  'It Brings Its Own Light': ['Eyes get used to it', 1, 5, -2, 4, 3, -6, 7, 8],
+  'Three Streams Before Dark': ['Two minutes of gold', -3, 4, 1, 2, 5, 6, -7, 8],
+  'The Sun Stays on the Rim': ['Shade by three o’clock', 1, 2, 3, -4, 6, 5, -7, 8],
+  'Straight Down the Green Wall': ['No stops on the way', 1, 3, 2, 4, -5, 6, -7, 8],
+  'The Cliff Is Still Warm': ['Every ledge gets some', 1, 2, 4, 3, -5, 6, -7, 8],
+  'The Swifts Sleep Behind It': ['All in before dark', 1, 4, 2, -6, 3, 5, -7, 8],
+  // Synesthesia
+  'The Beacon Holds Its Breath': ['One lamp left', 1, 2, -3, 5, 7, 6, -4, 8],
+  'A Sliver of Cyan': ['Under blue glass', 1, -2, 3, 4, 7, 5, -6, 8],
+  'Bellows Below the Falls': ['Draw the iron', 1, 2, -4, 3, 5, 7, -8, 6],
+  'Through the Spokes': ['Light between paddles', 1, 3, -5, 7, 2, 6, -4, 8],
+  'The Red Comes Back': ['Silver to scarlet', -1, 2, 3, 5, 4, 6, -8, 7],
 }

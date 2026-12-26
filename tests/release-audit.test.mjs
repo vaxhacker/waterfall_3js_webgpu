@@ -190,8 +190,19 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   assert.equal(sent.length, 5)
 })
 
-// A lab whose renderer always has one more effect to compile, in frames of real time.
-function preparing() {
+// A late host timer can look like a graphics stall. Let submitted work finish
+// between frames, then advance only by the interval the test asked for.
+function frameClock(t) {
+  let now = performance.now()
+  t.mock.method(performance, 'now', () => now)
+  return async (ms) => {
+    await new Promise(setImmediate)
+    now += ms
+  }
+}
+
+// A lab whose renderer always has one more effect to compile.
+function preparing(pass) {
   const { lab } = controller()
   lab.spatial = { prepare() {}, clear() {} }
   lab.fit = { useGovernor: true, suspend() {}, sample() {} }
@@ -204,7 +215,6 @@ function preparing() {
     jobs.at(-1)()
     await new Promise(setImmediate)
   }
-  const pass = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   const frames = async (count, ms = 10) => {
     for (let i = 0; i < count; i++) {
       lab.submitted(lab.device, performance.now())
@@ -214,8 +224,8 @@ function preparing() {
   return { lab, asked, jobs, finish, pass, frames }
 }
 
-test('quick effects of other scenes are prepared first, slow ones once frames kept coming', async () => {
-  const { lab, asked, finish, frames } = preparing()
+test('quick effects of other scenes are prepared first, slow ones once frames kept coming', async t => {
+  const { lab, asked, finish, frames } = preparing(frameClock(t))
   lab.lookAhead()
   lab.lookAhead()
   assert.deepEqual(asked, [false], 'one at a time')
@@ -228,6 +238,17 @@ test('quick effects of other scenes are prepared first, slow ones once frames ke
   assert.deepEqual(asked, [false, false, true])
 })
 
+test('one long gap between otherwise regular frames stops background preparation', async t => {
+  const { lab, asked, finish, frames, pass } = preparing(frameClock(t))
+  lab.lookAhead()
+  await frames(4)
+  await pass(400)
+  await frames(4)
+  await finish()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false])
+})
+
 test('a scene whose land has shaders of its own is prepared with the slow ones', () => {
   const { slow, quick } = m.scenesToPrepare(3), own = (i) => m.landParts(m.preset(i)).join()
   assert.deepEqual([...slow, ...quick].sort((a, b) => a - b), [...m.presets.keys()])
@@ -235,8 +256,8 @@ test('a scene whose land has shaders of its own is prepared with the slow ones',
   assert.deepEqual([...new Set(slow.map(own))].sort(), ['', 'lake', 'objects'])
 })
 
-test('a browser that draws nothing while an effect compiles prepares no more of them', async () => {
-  const { lab, asked, finish, pass } = preparing()
+test('a browser that draws nothing while an effect compiles prepares no more of them', async t => {
+  const { lab, asked, finish, pass } = preparing(frameClock(t))
   lab.lookAhead()
   // The frame is sent, and comes back only after the effect.
   let release
@@ -249,7 +270,7 @@ test('a browser that draws nothing while an effect compiles prepares no more of 
   for (let i = 0; i < 5; i++) lab.lookAhead()
   assert.equal(asked.length, 1)
   // Without a running scene nothing can be said about the browser.
-  const paused = preparing()
+  const paused = preparing(pass)
   paused.lab.lookAhead()
   paused.lab.sim.paused = true
   await paused.pass(330)
@@ -257,6 +278,43 @@ test('a browser that draws nothing while an effect compiles prepares no more of 
   paused.lab.sim.paused = false
   paused.lab.lookAhead()
   assert.equal(paused.asked.length, 2)
+})
+
+test('in a tour the stops after the next one are prepared in their order, one effect at a time', async t => {
+  const { lab, frames, pass } = preparing(frameClock(t)), jobs = [], asked = [], lacks = [2, 0, 1]
+  const scenes = lacks.map((_, i) => ({ ...m.preset(i + 4) }))
+  lab.budget.render = (settings) => settings
+  lab.comingScenes = () => scenes
+  lab.stage.renderer.compileAhead = (settings) => {
+    const i = scenes.indexOf(settings)
+    if (!lacks[i]) return
+    lacks[i]--
+    asked.push(i)
+    return new Promise((resolve) => jobs.push(resolve))
+  }
+  lab.lookAhead(true)
+  lab.lookAhead(true)
+  assert.deepEqual(asked, [0], 'one at a time')
+  for (let i = 0; i < 4; i++) {
+    await frames(2, 1)
+    jobs.shift()?.()
+    await new Promise(setImmediate)
+    lab.lookAhead(true)
+  }
+  assert.deepEqual(asked, [0, 0, 2], 'and none of the other scenes')
+  // A browser that draws nothing meanwhile is left alone.
+  const other = preparing(pass)
+  other.lab.comingScenes = () => scenes
+  other.lab.lookAhead(true)
+  let release
+  other.lab.device.queue.onSubmittedWorkDone = () => new Promise((resolve) => { release = resolve })
+  other.lab.submitted(other.lab.device, performance.now())
+  await pass(330)
+  await other.finish()
+  release()
+  await pass(1)
+  other.lab.lookAhead(true)
+  assert.equal(other.asked.length, 1)
 })
 
 test('no effect is prepared in a recording, a hidden page, a pause, software, on a phone or while a device is measured', () => {
@@ -279,8 +337,8 @@ test('no effect is prepared in a recording, a hidden page, a pause, software, on
   }
 })
 
-test('every scene is looked at once when nothing is missing, and an effect asks its scene again', async () => {
-  const { lab, jobs, finish, frames } = preparing()
+test('every scene is looked at once when nothing is missing, and an effect asks its scene again', async t => {
+  const { lab, jobs, finish, frames } = preparing(frameClock(t))
   const asked = []
   lab.stage.renderer.compileAhead = () => {
     asked.push(0)
@@ -344,6 +402,27 @@ test('tour JSON follows cue edits and keeps an in-progress import through loop c
   editor.updateDraft({ loop: !before })
   assert.equal(editor.draft.loop, !before)
   assert.equal(editor.json, pending)
+})
+
+test('a scene that has run for weeks can still be kept as a tour stop', (t) => {
+  let stored = null
+  globalThis.localStorage = { getItem: () => stored, setItem: (_, text) => { stored = text } }
+  t.after(() => delete globalThis.localStorage)
+  const editor = new TourEditor()
+  editor.willUpdate(new Map())
+  editor.index = m.sceneIndex('Golden Hour')
+  const start = m.preset(editor.index)
+  for (const day of [7, 12, 400]) {
+    editor.settings = m.retune(start, { ...start, flow: 6 + day / 1000 }, day * 86400)
+    assert.equal(editor.settings.lfoClock.time, day * 86400)
+    editor.add(true)
+  }
+  editor.run('save')
+  assert.match(editor.message, /^Saved /)
+  const { cues } = m.tourShelf(stored).tours[0]
+  assert.deepEqual(cues.slice(-3).map(({ settings }) => settings.flow), [6.007, 6.012, 6.4])
+  // Every stop starts its clock anew when it plays, so the tour keeps none.
+  for (const { settings } of cues.slice(-3)) assert.deepEqual(settings.lfoClock, m.defaults.lfoClock)
 })
 
 test('a second new tour does not replace the first when it is saved', (t) => {
@@ -599,7 +678,8 @@ test('an update waits while there is a way back to your own scene', () => {
   assert.equal(busy(), false)
 })
 
-test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+/** What a tab keeps over a reload. */
+function keepSession(t) {
   const kept = new Map()
   globalThis.sessionStorage = {
     getItem: (key) => kept.get(key) ?? null,
@@ -607,6 +687,80 @@ test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
     removeItem: (key) => kept.delete(key),
   }
   t.after(() => delete globalThis.sessionStorage)
+  return kept
+}
+
+test('an interrupted stream restores its last working scene once, never the broadcast or its key', (t) => {
+  const kept = keepSession(t)
+  const { shell, lab } = controller()
+  const air = shell.broadcast
+  air.key = 'live_test_value'
+  air.address = 'https://example.test/whip'
+  lab.settings = { ...m.preset(0), flow: 6.789 }
+  air.state = 'connecting'
+  shell.keepScene()
+  assert.equal(kept.size, 0)
+  air.state = 'live'
+  air.health.flowing = true
+  shell.keepScene()
+  assert.equal(kept.size, 1)
+  assert.doesNotMatch([...kept.values()][0], /live_test_value|example\.test/)
+  air.sceneRecovering(true)
+  lab.settings = m.preset(2)
+  shell.keepScene()
+  const next = controller()
+  assert.ok(next.shell.resumeScene())
+  assert.equal(next.lab.settings.flow, 6.789)
+  assert.deepEqual([next.shell.broadcast.active, next.shell.broadcast.remembers], [false, false])
+  assert.match(next.shell.broadcast.status, /stream stopped/)
+  assert.equal(controller().shell.resumeScene(), false)
+  // A deliberate stop clears the checkpoint even if the next tab crashes.
+  air.sceneRecovering(false)
+  shell.checkpoint.clear()
+  shell.keepScene()
+  assert.equal(kept.size, 1)
+  air.state = 'idle'
+  shell.keepScene()
+  assert.equal(kept.size, 0)
+})
+
+test('a stream checkpoint restores both decks and the video look without going live or holding black', t => {
+  const kept = keepSession(t)
+  for (const name of ['Zigzag', 'Page peel', 'Chroma key', 'Inset']) {
+    for (const position of [0.18, 0.81]) {
+      const { shell, lab } = controller()
+      lab.settings = { ...m.preset(0), flow: 6.789 }
+      lab.sim.paused = true
+      shell.originalScene = lab.json()
+      const mix = new m.Crossfader({ index: 0, settings: lab.settings }, 4)
+      lab.crossfader = mix
+      mix.switchTo({ name, border: 22, keyHue: 103 })
+      mix.seek(position)
+      const frame = mix.frame()
+      lab.settings = frame.settings
+      lab.index = frame.index
+      lab.stage.liveBlackout = 1
+      shell.broadcast.state = 'live'
+      shell.broadcast.health.flowing = true
+      shell.keepScene()
+      assert.equal(kept.size, 1)
+      const again = controller()
+      again.lab.ready = false
+      assert.ok(again.shell.resumeScene())
+      assert.equal(again.lab.stage.liveBlackout, 0)
+      assert.deepEqual([again.shell.broadcast.active, again.shell.broadcast.failed], [false, true])
+      const restored = again.lab.crossfader
+      assert.equal(restored.position, position)
+      assert.deepEqual(restored.switcher, mix.switcher)
+      for (const side of ['A', 'B']) assert.equal(restored.slot(side).index, mix.slot(side).index)
+      assert.equal(restored.slot('A').settings.flow, 6.789)
+      assert.equal(kept.size, 0)
+    }
+  }
+})
+
+test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+  keepSession(t)
   const open = (preview = false) => {
     const editor = new TourEditor()
     Object.assign(editor, { preview, renderRoot: {}, scheduleUpdate() {} })
@@ -854,9 +1008,17 @@ test('a landscape slider builds in the worker, shows each landscape that arrives
     })
     let area = m.fieldKey(lab.settings)
     let onPage = 0
+    // The graphics card takes one frame to receive a land.
+    let sent
     const seen = []
     Object.assign(lab.stage.renderer, {
       matches: (s) => m.fieldKey(s) === area,
+      bring(s) {
+        assert.ok(landscapes.has(s), 'only what the worker has built is sent')
+        const there = sent === m.fieldKey(s)
+        sent = m.fieldKey(s)
+        return there
+      },
       syncTerrain(s) {
         if (m.fieldKey(s) === area) return
         if (!landscapes.has(s)) onPage++
@@ -875,6 +1037,9 @@ test('a landscape slider builds in the worker, shows each landscape that arrives
     const finish = async () => {
       jobs.at(-1)[1]()
       await new Promise(setImmediate)
+      const before = seen.length
+      frame()
+      assert.equal(seen.length, before, 'the old ground stays while the new one is sent')
       frame()
     }
     frame()
@@ -912,6 +1077,177 @@ test('a landscape slider builds in the worker, shows each landscape that arrives
     assert.equal(lab.following, undefined)
     await finish()
   }
+})
+
+// A worker and a graphics card in slow motion, for edits of the ground.
+function groundworks(t, scene = {}) {
+  const { build } = landscapes.worker, { Worker } = globalThis
+  t.after(() => {
+    landscapes.worker.build = build
+    landscapes.cache.clear()
+    landscapes.current = landscapes.next = undefined
+    if (Worker === undefined) delete globalThis.Worker
+    else globalThis.Worker = Worker
+  })
+  landscapes.cache.clear()
+  globalThis.Worker = class {}
+  const { shell, lab } = controller(), empty = { byteLength: 0 }, jobs = [], { renderer } = lab.stage
+  Object.assign(lab.settings, scene)
+  landscapes.worker.build = (settings) => new Promise((resolve) => {
+    jobs.push([m.fieldKey(settings), () => resolve({
+      vertices: { buffer: empty }, terrain: { heights: empty }, field: { values: empty }, architecture: { bounds: empty },
+    })])
+  })
+  // Only the ground of this scene is asked for.
+  lab.suggestedScene = () => undefined
+  // A frame that throws says why.
+  lab.fail = (error) => { throw error }
+  const works = { shell, lab, jobs, area: m.fieldKey(lab.settings), drawn: [], onPage: 0, pieces: 2 }
+  let sent, pieces, plain = m.plainKey(lab.settings)
+  Object.assign(renderer, {
+    matches: (s) => m.fieldKey(s) === works.area,
+    carries: (s) => m.plainKey(s) === plain,
+    bring(s) {
+      if (sent !== m.fieldKey(s)) [sent, pieces] = [m.fieldKey(s), works.pieces]
+      return pieces-- <= 0
+    },
+    syncTerrain(s) {
+      if (m.fieldKey(s) === works.area || (renderer.keepsLand && renderer.carries(s))) return
+      if (!landscapes.has(s)) works.onPage++
+      works.area = m.fieldKey(s)
+      plain = m.plainKey(s)
+    },
+    render(_output, _camera, _sim, s) {
+      if (!renderer.keepsLand) assert.equal(m.fieldKey(s), works.area, 'water and rock come from the same settings')
+      works.drawn.push(s)
+    },
+  })
+  const { observeArea } = lab.chain
+  lab.chain.observeArea = function (s, ...rest) {
+    if (!renderer.keepsLand) assert.equal(m.fieldKey(s), works.area, 'the echo comes from the ground on screen')
+    return observeArea.call(this, s, ...rest)
+  }
+  let now = 0
+  works.frames = (count = 1) => {
+    for (let i = 0; i < count; i++) {
+      now += 16
+      lab.animate(now)
+    }
+  }
+  works.built = async (job = jobs.at(-1)) => {
+    job[1]()
+    await new Promise(setImmediate)
+  }
+  works.edit = (detail) => {
+    shell.change({ detail })
+    works.frames()
+  }
+  works.frames()
+  return works
+}
+
+test('a drag back over ground that is known shows each land once, and Undo ends on the old one', async (t) => {
+  const works = groundworks(t), { lab, frames } = works, { opening } = lab.settings
+  const values = () => works.drawn.map((s) => s.opening).filter((v, i, all) => v !== all[i - 1])
+  works.edit({ opening: opening + .1 })
+  works.edit({ opening: opening + .2 })
+  await works.built()
+  frames(4)
+  assert.deepEqual(values(), [opening, opening + .1])
+  // The second is on its way. The hand goes back to the first and on to the start.
+  works.edit({ opening: opening + .1 })
+  assert.equal(lab.following, undefined, 'it is there')
+  await works.built()
+  works.edit({ opening })
+  await works.built()
+  frames(4)
+  assert.equal(lab.following, undefined)
+  assert.deepEqual(values(), [opening, opening + .1, opening])
+  assert.equal(works.area, m.fieldKey(lab.settings))
+  assert.equal(works.onPage, 0)
+})
+
+test('edited ground that lost its place in the line to another scene is asked for again', async (t) => {
+  const works = groundworks(t), { lab, frames, jobs } = works, { opening, terrainSeed } = lab.settings
+  const [one, two] = [1, 2].map((more) => ({ ...lab.settings, terrainSeed: terrainSeed + more }))
+  // A tour has its next scene built, and then asks for another one in place of the edited ground.
+  landscapes.request(one)
+  works.edit({ opening: opening + .1 })
+  landscapes.request(two)
+  await works.built()
+  frames(3)
+  assert.equal(works.onPage, 0, 'the page does not build it')
+  await works.built()
+  frames()
+  assert.deepEqual(jobs.map(([key]) => key), [one, two, lab.settings].map(m.fieldKey))
+  await works.built()
+  frames(5)
+  assert.deepEqual([works.onPage, works.area, lab.following], [0, m.fieldKey(lab.settings), undefined])
+  // A worker that gives nothing is asked once more, and then the page builds it.
+  landscapes.worker.build = async () => { jobs.push([]) }
+  const { length } = jobs
+  works.edit({ opening: opening + .3 })
+  for (let i = 0; i < 4; i++) {
+    await new Promise(setImmediate)
+    frames()
+  }
+  assert.deepEqual([jobs.length - length, works.onPage, works.area], [2, 1, m.fieldKey(lab.settings)])
+})
+
+test('a new color while the ground is being built goes with it, also in a pause', async (t) => {
+  const works = groundworks(t), { lab, frames } = works, { opening, exposure } = lab.settings
+  lab.sim.paused = true
+  works.edit({ opening: opening + .1 })
+  works.edit({ exposure: exposure + .1 })
+  frames(3)
+  assert.equal(works.onPage, 0, 'the page does not build it')
+  assert.match(lab.beginPhoto(), /finish loading/, 'Photo would show the old ground')
+  await works.built()
+  frames(5)
+  assert.equal(works.onPage, 0)
+  const last = works.drawn.at(-1)
+  assert.deepEqual([last.opening, last.exposure], [opening + .1, exposure + .1])
+  assert.equal(lab.beginPhoto(), undefined)
+  lab.endPhoto()
+})
+
+test('an LFO that stops the river of a mud flat gets its loose stones from the worker', async (t) => {
+  const works = groundworks(t, { region: 'Mud flats', flow: 6, routes: { flow: 1 }, shapeA: 'Square', depthA: 100, rateA: 1 })
+  const { lab, drawn, frames } = works, wet = m.fieldKey({ ...lab.settings, flow: 6 }), dry = m.fieldKey({ ...lab.settings, flow: 0 })
+  assert.notEqual(wet, dry)
+  frames(130)
+  assert.deepEqual([...new Set(drawn.map((s) => s.flow === 0))].sort(), [false, true], 'the river stops and runs')
+  assert.equal(works.onPage, 0)
+  assert.equal(works.jobs.length, 1, 'asked once')
+  // The land that stands is the one nobody has to build.
+  const [[asked]] = works.jobs, stood = works.area
+  assert.deepEqual([asked, stood].sort(), [wet, dry].sort())
+  await works.built()
+  const seen = new Set
+  for (let i = 0; i < 130; i++) {
+    frames()
+    seen.add(works.area)
+  }
+  assert.deepEqual([...seen].sort(), [wet, dry].sort())
+  assert.equal(works.onPage, 0)
+})
+
+test('another place comes as a whole, with no ground from the drag before it', async (t) => {
+  const works = groundworks(t), { lab, jobs, frames } = works, { opening, region } = lab.settings
+  works.edit({ opening: opening + .1 })
+  const [dragged] = jobs
+  works.edit({ region: 'Pyramids' })
+  assert.ok(lab.switching)
+  const before = works.drawn.length
+  await works.built(dragged)
+  frames(3)
+  assert.equal(works.drawn.length, before, 'the last picture stands')
+  await works.built()
+  frames(3)
+  assert.ok(works.drawn.slice(0, before).every((s) => s.region === region))
+  assert.ok(works.drawn.length > before)
+  assert.ok(works.drawn.slice(before).every((s) => s.region === 'Pyramids'))
+  assert.equal(works.onPage, 0)
 })
 
 test('Previous takes back a press of Next that has not begun', async (t) => {
@@ -1589,12 +1925,13 @@ test('the die opens another scene each time, and Undo brings back the one before
 
 /** A shell that looks at the achievements after every step, with the most that counted as work by hand.
  * All shells share their progress, so only the last one made is counted. */
-function counting() {
-  const it = watching(), { shell } = it
+function counting(tour) {
+  const it = watching(tour), { shell } = it
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
   const most = { changes: 0, strips: 0 }
   shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
-  const settle = () => { shell.edits.look(); shell.achievements.measure() }
+  // As in the page, where each picture notes the scene it shows before the history looks.
+  const settle = () => { void shell.loadedScene; shell.edits.look(); shell.achievements.measure() }
   const change = (detail) => { shell.edits.gesture.serial++; shell.change({ detail }); settle() }
   settle()
   return { ...it, most, settle, change, preset: () => change(patch) }
@@ -1611,6 +1948,77 @@ test('Undo, Redo and a morph through the history do not count what a sound prese
   shell.edits.undo(); settle()
   shell.edits.undo(); settle()
   assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
+})
+test('a sound preset picked during a tour is no work by hand after Undo, or in the next scene', () => {
+  const tour = {
+    name: 'Two',
+    loop: true,
+    cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })),
+  }
+  const until = ({ shell, run }, active) => {
+    for (let i = 0; i < 600 && shell.track.active !== active; i++) run(1 / 60)
+    assert.equal(shell.track.active, active)
+  }
+  const held = counting(tour)
+  held.run(0.5)
+  held.shell.achievements.measure()
+  held.preset()
+  held.shell.edits.undo(); held.settle()
+  assert.deepEqual(held.most, { changes: 0, strips: 0 }, 'Undo takes the preset back')
+  held.shell.edits.redo(); held.settle()
+  assert.deepEqual(held.most, { changes: 0, strips: 0 }, 'Redo brings it again')
+  // Also with an edit by hand after it.
+  const more = counting(tour)
+  more.run(0.5)
+  more.preset()
+  more.change({ mist: 44 })
+  for (const way of ['undo', 'undo', 'redo', 'redo']) { more.shell.edits[way](); more.settle() }
+  assert.deepEqual(more.most, { changes: 1, strips: 0 }, 'only the mist was set by hand')
+  for (const byHand of [{}, { mist: 44 }]) {
+    const it = counting(tour), { shell, run, most, settle, change, preset } = it
+    until(it, true)
+    run(0.3)
+    preset()
+    if (byHand.mist) change(byHand)
+    until(it, false)
+    assert.equal(shell.tour.position, 1)
+    shell.stopTour(); settle()
+    assert.deepEqual(most, { changes: Object.keys(byHand).length, strips: 0 }, 'only what a hand set counts')
+  }
+})
+test('Undo and Redo count only what a hand set, also while a scene goes over into the next', () => {
+  const tour = { name: 'Two', loop: true, cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })) }
+  // Every step is a picture, as in the page.
+  const go = ({ run, settle }, seconds) => { for (let i = 0; i < Math.round(60 * seconds); i++) { run(1 / 60); settle() } }
+  const until = (it, active) => {
+    for (let i = 0; i < 900 && it.shell.track.active !== active; i++) go(it, 1 / 60)
+    assert.equal(it.shell.track.active, active)
+  }
+  const back = ({ shell, settle }, ...ways) => { for (const way of ways) { shell.edits[way](); settle() } }
+  const mist = { mist: 44 }
+  for (const [name, changes, play, still] of [
+    ['a slider at rest, Undo in the blend', 1, (it) => { go(it, .5); it.change(mist); until(it, true); go(it, 1); back(it, 'undo', 'redo') }],
+    ['a preset at rest, Undo in the blend', 0, (it) => { go(it, .5); it.preset(); until(it, true); go(it, 1); back(it, 'undo', 'redo') }],
+    ['a preset in the blend', 0, (it) => { until(it, true); go(it, .5); it.preset(); back(it, 'undo', 'redo') }],
+    ['a preset in the blend, Stop, then Undo', 0, (it) => { until(it, true); go(it, .5); it.preset(); it.shell.stopTour(); it.settle(); back(it, 'undo', 'redo') }],
+    ['a preset and a slider in a paused blend', 1, (it) => { until(it, true); go(it, .5); it.shell.lab.sim.paused = true; it.preset(); it.change(mist); back(it, 'undo', 'undo', 'redo', 'redo') }],
+    ['a preset in the second scene', 0, (it) => { until(it, true); until(it, false); go(it, .5); it.preset(); back(it, 'undo', 'redo') }],
+    ['a preset in a morph without a tour', 0, (it) => { it.shell.morphTo(12, { hold: 0, mode: 'Soft morph', out: 1, in: 1 }); go(it, .7); it.preset(); back(it, 'undo', 'redo') }, true],
+  ]) {
+    const it = counting(still ? undefined : tour)
+    play(it)
+    assert.equal(it.most.changes, changes, name)
+  }
+})
+test('Undo while a tour blends keeps the windows of the scene as they are', () => {
+  // Windows store what they remember by this owner.
+  const { shell, run, settle, change } = counting({ name: 'Two', loop: true, cues: [20, 12].map((i) => ({ scene: m.presets[i].name, mode: 'Soft morph', hold: 2, out: 1, in: 1 })) })
+  run(.5); change({ mist: 44 })
+  for (let i = 0; i < 900 && !shell.track.active; i++) { run(1 / 60); settle() }
+  run(1); settle()
+  const owner = shell.sceneOwner
+  shell.edits.undo(); settle()
+  assert.ok(owner && shell.sceneOwner === owner)
 })
 test('Cancel of the A/B mix does not count a sound preset that was tried in it', () => {
   // One that was there before the mix stays given. Another scene on side A changes nothing.
@@ -2086,6 +2494,21 @@ test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own
   key()
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'and then the newest change elsewhere')
 })
+test('a stale sidechain undo keeps the newer connection without undoing another edit', (t) => {
+  elements(t)
+  const { made, own, key } = inputWindow()
+  const { lab } = made
+  const flow = (lab.settings.routes.flow ?? 0) | 16
+  own({ routes: { ...lab.settings.routes, flow }, chainLanes: { ...lab.settings.chainLanes, flow: 5 } })
+  made.tune({ chainLanes: { ...lab.settings.chainLanes, flow: 6 } })
+  made.tune({ mist: 77 })
+  for (const shiftKey of [false, true]) {
+    key({ shiftKey })
+    assert.equal(lab.settings.mist, 77)
+    assert.equal(lab.settings.chainLanes.flow, 6)
+    assert.equal(lab.settings.routes.flow, flow)
+  }
+})
 test('Ctrl+Z in the Input window is not used up by an edit that is gone already', (t) => {
   elements(t)
   const start = m.preset(20)
@@ -2112,6 +2535,54 @@ test('Ctrl+Z in the Input window is not used up by an edit that is gone already'
     assert.deepEqual(made.at('flow', 'mist'), [20, 20, 12, start.mist])
   }
 })
+
+test('Ctrl+Z in the Input window protects a newer connection but lets a toolbar undo stand', (t) => {
+  elements(t)
+  for (const toolbar of [true, false]) {
+    const { made, own, key } = inputWindow()
+    const { lab } = made
+    const { mist, routes, chainLanes } = lab.settings
+    made.tune({ mist: 77 })
+    own({ routes: { ...routes, flow: (routes.flow ?? 0) | 16 }, chainLanes: { ...chainLanes, flow: 5 } })
+    if (toolbar) made.undo()
+    else made.tune({ chainLanes: { ...chainLanes, flow: 6 } })
+    key()
+    if (toolbar) {
+      assert.equal(lab.settings.mist, mist)
+      assert.deepEqual(lab.settings.routes, routes)
+      assert.deepEqual(lab.settings.chainLanes, chainLanes)
+    } else {
+      assert.equal(lab.settings.mist, 77)
+      assert.equal(lab.settings.routes.flow & 16, 16)
+      assert.equal(lab.settings.chainLanes.flow, 6)
+      key({ shiftKey: true })
+      assert.equal(lab.settings.chainLanes.flow, 6)
+    }
+  }
+})
+
+for (const kind of ['slider', 'connection']) {
+  test(`Redo in Input follows the app after the toolbar undoes a ${kind}`, (t) => {
+    elements(t)
+    const { made, own, key } = inputWindow()
+    const state = () => made.at('mist', 'flow', 'routes', 'chainLanes')
+    const start = state()
+    made.tune({ mist: 77 })
+    const earlier = state()
+    const { routes, chainLanes } = made.lab.settings
+    own(kind === 'slider' ? { flow: 9 }
+      : { routes: { ...routes, flow: (routes.flow ?? 0) | 16 }, chainLanes: { ...chainLanes, flow: 5 } })
+    const both = state()
+    made.undo()
+    assert.deepEqual(state(), earlier)
+    key()
+    assert.deepEqual(state(), start)
+    key({ shiftKey: true })
+    assert.deepEqual(state(), earlier, 'redo the app edit first')
+    key({ key: 'y' })
+    assert.deepEqual(state(), both, 'then redo the Input edit')
+  })
+}
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
@@ -2249,6 +2720,100 @@ for (const [way, restored] of Object.entries(returns)) {
     assert.deepEqual([halted.run(9), halted.shell.tour.held], ['20 0', true])
   })
 }
+
+test('a tour returns at its saved cue and hold time after a crash, on or off the air', t => {
+  keepSession(t)
+  for (const streaming of [false, true]) {
+    const made = watching(short, long)
+    made.run(6.4)
+    const { shell, lab } = made, air = shell.broadcast
+    if (streaming) {
+      air.state = 'live'
+      air.health.flowing = true
+    }
+    shell.keepScene()
+    const again = watching()
+    again.lab.ready = false
+    assert.ok(again.shell.resumeScene())
+    again.lab.ready = true
+    assert.deepEqual(again.now, ['Long', 1, undefined])
+    assert.equal(again.shell.tour.elapsedHold, shell.tour.elapsedHold)
+    assert.equal(again.lab.index, lab.index)
+    assert.equal(again.shell.broadcast.failed, streaming)
+    assert.equal(again.shell.broadcast.active, false)
+    assert.equal(again.run(5), '5 6 4')
+    assert.equal(watching().shell.resumeScene(), false)
+  }
+})
+
+test('restoring a video tour respects its fades, second lap and final black frame', t => {
+  const kept = keepSession(t)
+  // A one-second hold on each scene and a one-second exit between scenes.
+  for (const [loop, seconds, expected, ended] of [
+    [true, 0.25, 0.5, false],
+    [true, 4.25, 0, false],
+    [false, 2.75, 0.5, false],
+    [false, 3.25, 1, true],
+  ]) {
+    const tour = { ...briefly('Two scenes', 0, 2, loop), fadeIn: 0.5, fadeOut: 0.5 }
+    tour.cues[0].mode = 'Video transition'
+    tour.cues[0].video = { name: 'Page peel' }
+    const made = watching(tour)
+    made.run(seconds)
+    assert.ok(Math.abs(made.lab.stage.blackout - expected) < 1e-6, 'before reload at ' + seconds)
+    made.shell.keepScene()
+    assert.equal(kept.size, 1)
+    const again = watching()
+    again.lab.ready = false
+    assert.ok(again.shell.resumeScene())
+    again.lab.ready = true
+    assert.equal(again.shell.tour.ended, ended)
+    assert.equal(again.shell.tour.tour.cues[0].video.name, 'Page peel')
+    again.shell.advanceTour(0)
+    assert.ok(Math.abs(again.lab.stage.blackout - expected) < 1e-6, 'after reload at ' + seconds)
+    assert.equal(kept.size, 0)
+  }
+})
+
+test('a held tour stays held after a crash, and leaving a tour clears the checkpoint', t => {
+  keepSession(t)
+  const made = watching(short)
+  made.run(2.4)
+  made.shell.holdTour()
+  made.shell.keepScene()
+  const again = watching()
+  assert.ok(again.shell.resumeScene())
+  assert.equal(again.run(5), '1')
+  assert.ok(again.shell.tour.held)
+  again.shell.keepScene()
+  again.shell.stopTour()
+  assert.equal(watching().shell.resumeScene(), false)
+})
+
+test('controls hidden with H stay hidden when the page updates itself', () => {
+  const after = (text) => {
+    const { shell } = watching()
+    shell.restoreSession(text)
+    return [shell.hiddenUI, shell.tour?.tour.name]
+  }
+  for (const tour of [undefined, short]) {
+    const { shell } = watching(tour)
+    assert.deepEqual(after(shell.session()), [false, tour?.name])
+    shell.hide()
+    assert.deepEqual(after(shell.session()), [true, tour?.name])
+    // An earlier version did not say.
+    const { hiddenUI, ...before } = JSON.parse(shell.session())
+    assert.deepEqual(after(JSON.stringify(before)), [false, tour?.name])
+  }
+  // The way back inside the page leaves them as they are.
+  const { shell } = watching()
+  shell.hide()
+  const back = shell.sharingHost.session()
+  shell.hide()
+  shell.sharingHost.openTour(short)
+  assert.ok(back())
+  assert.equal(shell.hiddenUI, false)
+})
 
 test('Back to your own scene ends a tour that another one flowed into', () => {
   const { shell, lab, run } = watching()
@@ -2615,6 +3180,18 @@ test('a shared tour in the Tour Editor stays someone else’s until it is saved'
   importText(desk.editor)
   assert.equal(desk.editor.draft.name, 'Typed')
   assert.equal((await desk.start('play-tour'))[1], undefined)
+  // The page reloads for an update, and the edited copy comes back.
+  keepSession(t)
+  const before = listening({ scene: false })
+  before.shell.sharingHost.openTour(loud('Theirs', 0))
+  const unsaved = editing(before, t).editor
+  unsaved.edit({ hold: 1.5 })
+  unsaved.keepDraft()
+  const reloaded = editing(listening({ scene: false }), t)
+  assert.equal(reloaded.editor.message, 'Restored your unsaved tour.')
+  assert.equal(reloaded.editor.draft.cues[0].hold, 1.5)
+  reloaded.editor.message = ''
+  assert.deepEqual(await reloaded.start('play-tour'), [false, ...limited])
 })
 
 test('Scene JSON limits a file and what is shared on screen, never what the person typed', async () => {
@@ -2704,31 +3281,72 @@ test('an update and Back keep whose scene and tour it is', async () => {
   assert.equal(updated.lab.audio.ceiling, undefined)
 })
 
+function controllerStudio(shell, state, resume) {
+  const routes = [], warnings = []
+  const ctx = Object.assign(new EventTarget(), {
+    state, currentTime: 0, resume,
+    createConstantSource: () => ({ offset: {}, connect() {}, start() {}, stop() {}, disconnect() {} }),
+  })
+  shell.lab.audio.studio = {
+    ctx, output: {}, levels: { route(level, muted) { routes.push([level, muted]) } },
+    beginVoice() {}, cancelTransition() {}, silence() {}, retire() {},
+  }
+  shell.hint = text => warnings.push(text)
+  return { ctx, routes, warnings }
+}
+
 test('Turn on pressed twice while the sound starts leaves it on', async () => {
   const { shell, lab: { audio } } = controller()
   let started
-  const ctx = Object.assign(new EventTarget(), {
-    state: 'suspended', currentTime: 0, resume: () => new Promise(done => { started = done }),
-  })
-  audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {} }
+  const { ctx, routes, warnings } = controllerStudio(shell, 'suspended', () => new Promise(done => { started = done }))
   const presses = [1, 2].map(() => shell.wakeVoice({ detail: 'PanFord' }))
   assert.equal(audio.state, 'starting')
   ctx.state = 'running'
   started()
   await Promise.all(presses)
   assert.deepEqual([audio.enabled, audio.state], [true, 'running'])
+  assert.deepEqual(routes, [[undefined, false]])
+  assert.deepEqual(warnings, [])
+})
+
+test('a speaker tap mutes only local playback when split, and master power still silences both outputs', async () => {
+  for (const relink of [false, true]) {
+    const { shell, lab: { audio } } = controller()
+    const { routes, warnings } = controllerStudio(shell, 'running')
+    const air = shell.broadcast, taps = []
+    let stopped = 0, detached = 0
+    audio.enabled = true
+    audio.capture = stream => {
+      taps.push(stream)
+      return { track: { readyState: 'live', stop() { stopped++ } }, detach() { detached++ } }
+    }
+    air.state = 'live'
+    air.setStreamLevel(64)
+    shell.speakers()
+    assert.deepEqual([audio.enabled, air.speakersOn, routes.at(-1)], [true, false, [64, true]])
+    shell.speakers()
+    assert.deepEqual([audio.enabled, air.speakersOn, routes.at(-1)], [true, true, [64, false]])
+    assert.deepEqual([taps, stopped, detached], [[true], 0, 0])
+    if (relink) {
+      air.setStreamLevel(undefined)
+      shell.speakers()
+      await new Promise(setImmediate)
+    } else await shell.sound()
+    assert.deepEqual([audio.enabled, air.speakersOn, air.active], [false, false, true])
+    assert.deepEqual([taps, stopped, detached, warnings], [[true], 1, 1, []])
+  }
 })
 
 test('with its output lost, sound can still be muted, and an instrument leaves it on', async () => {
   const { shell, lab: { audio } } = controller()
-  const ctx = Object.assign(new EventTarget(), { state: 'suspended', currentTime: 0, resume: () => new Promise(() => {}) })
-  audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {}, retire() {} }
+  const { warnings } = controllerStudio(shell, 'suspended', () => new Promise(() => {}))
   Object.defineProperty(audio, 'lost', { get: () => audio.enabled })
   audio.enabled = true
   await shell.wakeVoice({ detail: 'PanFord' })
   assert.equal(audio.enabled, true)
   await shell.sound()
   assert.equal(audio.enabled, false)
+  assert.deepEqual(warnings, [])
 })
 
 test('a scene that takes over at once ends the echo of the last one, and an edit keeps it', () => {
@@ -3134,7 +3752,7 @@ test('the first automatic launch after a cut uses the arriving collision terrain
   assert.equal(device.log.live, 0)
 })
 
-test('the last picture and every clock hold while a scene compiles, even if that fails', async (t) => {
+test('the last scene plays on and every clock of the next one holds while it compiles, even if that fails', async (t) => {
   let canceled = 0
   globalThis.cancelAnimationFrame = () => { canceled++ }
   t.after(() => { delete globalThis.cancelAnimationFrame })
@@ -3144,7 +3762,9 @@ test('the last picture and every clock hold while a scene compiles, even if that
     const draws = []
     const errors = []
     lab.onError = (reason) => errors.push(reason)
-    lab.stage.renderer.render = () => draws.push(lab.index)
+    const names = new Map([0, 4].map((index) => [m.preset(index).flow, index]))
+    assert.equal(names.size, 2)
+    lab.stage.renderer.render = (_output, _camera, _sim, { flow }) => draws.push(names.get(flow))
     let end
     lab.stage.renderer.prefetch = () => new Promise((resolve, reject) => { end = { resolve, reject } })
     lab.animate(20)
@@ -3153,7 +3773,7 @@ test('the last picture and every clock hold while a scene compiles, even if that
     shell.tour = new m.TourPlayer({ name: 'Held', loop: false, cues })
     const before = [lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold]
     for (const now of [40, 2000, 9000]) lab.animate(now)
-    assert.deepEqual(draws, [0])
+    assert.deepEqual(draws, [0, 0, 0, 0])
     assert.deepEqual([lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold], before)
     assert.match(lab.beginPhoto(), /finish loading/)
     if (ending === 'lost device') {
@@ -3166,7 +3786,7 @@ test('the last picture and every clock hold while a scene compiles, even if that
     end[ending](Error('Compile'))
     await new Promise(setImmediate)
     lab.animate(9016)
-    assert.deepEqual(draws, [0, 4])
+    assert.deepEqual(draws, [0, 0, 0, 0, 4])
     // The wait itself is not added to the cue or the water.
     assert.ok(shell.tour.elapsedHold < 0.1 && lab.sim.time < 0.1)
     assert.deepEqual(errors, [])
@@ -3246,10 +3866,136 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   assert.notEqual(lab.settings.flow, flow)
 })
 
+// A lab that notes each picture, and compiles an effect only when the test says so.
+function waitingLab(index = 0, change = {}) {
+  const { lab, shell } = controller(), pictures = [], clears = [], state = { now: 0, compiles: false }
+  lab.index = index
+  lab.settings = { ...m.preset(index), ...change }
+  lab.camera.frame(lab.settings)
+  Object.assign(lab.stage.renderer, {
+    render(_output, camera, sim, live) {
+      if (state.breaks) throw Error('Nothing to draw with')
+      pictures.push({ sim, camera, time: sim.time, live, view: camera.vp.elements.map((x) => +x.toFixed(9)).join(), bodies: sim.bodies.map((b) => b.p.toArray().join()).join(' ') })
+    },
+    clear: () => clears.push(pictures.length),
+    prefetch: () => state.compiles ? new Promise((resolve) => { state.ready = async () => { resolve(); await new Promise(setImmediate) } }) : undefined,
+  })
+  const play = (frames) => { for (let i = 0; i < frames; i++) { state.now += 16; lab.animate(state.now) } }
+  return { lab, shell, pictures, clears, state, play }
+}
+
+test('a scene that was left plays on just as it would have, until the next one can be drawn', async () => {
+  // Drops fall, the camera drifts and an oscillator swings.
+  const change = { path: 'Orbit', routes: { mist: 1 }, rateA: 0.5, depthA: 20 }
+  const stays = waitingLab(0, change), goes = waitingLab(0, change)
+  stays.play(150)
+  goes.play(100)
+  goes.state.compiles = true
+  const { lab } = goes, { sim, camera } = lab, before = goes.clears.length
+  goes.shell.load(4)
+  goes.play(50)
+  const seen = ({ time, view, bodies, live: { mist, flow } }) => ({ time, view, bodies, mist, flow })
+  assert.deepEqual(goes.pictures.map(seen), stays.pictures.map(seen))
+  assert.ok(new Set(goes.pictures.slice(-50).map(({ view }) => view)).size > 40, 'the camera moves')
+  assert.equal(goes.clears.length, before, 'its waves stay')
+  // The next scene has not begun meanwhile.
+  assert.deepEqual([lab.sim, lab.camera, lab.sim.time, lab.sim.bodies.length], [sim, camera, 0, 0])
+  goes.state.compiles = false
+  await goes.state.ready()
+  goes.play(1)
+  assert.equal(goes.clears.length, before + 1)
+  const first = goes.pictures.at(-1)
+  assert.deepEqual([first.sim, first.live.flow, goes.pictures.length], [sim, m.preset(4).flow, 151])
+  assert.ok(first.time < 0.1)
+})
+
+test('a pause holds the scene that was left, and Play goes on from there', async () => {
+  const { lab, shell, pictures, state, play } = waitingLab()
+  play(10)
+  state.compiles = true
+  shell.load(4)
+  play(5)
+  lab.sim.paused = true
+  play(100)
+  assert.equal(pictures.length, 15)
+  lab.sim.paused = false
+  play(5)
+  assert.equal(pictures.length, 20)
+  assert.ok(pictures.at(-1).time - pictures[14].time < 0.15, 'the pause is not made up for')
+})
+
+test('of two scenes picked in a row only the second one comes', async () => {
+  const { shell, pictures, state, play } = waitingLab()
+  play(10)
+  state.compiles = true
+  shell.load(4)
+  play(5)
+  const { ready } = state
+  shell.load(6)
+  play(5)
+  await ready()
+  play(5)
+  assert.ok(pictures.every(({ live }) => live.flow === m.preset(0).flow))
+  state.compiles = false
+  await state.ready()
+  play(5)
+  assert.deepEqual([...new Set(pictures.map(({ live }) => live.flow))], [m.preset(0).flow, m.preset(6).flow])
+  assert.notEqual(m.preset(4).flow, m.preset(6).flow)
+})
+
+test('a scene picked in the middle of a morph keeps the last picture, and one that is there at once copies nothing', async () => {
+  const { lab, shell, pictures, state, play } = waitingLab()
+  play(10)
+  let copies = 0
+  const { sim } = lab, fork = sim.forkForPhoto
+  sim.forkForPhoto = function () { copies++; return fork.call(this) }
+  shell.load(2)
+  play(3)
+  assert.deepEqual([copies, pictures.length], [0, 13])
+  lab.stage.draw = () => {}
+  Object.defineProperty(lab.stage, 'single', { get: () => false })
+  play(2)
+  state.compiles = true
+  shell.load(4)
+  play(5)
+  assert.deepEqual([copies, pictures.length], [0, 13])
+})
+
+test('a scene that cannot play on leaves its last picture, and the next one comes all the same', async () => {
+  const { shell, pictures, state, play } = waitingLab()
+  play(10)
+  state.compiles = true
+  shell.load(4)
+  state.breaks = true
+  play(5)
+  state.breaks = state.compiles = false
+  await state.ready()
+  play(2)
+  assert.deepEqual(pictures.map(({ live }) => live.flow).slice(9), [m.preset(0).flow, m.preset(4).flow, m.preset(4).flow])
+})
+
+test('a scene from a file waits like a pick', async () => {
+  const { lab, shell, pictures, state, play } = waitingLab(), text = m.sceneJSON(m.preset(4), new m.CameraRig(), new m.Simulation(), 4)
+  play(10)
+  state.compiles = true
+  lab.applyScene(text)
+  play(5)
+  assert.deepEqual([pictures.length, pictures.at(-1).live.flow, shell.lab.index], [15, m.preset(0).flow, 4])
+  assert.ok(pictures.at(-1).time > pictures[9].time)
+  state.compiles = false
+  await state.ready()
+  play(1)
+  assert.equal(pictures.at(-1).live.flow, m.preset(4).flow)
+})
+
 test('the puddle of RiPPLEZ reads the water on screen after a blend and across an A/B mix', () => {
   const { lab } = controller()
   const { stage } = lab, screen = {}
-  const world = (depth) => ({ terrain: { at: () => depth }, takeTargets() {}, destroy() {}, matches: () => true, partner: () => world(-depth) })
+  const world = (depth) => ({
+    terrain: { at: () => depth }, matches: () => true, partner: () => world(-depth),
+    takeTargets() {}, destroy() {},
+    takeVideoEffects(previous) { this.videoFrom = previous },
+  })
   Object.assign(stage.renderer, { paintPool() {}, takeTargets() {}, destroy() {} })
   lab.watchPool(screen)
   const reads = (sim) => {
@@ -3262,9 +4008,11 @@ test('the puddle of RiPPLEZ reads the water on screen after a blend and across a
   const frame = { settings: m.preset(12), target: m.preset(12), index: 12, visibility: 1, mode: 'Soft morph' }
   for (const depth of [-1, 1]) {
     const next = new stage.constructor(lab.budget)
+    const previous = stage.renderer
     next.attach(world(depth))
     stage.incoming = next
     stage.transition({ ...frame, progress: 1, complete: true, swap: true, incoming: true })
+    assert.equal(stage.renderer.videoFrom, previous, 'the blend hands off its video history')
     reads(next.sim)
   }
   const cross = (incoming) => stage.scrub({ ...frame, progress: 0.5, complete: false, swap: false, incoming })
@@ -3331,6 +4079,31 @@ test('slow frames beside an effect being prepared leave the picture alone, and a
   lab.index = 1
   await play(30, 5)
   assert.notDeepEqual(size(), other)
+})
+
+test('slow frames while the next scene compiles leave the picture alone', async () => {
+  const { lab } = controller(), { beforeRender } = lab
+  lab.adapterLabel = 'nvidia'
+  lab.spatial = { prepare() {}, clear() {} }
+  let waits = true, now = performance.now()
+  lab.beforeRender = (elapsed) => { lab.stage.awaited = waits; return beforeRender(elapsed) }
+  lab.recheck()
+  const play = async (hz, seconds) => {
+    for (let frame = 0; frame < seconds * hz; frame++) {
+      lab.pacer.measure(1000 / hz)
+      now += 1000 / hz
+      lab.animate(now)
+      await undefined
+    }
+  }
+  const size = () => [lab.fit.level, lab.governor.scale]
+  await play(60, 5)
+  const before = size()
+  for (const hz of [40, 20, 12]) await play(hz, 4)
+  assert.deepEqual(size(), before)
+  waits = false
+  await play(30, 8)
+  assert.notDeepEqual(size(), before, 'a scene that is slow by itself still gets a lighter picture')
 })
 
 test('a routed speed uses the same clock through uneven callbacks and pause', () => {
@@ -3504,7 +4277,7 @@ test('an agent reads the camera where its path has taken it, and takes over from
     assert.ok(Math.abs(seen.distance - Math.hypot(x, y, z)) < 0.01, `${path} is ${seen.distance} m away`)
     assert.ok(Math.abs(seen.azimuth) <= 360)
     // Whatever is left out stays as it is.
-    agentHost.view = seen
+    agentHost.moveCamera({ azimuth: seen.azimuth })
     assert.equal(lab.settings.path, 'Manual')
     near(onScreen(), before, path)
     assert.deepEqual(agentHost.view, seen, path)

@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkBashDevice(page) {
@@ -224,10 +225,10 @@ export async function checkBashDevice(page) {
     if (touch) await pin.tap()
     else await pin.click()
     await button('LFO A · Block scale').click()
-    await button('Sidechain · Block scale').click()
+    await toggleSidechain(button('Sidechain · Block scale'))
     await button('LFO B · Horizontal tear').click()
     await button('Pin Channel split').click()
-    await button('Sidechain · Data corruption').click()
+    await toggleSidechain(button('Sidechain · Data corruption'))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'bashWidth'],
       ['map-lfo', { key: 'bashWidth', bit: 1 }],

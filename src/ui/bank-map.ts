@@ -57,6 +57,11 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected pulled: { slot: number, across: number, down: number } | undefined
   private spring = 0
   private held: Held | undefined
+  /** Companions and old scenes can start between marks. Keep their own
+   * starting points through successive grabs until they change places. */
+  private readonly homes = new Map<number, Site>()
+  /** The list as the hand found it, or wrote it last. */
+  private written = ''
   /** Where the handle for turning was, from the middle of its thing, when the hand took it. */
   private grip: readonly [number, number] = [0, 0]
   /** The next one takes over the focus of the one that is removed. */
@@ -101,8 +106,14 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** Pixels of a meter. */
   protected get unit() { return this.size.w / this.area.across }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: PropertyValues<this>) {
     const { settings, land } = this, placing = settings && land ? this.place(settings, land) : undefined
+    // Another scene, or Undo, brings another list. The hand must not write its own over that.
+    if (changed.has('settings') && settings[this.names.setting] !== this.written ||
+        changed.has('offer') && changed.get('offer')?.sites !== this.offer?.sites) {
+      this.homes.clear()
+      if (this.held) this.letGo()
+    }
     if (placing === this.placing) return
     this.placing = placing
     this.placed()
@@ -131,20 +142,37 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
 
   private change(text: string | undefined) {
     const { setting } = this.names
-    if (text !== undefined && text !== this.settings[setting]) emit(this, 'tune', { [setting]: text })
+    if (text === undefined || text === this.settings[setting]) return
+    this.written = text
+    emit(this, 'tune', { [setting]: text })
   }
   /** Takes hold of one, which also chooses it. */
   private take(slot: number) {
-    this.held = this.offer && this.placing?.hold(slot, this.offer)
-    if (this.held) this.ring.slot = slot
+    this.held = this.offer && this.placing?.hold(slot, this.offer, this.homes.get(slot))
+    if (this.held) {
+      this.homes.set(slot, this.held.home)
+      this.ring.slot = slot
+      this.written = this.held.before
+    }
     return this.held
+  }
+  /** What was in the hand is gone, so its picture does not spring back either. */
+  private letGo() {
+    this.pulled = undefined
+    this.drag.drop()
+    this.held = undefined
   }
   /** Moves it by meters. What its ground does not allow, only its picture does. */
   private move(across: number, down: number) {
     const { held, area, unit, size } = this
     if (!held) return
-    const hand = { x: clamp(held.x + across, area.x, area.x + area.across), z: clamp(held.z + down, area.z, area.z + size.h / unit) }
+    // One that a look put beside the map is moved from there, and not from the edge.
+    const hand = {
+      x: clamp(held.x + across, Math.min(area.x, held.x), Math.max(area.x + area.across, held.x)),
+      z: clamp(held.z + down, Math.min(area.z, held.z), Math.max(area.z + size.h / unit, held.z)),
+    }
     const move = held.to(hand), far = apart(move, hand), part = far > .05 ? give(far) / far : 0
+    this.homes.set(this.ring.slot, move.site ?? held.home)
     this.change(move.text)
     this.why = move.why
     this.lean({ slot: this.ring.slot, across: (hand.x - move.x) * part, down: (hand.z - move.z) * part })
@@ -167,14 +195,23 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     }
     back()
   }
+  /** Captured pointers keep sending moves even over the main picture. Only
+   * listen to motion inside the map, including for the turning handle. */
+  private readonly inside = Object.assign((event: PointerEvent) => {
+    if (!event.buttons) return
+    const { left, right, top, bottom } = this.getBoundingClientRect()
+    if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) event.stopPropagation()
+  }, { capture: true })
   private readonly grab = (event: PointerEvent) => {
+    // Another finger must not take over what the first one holds.
+    if (!event.isPrimary || event.button !== 0) return
     cancelAnimationFrame(this.spring)
     const held = this.take(slotOf(event))
     if (!held) return
     this.drag.start(event, {
       begin: () => this.toggleAttribute('held', true),
       move: (across, down) => this.move(across / this.unit, down / this.unit),
-      undo: () => this.change(held.before),
+      undo: () => { this.homes.set(this.ring.slot, held.home); this.change(held.before) },
       end: () => this.let(),
     })
   }
@@ -184,8 +221,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   }
   private sendAway(slot: number) {
     // Its button leaves before it hears the pointer come up.
-    this.drag.drop()
-    this.held = undefined
+    this.letGo()
+    this.homes.delete(slot)
     this.passOn = true
     this.change(this.placing?.remove(slot))
   }
@@ -198,13 +235,17 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     event.preventDefault()
     event.stopPropagation()
   }
-  /** A small step, or on to the next place where the ground ends. */
+  /** A small step. Only Shift asks to move to another place. */
   private walk(slot: number, across: number, down: number, on: boolean) {
     const { offer, placing } = this, held = this.take(slot)
     if (!offer || !placing || !held) return
-    const move = held.to({ x: held.x + .2 * across, z: held.z + .2 * down })
-    if (!on && apart(move, held) > .04) return this.change(move.text)
+    if (!on) {
+      const move = held.to({ x: held.x + .2 * across, z: held.z + .2 * down }, false)
+      this.why = move.why
+      return this.change(move.text)
+    }
     const site = placing.beside(slot, across, down, offer), text = site && placing.go(slot, site, offer)
+    if (site && text) this.homes.set(slot, site)
     this.why = text ? undefined : 'No good place on this side'
     this.change(text)
   }
@@ -213,7 +254,11 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     const { offer, placing } = this, slot = placing?.chosen(this.ring.slot) ?? -1
     this.why = undefined
     if (slot < 0) emit(this, 'place-add', site)
-    else if (offer) this.change(placing?.go(slot, site, offer))
+    else if (offer) {
+      const text = placing?.go(slot, site, offer)
+      if (text) this.homes.set(slot, site)
+      this.change(text)
+    }
   }
   /** Where a handle goes, from the middle of the thing it belongs to: in that
    * direction, or in the nearest that keeps all of it on the map and covers none of these spots. */
@@ -257,7 +302,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   protected override render() {
     const { placing } = this, chosen = placing?.chosen(this.ring.slot) ?? -1
     return html`<div class="ground"><canvas aria-hidden="true"></canvas>${this.picture()}</div>
-      <div class="pieces" role="group" aria-label=${`${this.names.all} on the map`}>${this.spots(chosen)}${repeat(placing?.all ?? [], ({ slot }) => slot, (thing) => this.marks(thing, thing.slot === chosen))}</div>
+      <div class="pieces" role="group" @pointermove=${this.inside} aria-label=${`${this.names.all} on the map`}>${this.spots(chosen)}${repeat(placing?.all ?? [], ({ slot }) => slot, (thing) => this.marks(thing, thing.slot === chosen))}</div>
       <output class="why" aria-live="polite">${this.why ?? nothing}</output>`
   }
 }

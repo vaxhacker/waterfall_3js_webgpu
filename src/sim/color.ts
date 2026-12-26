@@ -102,6 +102,13 @@ export function colorPatch(target: ColorTarget, value: string): Partial<ColorSet
   }
 }
 
+/** What a change of a tint takes. The first one also gives it some strength. */
+export function tintEdit(s: Settings, target: ColorTarget, patch: Partial<ColorSettings>): Partial<ColorSettings> {
+  const amount = `tint${target}Amount` as const
+  if (s[amount] || s.routes[amount]) return patch
+  return { ...patch, [amount]: ['Shadows', 'Midtones', 'Highlights'].includes(target) ? 20 : 55 }
+}
+
 export const harmonies = {
   Analogous: [-60, -30, 0, 30, 60],
   Complementary: [180, 180, 0, 0, 0],

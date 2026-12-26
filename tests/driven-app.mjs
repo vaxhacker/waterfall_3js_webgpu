@@ -48,7 +48,14 @@ const page = `
   const $stored = new Map
   const localStorage = { getItem: key => $stored.get(key) ?? null, setItem: (key, text) => void $stored.set(key, String(text)), removeItem: key => void $stored.delete(key) }
   const $chance = seed => { $seed = seed }
-  const $fresh = seed => { $stored.clear(); $frames.clear(); $chance(seed) }
+  // Other app bundles in this process must not see our simulated worker.
+  let Worker = globalThis.Worker
+  const $fresh = (seed, queued) => {
+    $stored.clear()
+    $frames.clear()
+    $chance(seed)
+    Worker = globalThis.Worker ?? (queued ? class {} : undefined)
+  }
   const $draw = () => { const due = [...$frames.values()]; $frames.clear(); for (const f of due) f($clock.now) }
   const matchMedia = () => ({ matches: false })
   const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
@@ -89,7 +96,6 @@ function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 
   for (const key of ['has', 'prefetch', 'request']) delete landscapes[key]
   Object.assign(landscapes, { compact, limit, bytes: 0, current: undefined, next: undefined })
   landscapes.cache.clear()
-  globalThis.Worker ??= class {}
   const built = () => ({
     vertices: { buffer: { byteLength: mesh } }, field: { values: new Float32Array(0) },
     architecture: { bounds: new Float32Array(0) }, terrain: { heights: new Float32Array(0) },
@@ -122,8 +128,39 @@ function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 
   }
 }
 
-export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } = {}) {
-  m.fresh(chance)
+/** The effects of scenes, compiled in the time that `seconds` gives for each, or in none if it gives nothing.
+ * One that is `broken` ends without a result. Each scene is compiled only once. */
+function compiler(seconds, broken = () => false) {
+  const known = new Map(), asked = [], pictures = []
+  let time = 0
+  return {
+    asked, pictures,
+    tick(dt) {
+      time += dt
+      for (const job of known.values()) if (!job.over && time >= job.at - 1e-9) {
+        job.over = true
+        for (const f of job.told.splice(0)) f(job.fails)
+      }
+    },
+    effects(settings, blends) {
+      if (blends.length) pictures.push(blends)
+      const key = JSON.stringify(settings), old = known.get(key)
+      let job = old
+      if (!job || (job.over && job.fails)) {
+        const wait = seconds(settings)
+        if (!wait) return
+        job = { at: time + wait, over: false, fails: !!broken(settings), told: [] }
+        known.set(key, job)
+        asked.push(settings)
+      }
+      // biome-ignore lint/suspicious/noThenProperty: a real promise would answer after the frame, and the tests run frame by frame.
+      return job.over ? undefined : { then(done) { job.told.push(done) } }
+    },
+  }
+}
+
+export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, effects, broken } = {}) {
+  m.fresh(chance, !!worker)
   // Landscapes take this many seconds to build. None by default.
   const built = new Map()
   let stopwatch = 0
@@ -134,6 +171,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
     has, prefetch, compact: false,
     request(s) { prefetch(s); return has(s) ? undefined : () => !has(s) },
   })
+  const shaders = compiler(effects ?? (() => 0), broken)
   /** Landscapes that nobody had built when they were drawn. The page stands still for each. */
   const page = [], real = worker && queue(m, page, worker)
   if (!worker) delete landscapes.worker.build
@@ -148,8 +186,10 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
       carries: (s) => !m.hasLakeCliff(s) && m.plainKey(s) === plain,
       sync(s) { if (has(s) || landscapes.has(s)) stand(s) },
       show: stand,
+      bring: () => true,
       partner(s) { real?.read(s); return card(s, terrain) },
-      clear() {}, prefetch() {}, compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
+      clear() {}, prefetch: (s, _compile, blends) => blends && shaders.effects(s, blends), compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {},
+      takeTargets() {}, takeVideoEffects() {}, destroy() {}, releaseTargets() {},
     }
   }
   const shell = new m.CascadeLab()
@@ -168,6 +208,10 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
   const sliders = []
   const app = {
     m, shell, lab, sliders, page,
+    /** The scenes whose effects were asked for. */
+    compiled: shaders.asked,
+    /** What the blends on the way to a scene draw. */
+    blends: shaders.pictures,
     get history() { return shell.edits.history },
     get base() { return shell.editable },
     get live() { return lab.live },
@@ -178,6 +222,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
     tick(dt) {
       stopwatch += dt
       real?.tick(dt)
+      shaders.tick(dt)
       m.clock.now += dt * 1000
       m.drawFrame()
     },

@@ -14,7 +14,8 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { macroTour } from './src/sim/macro-sessions'
       export { modulate } from './src/sim/modulation'
-      export { preset, presets } from './src/sim/settings'
+      export { seatRocks } from './src/sim/rock-seat'
+      export { authoredSettings, preset, presets } from './src/sim/settings'
       export { tours } from './src/sim/tours'
     `,
   },
@@ -51,13 +52,13 @@ function start(tour) {
   const { lab } = shell
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {}, focus() {} }
   lab.ready = true
-  lab.stage.renderer = { clear() {}, prefetch() {}, matches: () => true, carries: () => false }
+  lab.stage.renderer = { clear() {}, prefetch() {}, matches: () => true, bring: () => true, carries: () => false }
   lab.stage.prepare = (target) => { lab.stage.planned = target }
   // Keep what the arriving world is drawn from, without drawing it.
   lab.stage.transition = (frame) => {
     assert.ok(!lab.stage.planned || lab.stage.planned === frame.target, 'the world that was made ready is the one that arrives')
     if (frame.swap) lab.stage.cancel()
-    else lab.stage.blend = frame.mode.endsWith('morph') ? frame : null
+    else lab.stage.blend = frame.mode.endsWith('morph') || frame.switcher ? frame : null
   }
   shell.edits.look()
   if (tour) shell.openTour(tour)
@@ -309,6 +310,18 @@ test('a click, a drag and a glide in a blend all last through the next scene, bu
     const arrived = picks.includes(key) ? m.preset(1)[key] : high
     assert.deepEqual([app.shell.tour.position, app.shell.track.active, app.base[key]], [1, false, arrived], `${key} after a ${way}`)
   }
+})
+
+test('a frozen orbit during a blend leaves the boulders and the land where they are', () => {
+  const tour = m.tours.find(({ cues }) => cues.some(({ scene }) => scene === 'Miners Falls')), app = start(tour)
+  app.shell.jumpToCue(tour.cues.findIndex(({ scene }) => scene === 'Miners Falls'))
+  app.run(14)
+  const before = app.base, rocks = m.seatRocks(before)
+  assert.ok(app.shell.track.blend && rocks.length, 'half way between two falls, with boulders')
+  app.lab.bullet()
+  assert.deepEqual([app.lab.sim.paused, app.base.path], [true, 'Manual'])
+  assert.equal(m.authoredSettings(app.base), m.authoredSettings(before))
+  assert.deepEqual(m.seatRocks(app.base), rocks)
 })
 
 test('quality and volume belong to the person, in every phase', () => {
@@ -712,4 +725,69 @@ test('an edit still ends a morph between two scenes, and a new clock still ends 
   tour.run(1)
   tour.shell.restartRecipe()
   assert.equal(tour.shell.tour, null)
+})
+
+test('tour picture fades hold the final black frame until Replay or Stop, without changing volume', () => {
+  const tour = { ...stops('Fade'), loop: false, fadeIn: 1, fadeOut: 1 }
+  tour.cues.length = 1
+  const { shell, lab, run } = start(tour)
+  const volume = lab.settings.audioLevel
+  run(.5)
+  assert.ok(Math.abs(lab.stage.blackout - .5) < 1e-8)
+  shell.jumpToCue(0, 3.5)
+  shell.advanceTour(0)
+  assert.ok(Math.abs(lab.stage.blackout - .5) < 1e-8)
+  run(1)
+  assert.equal(lab.stage.blackout, 1)
+  assert.equal(shell.tour.ended, true)
+  assert.equal(lab.settings.audioLevel, volume)
+  shell.holdTour()
+  run(.5)
+  assert.ok(Math.abs(lab.stage.blackout - .5) < 1e-8)
+  shell.stopTour()
+  assert.equal(lab.stage.blackout, 0)
+  assert.equal(shell.tour, null)
+  assert.equal(lab.settings.audioLevel, volume)
+})
+
+test('stopping a video exit keeps the same dominant scene as the mixer', () => {
+  for (const seconds of [5, 7]) {
+    const tour = stops('Video transition')
+    tour.cues[0].video = { name: 'Page peel' }
+    const { shell, lab, run } = start(tour)
+    run(seconds)
+    const arrived = seconds > 6
+    const frame = lab.stage.blend
+    assert.equal(frame.switcher.name, 'Page peel')
+    assert.equal(lab.settings.flow, 2)
+    assert.equal(frame.target.flow, 6)
+    let kept = false
+    lab.stage.keepForeground = () => {
+      kept = true
+      return frame.target
+    }
+    shell.stopTour()
+    assert.equal(lab.settings.flow, arrived ? 6 : 2)
+    assert.equal(lab.index, arrived ? 1 : 0)
+    assert.equal(kept, arrived)
+    assert.equal(shell.tour, null)
+  }
+})
+
+test('returning from a shared scene preserves a final blackout and never replays the opening on loop two', () => {
+  for (const loop of [false, true]) {
+    const tour = { ...stops('Fade'), loop, fadeIn: 1, fadeOut: 1 }
+    tour.cues.length = 1
+    const { shell, lab, run } = start(tour)
+    run(loop ? 8.25 : 4.25)
+    const expected = loop ? 0 : 1
+    assert.equal(lab.stage.blackout, expected)
+    const back = shell.sharingHost.session()
+    shell.load(2)
+    assert.equal(lab.stage.blackout, 0)
+    assert.ok(back())
+    run(.05)
+    assert.equal(shell.tour.ended, !loop)
+    assert.equal(lab.stage.blackout, expected)
+  }
 })

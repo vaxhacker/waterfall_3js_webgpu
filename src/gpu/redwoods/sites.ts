@@ -325,7 +325,7 @@ export function inWood(tree: Redwood, flare: number, x: number, y: number, z: nu
 /** Asks whether the foot of a trunk is this near to a place on the ground. */
 export function trunkGround(s: Settings, terrain: Terrain): (x: number, z: number, near: number) => boolean {
   if (!redwoodsGrow(s)) return () => false
-  const feet = redwoodStand(s, terrain).filter(({ wood }) => wood !== 'leader').map((tree) => ({ x: tree.x, z: tree.z, reach: tree.radius * spread(tree, s.redwoodFlare, 0) }))
+  const feet = redwoodStand(s, terrain.bare ?? terrain).filter(({ wood }) => wood !== 'leader').map((tree) => ({ x: tree.x, z: tree.z, reach: tree.radius * spread(tree, s.redwoodFlare, 0) }))
   return (x, z, near) => feet.some((foot) => Math.hypot(foot.x - x, foot.z - z) < foot.reach + near)
 }
 

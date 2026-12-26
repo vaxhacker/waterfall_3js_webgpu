@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -22,7 +24,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
   target: 'es2022',
-  loader: { '.bin': 'binary' },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
 })
 const {
   Crossfader,
@@ -75,6 +77,24 @@ test('scrubbing backward is absolute, preserves edits and never completes a slid
   assert.equal(mix.slot('A').settings.flow, 3)
   assert.equal(mix.slot('B').settings.flow, 13)
   assert.equal(mix.slot('B').settings.quality, 'High')
+})
+
+test('a long tour of morphs lets go of the scenes it has left', async () => {
+  // The edit history keeps the scene from before the tour.
+  const first = preset(0), left = []
+  for (let i = 1, from = first; i <= 40; i++) {
+    const to = preset(i % 5)
+    morph(from, to, .3, false)
+    morph(from, to, .6, true)
+    left.push(new WeakRef(to))
+    from = to
+  }
+  setFlagsFromString('--expose-gc')
+  for (let i = 0; i < 3; i++) {
+    await new Promise(setImmediate)
+    runInNewContext('gc')()
+  }
+  assert.ok(first && left.filter((scene) => scene.deref()).length <= 2)
 })
 
 test('Breakup scale stays with its own scene until the change is over, whichever way it runs', () => {
@@ -230,7 +250,10 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
   const destroyed = []
   let allocations = 0
   const synced = []
+  const transfers = []
   const mock = (id) => ({
+    id,
+    takeVideoEffects(previous) { transfers.push([previous.id, id]) },
     syncTerrain(settings, sim) {
       synced.push([id, settings.region, sim])
     },
@@ -297,6 +320,14 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
   assert.equal(stage.sim, b)
   assert.equal(allocations, 1)
   assert.deepEqual(destroyed, [])
+  assert.deepEqual(transfers, [])
+  // The composite belongs to A on either side of the midpoint. At 100% the
+  // single picture belongs to B and its feedback continues without a reset.
+  mix.edit({ ...mix.active.settings, vtFeedback: 55 })
+  draw(0.25)
+  draw(0.75)
+  draw(1)
+  assert.deepEqual(transfers, [['B', 'A'], ['B', 'A'], ['A', 'B']])
   stage.cancel()
   assert.equal(stage.scrubbing, false)
   assert.equal(stage.sim, b)

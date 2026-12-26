@@ -40,8 +40,9 @@ const at = r.presets.findIndex(({ name }) => name === 'Hidden Sanctuary')
 const doe = { role: 'female', stance: 'Standing', x: 3.1, z: 2.6, heading: 90 }
 const flat = (stance = 'Standing', route = []) => ({ animal: { kind: 'White-tailed deer', role: 'female' }, stance, seed: .5, size: 1, x: 0, y: 0, z: 0, heading: 0, ground: () => 0, route })
 
-test('scenes start without deer, but for one stag, and links carry deer only when they are there', () => {
-  assert.deepEqual(r.presets.filter((_, i) => r.preset(i).deer).map(({ name }) => name), ['The Ceiling Needs Watering'])
+test('scenes start without deer, but for a few, and links carry deer only when they are there', () => {
+  assert.deepEqual(r.presets.filter((_, i) => r.preset(i).deer).map(({ name }) => name),
+    ['The Ceiling Needs Watering', 'Small Under Tall Trees', 'First Down to the Water', 'Somebody Upholstered the Rocks', 'Still Deciding About You'])
   assert.ok(!Object.keys(r.presetPatch(at, r.preset(at))).some((key) => key.startsWith('deer')))
   const settings = { ...r.preset(at), deer: r.writeDeer([doe, null, { ...doe, stance: 'Walking' }]) }
   const patch = JSON.parse(JSON.stringify(r.presetPatch(at, settings)))
@@ -405,7 +406,7 @@ test('no deer stands in a column, a wall of ice or the fire', () => {
   assert.ok(![[2.8, 4], [4, 5.4]].some(([x, z]) => solid[terrain.cell(x, z)]), 'beside it is room')
   assert.equal(r.solidCells(terrain, new Float32Array(box(4, 4, .9).map((v, i) => i % 8 === 1 ? v + 6 : v)), 36), undefined, 'what floats overhead is in nobody\u2019s way')
   let near = 0
-  for (const [name, patch] of [['The Drowned Arcade'], ['The Sunken Forum'], ['Ice Cathedral'], ['Hidden Sanctuary', { fire: true }], ['A Wizard\u2019s Palace']]) for (const x of [-6, -4.8, -3.6, -2.4, 2.4, 3.6, 4.8]) for (const z of [-1, .6, 2.2, 3.8, 5.4]) {
+  for (const [name, patch] of [['The Drowned Arcade'], ['The Sunken Forum'], ['Ice Cathedral'], ['Hidden Sanctuary', { fire: true }], ['Hidden Sanctuary', m.palaceRecipes['Star gate']]]) for (const x of [-6, -4.8, -3.6, -2.4, 2.4, 3.6, 4.8]) for (const z of [-1, .6, 2.2, 3.8, 5.4]) {
     const { s, terrain, solid, herd: [deer], backs: [back] } = herdIn(name, [{ ...doe, x, z }], patch)
     if (!deer) continue
     for (const [px, pz] of back.points) {
@@ -524,4 +525,23 @@ test('the pool knows the legs of whoever wades, and nothing of the others', asyn
   assert.ok(Math.abs((fx + hx) / 2 - wader.x) < .1 && Math.abs((fz + hz) / 2 - wader.z) < .1, 'the rings are elsewhere')
   assert.ok(Math.hypot(fx - hx, fz - hz) > .5, 'fore and hind legs share one ring')
   assert.ok(rest.every((v) => v === 0), 'only one of them wades')
+})
+
+test('no deer stands inside the rock of a slope, and the trees are where they were', () => {
+  for (const name of ['Sable Falls', 'Mosquito Falls', 'Chapel Falls']) {
+    const { s, output, rig, sim, renderer } = setup(m.preset(m.presets.findIndex((p) => p.name === name)))
+    renderer.render(output, rig, sim, s, 0)
+    const { land, ground } = renderer
+    assert.deepEqual(r.treeTrunks(s, ground), r.treeTrunks(s, land), name)
+    /** How many of those who are asked to stand beside the falls have rock up to the belly, on one ground or the other. */
+    const buried = (on) => {
+      const herds = []
+      for (let x = -3.6; x <= 2.4; x += .6) for (let z = -2.6; z <= 3; z += .7) herds.push(...r.herdOf({ ...s, deer: r.writeDeer([{ role: 'female', stance: 'Standing', x, z, heading: 90 }]) }, on))
+      assert.ok(herds.length > 20, `${name}: ${herds.length} found a place`)
+      return herds.filter((deer) => ground.at(deer.x, deer.z) - deer.y > .4).length
+    }
+    if (name !== 'Chapel Falls') assert.ok(buried(land) > 10, name)
+    assert.equal(buried(ground), 0, name)
+    renderer.destroy()
+  }
 })

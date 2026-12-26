@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import { strict as assert } from 'node:assert'
 
 // Shared interface fixture. Use an offline context so the live instrument
@@ -179,9 +180,9 @@ export async function checkScripture(page) {
     await cue.press('ArrowRight')
     assert.equal(await host.evaluate(el=>el.settings.audioScriptureCue),1)
     const mapCue = panel.getByRole('button',{name:'Sidechain · Cue ↑ 50%'})
-    await mapCue.click()
+    await toggleSidechain(mapCue)
     assert.equal(await mapCue.getAttribute('aria-pressed'),'true')
-    await mapCue.click()
+    await toggleSidechain(mapCue)
     await collection.selectOption('3')
     assert.ok(await panel.locator('.cut').count()>=2)
     await panel.getByRole('radio',{name:/All the rivers/}).check()
@@ -193,9 +194,10 @@ export async function checkScripture(page) {
     await preset.selectOption('Cathedral')
     assert.deepEqual(await host.evaluate(el=>{
       const s = el.settings
-      return [s.audioScriptureCut,s.audioScriptureCollection,s.audioScripture,s.audioLevel,s.audioScriptureWidth,
+      return [s.audioScriptureCut,s.audioScriptureCollection,s.audioScripture>0,s.audioLevel,s.audioScriptureWidth,
         s.audioScriptureMode,s.audioScriptureLead,s.audioScriptureCue]
-    }),[23,3,0,62,146,2,1.2,1])
+    }),[23,3,true,62,146,2,1.2,1])
+    await set({ audioScripture: 0 })
     await mode.selectOption('0')
     await start.press('Home')
     await cue.press('Home')
@@ -219,6 +221,7 @@ export async function checkScripture(page) {
     assert.equal(await panel.locator('.cut').count(),total)
     await panel.getByRole('radio',{name:/Sweet wine/}).check()
     await preset.selectOption('Night watch')
+    await set({ audioScripture: 0 })
     const voice = panel.getByLabel('Voice position',{exact:true})
     await voice.press('Home')
     assert.equal(await host.evaluate(el=>el.settings.audioScripturePan),-100)
@@ -229,9 +232,9 @@ export async function checkScripture(page) {
     await panel.getByLabel('Echo width · left').press('End')
     assert.equal(await panel.getByLabel('Echo width · right').inputValue(),'160')
     const route = panel.getByRole('button',{name:'Sidechain · Starting phrase'})
-    await route.click()
+    await toggleSidechain(route)
     assert.equal(await route.getAttribute('aria-pressed'),'true')
-    await route.click()
+    await toggleSidechain(route)
     assert.equal(await route.getAttribute('aria-pressed'),'false')
     const pin = panel.getByRole('button',{name:/pin Starting phrase/i})
     const initial = await pin.getAttribute('aria-pressed')

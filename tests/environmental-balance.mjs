@@ -8,6 +8,7 @@ import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises'
 // pair also exercises both FX buses, output EQ and listening protection.
 export async function checkBalance() {
   if (process.argv.includes('--inputs')) return (await import('./environmental-input.mjs')).checkTabInput()
+  if (process.argv.includes('--arrivals')) return (await import('./arrivals.mjs')).checkArrivals()
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),

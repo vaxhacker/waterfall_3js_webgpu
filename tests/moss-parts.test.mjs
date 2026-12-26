@@ -14,7 +14,7 @@ const { outputFiles } = await build({
     `,
   },
   // The elements themselves need a browser. See moss-parts-device.mjs.
-  banner: { js: 'globalThis.HTMLElement ??= class {}; globalThis.customElements ??= { define() {} }' },
+  banner: { js: 'const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }' },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

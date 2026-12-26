@@ -129,7 +129,7 @@ See the [studio checklist](STUDIO-CHECKLIST.md) for current evidence. The steps 
 
 - [x] Add [Flood Memory](../reviews/FLOOD-22.md). Raise the pool, let it recede, retain a damp line and wet moss, drain sheltered pockets and accelerate drying.
 - [x] [Cross the waterline](../reviews/WATERLINE-23.md) with a continuous camera, refracted view of the sky, underwater bubbles, lens wetness and an audio filter. Expose controls to macros.
-- [x] Finish [A Wizard’s Palace and The Sunken Meridian](../reviews/FLOOD-22.md#the-sunken-meridian). Use original architecture and controllable props.
+- [x] Finish [Observatory and The Sunken Meridian](../reviews/FLOOD-22.md#the-sunken-meridian). Use original architecture and controllable props.
 - [ ] Check new scenes with the device cap, updated catalog, screenshots, tours, timing and share links. Verify Pages.
 
 ## 1.5

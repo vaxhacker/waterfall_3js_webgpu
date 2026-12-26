@@ -11,15 +11,22 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css), [details](step-details.css) and [sessions](session-list.css) |
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
-| WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css) and [ASCII picture](ascii-picture.css) |
+| WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css), [answers with controls](lisp-answer.css), [wave of an LFO](lfo-wave.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
 | Ratings in the scene library and the Apps menu | [Rows of a scene or an app](rating-rows.css), [stars](star-rating.css) and [export](ratings-export.css) |
 | Titles of tours | [Fields](tour-intro.css) in the Tour Editor, [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
 | FRONDZ | [Panel](frondz.css), [row of kinds](palm-horizon.css) and [fronds in the wind](wind-fronds.css) |
+| WATERFALL-33 | [Panel](wf33.css) and the [field with its stick](vector-field.css) |
+| Hydrodynamics | [Panel](hydro.css), [chart](flow-chart.css), [water](flow-water.css), [whirlpool](whirl-dial.css), [stream](stream-arrow.css) and [cut through the funnel](funnel-section.css) |
+| OPEN WIDE | [Panel](open-wide.css), [patient and handles](patient-view.css), [tooth chart](tooth-chart.css), [film](bone-film.css), [lamps](gaze-lamps.css) and [fan of shades](shade-guide.css) |
 | SHROOMZ | [Panel](shroomz.css) and [row of kinds](shroom-row.css) |
+| FATHOMZ | [Panel](fathomz.css) and [stamp](sea-stamp.css) |
+| Mr. MUDD | [Panel](mudd.css), [basin](mud-glass.css) and the [button](boil-button.css) |
+| TOASTER | [Panel](toaster.css), [grid of switches](switcher-grid.css), [T-bar and its keys](switcher-lever.css) over [that of Glitch & Bash](bash-tbar.css) and [dials of a switch](switcher-trim.css) |
 | PELT | [Panel](pelt.css), [close view](moss-glass.css), [stones](stone-picker.css), [ring](arc-slider.css) and [diamond](balance-pad.css) |
+| TOXIC | [Panel](toxic.css), [outfall](outfall-glass.css), [tube](sight-tube.css) with its [sample](tube-sample.css), [meters](panel-meter.css) and [pulse strip](pulse-strip.css) |
 | HUSH | [Panel](hush.css), [deer up close](deer-portrait.css), [map](bank-map.css) and [its deer](deer-map.css), [the deer in both](deer-glass.css), [choices with pictures](picture-choice.css) and [ready-made looks](look-pill.css) |
 | OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [foot before its picture](foot-drawing.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
 | Apps menu | [Menu](instrument-menu.css), [caption](app-caption.css), [picture of the app](app-preview.css), [favorites beside the list](app-shortcuts.css) and [category and order keys](choice-keys.css) |
@@ -79,6 +86,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [KeepFocus](../keep-focus.ts) is for any panel whose controls come and go. If the one in use is removed, disabled or hidden, it calls you to put the keyboard somewhere that stays, so the next arrow key does not load another scene.
 - [SceneFolder.folders](../scene-folders.ts) holds the content of every folder of the scene. Add a control there.
 - [MixControls](../mix-controls.ts) is the A/B folder. It arranges the same [scene](../mix-scene.ts), [fader](../mix-fader.ts), [buttons](../mix-transport.ts), [loop](../mix-loop.ts) and [blend](../mix-blend.ts) as the [A/B panel](../crossfader.ts). Each is a [MixPart](../mix-part.ts) that edits the open `Crossfader` and lists what it draws in `reads`. Call `refreshMix()` after changing the mix. Parts in sight draw again if what they read is different.
+- [VideoTransitionPicker](../video-transition.ts) gives the A/B mix and tour cues the same transition editor. [Video controls](../video-transport.ts) drive the live mix from the A/B panel and TOASTER.
 
 ## Dress a panel
 

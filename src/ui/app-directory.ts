@@ -53,7 +53,7 @@ const entries = {
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency lag framerate stats', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
   color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves paint brightness contrast saturation', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
   designer: [
-    'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger width height size wider taller',
+    'waterfall designer shape ribbons flow laminar spray lip designer edit lip rocks rapids whitewater shelf chute lip foam direction nozzle burst sputter pulse trigger width height size wider taller',
     'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
   ],
   gallium: [
@@ -105,7 +105,7 @@ const entries = {
     'M10 3a7 7 0 1 0 .01 0M7 8a3 3 0 0 1 3-2M19 15a3 3 0 1 0 .01 0M20 4.5a1.5 1.5 0 1 0 .01 0',
   ],
   sensor: [
-    'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive',
+    'sensor synesthesia synaesthesia synethesia color hue chroma warmth brightness environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive',
     'M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0',
   ],
   lfo: [
@@ -301,22 +301,22 @@ const entries = {
 /** Four columns of about the same height, so the wide menu shows every app at once. */
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort', ...under('Water')]],
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', ...under('Water'), 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Tools', [...toolAppIds, ...under('Tools')]],
   ],
   [
     ['Scene', ['boulder', 'growroom', ...under('Scene'), 'oldgrowth', 'pelt', 'hush', 'tinsel', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter', ...under('Image')]],
-    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
   ],
   [
+    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher', ...under('Rhythm')]],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', ...under('Instruments')]],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford', ...under('Voices & drones')]],
-    ['Editors', ['timeline', ...under('Editors')]],
-    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
   ],
   [
+    ['Editors', ['timeline', ...under('Editors')]],
+    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture', ...under('Soundscape')]],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit', ...under('Sound design')]],
     ['Educational', ['encascada', ...under('Educational')]],

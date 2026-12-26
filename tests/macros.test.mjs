@@ -207,6 +207,25 @@ test('macro links retain exactly the recalled controls in tours, scene URLs, and
   assert.deepEqual(m.restoreScene(restored, new m.CameraRig(), new m.Simulation()).settings, s)
 })
 
+test('archived fractional Glue detector homes stay reloadable when a master returns to zero', () => {
+  const base = custom()
+  const detectors = Object.keys(base).filter(key => key.endsWith('GlueSource') && m.canMap(key))
+  assert.ok(detectors.includes('audioGlueSource'))
+  for (const key of detectors) {
+    const saved = structuredClone(base)
+    saved.macro1 = 50
+    saved[key] = 3
+    saved.macroMap[0].targets = [{ key, low: .5, high: 5, home: .5, at: 0, curve: 1 }]
+    const imported = validateSettings(saved)
+    const moved = applyPatch(imported, { macro1: 0 })
+    assert.equal(moved[key], 1, key)
+    const json = m.sceneJSON(moved, new m.CameraRig(), new m.Simulation(), 0)
+    const reopened = m.restoreScene(json, new m.CameraRig(), new m.Simulation()).settings
+    assert.equal(reopened[key], 1, key)
+    assert.equal(applyPatch(reopened, { macro1: 100 })[key], 5, key)
+  }
+})
+
 test('macro validation rejects recursion, repeated destinations, baked terrain and invalid ranges', () => {
   const s = custom()
   const wrong = (change) => {

@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -110,7 +111,7 @@ export async function checkAviary(page) {
   try {
     assert.equal(await count(), 0)
     assert.match(await status(), /off or paused/)
-    assert.equal(await preset.inputValue(), 'Reed beds')
+    assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     const controls = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider, parameter-routes')].map(field =>
       [field.param, field.label, field.shadowRoot.querySelectorAll('[data-bit]').length, !!field.querySelector('.pin')]))
     assert.equal(new Set(controls.map(([key]) => key)).size, 14)
@@ -132,7 +133,7 @@ export async function checkAviary(page) {
     const amount = slider('LFO A amount · Bird phrase')
     await amount.press('ArrowLeft')
     await amount.press('Escape')
-    await button('Sidechain · Distance').click()
+    await toggleSidechain(button('Sidechain · Distance'))
     const pitch = slider('Pitch')
     await pitch.scrollIntoViewIfNeeded()
     const dial = await pitch.boundingBox()

@@ -1,3 +1,4 @@
+import { confirmSidechain, toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Every setting of the window, group by group, by the name on the page. */
@@ -89,7 +90,8 @@ export async function checkPanFord(page) {
     // other sound keeps playing.
     await put({ audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
-    assert.ok(await read('audioPanFord') > 0)
+    const usual = await read('audioPanFord')
+    assert.ok(usual > 0)
     assert.equal(await host.evaluate(el => el.changes.some(c => Object.keys(c).some(k => k.endsWith('Solo')))), false)
     assert.deepEqual(await heard('wake-voice'), ['PanFord'])
     await host.evaluate(el => { el.running = true })
@@ -102,7 +104,7 @@ export async function checkPanFord(page) {
     assert.equal(await read('audioPanFord'), 30)
     await put({ audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
-    assert.equal(await read('audioPanFord'), 80)
+    assert.equal(await read('audioPanFord'), usual)
     // A scene that already has the bass keeps its volume, and joins a strip on Solo.
     await host.evaluate(el => { el.running = false })
     await put({ audioPanFord: 40 })
@@ -223,12 +225,12 @@ export async function checkPanFord(page) {
     assert.equal(await line.locator('#amt').count(), 0)
     await line.locator('[data-bit="16"]').click({ button: 'right' })
     await line.getByRole('combobox', { name: 'Sidechain source · Depth' }).selectOption('1')
+    await confirmSidechain(line)
     assert.equal((await heard('route-amount')).at(-1).lane, 1)
-    await page.keyboard.press('Escape')
     await host.getByRole('button', { name: 'Pin Depth' }).click()
     assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
     await button('Kick, splash or LFO plays a note').click()
-    await line.locator('[data-bit="16"]').click()
+    await toggleSidechain(line.locator('[data-bit="16"]'))
     assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordStrike', bit: 16 }])
 
     // The handles on the glass move the first note, its depth and the echo.

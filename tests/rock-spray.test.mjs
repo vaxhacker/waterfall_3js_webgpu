@@ -11,7 +11,7 @@ const { outputFiles } = await build({
     contents: `
       export { placeRocks } from './src/gpu/placed-rocks'
       export { RockSpray } from './src/gpu/rock-spray'
-      export { contactLanes, RockContact } from './src/sim/rock-contact'
+      export { contactLanes, RockContact, strikesRock } from './src/sim/rock-contact'
       export { seatRocks } from './src/sim/rock-seat'
       export { readDocument } from './src/sim/shared-document'
       export { settingLocations } from './src/ui/setting-locations'
@@ -21,7 +21,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { contactLanes, placeRocks, RockContact, RockSpray, readDocument, seatRocks, settingLocations } = await import(
+const { contactLanes, placeRocks, RockContact, RockSpray, readDocument, seatRocks, settingLocations, strikesRock } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Every scene that strikes rock: its highest hit in meters and how many lanes land.
@@ -29,7 +29,9 @@ const scenes = [
   ['Miners Falls', 1.3, 15],
   ['Jog Falls', 2.52, 14], ['Jade Monsoon', 1.28, 8], ['The Gilded Shoal', 2.63, 13], ['Milkweed at Noon', 2.9, 13],
   ['Bản Giốc–Detian Falls', 2.08, 7], ['Through the Ferns', 1.4, 8], ['Death Valley · Badwater Break', 2.78, 12],
-  ['The Five-Second Rule', 1.2, 26],
+  ['The Five-Second Rule', 1.2, 26], ['Straight Down the Green Wall', .84, 33],
+  ['Step Back, Please', 2.57, 27], ['The Stone Says No', 1.05, 16],
+  ['A Penny for the River', 1.9, 28], ['Still Polishing', 1.9, 28],
 ]
 const indexOf = (name) => m.presets.findIndex((p) => p.name === name)
 const height = (t) => 6.48 * (1 - t * t)
@@ -117,7 +119,7 @@ test('modulating spray leaves terrain and contacts in place, including across by
   other.face[0] += .04
   draw(narrower, other)
   gpu.destroy()
-  assert.deepEqual(writes, [contact.data.byteLength, 4, contact.drape.byteOffset, contact.data.byteLength])
+  assert.deepEqual(writes, [contact.data.byteLength, 4, 4, contact.drape.byteOffset, contact.data.byteLength])
 })
 
 test('one percent of flow never moves the spray by more than a small step', () => {
@@ -144,10 +146,47 @@ test('rock beside the water is a wall, not a landing', () => {
   assert.deepEqual(landings(contact).filter((l) => l.y > .6), [])
 })
 
+test('the banks stop the water without rock spray, also under a river and the power station', () => {
+  for (const name of ['Orchid Gate', 'Pocketful of Sun', 'Coral Interval', 'Rhine Falls', 'The Choir below the Dam']) {
+    const { s, terrain, transit } = water(name)
+    assert.equal(s.rockSpray, 0, name)
+    const contact = new RockContact()
+    contact.update(s, terrain, transit(s.flow))
+    assert.equal(contact.active, true, name)
+    assert.equal(strikesRock(s, terrain), true, name)
+  }
+  // Its falls touch rock only down in the foam.
+  const { s, terrain } = water(m.presets[0].name)
+  assert.equal(strikesRock(s, terrain), false)
+  assert.equal(strikesRock({ ...s, rockSpray: 1 }, terrain), true)
+})
+
+test('the lane beside a rock rises with it, and water in a dip does not climb the next rock', () => {
+  const { s, terrain, transit } = water('What the Ice Was Keeping'), contact = new RockContact()
+  contact.update(s, terrain, transit(s.flow))
+  const cover = (lane) => contact.lanes[4 * lane + 1], lift = (lane) => contact.runs[4 * lane + 1]
+  const first = Array.from({ length: contactLanes }, (_, i) => i).findIndex((i) => i > 16 && cover(i) > .5)
+  assert.equal(lift(first), 1)
+  assert.ok(cover(first - 1) < .01)
+  assert.equal(lift(first - 1), 1)
+  assert.equal(lift(first - 2), 0)
+  // Above 1 the water ends that much earlier on its way. A long slide alone gives 1.67 at most.
+  assert.ok(Array.from({ length: contactLanes }, (_, i) => contact.runs[4 * i + 2]).some((end) => end > 2))
+})
+
+test('a placed rock stays bare without rock spray', () => {
+  const { s, terrain, transit } = water('The Five-Second Rule')
+  const contact = new RockContact()
+  contact.update({ ...s, rockSpray: 0 }, terrain, transit(s.flow))
+  assert.ok(contact.placed.every((v) => v === 0))
+  contact.update(s, terrain, transit(s.flow))
+  assert.ok(contact.placed.some((v) => v !== 0))
+})
+
 test('rock spray stays off where the falls cannot strike rock', () => {
   const { s, terrain, transit } = water('Jog Falls')
   const contact = new RockContact(), falling = transit(s.flow)
-  for (const change of [{ rockSpray: 0 }, { hardFloor: true }, { riverEnabled: true }, { fallDirection: -1 },
+  for (const change of [{ hardFloor: true }, { fallDirection: -1 },
     { waterfallShape: 'Horseshoe' }, { freeze: 100 }]) {
     contact.update({ ...s, ...change }, terrain, falling)
     assert.equal(contact.active, false, JSON.stringify(change))
@@ -156,7 +195,7 @@ test('rock spray stays off where the falls cannot strike rock', () => {
   assert.equal(contact.active, true, 'and comes back')
 })
 
-test('only a scene with rock spray compiles, stores or draws it', async () => {
+test('only a scene whose falls strike rock compiles that, and has it for its first frame', async () => {
   const opened = async (index) => {
     const device = deviceForAudit(), built = [], buffers = []
     const { createRenderPipelineAsync, createBuffer } = device
@@ -179,8 +218,8 @@ test('only a scene with rock spray compiles, stores or draws it', async () => {
       field: buffers.filter((b) => b.label === 'Rock under the falls') }
   }
   const plain = await opened(0)
-  assert.deepEqual([plain.struck, plain.field.length], [0, 0])
-  for (const [name] of scenes) {
+  assert.equal(plain.struck, 0)
+  for (const name of [...scenes.map(([name]) => name), 'Orchid Gate', 'Rhine Falls']) {
     const { late, struck, field } = await opened(indexOf(name))
     assert.deepEqual(late, [], name + ' builds nothing inside its first frame')
     assert.ok(struck >= 2, name)
@@ -246,9 +285,11 @@ test('Rock spray sits beside Return spray in Explorer', () => {
 })
 
 if (process.env.CASCADE_DAWN)
-  test('the last dry lane keeps its position and lighting beside a wet one on the GPU', async () => {
+  test('the last dry lane moves only where the rock reaches over it, and keeps its lighting, on the GPU', async () => {
     // A flat ledge at y=0. The penultimate lane hits it, the outer one
-    // misses it. Leave a nonzero runoff in both to exercise the GPU guard.
+    // misses it. Without lift even a nonzero runoff leaves it alone. With the
+    // lift that rock-contact.ts gives the lane beside a wet one, it rises out of
+    // the ledge where it would be inside, never slides, and stays put above it.
     const code = await withParts(`
       fn sat(x:f32)->f32 {return clamp(x,0.,1.);}
       struct Ribbon { source:vec3f, coords:vec3f, world:vec3f }
@@ -259,16 +300,23 @@ if (process.env.CASCADE_DAWN)
         floorField[32]=vec4f(.3,1.,0.,0.);
         floorField[33]=vec4f(.3,0.,0.,0.);
         floorField[65]=vec4f(1.,1.,0.,0.);
-        floorField[66]=floorField[65];
+        floorField[66]=vec4f(1.,0.,0.,0.);
         let p=vec3f(-4.,-.5,-4.5);
         let own=vec3f(1.,0.,0.);
-        let dry=rockDrape(p,.5,1.,0.);
-        let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
+        let alone=rockDrape(p,.5,1.,0.);
         let wet=rockDrape(p,.46875,1.,0.);
-        floorField[0]=vec4f(length(dry-p),length(lit-own),wet.y-p.y,wet.z-p.z);
+        floorField[66]=vec4f(0.,1.,0.,0.);
+        let beside=rockDrape(p,.5,1.,0.);
+        let above=vec3f(-4.,.5,-3.5);
+        let clear=rockDrape(above,.5,1.,0.);
+        let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
+        floorField[0]=vec4f(length(alone-p),length(lit-own),wet.y-p.y,wet.z-p.z);
+        floorField[1]=vec4f(length(clear-above),beside.x-p.x,beside.y-p.y,beside.z-p.z);
       }`, 'rock-spray')
     const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
-    const [offset, turn, lift, reach] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
-    assert.deepEqual([offset, turn], [0, 0])
+    const [offset, turn, lift, reach, over, aside, up, out] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
+    assert.deepEqual([offset, turn, over, aside], [0, 0, 0, 0])
     assert.ok(lift > .3 && reach > 1, 'the neighboring lane rises and slides over the rock')
+    // Straight up the face: height and depth change alike.
+    assert.ok(up > .3 && Math.abs(up - out) < 1e-5, `the dry lane beside it rises without sliding: ${up} up, ${out} out`)
   })

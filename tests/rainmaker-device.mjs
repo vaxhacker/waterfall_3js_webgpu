@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function offlineRain(page) {
@@ -124,9 +125,10 @@ export async function checkRainmaker(page) {
       const count = await writes()
       await picker.selectOption({ label })
       assert.equal(await writes(), count + 1)
-      assert.equal(await get('audioRainmaker'), 0)
+      assert.ok(await get('audioRainmaker') > 0, 'a chosen sound can be heard')
       assert.equal(await picker.inputValue(), label)
     }
+    await host.evaluate(el => { el.settings = { ...el.settings, audioRainmaker: 0 } })
     await tilt.press('End')
     assert.equal(await get('audioRainmakerTilt'), 12)
     await host.locator('.activity').filter({ hasText: /rolling/ }).waitFor()
@@ -157,7 +159,7 @@ export async function checkRainmaker(page) {
     await exact.press('Enter')
     assert.equal(await get('audioRainmakerTilt'), -3.25)
     await button('Pin Tilt').click()
-    await button('Sidechain · Tilt').click()
+    await toggleSidechain(button('Sidechain · Tilt'))
     await button('LFO C · Rock').click()
     await dial('Level').press('ArrowUp')
     assert.equal(await get('audioRainmaker'), 1)

@@ -2,6 +2,19 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.11.0 · Shape the falls, mix two views and play the light
+
+- Explore 582 scenes and 90 tours. Try The Wrong Side of the Railing for close passes by the water, or Eight Ways to Say No for eight stones with different sounds.
+- Open Rapids in Waterfall Designer and use Smart placement to fit six editable rocks to the channel. Water and lava divide around ledges, passing storms shade the falls, and rain makes ripples in the pool.
+- Open Hydrodynamics for a whirlpool or TENSION for tiny waves and wet banks. Water that boils away no longer fills the basin. FATHOMZ, OPEN WIDE, Mr. MUDD and TOXIC add new ways to change a scene.
+- Try new framing and lighting in thirteen scenes, including Maple After Rain and Havasu Falls. In Spheres, choose Auto place or a landmark, then change the motion or drips without changing the finish.
+- Deer in HUSH turn, graze and plant their feet more naturally. The HUSH and TINSEL maps keep a drag inside the scene and help find room between neighbors.
+- The docked Explorer leaves room for the A/B crossfader, even on a phone. Open Mix settings above Explorer and press Escape to return to the mix.
+- Mix two views in TOASTER or choose a transition for each stop in Tour Editor. ON AIR has separate speaker and stream levels and can recover from a graphics interruption.
+- Choose Vapor, Chimes or Engine in WATERFALL-33 and drag the stick to blend four tones. Take the five-scene Synesthesia tour to hear how Sens0R uses the picture to move a control.
+- WaterfallLISP functions can return a mixer strip or a set of controls. Editing a function keeps its channel selection. Undo now treats a command that combines an immediate change with a gradual one as a single edit.
+- The opening scene sends less shader code to the graphics driver. Undo and Redo in Input stay in step with the toolbar. A full disk leaves older session histories intact, and shared links keep more of their original lighting.
+
 ## 1.10.2 · Water follows the shape of each boulder
 
 - Turn a Wedge to send water left or right. A Tooth splits the stream, a Dome spreads it and a Block makes a curtain. Boulder shows which rocks are dry or under water.
@@ -283,7 +296,7 @@
 
 - Flood memory raises and drains the pool. Watch damp lines fade at different speeds on exposed stone and in the cracks.
 - The Sunken Meridian adds three scenes with an ibis gate, water gauges and a hillside city. Follow the tide up all fourteen marks.
-- A Wizard’s Palace adds three scenes above the falls. Move the observatory, trace the rings and float an embroidered hat on the pond.
+- Build a stone observatory above the falls. Change the height of the towers, curve the roofs and light the windows.
 
 ## 1.4.0-preview.21 · Light the fall and bend the picture
 

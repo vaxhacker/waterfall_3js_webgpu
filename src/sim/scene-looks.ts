@@ -58,9 +58,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // The sky, from the ground and from a window
   'Escape Key Observatory': 'Crimson',
   'The Threadbare Sky': 'Crimson',
-  'A Wizard’s Palace': 'Crimson',
-  'The Missing Astronomer': 'Crimson',
-  'Winter Orrery': 'Crimson',
   'Runway beneath the Tide': 'Crimson',
 
   // Film, print and paper
@@ -201,11 +198,34 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Five-Second Rule': 'Crimson',
   'Someone Is Keeping Count': 'Champagne',
 
+  // Two Thousand Rings
+  'Small Under Tall Trees': 'Ruins',
+  'Sunlight, Cut to Length': 'Champagne',
+  'Lights That Last Three Weeks': 'Graphite',
+  'Snow Has a Long Way Down': 'Ice',
+
+  // Walk Softly
+  'First Down to the Water': 'Champagne',
+  'Every Drop Takes the Long Way': 'Ruins',
+  'Not One of Them Slouches': 'Tropical',
+  'The Palms Bow First': 'Graphite',
+  'Somebody Upholstered the Rocks': 'Graphite',
+  'Still Deciding About You': 'Ice',
+
   // A Week in December
   'The Lights Stay On Tonight': 'Champagne',
   'The Train Is on Time': 'Crimson',
   'Candles for the Ice': 'Ice',
   'Nobody Lives Out Here': 'Ice',
+
+  // Count Until It Lands
+  'Nobody Planted the Poppies': 'Tropical',
+  'It Brings Its Own Light': 'Ice',
+  'Three Streams Before Dark': 'Lava',
+  'Straight Down the Green Wall': 'Tropical',
+  'The Sun Stays on the Rim': 'Crimson',
+  'The Cliff Is Still Warm': 'Ruins',
+  'The Swifts Sleep Behind It': 'Champagne',
 
   // Picked by the reviewer of each scene
   'Lantern Hollow': 'Graphite',
@@ -226,4 +246,24 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Terminal Velocity': 'Neon',
   'Missing Macaws': 'Tropical',
   'A Quorum of Frogs': 'Tropical',
+
+  // The Wrong Side of the Railing
+  'Here It Comes': 'Ruins',
+  'Nothing Is Holding It Up': 'Space',
+  'Worth Its Weight': 'Champagne',
+  'Hot Tap, Cold Tap': 'Graphite',
+  'Full of Holes': 'Neon',
+  'The Stone Says No': 'Graphite',
+  'A Penny for the River': 'Champagne',
+  'Still Polishing': 'Tropical',
+  'Soft Landing': 'Crimson',
+  'Do Not Look Up': 'Lava',
+  'Step Back, Please': 'Ice',
+
+  // Synesthesia
+  'The Beacon Holds Its Breath': 'Space',
+  'A Sliver of Cyan': 'Ice',
+  'Bellows Below the Falls': 'Lava',
+  'Through the Spokes': 'Champagne',
+  'The Red Comes Back': 'Crimson',
 }

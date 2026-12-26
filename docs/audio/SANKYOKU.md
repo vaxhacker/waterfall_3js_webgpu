@@ -1,6 +1,6 @@
 # Sankyoku · 三曲
 
-With playback and audio running, raise **Level**. **Moon on water** puts seven koto plucks, five shamisen strokes and three shakuhachi breaths across eight beats. The thirteen presets preserve Level, strip settings, Master, tempo, swing and root pitch.
+With playback and audio running, choose a preset or raise **Level**. **Moon on water** puts seven koto plucks, five shamisen strokes and three shakuhachi breaths across eight beats. The thirteen presets preserve a Level you set, strip settings, Master, tempo, swing and root pitch. While the instrument is silent, a preset also [sets its level](MIXES.md#new-sounds-find-their-level).
 
 ## Play the koto
 

@@ -16,6 +16,14 @@ The [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) tour plays five origi
 | Oxide dust | Negative space | Signal box | Velvet plate | Filtered metallic crackle over a bass figure and a muted plate. |
 | Last ferry home | Opal resolution | Lunar dub | Zero gravity | Longer notes and a suspended chord resolving above the water. |
 
+## New sounds find their level
+
+Switch on a silent instrument, or give it a ready-made sound, and it comes in 5 LU under everything that already plays. In a loud scene it stops at −25 LUFS and in near silence at −29. Its fader moves there, never above 80%. The deep sines of PAN•FORD come in 6 LU higher because a meter hears them louder than an ear does.
+
+If the next sound you pick belongs to the same instrument, it gets its own level until you move the fader. From then on the fader stays where you put it. Saved scenes, tours, links and full sound presets bring their own levels and play as before.
+
+The levels come from [a table](../../src/sim/arrival-levels.json) with the loudness of 202 source and preset entries at full level. After adding a sound or changing its settings, run `npm run sound-levels`. It renders what is new by itself in Chrome without playing it and writes the table again. After changing the sound engine, add `-- --fresh` to measure everything again.
+
 ## Reading the tables
 
 Every full mix was rendered for nine seconds in stereo at 32 kHz with its room return. RMS, peak and high band are in dBFS and exclude the opening second. Peak is the largest sample. The high band measures what remains after subtracting the output of a one-pole low-pass filter at 4.6 kHz. A dash means a measurement or musical part does not apply.

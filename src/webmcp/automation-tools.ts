@@ -2,12 +2,12 @@ import { assignable, editMapping } from '../sim/modulation'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { channels, controls, lfoDials, shapes, type Channel, type Parameter, type Settings } from '../sim/settings'
-import { automationOf, bitOf, chainBit, laneOf, movedBy, musicSources, waterSources } from './automation'
+import { automationOf, bitOf, chainBit, laneOf, movedBy, musicSources, pickup, waterSources } from './automation'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import type { AgentHost, AgentTool } from './host'
 import { number, object, oneOf } from './input'
 
-const sources = [...channels, ...waterSources, ...musicSources]
+const sources = [...channels, ...waterSources, ...musicSources, ...pickup]
 const isChannel = (source: string): source is Channel => (channels as readonly string[]).includes(source)
 
 function movable(key: unknown): Parameter {
@@ -48,6 +48,10 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   if (source && !isChannel(source) && (seconds !== undefined || shape)) throw Error('seconds and shape are for an LFO. Leave them out, or leave out source.')
   if (hits && !waterSources.includes(source ?? '')) throw Error(`hits is for one of these sources: ${waterSources.join(', ')}.`)
 
+  if (source && host.input === 'Water' && musicSources.includes(source))
+    throw Error('Water is the selected input. For music choose an audio input first, or use ' + pickup.join(', ') + '.')
+  if (source && host.input !== 'Water' && pickup.includes(source))
+    throw Error('Choose Water in Sens0R first, or use a scene sensor such as impact.')
   const lane = source === undefined ? undefined : laneOf(source, hits)
   const id = source === undefined ? freeChannel(settings, key) : isChannel(source) ? source : undefined
   const shared = id ? others(settings, id, key) : []
@@ -78,22 +82,22 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
     ...(id && next[`envelope${id}`] ? [`This LFO has an envelope, so the wave can stay short of from and to. Set envelope${id} to false for the full way.`] : []),
     ...(shared.length && Object.keys(wave).length ? [`This LFO also moves ${shared.join(', ')}, which now has the same speed and shape.`] : []),
   ]
-  return { key, automation: automationOf(host.settings, key), ...(notes.length ? { notes } : {}) }
+  return { key, automation: automationOf(host.settings, key, host.input), ...(notes.length ? { notes } : {}) }
 }
 
 export const automationTools: readonly AgentTool[] = [
   {
     name: 'automate_setting',
     title: 'Make a setting move by itself',
-    description: 'Let a setting with a number go back and forth between two values by itself, or follow the water or music. Without source it takes a free one of the four LFOs. It replaces the automation this setting had. The scene keeps it, and undo takes it back.',
+    description: 'Move a numeric setting between two values with an LFO, scene sensor or audio input. Picture sources light, chroma, warmth, change and hue can control visuals, water sounds and effects only. Omitting source selects a free LFO. This replaces all automation on this setting. Undo restores it.',
     inputSchema: object({
       key: { type: 'string', description: 'A key from find_settings, for example “flow”.' },
       from: { type: 'number', description: 'The value at the low point of the wave, or when the source is quiet.' },
       to: { type: 'number', description: 'The value at the high point of the wave, or when the source is loudest. It can be below from.' },
-      source: { type: 'string', enum: sources, description: 'A to D are LFOs. crest to pigment follow the scene. music to treble follow the connected audio input.' },
+      source: { type: 'string', enum: sources, description: 'A to D are LFOs. crest to pigment follow the scene. music to treble use audio input. water_* uses the selected Water input.' },
       seconds: { type: 'number', minimum: 0.1, maximum: 100, description: 'Time for one full wave of the LFO, there and back. 10 if it was free.' },
       shape: { type: 'string', enum: shapes, description: 'The wave of the LFO. Hold jumps to random values, Smooth random wanders.' },
-      hits: { type: 'boolean', description: 'For crest to pigment: jump with each single hit and fade, in place of following the level.' },
+      hits: { type: 'boolean', description: 'For scene and picture sources, send a pulse on a fresh hit or threshold crossing and let it fade.' },
     }, ['key', 'from', 'to']),
     annotations: {},
     run: automate,

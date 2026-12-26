@@ -256,6 +256,8 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   if(alpha<.0001){size=vec2f(0.);}
   var out=billboard(id,world,size,f32(family),alpha,spin);
   out.attrs.z=detail;
+  // Puffs carry their half depth in the fraction of their family.
+  if(family<=1u||family>=8u){out.attrs.x+=min(.4,.1*min(size.x,size.y));}
   out.speed=motion;
   return out;
 }
@@ -279,7 +281,9 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let tau=alpha*(1.-r)*(1.-r)*edge;
     let phase=pow(sat(dot(normalize(v.world-g.eye.xyz),g.sun.xyz)),7.);
     let rim=g.fire.x*glowColor(g.fire.z)*exp(-.97*distance(v.world,g.pit.xyz));
-    color=skyTint()*.51+vec3f(.29,.34,.38)+lightColor()*(.032+.125*phase)+rim;
+    // Where the falls are the lamp, mist is lit no better than the stone beside it.
+    let shade=mix(1.,min(1.,g.ambient.x),sat(g.neon.z));
+    color=(skyTint()*.51+vec3f(.29,.34,.38))*shade+lightColor()*(.032+.125*phase)+rim+neonAir(v.world);
     if(family==9u){
       let hue=select(g.cityGlow.x,g.cityGlow.y,v.world.x>-.72);
       let light=exp(-max(.0,v.world.y-8.64-g.cityBuild.w)*.85);
@@ -289,7 +293,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
       let tint=pigment(g.jetTint.x*2.*PI);
       color=(color+g.jetTint.z*(.27+.66*field))*mix(vec3f(1.),tint,g.jetTint.y);
     }
-    alpha=1.-exp(-tau);
+    alpha=(1.-exp(-tau))*airRoom(v.pos,10.*(v.attrs.x-f32(family))*sqrt(1.-r)*AIR_DEEP);
   } else if(family==2u||family==4u){
     let fray=noise(uv*5.+detail*14.);
     let edge=abs(uv.x)+.28*uv.y+.26*sin(5.*uv.y+detail*7.);

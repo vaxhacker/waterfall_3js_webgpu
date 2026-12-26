@@ -19,7 +19,8 @@ export async function checkFlightPressure(page) {
     const picker = panel.getByLabel('Flight pressure preset')
     const summary = panel.locator('small')
     await picker.waitFor()
-    assert.equal(await panel.locator('flow-slider').count(), 1)
+    // Air pressure, and the three of the falls that boil in mid-air.
+    assert.equal(await panel.locator('flow-slider').count(), 4)
     assert.match(await summary.innerText(), /air drag/)
     assert.equal(await panel.locator('preset-picker button').count(), 0)
     await picker.selectOption({ label: 'Lunar spray' })
@@ -40,14 +41,14 @@ export async function checkFlightPressure(page) {
     assert.match(await summary.innerText(), /escape is off/)
     await picker.selectOption({ label: 'Sea level' })
     assert.equal((await read()).s.gasPressure, 101325)
-    assert.equal(await panel.locator('flow-slider').count(), 1)
+    assert.equal(await panel.locator('flow-slider').count(), 4)
     assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     await panel.evaluate((el) => {
       el.settings = { ...el.settings, liquid: 'Methane' }
     })
     await picker.selectOption({ label: 'Freezing mist' })
     assert.match(await summary.innerText(), /needs unfrozen Water/)
-    assert.equal(await panel.locator('flow-slider').count(), 1)
+    assert.equal(await panel.locator('flow-slider').count(), 4)
   } finally {
     await panel.evaluate((el) => el.remove())
   }

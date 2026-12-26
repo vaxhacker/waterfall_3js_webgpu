@@ -16,7 +16,7 @@ const { LayerClocks, waterLayers } = await import('data:text/javascript;base64,'
 const pull = /(?<!\/\s*\(?\s*)(?<![\w.])9\.8(?:0665|07|1)?(?![\d.]|\s*\+)|(?<![\w.])4\.9(?:05|03)?\s*\*\s*(\w+)\s*\*\s*\1\b/g
 /** The functions of a shader that take a fixed pull without the clock of what falls. */
 const fixedPulls = (text) => text.replace(/\/\/[^\n]*/g, '').split(/\n(?=(?:@\w+(?:\([^)]*\))?\s*)*fn )/)
-  .filter((code) => !/\bweight(?:Time|Seconds)\(/.test(code))
+  .filter((code) => !/\bweight(?:Time|Seconds)\(|\bpaceCome\([^;]*\bweightPace\(\)/.test(code))
   .flatMap((code) => Array.from(code.matchAll(pull), ([found]) => `${/fn (\w+)/.exec(code)?.[1]}: ${found}`))
 
 test('no shader lets a thing fall with the fixed pull of the Earth by the time of the scene', async () => {
@@ -31,6 +31,7 @@ test('that check sees a fixed pull and leaves the rest alone', () => {
     ['p.y-=.5*9.81*age*age;', 1], ['let speed=9.8*fall;', 1], ['p.y-=4.905*t*t;', 1], ['let g_=select(9.81,1.1,mist);', 1], ['let v=vec3f(0.,-9.80665*t,0.);', 1],
     ['let pace=sqrt(g.physics.x/9.81);', 0], ['let a=q/(9.81*h);', 0], ['let a=t*(9.8+4.6*fish);', 0], ['let a=exp(-r*r*4.9);', 0], ['let uv=vec2f(2.47,9.88);', 0],
     ['let age=weightTime()*2.;p.y-=.5*9.81*age*age;', 0], ['// 9.81*t*t', 0],
+    ['let age=fract(paceCome(a*weightPace(),B));p.y-=.5*9.81*age*age;', 0], ['let age=fract(paceCome(a,B));p.y-=.5*9.81*age*age;', 1],
   ]) assert.equal(fixedPulls(`fn a(){${line}\n}`).length, seen, line)
 })
 
@@ -59,7 +60,7 @@ test('it goes by the root of the gravity, and moves on from where it is when the
   }
 })
 
-test('the shaders get it as the last numbers', () => {
+test('the shaders get it with the numbers of the frame', () => {
   for (const gravity of [9.81, 1.62]) {
     const { s, device, maps, output, rig, sim, renderer } = setup({ gravity })
     for (let i = 0; i < 3; i++) {
@@ -68,7 +69,6 @@ test('the shaders get it as the last numbers', () => {
     }
     const data = device.log.uniforms.findLast((each) => each.length === globalsLength), weight = readGlobal(data, 'weight')
     const pace = Math.sqrt(gravity / 9.81)
-    assert.deepEqual(weight, Array.from(data.slice(-4)))
     assert.ok(Math.abs(weight[0] - pace) < 1e-6)
     assert.ok(weight[1] > 0 && Math.abs(weight[1] - pace * readGlobal(data, 'eye')[3]) < 1e-5)
     assert.equal(weight[3], 0)

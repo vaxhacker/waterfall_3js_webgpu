@@ -1,10 +1,11 @@
 import { minHold } from './slides'
-import type { Cue, Tour, TourPlayer } from './tours'
+import { fadeTimes, type Cue, type Tour, type TourPlayer } from './tours'
 import { transitionDuration } from './transition'
 
 /** Nominal pass through the player. A presenter can wait and an attack can
  * advance a hold early. Neither changes the stored times on the ruler. */
-export function tourTiming({ cues, loop }: Tour) {
+export function tourTiming(tour: Tour) {
+  const { cues, loop } = tour
   let total = 0
   const intervals = cues.map((cue, index) => {
     const start = total
@@ -12,7 +13,7 @@ export function tourTiming({ cues, loop }: Tour) {
     const next = index + 1 < cues.length ? index + 1 : loop ? 0 : undefined
     const duration = next === undefined ? 0 : transitionDuration(cue)
     total = exit + duration
-    return { cue, index, start, exit, duration, end: total, next }
+    return { cue, index, start, exit, duration, end: total, next, fades: fadeTimes(tour, index) }
   })
   return { total, intervals, waits: cues.some(c => c.wait) }
 }

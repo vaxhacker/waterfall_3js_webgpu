@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -101,10 +102,10 @@ export async function checkMushikago(page) {
   try {
     assert.equal(await writes(), 0)
     assert.match(await status(), /Audio off or paused/)
-    assert.equal(await preset.inputValue(), 'Silver reeds')
+    assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     assert.match(await host.locator('h3').first().innerText(), /Aviary · Distance 57% · Seed 374/i)
     await preset.selectOption('One lantern')
-    assert.equal(await value('audioCrickets'), 0)
+    assert.ok(await value('audioCrickets') > 0, 'a chosen sound can be heard')
     assert.equal(await marks.count(), 1)
     await preset.selectOption('Silver reeds')
     const controls = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].map(node =>
@@ -121,7 +122,7 @@ export async function checkMushikago(page) {
     assert.equal(await preset.inputValue(), '')
     await button('Pin Level').click()
     await button('LFO D · Spread').click()
-    await button('Sidechain · Chirp rate').click()
+    await toggleSidechain(button('Sidechain · Chirp rate'))
     await button('LFO A · Voices').press('ArrowDown')
     const amount = dial('LFO A amount · Voices')
     await amount.press('ArrowLeft')

@@ -7,6 +7,7 @@ import { explorerRows } from './explorer-rows.mjs'
 // Exercise a fresh browser profile. This never connects to an existing tab.
 export async function smokeTest(url) {
   const tour = process.argv.includes('--tour')
+  const toaster = process.argv.includes('--toaster')
   const firstVisit = process.argv.includes('--first-visit')
   const phone = process.argv.includes('--phone')
   const paste = process.argv.includes('--paste')
@@ -47,7 +48,7 @@ export async function smokeTest(url) {
       viewport: phone ? {width:390,height:844} : tour || firstVisit ? { width: 820, height: 556 } : { width: 1440, height: 900 },
     })
     // SwiftShader may spend tens of seconds finishing a single frame on CI.
-    page.setDefaultTimeout(120000)
+    page.setDefaultTimeout(toaster ? 240000 : 120000)
     const errors = []
     page.on('pageerror', (error) => {
       errors.push(error.message)
@@ -73,19 +74,9 @@ export async function smokeTest(url) {
       assert.deepEqual(errors, [])
       return
     }
-    if (process.argv.includes('--limits') && url.startsWith('file:')) {
-      // Storage for file URLs can disappear on a fresh navigation. Exercise
-      // saved caps on a stable HTTPS origin, serving the identical build.
-      const { fileURLToPath } = await import('node:url')
-      const path = fileURLToPath(url)
-      const origin = 'https://waterfall.test/'
-      await page.route(origin + '**', (route) => {
-        const {pathname}=new URL(route.request().url())
-        if(pathname==='/version.json')return route.fulfill({path:'dist/version.json'})
-        if(pathname!=='/' && pathname!=='/index.html')return route.fulfill({status:204})
-        return route.fulfill({path, contentType: 'text/html'})
-      })
-      url = origin
+    const limits = process.argv.includes('--limits')
+    if (limits && url.startsWith('file:')) {
+      url = await (await import('./device-limits.mjs')).serveOffline(page, url)
     }
     if (process.argv.includes('--history')) {
       const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } })
@@ -96,7 +87,7 @@ export async function smokeTest(url) {
       console.log('History after a reload passed')
       return
     }
-    await page.goto(url, { timeout: 10000 })
+    await page.goto(url, { timeout: toaster ? 120000 : 10000 })
     const library = process.argv.includes('--library')
     const captureMode = process.argv.includes('--capture')
     const optics = process.argv.includes('--optics')
@@ -110,7 +101,6 @@ export async function smokeTest(url) {
     const crossfader = process.argv.includes('--crossfader')
     const skins = process.argv.includes('--skins')
     const links = process.argv.includes('--links')
-    const limits = process.argv.includes('--limits')
     const windows = process.argv.includes('--windows')
     const probe = process.argv.includes('--probe')
     const photo = process.argv.includes('--photo')
@@ -127,6 +117,7 @@ export async function smokeTest(url) {
       links ||
       pictures ||
       skins ||
+      toaster ||
       crossfader ||
       desktop ||
       studioTest ||
@@ -163,7 +154,7 @@ export async function smokeTest(url) {
     await page
       .locator('.stats')
       .getByText(/WebGPU|Preview/)
-      .waitFor()
+      .waitFor(toaster ? { timeout: 600000 } : {})
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
     if (textures) {
@@ -239,21 +230,30 @@ export async function smokeTest(url) {
       return
     }
     if (links) {
-      await (await import('./links.mjs')).linksTest(page)
+      await (await import('./links.mjs')).linksTest(page, showExplorer)
       assert.deepEqual(errors, [])
       return
     }
     if (skins) {
+      await showExplorer()
       await (await import('./desktops.mjs')).verifyDesktops(page)
       assert.deepEqual(errors, [])
       return
     }
+    if (toaster) {
+      await (await import('./toaster-browser.mjs')).checkToaster(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (crossfader) {
-      await (await import('./crossfader.mjs')).crossfaderTest(page)
+      await (await import('./crossfader.mjs')).crossfaderTest(page, showExplorer)
       assert.deepEqual(errors, [])
       return
     }
     if (desktop) {
+      const current = page.locator('.scene')
+      const original = await current.innerText()
+      assert.ok(original.trim())
       const library = page.locator('preset-browser')
       await page.locator('.scene').click()
       const search = library.getByLabel('Search presets')
@@ -275,12 +275,12 @@ export async function smokeTest(url) {
       await button('Close scene library').click()
       await button('Choose a tour').click()
       await button('Close tours').click()
-      await page.locator('.scene span').filter({ hasText: 'Grand Canyon' }).waitFor()
+      assert.equal(await current.innerText(), original, 'Browsing tours must keep the current scene')
       await page.keyboard.press('f')
       await button('Close tours').waitFor()
       await page.keyboard.press('Escape')
       await button('Close tours').waitFor({ state: 'detached' })
-      await page.locator('.scene span').filter({ hasText: 'Grand Canyon' }).waitFor()
+      assert.equal(await current.innerText(), original, 'Browsing tours must keep the current scene')
       console.log('Keyboard tour browsing preserves the current scene')
       await button('Choose a tour').click()
       await page.getByRole('option', { name: 'Midnight desktop', exact: true }).click()
@@ -513,16 +513,21 @@ export async function smokeTest(url) {
       await page.locator('.scene').press('Enter')
       await page.getByLabel('Search presets').press('Enter')
       await page.locator('preset-browser').waitFor({ state: 'detached' })
-      await (await showExplorer()).open('Render › Light & time')
-      await button('Afterglow').click()
+      const applyOptics = async (name) => {
+        await (await showExplorer()).open('Render › Light & time')
+        const effect = page.locator('optical-controls')
+        await effect.getByLabel('light and time effects preset', { exact: true }).selectOption(name)
+        await effect.getByRole('button', { name: 'Apply light and time effects preset', exact: true }).click()
+        await button('Close Explorer').click()
+      }
+      await applyOptics('Afterglow')
       await button('Probe').click()
       await sample()
       await button('Advance one step (.)').click()
       await sample()
       await page.screenshot({ path: '.cache/time-lens.png' })
-      await button('Off').click()
       await button('Probe').click()
-      await button('Light & time').click()
+      await applyOptics('Off')
       await apps.choose('textures')
       await page.getByRole('combobox', { name: 'Texture mode' }).click()
       await page.getByRole('option', { name: 'Comic ink', exact: true }).click()
@@ -618,6 +623,7 @@ export async function smokeTest(url) {
         assert.equal(await page.getByRole('combobox', { name: 'Texture mode' }).innerText(), look)
         await button('Close Textures').click()
       }
+      await showExplorer()
       await button('Close Explorer').click()
       for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440]) {
         await page.setViewportSize({ width, height: 800 })
@@ -662,6 +668,7 @@ export async function smokeTest(url) {
         await button('Apply').click()
         await page.evaluate((url) => (location.hash = new URL(url).hash), link)
         await page.getByText('Shared scene loaded').waitFor()
+        await button('Keep the opened scene').click()
         await button('View / copy scene JSON (J)').click()
         assert.equal(JSON.parse(await studio.locator('textarea').inputValue()).settings.ball, 'Door')
         await button('Apply').click()
@@ -832,6 +839,8 @@ export async function smokeTest(url) {
     assert.equal(untouched.settings.fire, false)
     assert.equal(untouched.physics.hearth.state, 'Ready')
     await button('Close').click()
+    // The previous picture stays on screen until the new pool can take a drop.
+    await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.switching)
     await page.mouse.click(640, 680)
     await page.keyboard.press('j')
     const tossed = JSON.parse(await studio.locator('textarea').inputValue())

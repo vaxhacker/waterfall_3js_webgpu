@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function renderBrin(page) {
@@ -195,7 +196,7 @@ export async function checkBrin(page) {
     await device.locator('.phrase.Felt').getByRole('slider',{name:'Mix'}).press('Home')
     assert.notEqual(await ridge('Felt'), dragged, 'Muted controls redraw the corresponding voice')
     await preset.selectOption('Orchard')
-    assert.equal(await value('audioBrin'), 0)
+    assert.ok(await value('audioBrin') > 0, 'a chosen sound can be heard')
     assert.equal(await value('audioPad'), 22)
     const volume = device.getByRole('slider', { name: 'Level', exact: true })
     await volume.press('End')
@@ -210,7 +211,7 @@ export async function checkBrin(page) {
     await button('Pin Level').click()
     await button('Unpin Level').click()
     await button('LFO C · Drift').click()
-    await button('Sidechain · Tail').click()
+    await toggleSidechain(button('Sidechain · Tail'))
     assert.deepEqual(await host.evaluate(el => el.events), [
       ['map-lfo', { key: 'audioBrinDrift', bit: 4 }],
       ['map-lfo', { key: 'audioBrinTail', bit: 16 }],

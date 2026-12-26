@@ -126,7 +126,7 @@ export class TourScrub {
     return true
   }
 
-  draw(source: Renderer, output: GPUTexture, device: GPUDevice, display?: DisplayPass) {
+  draw(source: Renderer, output: GPUTexture, device: GPUDevice, display?: DisplayPass, liveBlackout = 0) {
     if (!this.prepared) return
     const { sample, primary, partner } = this.prepared
     this.pending = undefined
@@ -144,10 +144,13 @@ export class TourScrub {
     const live = renderSettings(settings, stage.sim)
     renderer.syncTerrain(live, stage.sim, fieldKey(live) === fieldKey(settings) ? primary : undefined)
     stage.camera.update(output.width / output.height, live.fov, 0, live, stage.sim.terrain, stage.sim)
+    stage.liveBlackout = liveBlackout
+    stage.blackout = sample.blackout
     stage.draw(output, live, 0, 0, 0, 1, display)
     // A large editor can cover most of the shot. Reuse its final pixels in
     // the inspector without another scene render, CPU readback or frame loop.
-    if (this.screen && this.monitor?.paint(device, display?.image ?? output, true)) this.screen.hidden = false
+    const program = sample.blackout || liveBlackout ? output : display?.image ?? output
+    if (this.screen && this.monitor?.paint(device, program, true)) this.screen.hidden = false
     return frame
   }
 

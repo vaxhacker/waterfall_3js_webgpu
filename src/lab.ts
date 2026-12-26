@@ -2,9 +2,11 @@ import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
+import { GraphicsWatch } from './gpu/graphics-watch'
 import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
 import { CameraRig } from './sim/camera'
+import type { Simulation } from './sim/dynamics'
 import { Crossfader, opposite } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
@@ -15,15 +17,20 @@ import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
 import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
+import { PictureReader } from './gpu/picture-reader'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
 import { PalmMonitor } from './gpu/palm-monitor'
 import { MossMonitor } from './gpu/moss-monitor'
 import { MoonfallMonitor } from './gpu/moonfall-monitor'
+import type { MudMonitor } from './gpu/mud-monitor'
+import type { OutfallMonitor } from './gpu/outfall-monitor'
 import { DeerMonitor } from './gpu/deer-monitor'
+import type { FaceMonitor } from './gpu/face-monitor'
 import { TreeMonitor } from './gpu/christmas/monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
 import { ShroomMonitor } from './gpu/shroom-monitor'
+import { TankMonitor } from './gpu/tank-monitor'
 import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
@@ -54,6 +61,7 @@ import { SpatialDisplay } from './gpu/reconstruction'
 import { Renderer } from './gpu/renderer'
 import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
+import { ProgramFade } from './sim/program-fade'
 import { TourScrub } from './gpu/tour-scrub'
 import type { TourPosition } from './sim/tour-scrub'
 import { SceneStills, warmSkipPreview } from './gpu/scene-stills'
@@ -64,6 +72,24 @@ import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflecti
 import { copySettings, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
 
 const log = logger('Sound')
+const pictures = logger('Graphics')
+
+/** Ground that someone is editing, on its way to the picture. */
+interface Following {
+  edited: Settings
+  /** Drawn until then. */
+  shown: Settings
+  /** The worker builds this one. */
+  asked?: Settings | undefined
+  waiting?: (() => boolean) | undefined
+  /** It was asked for and did not come. */
+  missed?: boolean
+  /** Built, and on its way to the graphics card. */
+  coming?: Settings | undefined
+  /** The scene before plays on until the ground is there, so it comes in one piece. */
+  cut?: boolean
+}
+const sameLand = (a: Settings, b: Settings) => a === b || fieldKey(a) === fieldKey(b)
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -76,6 +102,7 @@ export class Lab {
   readonly stats = new FrameLog()
   readonly budget = new DeviceBudget()
   readonly stage = new Stage(this.budget)
+  readonly programFade = new ProgramFade()
   limitsSaved = true
   reflectionsSaved = true
   liteStart = false
@@ -152,13 +179,13 @@ export class Lab {
   private get renderer() {
     return this.stage.renderer
   }
-  /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
-  get land() { return this.ready ? this.renderer?.land : undefined }
+  /** The ground with the rock of a slope, and without the boulders someone put on it. Deer and trees keep to it. */
+  get land() { return this.ready ? this.renderer?.ground : undefined }
   readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
+    const settings = renderSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
     return {
       settings,
       time: sim.time,
@@ -187,6 +214,11 @@ export class Lab {
   }
   get live() {
     return liveSettings(this.rock.view(this.settings), this.sim, this.chain)
+  }
+  /** The same values for reading only: a view, whose own keys are just its
+   * changes. To spread, list, keep or send them, ask for `live`. */
+  get glance() {
+    return renderSettings(this.rock.view(this.settings), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -232,7 +264,7 @@ export class Lab {
       // from, and the land and the boulders stay where that one has them.
       return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, Object.assign(copySettings(settings), { audioLevel }))
     }
-    this.settings = apply(this.settings)
+    this.restyle(apply(this.settings))
     for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) {
       slot.settings = apply(slot.settings)
       if (slot.before) slot.before.settings = apply(slot.before.settings)
@@ -242,6 +274,8 @@ export class Lab {
   applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
     const saved: unknown = JSON.parse(text)?.crossfader
     const mix = saved === undefined ? undefined : Crossfader.restore(saved)
+    // Reading it moves the camera and the water already.
+    const last = this.copyLast()
     const { index, settings } = restoreScene(text, this.camera, this.sim)
     // An invalid import must leave the current tour or A/B mix intact.
     // restoreScene validates the whole file before writing any live state.
@@ -256,7 +290,8 @@ export class Lab {
     this.holdVolume()
     this.audio.clearTail()
     this.prepareSwitch(this.settings)
-    this.renderer?.clear()
+    this.keepLast(last)
+    if (!this.last) this.renderer?.clear()
     this.invalidate()
   }
   tool: Tool = 'Orbit'
@@ -267,6 +302,8 @@ export class Lab {
   /** The last picture stays while the next scene gets ready, long enough to
    * look like a missed click. Called again when it ends. */
   onWait = (_waiting: boolean) => {}
+  /** Someone chose a scene that the one on screen still plays on for. */
+  awaitsChoice = () => false
   beforeRender = (_elapsed: number) => {}
   /** A pause keeps the camera where it is as well. Asked before every picture. */
   holdsCamera = () => false
@@ -346,6 +383,8 @@ export class Lab {
     this.onStats()
   }
   onError = (_reason: string, _cause?: unknown) => {}
+  /** Zero once a replacement device has completed its first picture. */
+  onRecovery = (_attempt: number) => {}
   /** The canvas holds a new picture. Copy it now, before it is presented. */
   onDrawn = (_canvas: HTMLCanvasElement) => {}
   private canvas?: HTMLCanvasElement
@@ -387,7 +426,7 @@ export class Lab {
     return this.drawPicture(index, signal)
   }
   /** The preview the stage is drawing. */
-  private previewClaim?: object
+  private stopPreview: (() => void) | undefined
   private previewStage: Stage | undefined
   private scrub: TourScrub | undefined
   private restoreCurtain: (() => void) | undefined
@@ -427,6 +466,7 @@ export class Lab {
     this.invalidate()
   }
   readonly readBeamClock = () => this.renderer?.beamClock
+  readonly readWasteTurn = () => this.renderer?.wasteTurn ?? 0
   readonly readSails = () => this.renderer?.sailTurns
   readonly readInk = () => this.renderer?.inkTurns
   private glass?: GlassMonitor
@@ -437,13 +477,52 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | ShroomMonitor>()
+  private pictureReader?: PictureReader
+  private lastPicture = -Infinity
+  private stopPicture() {
+    if (!this.pictureReader) return
+    this.pictureReader.destroy()
+    delete this.pictureReader
+    this.lastPicture = -Infinity
+    this.chain.scene?.picture?.reset()
+    this.chain.previewPicture?.reset()
+  }
+  private readPicture(device: GPUDevice, output: GPUTexture, s: Settings, now: number) {
+    if (this.sim.paused || this.capture || (!this.chain.scene?.picture && !this.chain.previewPicture))
+      return this.stopPicture()
+    if (now - this.lastPicture < 80) return
+    try {
+      this.capturePicture(device, output, s, now)
+    } catch (error) {
+      this.stopPicture()
+      this.lastPicture = now + 5000
+      pictures.error('Color sampling paused. The simulation continues.', error)
+    }
+  }
+  private capturePicture(device: GPUDevice, output: GPUTexture, s: Settings, now: number) {
+    const { chain, sim } = this
+    const live = chain.scene?.picture, preview = chain.previewPicture
+    if (this.pictureReader?.device !== device) {
+      this.stopPicture()
+      this.pictureReader = new PictureReader(device)
+      this.lastPicture = -Infinity
+    }
+    const reader = this.pictureReader, sampled = sim.time, aspect = output.width / output.height
+    if (reader.read(output, pixels => {
+      if (reader !== this.pictureReader || this.device !== device || this.disposed || this.sim !== sim ||
+          sim.time < sampled || sim.time - sampled > .5 || sim.paused || this.capture) return
+      if (live && live === chain.scene?.picture) live.receive(pixels, s, aspect)
+      if (preview && preview === chain.previewPicture) preview.receive(pixels, s, aspect)
+    })) this.lastPicture = now
+  }
+
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
     const scene = view && !('view' in view) ? view : undefined
     const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
-      : 'cut' in view ? new SceneMonitor(canvas, view) : 'shrooms' in view ? new ShroomMonitor(canvas, view)
+      : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'tank' in view ? new TankMonitor(canvas, view) : 'mud' in view ? view.open(canvas) : 'outfall' in view ? view.open(canvas)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
@@ -508,6 +587,9 @@ export class Lab {
     for (const monitor of this.videoMonitors)
       if (!(monitor instanceof LoupeMonitor) && monitor.deferred) return true
     return false
+  }
+  prepareBuildings() {
+    if (this.ready && !this.disposed) this.renderer?.prepareBuildings(this.budget.render(this.live))
   }
   prepareFlood() {
     if (this.ready && !this.disposed) void this.renderer?.prepareFlood(this.budget.render(this.live))
@@ -580,16 +662,14 @@ export class Lab {
         this.onNotice('Probe unavailable on this device', error)
       }
     } finally {
-      this.pendingProbe = false
+      if (renderer === this.renderer) this.pendingProbe = false
     }
   }
-  readonly pacer = new FramePacer()
+  pacer = new FramePacer()
   adapterLabel = 'WebGPU'
-  private readonly sampleGpu = (ms: number) => {
-    this.pacer.measure(ms)
-  }
+  private sampleGpu = this.pacer.measure.bind(this.pacer)
   private get pointerTool() {
-    return this.tool === 'Drop' && this.live.ball === 'Stick' ? 'Stick' : this.tool
+    return this.tool === 'Drop' && this.glance.ball === 'Stick' ? 'Stick' : this.tool
   }
   private drag?: { x: number; y: number; action: Tool | 'Stick' | 'pan'; point: Vector3; lens:boolean }
   private pointers = new Map<number, Vector3>()
@@ -598,50 +678,68 @@ export class Lab {
   private readonly compact = appleMobile()
   private opening?: MobileStart | undefined
   private failed = false
+  private readonly graphics = new GraphicsWatch()
+  private generation = 0
+  private retryTimer = 0
+  private retryAfter = 0
+  get recovering() {
+    return this.generation > 0 && !this.ready && !this.disposed && !this.failed
+  }
 
   async start(canvas: HTMLCanvasElement) {
     try {
-      await this.initialize(canvas)
+      this.canvas = canvas
+      this.watchSize ??= new ResizeObserver(() => { this.shown = undefined })
+      this.watchSize.observe(canvas)
+      if (this.compact) this.opening = mobileStart()
+      const recover = this.opening?.begin()
+      const saved = loadLimits()
+      this.budget.halfReflections = loadHalfReflections()
+      this.handheld = handheldScreen()
+      const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
+      this.liteStart = lite !== null
+      if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
+      else if (saved) this.budgetFor(saved)
+      this.syncMotion()
+      this.motionPreference.addEventListener('change', this.syncMotion)
+      await this.initialize(canvas, 0, !this.liteStart && !saved)
     } catch (error) {
-      this.fail(error instanceof Error ? error.message : String(error), error)
+      if (!this.generation) this.fail(error instanceof Error ? error.message : String(error), error)
     }
   }
 
-  private async initialize(canvas: HTMLCanvasElement) {
-    this.canvas = canvas
-    this.watchSize ??= new ResizeObserver(() => { this.shown = undefined })
-    this.watchSize.observe(canvas)
+  private async initialize(canvas: HTMLCanvasElement, generation: number, autoFit = false) {
+    // A slow request, upload or compilation can finish after another attempt
+    // has already put a new device on this same canvas.
+    const current = () => generation === this.generation && !this.disposed && !this.failed
+    const progress = (step: number, label: string) => {
+      if (!current()) return
+      if (!generation) return this.onLoading(step, label)
+      // Let slow devices progress through startup. Bound each step, including
+      // a requestDevice or first submission that never settles.
+      clearTimeout(this.retryTimer)
+      this.retryTimer = window.setTimeout(() => {
+        if (current() && !this.ready) this.interrupt('The graphics restart timed out. ' + label)
+      }, this.pacer.software ? 180_000 : 30_000)
+    }
     this.pacer.compact = this.compact
-    if (this.compact) this.opening = mobileStart()
-    const recover = this.opening?.begin()
-    const saved = loadLimits()
-    this.budget.halfReflections = loadHalfReflections()
-    this.handheld = handheldScreen()
-    const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
-    this.liteStart = lite !== null
-    if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
-    else if (saved) this.budgetFor(saved)
-    this.syncMotion()
-    this.motionPreference.addEventListener('change', this.syncMotion)
-    this.onLoading(2, 'Starting graphics')
+    progress(2, 'Starting graphics')
     const { adapter, device } = await takeGraphics()
+    if (!current()) return device.destroy()
     const context = canvas.getContext('webgpu')
     if (!context) {
       device.destroy()
       throw new Error('This browser could not initialize a WebGPU canvas.')
     }
     this.stats.gpuAvailable = device.features.has('timestamp-query')
-    if (this.disposed) {
-      device.destroy()
-      return
-    }
     this.context = context
     this.device = device
     void device.lost.then(({ message }) => {
-      const detail = message ? ' ' + message : ''
-      this.fail('Graphics device lost.' + detail)
+      if (current()) this.interrupt('Graphics device lost.' + (message ? ' ' + message : ''))
     })
-    device.addEventListener('uncapturederror', (event) => this.fail(event.error.message))
+    device.addEventListener('uncapturederror', (event) => {
+      if (current()) this.interrupt(event.error.message, event.error)
+    })
     this.format = navigator.gpu.getPreferredCanvasFormat()
     const format = this.format
     context.configure({
@@ -657,11 +755,11 @@ export class Lab {
     this.adapterLabel = [this.pacer.software ? 'Software adapter' : 'WebGPU', label]
       .filter(Boolean)
       .join(' · ')
-    if (!this.liteStart && !saved) {
+    if (autoFit || (this.fit && this.fit.software !== this.pacer.software)) {
       this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld, label, this.compact)
       this.budgetFor(this.fit.limits)
     }
-    this.onLoading(3, 'Loading terrain and textures')
+    progress(3, 'Loading terrain and textures')
     // Count both parallel jobs in completion order, including cache hits.
     // A software adapter can never leave the two lightest tiers. Don't
     // allocate the full desktop atlas before we even draw its first frame.
@@ -669,53 +767,62 @@ export class Lab {
     const textureSize = this.compact ? 512 : materialSide(this.handheld, this.budget.limits, this.fit?.software === false)
     let first = true
     const waitingFor = (label: string) => {
-      if (first && !this.disposed && !this.failed) this.onLoading(4, label)
+      if (first) progress(4, label)
       first = false
     }
     // A phone or tablet keeps one step after another, to stay within its memory.
-    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, await takePipelines())
+    const early = generation || this.pacer.software || this.handheld ? undefined : await takePipelines()
+    if (!current()) return
+    const initial = this.budget.render(this.settings)
+    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial)
     const [maps, opening, createRenderer] = await Promise.all([
-      loadRock(device, () => this.invalidate(), textureSize).then((atlas) => {
+      loadRock(device, () => { if (current()) this.invalidate() }, textureSize).then((atlas) => {
+        if (current()) this.maps = atlas
+        else {
+          streamedMaps(atlas)?.stop()
+          atlas.destroy()
+        }
         waitingFor('Loading terrain')
         return atlas
       }),
       loadScans().then(() => {
         waitingFor('Loading textures')
-        return { ready: this.disposed || this.failed ? undefined : landscapes.opening(this.budget.render(this.settings)) }
+        return { ready: current() ? landscapes.opening(this.budget.render(this.settings)) : undefined }
       }),
       // Software adapters serialize pipeline compilation and texture uploads.
       // Put the initial atlas first so its copies cannot block on compilation.
-      this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format),
+      this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format, false, initial),
     ])
-    this.maps = maps
-    if (this.disposed || this.failed) return
-    this.onLoading(5, 'Building the landscape')
+    if (!current()) return
+    progress(5, 'Building the landscape')
     await opening.ready
-    if (this.disposed || this.failed) return
+    if (!current()) return
     // On iOS, finish the atlas upload before compiling one pipeline at a
     // time. Do not overlap ten Metal compilations and the terrain build.
     let create = overlap ?? createRenderer
     if (this.compact) {
       await device.queue.onSubmittedWorkDone()
-      if (this.disposed || this.failed) return
-      this.onLoading(5, 'Preparing shaders')
-      create = await Renderer.prepare(device, format, true)
-      if (this.disposed || this.failed) return
+      if (!current()) return
+      progress(5, 'Preparing shaders')
+      create = await Renderer.prepare(device, format, true, initial)
+      if (!current()) return
     }
-    create ??= Renderer.begin(device, format)
+    create ??= Renderer.begin(device, format, initial)
     const renderer = await create(maps, this.budget.render(this.settings))
-    if (this.disposed || this.failed) return renderer.destroy()
+    if (!current()) return renderer.destroy()
     this.stage.attach(renderer)
     landscapes.shaders = (s) => this.renderer?.prepareLand(this.budget.render(s))
     // The plain passes are there. A land with its own would compile them in its first frame.
     await landscapes.shaders(this.settings)
-    if (this.disposed || this.failed) return
+    if (!current()) return
     this.waitingForScene = this.otherDeck()
-    this.onLoading(6, 'Rendering the first frame')
+    progress(6, 'Rendering the first frame')
+    this.invalidate()
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
+    if (generation) this.advance(this.before)
   }
-  private readonly previewPacer = new PreviewPacer()
+  private previewPacer = new PreviewPacer()
   // Only the material atlas and compiled pipelines are shared. Time, camera,
   // wave buffers and render targets belong to this single hovered scene.
   readonly preview = (
@@ -727,7 +834,8 @@ export class Lab {
   ) => {
     const device = this.device,
       context = canvas.getContext('webgpu')
-    if (!context || !device || !this.renderer) return () => {}
+    if (!context || !device || !this.renderer || this.recovering) return () => {}
+    this.stopPreview?.()
     const track = new SlideTrack()
     let options = slides?.()
     let current = index
@@ -746,8 +854,6 @@ export class Lab {
     clearTimeout(this.previewExpiry)
     this.previewStage ??= new Stage(this.budget)
     const stage = this.previewStage
-    const claim = {}
-    this.previewClaim = claim
     stage.sim.clear()
     stage.renderer?.clear()
     const controller = new AbortController()
@@ -823,6 +929,9 @@ export class Lab {
         if (this.disposed || signal.aborted) return
         canvas.dataset.time = time
         if (pace.software) frame = requestAnimationFrame(draw)
+      }, () => {
+        pace.complete(id, performance.now())
+        if (!signal.aborted) stop()
       })
       if (!pace.software) frame = requestAnimationFrame(draw)
     }
@@ -855,38 +964,112 @@ export class Lab {
         partnerReady = true
       }
     }
-    pace.open(signal, () => void start())
-    return () => {
+    const stop = () => {
+      if (signal.aborted) return
       controller.abort()
       offer?.()
       cancelAnimationFrame(frame)
       if (slides) present(canvas)
       context.unconfigure()
-      // A new preview can start before the last one stops. The stage is its
-      // now, so leave it running.
-      if (this.previewClaim !== claim) return
+      this.stopPreview = undefined
       stage.cancel()
       this.previewExpiry = window.setTimeout(() => {
         stage.destroy()
         this.previewStage = undefined
       }, 1600)
     }
+    this.stopPreview = stop
+    pace.open(signal, () => void start().catch(error => {
+      if (signal.aborted) return
+      pictures.warn('The scene preview stopped', error)
+      stop()
+    }))
+    return stop
   }
-  private fail(reason: string, cause?: unknown) {
-    // A single device loss can reject the frame fence and several pipelines.
-    // Keep the first useful error and prevent a late ready event hiding it.
-    if (this.failed || this.disposed) return
-    this.failed = true
+  /** Stop work that belongs to this device. Keep the CPU landscape cache,
+   * camera, both sides of a mix, the audio graph and the broadcast alive. */
+  private releaseGraphics() {
+    this.stopPreview?.()
+    clearTimeout(this.previewExpiry)
+    this.scrubTour()
+    this.previewStage?.destroy()
+    this.previewStage = undefined
+    this.stills?.dispose()
+    this.stills = undefined
+    this.spatial?.destroy()
+    delete this.spatial
+    this.glass?.close()
+    this.skyMonitor?.close()
+    this.poolMonitor?.close()
+    for (const monitor of this.videoMonitors) monitor.close()
+    if (this.maps) {
+      streamedMaps(this.maps)?.stop()
+      this.maps.destroy()
+      delete this.maps
+    }
+    this.stage.releaseGraphics()
+    this.device?.destroy()
+    delete this.device
+    this.hdrActive = false
+  }
+  private stopFrame(reason: string) {
+    this.stopPicture()
+    clearTimeout(this.retryTimer)
     this.reportWait(false)
     this.opening?.mark()
     this.exposure?.abort(new Error(reason))
     this.capture?.cancel(reason)
     this.capture = undefined
     cancelAnimationFrame(this.frame)
-    if (!this.ready) {
-      if (this.maps) streamedMaps(this.maps)?.stop()
-      this.device?.destroy()
+    this.frame = 0
+  }
+  private interrupt(reason: string, cause?: unknown) {
+    if (this.failed || this.disposed) return
+    const canvas = this.canvas, attempt = this.graphics.retry()
+    if (!attempt || !canvas) return this.fail(reason, cause)
+    // Chrome may take several seconds to restart its GPU process. A quick
+    // rejection must not spend both attempts before it is back.
+    if (attempt === 1) this.retryAfter = performance.now() + 5000
+    // Retire callbacks before destroying the device. Several fences and the
+    // lost promise can all report the same failure, in any order.
+    const generation = ++this.generation
+    this.ready = false
+    this.stopFrame(reason)
+    pictures.warn('Restarting graphics', [reason, this.adapterLabel, 'Attempt ' + attempt].join('\n'))
+    this.onRecovery(attempt)
+    this.releaseGraphics()
+    this.pacer = new FramePacer()
+    this.sampleGpu = this.pacer.measure.bind(this.pacer)
+    this.previewPacer = new PreviewPacer()
+    this.drawn = this.last = this.following = this.waitingForScene = undefined
+    this.ahead = this.guessing = undefined
+    this.lastPrefetch = ''
+    this.frames = 0
+    this.fit?.suspend()
+    this.stats.suspend()
+    this.budget.resetClock()
+    this.pendingProbe = false
+    this.resetProbe()
+    // Do not write a lower profile over the user's choice.
+    if (attempt > 1 || (typeof GPUOutOfMemoryError !== 'undefined' && cause instanceof GPUOutOfMemoryError)) {
+      this.liteStart = true
+      this.fit = undefined
+      this.budgetFor(laptopStart(this.budget.limits, 'ultra'))
     }
+    this.retryTimer = window.setTimeout(() => {
+      void this.initialize(canvas, generation).catch(error => {
+        if (generation === this.generation) this.interrupt(error instanceof Error ? error.message : String(error), error)
+      })
+    }, attempt === 1 ? 250 : Math.max(1500, this.retryAfter - performance.now()))
+  }
+  private fail(reason: string, cause?: unknown) {
+    // A single device loss can reject the frame fence and several pipelines.
+    // Keep the first useful error and prevent a late ready event hiding it.
+    if (this.failed || this.disposed) return
+    this.failed = true
+    this.stopFrame(reason)
+    if (!this.ready || this.generation) this.releaseGraphics()
+    this.ready = false
     this.onError(reason || 'The browser stopped the WebGPU device.', cause)
   }
   dispose() {
@@ -896,20 +1079,15 @@ export class Lab {
     this.capture = undefined
     this.disposed = true
     this.watchSize?.disconnect()
+    clearTimeout(this.retryTimer)
     cancelAnimationFrame(this.frame)
-    clearTimeout(this.previewExpiry)
-    this.scrubTour()
-    this.previewStage?.destroy()
-    this.stills?.dispose()
-    this.spatial?.destroy()
+    this.stopPicture()
+    this.releaseGraphics()
     delete this.glass
-    for (const monitor of this.videoMonitors) monitor.close()
     this.videoMonitors.clear()
     this.miniatures.dispose()
-    if (this.maps) streamedMaps(this.maps)?.stop()
-    this.stage.destroy()
+    this.stage.cancel()
     landscapes.dispose()
-    this.device?.destroy()
     this.chain.disconnect()
     this.audio.close()
   }
@@ -921,6 +1099,8 @@ export class Lab {
     // hear of a pause and the volume.
     if (!this.waitingForScene) this.tended = undefined
     this.waitingForScene = undefined
+    // What was being dragged comes as a whole too, and nothing on the way there.
+    if (this.following) this.following = { edited: this.following.edited, shown: this.following.shown, cut: true }
     if (!this.ready || !renderer) return
     const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
     // Drawing a new effect compiles it on the thread that presents the page,
@@ -958,6 +1138,17 @@ export class Lab {
     if (this.following) this.following.edited = this.settings
     else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
   }
+  /** A scene has come with a cut, and an edit that is still in the hand goes along.
+   * Ground on its way for the scene before is not for this one. */
+  arrive(authored: Settings) {
+    this.following = undefined
+    this.follow(authored)
+  }
+  /** Take settings that only look or sound different. Ground that is still being built goes on for them. */
+  restyle(settings: Settings) {
+    if (this.following?.edited === this.settings) this.following.edited = settings
+    this.settings = settings
+  }
   /** A morph stops between two scenes, and the blend is a scene of its own from
    * now on. A lake cliff is cut anew for its falls, by the worker. Until then
    * the frame keeps the land that the blend stood on. */
@@ -982,31 +1173,65 @@ export class Lab {
     const { stage, following } = this
     return stage.waitsAt ?? (following && stage.crosses(incoming) ? stage.progress : undefined)
   }
-  private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
+  private following: Following | undefined
   /** The settings to draw now. The newest edit is built next, not every step. */
   private settingsToDraw() {
     const { settings, following } = this, renderer = this.renderer!
     renderer.keepsLand = false
     // A picture carries the newest settings, so it has to show them.
-    if (following?.edited === settings && !this.capture) {
-      if (following.waiting?.()) return this.meanwhile(following.shown)
-      const { asked } = following
-      this.dirty = true
-      if (asked && landscapes.has(asked)) following.shown = asked
-      following.asked = settings
-      following.waiting = asked === settings ? undefined : landscapes.request(settings)
-      if (following.waiting) return this.meanwhile(following.shown)
-    }
-    // Its landscape is ready, or without a worker the page has to build it.
+    if (following?.edited === settings && !this.capture && this.awaitsLand(following, renderer)) return this.meanwhile(following)
     this.following = undefined
-    if (following) this.stage.replan(settings)
+    if (following) {
+      this.dirty = true
+      this.stage.replan(settings)
+    }
     return this.capture ? settings : this.withRock(settings)
   }
+  /** Take the edited land one step further: the worker builds it, then the
+   * graphics card gets it piece by piece, while the worker builds the next.
+   * Whether the picture still has to wait for the newest one. */
+  private awaitsLand(following: Following, renderer: Renderer): boolean {
+    const { edited } = following
+    if (renderer.matches(edited)) return false
+    if (following.asked && !following.coming && !following.waiting?.()) {
+      const there = landscapes.has(following.asked), newest = sameLand(following.asked, edited)
+      // Another scene can take its place in the line, so it is asked for twice.
+      // Without a worker the page has to build it.
+      if (!there && newest && following.missed) return false
+      following.missed = !there && newest
+      if (there) following.coming = following.asked
+      following.asked = undefined
+    }
+    let landed = false
+    if (following.coming && (following.cut || renderer.bring(following.coming))) {
+      following.shown = following.coming
+      following.coming = undefined
+      if (sameLand(following.shown, edited)) return false
+      landed = this.dirty = true
+    }
+    if (following.asked || (following.coming && sameLand(following.coming, edited))) return true
+    following.asked = edited
+    following.waiting = landscapes.request(edited)
+    // What is there already can come at once. Only one land comes in a frame.
+    return landed || !!following.coming || !!following.waiting || this.awaitsLand(following, renderer)
+  }
   /** While the worker builds: the old scene, or the new one if only its slide needs other land. */
-  private meanwhile(shown: Settings) {
-    const { settings } = this, renderer = this.renderer!
+  private meanwhile(following: Following) {
+    const { settings } = this, { audioLevel } = settings, { shown } = following, renderer = this.renderer!
     renderer.keepsLand = renderer.carries(settings)
-    return renderer.keepsLand ? this.withRock(settings) : shown
+    if (renderer.keepsLand) return this.withRock(settings)
+    // The volume has nothing to do with the ground, so it never waits for that.
+    if (shown.audioLevel !== audioLevel) following.shown = carryFeedback(shown, Object.assign(copySettings(shown), { audioLevel }))
+    return following.shown
+  }
+  /** An LFO can move loose stones too, as where it stops a river. Their land
+   * comes the same way as an edited one. */
+  private keepLand(live: Settings) {
+    const renderer = this.renderer!
+    if (this.capture || renderer.matches(live) || !Object.keys(live.routes).length || !renderer.carries(live)) return
+    if (this.following || landscapes.request(live) || (landscapes.has(live) && !renderer.bring(live))) renderer.keepsLand = true
+    // It may have taken the place of the next scene of a tour.
+    else this.stage.replan(live)
   }
   private withRock(settings: Settings) {
     const held = this.rock.view(settings) !== settings, drawn = this.rock.next(settings, performance.now() / 1000)
@@ -1020,9 +1245,11 @@ export class Lab {
     // The new scene may play in the same voices. No echo of the old one stays.
     this.audio.clearTail()
     this.stage.cancel()
-    this.sim.clear()
     this.prepareSwitch(this.settings)
-    this.renderer?.clear()
+    this.keepLast(this.waitingForScene && this.copyLast())
+    this.sim.clear()
+    // Its waves go on as well. They are gone once the next scene comes.
+    if (!this.last) this.renderer?.clear()
     this.camera.frame(framing)
     this.invalidate()
   }
@@ -1033,7 +1260,7 @@ export class Lab {
   // Hold the display clock as well as the simulation. The frozen frame may
   // be in mid-transition, at a live sidechain peak or during an orbit.
   beginPhoto() {
-    if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.stage.waitingForPartner)
+    if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.following || this.stage.waitingForPartner)
       return 'Wait for the scene to finish loading.'
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.photoOpen = true
@@ -1071,13 +1298,14 @@ export class Lab {
       await maps?.settle(signal)
       signal.throwIfAborted()
       await device.queue.onSubmittedWorkDone()
+      signal.throwIfAborted()
       return await renderPhoto(
         device, plan,
         (image, offset) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail }),
         json, signal, report, review,
       )
     } finally {
-      if (!this.disposed) this.stage.releasePhoto()
+      if (!this.disposed && device === this.device) this.stage.releasePhoto()
       this.exposure = undefined
       this.invalidate()
     }
@@ -1086,6 +1314,7 @@ export class Lab {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
     const request = new FrameCapture(clipboard)
+    this.stopPicture()
     this.capture = request
     this.invalidate()
     if (clipboard) this.onNotice('Preparing PNG…')
@@ -1103,13 +1332,13 @@ export class Lab {
   }
   private editTool(patch: Partial<Pick<Settings, 'path' | 'pourX' | 'pourZ'>>) {
     const base = this.crossfader?.active.settings ?? this.settings
-    const next = carryFeedback(base, { ...base, ...patch })
+    // In a tour this can be a blend. A copy knows the scene it came from, so the
+    // boulders and the land stay where that one has them.
+    const next = carryFeedback(base, Object.assign(copySettings(base), patch))
     if (this.crossfader) {
       this.crossfader.edit(next)
-      const frame = this.crossfader.frame()
-      this.settings = frame.settings
-      this.stage.scrub(frame)
-    } else this.settings = next
+      this.fade(this.crossfader.frame())
+    } else this.restyle(next)
   }
   bullet() {
     this.camera.auto = !this.camera.auto
@@ -1132,6 +1361,92 @@ export class Lab {
   // unrelated catalog entry evict the next cue from the worker queue.
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
+  /** What the last picture showed, if that was a single scene. */
+  private drawn: { scene: Settings; sim: Simulation; renderer: Renderer } | undefined
+  /** The scene before, which plays on until the next one can be drawn. */
+  private last: { scene: Settings; sim: Simulation; camera: CameraRig; renderer: Renderer; at: number } | undefined
+  /** The next scene starts in the same water and camera. So copies of both go on
+   * for the scene before. In the middle of a morph or a fade the picture stays
+   * as it is. */
+  private copyLast(): typeof this.last {
+    const { drawn, stage: { sim, camera, renderer } } = this
+    if (this.last || !drawn || drawn.sim !== sim || drawn.renderer !== renderer) return
+    return { scene: drawn.scene, sim: sim.forkForPhoto(), camera: camera.fork(), renderer, at: this.before }
+  }
+  private keepLast(last: typeof this.last) {
+    this.drawn = undefined
+    if (!last || !this.waitingForScene) return
+    this.last = last
+    this.chain.moveWater(this.sim, last.sim)
+  }
+  /** One more picture of the scene before. Its sound goes on by itself, and the
+   * tour and the hands on the controls belong to the next one already. */
+  private playOn(now: number) {
+    const { last, stage, chain, canvas, context, device } = this
+    if (!last || !canvas || !context || !device || this.capture || this.scrub || last.renderer !== stage.renderer || !stage.single) return
+    if (this.sim.paused) {
+      last.at = now
+      return
+    }
+    if (!this.pacer.allow(now, true) || !this.budget.allow(now)) return
+    const { scene, sim, camera } = last, next = { sim: stage.sim, camera: stage.camera }
+    const dt = Math.min(0.1, Math.max(0, (now - last.at) / 1000))
+    last.at = now
+    if (chain.mode && chain.mode !== 'Water') chain.tick(renderSettings(scene, sim, chain), dt)
+    const settings = renderSettings(scene, sim, chain)
+    chain.syncWater(sim, settings)
+    camera.advance(dt, settings, this.keys)
+    chain.observeArea(settings, sim, camera.camera)
+    const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
+    camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
+    Object.assign(stage, { sim, camera })
+    // The worker is busy with the next scene. Loose stones that an LFO moves stay as they are.
+    last.renderer.keepsLand = true
+    try {
+      this.paint(context.getCurrentTexture(), live, steps, dt)
+    } finally {
+      Object.assign(stage, next)
+    }
+    this.submitted(device, now)
+  }
+  /** The camera of the picture on screen, which a hand on it turns. */
+  private get view() {
+    return this.last?.camera ?? this.camera
+  }
+  /** The next scene can be drawn. */
+  private endLast() {
+    if (!this.last) return
+    this.last = undefined
+    this.renderer?.clear()
+  }
+  private paint(output: GPUTexture, live: Settings, steps: number, dt: number) {
+    const renderer = this.renderer!
+    // Save stills at native resolution inside the device cap. An
+    // ordinary video recording keeps the live scale for pacing.
+    const reconstruct = this.budget.limits.renderScale < 100 && !this.capture
+    if (reconstruct) this.spatial ??= new SpatialDisplay(this.device!)
+    else this.spatial?.clear()
+    const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
+    // Stills, fixed-size recordings and scored tests keep the full reflection.
+    renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
+    renderer.finishTrees = !!this.capture
+    renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
+    const growing = this.stage.draw(
+      output,
+      live,
+      steps,
+      dt,
+      0,
+      this.recordSize || this.capture ? 1 : this.governor.incomingScale,
+      display,
+    )
+    renderer.gradePreview = undefined
+    renderer.gpuSample = undefined
+    // The first picture on a replacement device is a trial. Wait for its
+    // completion before replacing the picture held by ON AIR.
+    if (!this.capture && !this.recovering) this.onDrawn(this.canvas!)
+    return growing
+  }
   /** The picture still shows the scene before. `onWait` tells it only once the wait is long. */
   get switching() {
     return !!this.waitingForScene
@@ -1144,47 +1459,73 @@ export class Lab {
     job?: { frames: number; last: number; longest: number } | undefined
     /** Frames have been seen to go on while an effect compiled. */
     smooth: boolean
+    /** Or an effect held them up. */
+    stops: boolean
     mixed: boolean
     from: number
+    /** Stops of a tour that lack nothing. */
+    known: WeakSet<Settings>
   } | undefined
   /** A look of the scene, or of a window that has just opened, compiled during this report. */
   private lookCompiled = false
-  /** An effect compiled during this report, behind a scene that held its pace until then.
+  /** An effect of the scene that comes next compiled during this report. */
+  private compiled = false
+  /** An effect compiled during this report, for the next scene or behind one that held its pace until then.
    * Whatever slow frames that brought say nothing about the size the device can hold. */
   private get besideEffect() {
     // Compiling alone does not hold a picture this slow for long. The scene is too heavy, and a first visit compiles for half a minute.
-    return (this.lookCompiled && this.fps >= 20) || (!!this.ahead?.mixed && this.ahead.from === this.index)
+    return this.compiled || (this.lookCompiled && this.fps >= 20) || (!!this.ahead?.mixed && this.ahead.from === this.index)
   }
+  /** The stops of a tour after the next one, in the order they come. */
+  comingScenes: () => Iterable<Settings> = () => []
+  /** The effects of the scene that probably comes next, while they compile. */
+  private guessing: Promise<unknown> | undefined
   /** While a scene plays, compile the effects of all the others, one at a time.
    * Some take seconds, and picking their scene would hold the last picture that
    * long. Phones save their battery, and a software adapter needs the time.
    * Firefox draws nothing while an effect compiles. So a quick one goes first,
    * and only once frames kept coming do the slow ones follow. */
-  private lookAhead() {
+  private lookAhead(coming = false) {
     const { renderer, fit } = this
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
-    this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, mixed: false, from: -1 }
+    this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, stops: false, mixed: false, from: -1, known: new WeakSet() }
     const { ahead } = this
     const start = performance.now()
+    const begin = (settings: Settings) => {
+      const compiled = renderer.compileAhead(this.budget.render(settings))
+      if (!compiled) return false
+      const begun = performance.now(), job = { frames: 0, last: begun, longest: 0 }
+      ahead.job = job
+      ahead.mixed = true
+      ahead.from = this.index
+      void compiled.then(() => {
+        if (ahead !== this.ahead) return
+        ahead.job = undefined
+        const now = performance.now(), longest = Math.max(job.longest, now - job.last)
+        if (job.frames > 1 && longest < (now - begun) / 2) ahead.smooth = true
+        // Whatever held the picture still that long must not happen again.
+        if (longest > 300 && longest > 0.8 * (now - begun) && this.drawing) {
+          ahead.stops = true
+          ahead.slow = ahead.quick = []
+        }
+      }, () => { ahead.job = undefined; ahead.stops = true })
+      return true
+    }
+    // In a tour the program knows what comes. The next stop is ready, so go on with those after it.
+    if (coming) {
+      if (!ahead.job && !ahead.stops) for (const settings of this.comingScenes()) {
+        if (ahead.known.has(settings)) continue
+        if (begin(settings)) return
+        ahead.known.add(settings)
+      }
+      return
+    }
     while (!ahead.job && performance.now() - start < 1) {
       const scenes = ahead.smooth && ahead.slow.length ? ahead.slow : ahead.quick
       const [scene] = scenes
       if (scene === undefined) return
-      const compiled = renderer.compileAhead(this.budget.render(preset(scene)))
-      if (compiled) {
-        const begun = performance.now(), job = { frames: 0, last: begun, longest: 0 }
-        ahead.job = job
-        ahead.mixed = true
-        ahead.from = this.index
-        void compiled.then(() => {
-          ahead.job = undefined
-          const now = performance.now(), longest = Math.max(job.longest, now - job.last)
-          if (job.frames > 1 && longest < (now - begun) / 2) ahead.smooth = true
-          // Whatever held the picture still that long must not happen again.
-          if (longest > 300 && longest > 0.8 * (now - begun) && this.drawing) ahead.slow = ahead.quick = []
-        })
-      } else scenes.shift()
+      if (!begin(preset(scene))) scenes.shift()
     }
   }
   /** Frames should be coming, one after the other. */
@@ -1204,6 +1545,7 @@ export class Lab {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
     void device.queue.onSubmittedWorkDone().then(() => {
+      if (device !== this.device || this.disposed || this.failed) return
       const completed = performance.now()
       if (beside) {
         beside.frames++
@@ -1211,14 +1553,23 @@ export class Lab {
         beside.last = completed
       }
       this.pacer.complete(submitted, completed)
+      this.graphics.completed(completed)
       if (sample) sample.completionMs = completed - sample.atMs
-      if (this.disposed || this.failed) return
       if (!this.ready) {
+        const restored = this.recovering
         this.ready = true
         this.opening?.complete()
+        if (restored) {
+          clearTimeout(this.retryTimer)
+          this.invalidate()
+          pictures.info('Graphics restarted', this.adapterLabel)
+          this.onRecovery(0)
+        }
         this.onStats()
       }
-    }, (error: unknown) => this.fail(error instanceof Error ? error.message : String(error), error))
+    }, (error: unknown) => {
+      if (device === this.device) this.interrupt(error instanceof Error ? error.message : String(error), error)
+    })
   }
 
   private animate = (now: number) => {
@@ -1232,11 +1583,14 @@ export class Lab {
    * stream still needs its pictures, so it asks for them here. */
   readonly drawHidden = () => {
     const now = performance.now()
-    if (this.rest.check(now, document.hidden) && this.ready && !this.disposed && !this.failed) this.advance(now)
+    // The worker can be the only clock available for a replacement device's
+    // first frame. It must wait until setup has scheduled that frame.
+    if (this.rest.check(now, document.hidden) && (this.ready || (this.recovering && this.frame)) && !this.disposed && !this.failed)
+      this.advance(now)
   }
   /** False when the browser never gave the page its graphics. */
   get hasDevice() {
-    return !!this.device
+    return !!this.context
   }
   private get audioLevel() {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
@@ -1256,8 +1610,17 @@ export class Lab {
     if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings, true)
   }
   private advance(now: number) {
+    try {
+      if (this.graphics.stalled(now, this.pacer.pending > 0, this.pacer.software))
+        return this.interrupt('The graphics device stopped finishing frames.')
+      this.drawFrame(now)
+    } catch (error) {
+      this.interrupt(String(error), error)
+    }
+  }
+  private drawFrame(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
-    if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
+    if ((!this.recovering && (this.photoOpen || this.exposure)) || (this.ready && this.obscured() && !this.capture)) {
       this.fit?.suspend()
       // Leave the last canvas frame in the compositor behind the menu.
       this.before = this.report = now
@@ -1266,18 +1629,32 @@ export class Lab {
       if (this.stats.enabled) this.stats.suspend()
       return
     }
+    // A live fade continues on a paused picture. It does not advance the
+    // camera, the transport or sound, and it never belongs to a saved scene.
+    if (this.programFade.advance(now)) {
+      this.stage.liveBlackout = this.programFade.opacity
+      this.invalidate()
+    }
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
     const waiting = !!this.waitingForScene?.()
-    this.reportWait(waiting, now)
+    this.reportWait(waiting || this.awaitsChoice(), now)
     if (waiting) {
       this.fit?.suspend()
       // Frames held back on purpose say nothing about the speed.
       this.before = this.report = now
       this.frames = 0
       this.tendSound()
+      try {
+        this.playOn(now)
+      } catch (error) {
+        // The picture stays as it is, and the next scene comes all the same.
+        pictures.error('The scene before could not play on', error)
+        this.endLast()
+      }
       return
     }
+    this.endLast()
     if (this.waitingForScene) this.stage.replan(this.settings)
     this.waitingForScene = this.tended = undefined
     // A tour keeps the next cue staged throughout each hold. Count these
@@ -1294,8 +1671,7 @@ export class Lab {
       }
       return
     }
-    if (this.ready && !this.capture && !this.budget.allow(now)) return
-    try {
+    if (!this.ready || this.capture || this.budget.allow(now)) {
       if (this.scrub) {
         this.before = now
         if (this.scrub.prepare()) {
@@ -1304,7 +1680,7 @@ export class Lab {
           const output = context.getCurrentTexture()
           this.spatial ??= new SpatialDisplay(device)
           const display = this.spatial.prepare(output, this.budget.limits, this.compact ? 640 : 896)
-          const frame = this.scrub.draw(renderer, output, device, display)
+          const frame = this.scrub.draw(renderer, output, device, display, this.stage.liveBlackout)
           present(canvas, frame)
           if (this.scrub.screen) present(this.scrub.screen, frame)
           this.submitted(device, now)
@@ -1313,12 +1689,16 @@ export class Lab {
       }
       const previous = this.sim
       const previousIndex = this.index
+      // A pause can stop painting entirely. Cancel any outstanding read now.
+      if (this.sim.paused) this.stopPicture()
       if (this.chain.mode && this.chain.mode !== 'Water') {
         if (this.sim.paused) this.chain.pause()
-        else this.chain.tick(this.live, Math.min(0.5, (now - this.before) / 1000))
+        else this.chain.tick(this.glance, Math.min(0.5, (now - this.before) / 1000))
       }
+      this.stage.awaited = false
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
       this.stage.warmHidden()
+      if (this.stage.awaited || this.stage.waitingForPartner || this.guessing || (this.stage.preparing && this.renderer?.compilingAny)) this.compiled = true
       if (this.sim !== previous || this.index !== previousIndex) this.resetProbe()
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
@@ -1346,6 +1726,7 @@ export class Lab {
       // PNG export uses the SDR output transform even on HDR displays.
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
+      this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       const moving = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
@@ -1385,6 +1766,8 @@ export class Lab {
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
         const live = renderSettings(scene, this.sim, this.chain)
+        // The LFO may have got there in these steps.
+        this.keepLand(live)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
@@ -1403,43 +1786,28 @@ export class Lab {
         ) {
           // Readback can arrive after a scene change. Associate it with the
           // originating draw even if a new benchmark section is now active.
+          const measure = this.sampleGpu
           renderer.gpuSample = logging
             ? (ms) => {
-                this.sampleGpu(ms)
+                measure(ms)
                 if (sample) sample.gpuMs = ms
               }
-            : this.sampleGpu
+            : measure
         }
-        // Save stills at native resolution inside the device cap. An
-        // ordinary video recording keeps the live scale for pacing.
-        const reconstruct = this.budget.limits.renderScale < 100 && !this.capture
-        if (reconstruct) this.spatial ??= new SpatialDisplay(device)
-        else this.spatial?.clear()
-        const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
-        // Stills, fixed-size recordings and scored tests keep the full reflection.
-        renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
-        renderer.finishTrees = !!this.capture
-        renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
-        const growing = this.stage.draw(
-          output,
-          live,
-          steps,
-          dt,
-          0,
-          this.recordSize || this.capture ? 1 : this.governor.incomingScale,
-          display,
-        )
-        renderer.gradePreview = undefined
-        renderer.gpuSample = undefined
-        if (!this.capture) this.onDrawn(canvas)
+        const growing = this.paint(output, live, steps, dt)
+        this.drawn = this.stage.single ? { scene, sim: this.sim, renderer } : undefined
+        this.readPicture(device, output, live, now)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
           else if (monitor instanceof ShroomMonitor) renderer.paintShrooms(monitor, refreshMonitors)
+          else if (monitor instanceof TankMonitor) renderer.paintTank(monitor, refreshMonitors)
           else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
           else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
-          else if (monitor instanceof MoonfallMonitor) monitor.paint(device, refreshMonitors, this.sim.paused)
+          else if (monitor instanceof MoonfallMonitor || 'face' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused)
+          else if ('mud' in monitor) monitor.paint(device, refreshMonitors, this.sim.time)
+          else if ('outfall' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused, this.sim.time, renderer.wasteTurn)
           else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
           else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
@@ -1531,7 +1899,10 @@ export class Lab {
           if (next) {
             landscapes.prefetch(next)
             if (!landscapes.compact) {
-              this.renderer?.compileScene(this.budget.render(next))
+              const job = this.renderer?.compileScene(this.budget.render(next), false, true)
+              this.guessing = job
+              const done = () => { if (this.guessing === job) this.guessing = undefined }
+              void job?.then(done, done)
               this.stage.compileBetween(this.settings, next)
             }
           }
@@ -1540,23 +1911,22 @@ export class Lab {
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
-        this.lookCompiled = false
+        this.compiled = this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job
         else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
+        else if (this.ready && this.stage.staged && !this.renderer?.compilingAny && this.governor.calm > 1) this.lookAhead(true)
         this.frames = 0
         this.report = now
 
         this.onStats()
       }
-    } catch (error) {
-      this.fail(String(error), error)
     }
   }
   private position(e: PointerEvent) {
     const rect = this.canvas!.getBoundingClientRect()
     const tool = this.drag?.action ?? this.pointerTool
-    const s = this.live
+    const s = this.glance
     let lens=false
     const point=this.camera.pick(
       (e.clientX - rect.left) / rect.width,
@@ -1590,17 +1960,19 @@ export class Lab {
     }
     const action = e.shiftKey || e.button === 2 ? 'pan' : e.altKey || e.button === 1 ? 'Orbit' : this.pointerTool
     if (action !== 'Orbit' && action !== 'pan') {
+      // The water to play with is not on screen yet.
+      if (this.last) return
       const rect = this.canvas!.getBoundingClientRect()
       if (!this.camera.inPicture((e.clientY - rect.top) / rect.height)) return
     }
     const {point,lens} = this.position(e)
     this.drag = { x: e.clientX, y: e.clientY, action, point, lens }
     if (action === 'Orbit' || action === 'pan') {
-      this.camera.auto = false
+      this.view.auto = false
     }
     if (action === 'Pour') {
-      this.sim.beginPour(point, this.live)
-      this.onPlay('pour', this.live)
+      this.sim.beginPour(point, this.glance)
+      this.onPlay('pour', this.glance)
     }
     if (action === 'Stick' && this.sim.hearth.state !== 'Ready') this.sim.hearth.lift()
     this.invalidate()
@@ -1611,7 +1983,7 @@ export class Lab {
     this.pointers.get(e.pointerId)!.set(e.clientX, e.clientY, 0)
     if (this.pointers.size >= 2) {
       const dist = this.distance()
-      this.camera.zoom((this.pinch - dist) * 3)
+      this.view.zoom((this.pinch - dist) * 3)
       this.pinch = dist
     } else if (this.drag) {
       const drag = this.drag
@@ -1620,8 +1992,8 @@ export class Lab {
       if (drag.action === 'Orbit' || drag.action === 'pan') {
         const dx = e.clientX - drag.x,
           dy = e.clientY - drag.y
-        if (drag.action === 'Orbit') this.camera.orbitBy(dx, dy)
-        else this.camera.panBy(dx, dy)
+        if (drag.action === 'Orbit') this.view.orbitBy(dx, dy)
+        else this.view.panBy(dx, dy)
         drag.x = e.clientX
         drag.y = e.clientY
       }
@@ -1669,36 +2041,36 @@ export class Lab {
     const target = this.position(e).point
     const dir = target.clone().sub(point).normalize()
     if (action === 'Drop') {
-      this.sim.float(point, this.live, clicked ? new Vector3() : dir)
-      this.onPlay('drop', this.live)
+      this.sim.float(point, this.glance, clicked ? new Vector3() : dir)
+      this.onPlay('drop', this.glance)
     }
-    if (action === 'Stick') this.sim.hearth.release(this.live, target)
+    if (action === 'Stick') this.sim.hearth.release(this.glance, target)
     if (action === 'Splash') {
       this.sim.splash(
         point,
-        this.live,
+        this.glance,
         1,
         clicked ? new Vector3() : dir,
-        !clicked && target.y > 0 && target.y > this.sim.poolLevel(this.live, target.x, target.z) + 0.01
+        !clicked && target.y > 0 && target.y > this.sim.poolLevel(this.glance, target.x, target.z) + 0.01
           ? target : undefined,
       )
-      this.onPlay('splash', this.live)
+      this.onPlay('splash', this.glance)
     }
     if (action === 'Skip') {
       const next = this.sim.bodies.length
-      if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.live)
+      if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.glance)
       else if (clicked && point.y > 5) {
         // Aim a tap down the current. Dragging still sets a custom heading.
-        this.sim.skip(point, new Vector3(0, 0, 1), this.live)
+        this.sim.skip(point, new Vector3(0, 0, 1), this.glance)
       } else if (clicked) {
         const start = this.camera.camera.position.clone().lerp(point, 0.54)
-        start.y = this.sim.poolLevel(this.live, start.x, start.z)
-        this.sim.skip(start, point.sub(start), this.live)
-      } else this.sim.skip(point, dir, this.live)
+        start.y = this.sim.poolLevel(this.glance, start.x, start.z)
+        this.sim.skip(start, point.sub(start), this.glance)
+      } else this.sim.skip(point, dir, this.glance)
       // A full pool or a rejected lens shot cannot claim the previous
       // stone, which could even belong to an automatic throw.
       const body = this.sim.bodies[next]
-      if (body?.kind === 'stone') this.onPlay('skip', this.live, body)
+      if (body?.kind === 'stone') this.onPlay('skip', this.glance, body)
     }
     this.invalidate()
     this.onStats()
@@ -1708,7 +2080,7 @@ export class Lab {
     // A trackpad pinch arrives as Ctrl and small wheel steps. Follow the
     // fingers, but never by more than one notch of a wheel at a time.
     const pinch = e.ctrlKey && Math.abs(e.deltaY) < 100
-    this.camera.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
+    this.view.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
     this.invalidate()
   }
 }

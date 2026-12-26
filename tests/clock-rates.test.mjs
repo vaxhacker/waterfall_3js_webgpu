@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
-import { clocksHanded, settingsInClocks } from './shader-clocks.mjs'
+import { clocksHanded, packed, settingsInClocks } from './shader-clocks.mjs'
 
 const folder = 'src/gpu/'
 const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
-  .map(async (name) => [name, (await readFile(folder + name, 'utf8')).replace(/\/\/[^\n]*/g, '')])))
+  .map(async (name) => [name, packed(await readFile(folder + name, 'utf8'))])))
 const handed = clocksHanded(Object.values(shaders))
 const found = (clock) => Object.fromEntries(Object.entries(shaders).flatMap(([file, text]) => {
   const settings = [...new Set(settingsInClocks(text, handed).filter((place) => place.clock === clock).map(({ setting }) => setting))].sort()
@@ -23,16 +23,16 @@ const falls = {
 }
 const scene = {
   'aquarium.wgsl': 'enamel.w physics.x school.w tank.y thermal.w thermal.z',
-  'botany.wgsl': 'mycelium.z nocturne.x',
+  'botany.wgsl': 'nocturne.x',
   'breakfast.wgsl': 'flight.y flight.z',
-  'common.wgsl': 'beat.x checkGrid.w checkGrid.x checkGrid.z cycle.x cycle.z fluorescence.w fractal.z marbling.y',
+  'common.wgsl': 'beat.x checkGrid.w checkGrid.x checkGrid.z fluorescence.w fractal.z',
   'desktop.wgsl': 'enamel.w',
   'digital.wgsl': 'code.y code.z horizon.x scanline.x scanline.y terminal.z',
   'dive-bubbles.wgsl': 'bubbleCell.x bubbleCell.y fluid.y physics.x pool.z',
   'drawing.wgsl': 'celFilm.x',
   'drop-profile.wgsl': 'dropWave.y',
-  'elements.wgsl': 'breeze.w breeze.x cycle.x leaves.z',
-  'falls.wgsl': 'cascadePhase.z frost.z physics.x rings spray.z',
+  'elements.wgsl': 'leaves.z',
+  'falls.wgsl': 'cascadePhase.z physics.x rings spray.z',
   'forge.wgsl': 'forgeGear.w',
   'foundry.wgsl': 'cityCloud.z cityGlow.w ice.x physics.x',
   'frog.wgsl': 'pondSites',
@@ -45,15 +45,16 @@ const scene = {
   // The seed of the particles, which nothing moves by itself.
   'motes.wgsl': 'moteAir.x',
   'neon.wgsl': 'neonRange.w neonRange.y',
+  // The basin in the window of TOXIC. Its frequency comes from src/sim/effluent-clock.ts.
+  'outfall.wgsl': 'fluorescence.w',
   'palm-grove.wgsl': 'frond.w',
   'palms.wgsl': 'frond.w',
   'planetarium.wgsl': 'worldCloud',
   'pond-film.wgsl': 'pondBed.w pondLife.x pondSites',
-  'pool.wgsl': 'funnel.w isleTurn.z skipping.z slick.y sludge.y sludge.z whirl.w whirl.z',
-  'post.wgsl': 'airLens.y demo.z emulsion.x enamel.w fractal.z signal.x',
+  'pool.wgsl': 'isleTurn.z skipping.z slick.y sludge.y sludge.z',
+  'post.wgsl': 'airLens.y emulsion.x enamel.w fractal.z signal.x',
   'printmaking.wgsl': 'engraved.y offsetInk.x',
   'rainbow.wgsl': 'prismExtent.w',
-  'scene.wgsl': 'breeze.x cycle.x',
   'skycity.wgsl': 'cityCloud.z ice.x',
   'traces.wgsl': 'enamel.w oscillo.z',
   'tree-roots.wgsl': 'frond.w',
@@ -72,13 +73,14 @@ test('no setting is multiplied into a clock of the falls, save for these', () =>
 })
 
 // These were there before that rule. A new one needs a sum of its own on the
-// processor, as src/sim/layer-clocks.ts and the clocks in src/sim/optics.ts have.
+// processor, as src/sim/pace-clocks.ts, src/sim/layer-clocks.ts and the clocks in
+// src/sim/optics.ts have.
 test('no further setting is multiplied into the time of the scene', () => {
   assert.deepEqual(found('scene'), scene)
 })
 
 test('those checks see a setting through names, brackets and vectors', () => {
-  const settings = (line) => settingsInClocks(`fn a(){${line}}`).map(({ clock, setting }) => `${clock} ${setting}`)
+  const settings = (line) => settingsInClocks(packed(`fn a(){${line}}`)).map(({ clock, setting }) => `${clock} ${setting}`)
   for (const [line, ...wanted] of [
     ['let a=g.eye.w*g.waves.y;', 'scene waves.y'],
     ['let a=sin(.3*g.waves.y*g.eye.w+2.);', 'scene waves.y'],
@@ -87,6 +89,8 @@ test('those checks see a setting through names, brackets and vectors', () => {
     ['let a=g.eye.w/(1.+g.waves.y);', 'scene waves.y'],
     ['let a=clockCells(fallFlight(t),6.*g.cell.x,0.);', 'falls cell.x'],
     ['let by=vec2f(1.,g.cell.x);let a=fallScaled(p,by);', 'falls cell.x'],
+    ['let a = sin( g.eye.w * 2. * PI * g.waves.y );', 'scene waves.y'],
+    ['let a = 1. - (2. * cos(g.eye.w\n      * g.waves.y)); // by g.wind.x', 'scene waves.y'],
     ['let a=sin(g.eye.w*2.)*g.waves.y;'],
     ['let a=g.eye.w*2.+g.waves.y;'],
     ['let a=clockScaled(fallFlight(t),6.*g.cell.x,FOLDS);'],

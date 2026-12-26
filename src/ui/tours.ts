@@ -12,6 +12,10 @@ import actions from './styles/tour-actions.css'
 import './cue-rhythm'
 import './follow-action'
 import './transition-fields'
+import './video-transition'
+import type { VideoTransitionPicker } from './video-transition'
+import { videoDiagram } from './video-diagram'
+import type { Switcher, VideoTransition } from '../sim/switcher'
 import './shot-controls'
 import './tour-intro'
 import type { ShotMove } from '../sim/shot'
@@ -22,9 +26,10 @@ import { skipUnused } from '../sim/config'
 import { emit } from './events'
 import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
-import { presets, type Settings } from '../sim/settings'
+import { initialClock, presets, type Settings } from '../sim/settings'
 import {
   cue,
+  tourBlackout,
   sceneIndex,
   parseTour,
   plainTour,
@@ -46,7 +51,7 @@ import {
   withIntro,
 } from '../sim/tours'
 import './morph'
-import { fadeChannels, transitionDefaults } from '../sim/transition'
+import { fadeChannels, transitionDefaults, transitionClock } from '../sim/transition'
 import { fadeVisibility, minHold, type SlideOptions, type TransitionShape } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
@@ -59,7 +64,7 @@ export function cueChooser(player: TourPlayer, jump: (position: number) => void)
   return html`<label class="scene cues" title=${`${tour.name} · Go to cue`}>
     <b>${count}</b>
     <span aria-live="polite">${current.scene}</span>
-    <small>${departing ? exit.mode : held ? 'Live' : Math.ceil(remaining) + ' s'}</small>
+    <small>${player.ended ? 'Black' : departing ? exit.video?.name ?? exit.mode : held ? 'Live' : Math.ceil(remaining) + ' s'}</small>
     ${icon('down', 15)}
     <i style=${`transform:scaleX(${progress})`}></i>
     <select
@@ -76,6 +81,8 @@ export function cueChooser(player: TourPlayer, jump: (position: number) => void)
 }
 
 export function tourHold(player: TourPlayer, toggle: () => void) {
+  if (player.ended) return html`<button class="auto" aria-label="Replay tour" @click=${toggle}>
+    ${icon('play', 14)}<span>Replay</span></button>`
   return html`<button
     class="auto"
     aria-label=${player.held ? 'Resume tour' : 'Hold tour'}
@@ -200,7 +207,7 @@ export const isRange = (field: unknown): field is HTMLInputElement => field inst
  * custom captured settings. Only explicit load and play cross the boundary. */
 export class TourEditor extends LitElement {
   static override properties = {
-    scrub: { attribute: false },
+    scrub: { attribute: false }, liveSwitch: { attribute: false },
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
     settings: { attribute: false }, player: { attribute: false }, touring: { attribute: false }, playing: { type: Boolean },
@@ -208,6 +215,7 @@ export class TourEditor extends LitElement {
   }
   static override styles = [...foundation, actions, toursStyles]
   declare draft: Tour
+  declare liveSwitch?: () => Switcher | undefined
   declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement) => void
   private readonly monitor = createRef<HTMLCanvasElement>()
   declare activeCue: number
@@ -264,9 +272,7 @@ export class TourEditor extends LitElement {
       }
       if (!this.preview) this.restoreDraft()
     }
-    const previous = changes.get('draft') as Tour | undefined
-    if (!this.timing || (changes.has('draft') && (previous?.cues !== this.draft.cues || previous.loop !== this.draft.loop)))
-      this.timing = tourTiming(this.draft)
+    if (!this.timing || changes.has('draft')) this.timing = tourTiming(this.draft)
     const current = this.interval
     this.offset = limit(this.offset, 0, current.end - current.start)
     if (changes.has('player') || changes.has('touring')) {
@@ -297,8 +303,13 @@ export class TourEditor extends LitElement {
   private readonly keepDraft = () => {
     try {
       if (this.draft === this.source || this.draft === this.saved) sessionStorage.removeItem(draftKey)
-      // A name may be blank while it is retyped, and no reader takes that.
-      else sessionStorage.setItem(draftKey, JSON.stringify(tourEntry({ ...this.draft, name: this.draft.name.trim() || 'Unsaved tour' })))
+      else {
+        // A name may be blank while it is retyped, and no reader takes that.
+        const entry = tourEntry({ ...this.draft, name: this.draft.name.trim() || 'Unsaved tour' })
+        // An entry leaves out that the tour is someone else's, which lasts until it is saved.
+        const { shared } = this.draft
+        sessionStorage.setItem(draftKey, JSON.stringify({ ...entry, shared }))
+      }
     } catch {
       // Private windows and full disks refuse.
     }
@@ -307,7 +318,8 @@ export class TourEditor extends LitElement {
     try {
       const kept = sessionStorage.getItem(draftKey)
       if (!kept) return
-      this.draft = readTourEntry(JSON.parse(kept))
+      const { shared, ...entry } = JSON.parse(kept)
+      this.draft = { ...readTourEntry(entry), ...(shared && { shared: true }) }
       // It is not the tour the editor opened with, so Edit can open that one.
       this.source = undefined
       this.activeCue = this.offset = 0
@@ -441,7 +453,7 @@ export class TourEditor extends LitElement {
     return this.player?.tour === this.linked && this.draft === this.linkedDraft ? this.player : undefined
   }
   private get transport(): Transport | undefined {
-    if (!this.linkedPlayer || this.cued) return undefined
+    if (!this.linkedPlayer || this.linkedPlayer.ended || this.cued) return undefined
     if (this.playing && !this.paused) return 'pause'
     return this.inspecting ? undefined : 'resume'
   }
@@ -460,6 +472,7 @@ export class TourEditor extends LitElement {
     if (Object.entries(patch).every(([key, value]) => alike(value, cue[key as keyof Cue]))) return
     const next = { ...cue, ...patch }
     if (!next.shot) delete next.shot
+    if (next.mode !== 'Video transition') delete next.video
     next.hold = Math.max(minHold(next), next.hold)
     // A marker in the exit stays in the exit.
     const place = next.hold !== cue.hold && this.offset && this.offset >= cue.hold
@@ -502,7 +515,8 @@ export class TourEditor extends LitElement {
   private add(capture = false) {
     const item = this.currentScene()
     item.keepVolume = !capture
-    if (capture && this.settings) item.settings = structuredClone(this.settings)
+    // Each stop starts its oscillators anew. After weeks the clock would be too far on to save.
+    if (capture && this.settings) item.settings = structuredClone({ ...this.settings, lfoClock: initialClock })
     this.updateDraft({ cues: [...this.draft.cues, item] }, { index: this.draft.cues.length, offset: 0 })
   }
   private readonly previewAt = (marker?: SelectCue) => {
@@ -570,6 +584,9 @@ export class TourEditor extends LitElement {
   }
   private transfer() {
     return html`<div class="import">
+      ${!this.pendingImport && this.draft.cues.some(cue => cue.video)
+        ? html`<span>Opening this tour requires a version of WaterfallSim with Video transition.</span>`
+        : nothing}
       <textarea aria-label="Tour JSON" rows="9" spellcheck="false" .value=${this.json}
         @input=${(e: Event) => {
           this.pendingImport = true
@@ -638,6 +655,28 @@ export class TourEditor extends LitElement {
       </div>
     </div>`
   }
+  private fadeTime(key: 'fadeIn' | 'fadeOut') {
+    const seconds = this.draft[key] ?? 0
+    const disabled = key === 'fadeOut' && (this.draft.loop || !!this.draft.after)
+    const label = key === 'fadeIn' ? 'Fade from black' : 'Fade to black'
+    return html`<label class="level edge-fade" data-tip=${disabled
+      ? 'Set Follow to Stop to end on black.'
+      : 'Picture only, during this hold. Zero turns it off. Short holds shorten the fade.'}>
+      ${label} · s<input aria-label=${label + ' seconds'} type="number" min="0" max="10" step=".01"
+        ?disabled=${disabled} .value=${String(seconds)} @change=${(e: Event) => {
+          const field = e.currentTarget as HTMLInputElement
+          const value = Number.isFinite(field.valueAsNumber) ? limit(field.valueAsNumber, 0, 10) : 0
+          field.value = String(value)
+          if (value === seconds || disabled) return
+          const tour = { ...this.draft }
+          if (value) tour[key] = value
+          else delete tour[key]
+          this.revise(tour)
+        }}/></label>`
+  }
+  private chooseVideo({ detail }: CustomEvent<HTMLSelectElement>) {
+    void this.renderRoot.querySelector<VideoTransitionPicker>('video-transition')?.open(detail)
+  }
   private inspector() {
     const { cues } = this.draft
     const { cue: item, index:i, start, exit, duration, next } = this.interval
@@ -647,9 +686,12 @@ export class TourEditor extends LitElement {
     const showExit = duration > 0 && this.offset >= item.hold
     const entering = showExit && (item.mode === 'Cut' || this.offset - item.hold >= item.out)
     const frame = entering && after ? after : item
-    const tint = fade ? `rgb(${fadeChannels(fade).map(v => Math.round(v * 255)).join(' ')})` : ''
+    const black = tourBlackout(this.draft, i, this.offset)
+    const title = black ? (this.offset < (this.interval.fades?.start ?? 0) ? 'Fade from black' : 'Fade to black')
+      : frame.settings ? 'Custom · Base scene' : showExit ? (entering ? 'Arriving' : 'Leaving') : 'Scene'
+    const tint = black ? 'black' : fade ? `rgb(${fadeChannels(fade).map(v => Math.round(v * 255)).join(' ')})` : ''
     const phase = entering ? (this.offset - item.hold - item.out) / item.in : (this.offset - item.hold) / item.out
-    const opacity = fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
+    const opacity = black ? 1 - black : fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
     const balance = item.mode !== 'Cut' && after && join > 0
     return html`<div class="cue">
       ${this.preview ? nothing : html`<canvas ${ref(this.monitor)} hidden aria-hidden="true" class="monitor"></canvas>`}
@@ -665,16 +707,24 @@ export class TourEditor extends LitElement {
           <div class="still" data-tip="Timing preview from the base scene. Play the tour for custom settings, motion and effects." style=${`background-color:${tint}`}>
             ${this.preview ? nothing : html`<scene-thumb priority .index=${sceneIndex(frame.scene)}
               style=${`opacity:${opacity}`}></scene-thumb>`}
-            <span>${frame.settings ? 'Custom · Base scene' : showExit ? (entering ? 'Arriving' : 'Leaving') : 'Scene'} · ${frame.scene}</span>
+            <span>${title} · ${frame.scene}</span>
             <strong>${timecode(showExit ? exit : start)} — ${timecode(showExit ? exit + duration : exit)}</strong>
           </div>
         </shot-controls>
       </section>
       <section class="timing" ?data-selected=${showExit}>
         <h3>Timing <span>${timecode(start)} – ${timecode(exit + duration)}</span></h3>
-        <transition-fields .cue=${i + 1} .options=${item} .label=${`Transition ${i + 1}`}
+        <transition-fields .video=${!!after} @choose-video=${this.chooseVideo} .cue=${i + 1} .options=${item} .label=${`Transition ${i + 1}`}
           .heading=${after ? 'To ' + after.scene : 'Exit off · Last scene'}
           @transition-change=${(e: CustomEvent<Partial<SlideOptions>>) => this.edit(e.detail)}>${this.hold()}</transition-fields>
+        ${after ? html`<video-transition .compact=${!item.video} .recipe=${item.video} .live=${this.liveSwitch}
+          .owner=${item} .destination=${after} .label=${`Cue ${i + 1} → Cue ${next! + 1}`}
+          .action=${`Apply to cue ${i + 1}`}
+          @video-change=${({ detail }: CustomEvent<VideoTransition>) => {
+            if (this.active !== item || this.interval.next !== next || this.draft.cues[next!] !== after) return
+            this.finish()
+            this.edit({ mode: 'Video transition', video: { ...detail } })
+          }}></video-transition>` : nothing}
         ${balance ? html`<label class="balance" style=${`--at:${100 * item.out / join}%`}>
           <span>Balance <b>${hundredths(join)} s</b></span>
           <div class="handoff">
@@ -704,13 +754,19 @@ export class TourEditor extends LitElement {
           <input type="checkbox" aria-label=${`Wait for presenter on cue ${i+1}`} .checked=${!!item.wait}
             @change=${() => this.edit({ wait: !item.wait })}/>Wait for presenter
         </label>
+        ${i === 0 ? this.fadeTime('fadeIn') : nothing}
+        ${i === cues.length - 1 ? this.fadeTime('fadeOut') : nothing}
         <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) => this.edit({accentWindow:e.detail})}></cue-rhythm>
       </section>
       <section class="shape">
-        <morph-controls tour expanded .options=${item} ?off=${!after}
+        ${item.video ? html`<div class="video-exit">
+          <strong>${item.video.name} · ${after ? join.toFixed(2) + ' s' : 'Exit off'}</strong>
+          ${videoDiagram(item.video, showExit ? transitionClock(item, this.offset - item.hold).progress * 100 : 50)}
+          <span>${after ? 'Drag the playhead across the exit to see both scenes.' : 'Add a scene or loop the tour to use this exit.'}</span>
+        </div>` : html`<morph-controls tour expanded .options=${item} ?off=${!after}
           .elapsed=${after ? this.offset - item.hold : undefined}
           @scrub-morph=${(e: CustomEvent<number>) => this.select({index: i, offset: item.hold + e.detail})}
-          @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(e.detail)}></morph-controls>
+          @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(e.detail)}></morph-controls>`}
       </section>
     </div>`
   }

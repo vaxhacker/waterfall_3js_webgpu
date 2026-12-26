@@ -25,12 +25,14 @@ import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
 import type { MoteClocks } from '../sim/mote-clocks'
+import type { PatternClocks } from '../sim/pace-clocks'
 import type { EditHistory } from '../sim/edit-history'
 import type { Settings } from '../sim/settings'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 import type { SphereFeed } from './spheres-layout'
+import type { Crossfader } from '../sim/crossfader'
 
 const elements = {
   orbit: literal`orbit-controls`,
@@ -147,15 +149,19 @@ export class InstrumentView extends AudioPanel {
     readTransit: { attribute: false },
     readTurn: { attribute: false },
     readTerrain: { attribute: false },
+    readWasteTurn: { attribute: false },
     readLand: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
     readSails: { attribute: false },
     readQuench: { attribute: false },
     readMotes: { attribute: false },
+    readPaces: { attribute: false },
     watchSky: { attribute: false },
     watchPool: { attribute: false },
     watchVideo: { attribute: false },
+    mix: { attribute: false },
+    touring: { type: Boolean }, black: { type: Boolean },
     renderer: { attribute: false },
     broadcast: { attribute: false },
     missing: { state: true },
@@ -191,6 +197,8 @@ export class InstrumentView extends AudioPanel {
   /** Rounds that the repeating pushes over the lip have made. */
   declare readTurn?: () => number
   declare readTerrain?: () => Terrain
+  /** How far toxic waste is in its pulse, from 0 to 1. */
+  declare readWasteTurn?: () => number
   /** The same without the boulders someone placed. */
   declare readLand?: () => Terrain | undefined
   declare readSpheres?: SphereFeed
@@ -198,9 +206,14 @@ export class InstrumentView extends AudioPanel {
   declare readSails?: () => number | undefined
   declare readQuench?: () => Quench
   declare readMotes?: () => MoteClocks
+  declare readPaces?: () => PatternClocks
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
+  /** The open A/B mix. Only the TOASTER works on it. */
+  declare mix?: Crossfader | undefined
+  declare touring?: boolean
+  declare black?: boolean
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
   declare broadcast?: Broadcast | undefined
@@ -263,7 +276,8 @@ export class InstrumentView extends AudioPanel {
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
+      mix: this.mix, touring: this.touring, black: this.black,
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
@@ -271,8 +285,9 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const definition = definitionOf(this.app)
-    if (definition) return this.defined(definition)
-    const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
+    // A sound app gets the transport and the meters, as the older ones do below.
+    if (definition && definition.group !== 'Sound') return this.defined(definition)
+    const tag = definition ? unsafeStatic(definition.element) : elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -301,7 +316,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
       .readQuench=${this.readQuench} .readMotes=${this.readMotes} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
+      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readPaces=${this.readPaces}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
@@ -322,7 +337,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} .sessions=${this.sessions} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
+    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
+      .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
+      .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
@@ -353,7 +370,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'spheres') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+      .running=${this.playing} .rig=${this.rig} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

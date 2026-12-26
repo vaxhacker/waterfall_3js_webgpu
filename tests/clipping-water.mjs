@@ -1,0 +1,154 @@
+// Diagnostic only. Lay the production triangles flat in (lane, time), keeping
+// their 3D positions and coverage. A camera depth test would hide the very
+// part of a stream we want to find. Never read back a frame during play.
+import assert from 'node:assert/strict'
+import { globalsLength, m, readGlobal } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
+
+function edit(code, expression, replacement) {
+  assert.match(code, expression, 'The water shader changed. Check the clipping pass.')
+  return code.replace(expression, replacement)
+}
+
+function probe(code, slide) {
+  // Compare both surfaces before the optional whole-world warp. Exclude
+  // embedded feeders. Stop after the opacity calculation, before lighting.
+  if (slide) {
+    code = edit(code, /@vertex fn slideVS\([^{}]+\)->SlideWater/, 'fn water(id:u32)->SlideWater')
+    code = edit(code, /fn slideLook\([^{}]+\)->ZonePixel/, '@fragment fn auditFS(v:SlideWater)->@location(0) vec4f')
+    code = edit(code, /(let cover=smoothstep\(\.08,\.42,amount\);)[\s\S]*?@fragment fn slideFS[^}]*}/,
+      '$1 return vec4f(v.world,cover);}')
+  } else {
+    code = edit(code, /@vertex fn fallsVS\([^{}]+\)->Ribbon/, 'fn water(id:u32,sourceIndex:u32)->Ribbon')
+    code = edit(code, /let p=warp\(sheet.p\);/, 'let p=sheet.p;')
+    code = edit(code, /@fragment fn fallsFS\(r:Ribbon\)->ZonePixel/, '@fragment fn auditFS(r:Ribbon)->@location(0) vec4f')
+    code = edit(code, /var body:FallsBody;[\s\S]*?body=fallingSheet/, 'if(feeder||r.coords.z<.24){discard;} let body=fallingSheet')
+    code = edit(code, /\s*}\s*var color=body.color;[\s\S]*?return zonePixel\(vec4f\(stained,body.alpha\),zone\);/,
+      'return vec4f(r.world,body.alpha);')
+    code = edit(code, /visibility=shadow\(p\);/, 'visibility=1.;')
+    code = edit(code, /(if\(alpha<\.024\)\{discard;\})[\s\S]*?return FallsBody\(color,[^;]*;/,
+      '$1 return FallsBody(vec3f(0.),alpha,0.,false,0.,1.,0.,0.);')
+  }
+  return code + `
+    @vertex fn auditVS(@builtin(vertex_index) id:u32,@builtin(instance_index) instance:u32)->${slide ? 'SlideWater' : 'Ribbon'}{
+      var point=water(${slide ? 'id' : 'id,instance'});
+      let grid=${slide ? 'vec2f(f32(SLIDE_COLUMNS)-1.,floorField[0].x-1.)' : 'vec2f(g.detail.y)'};
+      let span=u32(grid.x)+1u;
+      let uv=vec2f(f32(id%span),f32(id/span))/grid;
+      point.pos=vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
+      return point;
+    }`
+}
+
+// Mirror only the storage that the falls read. Keep partial writes and
+// switches between land, slides and a dry floor exactly as the renderer
+// issues them. Looking at the most recently allocated rock can be stale.
+export function contactField(device) {
+  const fields = new WeakMap()
+  const labels = new Set(['Water on the rock', 'Rock under the falls', 'Floor elevation, water depth and momentum'])
+  const write = device.queue.writeBuffer
+  device.queue.writeBuffer = (buffer, start, source, offset = 0, count) => {
+    write(buffer, start, source, offset, count)
+    if (!labels.has(buffer.label)) return
+    const field = fields.get(buffer) ?? new Uint8Array(buffer.size)
+    const part = source.subarray(offset, count == null ? undefined : offset + count)
+    field.set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), start)
+    fields.set(buffer, field)
+  }
+  return renderer => {
+    if (renderer.contact === renderer.bed) return
+    const buffer = renderer.contact
+    assert.ok(labels.has(buffer.label), 'Unknown contact field ' + buffer.label)
+    // An allocated field with no active impacts may have no writes yet.
+    return fields.get(buffer) ?? new Uint8Array(buffer.size)
+  }
+}
+
+export async function waterProbe() {
+  const { gpu, globals } = nativeGpu()
+  const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
+  const adapter = await gpu.requestAdapter()
+  assert.ok(adapter, 'No WebGPU adapter')
+  const device = await adapter.requestDevice()
+  const errors = []
+  device.addEventListener('uncapturederror', ({ error }) => errors.push(error.message))
+  const buffer = (size, usage) => device.createBuffer({ size, usage: usage | B.COPY_DST })
+  const uniform = buffer(globalsLength * 4, B.UNIFORM)
+  const field = buffer(512 * 1024, B.STORAGE)
+  const grain = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+  device.queue.writeTexture({ texture: grain }, m.filmGrain(), { bytesPerRow: 2048 }, [512, 512])
+  const sampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', minFilter: 'linear', magFilter: 'linear' })
+  const pipelines = new Map()
+  const format = 'rgba32float'
+  async function compile({ vertex, fragment }, slide) {
+    const key = vertex.module.code + JSON.stringify([vertex.constants, fragment.constants])
+    if (pipelines.has(key)) return pipelines.get(key)
+    const module = device.createShaderModule({ code: probe(vertex.module.code, slide) })
+    const info = await module.getCompilationInfo()
+    assert.deepEqual(info.messages.filter(e => e.type === 'error').map(e => e.lineNum + ' ' + e.message), [])
+    const pipeline = await device.createRenderPipelineAsync({
+      layout: 'auto', vertex: { module, entryPoint: 'auditVS', constants: vertex.constants },
+      fragment: { module, entryPoint: 'auditFS', constants: fragment.constants, targets: [{ format }] },
+    })
+    const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+      { binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: grain.createView() },
+      { binding: 2, resource: sampler }, { binding: 13, resource: { buffer: field } },
+    ] })
+    const result = { pipeline, group }
+    pipelines.set(key, result)
+    return result
+  }
+  return {
+    async read({ spec, indexCount }, frame, rock) {
+      const slide = spec.vertex.entryPoint === 'slideVS'
+      const { pipeline, group } = await compile(spec, slide)
+      const grid = readGlobal(frame, 'detail')[1]
+      const rows = slide ? new Float32Array(rock.buffer, rock.byteOffset, 1)[0] - 1 : grid
+      const cols = indexCount / (6 * rows)
+      assert.ok(Number.isInteger(cols) && cols > 0 && (slide || cols === grid))
+      const streams = slide || readGlobal(frame, 'plunging')[2] > 0 ? 1 : 5
+      const width = cols, height = rows * streams, stride = Math.ceil(width / 16) * 16
+      const out = device.createTexture({ size: [width, height], format, usage: T.RENDER_ATTACHMENT | T.COPY_SRC })
+      const read = buffer(stride * height * 16, B.MAP_READ)
+      const indices = new Uint32Array(cols * rows * 6)
+      for (let y = 0, k = 0; y < rows; y++) for (let x = 0; x < cols; x++, k += 6) {
+        const a = y * (cols + 1) + x, b = a + cols + 1
+        indices.set([a, a + 1, b, a + 1, b + 1, b], k)
+      }
+      const index = buffer(indices.byteLength, B.INDEX)
+      try {
+        device.queue.writeBuffer(index, 0, indices)
+        device.queue.writeBuffer(uniform, 0, frame)
+        assert.ok(!rock || rock.byteLength <= field.size)
+        if (rock) device.queue.writeBuffer(field, 0, rock)
+        const encoder = device.createCommandEncoder()
+        const pass = encoder.beginRenderPass({ colorAttachments: [{ view: out.createView(), loadOp: 'clear', storeOp: 'store' }] })
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
+        pass.setIndexBuffer(index, 'uint32')
+        for (let i = 0; i < streams; i++) {
+          pass.setViewport(0, i * rows, width, rows, 0, 1)
+          pass.drawIndexed(indices.length, 1, 0, 0, i)
+        }
+        pass.end()
+        encoder.copyTextureToBuffer({ texture: out }, { buffer: read, bytesPerRow: stride * 16 }, [width, height])
+        device.queue.submit([encoder.finish()])
+        await read.mapAsync(GPUMapMode.READ)
+        assert.deepEqual(errors, [])
+        const data = new Float32Array(read.getMappedRange()).slice()
+        read.unmap()
+        assert.ok(data.every(Number.isFinite), 'Non-finite water geometry')
+        return { data, cols, rows, streams, stride }
+      } finally {
+        for (const item of [index, read, out]) item.destroy()
+      }
+    },
+    async close() {
+      await device.queue.onSubmittedWorkDone()
+      for (const item of [uniform, field, grain]) item.destroy()
+      device.destroy()
+      await device.lost
+      assert.deepEqual(errors, [])
+    },
+  }
+}

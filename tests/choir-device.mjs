@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Isolate Choir at the mixer and render through the existing master chain.
@@ -103,12 +104,14 @@ export async function checkChoir(page) {
     assert.match(await status(), /off or paused/)
     assert.equal(await host.getByRole('slider').count(), 2)
     assert.deepEqual(await edits(), [])
-    assert.equal(await picker.inputValue(), 'Soft · aw')
+    assert.equal(await picker.inputValue(), '', 'no sound is chosen while silent')
     await picker.selectOption('Open · ah')
     await picker.selectOption('Open · ah')
-    assert.deepEqual(await edits(), [{ audioVowel: 50 }])
+    const [sung, ...more] = await edits()
+    assert.deepEqual([sung.audioVowel, more], [50, []])
+    assert.ok(sung.audioChoir > 0, 'a chosen sound can be heard')
     assert.deepEqual(await centers(), ['735', '1160', '2460'])
-    assert.equal(await level.inputValue(), '0')
+    assert.equal(await level.inputValue(), String(sung.audioChoir))
     await level.press('ArrowUp')
     await click('Edit value · Breath choir')
     await host.getByLabel('Exact value · Breath choir').fill('37')
@@ -159,7 +162,7 @@ export async function checkChoir(page) {
     assert.equal(await picker.inputValue(), '')
     await click('Pin Vowel color')
     await click('LFO A · Vowel color')
-    await click('Sidechain · Breath choir')
+    await toggleSidechain(host.getByRole('button', { name: 'Sidechain · Breath choir', exact: true }))
     assert.deepEqual(await host.evaluate(el => el.events), [
       ['pin-setting', 'audioVowel'], ['map-lfo', { key: 'audioVowel', bit: 1 }],
       ['map-lfo', { key: 'audioChoir', bit: 16 }],

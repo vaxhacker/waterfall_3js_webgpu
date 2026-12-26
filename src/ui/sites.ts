@@ -1,4 +1,4 @@
-import { landKey, type Land } from '../gpu/deer-sites'
+import { siteKey, type Deer, type Land } from '../gpu/deer-sites'
 import { outlet } from '../sim/rock-contact'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -34,13 +34,27 @@ export interface Offer<Thing> {
   readonly done: boolean
   /** These places are beside an upright picture, which has none of its own. A wide one shows them. */
   readonly aside: boolean
-  /** What the opening picture makes of a thing in a bad spot, in a few words. Nothing if it is whole and beside the falls. */
-  readonly flaw: (thing: Thing) => string | undefined
+  /** Why a spot does not work. An explicit pose or height can change the
+   * framing, but still needs space on the ground. */
+  readonly flaw: (thing: Thing, only?: 'space') => string | undefined
 }
 
 /** From 0 at `none` to 1 at `full`. */
 export const grade = (value: number, none: number, full: number) => Math.min(1, Math.max(0, (value - none) / (full - none)))
 export const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z)
+
+/** HUSH allows for the spread of the boughs, TINSEL for the size of the
+ * animal. Keep both clearances whichever one arrived first. */
+export const deerTreeGap = (radius: number, size: number, tall: number) =>
+  Math.max(.8 * radius + .5 * tall, .7 * radius + .8 * size)
+
+/** The room between a deer and a tree applies all along a walk, including
+ * the turns. Sample the same path whether the tree or the deer came first. */
+export function* alongWalk(deer: Place & Partial<Pick<Deer, 'route'>>): Generator<Place> {
+  yield deer
+  if (deer.route) for (const way of deer.route) for (let d = 0; d < way.length; d += .1) yield way.at(d)
+}
+
 /** The banks end here, in meters above the pool. Higher up is the edge beside the falls. */
 export const bankTop = 2.6
 
@@ -111,7 +125,9 @@ export function slide(from: Place, hand: Place, fits: (place: Place) => boolean)
   return at
 }
 
-const lightKeys = [
+const pictureKeys = [
+  // The camera matrix does not include the bend applied to the scene.
+  'space', 'warp', 'pattern', 'amplitude', 'frequency', 'folds', 'pi',
   'sky', 'sunlight', 'elevation', 'sun', 'fire', 'weather', 'snowCover', 'spray', 'liquid', 'liquidMix', 'temperature', 'freeze', 'iceGlaze',
   'mist', 'groundFog', 'fogOpacity', 'fogHeight', 'fogRadius', 'fogX', 'fogZ',
   'foliage', 'foreground', 'grass', 'shrubs', 'hemp', 'hempHeight', 'hempLeaf', 'pines', 'pineHeight', 'pineWidth', 'rocks',
@@ -122,7 +138,7 @@ const seen = new WeakMap<Settings, { terrain: Terrain, screen: number, key: stri
 export function placesKey(s: Settings, terrain: Terrain, screen: number) {
   const scene = authoredSettings(s), last = seen.get(scene)
   if (last?.terrain === terrain && last.screen === screen) return last.key
-  const key = [screen, landKey(scene, terrain), ...openingShot(scene, terrain, screen).vp.elements.map((v) => v.toFixed(3)), ...lightKeys.map((key) => scene[key])].join()
+  const key = [screen, siteKey(scene, terrain), ...openingShot(scene, terrain, screen).vp.elements.map((v) => v.toFixed(3)), ...pictureKeys.map((key) => scene[key])].join()
   seen.set(scene, { terrain, screen, key })
   return key
 }
@@ -198,4 +214,10 @@ export const awaited = ({ look, scene }: Coming, s: Settings, here: string, pins
 
 /** The first group of a look's own that fits the scene, or the first there is. On an
  * upright phone only its very first counts: one large deer rather than a small group. */
-export const groupFor = ({ groups }: Offer<never>, ids: readonly string[] = [], screen = 1) => ids.slice(0, screen < 1 ? 1 : undefined).map((id) => groups.find((group) => group.id === id)).find(Boolean) ?? groups[0]
+export function groupFor({ groups, done = true }: Offer<never>, ids: readonly string[] = [], screen = 1) {
+  // The first choice is final as soon as it arrives. Give it the whole search
+  // before settling for a different arrangement.
+  if (!done) return groups.find((group) => group.id === ids[0])
+  const choices = screen < 1 ? ids.slice(0, 1) : ids
+  return choices.map((id) => groups.find((group) => group.id === id)).find(Boolean) ?? groups[0]
+}

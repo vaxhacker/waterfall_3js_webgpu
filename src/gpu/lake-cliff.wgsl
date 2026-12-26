@@ -284,7 +284,7 @@ fn lakeBeyond(dir:vec3f,sky:vec3f,pixel:vec2f)->vec3f{
   // atmospheric and dyeLayer.
   let forward=pow(sat(dot(dir,g.sun.xyz)),5.);
   let haze=skyTint()*.46+lightColor()*(forward*.092+.004);
-  let density=(.002+.010*g.optics.w+select(0.,g.storm.y*.021,g.storm.x==6.))*(1.+.95*forward);
+  let density=airDensity(forward);
   let away=mix(waterPaint(lakeAway(dir)),haze,1.-exp(-(clamp(g.eye.y/max(.0001,-dir.y),90.,260.)-7.)*density*g.air.w));
   return mix(sky,gradeLayer(away,Z_POOL,0.,1.,0.,pixel),1.-smoothstep(-.0012,.0004,dir.y));
 }

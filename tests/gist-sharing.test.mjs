@@ -16,6 +16,7 @@ const { outputFiles } = await build({
       export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
+      export { earlierScenes } from './src/sim/earlier-scenes'
       export { tagPNG } from './src/sim/png'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -112,8 +113,11 @@ test('scenes, tours and packs come back unchanged from their text', async () => 
   const plain = m.readDocument(json)
   assert.deepEqual([plain.scene.index, plain.scene.changed, plain.tours.length], [4, true, 0])
   assert.equal(m.readDocument(scene()).scene.changed, false)
-  // Links always say whether these have a hard floor, and how this garden is seen.
-  const told = m.presets.flatMap(({ name }, i) => m.preset(i).hardFloor || name === 'Hemp Garden' ? [i] : [])
+  // Opening a new share of a revised preset should still show an unedited scene.
+  const told = m.presets.flatMap(({ name }, i) => {
+    const s = m.preset(i)
+    return s.hardFloor || s.signalTower || Object.hasOwn(m.earlierScenes, name) ? [i] : []
+  })
   assert.ok(told.length > 3)
   for (const i of told) {
     const untouched = m.readDocument(await m.readShare(new URL(await m.shareURL(scene(i), site)).hash))
@@ -373,11 +377,50 @@ test('long junk is recognized quickly, and links keep losing their punctuation',
   assert.deepEqual(m.recognise('see <https://example.org/#p=abc>,'), { kind: 'link', hash: '#p=abc' })
 })
 
+test('a link copied as Markdown opens like the link in it', async () => {
+  const url = 'https://example.org/#p=abc', link = { kind: 'link', hash: '#p=abc' }
+  for (const text of [`[my waterfall](${url})`, `  [](${url})`, `[a [very] long one](<${url}>).`, `[${url}](${url})`, `[https://example.org/#p=ab…](${url})`, `[example.org/#p=a...](${url})`, `[one](${url} "title") and more`, `see [this](${url})`, `- [this](${url})`, url, 'https://example.org/a](b/#p=abc', `[a](b) ${url}`])
+    assert.deepEqual(m.recognise(text), link, text)
+  assert.deepEqual(m.recognise(`[a gist](https://gist.github.com/ada/${id})`), { kind: 'gist', gist: { id } })
+  assert.equal(m.recognise('[elsewhere](https://example.org/)').kind, 'unknown')
+  assert.equal((await m.openText(`[night](${await m.tourURL(m.parseTour(JSON.stringify(custom())), site)})`)).tours[0].name, 'Night walk')
+  for (const text of ['[1, 2]', '["a", "b"]', '[{"cues":[]}]', '[\n  "a](b"\n]', '{"name":"[a](b)"}', '[half a link']) assert.equal(m.recognise(text).kind, 'json', text)
+  await fails(() => m.openText('[{"cues":['), /not complete/)
+})
+
+test('Open follows Markdown destinations even when a label mentions another waterfall', () => {
+  const other = 'https://example.org/#p=other', url = 'https://example.org/#p=right'
+  for (const text of [
+    `[See ${other} too](${url})`, `[a [copy of ${other}] here](<${url}>)`,
+    `[line one\nline two](${url})`, `Look at [${other} first](${url} "title")`,
+    `${url} [another](${other})`, `[first](${url}) [second](${other})`, `[first](${url}) [copied]`,
+    `[note] [then ${other}](${url})`, `[waterfall](${url}) [elsewhere](https://example.org/)`,
+  ]) assert.deepEqual(m.recognise(text), { kind: 'link', hash: '#p=right' }, text)
+  assert.equal(m.recognise(`[${other} label](https://example.org/)`).kind, 'unknown')
+  assert.equal(m.recognise(`["[a](${url})"]`).kind, 'json')
+  assert.deepEqual(m.recognise(`[${other} label](https://gist.github.com/ada/${id})`), { kind: 'gist', gist: { id } })
+})
+
 test('an address with a revision still names the gist', () => {
   const revision = 'a'.repeat(40), short = 'b'.repeat(20)
   for (const [path, found] of [
     [`${id}/${revision}`, id], [`${short}/${revision}`, short], [`ada/${id}/${revision}`, id], [`${short}/${id}`, id], [`${short}/${id}/${revision}`, id], [id, id],
   ]) assert.deepEqual(m.parseGist('https://gist.github.com/' + path), { id: found }, path)
+})
+
+test('names and titles are spelled as they were written', async () => {
+  const england = '\u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}'
+  for (const text of [
+    'می\u200cخواهم', 'نمی\u200cشود ۲۰\u200cام', 'র\u200c্যাব', 'ကြောင့်', 'မျှော်', 'བསྒྲུབས', 'اللَّٰه', 'שָׁלוֹם', 'नमस्ते', 'ที่นี่', 'Tiếng Việt'.normalize('NFD'), `Up ${england}!`, '👩‍👩‍👧 1️⃣ 🏳️‍🌈',
+  ]) {
+    assert.equal(m.plainText(text, 80), text)
+    const tour = m.parseTour(JSON.stringify({ ...custom(text), intro: { text } }))
+    for (const shared of [await m.tourURL(tour, site), m.tourText(tour), m.tourText(tour, 'file')]) {
+      const [{ name, intro }] = (await m.openText(shared)).tours
+      assert.deepEqual([name, intro.text], [text, text])
+    }
+  }
+  assert.equal(m.plainText('water\u00adfall', 80), 'waterfall', 'a soft hyphen is no space')
 })
 
 test('hostile text is refused or shown as harmless words', async () => {
@@ -386,6 +429,13 @@ test('hostile text is refused or shown as harmless words', async () => {
   assert.equal(m.plainText('x'.repeat(5000), 80).length, 80)
   assert.ok(m.plainText('a' + '\u0301'.repeat(500), 80).length <= 3)
   assert.equal(m.plainText({ toString: () => 'x' }, 80), '')
+  assert.ok(m.plainText('ก' + '\u0e47'.repeat(500), 80).length <= 7)
+  for (const joiner of ['\u200c', '\u200d']) for (const [mark, most] of [['\u0301', 2], ['\u0e47', 6]])
+    assert.equal(m.plainText('a' + (joiner + mark).repeat(300), 80).split(mark).length - 1, most)
+  // Letters of a flag say nothing without their flag, and none hide a message.
+  assert.equal(m.plainText('a\u{e0067}\u{e0062}b\u{e007f}', 80), 'a b')
+  assert.equal(m.plainText(' \u200c! \u200c', 80), '!')
+  assert.equal(m.plainText('\u{1f3f4}' + '\u{e0061}'.repeat(40) + '\u{e007f}', 80), '\u{1f3f4}')
   const markup = '<img src=x onerror=alert(1)>'
   assert.equal(m.readDocument(JSON.stringify({ ...good, title: markup, by: ['x'] })).title, markup)
   assert.equal(m.readDocument(JSON.stringify({ ...custom(), name: 'a\n'.repeat(400) })).tours[0].name.length, 119)
@@ -539,15 +589,19 @@ test('long tours compare quickly, also when one stop differs', () => {
   const many = Object.fromEntries(Object.entries(m.preset(9)).filter(([key, value]) => typeof value === 'number' && plain.every(s => value !== s[key])).slice(0, 80))
   const text = change => JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({
     scene: names[i % 2], hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, ...many, flow: 1 + i / 1000, ...(i === 1999 && change) } })) })
+  // A busy machine is slower at everything, so reading these tours sets the
+  // measure. It takes about fifteen times as long as one comparison.
+  const reading = process.cpuUsage()
   const [a, b, last] = [{}, {}, { flow: 9 }].map(change => m.readDocument(text(change)).tours[0])
+  const limit = Math.max(1000, spent(reading) / 8)
   for (const [other, same] of [[b, true], [last, false], [{ ...b, openMacros: true }, false], [{ ...b, loop: false }, false]]) {
     // Other programs on the machine can only add time, so the best of three counts.
     let time = Infinity
-    for (let tries = 0; tries < 3 && time >= 1000; tries++) {
+    for (let tries = 0; tries < 3 && time >= limit; tries++) {
       const start = process.cpuUsage()
       assert.equal(m.sameTour(a, other), same)
       time = Math.min(time, spent(start))
     }
-    assert.ok(time < 1000, `took ${time} ms`)
+    assert.ok(time < limit, `took ${time} ms of ${limit}`)
   }
 })

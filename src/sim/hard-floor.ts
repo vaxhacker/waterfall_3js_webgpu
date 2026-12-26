@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { worksRunning } from './headworks-design'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
@@ -220,7 +221,7 @@ export class HardFloor {
   private feed(s: Settings, transit: CascadeTransit, dt: number, arrival?: number) {
     const tap = riverFlow(s)
     const flight = fallTime(s)
-    const flow = arrival ?? (tap + (transit.profile[15]! - tap) * transportWeight(s)) * envelope(transit.seconds - flight * transit.stretch, s)
+    const flow = landedShare(s) * (arrival ?? (tap + (transit.profile[15]! - tap) * transportWeight(s)) * envelope(transit.seconds - flight * transit.stretch, s))
     if (flow <= 0 || s.fallDirection === 0) return
     const shape = designerUniforms(s)
     const [span, arc, broad, site, ax, az, width, reach] = landingShape(s, shape)
@@ -233,7 +234,7 @@ export class HardFloor {
     const count = Math.max(16, Math.ceil(4 * radius / this.dx))
     const force = Math.min(6, Math.sqrt(s.plunge) * 0.33 * 2 * LIP / flight)
     const velocity = Math.min(3, distance / flight)
-    const volume = arrival === undefined ? flow * dt * s.fallDirection : arrival * dt
+    const volume = arrival === undefined ? flow * dt * s.fallDirection : flow * dt
     const side = Math.min(0.32, 0.23 * sideSprings(s) * (1 - shape[0] * shape[11]))
     for (let i = 0; i < count; i++) {
       const lane = (i + 0.5) / count

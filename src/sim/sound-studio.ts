@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
 import { sceneFailure } from './audio-module'
@@ -172,6 +173,7 @@ export function createStudio(
   edge?: EdgeReader,
   readKey?: KeyReader,
   ceiling?: () => number | undefined,
+  sharedLevel?: () => number | undefined,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -546,8 +548,10 @@ export function createStudio(
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
-    const most = ceiling?.() ?? Infinity
-    const loudness = 0.014 * Math.min(s.audioLevel, most) * response
+    const mix = sharedLevel?.()
+    const most = mix ?? ceiling?.() ?? Infinity
+    const level = mix ?? Math.min(s.audioLevel, most)
+    const loudness = 0.014 * level * response
     const drop = (param: AudioParam) => param.value > 0.014 * most * response ? 0.004 : undefined
     set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
@@ -555,7 +559,7 @@ export function createStudio(
     else set(bass.gain, loudness, drop(bass.gain))
     bassFirst = false
     parts.run('PanFord', () => {
-      headroom.update(s.audioPanFord > 0, Math.min(s.audioLevel, most))
+      headroom.update(s.audioPanFord > 0, level)
       tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)
@@ -566,9 +570,11 @@ export function createStudio(
       set(strip.foam.frequency, cutoff)
     }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
-    parts.run('Falls', () => cascade.update(s, intensity))
+    // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
+    const landing = Math.sqrt(landedShare(s))
+    parts.run('Falls', () => cascade.update(s, intensity, landing))
     parts.run('Field', () => waterPlayer.update(s))
-    set(field.gain, s.audioField * 0.01)
+    set(field.gain, s.audioField * 0.01 * landing)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {
       padBank.update(s, s.audioPad)

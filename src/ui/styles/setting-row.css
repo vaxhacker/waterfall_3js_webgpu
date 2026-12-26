@@ -1,12 +1,35 @@
 :host {
   gap: 5px;
 }
-:host([unnamed]) :is(flow-slider, flow-select)::part(label) {
+:host(:is([unnamed], [inline])) :is(flow-slider, flow-select)::part(label) {
   position: absolute;
   overflow: hidden;
   width: 1px;
   height: 1px;
   clip-path: inset(50%);
+}
+/* The control first, then its number and its buttons. The number keeps its
+ * width, so the slider doesn't change under the hand that moves it. */
+:host([inline]) :is(flow-slider, flow-select) {
+  --value-width: 11ch;
+  --select-height: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+:host([inline]) flow-slider::part(track),
+:host([inline]) flow-select::part(input) {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+:host([inline]) flow-slider::part(sockets) {
+  grid-column: 1 / -1;
+}
+/* The name of a switch is in front of it. */
+:host([inline]) .toggle {
+  justify-content: flex-start;
+  font-size: 0;
 }
 .change {
   display: flex;

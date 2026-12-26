@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
 import { insideResort } from './resort'
@@ -26,6 +27,7 @@ import { FloodMemory, prescribedFlood } from './flood-memory'
 import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface, SwellClock } from './ripples'
 import { MoteClocks } from './mote-clocks'
+import { PaceClocks, patternPace, ventPace } from './pace-clocks'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -139,6 +141,8 @@ export function halfHeight(b: Body, s: Settings) {
 export interface Impact {
   /** Fixed simulation time of the contact, in seconds. */
   time?: number
+  /** Distinguish precipitation from a stone, poured water or a vent. */
+  weather?: Settings['weather']
   x: number
   z: number
   strength: number
@@ -352,6 +356,8 @@ export class Simulation {
   readonly dye = new DyeFlow()
   swell = new SwellClock()
   motes = new MoteClocks()
+  paces = new PaceClocks(patternPace)
+  boils = new PaceClocks(ventPace)
   riverTravel = 0
   skips = 0
   pourAt: Vector3 | null = null
@@ -400,6 +406,8 @@ export class Simulation {
     out.riverTravel = this.riverTravel
     out.swell = this.swell.fork()
     out.motes = this.motes.fork()
+    out.paces = this.paces.fork()
+    out.boils = this.boils.fork()
     out.skips = this.skips
     out.pourAt = this.pourAt?.clone() ?? null
     out.outlet = this.outlet
@@ -418,6 +426,7 @@ export class Simulation {
     out.airMotion.restore(this.airMotion.snapshot())
     out.floodMemory.copy(this.floodMemory)
     out.mossGrowth.copy(this.mossGrowth)
+    out.patterns.copy(this.patterns)
     out.hearth.copy(this.hearth)
     out.quench.restore(this.quench.snapshot())
     out.drumFires.restore(this.drumFires.snapshot())
@@ -450,6 +459,8 @@ export class Simulation {
     this.dye.clear()
     this.swell = new SwellClock()
     this.motes = new MoteClocks()
+    this.paces = new PaceClocks(patternPace)
+    this.boils = new PaceClocks(ventPace)
     this.forge.clear()
     this.airMotion.clear()
     this.floodMemory.clear()
@@ -573,8 +584,11 @@ export class Simulation {
     this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
   }
 
-  private hit(p: Vector3, strength: number, radius: number) {
-    if (this.impacts.length < MAX_IMPACTS) this.impacts.push({ x: p.x, z: p.z, strength, radius, time: this.time })
+  private hit(p: Vector3, strength: number, radius: number, weather?: Settings['weather']) {
+    if (this.impacts.length >= MAX_IMPACTS) return
+    const hit: Impact = { x: p.x, z: p.z, strength, radius, time: this.time }
+    if (weather) hit.weather = weather
+    this.impacts.push(hit)
   }
 
   /** Touch the pool. The same ring and pressure as a splash, without drops.
@@ -809,6 +823,8 @@ export class Simulation {
     this.time += STEP
     this.swell.follow(s, this.time)
     this.motes.follow(s, this.time)
+    this.paces.follow(s, this.time)
+    this.boils.follow(s, this.time)
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
       // a walking foot or puts someone halfway through the next crossing.
@@ -844,7 +860,7 @@ export class Simulation {
         // release less liquid than drops, with much weaker impulses.
         const liquid = snow ? .2 * liquidFraction(s) : 1
         if (floor && liquid) floor.land(strike.x, strike.z, .00003 * s.flakes * liquid, 0, 0, snow ? .16 : 1.5)
-        this.hit(strike, hail ? 1.3 : snow ? .045 : .27, (hail ? .16 : snow ? .045 : .095) * s.flakes)
+        this.hit(strike, hail ? 1.3 : snow ? .045 : .27, (hail ? .16 : snow ? .045 : .095) * s.flakes, s.weather)
         this.waterInput?.impact(s, 'senseRain', hail ? .63 : snow ? .055 : .21, strike.x, strike.z)
       }
     }
@@ -863,7 +879,7 @@ export class Simulation {
           this.emit('drop', origin.clone(), velocity, r * dropletRadius(s, this.random()) * 6)
         }
         if (floor) this.liftSpray(floor, origin, start)
-      })
+      }, this.boils.apart(s, this.time).vents)
     if (this.pourAt || s.pourLocked) {
       this.pourBudget += STEP * pourRate(s, this.time)
       const count = Math.floor(this.pourBudget)
@@ -916,7 +932,8 @@ export class Simulation {
       // The CPU terrain raster contains the undeformed mesh. Within the
       // channel, buoyancy and bed contact must use the local water level.
       const before = kind !== 'drop' && oldY > 4 && !b.overBrink ? riverAt(s, p.x, p.z, radius) : undefined
-      const previous =
+      // A drop needs the level it came from only in the step in which it lands.
+      const previous = kind === 'drop' ? 0 :
         before?.height ??
         floor?.level(p.x, p.z) ??
         (vortex?.height ?? 0) +
@@ -963,7 +980,7 @@ export class Simulation {
               v.z += response * floor.sample(p.x, p.z, 3) / water
             }
             v.x += response * (vortex?.vx ?? 0)
-            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
+            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * landedShare(s) * (1 - s.freeze / 100)) / 10.5)
           }
           if (b.drive && water > 0.5 * oldHalf) reboundChecker(s, b, depth, incoming, STEP)
         }
@@ -1081,7 +1098,8 @@ export class Simulation {
         p.y - half <= surface &&
         (river || b.overBrink || height <= Math.max(0, surface)) &&
         (water >= 0.0001 || kind === 'drop') &&
-        (oldY - oldHalf >= previous || b.age === STEP || (floor && kind === 'drop')) &&
+        (b.age === STEP || (floor && kind === 'drop') || oldY - oldHalf >= (kind !== 'drop' ? previous :
+          (vortex?.height ?? 0) + (oldY <= oldHalf + band ? poolBefore(oldX, oldZ) : 0))) &&
         (b !== stick || (this.hearth.state !== 'Floating' && v.y <= 0))
       ) {
         b.overBrink = false

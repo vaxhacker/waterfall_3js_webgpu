@@ -1,0 +1,81 @@
+:host { display: contents; color: inherit; }
+button { font-size: var(--ui-label); min-height: 36px; font-weight: 600; padding: 0 10px; }
+.edit { border: var(--ui-stroke); color: inherit; }
+.edit svg { width: 27px; height: 18px; }
+#sheet {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  /* The tour deck has dark ink on paper. A/B uses glass. Give this
+     top-layer surface its own paired ink and paper in either host. */
+  --aqua: #79eddc;
+  --ui-on-accent: #072a2a;
+  --ui-stroke: 1px solid #425466;
+  --desk-face: #fff;
+  --ui-radius: 5px;
+  color: #edf6ff;
+  color-scheme: dark;
+  background: #10202e;
+  border: 1px solid #556b7c;
+  border-radius: 10px;
+  box-shadow: 0 6px 30px #0006;
+  font-size: var(--ui-label);
+}
+#sheet:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+header, footer, .banks { display: flex; gap: 6px; align-items: center; }
+header { padding: 9px 12px; background: #1f3446; border-bottom: var(--ui-stroke); }
+h2 { flex: none; font-size: 15px; }
+header span { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.body { padding: 8px 12px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.banks { flex-wrap: wrap; }
+.banks button { padding: 0 8px; }
+.banks [aria-pressed=true] { box-shadow: inset 0 0 0 1px currentColor; }
+.copy { margin-left: auto; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(61px, 1fr));
+  gap: 5px;
+  padding-block: 9px;
+}
+.grid button {
+  display: grid;
+  gap: 4px;
+  padding: 4px 3px;
+  min-width: 0;
+  font: 600 11px/1.2 Arial, sans-serif;
+  color: #d9eaff;
+  background: #28466e;
+  border-radius: 4px;
+}
+.grid button:hover { background: #3a5b89; }
+.grid button[aria-pressed=true] { color: #361909; background: #ffac5b; }
+.grid svg { width: 100%; height: 30px; background: #0d1828; }
+.grid [aria-pressed=true] svg { background: #411c09; color: #ffc796; }
+.grid button:focus-visible { background: #b9f4ff; color: #092335; text-decoration: underline; }
+.grid button[aria-pressed=true]:focus-visible { background: #ffda9e; color: #361909; }
+@media (forced-colors: active) {
+  .grid button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+.preview { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: var(--ui-stroke); }
+.illustration { width: min(42%, 160px); border-radius: 3px; }
+.preview label { display: grid; flex: 1; min-width: 0; font-size: 12px; }
+.preview strong { font-size: 15px; }
+.trim { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 3px 15px; }
+.trim label { display: grid; grid-template-columns: 1fr auto; font-size: var(--ui-detail); }
+.trim input { grid-area: 2 / 1 / 3 / 3; }
+input { width: 100%; accent-color: var(--aqua); margin: 0; min-width: 0; height: 26px; }
+output { font-variant-numeric: tabular-nums; }
+footer { flex-wrap: wrap; justify-content: flex-end; padding: 7px 10px; border-top: var(--ui-stroke); }
+footer span { flex-basis: 100%; }
+.apply:enabled, .apply:enabled:hover { color: var(--ui-on-accent); background: var(--aqua); }
+.apply:disabled { opacity: .5; }
+@media (pointer: coarse) {
+  button { min-height: 42px; }
+  input { min-height: 34px; }
+}
+@media (max-height: 430px) {
+  .illustration { width: 88px; }
+  header { padding-block: 5px; }
+}

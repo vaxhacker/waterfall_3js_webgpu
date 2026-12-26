@@ -4,7 +4,8 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 /** A running scene that keeps a list of the passes built inside its frames. */
 async function running(base) {
-  const scene = setup(base), { device, output, rig, sim, renderer } = scene
+  // Start with the plain sheet to exercise the first switch to Real falls.
+  const scene = setup({ realLight: 0, realFootLine: 0, ...base }), { device, output, rig, sim, renderer } = scene
   const late = [], built = []
   let inside = false
   for (const kind of ['Render', 'Compute']) {
@@ -361,6 +362,21 @@ test('the SHROOMZ window waits for the mushrooms', async () => {
   scene.end()
 })
 
+test('the FATHOMZ window waits for the animals', async () => {
+  const scene = await running(), { renderer } = scene
+  scene.frame()
+  let painted = 0
+  const screen = { deferred: false, paint: () => { painted++ } }
+  const paint = () => scene.during(() => renderer.paintTank(screen, true))
+  paint()
+  assert.deepEqual([painted, screen.deferred], [0, true])
+  await renderer.looks.pending
+  paint()
+  assert.deepEqual([painted, screen.deferred], [1, false])
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
 test('the TINSEL window shows the bare tree first, and the passes start three at a time', async () => {
   const scene = await running(), { renderer } = scene, { device, p } = renderer
   scene.frame()
@@ -560,6 +576,58 @@ for (const [name, land, own, passes] of [['a lake cliff', cliff, ofLake, 2], ['a
   } finally {
     m.landscapes.shaders = () => undefined
     scene.end()
+  }
+})
+
+test('the first building waits for its stone beside the picture, and the next ones wait for nothing', async () => {
+  const none = { ...m.preset(0), altar: false }, zone = { bloom: 10, sendBloomSky: 0 }, face = { maskScale: 1.5 }
+  assert.equal(m.hasBuildings(none), false)
+  for (const [patch, passes] of [[{}, ['builtFS']], [{ floodEnabled: true }, ['builtFS', 'builtFS']], [zone, ['builtFS', 'builtFS']]]) {
+    const scene = await running({ ...none, ...patch }), { renderer } = scene, next = m.validateSettings({ ...scene.s, ...face }), what = JSON.stringify(patch)
+    const made = () => scene.built.filter(({ fragment }) => fragment?.entryPoint === 'builtFS')
+    draw(scene)
+    await renderer.looks.pending
+    draw(scene)
+    m.landscapes.read(next)
+    m.landscapes.shaders = (settings) => renderer.prepareLand(settings)
+    try {
+      assert.equal(made().length, 0, `${what}: a scene without one compiles nothing for it`)
+      assert.equal(m.landscapes.has(next), false, what)
+      const waiting = m.landscapes.request(next)
+      assert.equal(waiting(), true)
+      await renderer.prepareLand(next)
+      assert.equal(waiting(), false)
+      assert.equal(m.landscapes.has(next), true)
+      draw({ ...scene, s: next })
+      assert.deepEqual([scene.late, made().map(({ fragment }) => fragment.entryPoint)], [[], passes], what)
+      for (const more of [{ signalTower: 1 }, { maskScale: 1.8 }, { maskScale: 0 }]) assert.equal(renderer.prepareLand(m.validateSettings({ ...next, ...more })), undefined)
+    } finally {
+      m.landscapes.shaders = () => undefined
+      scene.end()
+    }
+  }
+})
+
+test('a window that puts up a building has its stone compiled as it opens', async () => {
+  const scene = await running({ ...m.preset(0), altar: false }), { renderer, s } = scene, next = m.validateSettings({ ...s, maskScale: 1.5 })
+  renderer.prepareBuildings(s)
+  await renderer.p.settled()
+  assert.equal(renderer.prepareLand(next), undefined)
+  const { length } = scene.built
+  renderer.prepareBuildings(next)
+  assert.equal(scene.built.length, length, 'once')
+  draw({ ...scene, s: next })
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
+test('buildings are known from the settings, without their land', () => {
+  const none = m.validateSettings({ ...m.preset(0), altar: false })
+  const kinds = { cityBasin: 1, citySluice: 1, cityTowers: 4, cityWorks: 1, citySigns: 4, cityPipes: 4, outfallCount: 2, barrelCount: 3, resortEnabled: true, maskScale: 1.5,
+    signalTower: 1, tideWheel: 1, skiff: 1, jetty: 1, palaceHeight: 1, tiers: 12, rockHeight: 1.5, depth: 3, altar: true }
+  for (const patch of [{}, ...Object.entries(kinds).map(([key, value]) => ({ [key]: value }))]) {
+    const s = m.validateSettings({ ...none, ...patch }), { start, end } = m.prepare(s, true).architecture
+    assert.equal(m.hasBuildings(s), start < end, JSON.stringify(patch))
   }
 })
 
@@ -891,8 +959,12 @@ test('the land of a first slide arrives while its passes still compile, and neit
   await renderer.looks.pending
   assert.equal(frame(s), true)
   assert.deepEqual([late, wiped], [[], 0])
-  // Another scene still opens on still water, with its own look.
-  frame(m.validateSettings({ ...s, terrainSeed: s.terrainSeed + 1 }))
+  // An edit of the ground keeps the waves too. Another scene still opens on still water, with its own look.
+  const other = m.validateSettings({ ...s, terrainSeed: s.terrainSeed + 1 })
+  frame(other)
+  assert.equal(wiped, 0)
+  renderer.syncTerrain(s, sim)
+  frame(s)
   assert.equal(wiped, 1)
   scene.end()
 })

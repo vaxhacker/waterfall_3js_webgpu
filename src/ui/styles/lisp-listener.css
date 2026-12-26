@@ -4,7 +4,8 @@
   height: 100%;
   background: #0055aa;
   color-scheme: dark;
-  font: 14px/1.45 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --command-font: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font: 14px/1.45 var(--command-font);
   color: #fff;
   text-align: left;
   --command-accent: #ffbd70;

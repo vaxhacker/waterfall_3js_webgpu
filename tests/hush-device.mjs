@@ -142,7 +142,14 @@ async function desktop(browser) {
   await page.waitForTimeout(550)
   assert.equal(await studio.locator('.why').textContent(), '')
   const turn = studio.locator('drag-target.turn'), handle = await middle(turn), ring = await middle(chosen)
-  await drag(handle, [ring[0] + 90, ring[1]])
+  // Jump straight out of the map so the captured pointer has no in-map steps.
+  for (const from of [ring, handle]) {
+    await t.down(from)
+    await page.mouse.move(corner.x + width + 20, ring[1])
+    await t.up()
+    assert.deepEqual(await herd(), moved, 'the picture outside the map cannot move or turn the deer')
+  }
+  await drag(handle, [Math.min(ring[0] + 90, corner.x + width - 4), ring[1]])
   near((await herd())[1].heading, 90, 12, 'it faces right')
 
   // The keyboard does the same.
@@ -152,7 +159,9 @@ async function desktop(browser) {
   for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
     await chosen.press(key)
     const [, now] = await herd()
-    steps += +(Math.hypot(now.x - walked.x, now.z - walked.z) > .05)
+    const distance = Math.hypot(now.x - walked.x, now.z - walked.z)
+    assert.ok(distance <= .21, `${key} moved the deer ${distance} m without Shift`)
+    steps += +(distance > .05)
     walked = now
   }
   assert.ok(steps >= 3, `arrows took it ${steps} of 4 steps`)
@@ -180,6 +189,29 @@ async function desktop(browser) {
   assert.equal(await map.getAttribute('held'), null)
   await drag(await middle(deer), [passed[0] + .5 * meter, passed[1]])
   assert.equal((await herd()).length, 1, 'and the next drag is a new one')
+
+  // Another scene ends the drag, with deer of its own and without any.
+  const list = () => page.evaluate(() => window.studio.settings.deer), mine = await list()
+  await page.mouse.click(...await middle(place.last()))
+  const other = await list()
+  assert.notEqual(other, mine)
+  for (const next of [other, '']) {
+    await page.evaluate((deer) => window.start({ deer }), mine)
+    const taken = await middle(chosen), gone = [taken[0] + .5 * meter, taken[1]]
+    await t.down(taken)
+    await t.move(taken, gone)
+    assert.equal((await asked()).length > 0, true)
+    await page.evaluate((deer) => window.start({ deer }), next)
+    await t.move(gone, [gone[0] + .5 * meter, gone[1]])
+    await t.up()
+    // Where the new scene has none, nobody hears the pointer come up.
+    if (!next) await page.evaluate((deer) => window.start({ deer }), other)
+    const theirs = await middle(deer.first())
+    await t.move([theirs[0] - 12, theirs[1]], [theirs[0] + 12, theirs[1]])
+    assert.deepEqual(await asked(), [], 'the herd of the scene before does not come along')
+    assert.equal(await map.getAttribute('held'), null)
+  }
+  await page.evaluate((deer) => window.start({ deer }), mine)
 
   // A press on a free place sends the chosen one there, and nothing else on the map adds one.
   const goal = await middle(place.last()), [stood] = await herd()

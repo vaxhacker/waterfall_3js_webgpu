@@ -213,9 +213,23 @@ small {
     --window-height: calc(100dvh - 91px);
   }
 }
+/* Dock above the transport. The shorter Rapids tab leaves the falls in view. */
+@media (width < 636px) and (orientation: portrait) {
+  :host(#designer:not([floating], [folded])) {
+    --window-height: calc(100dvh - 82px);
+    top: auto;
+    bottom: 72px;
+    height: fit-content;
+  }
+}
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#tension) {
+  --window-width: 778px;
+  top: clamp(8px, 100dvh - 635px, 88px);
+}
+:host(#tension.instrument) #content { padding: 0; overflow-x: hidden; }
 /* A long panel scrolls below the toolbar instead of climbing over it. */
 :host(#macros) {
   --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);
@@ -229,6 +243,32 @@ small {
 :host(#frondz) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The chart of the pool runs from edge to edge, at one height for all of it. */
+:host(#hydro) {
+  --window-width: 1040px;
+  --window-height: min(800px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 800px) / 2, 60px);
+}
+:host(#hydro) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#hydro) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#hydro) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The surgery stands to the right, like PELT, with the bar in view where there is room. */
+:host(#openwide) {
+  --window-width: 1060px;
+  --window-height: min(900px, 100dvh - 16px);
+  top: 8px;
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1268px);
+}
+@media (width > 810px) and (height >= 860px), (810px < width < 1276px) and (height >= 710px) {
+  :host(#openwide) {
+    --window-height: min(900px, 100dvh - 84px);
+    top: 76px;
+    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1080px);
+  }
+}
+:host(#openwide) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#openwide) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#openwide) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The poster of the mushrooms takes the height that the sliders leave. */
 :host(#shroomz) {
   --window-width: 860px;
@@ -238,6 +278,33 @@ small {
 :host(#shroomz) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#shroomz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#shroomz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The tank takes the height that the sliders leave. */
+:host(#fathomz) {
+  --window-width: 860px;
+  --window-height: min(800px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 800px) / 2, 60px);
+}
+:host(#fathomz) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#fathomz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#fathomz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The basin of Mr. MUDD takes the height that its controls leave. */
+:host(#mudd) {
+  --window-width: 880px;
+  --window-height: min(820px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 820px) / 2, 60px);
+}
+:host(#mudd) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#mudd) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#mudd) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* The board of the outfall. Its picture takes the height that the controls leave. */
+:host(#toxic) {
+  --window-width: 980px;
+  --window-height: min(824px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 824px) / 2, 60px);
+}
+:host(#toxic) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#toxic) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#toxic) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* One metal face with every control on it. A phone gives it the screen. */
 :host(#panford) {
   --window-width: 1282px;
@@ -591,7 +658,7 @@ small {
 /* Too short for the whole viewer, so it scrolls. The bar keeps its place, or
    the viewer could flip between its wide and narrow layouts. */
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
-/* The rack runs right up to the frame. On a phone the falls stay above it. */
+/* The standalone synth fits the faceplates. The mixer supplies the rack. */
 :host(#wf2080) {
   --window-width: 640px;
   --rack-top: clamp(8px, 100dvh - 818px, 72px);
@@ -610,6 +677,9 @@ small {
   padding: 0;
   border-top: 0;
 }
+/* The synthesizer reaches the frame on every side. */
+:host(#wf33) { --window-width: 820px; }
+:host(#wf33.instrument) #content { padding: 0; border-top: 0; }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
@@ -710,7 +780,8 @@ small {
    and the views stay in reach. */
 :host(#explorer) {
   --window-width: 368px;
-  top: 93px;
+  --explorer-top: 93px;
+  top: var(--explorer-top);
   left: var(--edge, 26px);
 }
 :host(#explorer) section:has(#content:not([hidden])) {
@@ -735,11 +806,11 @@ small {
   :host(#explorer) { --window-width: 940px; }
 }
 @media (width <= 810px), (height <= 550px) {
-  :host(#explorer) { top: 58px; left: 8px; }
+  :host(#explorer) { --explorer-top: 58px; left: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }
 }
 @media (height < 380px) {
-  :host(#explorer) { top: 8px; }
+  :host(#explorer) { --explorer-top: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 16px); }
 }
 

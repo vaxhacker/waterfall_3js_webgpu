@@ -13,10 +13,12 @@ import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
 import { bringACoat } from './coat-tour'
+import { eightWaysToSayNo } from './stone-tour'
 import { stationWalk } from './station-walk'
 import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
+import { readVideoTransition } from './switcher'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 import { readIntro, type Intro } from './tour-intro'
 
@@ -36,6 +38,9 @@ export interface Tour {
   /** Its title, if someone wrote one. The built-in tours have none, by the
    * owner's wish. Versions that do not know this open the tour without one. */
   intro?: Intro | undefined
+  /** Picture fades over the first and last holds. Audio and exit timing stay unchanged. */
+  fadeIn?: number
+  fadeOut?: number
   cues: Cue[]
   openMacros?: boolean
   /** Opened from someone else and not saved. Every copy made here keeps it, and saved text never has it. */
@@ -237,7 +242,8 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       spiral('Glass Harmonica', -0.745, 0.113, 1.2, 0.48, 24, 7),
       spiral('Mycelium Engine', -0.8, 0.156, 0.85, 0.78, -43, 8),
       spiral('Infinite Fold', -0.4, 0.6, 1.38, 0.88, 33, 6),
-      spiral('Exit Through Europa', 0.285, 0.01, 1.64, 0.58, -28, 8),
+      // From 0.285, just outside the set, the way to the next stop flashed.
+      spiral('Exit Through Europa', 0.24, 0.01, 1.64, 0.58, -28, 8),
       spiral('Motor Oil Mirage', -0.70176, -0.3842, 1.3, 0.76, 52, 6),
       spiral('Solar Disc', -0.835, -0.2321, 1, 0.61, -22, 7),
     ],
@@ -334,7 +340,8 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       'Tunnel Vision',
       'Motor Oil Mirage',
       'Last Raster',
-    ].map((n, i) => cue(n, 6, i % 2 ? 'Cut' : 'Cascade morph', 0.8, 0.8)),
+      // The copper bars flash if they blend into the tunnel.
+    ].map((n, i) => cue(n, 6, i % 2 || n === 'Hotline 2400' ? 'Cut' : 'Cascade morph', 0.8, 0.8)),
   },
   {
     name: 'Infinite mirrors',
@@ -385,8 +392,8 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
         path: 'Dolly',
         push: 0.04,
         drift: 0.23,
-        longitude: 14,
-        latitude: 14,
+        longitude: 1,
+        latitude: 19,
         planet: 9,
         rotation: 2.2,
       }),
@@ -709,15 +716,116 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   })),
   deerDay,
   bringACoat,
+  eightWaysToSayNo,
   stationWalk,
   environments,
   dubTour,
 ]
+// In a blend every number moves in both scenes at once, and the kinds of things
+// stay with their scene. A scene without a planet still has a planet style, a
+// striped one with rings. Beside a scene with a planet it would show that one
+// too, growing out of nothing or shrinking away. So such a stop takes the style
+// of its neighbor. A pattern runs on the time of its scene, and its speed is a
+// number as well: where the next stop has another speed, all the seconds of the
+// stop run past once more within the blend. So a stop without the pattern takes
+// the speed of the one before it. Neither shows in the stop itself. Where both
+// have the pattern, they turn the same way at about the same speed.
+const jupiter = { planetType: 'Jupiter', rings: 0 } as const
+const earth = { planetType: 'Earth', rings: 0 } as const
+const mars = { planetType: 'Mars', rings: 0 } as const
+const ember = { planetType: 'Ember', rings: 0 } as const
+const loans: Record<string, Record<string, Partial<Settings>>> = {
+  'Opening night': {
+    'The Emerald Window': earth,
+    'Keeper of the Coals': jupiter,
+    'The Sunken Sun': jupiter,
+  },
+  'Macro Sessions': {
+    'Twelve Places at Midnight': jupiter,
+    'The Drowned Choir': jupiter,
+  },
+  'Music in Three Colours': { '300% Electronica': earth, 'A Vein of Glass': earth },
+  'Signal orbit': {
+    'Gravity Rose': { planetType: 'Ocean', rings: 0, moonType: 'Ember' },
+    'Two Oceans': { rate: -0.13 },
+  },
+  'Chasing daylight': {
+    'Solar Disc': mars,
+    'Valles Marineris': { demoRate: -0.32 },
+    'Firefly Garden': earth,
+  },
+  '300% Electronica': {
+    '300% Electronica': earth,
+    'Static Bloom': { rate: 0.15 },
+    'Sunset in Misprint': { demoRate: -0.13, pulseRate: -0.14 },
+    'Bass Fissure': earth,
+    'Lunar Dub': { rate: 0.25 },
+  },
+  'The Bell of Briarfall': { 'Storm at the Abbey': { ...ember, pulseRate: 0.25 } },
+  'Orbital drift': {
+    'The Great Red Spot': { moonType: 'Ember' },
+    'The River Stops': { ...earth, moonType: 'Ember' },
+  },
+  'After dark': {
+    'Moth Light': ember,
+    'Altar of Ice': { ...ember, moonType: 'Ember' },
+    'Firefly Garden': { moonType: 'Ember' },
+  },
+  'Signal damage': { 'Wish You Were Here': { demoRate: -0.49 } },
+  'Infinite mirrors': {
+    'Glass Harmonica': { rate: -0.13 },
+    'Mycelium Engine': { demoRate: 0.14 },
+    'Exit Through Europa': { demoRate: 0.3 },
+    'Solar Disc': { demoRate: 0.3 },
+    'Gravity Rose': { demoRate: 0.3 },
+  },
+  'Beyond the glass': {
+    'Velvet Meridian': jupiter,
+    'The Red Sacrament': { ...jupiter, moonType: 'Ember' },
+  },
+  'The Orrery': {
+    'Velvet Meridian': earth,
+    'Solar Disc': mars,
+    'Exit Through Europa': { ...jupiter, moonType: 'Ember' },
+    'In the Shadow of Io': { demoRate: 0.56 },
+  },
+  'Hotline Broward County': {
+    'Sawgrass Wiretap': { pulseRate: 0.25 },
+    'The Levee Burns': { pulseRate: 0.25 },
+  },
+  Minimalist: {
+    'Three Measures of Chalk': { moonType: 'Mars' },
+    'The Sand Clock': { moonType: 'Mars' },
+  },
+  'Divine Moment of Truth': {
+    'Prism Tide': { demoRate: 0.24 },
+    'Folded Halo': { demoRate: 0.12 },
+  },
+  'Into K-Space': { 'The Floor Drops Out': { rate: 0.38 } },
+  'Disk Two': { 'First World.wrl': jupiter },
+  'Worlds on a Wire': { 'Annex D': jupiter, 'Towers on 28.8': jupiter },
+  Environments: {
+    'A Choir of Bells': { planetType: 'Ice', rings: 0.8 },
+    'The River Stops': { planetType: 'Ice', rings: 0.8 },
+  },
+}
+function lend(source: ProgramCue, loan: Partial<Settings>): ProgramCue {
+  if (!('settings' in source)) return { ...source, patch: { ...source.patch, ...loan } }
+  // Taking a cue apart would read its settings.
+  const resolved = once(() => Object.assign({ ...source.settings! }, loan))
+  return Object.defineProperties({}, {
+    ...Object.getOwnPropertyDescriptors(source),
+    settings: { get: resolved, enumerable: true, configurable: true },
+  }) as ProgramCue
+}
+
 // Master level is the listener's choice across the entire factory library.
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
   ...tour,
-  cues: tour.cues.map((source) => {
+  cues: tour.cues.map((written) => {
+    const loan = loans[tour.name]?.[written.scene]
+    const source = loan ? lend(written, loan) : written
     // Taking a cue apart would read its settings.
     source.keepVolume = true
     if (!('patch' in source)) return source
@@ -730,8 +838,10 @@ export function parseTour(source: string): Tour {
   return readTourEntry(JSON.parse(source))
 }
 
-const validTransition = (c: Morph) =>
-  typeof c.mode === 'string' && Object.hasOwn(transitions, c.mode) &&
+const validTransition = (c: Morph, cue = false) =>
+  (cue && c.mode === 'Video transition'
+    ? c.video !== undefined
+    : typeof c.mode === 'string' && Object.hasOwn(transitions, c.mode) && c.video === undefined) &&
   [c.out, c.in].every((seconds) => Number.isFinite(seconds) && seconds >= 0 && seconds <= 10)
 export const readTransition = (c: Morph): Morph => ({ mode: c.mode, out: c.out, in: c.in, ...readShape(c) })
 function readAfter(data: unknown): AfterTour {
@@ -746,6 +856,39 @@ export function readFollow({ loop, after }: { loop?: unknown; after?: unknown })
   if (after === undefined) return { loop: loop === true }
   const read = readAfter(after)
   return { loop: false, ...(!Object.hasOwn(after as object, 'tour') && { after: read }) }
+}
+
+function readFades(data: object) {
+  const fades: Pick<Tour, 'fadeIn' | 'fadeOut'> = {}
+  for (const key of ['fadeIn', 'fadeOut'] as const) {
+    const seconds = (data as Tour)[key]
+    if (seconds === undefined) continue
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > 10) throw Error('Use 0 to 10 seconds for a tour fade.')
+    if (seconds) fades[key] = seconds
+  }
+  return fades
+}
+
+/** A short, single-stop show still reaches the full picture between its fades.
+ * Continued shows never close. The timeline draws these same intervals. */
+export function fadeTimes(tour: Tour, index: number, opening = true, continued = false) {
+  const hold = tour.cues[index]?.hold
+  if (!hold) return
+  const start = opening && index === 0 ? tour.fadeIn ?? 0 : 0
+  const end = !continued && !tour.loop && !tour.after && index === tour.cues.length - 1 ? tour.fadeOut ?? 0 : 0
+  if (!start && !end) return
+  const fit = Math.min(1, hold / (start + end))
+  return { start: fit * start, end: fit * end, hold }
+}
+
+/** The opacity of black over the finished picture, independent of the audio mix. */
+export function tourBlackout(tour: Tour, index: number, seconds: number, opening = true, continued = false) {
+  const fades = fadeTimes(tour, index, opening, continued)
+  if (!fades) return 0
+  const { start, end, hold } = fades
+  const fraction = Math.max(start ? 1 - seconds / start : 0, end ? 1 - (hold - seconds) / end : 0)
+  const t = Math.min(1, Math.max(0, fraction))
+  return t * t * (3 - 2 * t)
 }
 
 function validateTour(data: unknown, compact = false): Tour {
@@ -770,7 +913,7 @@ function validateTour(data: unknown, compact = false): Tour {
       typeof c !== 'object' ||
       (compact ? 'settings' in c : 'patch' in c) ||
       sceneIndex(c.scene) < 0 ||
-      !validTransition(c) ||
+      !validTransition(c, true) ||
       (c.wait !== undefined && typeof c.wait !== 'boolean') ||
       (c.keepVolume !== undefined && typeof c.keepVolume !== 'boolean') ||
       !Number.isFinite(c.hold) ||
@@ -787,18 +930,19 @@ function validateTour(data: unknown, compact = false): Tour {
       ...(c.wait !== undefined ? { wait: c.wait } : {}),
       ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
+      ...(c.mode === 'Video transition' && { video: readVideoTransition(c.video) }),
       ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })
   const intro = 'intro' in data ? readIntro(data.intro) : undefined
-  return { name: data.name.trim(), ...readFollow(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
+  return { name: data.name.trim(), ...readFollow(data), ...readFades(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
-  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readIntro(tour.intro)])
+  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readIntro(tour.intro), readFades(tour)])
   if (a.name !== b.name || a.cues.length !== b.cues.length || frame(a) !== frame(b)) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
   if (!!a.openMacros !== !!b.openMacros) return false
@@ -964,6 +1108,25 @@ export class TourPlayer {
   private waiting: boolean
   private leaving = false
   private forced = false
+  private opening = true
+  /** Stay on the last black frame with Stop and Replay available. */
+  ended = false
+  /** The elapsed hold alone cannot distinguish a loop wrap from the opening,
+   * or the final black frame from an ordinary presenter hold. */
+  get fadeState() {
+    if (this.ended) return 'ended'
+    if (this.tour.fadeIn && !this.opening && this.position === 0) return 'opened'
+    return undefined
+  }
+  restoreFadeState(state: unknown) {
+    if (state === 'opened') this.opening = false
+    if (state === 'ended' && !this.next && !this.holdRemaining && this.blackout === 1) this.ended = true
+  }
+  get blackout() {
+    // A presenter who waits on the first cue needs to see it.
+    if (this.entering || this.cued || (this.held && !this.elapsed)) return 0
+    return tourBlackout(this.tour, this.position, this.elapsed, this.opening, !!this.follow)
+  }
   /** On the way back from the last scene to the first. */
   wrapping = false
   private lastAttack: number | undefined
@@ -1033,7 +1196,7 @@ export class TourPlayer {
     return this.later(1)
   }
   get held() {
-    return this.manual || this.waiting
+    return this.ended || this.manual || this.waiting
   }
   get departing() {
     return this.leaving
@@ -1061,6 +1224,8 @@ export class TourPlayer {
     if (!Number.isInteger(index) || !this.tour.cues[index]) return false
     this.disarm()
     this.index = index
+    this.ended = false
+    this.opening = index === 0
     this.entrance = undefined
     this.staged = this.tour
     // Only settled cues can be restored. Old snapshots start at zero.
@@ -1086,7 +1251,9 @@ export class TourPlayer {
     const carry = this.forced
       ? 0
       : Math.max(0, this.elapsed - this.dwell - transitionDuration(this.exit))
+    const opening = this.entering && !this.atRandom
     this.seek(this.coming)
+    this.opening = opening
     if (!this.held) this.elapsed = carry
   }
   depart() {
@@ -1099,6 +1266,7 @@ export class TourPlayer {
   /** Flow into the first scene from whatever is on screen. */
   enter(entrance: SlideOptions, elapsed = 0) {
     this.start = {}
+    this.ended = false
     this.entrance = entrance
     this.index = -1
     this.elapsed = elapsed
@@ -1137,7 +1305,10 @@ export class TourPlayer {
     if (early) this.elapsed = Math.max(this.current.hold, this.elapsed)
     if (this.elapsed + 1e-10 < this.current.hold) return
     const rest = Math.max(0, this.elapsed - this.current.hold)
-    this.leave(rest)
+    if (!this.next && fadeTimes(this.tour, this.position, false, !!this.follow)?.end) {
+      this.ended = true
+      this.elapsed = this.dwell
+    } else this.leave(rest)
     return rest
   }
 }

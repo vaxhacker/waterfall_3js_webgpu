@@ -121,9 +121,9 @@ export const weather = [flashes, strikes, rain]
 
 const gusts: MathFigure = {
   id: 'gusts', name: 'Gusts', lead: true, height: 150,
-  note: ({ s, t }) => `${show(gustAtOrigin(s, t), 2)} times the steady wind now`,
-  draw(pen, { s, t }) {
-    const gust = (x: number) => gustAtOrigin(s, t + x), size = Math.max(0.2, s.gust)
+  note: ({ s, t, paces }) => `${show(gustAtOrigin(s, t, paces?.gusts), 2)} times the steady wind now`,
+  draw(pen, { s, t, paces }) {
+    const gust = (x: number) => gustAtOrigin(s, t + x, paces?.gusts), size = Math.max(0.2, s.gust)
     const chart = pen.chart({ from: -20, to: 20 }, { from: 1 - size * 1.1, to: 1 + size * 1.1 }, { x: 's', y: '× wind' })
     chart.curve(gust, pen.accent, { count: 240 })
     chart.mark(0, 'now', plotInk.quiet)

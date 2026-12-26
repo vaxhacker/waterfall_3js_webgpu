@@ -1,5 +1,5 @@
 import { channelFor, leaveAt } from './boulder-runoff'
-import type { CascadeTransit } from './cascade'
+import { CascadeTransit } from './cascade'
 import { sheetWind } from './decompression'
 import { designerUniforms } from './designer'
 import { designSurface, smooth } from './designer-flow'
@@ -31,17 +31,48 @@ const beside = .16
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 
 const strikeCount = 8
+/** Liquids that run off a rock like water. The thick ones and the metals have falls of their own. */
+const runny = ['Water', 'Methane', 'Blood', 'Kool-Aid', 'Sewage', 'Toxic waste'] as const
 export const noStrikes = new Float32Array(strikeCount * 4)
 
 /** The part that needs no terrain. Hard floors keep their own field where the
  * contact would go, and the famous falls have paths of their own. */
 export function canStrikeRock(s: Settings) {
-  return s.rockSpray > 0 && !slides(s) && !s.hardFloor && s.space === 'Gorge' && s.pattern === 'None' &&
-    !s.riverEnabled && s.region !== 'Power station' && s.fallDirection > 0 &&
+  return !slides(s) && !s.hardFloor && s.space === 'Gorge' && s.pattern === 'None' && s.fallDirection > 0 &&
     !['Horseshoe', 'Victoria', 'Multnomah', 'Latourell'].includes(s.waterfallShape)
 }
 
+/** All that a contact depends on besides the land. */
+const waterIn = (s: Settings, transit: CascadeTransit, level: number) => [
+  level, s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
+  ...runny.map((name) => shareOf(s, name)), transportWeight(s), ...designerUniforms(s), ...transit.profile.subarray(1),
+]
+
+// A scene that waits asks every frame, and so do the blends on the way to it.
+const answers = new WeakMap<Terrain, Map<string, boolean>>()
+const average = new CascadeTransit()
+let asked: RockContact | undefined
+/** Whether the falls land on rock at their average flow. */
+export function strikesRock(s: Settings, terrain: Terrain) {
+  if (!canStrikeRock(s)) return false
+  const known = answers.get(terrain) ?? new Map<string, boolean>()
+  answers.set(terrain, known)
+  average.profile.fill(riverFlow(s))
+  const key = [s.rockSpray > 0, !!s.routes.fallDirection, ...waterIn(s, average, 0)].join()
+  let strikes = known.get(key)
+  if (strikes === undefined) {
+    asked ??= new RockContact()
+    asked.update(s, terrain, average)
+    strikes = asked.active
+    // A dial that moves asks something new every time.
+    if (known.size > 15) known.clear()
+    known.set(key, strikes)
+  }
+  return strikes
+}
+
 /** Where the mean path of the main curtain first meets rock, lane by lane.
+ * The banks' own rock always stops the water. Placed rocks wait for Rock spray.
  * Depends only on settings, terrain and the discharge on its way down, so a
  * saved scene strikes the same stones every time. rock-spray.wgsl reads `data`. */
 export class RockContact {
@@ -50,10 +81,12 @@ export class RockContact {
   readonly data = new Float32Array(placedAt + rockLimit * rockStride)
   /** Flight fraction at contact, share of the lane that lands, normal x and z. */
   readonly lanes = this.data.subarray(lanesAt, runsAt)
-  /** Extra reach over the rock before the pool, whether it can carry water,
-   * whether the water ends on a shelf, and whether the rock is
-   * a placed one. */
+  /** Extra reach over the rock before the pool, how far it lifts the water,
+   * whether the water ends on a shelf (above 1 the earlier it does), and
+   * whether the rock is a placed one. */
   readonly runs = this.data.subarray(runsAt, drapeAt)
+  /** The free path of each lane, row by row: across, z-y. */
+  private readonly tracks = new Float32Array(contactLanes * (rows + 1) * 2)
   readonly placed = this.data.subarray(placedAt)
   readonly drape = this.data.subarray(drapeAt, placedAt)
   /** The falls in eighths: where each lands in the pool after the placed rocks,
@@ -63,16 +96,19 @@ export class RockContact {
   active = false
   /** Counts geometry changes. Spray strength alone only changes the first float. */
   revision = 0
-  private readonly inputs = new Float64Array(45)
+  private readonly inputs = new Float64Array(44 + runny.length)
   private face: Float32Array | undefined
   private rocks: readonly PlacedRock[] | undefined
   private found = false
+  /** Some of it lands high enough to show without Rock spray. */
+  private high = false
 
   /** `level` is how far the pool stands above its normal height. The falls end
    * on it, so a boulder in risen water is struck later or not at all. */
   update(s: Settings, terrain: Terrain, transit: CascadeTransit, level = 0) {
     // Some worlds keep no ledges of their own, but placed rocks need none.
-    const face = terrain.face ?? (terrain.rocks ? noLedges : undefined)
+    const rocks = s.rockSpray > 0 ? terrain.rocks : undefined
+    const face = terrain.face ?? (rocks ? noLedges : undefined)
     if (!face || !canStrikeRock(s)) {
       this.active = false
       return
@@ -80,19 +116,17 @@ export class RockContact {
     this.data[0] = s.rockSpray
     // A centimeter of water moves the contact by less than one shows.
     const stage = Math.round(level * 100) / 100
-    if (this.changed(s, face, transit, terrain.rocks, stage)) {
+    if (this.changed(s, face, transit, rocks, stage)) {
       this.revision++
-      this.found = this.find(s, terrain, face, transit, stage)
+      this.found = this.find(s, terrain, face, rocks, transit, stage)
     }
     for (let i = 0; i < strikeCount; i++) this.strikes[4 * i + 2] = this.shares[i]! * Math.min(1, s.rockSpray)
-    this.active = this.found
+    // A fall that keeps turning round never settles on its banks.
+    this.active = s.rockSpray > 0 ? this.found : this.high && !s.routes.fallDirection
   }
 
   private changed(s: Settings, face: Float32Array, transit: CascadeTransit, rocks: readonly PlacedRock[] | undefined, level: number) {
-    const now = [
-      level, s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
-      shareOf(s, 'Water'), transportWeight(s), ...designerUniforms(s), ...transit.profile.subarray(1),
-    ]
+    const now = waterIn(s, transit, level)
     let same = face === this.face
     if (!same) {
       this.face = face
@@ -110,7 +144,7 @@ export class RockContact {
     return !same
   }
 
-  private find(s: Settings, terrain: Terrain, face: Float32Array, transit: CascadeTransit, level: number) {
+  private find(s: Settings, terrain: Terrain, face: Float32Array, rocks: readonly PlacedRock[] = [], transit: CascadeTransit, level: number) {
     const { lanes, runs } = this
     lanes.fill(0)
     runs.fill(0)
@@ -118,18 +152,20 @@ export class RockContact {
     this.shares.fill(0)
     for (let i = 1; i < runs.length; i += 4) runs[i] = 1
     this.placed.fill(0)
-    const { rocks = [] } = terrain
     this.data[1] = rocks.length
-    const liquid = Math.min(1, shareOf(s, 'Water')) * (1 - smooth(.04, .94, s.freeze / 100))
+    this.high = false
+    const liquid = Math.min(1, runny.reduce((sum, name) => sum + shareOf(s, name), 0)) * (1 - smooth(.04, .94, s.freeze / 100))
     if (!liquid) return false
     // A pulse or a sputter gates the stream, but its wet route follows the average flow.
     const surface = designSurface(steady(s), 0, transit)
     const stations = Array.from({ length: rows + 1 }, (_, row) => surface.station(from + row * step))
     let found = false
+    // An upstream river comes over the whole lip, a spring leaves its sides free.
+    const wide = s.riverEnabled || s.region === 'Power station' ? 3.9 / 3.63 : 1
     const arrivals = rocks.map((): Arrival[] => [])
     const free: Free[] = []
     for (let lane = 0; lane < contactLanes; lane++) {
-      const path = surface.filament(lane / (contactLanes - 1) - .5), k = lane * 4
+      const path = surface.filament(wide * (lane / (contactLanes - 1) - .5)), k = lane * 4
       let px = 0, py = 0, pz = 0, clear = false, hit = 0, deepest = 0, climb = 0, brow = 0
       // Two rows at a time while no rock is near, then back one and on by ones.
       for (let row = 0, stride = 1; row <= rows; row += stride) {
@@ -141,7 +177,7 @@ export class RockContact {
           stride = 1
           continue
         }
-        stride = clear && depth < -near && row < rows - 1 ? 2 : 1
+        stride = clear && !hit && depth < -near && row < rows - 1 ? 2 : 1
         if (hit) {
           deepest = Math.max(deepest, depth)
           climb = Math.max(climb, y + depth - brow)
@@ -159,6 +195,7 @@ export class RockContact {
           this.turn(k, mix(px, x, lo), mix(pz, z, lo) - brow)
         }
         clear = depth < 0
+        this.tracks.set([x, z - y], 2 * (lane * (rows + 1) + row))
         px = x
         py = y
         pz = z
@@ -191,8 +228,12 @@ export class RockContact {
       runs[k] = runoff(this.drape, terrain, px, pz, level)
       runs[k + 1] = carry
       if (cover) found = true
+      // Without Rock spray the shader leaves out what lands lower than this.
+      if (cover && brow > .42) this.high = true
     }
     this.levelRuns()
+    this.stopAtRises()
+    this.lift()
     this.pass(rocks, arrivals, free, s.lip * .11, level)
     this.land(free)
     return found
@@ -311,6 +352,42 @@ export class RockContact {
       // Leveling can reach a dry lane beside a wall. Fade its displacement
       // with contact so the curtain never runs out across empty space.
       runs[k] = Math.max(0, runs[k]!) * smooth(0, .5, lanes[k + 1]!)
+    }
+  }
+
+  /** How far each lane rises with the rock below it. The first lane beside
+   * those that land does too, or the rock would show through a gap between them. */
+  private lift() {
+    const { lanes, runs } = this
+    const own = Array.from({ length: contactLanes }, (_, i) =>
+      runs[4 * i + 3] ? 0 : runs[4 * i + 1]! * smooth(0, .5, lanes[4 * i + 1]!))
+    for (let i = 0; i < contactLanes; i++) {
+      const k = 4 * i, next = (own[i - 1] ?? 0) > (own[i + 1] ?? 0) ? i - 1 : i + 1
+      const beside = runs[k + 1] === 1 ? own[next] ?? 0 : 0
+      if (beside && !lanes[k]) lanes[k] = lanes[4 * next]!
+      runs[k + 1] = Math.max(own[i]!, beside)
+    }
+  }
+
+  /** Water that came down into a dip does not climb the next rock. It ends in
+   * the dip, or at a face that rises over the place it struck. */
+  private stopAtRises() {
+    const { lanes, runs, tracks, drape } = this
+    for (let k = 0; k < lanes.length; k += 4) {
+      if (!lanes[k + 1] || runs[k + 3]) continue
+      const hit = lanes[k]!, first = Math.ceil((hit - from) / step)
+      // A sheet that would have to slide far over the rock runs dry on it.
+      runs[k + 2] = Math.max(runs[k + 2]!, smooth(1.2, 1.8, runs[k]!) / .6)
+      let low = heightAt(hit, 0) + .1, way = 0
+      for (let row = first, at = 2 * (k / 4 * (rows + 1) + first); row <= rows; row++, at += 2) {
+        const past = (from + row * step - hit) / (1 - hit), top = faceHeight(drape, tracks[at]!, tracks[at + 1]! + runs[k]! * past * past)
+        // From a dip above the pool it leaves sideways, so less of it gets there.
+        const end = way * (1 - .5 * smooth(.2, .6, low))
+        runs[k + 2] = Math.max(runs[k + 2]!, smooth(.1, .25, top - Math.max(0, low)) / Math.max(.15, end))
+        if (top > low + .03) continue
+        low = Math.min(low, top)
+        way = past
+      }
     }
   }
 

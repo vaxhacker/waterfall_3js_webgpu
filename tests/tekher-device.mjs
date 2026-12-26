@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Nothing is sent to the speaker. Exercise the exact browser graph, its
@@ -216,12 +217,13 @@ export async function checkTekher(page) {
       assert.equal(await writes(), start + 1)
       assert.equal(await preset.inputValue(), name)
       assert.equal(await apply.count(),0)
-      assert.equal(await read('audioTekher'), 0)
+      assert.ok(await read('audioTekher') > 0, 'a chosen sound can be heard')
       assert.equal(await read('audioTempo'), 124)
       assert.equal(await read('audioLevel'), 27)
       assert.equal(await read('audioMixFallsSolo'), 1)
       if (name === 'Fault line') assert.match(await phase.innerText(), /No overlap/)
     }
+    await host.evaluate(el => { el.settings = { ...el.settings, audioTekher: 0 } })
     assert.equal(await host.locator('.route h3 small').innerText(), '78%')
     await dial('B offset').press('ArrowRight')
     assert.equal(await read('audioTekherShift'), 1)
@@ -249,7 +251,7 @@ export async function checkTekher(page) {
     assert.equal(await read('audioTekherFeedback'), 0)
     await button('Pin Clock B period').click()
     await button('LFO A · Clock B destination').click()
-    await button('Sidechain · Feedback').click()
+    await toggleSidechain(button('Sidechain · Feedback'))
     await host.evaluate(el => { el.running = true })
     assert.match(await host.getByRole('status').first().innerText(), /Raise Level/)
     await drag(dial('Level'), 0, -40)

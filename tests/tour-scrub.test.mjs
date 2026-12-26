@@ -165,3 +165,56 @@ test('a blocked worker falls back only for the current target and cannot replay 
   assert.equal(requests, 1)
   scrub.destroy()
 })
+
+test('a video exit scrubs in either direction with both unaltered worlds and no live stage changes', () => {
+  const { device, maps, output, s, renderer, sim } = setup()
+  const scrub = new m.TourScrub(new m.DeviceBudget(), s, false)
+  const edited = { ...tour, cues: tour.cues.map(cue =>
+    ({ ...cue, mode: 'Video transition', video: { name: 'Page peel' }, out: 1, in: 2 })) }
+  for (const [index, seconds, progress] of [[0, 8, .75], [0, 6.5, .25], [1, 7, .5]]) {
+    scrub.pending = { tour: edited, index, offset: seconds }
+    assert.ok(scrub.prepare())
+    const { base } = scrub.prepared.sample
+    const frame = scrub.draw(renderer, output, device)
+    assert.equal(frame.switcher.name, 'Page peel')
+    assert.equal(frame.progress, progress)
+    assert.equal(frame.settings, base)
+    assert.equal(frame.swap, false)
+    assert.equal(scrub.stage.arriving.sim.signalTime, seconds - 6)
+    assert.equal(device.log.draws.at(-1)[1], 'deskFS')
+    assert.equal(sim.signalTime, 0)
+  }
+  scrub.destroy()
+  renderer.destroy()
+  maps.destroy()
+  output.destroy()
+  assert.equal(device.log.live, 0)
+})
+
+test('the scrub monitor and canvas share a single fade after reconstruction, including a simultaneous live fade', () => {
+  const { device, maps, output, s, renderer } = setup()
+  const budget = new m.DeviceBudget()
+  const scrub = new m.TourScrub(budget, s, false)
+  const display = new m.SpatialDisplay(device)
+  const show = { ...tour, fadeIn: 2, fadeOut: 2, loop: false }
+  let picture
+  scrub.screen = { hidden: true }
+  scrub.monitor = { paint: (_device, image) => { picture = image; return true }, close() {} }
+  for (const [index, offset, live, expected] of [[0, 1, .25, .5], [1, 5, .75, .75], [1, 1, 0, 0]]) {
+    scrub.pending = { tour: show, index, offset }
+    assert.ok(scrub.prepare())
+    const view = display.prepare(output, budget.limits, 896)
+    device.log.draws.length = 0
+    scrub.draw(renderer, output, device, view, live)
+    assert.equal(picture, expected ? output : view.image)
+    assert.equal(device.log.draws.at(-1)[1], expected ? 'black' : 'spatialFS')
+    const fades = device.log.draws.filter(([, fragment]) => fragment === 'black')
+    assert.deepEqual(fades.map(draw => draw.at(-1)), expected ? [Math.round(expected * 65535)] : [])
+  }
+  scrub.destroy()
+  display.destroy()
+  renderer.destroy()
+  maps.destroy()
+  output.destroy()
+  assert.equal(device.log.live, 0)
+})

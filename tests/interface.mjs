@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
 import { strict as assert } from 'node:assert'
@@ -97,6 +98,8 @@ const { outputFiles } = await build({
    import {SettingGlides} from './src/ui/setting-glides'
    Object.assign(window.model, {SettingGlides,orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
+   import {arrival} from './src/sim/arrival'
+   window.model.arrival = arrival
    import {oscillator,frequency,retune} from './src/sim/modulation'
    import './src/ui/drawer-button'
    import './src/ui/fact-list'
@@ -136,8 +139,8 @@ const dress =
 /** Gives a part of the suite its own page with Explorer on it, in one column. Unless it
  * is `bare`, the page is as the first part leaves it, with the page styles, one
  * pin and the instruments loaded. */
-const bench = (check, { bare = false } = {}) => async (browser) => {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
+const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser) => {
+  const page = await browser.newPage({ hasTouch, viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))
   page.on('pageerror', (e) => errors.push(e.message))
@@ -160,6 +163,25 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await check(page, browser)
   assert.deepEqual(errors, [])
   await page.close()
+}
+
+// Run this device alone with real touch events and again on plain paper.
+// The ordinary interface suite still checks the device with mouse and keys.
+if (process.argv.includes('--spheres')) {
+  const { checkSpheres } = await import('./spheres-device.mjs')
+  await runParts({ alone: {
+    touch: bench(checkSpheres, { hasTouch: true }),
+    paper: bench(async page => {
+      await page.evaluate(() => {
+        const get = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (name, options) {
+          return name === 'webgl2' ? null : get.call(this, name, options)
+        }
+      })
+      await checkSpheres(page)
+    }),
+  } })
+  process.exit(0)
 }
 
 async function sound(browser) {
@@ -268,7 +290,7 @@ const panel = bench(async (page, browser) => {
   await explorer.evaluate((panel) =>
     panel.addEventListener('map-lfo', ({ detail }) => (window.route = detail)),
   )
-  await button('Sidechain · Flow rate').click()
+  await toggleSidechain(button('Sidechain · Flow rate'))
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
   await explorer.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
@@ -426,17 +448,29 @@ const tapes = bench(async (page) => {
   await (await import('./apollo-device.mjs')).checkApollo(page)
 })
 
+async function tension(browser) {
+  const { checkTension, checkTensionScene } = await import('./tension-device.mjs')
+  await bench(checkTension)(browser)
+  await checkTensionScene(browser)
+}
+
 const city = bench(async (page, browser) => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
+  await (await import('./wf33-device.mjs')).checkWf33(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
   await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./frondz-device.mjs')).checkFrondz(page)
+  await (await import('./hydro-device.mjs')).checkHydro(page)
+  await (await import('./open-wide-device.mjs')).checkOpenWide(page)
   await (await import('./shroomz-device.mjs')).checkShroomz(page)
+  await (await import('./fathomz-device.mjs')).checkFathomz(page)
+  await (await import('./mudd-device.mjs')).checkMudd(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
+  await (await import('./toxic-device.mjs')).checkToxic(page)
   await (await import('./moss-parts-device.mjs')).checkMossParts(page)
   await (await import('./old-growth-device.mjs')).checkOldGrowth(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
@@ -448,6 +482,7 @@ const weather = bench(async (page, browser) => {
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
   await (await import('./console-parts-device.mjs')).checkConsoleParts(page)
+  await (await import('./drawn-sliders.mjs')).checkDrawnSliders(page)
 })
 
 const sky = bench(async (page, browser) => {
@@ -456,13 +491,14 @@ const sky = bench(async (page, browser) => {
   await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
 })
 
-const moon = bench(async (page) => {
+const moon = bench(async (page, browser) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   const lisp = await import('./lisp-device.mjs')
   await lisp.checkLisp(page)
   await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)
   await lisp.checkLispWindow(page)
+  await (await import('./lisp-answers-device.mjs')).checkLispAnswers(browser)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
   await events.checkEventWindow(page)
@@ -961,7 +997,7 @@ const settings = bench(async (page) => {
       }
       if (app === 'sensor') {
         const sensor = view.shadowRoot.querySelector('sensor-studio')
-        for (const field of ['senseFalls', 'senseDrops']) {
+        for (const field of ['senseFalls', 'senseDrops', 'pictureHue']) {
           if (!await sensor.reveal(field)) issues.push('Sens0R jump to ' + field)
           await collect(sensor.shadowRoot)
         }
@@ -1040,8 +1076,9 @@ const settings = bench(async (page) => {
       }
       if (app === 'ripplez') {
         const { shadowRoot } = view.shadowRoot.querySelector('ripplez-studio')
-        // The Apps panel's picture gets no pool feed. WebGPU can still work.
-        if (/WebGPU/.test(shadowRoot.querySelector('pool-basin').message)) issues.push('RiPPLEZ preview blames WebGPU')
+        // The menu must show the rings without connecting a second pool monitor.
+        if (shadowRoot.querySelector('pool-basin') || !shadowRoot.querySelector('img.puddle'))
+          issues.push('RiPPLEZ preview needs its own still puddle')
         // Ripple strength scales every wave, so at zero nothing else looks alive.
         view.settings = { ...explorer.settings, ripple: 0 }
         await view.updateComplete
@@ -1056,10 +1093,9 @@ const settings = bench(async (page) => {
       }
       if (app === 'spheres') {
         const device = view.shadowRoot.querySelector('spheres-studio')
-        for (const line of device.shadowRoot.querySelectorAll('nav button')) {
-          line.click()
-          await device.updateComplete
-          await collect(view.shadowRoot)
+        for (const field of window.model.instruments.spheres.keys) {
+          if (!await device.reveal(field)) issues.push('Spheres jump to ' + field)
+          await collect(device.shadowRoot)
         }
       }
       if (app === 'whitewater' || app === 'wrlds') {
@@ -1967,12 +2003,20 @@ const equations = bench(async (page) => {
 })
 
 const measuring = process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag))
-await runParts({
+if (process.argv.includes('--tension')) {
+  async function navigation(browser) {
+    const keys = ['tension', 'contactAngle', 'capillaryWaves']
+    await jumps.checkSettingJumps(browser, keys)
+    await jumps.checkJumpCases(browser, jumps.cases.filter(row => keys.includes(row.key)))
+  }
+  await runParts({ alone: { tension, navigation } })
+  result = { tension: true }
+} else await runParts({
   // These listen to sound as it plays or measure time.
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
     boulder, explorer, achievements, titles, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
-    ...jumpCases, settings, equations, settingJumps,
+    ...jumpCases, settings, equations, settingJumps, tension,
   },
 })
 const { locations } = result

@@ -43,12 +43,18 @@ test('every new dial is neutral by default and absent from older scenes and link
   // Glow and ring go dark with the source, before any shader runs.
   for (const patch of [{ moonY: -3 }, { moon: 0 }, { moonLight: 0 }])
     assert.deepEqual(frame({ moonCorona: 3, moonRing: 3, ...patch })[1].slice(1, 3), [0, 0])
-  // Bridalveil Falls has a warm moonrise of its own.
+  // These two scenes compose their own moonlight. Older scenes must stay neutral.
+  const moonlight = new Map([
+    ['Bridalveil Falls', { moonWarmth: .25, moonGlint: 2.5, moonCorona: 1 }],
+    ['The Beacon Holds Its Breath', { moonWarmth: -.3, moonCorona: .89 }],
+  ])
   for (const [i, { name }] of m.presets.entries()) {
-    if (name === 'Bridalveil Falls') continue
     const preset = m.preset(i)
-    for (const key of fresh) assert.equal(preset[key], m.defaults[key], key)
+    const overrides = moonlight.get(name)
+    for (const key of fresh) assert.equal(preset[key], overrides?.[key] ?? m.defaults[key], name + ' ' + key)
+    moonlight.delete(name)
   }
+  assert.equal(moonlight.size, 0)
   const old = { ...m.preset(3) }
   for (const key of fresh) delete old[key]
   assert.deepEqual(m.validateSettings(old), m.preset(3))

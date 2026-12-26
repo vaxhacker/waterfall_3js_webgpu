@@ -85,7 +85,7 @@ import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
-import { draftFrame, knownNames } from './frames'
+import { copyValues, draftFrame, knownNames } from './frames'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -1282,7 +1282,7 @@ export const defaults: Settings = {
  * as long as copying their values. */
 export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
 
-knownNames(defaults, settingNames)
+knownNames(settingNames)
 
 export interface Preset {
   name: string
@@ -1296,7 +1296,10 @@ const sources: Preset[] = [
     description: 'Forest light · Ferns and mist',
     // On a phone the fall fills the screen, and at full speed its strands
     // flicker over the flash limit.
-    options: { ...sanctuaryOpening, fallDirection: 0.65 },
+    options: {
+      ...sanctuaryOpening, fallDirection: 0.65, spray: 75,
+      realLight: .6, realAir: .65, realShade: 1.25, realFootLine: .4, realGlow: .5,
+    },
   },
   {
     name: 'Golden Hour',
@@ -4066,7 +4069,7 @@ export function presetView(index: number): Readonly<Settings> {
 }
 
 export function preset(index: number, current: Settings = defaults): Settings {
-  return populatePreset({ ...defaults }, index, current)
+  return populatePreset(copyValues(defaults), index, current)
 }
 
 const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const

@@ -63,11 +63,12 @@ export const sceneTools: readonly AgentTool[] = [
       const { keep = [] } = args
       if (!Array.isArray(keep) || keep.some((part) => !locks.includes(part))) throw Error(`keep must be a list of: ${locks.join(', ')}.`)
       const seed = text(args, 'seed')
+      const startedFrom = host.scene
       host.shuffle({
         ...shuffleDefaults, wild: amount === 'wild', remix: amount === 'remix', recipe, motion, locks: keep as Lock[],
         includeAudio: flag(args, 'change_sound', false), ...(seed ? { seed } : {}),
       })
-      return { startedFrom: host.scene, amount, style: recipe }
+      return { startedFrom, amount, style: recipe }
     },
   },
   {

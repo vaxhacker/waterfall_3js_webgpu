@@ -5,6 +5,7 @@ import { controls, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { SettingsPanel } from './fields'
 import { ripplezMark } from './ripplez-mark'
+import puddle from './samples/ripplez.inline.webp'
 import './maker-mark'
 import './pool-basin'
 import styles from './styles/ripplez.css'
@@ -63,31 +64,35 @@ export class RipplezStudio extends SettingsPanel {
   }
   protected override render() {
     const dials = (list: readonly Dial[], kind: 'big' | 'small') => list.map((dial) => this.one(dial, kind))
-    return html`<section class="slab" aria-label="RiPPLEZ">
-      <pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool} ?preview=${this.preview}>
-        <h1 slot="mark">${ripplezMark}</h1>
-        <div class="panel">
-          <maker-mark></maker-mark>
-          ${this.strip(this.chosen)}
-          <div class="modules">
-            <section class="overall" aria-label="All waves">${this.one(['ripple', controls.ripple[0]], 'fader')}</section>
-            <section class="rings" aria-label="Rings">
-              <h2>Rings</h2>
-              <div class="mains">${dials(main, 'big')}</div>
-              <div class="details">${dials(detail, 'small')}</div>
-            </section>
-            <section aria-label="Swell">
-              <h2>Swell</h2>
-              ${this.one(['swell', 'Height'], 'fader')}
-              <div class="trio">${dials(swell, 'small')}</div>
-            </section>
-            <section aria-label="Pool waves">
-              <h2>Pool waves</h2>
-              <div class="trio">${dials(pool, 'small')}</div>
-            </section>
-          </div>
+    const face = html`
+      <h1 slot="mark">${ripplezMark}</h1>
+      <div class="panel">
+        <maker-mark></maker-mark>
+        ${this.strip(this.chosen)}
+        <div class="modules">
+          <section class="overall" aria-label="All waves">${this.one(['ripple', controls.ripple[0]], 'fader')}</section>
+          <section class="rings" aria-label="Rings">
+            <h2>Rings</h2>
+            <div class="mains">${dials(main, 'big')}</div>
+            <div class="details">${dials(detail, 'small')}</div>
+          </section>
+          <section aria-label="Swell">
+            <h2>Swell</h2>
+            ${this.one(['swell', 'Height'], 'fader')}
+            <div class="trio">${dials(swell, 'small')}</div>
+          </section>
+          <section aria-label="Pool waves">
+            <h2>Pool waves</h2>
+            <div class="trio">${dials(pool, 'small')}</div>
+          </section>
         </div>
-      </pool-basin>
+      </div>`
+    // Only the open instrument gets the scene's pool feed. Show two taps
+    // rendered by the pool shader without scheduling a new pavement painting.
+    return html`<section class="slab" aria-label="RiPPLEZ">
+      ${this.preview
+        ? html`<img class="puddle" src=${puddle} alt="" decoding="sync" width="640" height="400">${face}`
+        : html`<pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool}>${face}</pool-basin>`}
     </section>`
   }
 }

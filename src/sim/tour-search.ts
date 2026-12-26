@@ -7,6 +7,7 @@ const byName = once(() => new Map(sceneCatalog().map((scene) => [scene.name, sce
 // Environments replaces the sound design of its source scenes. Searching
 // for that reference should lead to the mix that actually plays it.
 const inspirations = new Map([
+  ['Synesthesia', ['picture sidechain', 'color sidechain', 'colour sidechain', 'Sens0R', 'ducking']],
   ['In One Breath', ['intro','opening','match cut','camera moves']],
   ['Living Score', ['generative music', 'wet patterns', 'reaction diffusion', 'dye tracer', 'ink', 'river prints', 'vines', 'branching', 'granular', 'flowers', 'environmental sidechain']],
   ['Reverse Label',['record sleeves','album covers','drum and bass','DnB','jungle','Metalheadz','Air 10000 Hz Legend','Deluxe Paint','color cycling']],

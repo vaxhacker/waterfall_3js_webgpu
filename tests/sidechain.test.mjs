@@ -6,9 +6,13 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/sidechain'
+      export { InputHistory } from './src/ui/input-history'
+      export { editMapping } from './src/sim/modulation'
       export * from './src/sim/sidechain-presets'
       export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
+      export { logarithmicDial } from './src/sim/dials'
+      export { predict } from './src/ui/input-routing'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
@@ -35,7 +39,10 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
+  InputHistory, editMapping,
   CameraRig,
+  logarithmicDial,
+  predict,
   controls,
   ChainFollower,
   InputCheck,
@@ -954,4 +961,80 @@ test('the test boost keeps a reading in a scene drawn through a frame', () => {
   // Routes, weather and ice hand over a frame, a preset may be frozen.
   for (const settings of [draftFrame(scene), Object.freeze({ ...scene })]) assert.deepEqual(read(settings), flat)
   assert.equal(scene.chainGain, 6)
+})
+
+test('sidechain previews match live motion on all logarithmic destinations', () => {
+  for (const key of Object.keys(controls).filter(logarithmicDial)) {
+    const [, min, max] = controls[key]
+    for (const amount of [.18, -.18]) for (const range of [undefined, { min, max, curve: 2, scale: 1 }]) {
+      const s = { ...defaults, [key]: Math.sqrt(min * max), sceneDepth: 60, routes: { [key]: 16 },
+        routeAmounts: { [key]: { 16: amount } }, routeRanges: range ? { [key]: { 16: range } } : {},
+        chainLanes: { [key]: 5 } }
+      const preview = predict(s, key, 5, amount, range)
+      for (const [signal, value] of [[0, preview.quiet], [.6, preview.peak]]) {
+        close(value, modulate(s, 0, { value: 0, lane: () => signal })[key])
+      }
+    }
+  }
+})
+
+test('an obsolete redo leaves the neighboring Input edits in order', () => {
+  const history = new InputHistory()
+  const start = { ...defaults, flow: 12, mist: 44 }
+  const after = { ...start, flow: 9 }
+  const both = { ...after, mist: 77 }
+  history.remember('Flow', start, { flow: 9 })
+  history.remember('Mist', after, { mist: 77 })
+  assert.deepEqual(history.restore(both, false), { mist: 44 })
+  assert.deepEqual(history.restore(after, false), { flow: 12 })
+  // The toolbar has already redone Flow.
+  assert.equal(history.restore(after, true), undefined)
+  assert.equal(history.undo, undefined)
+  assert.equal(history.redo, 'Mist')
+  assert.deepEqual(history.restore(after, true), { mist: 77 })
+  assert.deepEqual(history.restore(both, false), { mist: 44 })
+  assert.equal(history.undo, undefined)
+})
+
+test('an older SC undo keeps a newer lane, depth or span as one connection', () => {
+  const start = { ...defaults, routes: { flow: 1 }, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
+  const add = editMapping(start, { key: 'flow', bit: 16, lane: 5, amount: .65 })
+  const on = { ...start, ...add }
+  for (const next of [{ lane: 6 }, { amount: .25 }, { range: { min: 5, max: 15, scale: 1, curve: 1 } }]) {
+    const history = new InputHistory()
+    history.remember('Impact', start, add)
+    const newer = { ...on, ...editMapping(on, { key: 'flow', bit: 16, amount: .65, ...next }) }
+    assert.deepEqual(history.restore(newer, false), {})
+    assert.match(history.notice, /Kept 1 later edit/)
+    assert.deepEqual(history.restore(newer, true), {})
+  }
+})
+
+test('SC history sees later changes even on a mask-only edit and preserves independent LFOs', () => {
+  const history = new InputHistory()
+  const start = { ...defaults, routes: { flow: 1 }, routeAmounts: {}, routeRanges: {}, chainLanes: { flow: 5 } }
+  const patch = { routes: { flow: 17, spray: 16 } }
+  history.remember('Two links', start, patch)
+  const current = { ...start, ...patch, routes: { flow: 17, spray: 18 }, chainLanes: { flow: 6 } }
+  const undo = history.restore(current, false)
+  assert.deepEqual(undo, { routes: { flow: 17, spray: 2 } })
+  assert.deepEqual(history.restore({ ...current, ...undo }, true), { routes: current.routes })
+})
+
+test('SC history coalesces a gesture, tolerates a copied range and restores only sidechain bits', () => {
+  const history = new InputHistory()
+  const base = { ...defaults, routes: { flow: 1 }, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
+  const range = { min: 1, max: 10, scale: 2, curve: 1 }
+  history.begin()
+  let current = base
+  for (const amount of [.2,.35,.55]) {
+    const patch = editMapping(current, { key: 'flow', bit: 16, lane: 5, amount, range })
+    history.remember('Gain', current, patch)
+    current = { ...current, ...patch }
+  }
+  history.end()
+  const live = { ...current, routes: { flow: 19 }, routeRanges: structuredClone(current.routeRanges) }
+  const undo = { ...live, ...history.restore(live, false) }
+  assert.deepEqual(undo, { ...base, routes: { flow: 3 } })
+  assert.deepEqual({ ...undo, ...history.restore(undo, true) }, live)
 })
