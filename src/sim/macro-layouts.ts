@@ -2532,8 +2532,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { fire: 'fire', smoke: 'drone', dots: 'scatter', emberspray: 'hall' },
   ),
   'Air Held in Amber': cast(
-    ['sugar', 'maple', 'glass', 'bubbles', 'fine', 'magnify', 'slow', 'key'],
-    'nocturne', { fine: 'hall', sugar: 'drone', bubbles: 'scatter', magnify: 'pluck' },
+    ['sugar', 'maple', 'syrup', 'bubbles', 'focus', 'crest', 'slow', 'key'],
+    'nocturne', { focus: 'hall', sugar: 'drone', bubbles: 'scatter', crest: 'pluck' },
   ),
   'Indigo Takes the Stairs': cast(
     ['spillway', 'spray', 'terrace', 'fan', 'fill', 'rim', 'wakes', 'key'],
