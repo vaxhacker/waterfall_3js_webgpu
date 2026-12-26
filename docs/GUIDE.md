@@ -49,6 +49,8 @@ Try the same camera with [maple syrup](https://thewaterfall.co/#p=1l4doxy). **Ap
 
 ### Go underwater
 
+Sun shafts follow the water level and the terrain shadow at the beam entry point. Dive bubbles also control fine drifting particles. In rain, look at the landing to see rings stretch in the return currents. Rock films collect water from rain and spray, then dry faster under a high sun or in a crosswind. The photographic curtain follows up to four scattering events through aerated water. In a rainbow scene, crosswind carries the droplet cloud while the sun fixes the arc.
+
 Open **Apps → GR1PH4ND → Shot preset → Waterline**. The camera descends over 3.2 seconds. In **Dive**, drag the orange dot up or down to set height. Drag sideways to adjust time. Turn on **Repeat dive** and set **Surface travel** high enough to break the surface. Turn off **Waterline camera** to go back to the normal path.
 
 [Take a 14-second dip](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) · [Watch air enter the pool](https://thewaterfall.co/#scene=1.eJxNUctuwjAQ_JVqz25kQmiRj1RUHKv20AfisEk2iVUTW2ubCiH-vYoNtPLBmpHnsestbHTb0nj3hmMTIvIRxAlafaD1iLWhFlTgSCJRG9L9EEDdy-KxzNQaPYGSGaxiXRvyoGZSCugY9_SKrY4eVFUsLswn_iRBAi86NMMf_Ejei_n1KShZzJYX9JWDBXQW909kDKh5KaAxhPyOgRhUWVQCsPaWXdB2nOTlgwBD2D3jJJAC0BGHyLk1a-cMgaqWArxjPIKSZ3GCgNxTALXNdVKLKXwn4Hjp727V-f-MGIMF1aHxNHWzzXdOZdYHNLdVgTqBY9szeZ_thusmsc93sLEZpg9IZuezkOkktPsFC6OHdA) · [Explore the controls](reviews/WATERLINE-23.md)
@@ -58,6 +60,14 @@ Open **Apps → GR1PH4ND → Shot preset → Waterline**. The camera descends ov
 Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool & shoreline**. Turn off **Hard floor** for a natural basin. **Pool span** extends the water toward the camera. **Bank opening** sets how far the sides spread, and **Start of widening** sets where they spread. The Designer’s **Flow rate**, **Lip width** and **Lip projection** shape the falling water.
 
 For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
+
+### Run a seasonal catchment
+
+In **Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. Start in midwinter, watch the snow and ice recede, then look for the spring peak after 15 seconds. The annual cycle is an idealized snow store. Its rate of change scales the supply, while a prescribed pool rise adds to existing floods. HEADWORKS retains control of its own waterline.
+
+With **Hard floor** on, the waterline follows the actual inflow and drains. Close the drains and raise **Hydraulic erosion** to scour fast channels. Slow water deposits the suspended grains and clears. Bed changes are limited to 10 cm in either direction. Set erosion to zero to hold that state or switch back to the pool to clear it.
+
+**Floating debris** releases small wooden crates per simulated minute. Turn on the river to follow them over the lip. In its absence they drop below the falls. There is room for up to 48 crates, including any placed by hand. Set the rate to zero to stop releases.
 
 ### Raise the pool and drain it
 
@@ -972,7 +982,7 @@ In **Performance → Graphics**, turn on **Virtualized Geometry** and move the c
 
 **Adaptive Performance** eases detail when the frame rate stays below target and restores it gradually without moving the sliders. Turn it off for a fixed comparison. Photos and fixed-size recordings use your chosen detail levels. Benchmark runs use the original geometry for comparable scores. These choices stay on this device across scenes and profiles. Virtualized Geometry starts off.
 
-**Performance → Graphics → Water ray tracing** applies across scenes on this device. **Auto** starts at High and aims for Target FPS, or 60 FPS within the frame cap. It reduces ray work to Economy and then Off when frames run long, and raises it after sustained headroom. Select **Balanced** for a 1080p ceiling and a 60 FPS target. Results depend on hardware and the scene.
+**Performance → Graphics → Water ray tracing** applies across scenes on this device. **Auto** starts at High and aims for Target FPS, or 60 FPS within the frame cap. It concentrates ray samples near the middle of the view. Under moderate pressure it first reduces both dimensions of the reflection to 75%. Economy uses 60%. If the GPU queue is clear and shading takes less than half a frame, slow display updates alone will not disable rays. The Performance monitor lists the last GPU times for the reflection, pool, mist, wave normals and caustics when those passes ran and timestamps are supported. It reduces ray work to Economy and then Off when frames run long, and raises it after sustained headroom. Select **Balanced** for a 1080p ceiling and a 60 FPS target. Results depend on hardware and the scene.
 
 **High** traces reflections and refraction. It reuses reflected light on steady ripples, discarding samples when the camera jumps or a surface changes depth or tilt. With **Shadows** on, the rising plume and shed mist filter sunlight on the pool and rocks. Turn up **Focused sunlight** to see moving light patterns on submerged rocks and nearby cliff faces.
 

@@ -1,6 +1,18 @@
 // Each rain impulse has already disturbed the numerical pool. Shade
 // the finer crest and the drops it throws here without adding a second
 // displacement to the solver or replacing an object's travelling wake.
+// Use the same landing, return eddies and vortex as the foam solver.
+// The short wave packet travels with the water while its ejected beads
+// keep their launch points and follow ballistic arcs.
+fn rainDrift(xz:vec2f,age:f32)->vec2f{
+  let impact=landingSpeed();
+  let q=landing(xz,g.jetFlight.x,impact,g.ice.x,g.impactSpan,g.impactAxis);
+  let span=vec2f(landingRadius(impact,g.ice.x,g.impactSpan),g.impactAxis.z);
+  let flow=max(0.,arrivalFlow(1.)/10.5)*(1.-g.ice.x)*min(1.5,abs(g.cascadePhase.z));
+  let speed=foamCurrent(xz,q,g.eye.w-.5*age,flow,g.impactAxis.xy,span,
+                        g.raft.y,g.river.x,g.whirl,g.funnel.y,g.bubbleSkin.x);
+  return age*speed*(1.-g.ice.x)*g.syrup.x;
+}
 @vertex fn rainContactVS(@builtin(vertex_index) id:u32,@location(0) hit:vec4f)->Particle{
   let empty=Particle(vec4f(2.,2.,2.,1.),vec3f(0.),vec2f(0.),vec3f(0.),0.);
   let water=openWater()*(1.-weatherImmersion());
@@ -19,7 +31,8 @@
     let cell=vec2f(f32(id/6u%2u),f32(id/12u));
     let uv=cell+corner(id)-1.;
     let radius=(.032+seconds*speed)*size;
-    let xz=hit.xy+uv*(1.24*radius);
+    let start=hit.xy+uv*(1.24*radius);
+    let xz=start+rainDrift(start,seconds);
     let p=warp(vec3f(xz.x,floatingSurface(xz).x+.006,xz.y));
     let fade=gain*(1.-smoothstep(.04,1.,age))*select(0.,1.,floatingWet(xz));
     return Particle(clip(p),p,uv,vec3f(radius,fade,seed),speed*size);
