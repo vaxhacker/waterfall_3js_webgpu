@@ -102,6 +102,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'whitewater': return s.flow ? 'Falling water' : ''
     case 'stacks': return ['Surge', 'Kinds'].includes(fallsLook(s)) ? 'Surges' : ''
     case 'foam': return s.flow && s.foam ? 'Pool foam' : ''
+    case 'waterway': return s.riverEnabled || s.waterwayEntry !== 'Match' ? 'Waterway' : ''
     case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'
     case 'icicle': return s.freeze > 0 ? 'Ice' : ''
     case 'spheres': return s.orbCount >= .5 ? 'Suspended spheres' : ''

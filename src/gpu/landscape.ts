@@ -1,3 +1,4 @@
+import { nativeBanks, waterway } from './waterway'
 import { sceneBase } from '../sim/scene-base'
 import { sceneFrame } from '../sim/scene-frame'
 import { altarMesh } from './altar'
@@ -302,6 +303,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   if (replace) {
     poolGround(s, tri)
     poolHall(s, tri, preview)
+    waterway(s, tri)
     const solidCount = cursor / 8
     return {
       vertices: data.subarray(0, cursor), solidCount, roots,
@@ -721,7 +723,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   const brink = LIP + 0.08
   const riverX = -0.72
   const riverZ = -3.26
-  if (s.riverEnabled && !s.cityBasin) {
+  if (nativeBanks(s) && !s.cityBasin) {
     onRiver = true
     const steps = lightGround ? 66 : 126
     const half = lightGround ? 36 : 72
@@ -789,6 +791,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   foundryArchitecture(s, tri, preview)
   const cityEnd = cursor
   poolHall(s, tri, preview)
+  waterway(s, tri)
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
   waterfront(s, tri, preview, lightGround, data.subarray(0, cursor), bankStart)
@@ -890,7 +893,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     blade(root, u, length, h, width, mat, shade, 0.3 * h, joints)
     blade(root, u + 2.1, 0.12 + 0.32 * h + length, 0.48 * h, width, mat, shade * 0.92, 1.6 * h, joints + 1)
   }
-  if (s.riverEnabled && !s.cityBasin) {
+  if (nativeBanks(s) && !s.cityBasin) {
     onRiver = true
     const plant = lightGround ? blade : tuft
     for (const side of [-1, 1]) {
