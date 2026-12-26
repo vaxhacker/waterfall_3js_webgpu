@@ -780,6 +780,8 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Fluid → Spray & droplets | Choose fine and coarse radii in millimeters. Increasing the radius exponent favors smaller drops. |
 | Fluid → Hydrodynamics | Adjust turbulence, plunge, chop, foam life, current and damping. Use **Oil & glue** to tune interference colors, stretch and trapped bubbles. |
 | World → Skybox | Choose the landscape sky, six photographic panoramas, Aurora or Deep space. Adjust rotation, height, brightness and drift under **Horizon**. |
+| Apps → CLIFFZ | Drag the markers for height, width and tilt. Raise **Efflorescence** to reveal the mineral tide line. Releasing a marker updates the scene in a single edit. The sliders share their values with **World → Rock formations**. |
+| Apps → BOULDER | Place up to eight boulders at the foot of the falls. River-fed falls do not yet break on placed rocks. The CLIFFZ shortcut opens the banks even when the boulders are hidden. |
 | World → Rock formations | Vary height, width, tilt and strata. Use **Landmarks** for pyramid tiers, chimney height, window lighting and cave height. |
 | World → Palm trees / Alien flora | Shape palms or add luminous mushrooms, tendrils and drifting spores. |
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
