@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { testPlan } from './test-plan.mjs'
+import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -99,4 +99,42 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--quality --scenes=0 --scenes=1', '--balance --library --scenes=3 --scenes=7', '--artwork --cover=custom.webp',
     '--balance --sound-tours --library', '--quality --scenes=', '--audoi',
   ]) assert.throws(() => checkTestSelection(options.split(' ')), /--/, options)
+})
+
+test('native suites keep isolated processes and run every gallery part and the remaining shader tests once', () => {
+  for (const bad of ['0', '5', '', '1.5', '-1', 'four']) assert.throws(() => gpuLanes(bad), /CASCADE_GPU_WORKERS/)
+  assert.equal(gpuLanes('1'), 1)
+  assert.ok(gpuLanes('4') >= 1 && gpuLanes('4') <= 4)
+  assert.throws(() => nativePlan([]), /No native tests/)
+  const palms = 'tests/palm-view.test.mjs', another = 'tests/dye.test.mjs'
+  const audit = 'tests/webgpu-audit.test.mjs'
+  const { together } = nativePlan([another, palms, audit])
+  assert.deepEqual(together[0], { files: [audit] })
+  assert.ok(together.every(job => job.files.length === 1))
+  assert.deepEqual(together.at(-1), { files: [another] })
+  const jobs = together.filter(({ files }) => files[0] === palms)
+  assert.equal(jobs.length, 5)
+  for (const title of ['a bent space is the one the shader draws', 'another test',
+    ...[1, 2, 3, 4].map(part => `no look hides the falls of a scene that opens, part ${part} of 4`)]) {
+    assert.equal(jobs.filter(({ pattern }) => new RegExp(pattern).test(title)).length, 1, title)
+  }
+})
+
+test('long gallery workers fit in the same budget as the other tests', async () => {
+  const files = ['redwood-view', 'ice-front', 'dye', 'palm-view', 'redwood-view', 'settings']
+  for (const count of [1, 2, 4, 8]) {
+    let busy = 0
+    const started = []
+    const jobs = files.map(name => ({ files: [`tests/${name}.test.mjs`], name }))
+    await runJobs(jobs, count, async job => {
+      const cost = job.name === 'redwood-view' ? Math.min(redwoodLanes, count) : 1
+      started.push(job.name)
+      busy += cost
+      assert.ok(busy <= count)
+      await new Promise(setImmediate)
+      busy -= cost
+    })
+    assert.equal(busy, 0)
+    assert.deepEqual(started, files)
+  }
 })

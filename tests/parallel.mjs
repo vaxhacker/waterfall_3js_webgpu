@@ -9,7 +9,7 @@ import { availableParallelism } from 'node:os'
 import { relative } from 'node:path'
 import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
-import { testPlan } from './test-plan.mjs'
+import { gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
 
 const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
 const running = new Set()
@@ -48,19 +48,12 @@ function report({ files, pattern }, output, code, signal) {
 async function runJob(job) {
   const child = spawn(process.execPath, [
     ...process.execArgv, '--test-reporter=tap', ...(job.pattern ? [`--test-name-pattern=${job.pattern}`] : []),
-    '--input-type=module', '--eval', job.files.map((file) => `import './${file}'`).join('\n'),
+    '--input-type=module', '--eval', job.files.map((file) => `import ${JSON.stringify(`./${file}`)}`).join('\n'),
   ], { stdio: ['ignore', 'pipe', 'inherit'] })
   running.add(child)
   const [output, [code, signal]] = await Promise.all([text(child.stdout), once(child, 'close')])
   running.delete(child)
   report(job, output, code, signal)
-}
-
-async function runJobs(jobs, processes) {
-  const next = jobs.values()
-  await Promise.all(Array.from({ length: processes }, async () => {
-    for (const job of next) await runJob(job)
-  }))
 }
 
 async function runEntry(entry) {
@@ -71,11 +64,12 @@ async function runEntry(entry) {
   process.on('exit', () => {
     for (const child of running) child.kill()
   })
-  const processes = Math.min(8, availableParallelism())
-  const { together, alone } = await testPlan(entry, processes)
+  const native = entry === '--gpu'
+  const processes = native ? gpuLanes() : Math.min(8, availableParallelism())
+  const { together, alone } = native ? nativePlan(process.argv.slice(3)) : await testPlan(entry, processes)
   console.log('TAP version 13')
-  await runJobs(together, processes)
-  await runJobs(alone, 1)
+  await runJobs(together, processes, runJob)
+  await runJobs(alone, 1, runJob)
   console.log(`1..${results}`)
   for (const [name, count] of Object.entries(totals)) console.log(`# ${name} ${count}`)
   console.log(`# duration_ms ${performance.now() - start}`)
