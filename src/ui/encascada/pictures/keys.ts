@@ -8,6 +8,7 @@ import { beds, broadFall, columnWall, dapple, melt } from './montage'
 import * as pool from './pool'
 import * as power from './power'
 import * as retreat from './retreat'
+import * as sunlight from './sunlight'
 import * as year from './year'
 
 export type PaintKey = (ink: Ink, width: number, height: number) => void
@@ -27,6 +28,8 @@ export const diagramPictures: Record<Diagram, PaintKey> = {
   bow: plate(bow.size, (c) => bow.paintBowView(c, 24, 0.9, 4), 1.1, [0.4, 0.4]),
   columns: plate(columns.size, (c) => columns.paintColumns(c, { across: 1, down: 5.7, up: 2.9, thick: 14 }, 4), 1.1),
   power: plate(power.size, (c) => power.paintPower(c, { share: 0.5, flow: 300, head: 80, turbine: 'Francis', spin: 1 }, 4), 1.05, [0.6, 0.6]),
+  reflection: plate(sunlight.size, (c) => sunlight.paintMirror(c, 1.55, 2)),
+  haze: plate(sunlight.size, (c) => sunlight.paintHaze(c, 0.1, 0.55, 25, 2)),
   year: plate(year.size, (c) => year.paintYear(c, { share: 2.2, month: 4 }, 4), 1.1),
 }
 

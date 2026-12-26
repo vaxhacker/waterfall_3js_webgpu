@@ -17,6 +17,8 @@ const notes: Record<Diagram, string> = {
   columns: 'Cool a lava flow and watch the cracks run in from both faces.',
   power: 'Open the gates of a power station and compare it with real ones.',
   year: 'Turn the months on three measured rivers.',
+  reflection: 'Lower your eye to the water and follow one grain of pollen in the mirror.',
+  haze: 'Change the mist and the viewing angle. Watch a beam brighten as the bank fades.',
 }
 
 /** The working diagrams, each behind its own picture. */

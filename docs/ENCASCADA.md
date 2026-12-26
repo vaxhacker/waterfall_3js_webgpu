@@ -1,6 +1,6 @@
 # Encascada
 
-Open **Apps → Educational → Encascada**. The book has 142 articles. 98 are about waterfalls, on every continent and one under the sea. 25 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book has 146 articles. 98 are about waterfalls, on every continent and one under the sea. 29 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of ten interactive diagrams without changing the scene behind the book.
 
 ![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
@@ -10,7 +10,7 @@ Open **Apps → Educational → Encascada**. The book has 142 articles. 98 are a
 
 Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya** to find Victoria Falls. Press **Enter** for the top match. With a title focused, use the arrow keys or type an initial to move through the list. Choose **A–Z** in the order menu for alphabetical browsing.
 
-**All media** can narrow the list to articles with diagrams or simulator scenes. The **Diagrams** tab takes you straight to the eight models.
+**All media** can narrow the list to articles with diagrams or simulator scenes. The **Diagrams** tab takes you straight to the ten models.
 
 | View | Use it to |
 | --- | --- |
@@ -23,7 +23,7 @@ Links in the text lead to another article, a scene, an app or a control. **Optio
 
 ## Work a diagram
 
-![The eight working diagrams in Encascada](reviews/studio-35/diagrams.png)
+![The original eight working diagrams in Encascada](reviews/studio-35/diagrams.png)
 
 Drag the grip on a picture, move a slider or press **Play**. The figures and the graph follow. Point at a number on the picture, or Tab to it, to read what that part is. **Table** lists the values behind a graph.
 
@@ -37,6 +37,12 @@ Drag the grip on a picture, move a slider or press **Play**. The figures and the
 | How basalt splits into columns | Drag the crack front down through a lava flow and change how fast it cools. | Lower columns are given half the speed of the upper ones. |
 | Power from a fall | Drag the gate to share the river between the pipe and the fall. Set the flow and head of Churchill Falls or Niagara. | One efficiency stands for the whole plant. |
 | A year of water | Run through twelve months on the Rhine, the Merced and the Niagara. | The picture is one imaginary fall for all three rivers. |
+| The second path to the eye | Lower the eye until the gold line skims the pool. Follow the reflection point and the reflected fraction. | A flat surface, unpolarized light and one stationary grain. |
+| Ten meters of sunlit mist | Change extinction, viewing angle and forward bias. Compare the green and gold curves. | The sunlight stays constant and scatters once. |
+
+## Follow the light
+
+Find **Sun shafts in the mist**, **Reflected light in a pool**, **Glitter paths and underwater caustics** and **Rendering shafts of sunlight** under **How falls work**. The last article has a comparison slider over two High renders of Hidden Sanctuary captured at dcd005742. These historical frames predate the reflected volume. The articles link to 22 sources and to the controls for trying the effects yourself.
 
 The **Technical notes** in an article set out the equations, the units, what was assumed and an example with a real fall. Press **Play** even with reduced motion on. Everything else stays still.
 
@@ -66,7 +72,7 @@ Every article lists its sources, with links. Most are parks, geological surveys,
 - A story about a place is told as a story, with the people it comes from where a source names them.
 - The figures under **Worked for this fall** are sums made by the app from the height and flow in the same article.
 
-The coastlines are from [Natural Earth](https://www.naturalearthdata.com/) and in the public domain. All other artwork is drawn by the app.
+The coastlines are from [Natural Earth](https://www.naturalearthdata.com/) and in the public domain. The comparison images are WaterfallSim renders. The app draws the remaining artwork.
 
 ## Look and logo
 
