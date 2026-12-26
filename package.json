@@ -9,6 +9,8 @@
     "check": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
     "test": "node tests/studio-suites.mjs && node tests/world-suites.mjs && node tests/simulation.test.mjs",
+    "audio:playground": "node build/audio-playground.mjs",
+    "test:audio-playground": "node tests/audio-playground.mjs",
     "test:audio-layout": "node tests/audio-layout.mjs",
     "test:routing": "node tests/routing-matrix.mjs && node tests/strip-isolation.mjs",
     "test:delivery": "node tests/field-delivery.mjs",

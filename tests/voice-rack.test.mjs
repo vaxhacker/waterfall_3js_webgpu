@@ -5,6 +5,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { sources, audition } from './build/playground/sources.mjs'
       export { voiceNames } from './src/audio/instruments/registry'
       export { openStrip } from './src/ui/open-strip'
       export { voiceGuard } from './src/sim/voice-guard'
@@ -31,7 +32,7 @@ const { outputFiles } = await build({
   minify: true,
   write: false,
 })
-const { voiceNames, openStrip, voiceGuard, createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
+const { sources, audition, voiceNames, openStrip, voiceGuard, createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -484,4 +485,22 @@ test('explicit console power restores a closed route without changing the preset
     })
     assert.deepEqual(openStrip({ ...s, ...patch }, bus), {})
   }
+})
+
+test('the playground isolates every catalog layer, keeps volume and can reset a recording', () => {
+  const keys = mixerBuses.flatMap(({ sources }) => sources)
+  assert.deepEqual(sources.map(layer => layer.key), keys)
+  for (const { key, sounds } of sources) {
+    for (const index of new Set([0, sounds.length - 1])) {
+      const scene = audition(key, index, 28)
+      assert.equal(scene.audioLevel, 28)
+      assert.equal(scene[key], 55)
+      assert.deepEqual(keys.filter(other => scene[other] !== 0), [key])
+      assert.ok(sounds[index].name)
+    }
+  }
+  assert.equal(audition('audioField', 0, 0).audioLevel, 0)
+  assert.equal(audition('audioField', 0).audioFieldTake, 0)
+  assert.throws(() => audition('missing', 0))
+  assert.throws(() => audition('audioField', -1))
 })

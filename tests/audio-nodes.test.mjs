@@ -16,6 +16,8 @@ const { outputFiles } = await build({
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'
       export { signalPath } from './src/sim/signal-path'
+      export { createInsert } from './src/sim/insert'
+      export { analogKeys } from './src/sim/analog-design'
       export { FallsAudio } from './src/sim/sound'
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
@@ -605,4 +607,25 @@ test('diagnostics read separate stereo stages and never present shared returns a
     assert.deepEqual(taps, [...expected, ...master])
     assert.deepEqual(rows.map(row => row.peaks), taps.map((_, i) => [i + 1, 0]))
   }
+})
+
+test('observing a unity channel leaves the rack asleep until a real tone edit', () => {
+  const { ctx, node } = stage()
+  let built = 0
+  ctx.createGain = () => { built++; return Object.assign(node(), { context: ctx }) }
+  const source = Object.assign(node(), { context: ctx })
+  const insert = m.createInsert('Field', source, node())
+  insert.update({})
+  assert.equal(built, 1, 'one stereo wire')
+  for (let frame = 0; frame < 30; frame++) {
+    for (const stage of ['Source', 'Channel']) {
+      const tap = insert.tap(stage, () => {})
+      assert.equal(built, 1, 'a read should never create effects')
+      assert.ok(tap === source)
+    }
+  }
+  insert.update({ [m.analogKeys('Field').Mid]: 4 })
+  assert.ok(built > 1)
+  assert.ok(insert.tap('Channel', () => {}) !== source)
+  insert.close()
 })

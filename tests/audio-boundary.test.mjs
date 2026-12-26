@@ -33,3 +33,15 @@ test('registering audio settings never builds the mixer or installs effects', as
     assert.ok(!inputs.includes(`src/sim/${name}.ts`), `Audio settings import ${name}`)
   }
 })
+
+test('the audio playground browser entry has a real Mixer and no simulator entry point', async () => {
+  const { metafile } = await build({
+    entryPoints: ['build/playground/client.mjs'], bundle: true, write: false, metafile: true,
+    format: 'esm', target: 'es2022', external: ['shared-pointers'],
+    loader: { '.css': 'empty', '.webp': 'empty', '.wgsl': 'text', '.bin': 'empty' },
+  })
+  const inputs = Object.keys(metafile.inputs)
+  for (const name of ['src/ui/mixer.ts', 'src/sim/sound.ts', 'src/ui/signal-check.ts'])
+    assert.ok(inputs.includes(name), name)
+  for (const name of ['src/main.ts', 'src/lab.ts']) assert.ok(!inputs.includes(name), name)
+})

@@ -385,3 +385,58 @@ test('live mic metering sleeps without observers and changes no samples when a d
   live.tune(null)
   assert.equal(live.work.process([], []), false)
 })
+
+// Sample the energy and frequency response of the shipped processor using a
+// single impulse. No audio device, track assets or FFT bin alignment required.
+function response([left, right], rate) {
+  assert.equal(left.length, right.length)
+  let peak = 0, difference = 0, clipped = 0, power = 0
+  for (let i = 0; i < left.length; i++) {
+    const l = left[i], r = right[i]
+    assert.ok(Number.isFinite(l) && Number.isFinite(r), 'non-finite sample at ' + i)
+    const level = Math.max(Math.abs(l), Math.abs(r))
+    peak = Math.max(peak, level)
+    if (level >= 1) clipped++
+    power += l*l + r*r
+    difference += (l-r)**2
+  }
+  const band = hz => {
+    let sum = 0
+    for (const ear of [left, right]) {
+      let re = 0, im = 0
+      for (let i = 0; i < ear.length; i++) {
+        const phase = 2 * Math.PI * hz * i / rate
+        re += ear[i] * Math.cos(phase)
+        im -= ear[i] * Math.sin(phase)
+      }
+      sum += re*re + im*im
+    }
+    return Math.sqrt(sum)
+  }
+  return { peak, clipped, rms: Math.sqrt(power / (2 * left.length)),
+    width: power ? Math.sqrt(difference / power) : 0, low: band(125), mid: band(1000), high: band(8000) }
+}
+
+test('stereo impulse response preserves headroom, width, level and tone', () => {
+  const rate = 48000
+  // 0.5 impulse, 4096 samples, dry. Compare amplitude ratios to allow tiny
+  // floating-point variation without normalizing away changes in gain.
+  const references = [
+    // model, peak, RMS, side energy ratio (root), 125 Hz, 1 kHz, 8 kHz
+    [1, .117585, .00151891, .705068, .299572, .234783, .133738],
+    [6, .095758, .00122328, .393951, .107093, .127049, .118102],
+    [8, .259346, .00289914, 1, .308832, .308707, .275295],
+    [12, .274513, .00307211, 1, .362825, .326500, .292740],
+  ]
+  const fields = ['peak', 'rms', 'width', 'low', 'mid', 'high']
+  for (const [id, ...reference] of references) {
+    const s = { ...clean, audioFieldMic1Model: id, audioFieldMic1Aim: 0 }
+    const left = response(processor(rate, s).play(0, 4096, .5), rate)
+    assert.equal(left.clipped, 0)
+    for (const [i, key] of fields.entries()) {
+      assert.ok(Math.abs(left[key] / reference[i] - 1) < .01,
+        `${capsules[id].name} ${key} was ${left[key]}, expected ${reference[i]} within 1%`)
+    }
+    assert.equal(response(processor(rate, { ...s, audioFieldMic1Mute: 1 }).play(0), rate).peak, 0)
+  }
+})
