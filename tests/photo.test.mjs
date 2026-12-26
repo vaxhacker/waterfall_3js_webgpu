@@ -435,7 +435,8 @@ if (process.env.CASCADE_DAWN)
     const previous = names.map((name) => globalThis[name])
     for (const key of names) globalThis[key] = globals[key]
     try {
-      const p = m.photoPlan(137, 117, settings, small)
+      const previews = []
+      const p = m.photoPlan(137, 117, { ...settings, pathTracing: true }, small)
       let i = 0
       const blob = await m.renderPhoto(
         device,
@@ -460,7 +461,14 @@ if (process.env.CASCADE_DAWN)
         '{}',
         active(),
         quiet,
+        undefined,
+        (pixels, w, h, sample) => {
+          assert.equal(pixels.length, 4 * w * h)
+          assert.equal(pixels[1], 255)
+          previews.push(sample)
+        },
       )
+      assert.deepEqual(previews, [1, 2, 4, 8])
       const rgb = await pixels(blob, p)
       for (let j = 0; j < rgb.length; j += 3) {
         assert.equal(rgb[j], 188)
@@ -690,4 +698,26 @@ test('pool paths freeze the shutter, repeat strata across tiles and leave live r
     maps.destroy()
   }
   assert.equal(device.log.live, 0)
+})
+
+test('offline camera paths start from the held lens, ease at both ends and never move the live rig', () => {
+  const { renderer, rig, output, maps } = setup()
+  try {
+    const start = rig.camera.position.clone()
+    for (const move of m.moves) {
+      const sample = t => m.moviePose(rig, move, t).camera.position
+      assert.ok(sample(0).distanceTo(start) < 1e-8)
+      if (move === 'Hold') assert.equal(sample(1).distanceTo(start), 0)
+      else {
+        const mid = sample(.5).distanceTo(sample(.51))
+        assert.ok(sample(.01).distanceTo(start) < mid * .01)
+        assert.ok(sample(.99).distanceTo(sample(1)) < mid * .01)
+      }
+      assert.equal(rig.camera.position.distanceTo(start), 0)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
 })

@@ -429,7 +429,7 @@ export class Stage {
     const renderer = this.renderer!
     renderer.rayLevel = this.scored ? 3 : this.budget.rays.level
     const format = film ? 'rgba8unorm' : output.format
-    const camera = film ? this.camera.exposure(film.plan, film.offset) : this.camera
+    const camera = film ? (film.pose ?? this.camera).exposure(film.plan, film.offset) : this.camera
     settings = this.exposureSettings(settings, film)
     const motion = film?.offset.motion
     const current = motion && this.expose(settings,motion)

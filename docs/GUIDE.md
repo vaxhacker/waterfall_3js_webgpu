@@ -839,6 +839,12 @@ Open the camera or press **Shift+P** when the water is in the right place. The p
 | Detail | Current keeps the active detail level. Ultra raises shading and mesh detail for this photo. Both use the current wave grid and effect switches. |
 | GPU budget | Small uses at most 1280 × 720 pixels of work per pass. Normal allows 2048 × 1152. Large allows 3840 × 2160. A low budget increases the number of passes. |
 
+For a progressive preview, choose **Path tracing** and **Render photo**. The first layer covers the whole view. Watch it refine after 1, 2, 4, 8 and further powers of two samples while the simulation stays paused. The final PNG includes every layer.
+
+For a clip, choose **Output → Offline video**. Start with a one-second 1920 × 1080 test at one sample per pixel. Choose **Hold**, **Push in**, **Arc left**, **Arc right** or **Crane up**. Each move starts and settles smoothly. Check the framing before a long render, since the path can cross rocks. Choose 24 or 30 fps and up to 10 seconds. A private simulation advances once per frame. The time it takes to render each frame has no effect on playback speed.
+
+**Render video** produces a silent 16∶9 VP9 WebM. 4K and 8K use 3840 × 2160 and 7680 × 4320 pixels. Encoding needs WebCodecs and sufficient memory. Try a smaller size if the browser cannot encode the clip. Finish any scene transition before starting. A path-traced movie samples each frame independently and can take much longer than a live recording.
+
 ![Hidden Sanctuary frozen, then at a quarter second with even and rear-sync weighting](../renders/Shutter.webp)
 
 Left to right, **Frozen**, **1/4 s · Even** and **1/4 s · Rear sync**. Look at the separate strands above the pool. A slow shutter follows a private copy of the motion starting at the paused frame. The live waterfall returns to the original instant, including the wave field. The PNG stores that starting scene.

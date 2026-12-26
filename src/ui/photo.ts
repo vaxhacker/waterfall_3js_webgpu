@@ -4,6 +4,7 @@ import { exportName } from '../brand'
 import { html, LitElement, nothing } from 'lit'
 import './photo-proof'
 import type { PhotoProof } from '../sim/photo-proof'
+import { moves, type Movie } from '../gpu/movie'
 import type { Lab } from '../lab'
 import {
   photoEdges,
@@ -40,12 +41,14 @@ export class PhotoStudio extends LitElement {
   static override styles = [...foundation, dialogStyles, photoStyles]
   static override properties = {
     options: { state: true },
+    movie: { state: true },
     detail: { state: true },
     progress: { state: true },
     file: { state: true },
     message: { state: true },
     cancelling: { state: true },
   }
+  declare private movie: Movie | undefined
   declare private options: PhotoOptions
   declare private detail: Exposure['detail']
   declare private progress: PhotoProgress | undefined
@@ -115,6 +118,9 @@ export class PhotoStudio extends LitElement {
     if (this.progress) this.cancel()
     else this.close()
   }
+  private plan(lab: Lab) {
+    return this.movie ? lab.moviePlan(this.options, this.movie) : lab.photoPlan(this.options)
+  }
   private develop = async () => {
     const lab = this.lab
     if (!lab || this.progress) return
@@ -123,7 +129,8 @@ export class PhotoStudio extends LitElement {
     this.started = performance.now()
     this.firstPass = 0
     try {
-      const plan = lab.photoPlan(this.options)
+      const plan = this.plan(lab)
+      const movie = this.movie
       const blob = await lab.expose(
         this.options,
         this.detail,
@@ -135,10 +142,20 @@ export class PhotoStudio extends LitElement {
         (proof) => {
           if (this.lab === lab && !this.cancelling) this.proof = proof
         },
+        (pixels, width, height, sample) => {
+          if (this.lab !== lab || this.cancelling) return
+          const canvas = this.renderRoot.querySelector('canvas')
+          if (!canvas) return
+          canvas.width = width
+          canvas.height = height
+          canvas.getContext('2d')?.putImageData(new ImageData(pixels, width, height), 0, 0)
+          canvas.setAttribute('aria-label', `Path preview at ${sample} samples`)
+        },
+        movie,
       )
       if (this.lab !== lab || this.cancelling) return
-      this.file = new MediaFile(blob, exportName('png', `${plan.width}x${plan.height}`), 0)
-      emit(this, 'photo-developed', plan.width)
+      this.file = new MediaFile(blob, exportName(movie ? 'webm' : 'png', `${plan.width}x${plan.height}`), movie?.seconds ?? 0)
+      if (!movie) emit(this, 'photo-developed', plan.width)
       this.message = `${(blob.size / 1e6).toFixed(2)} MB · ${((performance.now() - this.started) / 1000).toFixed(1)} s`
       log.info('Photo developed', `${plan.width} × ${plan.height} · ${this.message}`)
     } catch (error) {
@@ -167,9 +184,23 @@ export class PhotoStudio extends LitElement {
       </select></label>`
   }
   private choices() {
-    const { options } = this
+    const { options, movie } = this
     return html`
-      <div class="sizes" role="group" aria-label="Photo size">
+      ${this.select('Output', 'Hold the current frame or advance a private copy at a fixed frame rate.',
+        ['Photo', 'Offline video'] as const, movie ? 'Offline video' : 'Photo', (value) => {
+          this.movie = value === 'Photo' ? undefined : { edge: 3840, fps: 24, seconds: 3, move: 'Push in' }
+          this.message = ''
+        })}
+      ${movie ? html`
+        ${this.select('Movie size', '16∶9 output width in pixels', [1920, 3840, 7680] as const, movie.edge,
+          (edge) => { this.movie = { ...movie, edge } })}
+        ${this.select('Camera move', 'Accelerate and settle smoothly over the whole shot.', moves, movie.move,
+          (move) => { this.movie = { ...movie, move } })}
+        ${this.select('Seconds', 'Duration in simulated seconds', [1, 3, 5, 10] as const, movie.seconds,
+          (seconds) => { this.movie = { ...movie, seconds } })}
+        ${this.select('Frames per second', 'Each frame finishes before the next one starts.', [24, 30] as const, movie.fps,
+          (fps) => { this.movie = { ...movie, fps } })}
+      ` : html`<div class="sizes" role="group" aria-label="Photo size">
         ${photoEdges.map(
           (edge, i) => html`<button
           aria-pressed=${edge === options.edge}
@@ -178,10 +209,10 @@ export class PhotoStudio extends LitElement {
             this.options = { ...options, edge }
           }}>${sizes[i]}</button>`,
         )}
-      </div>
+      </div>`}
       ${this.select(
         'Water lighting',
-        'Path tracing freezes this shot and samples reflected and indirect light in the pool, even with live rays off.',
+        'Path tracing samples reflected and indirect light in the pool, even with live rays off.',
         ['Live', 'Path tracing'] as const,
         options.pathTracing ? 'Path tracing' : 'Live',
         (value) => { this.options = { ...options, pathTracing: value === 'Path tracing' } },
@@ -203,7 +234,7 @@ export class PhotoStudio extends LitElement {
           options.bounces ?? 3,
           (bounces) => { this.options = { ...options, bounces } },
         )}
-        <p class="timing">Frozen · Pool paths can reach rocks outside the frame. More samples reduce grain.</p>` : this.select(
+        <p class="timing">${movie ? 'Each frame accumulates light from rocks beyond the view.' : 'Render photo to see a preview as the light samples build up.'}</p>` : movie ? nothing : this.select(
         'Shutter',
         'Freeze the pose or gather light over simulated time. The camera stays still while water, droplets and objects move in a private copy.',
         Object.keys(photoShutters) as (keyof typeof photoShutters)[],
@@ -213,7 +244,7 @@ export class PhotoStudio extends LitElement {
         },
       )}
       ${
-        !options.pathTracing && options.shutter && options.shutter !== 'Frozen'
+        !movie && !options.pathTracing && options.shutter && options.shutter !== 'Frozen'
           ? this.select(
               'Shutter curve',
               'Soft edges tapers both ends. Front and rear sync keep a crisp opening or closing pose. Strobe samples four bright pulses.',
@@ -248,7 +279,7 @@ export class PhotoStudio extends LitElement {
   private status(p: PhotoProgress) {
     const ratio = p.done / p.total
     const rendering = p.phase === 'Rendering'
-    const done = rendering ? 0.9 * ratio : p.phase === 'Encoding' ? 0.9 + 0.1 * ratio : 0
+    const done = rendering ? (this.movie ? 1 : .9) * ratio : p.phase === 'Encoding' ? 0.9 + 0.1 * ratio : 0
     const remaining = ((performance.now() - this.firstPass) * (p.total - p.done)) / (p.done - 1) / 1000
     const estimate =
       rendering && p.done > 2 && remaining > 2
@@ -257,11 +288,12 @@ export class PhotoStudio extends LitElement {
     const label = this.cancelling
       ? 'Cancelling…'
       : rendering
-        ? `Exposure ${numbers.format(p.done)} of ${numbers.format(p.total)}${estimate}`
+        ? `${this.movie ? 'Frame' : 'Exposure'} ${numbers.format(p.done)} of ${numbers.format(p.total)}${estimate}`
         : p.phase === 'Encoding'
           ? `Encoding PNG · ${Math.round(100 * ratio)}%`
           : 'Preparing textures…'
     return html`<section>
+      ${!this.movie && this.options.pathTracing ? html`<canvas aria-label="Path preview"></canvas>` : nothing}
       <div>${label}</div>
       <flow-progress busy label="Photo progress" .value=${done} .description=${label}></flow-progress>
     </section>
@@ -274,12 +306,13 @@ export class PhotoStudio extends LitElement {
     if (!this.lab) return nothing
     let plan: PhotoPlan
     try {
-      plan = this.lab.photoPlan(this.options)
+      plan = this.plan(this.lab)
     } catch (error) {
       return html`${this.choices()}<p role="alert">${String(error)}</p>`
     }
     const pixels = plan.width * plan.height
-    const work = plan.exposures
+    const movie = this.movie
+    const work = plan.exposures * (movie ? movie.fps * movie.seconds : 1)
     return html`
       <div class="dimensions"><strong>${dimensions(plan)}</strong> <span>${(pixels / 1e6).toFixed(1)} MP</span></div>
       ${this.file && this.proof ? html`<photo-viewer .proof=${this.proof}></photo-viewer>` : nothing}
@@ -289,27 +322,29 @@ export class PhotoStudio extends LitElement {
           ? this.status(this.progress)
           : html`
         ${plan.duration && !this.file ? html`<p class="timing">${plan.samples} instants per pixel · ${optionsLabel(plan)}. Scene time stays put.</p>` : nothing}
-        <p>${numbers.format(work)} ${work === 1 ? 'exposure' : 'exposures'} · SDR PNG with scene settings.
+        ${movie ? html`<p>${movie.fps * movie.seconds} frames · ${numbers.format(work)} exposures · Silent VP9 WebM.
+            ${this.file ? nothing : 'Rendering may take several minutes per frame.'}</p>
+          ${this.file ? html`<video controls muted src=${this.file.url}></video>` : nothing}` : html`<p>${numbers.format(work)} ${work === 1 ? 'exposure' : 'exposures'} · SDR PNG with scene settings.
           ${
             this.file
               ? 'Open the file in Scene JSON to restore it.'
               : pixels > 32e6
                 ? `Allow at least ${Math.ceil((pixels * 4) / 1e6)} MB for pixel data. Large prints can take several minutes.`
                 : 'Photo size applies to this shot only.'
-          }</p>
+          }</p>`}
         <output role="status">${this.message}</output>
         ${
           this.file
             ? html`
-          <file-transfer label="PNG" .media=${this.file} .separatePreview=${!!this.proof}
+          <file-transfer label=${movie ? 'WebM' : 'PNG'} .media=${this.file} .separatePreview=${!!this.proof}
             .compact=${this.proof && this.proof.overview.width < plan.width ? this.proof.overview : undefined}></file-transfer>
           <footer><button @click=${this.discard}>Change settings</button>
           <button class="primary" @click=${this.close}>Done</button></footer>`
             : html`
           <footer>
-            <button aria-label="Save PNG (C)" data-tip="Save now at the live device limit. Shortcut C."
-              @click=${this.quick}>Quick PNG <kbd>C</kbd></button>
-            <button class="primary" @click=${this.develop}>Render photo</button>
+            ${movie ? nothing : html`<button aria-label="Save PNG (C)" data-tip="Save now at the live device limit. Shortcut C."
+              @click=${this.quick}>Quick PNG <kbd>C</kbd></button>`}
+            <button class="primary" @click=${this.develop}>${movie ? 'Render video' : 'Render photo'}</button>
           </footer>`
         }
       `
