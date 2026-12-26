@@ -322,6 +322,7 @@ export async function checkFieldRecorder(page) {
     await take.press('Enter')
     for (const [index, name] of [[12, 'Satellite rain'], [11, 'Ghost shore'], [10, 'Electric marsh'], [9, 'Below the pier'], [8, 'Glass cistern'], [7, 'Midnight spillway']]) {
       await host.locator('.source').getByText(name).waitFor()
+      assert.match(await host.locator('.format').textContent(), /32 kHz · 224k/)
       assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[index][0])
       await take.click()
       await take.press('ArrowUp')

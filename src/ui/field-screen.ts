@@ -146,7 +146,8 @@ class FieldScreen extends LitElement {
     const index = loop?.take ?? this.take
     const take = fieldRecordings[index] ?? fieldRecordings[0]
     const quad = take.channels === 4
-    const credit = quad || ('mix' in take && take.mix) ? take.credit : `${take.credit} · ${index ? 'CC0' : 'Public domain'}`
+    const mixed = 'mix' in take && take.mix
+    const credit = quad || mixed ? take.credit : `${take.credit} · ${index ? 'CC0' : 'Public domain'}`
     const sourceTip = `${take.note} ${credit}. The trace shows the source before the fader, swell and mixer.`
     const { start, end, attack, release } = this.region
     const position = loop ? start + (end - start) * loop.position / loop.duration : 0
@@ -168,7 +169,7 @@ class FieldScreen extends LitElement {
           <strong><b>${loop.position.toFixed(1)}</b><small> / ${loop.duration.toFixed(1)} s</small></strong>
           <span>Loop</span>
         </div>` : !noise ? html`<div class="format">${quad ? 'Quad Opus' : index ? 'Stereo MP3' : 'Stereo WAV'}
-          <span>${quad ? '48 kHz · 240k' : index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
+          <span>${quad ? '48 kHz · 240k' : mixed ? '32 kHz · 224k' : index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
       </div>
       <div class="wave" role="group" aria-label="Loop and fade handles" aria-description=${editTip} data-tip=${editTip}
         @pointerdown=${this.edit} @pointermove=${this.edit} @pointerup=${this.edit} @pointercancel=${this.edit}

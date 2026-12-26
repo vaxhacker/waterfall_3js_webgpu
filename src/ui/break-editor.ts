@@ -51,11 +51,11 @@ export class BreakEditor extends InstrumentPanel {
         <preset-picker instant compact subject="Drum kit" level="audioBeat" .settings=${this.base ?? s}
           .recipes=${drumLooks} .base=${drumDials.defaults} .preserve=${preserveSound}></preset-picker>
         ${this.indexed('audioBreakPattern', 'Pattern', patterns)}
+        <div class="sounds">
+          ${this.indexed('audioBreakKit', 'Drum sound', ['Synth', 'Legowelt · Punch', 'Legowelt · Mutant'])}
+          <span>${['Follows Night glass in Field recorder', 'Punchtron kick · sampled snare · tight hats', 'Laser kick · alien snare · scratched hats'][Math.round(s.audioBreakKit)]}</span>
+        </div>
       </header>
-      <div class="sounds">
-        ${this.indexed('audioBreakKit', 'Drum sound', ['Synth', 'Legowelt · Punch', 'Legowelt · Mutant'])}
-        <span>${['Follows Night glass in Field recorder', 'Punchtron kick · sampled snare · tight hats', 'Laser kick · alien snare · scratched hats'][Math.round(s.audioBreakKit)]}</span>
-      </div>
       <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}
         .readTick=${this.readTick}></break-roll>
       <break-velocity .settings=${s} .base=${this.base} .pins=${this.pins}></break-velocity>
