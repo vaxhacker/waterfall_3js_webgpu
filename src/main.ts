@@ -388,7 +388,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get loading() { return !shell.lab.ready || shell.lab.switching || shell.waiting || shell.destination !== null || !!shell.tour?.entering },
     get waitingForMix() {
       const mix = shell.lab.crossfader
-      return !!mix && mix.dial !== mix.position && shell.lab.stage.waitingForPartner
+      // The landscape can be ready while the fader is still crossing from A to B.
+      return !!mix && mix.dial !== mix.position
     },
     get paused() { return shell.lab.sim.paused },
     get sound() { return shell.lab.audio.enabled ? shell.lab.audio.state : 'off' },

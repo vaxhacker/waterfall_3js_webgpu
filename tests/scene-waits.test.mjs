@@ -263,3 +263,62 @@ test('a blend asks for what it draws on the way, and a cut or a fade does not', 
     assert.deepEqual([other.lab.index, other.blends.length], [5, 0], mode)
   }
 })
+
+const pendingMix = async (more = {}) => {
+  const app = launch(m, { slow: 1.5 })
+  const use = (name, args) => m.runTool(m.agentTools.find(tool => tool.name === name), app.shell.agentHost, args)
+  const scene = 'Overtime at the Outfall'
+  const { mix } = await use('mix_scenes', { scene, position: 90, ...more })
+  assert.equal(mix.position, 90)
+  assert.equal(app.lab.stage.waitingForPartner, true)
+  assert.equal((await use('get_status')).loading, true)
+  app.tick(2)
+  assert.equal(app.lab.stage.waitingForPartner, false)
+  return { app, use, scene }
+}
+
+test('a queued mix still protects A after B arrives and until the fader lands', async () => {
+  const { app, use, scene } = await pendingMix()
+  const fader = app.lab.crossfader, rain = fader.slot('A').settings.rain
+  const edit = () => use('change_settings', { settings: { rain: 88 } })
+  const apply = () => use('finish_mix', { action: 'apply' })
+  for (const seconds of [0, 1 / 60, 3 / 60]) {
+    app.run(seconds, 1 / 60)
+    assert.ok(fader.position < fader.dial)
+    assert.equal((await use('get_status')).loading, true)
+    assert.match((await edit()).error, /loading/)
+  }
+  app.run(1)
+  assert.equal((await use('get_status')).loading, false)
+  assert.equal(fader.position, 0.9)
+  assert.equal((await edit()).values.rain, 88)
+  assert.equal(fader.slot('A').settings.rain, rain)
+  assert.equal(fader.slot('B').settings.rain, 88)
+  assert.equal((await apply()).scene, scene)
+})
+
+test('a queued mix cannot be applied to A one frame after the worker finishes', async () => {
+  const { app, use } = await pendingMix()
+  app.frame(1 / 60)
+  assert.match((await use('finish_mix', { action: 'apply' })).error, /loading/)
+  assert.ok(app.lab.crossfader)
+})
+
+test('a queued mix can be redirected or cancelled during the glide', async () => {
+  const { use } = await pendingMix()
+  assert.equal((await use('mix_scenes', { position: 10 })).mix.position, 10)
+  assert.equal((await use('get_status')).loading, false)
+
+  const other = await pendingMix()
+  assert.equal((await other.use('finish_mix', { action: 'cancel' })).mix, null)
+  assert.equal((await other.use('get_status')).loading, false)
+})
+
+test('a queued mix releases edits when an automatic sweep begins', async () => {
+  const { app, use } = await pendingMix({ sweep_seconds: 8 })
+  app.frame(1 / 60)
+  const status = await use('get_status')
+  assert.equal(status.mix.moving, true)
+  assert.equal(status.loading, false)
+  assert.equal((await use('change_settings', { settings: { rain: 88 } })).values.rain, 88)
+})
