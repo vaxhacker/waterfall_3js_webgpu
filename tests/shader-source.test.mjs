@@ -186,6 +186,15 @@ test('the opening omits unused shaders and restores the direct-link programs on 
   ]) assert.ok(code(material(first)) === code(material(full)))
 })
 
+test('Rock spray keeps dye vector writes portable to Firefox', () => {
+  const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  const { code, label } = p.falls('Curtain', 'struck', 'Real', true).fragment.module
+  assert.equal(label, 'Rock spray')
+  assert.match(code, /fn dyeStain\(/)
+  // Naga rejects assignment to multiple components even when Dawn accepts it.
+  assert.doesNotMatch(code, /\.(?:[xyzw]{2,4}|[rgba]{2,4})\s*[-+*/%&|^]?=(?!=)/)
+})
+
 test('fixed pipeline switches also remove the functions behind them', () => {
   const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
   const has = (pipeline, fn) => pipeline.fragment.module.code.includes(`fn ${fn}(`)
