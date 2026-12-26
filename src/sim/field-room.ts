@@ -1,3 +1,4 @@
+import { watchMeter } from '../audio/analysis/worklet-meter'
 import { audioModule, sceneFailure } from '../audio/core/audio-module'
 import { afterFade } from '../audio/core/audio-nodes'
 import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from './field-mic-design'
@@ -30,6 +31,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
   let again = 0
   let previous: number[] = []
   const levels = new Float32Array(8)
+  let lastReading = -Infinity
 
   function input(channels: number) {
     if (channels !== 4) return stereo
@@ -92,10 +94,13 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
       const node = new AudioWorkletNode(ctx, fieldRoomProcessor, {
         numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'max', channelInterpretation: 'discrete',
-        processorOptions: frame,
+        processorOptions: { ...frame, live: !('startRendering' in ctx) },
       })
       node.onprocessorerror = unavailable
-      node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => { levels.set(data) }
+      node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
+        levels.set(data)
+        lastReading = ctx.currentTime
+      }
       wet = gain(0)
       stereo.connect(node, 0, 0)
       quad?.connect(node, 0, 1)
@@ -139,7 +144,12 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
   }
 
   return {
-    input, update, levels,
+    input, update,
+    get levels() {
+      if (on && processor) watchMeter(processor)
+      if (ctx.currentTime - lastReading > .4) levels.fill(0)
+      return levels
+    },
     get impulse() { return on && impulse },
     get area() { return space },
     get ready() { return ready },

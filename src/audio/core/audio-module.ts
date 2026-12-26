@@ -14,6 +14,11 @@ async function install(ctx: BaseAudioContext, source: string) {
   }
 }
 
+// Count rejected installs once per actual attempt. Reusing a rejected promise
+// every frame must not inflate this context's history.
+const failures = new WeakMap<BaseAudioContext, number>()
+export const failedInstalls = (ctx: BaseAudioContext) => failures.get(ctx) ?? 0
+
 /** Scenes opened so far in each context. */
 const scenes = new WeakMap<BaseAudioContext, number>()
 const scene = (ctx: BaseAudioContext) => scenes.get(ctx) ?? 0
@@ -45,7 +50,10 @@ export function audioModule(source: () => string) {
     // A browser can answer that an address has loaded when it failed before.
     // The comment makes it a new one.
     const load: typeof last = { ready: install(ctx, last ? `${source()}\n// ${++retries}` : source()) }
-    load.ready.catch(() => { load.failed = scene(ctx) })
+    load.ready.catch(() => {
+      load.failed = scene(ctx)
+      failures.set(ctx, failedInstalls(ctx) + 1)
+    })
     loads.set(ctx, load)
     return load.ready
   }

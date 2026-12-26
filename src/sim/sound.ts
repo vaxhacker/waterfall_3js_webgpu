@@ -1,3 +1,4 @@
+import { failedInstalls } from '../audio/core/audio-module'
 import type { DiveAudio } from './dive-audio'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EchoTest } from './echo'
@@ -89,6 +90,7 @@ export class FallsAudio {
       underruns: stats?.underrunEvents,
       underrunDuration: stats?.underrunDuration,
       worklets: !!ctx.audioWorklet,
+      failedInstalls: failedInstalls(ctx),
       sources: timing.sources,
       returns: timing.returns,
       master: timing.master,

@@ -197,6 +197,7 @@ function audioGraph() {
     },
     processor(id, options) {
       const node = make('worklet')
+      node.context = ctx
       node.messages = []
       node.id = id
       node.options = options
@@ -245,6 +246,9 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   assert.equal(dry.gain.value + wet.gain.value, 1)
   work.port.onmessage({ data: new Float32Array(8).fill(.25) })
   assert.equal(room.levels[7], .25)
+  assert.equal(work.options.processorOptions.live, true)
+  assert.equal(room.levels[7], .25)
+  assert.equal(work.messages.filter(m => m === 'watch').length, 1)
   room.update(m.defaults)
   assert.equal(dry.gain.value, 1)
   assert.equal(wet.gain.value, 0)

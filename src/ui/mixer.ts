@@ -1,3 +1,4 @@
+import './signal-check'
 import { sourceIcon } from './app-activity'
 import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -62,7 +63,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     showAll: { state: true },
     preview: { type: Boolean },
-    short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
+    diagnostics: {state: true}, short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
   declare reader?: MeterReader
@@ -79,6 +80,7 @@ export class SoundMixer extends AudioPanel {
   declare private mapping: Parameter
   declare private restore: Partial<Settings> | undefined
   private readonly effects = new EffectRack(this)
+  declare private diagnostics?: boolean
   declare private short?: boolean
   private audio?:FallsAudio
   private width = 0
@@ -427,9 +429,13 @@ export class SoundMixer extends AudioPanel {
           <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${sourceIcon(this.track, 16)}${trackName(this.track)} · Signal chain
         </button>
         ${maker}
+        ${this.short ? nothing : html`<button type="button" aria-pressed=${!!this.diagnostics}
+          @click=${() => { this.diagnostics = !this.diagnostics }}>Signal check</button>`}
         ${this.short ? nothing : this.utilities()}
       </div>
       ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${trackName(this.track)+' signal chain'}>
+        ${this.diagnostics ? html`<signal-check .audio=${this.audio} .settings=${this.settings}
+          .track=${this.track} .paused=${this.paused}></signal-check>` : nothing}
         ${keyed(this.track,this.rack())}
       </section>`}`
   }
