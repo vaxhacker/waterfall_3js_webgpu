@@ -593,6 +593,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.view.refresh()
   }
   silence() {
+    this.levels.pause()
     this.eqSolo = undefined
     this.endMonitor()
     if (this.quiet) return

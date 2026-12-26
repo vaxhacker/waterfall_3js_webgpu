@@ -99,6 +99,7 @@ export class FallsAudio {
   }
   readonly readTick = () => this.state === 'running' ? this.studio?.readTick() : undefined
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
+  get jog() { return this.studio?.levels.jog }
   get output() {
     return this.studio?.output
   }

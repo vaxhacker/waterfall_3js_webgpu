@@ -27,7 +27,7 @@ export async function checkVolumePanel(page, button, level, capture) {
   await page.mouse.move(x, y + 90)
   assert.equal(await level(), lowered, 'a released pointer no longer sets the level')
   await capture?.(panel)
-  const slider = panel.getByRole('slider')
+  const slider = panel.getByRole('slider', { name: 'Master volume' })
   await slider.press('Home')
   assert.equal(await level(), 0)
   await slider.press('End')

@@ -427,6 +427,10 @@ The same settings have sliders under **Tune waves**, **Tune the glow** and **Tun
 
 ## Score a scene
 
+**Catch a sound you just missed.** With sound on, hold the speaker button or focus it and press ↓. Drag the ridged Tape Jog wheel left to hear the last two minutes in reverse. Drag right to skim forward. Pitch follows your hand. Release to listen from there, even with the panel closed. Tap the wheel or the time display to return to live. Use ← and → for small moves, Shift for finer control and End for live.
+
+Hold the wheel still to slow the tape to a stop. **Brake** sets how quickly it stops and **Inertia** sets how far a flick carries. The tape stays in memory while the audio engine is open. Only your speakers follow it. The waterfall, stream and recordings carry on live.
+
 Press **L** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.
 
 Choose a synthetic gorge or convolution with measured impulse responses from Wheldrake Wood, Central Hall in York, R1 Reactor Hall or First Baptist in Nashville. The [audio credits](../public/THIRD-PARTY-NOTICES.txt) identify each recording, license and conversion.

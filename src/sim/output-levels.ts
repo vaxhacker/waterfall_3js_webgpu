@@ -1,7 +1,11 @@
+import { SpeakerJog } from './speaker-jog'
+
 // Ordinary playback keeps the original per-scene volume. Once split, both
 // faders attenuate the same fixed-level mix after the limiter. Moving one
 // destination cannot change compression or gain at the other.
 export class OutputLevels {
+  readonly jog: SpeakerJog
+  private awake = false
   readonly speakers: GainNode
   readonly stream: GainNode
   private local = 0
@@ -16,13 +20,23 @@ export class OutputLevels {
     this.stream = ctx.createGain()
     source.connect(this.speakers).connect(ctx.destination)
     source.connect(this.stream)
+    this.jog = new SpeakerJog(this.speakers)
   }
   get master() {
     return this.split ? 100 : undefined
   }
+  private updateJog() {
+    this.jog.listen(this.muted ? 0 : this.local / 100, this.awake && !this.muted)
+  }
+  pause() {
+    this.awake = false
+    this.updateJog()
+  }
   listen(level: number) {
-    if (this.local === level) return
+    if (this.awake && this.local === level) return
+    this.awake = true
     this.local = level
+    this.updateJog()
     if (this.split) this.apply()
   }
   route(level: number | undefined, muted: boolean, starting = false) {
@@ -31,11 +45,13 @@ export class OutputLevels {
     this.split ||= first
     this.separate = level
     this.muted = muted
+    this.updateJog()
     this.apply(starting, first)
   }
   // Relink at the speaker level immediately, but don't restore unity gain
   // over a still-playing full-scale mix. Only return to scene gain at rest.
   retire() {
+    this.pause()
     if (this.separate !== undefined || !this.split) return
     this.split = false
     this.apply()
@@ -63,6 +79,7 @@ export class OutputLevels {
     this.sending = stream
   }
   close() {
+    this.jog.close()
     this.speakers.disconnect()
     this.stream.disconnect()
   }

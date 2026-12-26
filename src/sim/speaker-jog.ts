@@ -1,0 +1,108 @@
+import { audioModule } from './audio-module'
+import { jogKernel, type JogMove, type TapePosition } from './jog-kernel'
+
+declare const sampleRate: number
+declare class AudioWorkletProcessor { readonly port: MessagePort }
+declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void
+
+function register(make: typeof jogKernel, name: string) {
+  class Reel extends AudioWorkletProcessor {
+    private readonly tape = make(sampleRate)
+    private closed = false
+    private report = 0
+    private watching = false
+    constructor() {
+      super()
+      this.port.onmessage = ({ data }: MessageEvent<JogMove | 'close' | 'watch' | 'hide'>) => {
+        if (data === 'close') this.closed = true
+        else if (data === 'watch' || data === 'hide') {
+          this.watching = data === 'watch'
+          this.report = 0
+        } else this.tape.command(data)
+      }
+    }
+    process(inputs: Float32Array[][], outputs: Float32Array[][]) {
+      if (this.closed) return false
+      const l = outputs[0]![0]!
+      this.tape.process(inputs[0]?.[0], inputs[0]?.[1], l, outputs[0]![1]!)
+      if (this.watching && (this.report -= l.length) <= 0) {
+        this.port.postMessage(this.tape.position())
+        this.report = sampleRate / 30
+      }
+      return true
+    }
+  }
+  registerProcessor(name, Reel)
+}
+
+const name = 'waterfall-speaker-jog'
+const install = audioModule(() => `(${register.toString()})(${jogKernel.toString()}, '${name}')`)
+
+/** Only the physical destination moves. Recorders, meters, stream and
+ * sidechains stay wired to their original, forward-running outputs. */
+export class SpeakerJog {
+  private node?: AudioWorkletNode
+  private closed = false
+  private running = false
+  private level = 0
+  private listener: ((position: TapePosition) => void) | undefined
+  state: 'loading' | 'ready' | 'unavailable' = 'loading'
+  constructor(private readonly source: GainNode) {
+    const ctx = source.context
+    if (!ctx.audioWorklet || 'startRendering' in ctx) {
+      this.state = 'unavailable'
+      return
+    }
+    void install(ctx).then(() => {
+      if (this.closed || ctx.state === 'closed') return
+      const node = new AudioWorkletNode(ctx, name, {
+        channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
+      })
+      source.connect(node)
+      this.node = node
+      node.port.onmessage = ({ data }: MessageEvent<TapePosition>) => this.listener?.(data)
+      node.onprocessorerror = () => this.fail()
+      this.move({ type: 'level', value: this.level })
+      if (this.running) this.move({ type: 'start' })
+      if (this.listener) node.port.postMessage('watch')
+      node.connect(ctx.destination)
+      source.disconnect(ctx.destination)
+      this.state = 'ready'
+    }).catch(() => this.fail())
+  }
+  private fail() {
+    if (!this.closed) {
+      this.source.connect(this.source.context.destination)
+      this.close()
+    }
+    this.state = 'unavailable'
+    this.listener?.({ available: 0, behind: 0, speed: 1 })
+  }
+  move(action: JogMove) {
+    this.node?.port.postMessage(action)
+  }
+  watch(listener?: (position: TapePosition) => void) {
+    this.listener = listener
+    this.node?.port.postMessage(listener ? 'watch' : 'hide')
+  }
+  listen(level: number, running: boolean) {
+    if (level !== this.level) {
+      this.level = level
+      this.move({ type: 'level', value: level })
+    }
+    if (running === this.running) return
+    this.running = running
+    this.move({ type: running ? 'start' : 'sleep' })
+  }
+  close() {
+    this.closed = true
+    const node = this.node
+    if (!node) return
+    node.onprocessorerror = null
+    node.port.postMessage('close')
+    node.port.close()
+    node.disconnect()
+    this.source.disconnect(node)
+    delete this.node
+  }
+}

@@ -1,0 +1,136 @@
+export type JogMove =
+  | { type: 'turn'; seconds: number }
+  | { type: 'release'; inertia: number }
+  | { type: 'brake'; strength: number }
+  | { type: 'level'; value: number }
+  | { type: 'live' | 'sleep' | 'start' }
+
+export interface TapePosition {
+  behind: number
+  available: number
+  speed: number
+}
+
+// Self-contained for the audio thread. The head and the writer use absolute
+// sample positions. Only the storage wraps, never the distance to live.
+export function jogKernel(rate: number, seconds = 120) {
+  const size = Math.ceil(rate * seconds) + 2
+  const left = new Float32Array(size), right = new Float32Array(size)
+  let writer = 0, head = 0, speed = 1, pending = 0
+  let mode: 'live' | 'turn' | 'coast' | 'brake' | 'play' = 'live'
+  let blend = 0, level = 1, reference = 1, gain = 1, awake = false
+  const ease = 1 - Math.exp(-1 / (.006 * rate))
+  const follow = 1 - Math.exp(-1 / (.035 * rate))
+  const chase = 1 - Math.exp(-1 / (.025 * rate))
+  const fade = 1 / (.012 * rate)
+  let friction = 0
+
+  function command(move: JogMove) {
+    switch (move.type) {
+      case 'level':
+        level = move.value
+        return
+      case 'start':
+        awake = true
+        return
+      case 'sleep':
+        awake = false
+        mode = 'live'
+        break
+      case 'live':
+        mode = 'live'
+        break
+      case 'turn':
+        if (!awake || !writer) return
+        if (mode === 'live' && !blend) head = writer
+        if (mode !== 'turn') pending = 0
+        // Distribute each pointer delta over audio frames, keeping slow
+        // moves continuous even at a modest pointer event rate.
+        pending += move.seconds * rate
+        mode = 'turn'
+        return
+      case 'release':
+        if (mode === 'live' || mode === 'play') return
+        // A flick carries the speed at lift-off. Keep a final unrendered
+        // delta for keyboard steps and very short gestures.
+        if (mode === 'turn' && move.inertia > 0 && speed * pending > 0 && Math.abs(speed - 1) > .1) pending = 0
+        friction = 1 - Math.exp(-1 / (rate * (.008 + .38 * move.inertia ** 2)))
+        mode = 'coast'
+        return
+      case 'brake':
+        if (!awake || !writer) return
+        if (mode === 'live' && !blend) head = writer
+        mode = 'brake'
+        friction = 1 - Math.exp(-1 / (rate * (.018 + .5 * (1 - move.strength) ** 2)))
+        break
+    }
+    pending = 0
+  }
+
+  function process(a: Float32Array | undefined, b: Float32Array | undefined, l: Float32Array, r: Float32Array) {
+    for (let i = 0; i < l.length; i++) {
+      const x = a?.[i] ?? 0, y = b?.[i] ?? x
+      // The signal has already passed the fader. Remember its reference
+      // level so the current volume still works when listening to history.
+      reference += (level - reference) * follow
+      if (awake) {
+        const at = writer % size
+        const scale = 1 / Math.max(.025, reference)
+        left[at] = x * scale
+        right[at] = y * scale
+      }
+      if (mode === 'live' && !blend) {
+        l[i] = x
+        r[i] = y
+        if (awake) writer++
+        head = writer
+        speed = 1
+        gain = level
+        continue
+      }
+      if (mode === 'turn' || mode === 'coast') {
+        const step = Math.max(-48, Math.min(48, pending * chase))
+        pending -= step
+        if (mode === 'turn' || Math.abs(step) > .08) speed += (step - speed) * ease
+        else {
+          speed += (1 - speed) * friction
+          if (Math.abs(speed - 1) < .001) {
+            speed = 1
+            mode = 'play'
+          }
+        }
+      } else if (mode === 'brake') speed *= 1 - friction
+
+      const oldest = Math.max(0, writer - size + 2)
+      if (head < oldest) {
+        head = oldest
+        pending = Math.max(0, pending)
+        speed = mode === 'turn' || mode === 'brake' ? 0 : 1
+      } else if (head > writer) {
+        head = writer
+        pending = Math.min(0, pending)
+        speed = 1
+        if (mode !== 'turn') mode = 'live'
+      }
+      const base = Math.floor(head), t = head - base
+      const j = base % size, k = (j + 1) % size
+      // Linear interpolation runs in either direction. At rest the head
+      // must fade to silence rather than emitting one sample as DC.
+      const amplitude = level * Math.min(1, Math.abs(speed) * 16)
+      gain += (amplitude - gain) * ease
+      blend = Math.min(1, Math.max(0, blend + (mode === 'live' ? -fade : fade)))
+      const u = (left[j]! + (left[k]! - left[j]!) * t) * gain
+      const v = (right[j]! + (right[k]! - right[j]!) * t) * gain
+      l[i] = x + blend * (Math.max(-.9, Math.min(.9, u)) - x)
+      r[i] = y + blend * (Math.max(-.9, Math.min(.9, v)) - y)
+      head += speed
+      if (awake) writer++
+    }
+  }
+  function position(): TapePosition {
+    const available = Math.min(writer, size - 2) / rate
+    const behind = mode === 'live' ? 0 : Math.max(0, Math.min(available, (writer - head) / rate))
+    return { behind, available, speed }
+  }
+  return { process, position, command }
+}

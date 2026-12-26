@@ -1,3 +1,5 @@
+import type { SpeakerJog } from '../sim/speaker-jog'
+import './tape-jog'
 import { html, LitElement, nothing } from 'lit'
 import { type Broadcast, BroadcastWatch } from './broadcast'
 import './audio-fader'
@@ -11,7 +13,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * that opens the panel can slide straight on to set the level. */
 export class VolumePanel extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
+  static override properties = { jog: { attribute: false }, paused: { type: Boolean }, broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
+  declare jog?: SpeakerJog
+  declare paused: boolean
   declare value: number
   declare muted: boolean
   declare broadcast?: Broadcast
@@ -72,7 +76,8 @@ export class VolumePanel extends LitElement {
     const button = anchor.getBoundingClientRect(), { offsetWidth: width, offsetHeight: height } = panel
     const below = button.bottom + 8
     const top = below + height <= innerHeight - 8 ? below : button.top - height - 8
-    panel.style.left = `${clamp(button.left + (button.width - width) / 2, 8, Math.max(8, innerWidth - width - 8))}px`
+    const fader = panel.querySelector('audio-fader')!
+    panel.style.left = `${clamp(button.left + button.width / 2 - (fader.offsetLeft + fader.offsetWidth / 2), 8, Math.max(8, innerWidth - width - 8))}px`
     panel.style.top = `${clamp(top, 8, Math.max(8, innerHeight - height - 8))}px`
   }
 
@@ -130,6 +135,7 @@ export class VolumePanel extends LitElement {
     return html`<div class="panel" ?data-air=${show} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">
       <audio-fader master mode="Dry" .destination=${split ? 'speakers' : undefined} .value=${this.value}></audio-fader>
       <span class="state" role="status">${split ? muted ? 'Speakers muted' : 'Speakers' : muted ? 'Muted' : 'Volume'}</span>
+      <tape-jog .jog=${this.jog} .muted=${muted} .paused=${this.paused} .shown=${this.opened}></tape-jog>
       ${split ? html`
         <audio-fader class="send" master mode="Dry" destination="stream" .value=${level} @tune=${this.streamVolume}></audio-fader>
         <span class="state send">${air?.sound && level > 0 ? 'Stream' : 'Stream muted'}</span>
