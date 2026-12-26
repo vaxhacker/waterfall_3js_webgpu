@@ -778,7 +778,10 @@ async function checkIndependentTaps(menu) {
         }
         return original(id)
       }
-      host.settings = { ...scene, audioPad: 20, audioBrin: 20, audioCity: 20 }
+      // The launcher reads a view whose own keys are just the current changes.
+      // Take a full snapshot so the other instruments keep their liquid and dials.
+      const settings = host.getRootNode().host.lab.live
+      host.settings = { ...settings, audioPad: 20, audioBrin: 20, audioCity: 20 }
       await host.updateComplete
       for (const id of ids) {
         const rows = host.shadowRoot.querySelectorAll('[data-meter=' + id + ']')
