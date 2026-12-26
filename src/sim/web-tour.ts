@@ -322,7 +322,7 @@ export const webTour: ReelScene[] = [
   world(
     'Space Two',
     'V · Touch the sky',
-    'Three swept-wing craft bank over the crest as Jupiter rises above the valley.',
+    'Three swept-wing craft circle the falls. Watch the wings tilt as they turn past Jupiter.',
     'Tape dub',
     {
       ...webRecipes.Spacecraft,

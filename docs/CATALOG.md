@@ -713,7 +713,7 @@ Use Find in your browser to search 588 scenes across 89 collections. Numbers mat
 | 350 | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Water | SGI VRML | A blue orb turns under the tall marble vault. Two smaller arches frame its light on the pool. |
 | 351 | [The Windmill Demo](https://thewaterfall.co/#p=12g0vln) | Water | SGI VRML | Canvas sails pass the lit windows of a round mill. Their shadows sweep from the jetty to the water. |
 | 352 | [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) | Water | SGI VRML | Two pairs of jade towers mark the channel. A single arch repeats around each floor. |
-| 353 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Three swept-wing craft bank over the crest as Jupiter rises above the valley. |
+| 353 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Three swept-wing craft circle the falls. Watch the wings tilt as they turn past Jupiter. |
 
 ### Idle Time
 

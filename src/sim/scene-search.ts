@@ -7,6 +7,7 @@ import { branching } from './branches'
 import { chantStyles } from './chant-score'
 import { riverFlow } from './environment'
 import { sceneFlashes } from './flashes'
+import { worldEditions, worldFinishes } from './vr-world'
 import { category, note } from './gallery'
 import { angleOfView } from './lens'
 import { presetView, presets, type Settings } from './settings'
@@ -58,12 +59,28 @@ export function settingTags(s: Settings) {
   if (s.relicGauge) add('flood gauge', 'water level')
   if (s.relicDial) add('bronze dial', 'compass')
   if (industrialBeds.some((b) => b === s.bed)) add('industrial', 'industrial surfaces', 'mill')
-  if (s.vrTemple || s.vrMill || s.vrShapes || s.vrShips || s.vrTowers)
-    add('VRML', 'VRML97', 'workstation', '1990s')
-  if (s.vrTemple) add('temple', 'orb')
-  if (s.vrMill) add('windmill')
-  if (s.vrTowers) add('towers')
-  if (s.vrShips) add('spaceships', 'UFO', 'saucer')
+  if (s.vrTemple || s.vrMill || s.vrShapes || Math.round(s.vrShips) || Math.round(s.vrTowers)) {
+    add('WRLDS.WRL', 'VRML', 'VRML97', 'workstation', '1990s')
+    const model = (id: keyof typeof worldEditions, ...labels: string[]) => {
+      const { form, choices, finish } = worldEditions[id]
+      const shape = choices[Math.round(s[form])]
+      const coat = worldFinishes[Math.round(s[finish])]
+      add(...labels)
+      if (shape) add(shape)
+      if (s.vrInlay && coat && coat !== worldFinishes[0]) add(coat)
+    }
+    if (s.vrTemple) {
+      model('temple', 'temple', 'pavilion')
+      if (s.vrOrb) add('orb')
+    }
+    if (s.vrMill) model('mill', 'windmill')
+    if (Math.round(s.vrTowers)) model('towers', 'towers')
+    if (Math.round(s.vrShips)) {
+      model('ships', 'spaceships', 'aircraft')
+      if (!Math.round(s.vrShipForm)) add('UFO')
+    }
+    if (s.vrShapes) model('study', 'study')
+  }
   if (s.signalTower) add('signal tower', 'lighthouse', 'beacon')
   if (s.tideWheel) add('waterwheel', 'water wheel', 'tide mill')
   if (s.oreForge) add('forge', 'crucible', 'furnace', 'molten iron')

@@ -596,7 +596,7 @@ export const broadcastScenes: ReelScene[] = [
   // frame. The checker sea is the old test floor laid over a live pool.
   film(
     'Nine Hours per Frame',
-    'Virtual gazebo · Chrome sphere',
+    'Marble arcade · Chrome sphere',
     'Every eight bars a new frame begins in coarse blocks, then the picture and the sound sharpen together. Look for the valley bent into the chrome sphere.',
     'Falls',
     {
@@ -714,7 +714,7 @@ export const broadcastScenes: ReelScene[] = [
       audioDamping: 9000,
     },
     dissolve(18.6, 1.4),
-    ['ray tracing', 'chrome', 'checkerboard', '1996', 'drum and bass'],
+    ['ray tracing', 'chrome', 'checkerboard', '1996', 'drum and bass', 'gazebo', 'pavilion'],
   ),
 ]
 

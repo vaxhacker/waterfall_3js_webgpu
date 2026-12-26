@@ -934,6 +934,11 @@ const fixed = new Set<keyof Settings>([
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
   ...keys(relics.defaults),
+  // Materials belong to the chosen model. New options must not consume
+  // any of the draws that older seeds use for the rest of the scene.
+  'vrTempleForm', 'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
+  'vrTempleFinish', 'vrMillFinish', 'vrTowerFinish', 'vrShipFinish', 'vrStudyFinish',
+  'vrInlay', 'vrGrain', 'vrTrim',
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
