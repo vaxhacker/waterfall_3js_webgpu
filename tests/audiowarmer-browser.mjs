@@ -41,7 +41,7 @@ export async function checkWarmth(page) {
     await face.getByRole('switch', { name: 'AUDIOWARMER' }).click()
     assert.equal(await read('Bypass'), 1)
     assert.match(await face.locator('em[role=status]').innerText(), /Bypassed/)
-    for (const width of [890, 700, 480, 360, 295]) {
+    for (const width of [890, 720, 700, 640, 480, 404, 390, 360, 320, 295, 250]) {
       const report = await face.evaluate(async (el, width) => {
         el.style.width = width + 'px'
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -50,7 +50,18 @@ export async function checkWarmth(page) {
           const b = node.getBoundingClientRect()
           return b.left < r.left - 1 || b.right > r.right + 1
         })
-        return { width, height: Math.ceil(r.height), overflow: el.scrollWidth - el.clientWidth, clipped: clipped.map(node => node.localName) }
+        const overflow = el.scrollWidth - el.clientWidth
+        const wide = []
+        // Include the nested control that overran the edge in a failure report.
+        function locate(root) {
+          for (const node of root.querySelectorAll('*')) {
+            const b = node.getBoundingClientRect()
+            if (b.width && b.right > r.right + 1) wide.push([node.localName, node.className, b.right - r.right])
+            if (node.shadowRoot) locate(node.shadowRoot)
+          }
+        }
+        if (overflow > 1) locate(el.shadowRoot)
+        return { width, height: Math.ceil(r.height), overflow, clipped: clipped.map(node => node.localName), wide }
       }, width)
       assert.ok(report.overflow <= 1 && !report.clipped.length, JSON.stringify(report))
     }

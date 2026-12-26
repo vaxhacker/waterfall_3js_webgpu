@@ -23,6 +23,9 @@
     linear-gradient(#efe5d0, #ddcdae);
   box-shadow: inset 0 1px #fffaf0;
 }
+/* Keep the controls inside the available column even when a preset or
+   routing row has a wide intrinsic size. */
+.chassis, .pool, .side, .bands { grid-template-columns: minmax(0, 1fr); }
 .ground {
   display: grid;
   grid-template: "pool head" auto "pool side" 1fr / minmax(230px, 300px) minmax(0, 1fr);
@@ -78,7 +81,7 @@ strong b { color: #c5531f; }
 .level::before { background: #fff6df; }
 .back::before { background: #ffb52e; }
 em { display: var(--rack-context, inline); font-style: normal; font-weight: 700; color: #97380f; }
-.stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
+.stones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr)); gap: 6px; --knob: 58px; }
 .bands { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
 picture-choice {
   --columns: 2;
@@ -110,12 +113,15 @@ flow-slider::part(wheel)::before { background: none; box-shadow: none; }
   background: linear-gradient(#4a3524, #4a3524) center 9% / 3px 24% no-repeat;
   filter: none;
 }
-@container (width < 640px) {
-  .ground { grid-template: "head" "pool" "side" / minmax(0, 1fr); }
+@container (width < 705px) {
+  /* Keep the controls inside the available column even when a preset or
+   routing row has a wide intrinsic size. */
+.chassis, .pool, .side, .bands { grid-template-columns: minmax(0, 1fr); }
+.ground { grid-template: "head" "pool" "side" / minmax(0, 1fr); }
   .way { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 /* The long name and the presets need two rows here. The strip stacks below 303px. */
-@container (width < 385px) { device-strip { width: min(100%, 300px); justify-self: center; } }
+@container (width < 405px) { device-strip { width: min(100%, 300px); justify-self: center; } }
 @media (forced-colors: active) { .read span::before { border: 1px solid CanvasText; } }
 
 /* Give unconnected routes a dark key on porcelain. The console owns
