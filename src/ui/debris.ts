@@ -34,6 +34,13 @@ export class DebrisStudio extends InstrumentPanel {
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
     return watched.some(key => previous[key] !== live[key])
   }
+  private stopped?: { scene?: object | undefined, rate: number }
+  private toggleFeed() {
+    const { debrisRate } = this.settings
+    if (debrisRate) this.stopped = { scene: this.scene, rate: debrisRate }
+    const previous = this.stopped && this.stopped.scene === this.scene ? this.stopped.rate : 30
+    this.tune({ debrisRate: debrisRate ? 0 : previous })
+  }
   private level(key: Parameter, name: string) {
     return this.liveLevel(key, { name, live: this.live, inPlace: true })
   }
@@ -54,7 +61,7 @@ export class DebrisStudio extends InstrumentPanel {
       <div class="feed">
         <section>
           <h3>Release
-            <button type="button" class="stop" @click=${() => this.tune({ debrisRate: s.debrisRate ? 0 : 30 })}>
+            <button type="button" class="stop" @click=${this.toggleFeed}>
               ${s.debrisRate ? 'Stop feed' : 'Start feed'}</button>
           </h3>
           <div class="recipes" role="group" aria-label="Debris presets">

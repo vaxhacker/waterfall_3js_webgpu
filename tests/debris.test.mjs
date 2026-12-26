@@ -28,6 +28,24 @@ test('a release clock integrates edits, skips frozen releases and alternates bot
   assert.equal(pieces(sim).length, 0)
 })
 
+test('a private exposure can cross a release without changing the live feed or its bodies', () => {
+  const sim = new m.Simulation(), s = { ...pool, debrisRate: 60, debrisKind: 'Mixed' }
+  run(sim, s, 1.75)
+  const photo = sim.forkForPhoto()
+  assert.deepEqual(photo.debrisFeed, sim.debrisFeed)
+  const position = pieces(sim)[0].p.clone()
+  run(photo, s, .5)
+  assert.deepEqual(pieces(photo).map(b => b.debris), ['Crates', 'Logs'])
+  assert.equal(sim.debrisFeed.sequence, 1)
+  assert.deepEqual(pieces(sim)[0].p, position)
+  run(sim, s, .5)
+  assert.deepEqual(photo.debrisFeed, sim.debrisFeed)
+  assert.deepEqual(pieces(photo), pieces(sim))
+  sim.clear()
+  assert.deepEqual(sim.debrisFeed, { fraction: 0, sequence: 0 })
+  assert.equal(pieces(photo).length, 2)
+})
+
 test('the six materials share a bounded pool separate from hand throws and spray', () => {
   const sim = new m.Simulation(), s = { ...pool, debrisKind: 'Mixed' }
   sim.float(new Vector3(0, 2, 0), { ...s, ball: 'Crate' }, new Vector3())
@@ -142,6 +160,22 @@ test('files and links preserve released bodies and the next release, rejecting m
   data.physics.debrisFeed.fraction = 1
   assert.throws(() => m.restoreScene(JSON.stringify(data), camera, sim))
   assert.equal(m.sceneJSON(s, camera, sim, 0), json)
+})
+
+test('a full basin fits in a share link without publishing manually thrown crates or accepting a 49th piece', async () => {
+  const sim = new m.Simulation(), s = { ...pool, debrisKind: 'Mixed', debrisSpread: 75 }
+  sim.float(new Vector3(0, 2, 0), { ...s, ball: 'Crate' })
+  for (let i = 0; i < 48; i++) assert.ok(sim.dropDebris(s))
+  run(sim, s, .5)
+  assert.equal(pieces(sim).length, 48)
+  const camera = new m.CameraRig(), next = new m.Simulation()
+  const file = m.sceneJSON(s, camera, sim, 0)
+  const link = await m.shareURL(file, m.playSite)
+  m.restoreScene(await m.readShare(new URL(link).hash), camera, next)
+  assert.deepEqual(next.bodies, pieces(sim))
+  const data = JSON.parse(file)
+  data.physics.bodies.push(data.physics.bodies.find(b => b.debris))
+  assert.throws(() => m.restoreScene(JSON.stringify(data), camera, next), /Invalid debris/)
 })
 
 test('bounded debris meshes coexist with ducks, normal solids and spray at every live budget', () => {
