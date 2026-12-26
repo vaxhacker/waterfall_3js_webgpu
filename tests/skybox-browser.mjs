@@ -47,7 +47,9 @@ export async function checkSkyboxBrowser(page) {
         }
         return {
           picture: strip(bounds.x + 10, bounds.y + 10, bounds.width - 20, bounds.height * 0.78),
-          scene: strip(16, 218, Math.min(180, bounds.x - 60), 380),
+          // The left bank in Hidden Sanctuary is covered by foliage. Sample
+          // the exposed sky above the toolbar, clear of both the app and its shadow.
+          scene: strip(frame.width / 3, 1, frame.width / 3, 18),
         }
       },
       { png: image.toString('base64'), bounds },
