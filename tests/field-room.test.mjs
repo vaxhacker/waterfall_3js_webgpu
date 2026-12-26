@@ -109,7 +109,7 @@ test('the recording spaces follow the scene or a named room', () => {
   }
 })
 
-function processor(rate, s) {
+function processor(rate, s, live = false) {
   let Processor
   const levels = []
   class Worklet {
@@ -121,7 +121,7 @@ function processor(rate, s) {
   }
   // Exercise the same registered worklet as the live scene, including its port.
   new Function('sampleRate', 'AudioWorkletProcessor', 'registerProcessor', fieldRoomSource())(rate, Worklet, register)
-  const work = new Processor({ processorOptions: fieldFrame(s) })
+  const work = new Processor({ processorOptions: { ...fieldFrame(s), live } })
   return {
     work, levels,
     tune: next => work.port.onmessage({ data: next && fieldFrame(next) }),
@@ -358,4 +358,31 @@ test('a silent or bypassed stand still previews direction and an empty stand has
     assert.equal(api.pickupWeights(mic, 2).length, 2)
   }
   assert.deepEqual(api.pickupWeights(api.standMic(s, 2), 4), [0,0,0,0])
+})
+
+for (const rate of [32000, 44100, 48000, 96000]) test(`idle and observed mic meters produce identical audio at ${rate} Hz`, () => {
+  const live = processor(rate, arrange(0), true)
+  const reference = processor(rate, arrange(0))
+  const run = frames => assert.deepEqual(live.play(0, frames, .2, true), reference.play(0, frames, .2, true))
+  run(4096)
+  assert.equal(live.levels.length, 0)
+  const watch = () => live.work.port.onmessage({ data: 'watch' })
+  watch()
+  run(128)
+  assert.equal(live.levels.length, 1)
+  assert.ok(Math.max(...live.levels[0]) > 0)
+  live.tune(arrange(1))
+  reference.tune(arrange(1))
+  run(Math.ceil(rate / 256) * 128)
+  const reports = live.levels.length
+  assert.ok(reports > 1)
+  const before = reference.levels.length
+  run(8192)
+  assert.ok(reference.levels.length > before)
+  assert.equal(live.levels.length, reports)
+  watch()
+  run(128)
+  assert.equal(live.levels.length, reports + 1)
+  live.tune(null)
+  assert.equal(live.work.process([], []), false)
 })
