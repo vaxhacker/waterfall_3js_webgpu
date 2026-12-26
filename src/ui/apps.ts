@@ -1,27 +1,31 @@
-/**
- * The list of apps that are described in one place, and the tables that the
- * catalog, the menu, search and the windows read from it.
- */
-import type { AppDefinition } from './app-definition'
-import { cliffzApp } from './cliffz-app'
-import { frondzApp } from './frondz-app'
-import { fathomzApp } from './fathomz-app'
-import { hydroApp } from './hydro-app'
 import type { InstrumentSpec } from './instrument-catalog'
-import { muddApp } from './mudd-app'
-import { openWideApp } from './open-wide-app'
-import { opiumApp } from './opium-app'
-import { puremoodsApp } from './puremoods-app'
-import { shroomzApp } from './shroomz-app'
-import { tensionApp } from './tension-app'
-import { videoEffectsApp } from './video-effects-app'
-import { toxicApp } from './toxic-app'
-import { wf33App } from './wf33-app'
+import type { AppDefinition } from './app-definition'
+import { waterApps } from './water-apps'
+import { toolApps } from './tools-apps'
+import { sceneApps } from './scene-apps'
+import { imageApps } from './image-apps'
+import { videoApps } from './video-apps'
+import { rhythmApps } from './rhythm-apps'
+import { instrumentApps } from './instruments-apps'
+import { voiceApps } from './voice-apps'
+import { systemApps } from './system-apps'
+import { soundscapeApps } from './soundscape-apps'
+import { soundApps } from './sound-apps'
 
-/** Apps that are described in one place. Older ones are still spread over
- * instrument-catalog, app-directory, app-notes, app-activity and
- * instrument-view, and can move here one at a time. */
-export const definedApps = [opiumApp, frondzApp, openWideApp, shroomzApp, fathomzApp, muddApp, toxicApp, hydroApp, videoEffectsApp, tensionApp, wf33App, puremoodsApp, cliffzApp] as const
+/** Order within each heading is the order in the launcher. */
+export const definedApps = [
+  ...waterApps,
+  ...toolApps,
+  ...sceneApps,
+  ...imageApps,
+  ...videoApps,
+  ...rhythmApps,
+  ...instrumentApps,
+  ...voiceApps,
+  ...systemApps,
+  ...soundscapeApps,
+  ...soundApps,
+] as const
 
 export type DefinedApp = (typeof definedApps)[number]['id']
 const each = <T>(part: (app: AppDefinition) => T) =>

@@ -1,11 +1,11 @@
-import { html, literal, unsafeStatic } from 'lit/static-html.js'
+import { html, unsafeStatic } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
 import type { AppDefinition, AppNeed } from './app-definition'
 import type { AppId } from './app-directory'
 import { properties } from './app-properties'
-import { type DefinedApp, definitionOf } from './apps'
+import { definitions } from './apps'
 import type { Preview } from './browser'
 import type { Broadcast } from './broadcast'
 import type { EditedScene, Sessions } from './edit-history-controller'
@@ -32,100 +32,6 @@ import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 import type { SphereFeed } from './spheres-layout'
-
-const elements = {
-  orbit: literal`orbit-controls`,
-  pour: literal`pour-controls`,
-  splash: literal`splash-controls`,
-  skip: literal`skip-controls`,
-  drop: literal`object-controls`,
-  loupe: literal`loupe-controls`,
-  speed: literal`speed-controls`,
-  lfo: literal`lfo-rack`,
-  encascada: literal`encascada-book`,
-  achievements: literal`achievements-browser`,
-  history: literal`history-browser`,
-  ditto: literal`ditto-editor`,
-  lisp: literal`lisp-listener`,
-  events: literal`event-viewer`,
-  onair: literal`on-air`,
-  orbita: literal`clock-studio`,
-  designer: literal`waterfall-designer`,
-  gallium: literal`gallium-studio`,
-  caldera: literal`caldera-studio`,
-  headworks: literal`headworks-studio`,
-  boulder: literal`boulder-studio`,
-  flood: literal`flood-studio`,
-  ripplez: literal`ripplez-studio`,
-  stacks: literal`stacks-studio`,
-  whitewater: literal`whitewater-studio`,
-  foam: literal`foam-studio`,
-  wrlds: literal`wrlds-studio`,
-  waterway: literal`waterway-studio`,
-  river: literal`upstream-river`,
-  icicle: literal`icicle-studio`,
-  spheres: literal`spheres-studio`,
-  spectra: literal`spectra-scope`,
-  interface: literal`interface-studio`,
-  orrery: literal`orrery-studio`,
-  suno: literal`suno-studio`,
-  moonbeamz: literal`moonbeamz-studio`,
-  skybox: literal`skybox-studio`,
-  saver: literal`saver-studio`,
-  hall: literal`hall-studio`,
-  resort: literal`resort-studio`,
-  lens: literal`lens-controls`,
-  darkroom: literal`darkroom-studio`,
-  textures: literal`texture-studio`,
-  philter: literal`philter-studio`,
-  demo: literal`scene-exe`,
-  julia: literal`julia-fracter`,
-  bash: literal`bash-studio`,
-  campfire: literal`campfire-studio`,
-  dryft: literal`dryft-studio`,
-  fire: literal`fire-studio`,
-  metal: literal`metal-studio`,
-  drone: literal`drone-studio`,
-  brin: literal`brin-studio`,
-  city: literal`city-studio`,
-  wf2080: literal`wf2080-studio`,
-  choir: literal`choir-studio`,
-  bells: literal`bells-studio`,
-  falls: literal`falls-studio`,
-  birds: literal`aviary-studio`,
-  grains: literal`grain-studio`,
-  synth: literal`synth-studio`,
-  chant: literal`chant-studio`,
-  field: literal`field-recorder`,
-  apollo: literal`apollo-studio`,
-  scripture: literal`scripture-studio`,
-  crickets: literal`mushikago-studio`,
-  liquid: literal`liquid-mixer`,
-  walker: literal`walker-house`,
-  altar: literal`altar-studio`,
-  droplets: literal`droplet-studio`,
-  sensor: literal`sensor-studio`,
-  growroom: literal`growroom-studio`,
-  pelt: literal`pelt-studio`,
-  hush: literal`hush-studio`,
-  oldgrowth: literal`old-growth-studio`,
-  tinsel: literal`tinsel-studio`,
-  chroma: literal`chroma-flow`,
-  grip: literal`grip-hand`,
-  beamz: literal`beamz-studio`,
-  forecast: literal`local-forecast`,
-  drums: literal`break-editor`,
-  infinity: literal`infinity-looper`,
-  agate: literal`rhythm-studio`,
-  carrier: literal`carrier-studio`,
-  steel: literal`steel-pan`,
-  sankyoku: literal`sankyoku-studio`,
-  rainmaker: literal`rainmaker-studio`,
-  tekher: literal`tekher-studio`,
-  spirit: literal`spirit-studio`,
-  didgeridoo: literal`wind-drone`,
-  panford: literal`pan-ford-studio`,
-} satisfies Record<Exclude<InstrumentId, DefinedApp>, ReturnType<typeof literal>>
 
 /** This is an editor of the selected scene's state. Generators stay on the
  * audio deck and keep running when a window closes or a view is folded. */
@@ -271,34 +177,38 @@ export class InstrumentView extends AudioPanel {
       ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
     </section>`
   }
-  private defined({ element, needs }: AppDefinition) {
-    const all: Record<AppNeed, unknown> = {
-      live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
-      readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
-      black: this.black,
+  /** Resolve only the inputs the editor declares. A preview can request a
+   * still picture even while the same app is running in its own window. */
+  private editor({ element, needs }: AppDefinition) {
+    const values: Record<AppNeed, unknown> = {
+      live: this.settings, running: this.playing, preview: !this.standalone,
+      scene: this.owner, origin: this.origin, sceneName: this.sceneName,
+      rig: this.rig, terrain: this.terrain, black: this.black, doused: !!this.doused,
+      windowRunning: this.standalone && this.playing, windowRig: this.standalone ? this.rig : undefined,
+      readTime: this.readTime, readTransit: this.readTransit, readTerrain: this.readTerrain,
+      readWasteTurn: this.readWasteTurn, readLand: this.readLand, readMotes: this.readMotes,
+      readQuench: this.readQuench, readPaces: this.readPaces, readTurn: this.readTurn,
+      readSails: this.readSails, readSpheres: this.readSpheres, readTargetDistance: this.readTargetDistance,
+      watchVideo: this.watchVideo, watchPool: this.watchPool, watchSky: this.watchSky,
+    }
+    const inputs: Record<string, unknown> = {}
+    for (const need of needs) {
+      const key = need === 'windowRunning' ? 'running' : need === 'windowRig' ? 'rig' : need
+      inputs[key] = values[need]
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
-      ${properties(Object.fromEntries(needs.map((need) => [need, all[need]])))}></${tag}>`
+      ?preview=${inputs.preview} ${properties(inputs)}></${tag}>`
   }
+
   private instrument() {
-    const definition = definitionOf(this.app)
-    // A sound app gets the transport and the meters, as the older ones do below.
-    if (definition && definition.group !== 'Sound') return this.defined(definition)
-    const tag = definition ? unsafeStatic(definition.element) : elements[this.app as Exclude<InstrumentId, DefinedApp>]
+    const definition = definitions[this.app]
+    const tag = unsafeStatic(definition.element)
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
-    if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} ?preview=${this.app === 'oldgrowth' && !this.standalone} .scene=${this.owner} .origin=${this.origin} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
-      .pins=${this.pins}></${tag}>`
-    if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo} ?preview=${!this.standalone}
-      .readTerrain=${this.readTerrain} .readLand=${this.readLand} .pins=${this.pins}></${tag}>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`
@@ -308,14 +218,6 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .running=${this.standalone && this.playing} .readTime=${this.readTime}
       .rig=${this.rig} .readTransit=${this.readTransit} .watchVideo=${this.watchVideo}
       .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
-    if (this.app === 'campfire') return html`<campfire-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
-    if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
-      .readQuench=${this.readQuench} .readMotes=${this.readMotes} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
-    if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readPaces=${this.readPaces}
-      .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
       // with the simulator. Share the same module between the tile and window.
@@ -332,47 +234,14 @@ export class InstrumentView extends AudioPanel {
         html`<p role="status">Opening Encascada…</p>`,
       ))
     }
-    if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} .sessions=${this.sessions} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'lisp') return html`<lisp-listener .hostApp=${this.lispHost} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
       .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
       .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
-    if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
-    if (this.app === 'gallium' || this.app === 'caldera') return html`<${tag}
-      .settings=${this.base ?? this.settings} .live=${this.settings} .running=${this.playing}
-      .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'boulder') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .sceneName=${this.sceneName} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
-      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
-    if (this.app === 'flood') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .terrain=${this.terrain} .watchVideo=${this.watchVideo}
-      ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .watchPool=${this.watchPool} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'stacks') return html`<${tag} .scene=${this.owner} .settings=${this.base ?? this.settings} .live=${this.settings} .sceneName=${this.sceneName}
-      .running=${this.playing} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
-    if (this.app === 'foam') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.standalone && this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'waterway') return html`<${tag} .settings=${this.base ?? this.settings} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'river') return html`<${tag} ?preview=${!this.standalone} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .pins=${this.pins}></${tag}>`
-    if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'spheres') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .rig=${this.rig} .scene=${this.owner} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
-      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
       .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
@@ -381,24 +250,15 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
       .scene=${this.owner} .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
-    if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}
-      .readTargetDistance=${this.readTargetDistance} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'demo' || this.app === 'julia' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
-    if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
     if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible}
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
       .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
       @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
-    if (this.app === 'orrery') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .watchVideo=${this.watchVideo}></${tag}>`
+    if (this.app === 'interface') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
+    if (definition.group !== 'Sound') return this.editor(definition)
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
-      .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
+      .running=${this.playing && this.audible}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}
       .meterLevels=${this.audio?.meterLevels} .base=${this.base ?? this.settings} .scene=${this.owner}
       .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`

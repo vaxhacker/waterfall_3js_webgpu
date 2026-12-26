@@ -94,6 +94,7 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
+  assert.deepEqual(m.definedApps.map(({ id }) => id).sort(), [...m.instrumentIds].sort())
   const list = resolve('src/ui/instrument-studios.ts')
   const studios = await readFile(list, 'utf8')
   const files = await Promise.all(
@@ -101,11 +102,18 @@ test('every defined app stands in the menu once, and its element is loaded', asy
       readFile(resolve(dirname(list), `${path}.ts`), 'utf8').catch(() => ''),
     ),
   )
+  // The shell needs the loupe before the studios load. The encyclopedia
+  // has its own lazy bundle shared by previews and open windows.
+  const view = await readFile(resolve(dirname(list), 'instrument-view.ts'), 'utf8')
+  for (const path of ['./loupe', './encascada/encascada-book']) {
+    assert.ok(view.includes(`'${path}'`))
+    files.push(await readFile(resolve(dirname(list), `${path}.ts`), 'utf8'))
+  }
   for (const { element } of m.definedApps)
     if (element !== 'trial-studio')
       assert.ok(
         files.some((text) => text.includes(`define('${element}'`)),
-        `${element} is not in instrument-studios.ts`,
+        `${element} has no registration in the editor bundles`,
       )
 })
 
