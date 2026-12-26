@@ -263,6 +263,41 @@ for (const [app, group] of [[hush, 'With a fawn'], [tinsel, 'Big and small']]) {
     map.drag.end(pen)
   })
 
+  test(`a ${app.field} drag keeps Delete and Backspace on the held mark`, () => {
+    for (const key of ['Delete', 'Backspace']) {
+      for (const moved of [false, true]) {
+        const map = mapOf(app, 'Golden Hour', offer => offer.groups.find(g => g.id === group).text)
+        const first = {
+          pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100,
+          currentTarget: { dataset: { slot: '0' }, setPointerCapture() {} },
+        }
+        const second = { key, currentTarget: { dataset: { slot: '1' } }, preventDefault() {}, stopPropagation() {} }
+        map.grab(first)
+        if (moved) map.drag.move({ ...first, clientX: 118 })
+        const settings = map.settings[app.field]
+        map.keys(second)
+        assert.equal(map.settings[app.field], settings, key)
+        assert.equal(map.drag.active, true)
+        map.drag.end(first)
+        const released = map.settings[app.field]
+        map.keys(second)
+        assert.notEqual(map.settings[app.field], released, key)
+
+        const held = mapOf(app, 'Golden Hour', offer => offer.groups.find(g => g.id === group).text)
+        held.grab(first)
+        if (moved) held.drag.move({ ...first, clientX: 118 })
+        const before = held.settings[app.field]
+        held.keys({ ...second, currentTarget: first.currentTarget })
+        assert.notEqual(held.settings[app.field], before, key)
+        assert.equal(held.drag.active, false)
+        const after = held.settings[app.field]
+        held.drag.move({ ...first, clientX: 139 })
+        held.drag.end(first)
+        assert.equal(held.settings[app.field], after, key)
+      }
+    }
+  })
+
   test(`a touch starting during a ${app.field} drag cannot click a button after the mouse comes up`, () => {
     const map = mapOf(app, 'Golden Hour', offer => offer.groups.find(g => g.id === group).text)
     const mouse = {

@@ -287,6 +287,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.change(this.held?.face(Math.atan2(from[0] + across, from[1] - up) * degrees))
   }
   private sendAway(slot: number) {
+    // Keep Delete on the held mark even if focus moves to a neighbour.
+    if (this.drag.active && slot !== this.ring.slot) return
     // Its button leaves before it hears the pointer come up.
     this.letGo()
     this.homes.delete(slot)
