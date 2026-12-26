@@ -117,6 +117,7 @@ const sourceDials = new Set<string>(mixerBuses.flatMap(({ sources }) => sources)
  * A saved wire with no amount or a disabled detector cannot drive a test. */
 function signals(s: Settings, live: Readings) {
   const inputs = new Set<number>(), triggers = new Set<number>()
+  const targets = new Set<Parameter>()
   const lampBands = new Set<number>()
   let feedsFalls = false
   const levelTargets = new Map<number, number>()
@@ -131,6 +132,8 @@ function signals(s: Settings, live: Readings) {
     if (lane < firstSceneLane) {
       if (!connected || (live.source === 'Water' && !s.senseFalls && (lane === 1 || lane === 3))) continue
       inputs.add(lane)
+      // River Radio calls for a Continuous, Combined connection.
+      if (live.source !== 'Water' || (s.senseFalls > 0 && lane === 0)) targets.add(target)
       if (target === 'flow' || target === 'spray' || target === 'mist') feedsFalls = true
       if (lane && lamps.some(lamp => target === `${lamp}Hue` && s[`${lamp}Power`] > 0 && s[`${lamp}Color`] > 0)) lampBands.add(lane)
       if (lane === 1 && amount > 0) bassUp = true
@@ -158,9 +161,7 @@ function signals(s: Settings, live: Readings) {
   const audio = !!live.source && live.source !== 'Water' && (live.source !== 'Mix' || live.sound)
   const split = inputs.size - Number(inputs.has(0))
   return {
-    waterInput: Number(s.senseFalls > 0 && inputs.has(0) && live.source === 'Water'),
-    mixInput: Number(inputs.size > 0 && live.source === 'Mix' && live.sound),
-    externalInput: Number(inputs.size > 0 && (live.source === 'File' || live.source === 'Mic' || live.source === 'Tab')),
+    targets,
     waterSplit: live.source === 'Water' ? split : 0,
     audioSplit: audio ? split : 0,
     colorOrgan: audio ? lampBands.size : 0,
@@ -180,17 +181,26 @@ function signals(s: Settings, live: Readings) {
   }
 }
 
-export const signalGoals = [
-  'waterInput', 'mixInput', 'externalInput', 'waterSplit', 'audioSplit', 'opposite', 'rangeCurve',
+const routingGoals = [
+  'waterSplit', 'audioSplit', 'opposite', 'rangeCurve',
   'colorOrgan', 'feedbackLoop', 'bandBalance', 'layered', 'fanOut', 'pictureTrigger', 'growthSensors',
   'triggerPair', 'weather', 'river', 'pictureWires', 'hybrid',
 ] as const
+export const signalGoals = ['waterInput', 'mixInput', 'externalInput', ...routingGoals] as const
 
 /** Compare both patches against the same live input, once per measurement. */
 export function signalProgress(now: Settings, start: Settings, live: Readings) {
-  const score = signals(now, live), before = signals(start, live)
-  for (const name of signalGoals) score[name] -= before[name]
-  return score
+  const { targets, ...score } = signals(now, live), before = signals(start, live)
+  for (const name of routingGoals) score[name] -= before[name]
+  // A preset or a previous round can already have a live input. Identify
+  // a new destination even if it replaced another one on the same band.
+  const added = [...targets].some(key => !before.targets.has(key))
+  return {
+    ...score,
+    waterInput: Number(added && live.source === 'Water'),
+    mixInput: Number(added && live.source === 'Mix'),
+    externalInput: Number(added && (live.source === 'File' || live.source === 'Mic' || live.source === 'Tab')),
+  }
 }
 
 export function inputTargets(s: Settings, source: Source) {

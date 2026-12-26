@@ -875,6 +875,23 @@ test('live inputs, split bands and scene sensors earn distinct playtest cards', 
   assert.equal(score(three(18, 19, 20)).hybrid, 0)
 })
 
+test('a fresh input target still counts when another one was present at load or Start over', () => {
+  const start = wire({ ...m.defaults, senseFalls: 100 }, 'mist', 16)
+  const second = wire(start, 'spray', 16)
+  for (const source of ['Mic', 'Tab', 'File', 'Mix', 'Water']) {
+    const live = { ...loud, source, level: .25 }
+    const goal = source === 'Water' ? 'waterInput' : source === 'Mix' ? 'mixInput' : 'externalInput'
+    const score = (s, reading = live) => m.signalProgress(s, start, reading)[goal]
+    assert.equal(score(start), 0, source)
+    assert.equal(score(wire(start, 'mist', 16, .5)), 0, 'changing the old amount is not a new target')
+    assert.equal(score(wire(start, 'spray', 16, 0)), 0, 'muted target')
+    assert.equal(score(second, { ...live, level: 0 }), 0, 'quiet input')
+    assert.equal(score(second), 1, source)
+    assert.equal(score(wire({ ...m.defaults, senseFalls: 100 }, 'rain', 16)), 1, 'moved to another dial')
+    assert.equal(score({ ...second, chainLanes: { spray: 1 } }), Number(source !== 'Water'), 'Water needs Combined')
+  }
+})
+
 test('playtest combinations require distinct, enabled routes made after loading', () => {
   studio(({ edit, got, done, at, watch }) => {
     assert.equal(m.signalProgress(at.now, at.loaded, at.live).bandBalance, 0, 'no source selected')
