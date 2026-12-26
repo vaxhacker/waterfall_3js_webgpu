@@ -45,8 +45,6 @@ export function wf33Frame(s: Wf33Settings) {
     bright: s.audioWf33Bright / 40,
     attack: eightfold(s.audioWf33Attack),
     release: eightfold(s.audioWf33Release),
-    /** Each side goes half of the way. */
-    detune: 2 ** (s.audioWf33Detune / 2400),
     chorus: s.audioWf33Chorus / 100,
     width: s.audioWf33Width / 100,
   }
@@ -69,6 +67,8 @@ export function wf33Kernel(
   const chunk = 32
   const seconds = chunk / rate
   const voices = 28
+  // The factory sound spreads the two sides four cents either side of the note.
+  const spread = 2 ** (4 / 1200)
   /** 66 dB below full. */
   const gone = 0.0005
   const { size, harmonics, fields } = shape
@@ -85,7 +85,6 @@ export function wf33Kernel(
   let frame = first
   const smooth = -Math.expm1(-seconds / 0.025)
   let root = first.root
-  let detune = first.detune
   let bright = first.bright
   let chorus = first.chorus
   let width = first.width
@@ -227,7 +226,7 @@ export function wf33Kernel(
       const cycle = copies[richest]!
       for (let ear = 0; ear < 2; ear++) {
         const out = dry[ear as 0 | 1]
-        const move = (note * (ear ? detune : 1 / detune)) / rate
+        const move = (note * (ear ? spread : 1 / spread)) / rate
         let turn = wave[8 * v + 2 * corner + ear]!
         let gain = from
         for (let n = 0; n < chunk; n++) {
@@ -254,7 +253,7 @@ export function wf33Kernel(
     bent[i] = goal
     for (let ear = 0; ear < 2; ear++) {
       const out = dry[ear as 0 | 1]
-      const move = (note * (ear ? detune : 1 / detune)) / rate
+      const move = (note * (ear ? spread : 1 / spread)) / rate
       const place = 8 * v + 2 * corner + ear
       let turn = wave[place]!
       let other = bender[place]!
@@ -289,7 +288,6 @@ export function wf33Kernel(
     dryL.fill(0)
     dryR.fill(0)
     root += (frame.root - root) * smooth
-    detune += (frame.detune - detune) * smooth
     bright += (frame.bright - bright) * smooth
     chorus += (frame.chorus - chorus) * smooth
     width += (frame.width - width) * smooth

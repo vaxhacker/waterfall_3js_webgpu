@@ -145,10 +145,6 @@ export const wf33 = defineDials({
   ],
 
   // Space
-  audioWf33Detune: [
-    8, 'WATERFALL-33 detune', 0, 40, 1, 'cents',
-    'Pull the left and right side of every note apart in pitch, so that they beat.',
-  ],
   audioWf33Chorus: [
     45, 'WATERFALL-33 chorus', 0, 100, 1, '%',
     'Blend in two slowly moving copies.',

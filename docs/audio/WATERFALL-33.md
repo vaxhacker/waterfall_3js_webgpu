@@ -18,7 +18,7 @@ Choose **Circle**, **Eight**, **Corners** or **Wander** under the field. The pat
 
 ## Shape the sound
 
-At their middle, **Dark–bright**, **Attack** and **Release** leave a sound as written. **Detune** pulls the two sides of every note apart until they beat. **Chorus** and **Width** set how wide it is.
+At their middle, **Dark–bright**, **Attack** and **Release** leave a sound as written. **Chorus** and **Width** set how wide it is.
 
 Notes follow the root pitch and tempo in Орбита. The strip sends to Return B (Reverb) from the start, and the reverb itself belongs to the scene.
 
