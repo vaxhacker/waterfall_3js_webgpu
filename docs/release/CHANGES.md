@@ -2,6 +2,10 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.14.1 · Restore the waterfall in Firefox
+
+- Fixed a water shader that could stop Firefox at startup with a Rock spray error, even when dye was off. Saved scenes and water settings stay the same.
+
 ## 1.14.0 · Follow the Water from a hotel pool to an industrial basin
 
 - Open WATERWAY in Apps to choose an upstream channel, a waterfall entrance and a destination. Lock one part and shuffle the others, or save a favorite combination on this device.
