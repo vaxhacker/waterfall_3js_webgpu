@@ -36,13 +36,14 @@ const feet = (metres: number) => Math.round(metres * 3.28084)
 export class OldGrowthStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    preview: { type: Boolean }, live: { attribute: false }, watchVideo: { attribute: false }, visible: { state: true }, chosen: { state: true },
+    preview: { type: Boolean }, live: { attribute: false }, watchVideo: { attribute: false }, visible: { state: true }, growing: { state: true }, chosen: { state: true },
   }
   declare preview?: boolean
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   /** Metres of the trunk in the picture of its foot, once there is one. */
   declare private visible: number | undefined
+  declare private growing?: boolean
   /** The look applied last. */
   declare private chosen: string | undefined
 
@@ -55,7 +56,10 @@ export class OldGrowthStudio extends InstrumentPanel {
   /** A scene without trees has no look, and another one that comes later is not this one edited. */
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
-    if (changes.has('settings') && !planted(this.settings)) this.chosen = undefined
+    if (changes.has('settings') && !planted(this.settings)) {
+      this.chosen = undefined
+      this.growing = false
+    }
   }
   private slide(key: Parameter, name: string) {
     return this.liveLevel(key, { name, live: this.live, idle: oldGrowthIdle(key, this.settings), inPlace: true })
@@ -75,6 +79,7 @@ export class OldGrowthStudio extends InstrumentPanel {
   }
   /** The button goes away, so the height takes over its focus. */
   private async plant() {
+    this.growing = !!this.watchVideo
     this.tune(plantTrees(this.settings))
     await this.updateComplete
     this.renderRoot.querySelector('.height flow-slider')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
@@ -86,15 +91,20 @@ export class OldGrowthStudio extends InstrumentPanel {
       kind: s.redwoodKind, height: s.redwoodHeight, girth: s.redwoodGirth, limbs: s.redwoodLimbs / 100, crown: s.redwoodCrown,
       lean: s.redwoodLean, flare: s.redwoodFlare, hollow: s.redwoodHollow, bark: s.redwoodBark, color: s.redwoodColor, moss: s.redwoodMoss,
     }
+    const wait = !this.preview && this.watchVideo && (grown && this.growing ? 'Growing redwoods…' : !this.visible ? 'Rendering tree…' : '')
     const matching = looks.find(({ id }) => matchesRecipe(s, treeLooks[id] ?? {}))?.id
     return html`<article aria-label="OLD GROWTH">
       ${this.preview ? previewGrove() : html`<far-trees aria-hidden="true"></far-trees>`}
       <div class="picture">
         ${this.preview ? previewTrunk() : html`
-          ${this.visible ? nothing : html`<foot-drawing .look=${look} .ferns=${s.redwoodFerns}></foot-drawing>`}
+          ${this.visible ? nothing : html`<foot-drawing .look=${look} .ferns=${s.redwoodFerns}>${previewTrunk()}</foot-drawing>`}
           <redwood-glass .watchVideo=${this.watchVideo}
+            @grove-busy=${(event: CustomEvent<boolean>) => { this.growing = event.detail }}
             @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail }}></redwood-glass>`}
         <h2><tall-type text="OLD GROWTH" width="13.5"></tall-type></h2>
+        ${wait ? html`<span class="working" role="status">
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 2h12M4 18h12M5 2c0 6 5 6 5 8s-5 2-5 8M15 2c0 6-5 6-5 8s5 2 5 8"/></svg>
+          ${wait}</span>` : nothing}
         ${grown ? nothing : html`<button class="plant" @click=${this.plant}>Grow redwoods</button>`}
       </div>
       <tree-scale ?preview=${this.preview} role="img" aria-label=${`A redwood of ${Math.round(height)} meters beside a person and the falls`}

@@ -29,6 +29,8 @@ export interface RedwoodShot {
   size(): RedwoodSize
   /** Metres of the tree that the picture shows. Nothing without a picture. */
   shown(metres: number | undefined): void
+  /** The scene is waiting for the grove, independently of this example. */
+  planting?(busy: boolean): void
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
 }
@@ -130,6 +132,13 @@ export class RedwoodMonitor {
     this.camera.coordinateSystem = WebGPUCoordinateSystem
     this.display = new InstrumentDisplay(canvas, `The ${name}`, prints[shot.redwood], !foot)
     this.stage = new WindowStage(name)
+  }
+
+  private busy: boolean | undefined
+  planting(busy: boolean) {
+    if (this.busy === busy) return
+    this.busy = busy
+    this.shot.planting?.(busy)
   }
 
   /** Whether it has shown its tree. */
