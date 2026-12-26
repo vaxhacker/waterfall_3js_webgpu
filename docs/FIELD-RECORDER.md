@@ -4,6 +4,16 @@ Open **Apps** and search for **Field recorder**. If the scene has a microphone r
 
 The input is the recording on the **Recording** strip. The original stereo takes are Flowing water, River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn. The recorder never requests access to a microphone. Changing the recording leaves the other instruments alone.
 
+## Read the mic display
+
+Select a stand and turn **Aim**. The mint **Pickup** bars show how sensitive the mic is to each direction at neutral trim. Stereo takes have left and right inputs. **Glass rain** has front left, front right, rear left and rear right (FL, FR, RL and RR). Try a Long shotgun at +45° and then +135° to move the strongest pickup from front right to rear right with a centered stand.
+
+The orange **Mic** bar shows that stand’s measured peak before Room. The directional preview still works with **Original** selected or the mic muted. A moving orange bar can coexist with a silent master because the mixer comes later.
+
+The map models a listening position within the selected recording. Other instruments stay outside the mic array. **Room** adds modeled reflections, and **Blend** mixes the mic array with the original. Both stereo and quad takes leave the recorder in stereo.
+
+See the [signal path, printable guide and interactive example](field-recorder/README.md).
+
 ## Night Glass FM
 
 Open **Tours → Night Glass FM** and turn on audio for a seven-stop loop. The three new stereo mixes also work in any scene. Choose them from the tape deck or the recording menu in **Microphones**.

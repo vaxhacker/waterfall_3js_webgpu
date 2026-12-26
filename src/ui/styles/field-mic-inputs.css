@@ -1,0 +1,86 @@
+button, select {
+  min-width: 0;
+  min-height: 31px;
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: linear-gradient(#475350, #2f3937);
+  border: 1px solid #151d1b;
+  color: #efece2;
+  font: 700 12px/1.12 Arial, sans-serif;
+  text-shadow: 0 1px 1px #0006;
+  box-shadow: var(--light);
+  cursor: pointer;
+}
+button:hover, select:hover { color: white; border-color: #89a399; }
+button:active { background: #232826; box-shadow: var(--inset); }
+button[aria-pressed='true'] {
+  color: #2c180b;
+  background: linear-gradient(#ffbf87, #f59353);
+  border-color: #331f0f;
+  text-shadow: 0 1px #fff4;
+  box-shadow: inset 0 1px #ffdec4, 0 1px 3px #0e110f;
+}
+button:disabled { color: #acaea9; cursor: default; }
+.buttons {
+  display: flex;
+  min-width: 0;
+  border-radius: 5px;
+  background: #101816;
+  gap: 1px;
+  padding: 2px;
+  box-shadow: var(--inset);
+}
+.buttons button {
+  flex: 1 1 auto;
+  min-height: 27px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 2px;
+}
+.adjust {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 46px minmax(0, 1fr) 45px;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 6px;
+}
+.adjust output { text-align: right; color: var(--glow); font: 600 11px/1 var(--mono); }
+input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 23px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  background: linear-gradient(90deg, #eb985f 0 var(--value), #101a18 var(--value)) center/100% 4px no-repeat;
+  border: none;
+  box-shadow: none;
+  cursor: ew-resize;
+  border-radius: 2px;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  height: 17px;
+  width: 11px;
+  border-radius: 2px;
+  background: linear-gradient(90deg,#8b8b81,#ebe7da 42%,#abaeaa);
+  border: 1px solid #1b2520;
+  box-shadow: inset 0 1px #fff8, 0 1px 3px #0009;
+}
+input[type='range']::-moz-range-thumb {
+  height: 17px;
+  width: 11px;
+  border-radius: 2px;
+  background: #e1dace;
+  border: 1px solid #1b2520;
+}
+button:focus-visible, select:focus-visible, input:focus-visible { background: #a3f5e6; color: #0f2926; text-shadow: none; }
+@container (max-width: 344px) {
+  .adjust { grid-template-columns: 40px minmax(0,1fr) 42px; }
+}
+@media (forced-colors: active) {
+  button:focus-visible, input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+  button[aria-pressed='true'] { outline: 2px solid Highlight; }
+  input[type='range'] { appearance: auto; }
+}

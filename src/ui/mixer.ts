@@ -372,7 +372,7 @@ export class SoundMixer extends AudioPanel {
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Source':
-      case 'Sound':return html`<sound-studio .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
+      case 'Sound':return html`<sound-studio .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
     }
   }

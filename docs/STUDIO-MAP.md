@@ -41,6 +41,8 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Make a parallel compressor.** Keep the source fader up. Send it to A and switch off Echo and Tape on Return A. Turn on Glue there, lower its threshold, use a high ratio, then mix that denser copy underneath the original with the Return A fader. A fully bypassed return contributes silence. Listen for level changes on the return meter. Solo the return to check the wet signal alone.
 
+**Reach the channel on a phone.** Tap **Channel & FX** above the instrument. WF-33, WF-2080 and PAN•FORD have their own consoles. Tap **Open Mixer** to go to their strip.
+
 **Follow the signal.** In a standalone instrument, the linked strip follows the sound source. Tone shapes a broad range. **Add effect** inserts an independent device directly after the strip. The mixer uses the same values and effect order.
 
 **Compare a lens.** Open **Apps → LENS** and choose a [lens profile](studio/glass-picker.webp). Lens character changes distortion and falloff. The optical filter has its own strength. Return to Original and None for a direct comparison.

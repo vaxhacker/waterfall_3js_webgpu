@@ -8,15 +8,13 @@ import type { Tour, TourPlayer } from '../sim/tours'
 import type { AppId } from './app-directory'
 import { definitionOf } from './apps'
 import type { ColorPick } from './color-console'
+import { instrumentOwner } from './instrument-owner'
 import type { InstrumentView } from './instrument-view'
 import type { StudioHost } from './lisp-studio'
 import { sceneToken, type SceneOwner } from './loaded-scenes'
 import type { PlayTourAt } from './tours'
 
 export type EditorId = Exclude<AppId, 'widget'>
-
-/** These editors keep state that belongs to the loaded scene, even if the next one has the same name. */
-const sceneWindows = new Set<EditorId>(['stacks', 'pelt', 'spheres', 'fire', 'falls', 'rainmaker'])
 
 /** What the scene hands to every open window. */
 export interface WindowView {
@@ -95,7 +93,7 @@ export class AppHost {
     const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : lab.live
     switch (id) {
       case 'mixer': return html`<sound-mixer ?preview=${!frame}
-        .base=${base} .scene=${seen?.scene} .settings=${settings()}
+        .base=${base} .scene=${seen && sceneToken(seen.owner)} .settings=${settings()}
         .audioState=${lab.audio.state} .paused=${sim.paused}
         .watchVideo=${frame && !error ? lab.watchVideo : undefined} .rig=${frame ? lab.camera : undefined}
         .reader=${lab.audio.enabled && !frame?.away ? lab.audio.meterLevels : undefined}
@@ -126,7 +124,6 @@ export class AppHost {
     const needs = definitionOf(id)?.needs
     const rig = needs?.includes('rig') || ['orbit', 'dryft', 'moonbeamz', 'panford', 'stacks'].includes(id)
       || (frame && ['grip', 'beamz', 'flood', 'spheres', 'orrery'].includes(id))
-    const scene = needs?.includes('scene') || sceneWindows.has(id)
     const origin = ['pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
@@ -138,7 +135,7 @@ export class AppHost {
     const live = frame?.live
     return html`<instrument-view ?standalone=${!!frame} .lispHost=${listener} .app=${id}
       .doused=${id === 'campfire' && sim.quench.out}
-      .owner=${seen && (id === 'sensor' ? seen.owner : scene ? sceneToken(seen.owner) : undefined)}
+      .owner=${seen && instrumentOwner(id, seen.owner)}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}
