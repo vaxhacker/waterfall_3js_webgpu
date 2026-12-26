@@ -717,10 +717,13 @@ export class Renderer {
   }
   /** With `blends`, another scene plays on meanwhile. These are the pictures of a
    * blend between the two. The compilations then begin one after another. */
-  prefetch(s: Settings, compile = true, blends?: readonly Settings[]) {
+  prefetch(s: Settings, compile: boolean | 'cut' = true, blends?: readonly Settings[]) {
     streamedMaps(this.maps)?.request(s)
     if (!compile) return
     return this.p.gather(() => {
+      // A cut resets Looks before its first frame. It never interpolates from
+      // the outgoing sheet or needs a clean copy of a stained waterfall.
+      if (compile === 'cut') return this.hint(s, false, 'cut')
       this.compileScene(s)
       if (!blends) return
       for (const one of blends) this.compileScene(one, true)
@@ -742,7 +745,7 @@ export class Renderer {
   /** Compile what a scene draws in the background. Requests no materials. A morph
    * only passes through it, so it needs no more than the settings ask for. */
   compileScene(s: Settings, passing = false, paced = false) {
-    return this.p.gather(() => this.hint(s, passing, passing), paced)
+    return this.p.gather(() => this.hint(s, passing, passing ? 'staged' : undefined), paced)
   }
   /** Compile one effect that a scene lacks, while another plays. Gives nothing
    * once the scene has them all. */
@@ -755,7 +758,7 @@ export class Renderer {
   // Compile the active geometry's optional attachments without requesting
   // assets, allocating maps, changing settings or waiting for the GPU.
   prepareWaterReveal(s: Settings) {
-    if (!coverageUniforms(s)[0]) this.hint(s, false, false, 'zones')
+    if (!coverageUniforms(s)[0]) this.hint(s, false, undefined, 'zones')
   }
   /** Compile the wet rock before flooding is switched on. */
   prepareFlood(s: Settings) {
@@ -775,7 +778,7 @@ export class Renderer {
   private prepareLanding(s: Settings) {
     if (!this.device.createRenderPipelineAsync || this.rockIn(s, true) !== 'struck') return
     const sends = coverageUniforms(s), look = photographic(s) ? fallsLook(s) : 'plain'
-    return this.p.land(`struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () => this.hint(s, false))
+    return this.p.land(`struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () => this.hint(s, false, this.matches(s) ? undefined : 'cut'))
   }
   private prepareStone(s: Settings) {
     const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined, passes = this.landPasses(s, shaped)
@@ -811,7 +814,7 @@ export class Renderer {
     return this.p.ready(() => {
       this.hint(s, false)
       // A mask on screen or a mix can ask for more than the settings do.
-      if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
+      if (shaped !== undefined) this.hint(s, false, undefined, shaped ? 'mask' : 'zones')
     })
   }
   private get hasArchitecture() {
@@ -824,7 +827,7 @@ export class Renderer {
   }
   prepareZones(s: Settings, key: string) {
     const layout = coverageForEdit(s, key)
-    if (layout) this.hint(s, false, false, layout)
+    if (layout) this.hint(s, false, undefined, layout)
   }
   /** Compile what a first placed rock needs while Boulder is open, so adding
    * it does not hold up a frame. What is there already costs nothing. */
@@ -900,12 +903,12 @@ export class Renderer {
   }
   // Start compiling while geometry is prepared. Keep mesh allocation
   // and grid changes confined to the actual incoming renderer.
-  private hint(s: Settings, morph: boolean, staged = false, edit?: 'zones' | 'mask') {
+  private hint(s: Settings, morph: boolean, target?: 'staged' | 'cut', edit?: 'zones' | 'mask') {
     const { p } = this
     const sends = edit ? undefined : coverageUniforms(s)
     const shaped = edit ? edit === 'mask' : sends?.[0] ? !!sends[1] : undefined
     const prepare = (item: SceneProp) => p.warmProp(item, shaped)
-    if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
+    if (target === 'staged') this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
     if (hasTreeRoots(s)) prepare(treeRootProp)
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
@@ -913,8 +916,8 @@ export class Renderer {
     // A send or mask edit keeps the current sheet and any incoming one.
     // Warming a plain fallback too would start a second, unused compilation.
     const looks = new Set<FallsLook>([look])
-    if (!staged && !edit) looks.add('')
-    if (!staged) looks.add(this.sheet)
+    if (!target && !edit) looks.add('')
+    if (!target) looks.add(this.sheet)
     const own = landParts(s), lake = own.includes('lake'), plain = !own.length
     for (const pass of this.landPasses(s, shaped)) p.warmLand(...pass, shaped)
     if (shaped !== undefined) {
@@ -922,7 +925,7 @@ export class Renderer {
       if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
     }
     // During a manual cut the new bank may still be in the worker.
-    const built = staged ? this.hasArchitecture : hasBuildings(s)
+    const built = target === 'staged' ? this.hasArchitecture : hasBuildings(s)
     const flooded = floodActive(s)
     if (flooded) {
       if (plain) p.warm('floodRocks', shaped)
@@ -1009,14 +1012,14 @@ export class Renderer {
     const boil = boils(s)
     if (boil) p.warmBoiling(looks, rock, photographic(s) && shareOf(s, 'Water') > 0, stain, shaped)
     // A scene that opens with a stain or with boiling falls has no use for the passes without.
-    const sheets = staged && (stain || boil) ? new Set<FallsLook>() : looks
+    const sheets = target && (stain || boil) ? new Set<FallsLook>() : looks
     const glisten = falling && photographic(s) && shareOf(s, 'Water') > 0
     if (p.plain) {
       // A stained surface or a different bank already has its own full
       // program. Warm only the opening passes this scene can still draw.
       const details = openingDetails(s)
       details.rocks &&= plain
-      details.pool &&= !lake && !(staged && stain)
+      details.pool &&= !lake && !(target && stain)
       details.curtain &&= sheets.has('')
       details.glisten &&= sheets.has('') && glisten
       details.realCurtain &&= sheets.has('Real')
@@ -1071,7 +1074,7 @@ export class Renderer {
     return falling && strikes ? 'struck' : 'clear'
   }
   warm(s: Settings, morph: boolean) {
-    this.hint(s, morph, true)
+    this.hint(s, morph, 'staged')
     this.waves(detail.indexOf(s.quality))
   }
   compositeTarget(w: number, h: number, budget: number, exact = false) {

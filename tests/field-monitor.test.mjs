@@ -343,3 +343,33 @@ test('takes have short previews, bounded audio and either credits or a local gen
   }
   assert.equal(peaks.size, m.fieldRecordings.length)
 })
+
+test('a scene can start a field read early, cancel a skipped take and share the next read with playback', async t => {
+  const before = globalThis.document
+  globalThis.document = { getElementById: () => null }
+  t.after(() => {
+    if (before === undefined) delete globalThis.document
+    else globalThis.document = before
+  })
+  const reads = []
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    reads.push(signal)
+    return new Response(new Uint8Array([1]))
+  })
+  const ctx = { sampleRate: 48000, decodeAudioData: async () => ({ duration: 12, numberOfChannels: 2 }) }
+  const shelf = m.fieldLibrary(ctx, () => Promise.resolve(undefined), () => 0)
+  shelf.prefetch(1)
+  shelf.prefetch(1)
+  assert.equal(reads.length, 1)
+  shelf.prefetch(2)
+  assert.ok(reads[0].aborted)
+  const player = shelf.request(2)
+  shelf.prefetch(0)
+  assert.equal(reads.length, 2)
+  assert.ok(!reads[1].aborted)
+  const clip = await player.ready
+  assert.equal(clip.take, 2)
+  assert.equal(await shelf.request(2).ready, clip)
+  player.release()
+  shelf.close()
+})

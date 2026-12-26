@@ -48,6 +48,9 @@ export class FallsAudio {
   readonly beginVoice = (id: VoiceId) => this.studio?.beginVoice(id)
   readonly holdGrain = (pitch: number) => this.state === 'running' ? this.studio?.holdGrain(pitch) : undefined
   readonly grainMeter = () => this.state === 'running' ? this.studio?.grainMeter() : undefined
+  prepareField(s: Settings) {
+    if (this.state === 'running') this.studio?.prepareField(s.audioField ? Math.round(s.audioFieldTake) : 0)
+  }
   readonly clearTail = (end?: 'from' | 'to') => this.studio?.clearTail(end)
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined

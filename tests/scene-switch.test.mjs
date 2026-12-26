@@ -455,3 +455,42 @@ test('a morph that stops over a lake cliff keeps its rock until the worker has c
     }
   }
 })
+
+test('a direct cut prepares only the incoming water, including when its rocks arrive later', async () => {
+  for (const name of ['The Red Comes Back', 'Miners Falls']) {
+    const index = m.presets.findIndex(item => item.name === name)
+    assert.ok(index >= 0, name)
+    const s = m.preset(index)
+    const { renderer, device, rig, sim, maps, output } = setup(m.preset(0))
+    try {
+      renderer.sheet = 'Real'
+      const falls = [], drawn = []
+      const compile = device.createRenderPipelineAsync
+      device.createRenderPipelineAsync = d => {
+        if (d.fragment?.entryPoint === 'fallsFS') falls.push(d.fragment.constants)
+        return compile(d)
+      }
+      await renderer.prefetch(s, 'cut')
+      m.landscapes.read(s)
+      await renderer.prepareLand(s)
+      assert.ok(falls.length > 0, name)
+      for (const pass of falls) {
+        if (s.stainSilt) assert.equal(pass.stainedWater, 1)
+        else assert.equal(pass.realFalls, 0)
+      }
+      const sync = device.createRenderPipeline
+      device.createRenderPipeline = d => {
+        if (d.fragment?.entryPoint === 'fallsFS') drawn.push(d.label)
+        return sync(d)
+      }
+      renderer.clear()
+      rig.frame(s)
+      renderer.render(output, rig, sim, s, 0)
+      assert.deepEqual(drawn, [], name)
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
+    }
+  }
+})

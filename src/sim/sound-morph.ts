@@ -295,6 +295,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const { beginning: waiting, lead } = this
     if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
   }
+  prepareField(index: number) {
+    this.library.fields.prefetch(index)
+  }
   /** Let PAN•FORD's echo go now, in every deck or in one end of an A/B mix. */
   readonly clearTail = (end?: 'from' | 'to') => {
     const { voices, active, other } = this
