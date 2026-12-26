@@ -32,6 +32,8 @@ Drag the window’s bottom right corner to resize it, or double-click the corner
 
 ## Apps in the listener
 
+Click **Try a flow slider and Surge button** in the welcome message, then press Enter. Press **Surge** to set the flow to 17. One `(undo)` restores the previous rate.
+
 Use `(help "topics")` to browse the built-in guide. Try `(help "layouts")`, `(help "embed")`, `(help "flow")` or a search such as `(help "panel")`. Tab completes topics. Clicking an example puts it in the prompt, where you can change it before you press Enter.
 
 ```lisp
@@ -41,7 +43,7 @@ Use `(help "topics")` to browse the built-in guide. Try `(help "layouts")`, `(he
 (embed "Tour Editor")
 ```
 
-Embedded apps share the current scene with the other windows. Use **Detach** to float a panel and **Return inline** to put it back. The listener itself and Widget open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)` or `(detach 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
+Embedded apps share the current scene with the other windows. Use `(open "Mixer")` for a separate native window. Saved layouts always appear inline. The listener itself and Widget open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
 
 ### Make a reusable app
 
@@ -53,7 +55,6 @@ Embedded apps share the current scene with the other windows. Use **Detach** to 
     (button "Storm" (progn (rain 90) (wind 3)))
     (tabs (embed "Mixer") (embed "K0LORS"))))
 (embed "desk")
-(open "desk")
 ```
 
 A layout describes what to show. Only a click runs the button action. The action can call a function you wrote. Use `grid` for wrapping columns, `split-view` for a pair, `(meter flow)` for a live reading or `(plot flow)` for recent samples. A layout can have 48 parts and 10 levels. Each top-level answer has private app variables.

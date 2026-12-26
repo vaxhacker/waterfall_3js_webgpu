@@ -59,6 +59,48 @@ const start = (page, width) => page.evaluate((width) => {
   app.open()
 }, width)
 
+async function dismissStarter(page) {
+  await start(page, 640)
+  const lisp = page.locator('lisp-listener')
+  await lisp.getByRole('button', { name: 'Dismiss example' }).click()
+  await page.evaluate(() => window.app.open())
+  assert.equal(await lisp.locator('.starter').count(), 0)
+  assert.equal(await lisp.getByLabel('Lisp', { exact: true }).inputValue(), '')
+}
+
+async function starter(page) {
+  await start(page, 320)
+  const lisp = page.locator('lisp-listener'), input = lisp.getByLabel('Lisp', { exact: true })
+  const example = lisp.getByRole('button', { name: /Try a flow slider/ })
+  const fits = async () => assert.ok(await lisp.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
+  await fits()
+  await input.fill('(flow 12')
+  assert.equal(await example.count(), 0)
+  assert.equal(await input.inputValue(), '(flow 12')
+  await input.fill('')
+  await example.click()
+  assert.equal(await input.inputValue(), '(column (flow) (button "Surge" (flow 17)))')
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  await input.press('Enter')
+  const panel = lisp.locator('lisp-panel')
+  await panel.getByRole('button', { name: 'Surge' }).click()
+  await page.evaluate(() => window.app.settle())
+  assert.deepEqual(await page.evaluate(() => window.app.events), [['tune', { flow: 17 }]])
+  assert.equal(await panel.getByRole('slider').inputValue(), '17')
+  await fits()
+  await input.fill('(tabs (flow) (mist) (tabs (rain) (wind)))')
+  await input.press('Enter')
+  const panelTabs = lisp.locator('lisp-panel').last()
+  const tab = name => panelTabs.getByRole('tab', { name, exact: true })
+  await tab('flow').press('ArrowLeft')
+  assert.equal(await tab('tabs').getAttribute('aria-selected'), 'true')
+  await tab('rain').press('End')
+  assert.equal(await tab('wind').getAttribute('aria-selected'), 'true')
+  await tab('tabs').press('Home')
+  assert.equal(await tab('flow').getAttribute('aria-selected'), 'true')
+  await fits()
+}
+
 /** One of each kind, by hand and by keyboard. */
 async function eachKind(page) {
   await start(page, 640)
@@ -323,7 +365,7 @@ export async function checkLispAnswers(browser) {
     page.on('pageerror', (error) => errors.push(error.message))
     // A real origin, so that the page has storage.
     await page.route('http://lisp.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
-    for (const check of [eachKind, longSession, narrow]) {
+    for (const check of [dismissStarter, starter, eachKind, longSession, narrow]) {
       await page.goto('http://lisp.test/')
       await page.addScriptTag({ content: code })
       cost = await check(page) ?? cost
@@ -351,19 +393,25 @@ export async function checkLispAnswersScene(page) {
     const { flow, routes } = el.editable
     return { flow, routed: routes.flow ?? 0, index: el.lab.index, steps: el.edits.history.size }
   })
-  // Use real editors and the same event path as a floating window.
+  // Inline apps use the same editors and event path as native windows.
   for (const [title, tag] of [['Mixer', 'sound-mixer'], ['K0LORS', 'color-console'], ['Tour Editor', 'tour-editor'], ['Event Viewer', 'event-viewer']]) {
     await say(`(embed "${title}")`)
     await answer.locator(tag).waitFor()
     assert.ok((await answer.locator(tag).boundingBox()).height > 0)
   }
-  await answer.getByText('Detach', { exact: true }).click()
-  await answer.getByText('Return inline').click()
-  await say('(column (flow) (button "Set flow" (flow 17)))')
-  await answer.getByRole('button', { name: 'Set flow', exact: true }).click()
-  assert.equal((await scene()).flow, 17)
+  assert.equal(await answer.locator('lisp-panel').evaluate(el => el.shadowRoot.querySelectorAll('button').length), 0)
+  const before = await scene()
+  await say('(column (flow) (button "Surge" (flow 17)))')
+  const panel = lisp.locator('lisp-panel').last()
+  await panel.getByRole('button', { name: 'Surge', exact: true }).click()
+  const changed = await scene()
+  assert.equal(changed.flow, 17)
+  assert.equal(changed.steps, before.steps + 1)
+  assert.equal(Number(await panel.getByRole('slider').inputValue()), 17)
   await app.evaluate(el => el.edits.undo())
   const start = await scene()
+  assert.equal(start.flow, before.flow)
+  assert.equal(Number(await panel.getByRole('slider').inputValue()), before.flow)
   await say('(flow)')
   const slider = answer.getByRole('slider', { name: 'Flow rate', exact: true })
   await slider.press('End')

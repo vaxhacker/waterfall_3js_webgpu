@@ -131,7 +131,7 @@ export class LispAnswer extends LitElement {
   /** A control that someone is using stays, wherever they scroll. */
   private readonly rest = () => {
     // Focus that moves on inside here is not gone.
-    setTimeout(() => { if (!this.near && !this.matches(':focus-within') && !this.lines.some(l => l.shown?.kind === 'panel' && l.shown.floating)) this.sleep() })
+    setTimeout(() => { if (!this.near && !this.matches(':focus-within')) this.sleep() })
   }
   /** The scene moves on with every picture, and most of it is not in here. */
   private readonly follow = () => {

@@ -44,7 +44,10 @@ test('layouts retain live controls, defer button actions and persist apart from 
   assert.deepEqual(panel.children[0].children.map(c => c.kind), ['native', 'control', 'button'])
   assert.equal(panel.children[0].children[0].id, 'mixer')
   assert.deepEqual(say(panel.children[0].children[2].action).patch, { rain: 90 })
-  assert.notEqual(state, talk(copy)('(open "desk")').lines[0].shown.state)
+  assert.notEqual(state, talk(copy)('(embed "desk")').lines[0].shown.state)
+  assert.match(copy.run('(open "desk")', defaults).lines[0].text, /embed/)
+  assert.equal(copy.run('(detach 1)', defaults).lines[0].wrong, true)
+  assert.equal(copy.run('(focus-app 1)', defaults, { instances: new Map([[1, 'desk']]) }).focusPanel, 1)
   assert.equal(lisp.run('(defapp desk (embed "desk"))', defaults).lines[0].wrong, true)
   assert.equal(say("(source 'desk)").lines[0].fill, source)
   for (const id of ['WaterfallLISP', 'Widget', 'unknown-name-000']) {

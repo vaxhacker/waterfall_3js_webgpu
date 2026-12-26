@@ -20,6 +20,7 @@ import type { Field } from './fields'
 import { waterfall } from './falls-text'
 import { SceneLisp, type Answer, type AppView } from './scene-lisp'
 import { KeepInView } from './keep-in-view'
+import { examples } from './lisp-help'
 import { allFields } from './lisp-names'
 import { AnswerFeed, type LispAnswer } from './lisp-answer'
 import type { GlideEdit } from './setting-glides'
@@ -74,6 +75,7 @@ function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, s
 /** One conversation for the page. Closing or hiding the window keeps it. */
 let lisp: SceneLisp | undefined
 let entries: readonly Entry[] = []
+let dismissed = false
 let typed: readonly string[] = []
 /** The scene or tour that the local names belong to. */
 let opened: object | undefined
@@ -212,12 +214,11 @@ class LispListener extends LitElement {
     this.carryOut(answer)
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
-    if (answer.panelAction?.action === 'focus-app')
-      this.feed.panels.get(answer.panelAction.id)?.scrollIntoView({ block: 'center' })
+    if (answer.focusPanel !== undefined)
+      this.feed.panels.get(answer.focusPanel)?.scrollIntoView({ block: 'center' })
     else if (!instance) this.sight.follow()
   }
-  private carryOut({ visit, patch, glides, windows, travel, bye, playback, panelAction }: Answer) {
-    if (panelAction?.action === 'detach') this.feed.panels.get(panelAction.id)?.float(true)
+  private carryOut({ visit, patch, glides, windows, travel, bye, playback }: Answer) {
     if (playback) this.hostApp?.playback(playback)
     if (visit !== undefined) {
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
@@ -263,6 +264,16 @@ class LispListener extends LitElement {
     return html`<div class="screen" @click=${this.aim} @keydown=${this.typeOn}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${settingsCount} settings.<br>Type (help) for help, (bye) to quit.</p>
+      ${this.preview || dismissed || this.answers.length || this.text ? nothing : html`
+        <div class="starter">
+          <button @click=${() => this.prompt?.put(examples.column!)}>Try a flow slider and Surge button</button>
+          <button aria-label="Dismiss example" @click=${() => {
+            dismissed = true
+            this.requestUpdate()
+            this.prompt?.focus()
+          }}>×</button>
+          <span>Press Enter to build the panel.</span>
+        </div>`}
       <command-log @lisp-action=${({ detail }: CustomEvent<Action>) => this.enter(detail.code, detail.state)} .entries=${this.preview ? [] : this.answers} .prompt=${prompt} .draw=${this.draw} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
       <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .closers=${closers} .pair=${pairAt} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
