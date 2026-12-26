@@ -44,7 +44,6 @@ class SunoStudio extends LivePanel {
           </div>
           ${this.field('shafts', 'Sunbeams')}
           ${this.field('ambient')}
-          ${this.field('bankLightmap')}
           ${this.field('starlight')}
           ${this.control('shadows')}
           ${this.field('penumbra', 'Softness')}
@@ -54,7 +53,10 @@ class SunoStudio extends LivePanel {
         <main>
           <suno-sky .settings=${s} .running=${this.running} .readTime=${this.readTime}></suno-sky>
           ${this.select('Lighting', 'sky', skies, true)}
-          <div class="shade">${this.field('contactShade')}</div>
+          <div class="shade">
+            ${this.field('bankLightmap')}
+            ${this.field('contactShade')}
+          </div>
         </main>
         <section class="ice" aria-label="Ice crystals">
           <h3>Ice crystals</h3>
