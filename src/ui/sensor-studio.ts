@@ -3,7 +3,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
-import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
+import { isPictureLane, isTrigger, pictureSensors, sceneMask, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit } from './events'
 import type { Field } from './fields'
@@ -21,6 +21,7 @@ import styles from './styles/sensor-studio.css'
 
 const tabs = [
   { id: 'Signals', help: 'Sensitivity, follower timing and individual trigger envelopes.' },
+  { id: 'Matrix', help: 'Route input bands, scene signals and patterns to controls. Adjust each amount here.' },
   { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
   { id: 'Water pickup', help: 'Mix flowing water, contacts and reflections. Control the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
@@ -88,7 +89,9 @@ export class SensorStudio extends RouteEditor {
   private selectView(view: View) {
     if (isPictureLane(this.lane)) this.pictureLane = this.lane
     else this.signalLane = this.lane
+    this.detail = false
     this.view = view
+    if (view === 'Matrix') return
     this.lane = view === 'Synesthesia' ? this.pictureLane : this.signalLane
   }
   async reveal(field: Field) {
@@ -106,15 +109,15 @@ export class SensorStudio extends RouteEditor {
     this.scrollIntoView({ block: 'start' })
     this.renderRoot.querySelector<HTMLElement>('studio-tabs')?.focus({ preventScroll: true })
   }
-  async openTarget(target: Parameter) {
+  async openTarget(target?: Parameter) {
     await this.updateComplete
-    const lane = this.base.chainLanes[target] ?? 0
-    if (sensorIndex(lane) >= 0) {
-      this.lane = lane as SceneLane
-      this.view = isPictureLane(lane) ? 'Synesthesia' : 'Signals'
-    } else this.selectView('Water pickup')
+    this.selectView('Matrix')
     await this.updateComplete
-    await this.targets?.open(target)
+    if (target) await this.targets?.open(target)
+    else {
+      await this.targets?.back()
+      this.renderRoot.querySelector<HTMLElement>('studio-tabs')?.focus({ preventScroll: true })
+    }
   }
   private choose(lane: SceneLane) {
     this.lane = lane
@@ -142,7 +145,7 @@ export class SensorStudio extends RouteEditor {
         <path d="M1 24h6l7-20 8 20 5-13 5 13 8-20 7 20h4"></path>
         <path d="M1 16h6m40 0h4M1 8h4m42 0h4"></path>
       </svg>Sens<b>0</b>R</div>
-      <div class="field-name">${picture ? 'Color sidechain' : 'Field monitor'}</div>
+      <div class="field-name">${picture ? 'Color sidechain' : this.view === 'Matrix' ? 'Routing matrix' : 'Field monitor'}</div>
       ${picture ? html`<div class="connection"><span class="spectrum"></span>
         <strong>Scene picture</strong></div>` : html`
       <div class="connection">
@@ -222,6 +225,13 @@ export class SensorStudio extends RouteEditor {
       ${!s.senseRadius ? html`<small>Whole scene · X and Z idle at zero radius.</small>` : nothing}`
   }
 
+  private matrix() {
+    return html`<section class="matrix">
+      <input-targets sensor matrix .version=${this.version}
+        .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}
+        @target-page=${(e: CustomEvent<boolean>) => { this.detail = e.detail }}></input-targets>
+    </section>`
+  }
   private links() {
     const water = this.chain?.mode === 'Water' && !isPictureLane(this.lane)
     const scene = consumers(this.base, true)
@@ -251,6 +261,7 @@ export class SensorStudio extends RouteEditor {
       ${this.connectionBar()}
       <studio-tabs label="Sens0R controls" .tabs=${tabs} .selected=${this.view}
         @change-view=${(e: CustomEvent<View>) => this.selectView(e.detail)}>
+        ${this.view === 'Matrix' ? keyed(this.editor, this.matrix()) : html`
         ${keyed(this.editor, html`<sensor-screen .chain=${this.chain} .settings=${this.settings}
           .mask=${sceneMask(this.base)} .lane=${this.lane} .paused=${this.paused}
           @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`)}
@@ -259,7 +270,7 @@ export class SensorStudio extends RouteEditor {
             : this.view === 'Synesthesia' ? this.synesthesia()
             : this.view === 'Water pickup' ? this.pickup() : this.contacts())}</div>
           ${keyed(this.editor, this.links())}
-        </div>
+        </div>`}
       </studio-tabs>
       ${this.history('Sens0R')}
     </article>`

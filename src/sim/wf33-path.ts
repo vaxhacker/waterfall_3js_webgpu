@@ -1,5 +1,5 @@
 /**
- * The way of the WATERFALL-33's stick, and how it blends the four corners. The
+ * The way of the WF-33's stick, and how it blends the four corners. The
  * audio thread runs a copy of both functions made from their source, so neither
  * may use anything from outside itself.
  */

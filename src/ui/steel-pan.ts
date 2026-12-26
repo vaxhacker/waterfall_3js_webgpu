@@ -1,5 +1,6 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import { inMood, moodOf, moodStep } from '../sim/mood-design'
 import { busAudible } from '../sim/mixer'
 import { steelDegree, steelName, steelPitch, steelPresets, steelStroke } from '../sim/steel-pan-design'
 import { StrikePanel } from './strike-panel'
@@ -21,6 +22,7 @@ export class SteelPan extends StrikePanel {
   private reach = -1
   private hits = -1
   private root = 0
+  private mood = 0
   private segments = 0
   private fields: SVGGElement[] = []
   private ticks: HTMLElement[] = []
@@ -149,10 +151,12 @@ export class SteelPan extends StrikePanel {
   }
 
   private pitch(note: number) {
-    if (note === this.lastNote && this.root === this.settings.audioRoot) return
-    this.root = this.settings.audioRoot
+    const s = this.settings
+    if (note === this.lastNote && this.root === s.audioRoot && this.mood === s.audioMood) return
+    this.root = s.audioRoot
+    this.mood = s.audioMood
     this.lastNote = note
-    const hz = steelPitch(this.root, note)
+    const hz = steelPitch(inMood(s).audioRoot, moodStep(s, note))
     const pitch = this.renderRoot.querySelector('.pitch')
     const frequency = this.renderRoot.querySelector('.hz')
     if (pitch) pitch.textContent = steelName(hz)
@@ -217,7 +221,7 @@ export class SteelPan extends StrikePanel {
   }
 
   protected override updated() {
-    if (!this.running || !this.settings.audioSteel || this.root !== this.settings.audioRoot) this.pitch(this.cursor)
+    if (!this.running || !this.settings.audioSteel || this.root !== this.settings.audioRoot || this.mood !== this.settings.audioMood) this.pitch(this.cursor)
     this.paint()
   }
 
@@ -232,9 +236,10 @@ export class SteelPan extends StrikePanel {
 
   protected override render() {
     const s = this.settings
-    const low = steelName(steelPitch(s.audioRoot, 0))
-    const high = steelName(steelPitch(s.audioRoot, 24))
-    const reach = steelName(steelPitch(s.audioRoot, steelDegree(s.audioSteelReach)))
+    const root = inMood(s).audioRoot
+    const low = steelName(steelPitch(root, 0))
+    const high = steelName(steelPitch(root, 24))
+    const reach = steelName(steelPitch(root, moodStep(s, steelDegree(s.audioSteelReach))))
     const manual = !Math.round(s.audioSteelHits)
     const range = manual ? high : reach
     const note = Math.round(s.audioSteelNote)
@@ -254,7 +259,7 @@ export class SteelPan extends StrikePanel {
               if (el) this.play(Number(el.dataset.note), 0.92)
             }}>
             ${bowl}
-            ${guard([s.audioRoot, selected], () => notes.map(note => noteField(s.audioRoot, note, this.cursor, selected)))}
+            ${guard([root, s.audioMood, selected], () => notes.map(note => noteField(root, note, this.cursor, selected, moodStep(s, note))))}
           </svg>
         </div>
       </div>
@@ -284,7 +289,7 @@ export class SteelPan extends StrikePanel {
             <div class="pattern" aria-hidden="true">${Array.from({ length: 16 }, () => html`<i></i>`)}</div>
           </div>
         </div>
-        ${this.strike('audioSteelStrike', ['audioSteelNote', steelName(steelPitch(s.audioRoot, note))])}
+        ${this.strike('audioSteelStrike', ['audioSteelNote', steelName(steelPitch(root, moodStep(s, note)))])}
         <div class="bank">
           ${this.dial('audioSteel', 'Level')}
           ${this.dial('audioSteelMallet', 'Mallet')}
@@ -294,7 +299,7 @@ export class SteelPan extends StrikePanel {
           ${this.dial('audioSteelReach', 'Reach')}
         </div>
         <div class="caption" ?data-manual=${manual} data-tip="Gold marks the notes available to the rhythm. Reach counts major pentatonic steps. With zero hits you play the whole pan by hand.">
-          <span>${manual ? 'Chromatic' : 'Major pentatonic'}</span>
+          <span>${moodOf(s)?.name ?? (manual ? 'Chromatic' : 'Major pentatonic')}</span>
           <span>${low === range ? low : `${low} – ${range}`}</span>
         </div>
       </div>

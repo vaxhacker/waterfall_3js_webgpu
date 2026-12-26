@@ -147,7 +147,7 @@ const entries = {
     'M2 6l4-4 5 5-4 4zM9 12l5 10m-2-13 10 5M11 11l9 9M15 2v4m-2-2h4M4 14v4m-2-2h4',
   ],
   suno: [
-    'suno sun solar sunlight lighting shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights',
+    'suno sun solar sunlight lighting lightmap light map shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights',
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
   ],
   wrlds: [
@@ -167,7 +167,7 @@ const entries = {
     'M12 22v-5M12 17Q3 20 1 13q5 0 8 2Q3 10 4 5q6 4 7 9Q8 6 12 1q4 5 1 13 1-5 7-9 1 5-5 10 3-2 8-2-2 7-11 4Z',
   ],
   pelt: [
-    'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte',
+    'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte placement tideline spray zone ledges walls',
     'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3',
   ],
   hush: [
@@ -284,7 +284,7 @@ const entries = {
     'M3 21l18-5M3 16l18 5M12 2C13 7 8 7 8 11c-1-1-2-2-2-4-3 5 0 8 6 8s8-5 4-10c0 3-1 4-2 4 0-3-1-5-2-7Z',
   ],
   dryft: [
-    'drift dryft particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite smoke dusty foggy',
+    'drift dryft ether vat particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite smoke dusty foggy',
     'M8 2h8M9 2v3Q4 8 4 13v8h16v-8q0-5-5-8V2M7 17q2.5-2.5 5 0t5 0M8 13h.1m4-3h.1m3 3h.1',
   ],
   fire: [
@@ -402,7 +402,12 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppO
     )
     .filter((column) => column.length)
   const ids: AppId[] = groups.flatMap((column) => column.flatMap((group) => group.ids))
-  if (order === 'Groups') return { groups, ids }
+  if (order === 'Groups') {
+    // Keep every prefix match, in place. A unique whole keyword can lead
+    // the preview even if an earlier group contains a longer word.
+    const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(' ' + words + ' ')) : []
+    return whole.length === 1 ? { groups, ids, keyword: whole[0] } : { groups, ids }
+  }
   const found = new Set(ids)
   const first = order === 'Recent first' ? recent : new Set<AppId>()
   const sorted = [...first, ...byName.filter((id) => !first.has(id))].filter((id) => found.has(id))

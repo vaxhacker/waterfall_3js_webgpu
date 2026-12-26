@@ -37,13 +37,13 @@ The T-bar and the joystick map directly to three continuous controls. The letter
 
 ## TOASTER
 
-**A/B mix** and **Apps → TOASTER** share two running scenes, one fader and one clock.
+Open TOASTER where the two scenes are already chosen. The light beside its name tells you whether you’re previewing an edit or changing the live picture.
 
-1. Open **A/B mix → Settings → Blend → Video transition…**. Try **Zigzag**, scrub its illustration and adjust the border. **Cancel** or **Esc** discards the edit. **Use in A/B** changes the live picture at the current position. The two scenes stay put. **Edit…** opens the picker again.
-2. Choose **Open TOASTER** to work with the whole bank of live keys. Pressing one changes the output immediately. You can also start from **Apps → TOASTER**. Press a wipe to bring in a second scene, or choose **Stop tour and start live mix** if a tour is running. Click either scene to replace it.
-3. Pull the **T-bar** or move the A/B fader. Arrow keys move 1% and Shift with an arrow moves 10%. **Home** and **End** go to A and B. **Take to B** or **Take to A** cuts to the named scene. **Auto** goes there once. **Repeat** follows the A/B loop pattern and range.
-4. Choose **Length** in seconds or beats. A beat move waits for the next beat and uses the tempo when you pressed the key. **Stop** or moving the fader cancels a waiting move. Switching back to seconds restores your previous time.
-5. Closing the TOASTER window leaves the mix running. **Keep mix** holds the current position and hides the A/B strip. **End on** keeps the named scene alone. **Restore start** returns to the scene you started with.
+- **Tour Editor → Timing → TOASTER** previews the transition from the selected cue to the next one. Choose a wipe or move. Drag the vertical T-bar to preview both scenes. **Apply to cue** keeps the edit. **Cancel** or Escape discards it. [Build a tour](GUIDE.md#build-a-tour) covers timing and fades.
+- **A/B mix → TOASTER** opens the live switcher above the fader. Pick a key to change the live blend. Expand **Adjust** for controls such as softness and border color. The lit key shows the active effect. Closing the panel leaves the mix running.
+- **A/B mix → Settings → Blend → TOASTER · Video transition…** lets you try a wipe or move on an illustration first. Choose **Use in A/B** to go live at the current fader position. The two scenes stay put.
+
+Push the **T-bar** up toward B or pull it down toward A. Arrow keys move 1% and Shift with an arrow moves 10%. **Home** and **End** go to A and B. In Live, the T-bar and the horizontal fader move together. **Take to B** or **Take to A** cuts to that scene. **Auto** runs a single move. Set **Length** in seconds or beats. A beat move waits for the next beat. **Stop** or moving the fader cancels it. The A/B loop pattern and tour follow action stay in their respective editors.
 
 **Fade to Black** takes one second and affects the finished picture, including the live stream and recording. Sound continues. Press **Fade back up** to return, even halfway through the fade. The return button also appears outside the desk if you close it while the picture is black.
 
@@ -57,7 +57,9 @@ The T-bar and the joystick map directly to three continuous controls. The letter
 
 The switch travels with the mix in files and links. An A/B mix without it blends as before. The live blackout belongs to the show and stays out of saved scenes.
 
-**The effects below** belong to the scene and work without a second one. **Strobe** holds each picture for a moment. **Mosaic** and **Paint** flatten it into tiles or steps of light. **Feedback** points a camera at its own monitor, and its zoom, turn and color shape the copies. **Setup**, **Video level**, **Chroma** and **Video hue** are the four knobs of a time base corrector. They take LFOs and the sidechain like any setting. In a mix each scene keeps its own. A large photo has no strobe and no feedback, because it has no picture before it.
+## Video effects
+
+Open **Apps → Video effects**, or press **Effects** on the live switcher. These controls belong to the scene and work without a second one. **Strobe** holds each picture for a moment. **Mosaic** and **Paint** flatten it into tiles or steps of light. **Feedback** points a camera at its own monitor, and its zoom, turn and color shape the copies. **Setup**, **Video level**, **Chroma** and **Video hue** are the four knobs of a time base corrector. They take LFOs and the sidechain like any setting. In a mix each scene keeps its own. A large photo has no strobe and no feedback, because it has no picture before it.
 
 ## PHiLTER
 

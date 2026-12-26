@@ -1,4 +1,4 @@
-// The example basin of Mr. MUDD: when it draws, and what it asks of the card.
+// The example basin of Mr. BOILS: when it draws, and what it asks of the card.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'

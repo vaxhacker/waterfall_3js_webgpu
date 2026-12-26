@@ -1,4 +1,5 @@
-import { assignable, editMapping } from '../sim/modulation'
+import { assignable } from '../sim/modulation'
+import { editRoute } from '../sim/routing'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { channels, controls, lfoDials, shapes, type Channel, type Parameter, type Settings } from '../sim/settings'
@@ -67,7 +68,7 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   const bit = id ? bitOf(id) : chainBit
   host.change({
     ...wave,
-    ...editMapping({ ...next, ...without(settings, id && !shared.length ? [key, ...dialsOf(id)] : [key]) }, {
+    ...editRoute({ ...next, ...without(settings, id && !shared.length ? [key, ...dialsOf(id)] : [key]) }, {
       key, bit, amount: down ? -1 : 1,
       // The source may be turned down. Stretch it, so that it reaches both ends.
       range: { min: Math.min(from, to), max: Math.max(from, to), scale: Math.min(100, 100 / (Math.abs(strength) || 100)), curve: 1 },

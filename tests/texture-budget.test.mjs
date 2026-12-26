@@ -320,3 +320,26 @@ test('a texture that takes fifteen seconds is tried once more, then given up', a
     texture.destroy()
   }
 })
+
+test('a streamed panorama replaces the sky already on screen gradually, then stays cached', () => {
+  for (const backdrop of ['Milky Way', 'Red eclipse', 'Blood firmament']) {
+    const live = new m.GalaxyArrival()
+    const sample = (time, ready = true) => live.fallback(backdrop, ready, true, time)
+    assert.equal(sample(0), 0, 'a preloaded map needs no transition')
+    sample(100, false)
+    assert.equal(sample(600), 1, 'the first uploaded frame still matches the previous sky')
+    const frames = Array.from({ length: 61 }, (_, i) => sample(600 + i * 1000 / 60))
+    for (let i = 1; i < frames.length; i++) {
+      const change = frames[i - 1] - frames[i]
+      assert.ok(change >= 0 && change < .05, `${backdrop}, frame ${i} changed by ${change}`)
+    }
+    assert.equal(frames.at(-1), 0)
+    assert.equal(sample(5_000), 0)
+    sample(6_000, false)
+    assert.equal(live.fallback(backdrop, true, false, 6_500), 0, 'a paused view gets the finished image')
+    assert.equal(sample(6_550), 0, 'resuming cannot bring the fallback back')
+    sample(7_000, false)
+    assert.equal(live.fallback('Open fields', true, true, 7_100), 0)
+    assert.equal(sample(7_200), 0, 'a sky that finished offscreen opens immediately')
+  }
+})

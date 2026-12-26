@@ -1,7 +1,14 @@
-// Optional. Download the four CC0 player files credited in the notices to
-// <folder> as waterfall.mp3, shore.mp3, forest.mp3 and canopy.mp3.
+// Optional. Download the five CC0 player files credited in the notices to
+// <folder> as waterfall.mp3, shore.mp3, forest.mp3, canopy.mp3 and garden.mp3.
 // Usage: node build/field-recordings.mjs <folder>   (ffmpeg with libmp3lame)
 // Normal site and standalone builds only use the finished 24 s excerpts.
+// Regenerate just the built-in Glass rain take using an empty folder:
+//   node build/quad-sounds.mjs <folder>
+//   ffmpeg -nostdin -i <folder>/glass-rain.wav -map_metadata -1 \
+//     -af volume=9dB,alimiter=limit=0.6:attack=5:release=90:level=0:latency=1 \
+//     -c:a libopus -mapping_family 1 -b:a 240k -vbr constrained -flags:a +bitexact \
+//     -fflags +bitexact -threads 1 public/audio/field/glass-rain.ogg
+//   node build/field-recordings.mjs --previews
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -9,11 +16,12 @@ import { join } from 'node:path'
 
 if (!process.argv[2]) throw Error('Provide the originals folder')
 mkdirSync('public/audio/field', { recursive: true })
-for (const [file, offset, trim] of [
+if (process.argv[2] !== '--previews') for (const [file, offset, trim] of [
   ['waterfall', 36, -6.2],
   ['shore', 10, 2.2],
   ['forest', 54, 33],
   ['canopy', 46, 27],
+  ['garden', 126, 20],
 ]) {
   const filter = [
     `atrim=start=${offset}:duration=24`, 'asetpts=PTS-STARTPTS', 'highpass=f=30',
@@ -46,6 +54,8 @@ async function overview(path) {
   return bins.toString('base64')
 }
 const print = {}
-for (const file of ['water', 'waterfall', 'forest', 'shore', 'canopy'])
+for (const file of ['water', 'waterfall', 'forest', 'shore', 'canopy', 'garden'])
   print[file] = await overview(file === 'water' ? 'public/audio/water.wav' : `public/audio/field/${file}.mp3`)
+// Glass rain comes from the existing quad generator. Its four channels stay separate until playback.
+print['glass-rain'] = await overview('public/audio/field/glass-rain.ogg')
 writeFileSync('src/ui/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)

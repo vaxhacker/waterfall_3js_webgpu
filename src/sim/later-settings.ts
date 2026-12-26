@@ -4,9 +4,11 @@
  */
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
+import { fieldMics } from './field-mic-design'
 import { insertDefaults } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
+import { mood } from './mood-design'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
@@ -29,6 +31,7 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
+  bankLightmap: 0,
   ...groupDefaults,
   ...wf2080.defaults,
   ...wf33.defaults,
@@ -38,4 +41,6 @@ export const laterDefaults = {
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,
+  ...fieldMics.defaults,
+  ...mood.defaults,
 }

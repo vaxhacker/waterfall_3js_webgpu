@@ -122,6 +122,16 @@ function everyModule(opening = false) {
   return { modules: [...modules.values()], pipelines, made }
 }
 
+test('explicit pass layouts reserve four of the sixteen fragment texture slots', () => {
+  const { made } = everyModule(true)
+  for (const { label, layout } of made) {
+    if (layout === 'auto') continue
+    const slots = layout.bindGroupLayouts.flatMap(group => group.entries)
+      .filter(entry => entry.texture && (entry.visibility & GPUShaderStage.FRAGMENT)).length
+    assert.ok(slots <= 12, `${label} uses ${slots} fragment textures`)
+  }
+})
+
 test('the opening omits unused shaders and restores the direct-link programs on demand', () => {
   const full = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
   const first = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true).now()

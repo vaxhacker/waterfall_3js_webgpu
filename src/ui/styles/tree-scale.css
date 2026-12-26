@@ -32,7 +32,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-canvas, redwood-glass { position: absolute; bottom: 0; display: block; }
+canvas, img, redwood-glass { position: absolute; bottom: 0; display: block; }
 .tree[hidden] { visibility: hidden; }
 redwood-glass { background: none; }
 .tree {
@@ -41,12 +41,14 @@ redwood-glass { background: none; }
   height: 100%;
 }
 canvas.tree { transform: scaleY(var(--stretch, 1)); transform-origin: 0 100%; }
-canvas.falls {
+/* The miniature was painted at 96 m. The slider and crown share the live height. */
+img.tree { transform: scaleY(calc(var(--top) / 96)); transform-origin: 0 100%; }
+:is(canvas, img).falls {
   left: calc(var(--axis) + (var(--falls) - 9) * var(--m));
   width: calc(18 * var(--m));
   height: calc(8 * var(--m));
 }
-canvas.ferns { left: 6px; width: calc(100% + 22px); height: calc(4 * var(--m)); }
+:is(canvas, img).ferns { left: 6px; width: calc(100% + 22px); height: calc(4 * var(--m)); }
 svg.person {
   position: absolute;
   bottom: 0;
@@ -104,7 +106,7 @@ small.falls { left: calc(var(--axis) + var(--falls) * var(--m)); bottom: calc(6 
 @container (width < 180px) {
   .land { --axis: 54px; --rule: 67px; }
   .tree { left: 0; width: calc(100% + 36px); }
-  canvas.ferns { left: 0; width: calc(100% - 18px); }
+  :is(canvas, img).ferns { left: 0; width: calc(100% - 18px); }
   .falls, small.person { display: none; }
   .rule span { left: auto; right: 0; padding: 2px 9px 2px 4px; border-radius: 3px; background: #dce3dfe0; }
   .rule span::before { left: auto; right: 0; width: 5px; }

@@ -11,7 +11,7 @@ struct Globals {
   optics: vec4f,    // vibrance, bloom, shafts, mist
   physics: vec4f,   // gravity, wind, flight time, warp
   detail: vec4f,    // tessellation, noise, reflected camera, shadows
-  fx: vec4f,        // wetness, foam, spray, refraction trace
+  fx: vec4f,        // wetness, foam, spray, water rays (0–3 live, 4 + sample for frozen paths)
   post: vec4f,      // AA, AO, debug, quality
   screen: vec4f,    // width, height, sun uv
   style:vec4f,      // mode, grain, map scale, region
@@ -65,7 +65,7 @@ struct Globals {
   materials:vec4f,
   finishDetail:vec4f,
   masonry:vec4f,
-  skyGrade:vec4f,
+  skyGrade:vec4f, // contrast, saturation, blur, procedural star weight
   julia:vec4f,
   skipping:vec4f,
   streamBed:vec4f,
@@ -177,11 +177,11 @@ struct Globals {
   metalClock:vec4f, // flights of the beads, what is missing from the speed of the water, their seconds
   metalBlocks:vec4f, // whole blocks of 512 in those flights and in those seconds, the time of the scene over its blocks, and they
   layerShifts:array<vec4f,7>, // two layers in each, see layer-clocks.ts
-  patterns:array<vec4f,8>, // how far each pattern of the sheet has come, and the size of the clumps
+  patterns:array<vec4f,8>, // sheet positions, clump size and whirlpool angle in radians
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
   moteShifts:array<vec4f,4>, // see mote-clocks.ts
-  paceShifts:array<vec4f,2>, // see pace-clocks.ts
+  paceShifts:array<vec4f,3>, // see pace-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
@@ -302,6 +302,8 @@ struct Globals {
   stormSky:vec4f, // cloud cover, fraction of sunlight blocked, wind travel and cloud evolution in noise cells
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
+  bankLight:vec4f, // sky occlusion strength, grid spacing, half a texel, edge fade width
+  geometry:vec4f, // projected size multiplier (zero disables refinement), close detail, reserved
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
   // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
@@ -311,6 +313,12 @@ struct Globals {
   lipStones:array<vec4f,12>, // pairs: lane, station, radii; height, crown xz, skew
   capillary:vec4f, // length in metres, tan(wall tilt/4), wave speed and strength at fresh impacts
   capillaryTrain:vec4f, // strength at the falls, cycle, wave number and viscous decay rate
+  shroomCrown:vec4f, // height, rim curl, tilt, lobes
+  shroomStem:vec4f, // width, bend, twist, foot
+  shroomDye:vec4f, // hue shift, saturation, color spread, stem tint
+  shroomPattern:vec4f, // rings, stripes, repeats, accent hue
+  shroomDance:vec4f, // sway, breath, tempo, synchrony
+  shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
@@ -363,6 +371,7 @@ const VRML = 16.;
 // has to go on top, which is nothing while the setting rests.
 const PACE_SWAY=0u; const PACE_GUSTS=1u; const PACE_ARMS=2u;
 const PACE_GLOW=3u; const PACE_DEMO=4u; const PACE_MARBLING=5u; const PACE_BENDS=6u; const PACE_DRIPS=7u;
+const PACE_DANCE=8u; const PACE_DRIFT=9u; const PACE_CYCLE=10u; const PACE_BAND=11u;
 fn paceCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+g.paceShifts[clock/4u][clock%4u];}
 // Radius-based Bond and Weber numbers compare gravity and relative
 // motion to surface pressure. Viscous resistance opposes the deformation.

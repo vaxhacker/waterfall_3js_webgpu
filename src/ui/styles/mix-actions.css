@@ -39,5 +39,4 @@ div:has(> .transport) {
   }
 }
 div:has(> .auto) { display: flex; flex-wrap: wrap; gap: 4px; }
-div .auto, div .repeat, div .take { padding-inline: 7px; }
-div .repeat:disabled { opacity: .6; }
+div .auto, div .take { padding-inline: 7px; }

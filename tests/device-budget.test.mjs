@@ -515,3 +515,60 @@ test('Auto fit honors proven capability and known fast GPUs without bypassing re
     assert.equal(new AutoFit(false, 0, false, label).limits.edge, 640)
   }
 })
+
+test('live ray budgets shed work under pressure and recover slowly without changing the physics or profile', () => {
+  const d = new DeviceBudget()
+  const s = preset(0)
+  const { rays } = d
+  assert.equal(rays.mode, 'Auto')
+  assert.equal(d.rayTarget, 60)
+  const tick = (fps, gpu, n = 1, active = true) => {
+    for (let i = 0; i < n; ++i) rays.sample(fps, gpu, d.rayTarget, active)
+    return rays.level
+  }
+  assert.equal(tick(32, 23), 2)
+  assert.equal(tick(20, 38, 10, false), 2)
+  assert.equal(tick(42, 0, 2), 1)
+  assert.equal(tick(60, 20, 2), 0)
+  assert.equal(tick(60, 9, 5), 0)
+  assert.equal(tick(60, 9), 1)
+  assert.equal(tick(60, 9, 12), 3)
+  for (const [mode, level] of [['Ultra', 3], ['High', 2], ['Off', 0]]) {
+    rays.mode = mode
+    assert.equal(tick(33, 30, 15), level)
+    assert.equal(tick(60, 4, 15), level)
+    assert.equal(d.render(s), s)
+  }
+  d.limits = deviceProfiles.Laptop
+  assert.equal(d.rayTarget, 30)
+  assert.equal(d.render(s).trace, false)
+  d.limits = { ...unrestricted, fps: 24 }
+  assert.equal(d.rayTarget, 24)
+})
+
+test('the water ray preference survives profiles and rejects unknown storage values', (t) => {
+  const values = new Map()
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key) => values.get(key),
+    setItem: (key, value) => values.set(key, value),
+  } })
+  const d = new DeviceBudget()
+  d.rays.select('Ultra')
+  d.limits = deviceProfiles.Battery
+  assert.equal(d.rays.level, 3)
+  const fresh = new DeviceBudget()
+  fresh.rays.load()
+  assert.equal(fresh.rays.mode, 'Ultra')
+  values.set('cascade.water-rays.v1', 'invalid')
+  fresh.rays.load()
+  assert.equal(fresh.rays.mode, 'Auto')
+  Object.defineProperty(globalThis, 'localStorage', { get() { throw Error('denied') } })
+  fresh.rays.select('Off')
+  assert.equal(fresh.rays.saved, false)
+  assert.equal(fresh.rays.level, 0)
+})

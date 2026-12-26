@@ -116,8 +116,8 @@ export class StepTimeline extends LitElement {
       })
     }
     const times = spaced(dots, 0.13)
-    // A phone has room for fewer. The style leaves out the rest.
-    const few = new Set(spaced(times, 0.32))
+    // Leave room for the first full timestamp at the minimum window width.
+    const few = new Set(spaced(times, 0.4))
     const name = (id: number) => {
       const step = history.step(id)
       if (!step) return `${sceneName(history.root)}, session began`

@@ -146,10 +146,10 @@ const blend: GPUBlendState = {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
-type Effect = 'shadow' | 'scanShadow' | 'realCurtain' | 'realGlisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight'
+type Effect = 'shadow' | 'scanShadow' | 'realCurtain' | 'realGlisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight' | 'highlights' | 'horizontalGlow'
 /** The sun reaches every scene. The rest belongs to the scene of a plain visit. */
 export const commonEffects: readonly Effect[] = ['shadow', 'scanShadow']
-export const openingEffects: readonly Effect[] = ['realCurtain', 'realGlisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight']
+export const openingEffects: readonly Effect[] = ['realCurtain', 'realGlisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight', 'highlights', 'horizontalGlow']
 
 /** Begin the shared passes, then whatever the opening scene is known to add. */
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects, plain = effects === openingEffects) {
@@ -213,6 +213,12 @@ type FirstPass = keyof typeof firstParts
 const firstPasses = Object.keys(firstParts) as FirstPass[]
 export type OpeningDetails = Record<FirstPass, boolean>
 
+// The pool reads mirror depth in place of the maps used only on land.
+// Apply this list both to the layout and to each wave buffer's resources.
+export function poolFrameBinding({ binding }: { binding: number }) {
+  return binding !== 11 && binding !== 14
+}
+
 export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain = false, initialLook: FallsLook | null = '') {
   const firstCurtain = initialLook === null ? undefined : fallsPass('Curtain', 'clear', initialLook)
   const initial = (key: FirstPass, ...omit: ShaderPart[]) => plain ? [...omit, ...firstParts[key]] : omit
@@ -244,7 +250,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   // fragment texture slots with unrelated geometry and surface maps.
   const postFrame = layoutFor(device, [...view, ...sunlight, texture(9), texture(10)])
   const skyFrame = layoutFor(device, [...view, atlas, texture(8), texture(9)])
-  const globals = layoutFor(device, [
+  const sceneFrame: GPUBindGroupLayoutEntry[] = [
     ...view,
     ...sunlight,
     storage(5),
@@ -256,7 +262,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     atlas,
     { binding: 6, visibility: F | V, buffer: { type: 'read-only-storage' } },
     { binding: 13, visibility: V | F, buffer: { type: 'read-only-storage' } },
-  ])
+    texture(14),
+  ]
+  const globals = layoutFor(device, sceneFrame)
+  const poolFrame = layoutFor(device, sceneFrame.filter(poolFrameBinding))
+  const probeInputs = layoutFor(device, [storage(0), texture(2, true), storage(5)])
   // Keep the museum texture on the bank pass. The pool and grading
   // pipelines retain four spare fragment slots on a minimum device.
   const bankPhase = layoutFor(device, [
@@ -264,7 +274,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
   ])
-  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5)])
+  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
   const poolCover = layoutFor(device, [texture(0), texture(1, true)])
@@ -279,7 +289,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     texture(0), { binding: 1, visibility: F | V, buffer: {} },
     {binding:2,visibility:F,texture:{viewDimension:'cube'}},
   ])
-  const bright = layoutFor(device, [texture(0), texture(1, true), texture(5), texture(6), texture(7)])
+  const bright = layoutFor(device, [texture(0), texture(5), texture(6), texture(7)])
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
@@ -499,7 +509,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       output?: GPUTextureFormat
     } = {},
   ): GPURenderPipelineDescriptor {
-    const frame = source === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame : globals
+    const frame = source === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame
+      : fs === 'poolFS' ? poolFrame : globals
     const omit = [...(opts.without ?? [])]
     if (!opts.flooding && (fs === 'rockFS' || fs === 'scanFS' || fs === 'builtFS')) omit.push('flooding')
     if (!opts.drawing && fs === 'finish') omit.push('drawing')
@@ -749,8 +760,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
     sphere: () => sphereDescriptor('sphereVS', 'sphereFS'),
     drips: () => sphereDescriptor('dripVS', 'dripFS'),
-    probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
+    probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:probeInputs}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
+    highlights: () => descriptor(grade, 'quad', 'highlightsFS', { extra: bright }),
+    horizontalGlow: () => descriptor(grade, 'quad', 'horizontalGlowFS', { extra: lens }),
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
     leafEdges: () =>
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
@@ -884,7 +897,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky') }),
     scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write' }),
     filterSky: descriptor(env, 'quad', 'filterSky'),
-    bloom: descriptor(grade, 'quad', 'bloomFS', { extra: bright }),
+    bloom: descriptor(grade, 'quad', 'bloomFS', { extra: poolCover }),
   }
   /** The same pass with a part of its shaders that it is usually compiled without. */
   function twin({ fragment, ...spec }: GPURenderPipelineDescriptor, parts: readonly ShaderPart[], name: string, constants = {}): GPURenderPipelineDescriptor {
@@ -987,6 +1000,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     },
     get rayLight() {
       return effect('rayLight')
+    },
+    get highlights() {
+      return effect('highlights')
+    },
+    get horizontalGlow() {
+      return effect('horizontalGlow')
     },
     get shutter() {
       return effect('shutter')
@@ -1184,6 +1203,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       return effect('extended')
     },
     globals,
+    poolFrame,
+    probeInputs,
     postFrame,
     skyFrame,
     bankPhase,
