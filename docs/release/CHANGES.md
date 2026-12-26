@@ -11,6 +11,8 @@
 - In Photo, choose Water lighting and Path tracing to freeze a shot. Set Indirect bounces to control how far light travels around corners. More samples reduce grain and take longer to render.
 - Choose a wipe, move or layer in TOASTER and use the A/B fader to play it live. In Tour Editor, drag the preview to see a continuous transition before applying it to the cue.
 - Reopen a step in History and use Reset to return to the original settings for that step.
+- New seeds start with 1.14- and draw from all 588 scenes. Older seeds keep the same choices they had before Follow the Water.
+- ON AIR hides pending update notices while connecting, live or retrying. When the stream stops or fails to start, you get a fresh 15 seconds before a pending update can reload the page.
 
 ## 1.13.0 · Shape cliffs, place a herd and tune in to Night Glass FM
 
