@@ -30,7 +30,7 @@ export function dryDSP(nodes: ReturnType<typeof audioNodes>) {
   echo.connect(feedback).connect(delay)
   let trails: ReturnType<typeof createTrails> | undefined
   function update(s: AudioDesign) {
-    const over = +(s.audioDriveOff < .5), low = +(s.audioCutoffOff < .5)
+    const over = +((s.audioDriveOff ?? 0) < .5), low = +((s.audioCutoffOff ?? 0) < .5)
     set(clean.gain, 1 - over)
     set(colored.gain, over)
     set(dry.gain, 1 - low)
@@ -40,7 +40,7 @@ export function dryDSP(nodes: ReturnType<typeof audioNodes>) {
     set(delay.delayTime, 45 / s.audioTempo)
     set(echo.gain, s.audioEchoOff >= .5 ? 0 : s.audioEcho * 0.008)
     set(feedback.gain, 0.77)
-    if (s.audioOrbit && s.audioOrbitOff < .5) trails ??= createTrails(nodes, send, output)
+    if (s.audioOrbit && (s.audioOrbitOff ?? 0) < .5) trails ??= createTrails(nodes, send, output)
     trails?.(s)
   }
   return { input, output, update }

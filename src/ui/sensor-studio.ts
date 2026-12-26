@@ -24,7 +24,7 @@ const tabs = [
   { id: 'Signals', help: 'Sensitivity, follower timing and individual trigger envelopes.' },
   { id: 'Matrix', help: 'Route input bands, scene signals and patterns to controls. Adjust each amount here.' },
   { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
-  { id: 'Water pickup', help: 'Mix flowing water, contacts and reflections. Control the six pickup levels.' },
+  { id: 'Water pickup', help: 'Set how flow and distance affect mix volume and water tone. Adjust the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
 type View = (typeof tabs)[number]['id']
@@ -100,6 +100,7 @@ export class SensorStudio extends RouteEditor {
     await this.updateComplete
     this.selectView(field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
       : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup')
+    await this.updateComplete
     return revealSetting(this, field)
   }
   async openPicture(lane: number | null) {
