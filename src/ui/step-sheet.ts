@@ -1,3 +1,5 @@
+import gridStyles from './styles/record-grid.css'
+import { recordGrid } from './record-grid'
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
@@ -8,10 +10,11 @@ import { sortSheet, type SheetColumn, type SheetRow } from './sheet-rows'
 import { stepTime } from './step-words'
 import styles from './styles/step-sheet.css'
 
-const columns: readonly (readonly [SheetColumn, string])[] = [
+const labels: readonly (readonly [SheetColumn, string])[] = [
   ['step', '#'], ['time', 'Time'], ['name', 'Step'], ['before', 'Before'], ['after', 'After'], ['changes', 'Changes'], ['place', 'Window'],
   ['scene', 'Scene'], ['input', 'Input'], ['control', 'Control'], ['from', 'From'], ['state', 'State'],
 ]
+const columns = labels.map(([id, name]) => ({ id, name }))
 
 /** Steps as a spreadsheet: one line each, sorted by any column.
  *
@@ -22,7 +25,7 @@ export class StepSheet extends LitElement {
   static override properties: PropertyDeclarations = {
     rows: { attribute: false }, selected: {}, column: { state: true }, down: { state: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, gridStyles, styles]
   declare rows: readonly SheetRow[]
   declare selected: string
   declare private column: SheetColumn
@@ -63,16 +66,15 @@ export class StepSheet extends LitElement {
     const active = this.sorted.findIndex(({ id }) => id === this.selected)
     const { rows, from, before, after } = this.window.slice(this.sorted)
     const room = (height: number) => html`<tr role="none" style=${`height:${height}px`}></tr>`
-    return html`<table role="grid" aria-label="All steps" aria-rowcount=${this.rows.length + 1}>
-        <thead><tr>${columns.map(([column, name]) => html`<th scope="col" data-column=${column}
-          aria-sort=${column === this.column ? (this.down ? 'descending' : 'ascending') : nothing}>
-          <button type="button" @click=${() => this.sort(column)}>${name}</button></th>`)}</tr></thead>
-        <tbody tabindex="0" aria-label="Steps" aria-activedescendant=${active < 0 ? nothing : `line-${active}`} @keydown=${this.keys}>
+    return recordGrid({
+      label: 'All steps', bodyLabel: 'Steps', count: this.rows.length,
+      active: active >= from && active < from + rows.length ? 'line-' + active : undefined,
+      columns, sorted: this.column, down: this.down, sort: column => this.sort(column.id), keys: this.keys,
+    }, html`
           ${room(before)}${repeat(rows, ({ id }) => id, (row, i) => html`<tr id=${`line-${from + i}`} aria-rowindex=${from + i + 2} data-id=${row.id}
             data-state=${row.state || nothing} aria-selected=${row.id === this.selected} aria-current=${row.state === 'Now' ? 'step' : nothing}
             @click=${() => emit(this, 'select-row', row.id)} @dblclick=${() => emit(this, 'choose-row', row.id)}>
-            ${columns.map(([column]) => html`<td data-column=${column}>${this.cell(row, column)}</td>`)}</tr>`)}${room(after)}</tbody>
-      </table>`
+            ${columns.map(({ id: column }) => html`<td data-column=${column}>${this.cell(row, column)}</td>`)}</tr>`)}${room(after)}`)
   }
 }
 customElements.define('step-sheet', StepSheet)

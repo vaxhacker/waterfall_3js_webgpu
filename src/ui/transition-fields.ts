@@ -1,3 +1,4 @@
+import { durationInput } from './duration-input'
 import { LitElement, html, nothing } from 'lit'
 import { transitions, type SlideOptions, type Transition } from '../sim/slides'
 import { emit } from './events'
@@ -47,14 +48,9 @@ export class TransitionFields extends LitElement {
   }
   private typed(key: keyof typeof halves) {
     const seconds = this.options[key]
-    return html`<label>${halves[key]} · s<input type="number" aria-label=${`${halves[key]} seconds ${this.cue}`}
-      min="0" max="10" step=".01" .value=${String(seconds)}
-      @change=${(e: Event) => {
-        const input = e.currentTarget as HTMLInputElement
-        const value = Number.isFinite(input.valueAsNumber) ? Math.min(10, Math.max(0, input.valueAsNumber)) : seconds
-        input.value = String(value)
-        if (value !== seconds) this.change({ [key]: value })
-      }}></label>`
+    return html`<label>${halves[key]} · s${durationInput({
+      label: `${halves[key]} seconds ${this.cue}`, seconds,
+    }, value => this.change({ [key]: value }))}</label>`
   }
   protected override render() {
     const { mode } = this.options

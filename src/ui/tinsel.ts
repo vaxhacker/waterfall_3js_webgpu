@@ -1,4 +1,5 @@
-import { html, nothing, type PropertyValues } from 'lit'
+import { placementCounter } from './placement-counter'
+import { html, type PropertyValues } from 'lit'
 import { themeColors } from '../gpu/christmas/baubles'
 import type { ChristmasTree } from '../gpu/christmas/shape'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -173,12 +174,11 @@ export class TinselStudio extends InstrumentPanel {
           @choose=${this.arrange}></picture-choice>
         <step-slider label=${slot < 0 ? 'Height of the first tree' : 'Height of this tree'} .value=${height} .steps=${heights} unit="m" .digits=${2} hint="Meters from the ground to the tip, without the topper."
           @choose=${({ detail }: CustomEvent<number>) => { if (slot < 0) this.height = detail; else this.grow(slot, detail) }}></step-slider>
-        <div class="count">
-          <button type="button" class="plain" data-setting="xmasTrees" aria-label="Add a tree" aria-description=${advice.xmasTrees} data-tip=${advice.xmasTrees} ?disabled=${!planting || !offer || planting.full} @click=${() => this.add()}>Add a tree</button>
-          <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ?? (count && offer?.aside ? 'Turn the phone to see them.' : `${count} of ${treeLimit}`)}</output>
-          ${this.pin('xmasTrees', 'Christmas trees')}
-          <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
-        </div>
+        ${placementCounter({
+          setting: 'xmasTrees', label: 'Add a tree', help: advice.xmasTrees, count, limit: treeLimit,
+          message: refused, aside: offer?.aside, disabled: !planting || !offer || planting.full,
+          pin: this.pin('xmasTrees', 'Christmas trees'), add: () => this.add(), clear: () => this.write(''),
+        })}
       </section>
       <div class="column">
         <section class="tree" aria-label="Tree"><h3>Tree</h3>

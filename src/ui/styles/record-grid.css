@@ -1,0 +1,9 @@
+[aria-sort] button {
+  color: var(--aqua);
+}
+[aria-sort] button::after {
+  content: '↑';
+}
+[aria-sort='descending'] button::after {
+  content: '↓';
+}

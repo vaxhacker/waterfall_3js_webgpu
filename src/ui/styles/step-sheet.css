@@ -43,15 +43,8 @@ th button {
   font-size: var(--ui-detail);
   font-weight: 500;
 }
-th button:hover,
-[aria-sort] button {
+th button:hover {
   color: var(--aqua);
-}
-[aria-sort] button::after {
-  content: '↑';
-}
-[aria-sort='descending'] button::after {
-  content: '↓';
 }
 td {
   overflow: hidden;

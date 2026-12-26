@@ -1,3 +1,5 @@
+import { durationInput } from './duration-input'
+import { editButtons } from './edit-buttons'
 import { jsonFiles, readJSON } from './json-files'
 import { beginCopy } from './clipboard'
 import './link-button'
@@ -642,14 +644,9 @@ export class TourEditor extends LitElement {
   private hold() {
     const { hold } = this.active
     const min = minHold(this.active)
-    return html`<label class="hold">Hold · s<input type="number" aria-label=${`Hold seconds ${this.activeCue + 1}`}
-        min=${min} max="180" step=".01" .value=${String(hold)}
-        @change=${(e: Event) => {
-          const input = e.currentTarget as HTMLInputElement
-          const value = Number.isFinite(input.valueAsNumber) ? limit(input.valueAsNumber, min, 180) : hold
-          input.value = String(value)
-          if (value !== hold) this.edit({ hold: value })
-        }}></label>`
+    return html`<label class="hold">Hold · s${durationInput({
+      label: `Hold seconds ${this.activeCue + 1}`, seconds: hold, min, max: 180,
+    }, value => this.edit({ hold: value }))}</label>`
   }
   private placement() {
     const i = this.activeCue
@@ -686,17 +683,12 @@ export class TourEditor extends LitElement {
     return html`<label class="level edge-fade" data-tip=${disabled
       ? 'Set Follow to Stop to end on black.'
       : 'Picture only, during this hold. Zero turns it off. Short holds shorten the fade.'}>
-      ${label} · s<input aria-label=${label + ' seconds'} type="number" min="0" max="10" step=".01"
-        ?disabled=${disabled} .value=${String(seconds)} @change=${(e: Event) => {
-          const field = e.currentTarget as HTMLInputElement
-          const value = Number.isFinite(field.valueAsNumber) ? limit(field.valueAsNumber, 0, 10) : 0
-          field.value = String(value)
-          if (value === seconds || disabled) return
-          const tour = { ...this.draft }
-          if (value) tour[key] = value
-          else delete tour[key]
-          this.revise(tour)
-        }}/></label>`
+      ${label} · s${durationInput({ label: label + ' seconds', seconds, disabled, empty: 0 }, value => {
+        const tour = { ...this.draft }
+        if (value) tour[key] = value
+        else delete tour[key]
+        this.revise(tour)
+      })}</label>`
   }
   private chooseVideo(opener: HTMLElement) {
     const next = this.interval.next
@@ -881,8 +873,11 @@ export class TourEditor extends LitElement {
               if (this.json === null) this.json = this.text(draft)
               else this.closeText()
             }}>JSON</button>
-          <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
-          <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>
+          ${editButtons({
+            subject: 'tour edit', compact: true,
+            undo: this.past.length || this.gesture ? () => this.history(true) : undefined,
+            redo: this.future.length ? () => this.history(false) : undefined,
+          })}
         </div>
         ${tourActions(draft, this.run, this.transport)}
       </header>
