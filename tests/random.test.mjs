@@ -71,6 +71,14 @@ test('a seed makes the scene it made in the version before', () => {
   }
 })
 
+test('bank lighting leaves the 1.11.1 sky and landscape draws in place', () => {
+  const { settings } = randomScene(defaults, { ...shuffleDefaults, seed: 0 })
+  assert.equal(settings.bankLightmap, 0)
+  assert.equal(settings.skyContrast, 1.17)
+  assert.equal(settings.courseHeight, 1.08)
+  assert.equal(settings.juliaX, -0.679)
+})
+
 test('older grove seeds keep their species after the Morel and sculpting controls are added', () => {
   for (const [seed, options, kind] of [
     ['river', { recipe: 'Moonlit grove' }, 'Inkcap'],

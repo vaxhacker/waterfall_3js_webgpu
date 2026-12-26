@@ -945,6 +945,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),
   'sunRelief',
+  'bankLightmap',
   'contactShade',
   'localContrast',
   'bloomReach',
