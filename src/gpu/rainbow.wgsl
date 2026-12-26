@@ -7,7 +7,8 @@
 // downwind, so the *volume* moves while optical angles stay solar.
 fn prismDrift(age:f32)->vec2f{
   let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
-  let gust=1.+g.breeze.z*.35*sin(g.eye.w*g.breeze.x-age);
+  let front=2.*PI*paceCome(g.breeze.x*g.cycle.x/g.breeze.w,PACE_GUSTS);
+  let gust=1.+g.breeze.z*.35*sin(front-age);
   return g.prismCenter.w*gust*(age-log(1.+1.2*age)/1.2)*
          (vec2f(g.physics.y,0.)+axis*g.prismExtent.w);
 }

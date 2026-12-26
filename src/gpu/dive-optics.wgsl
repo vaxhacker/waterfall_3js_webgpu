@@ -79,14 +79,18 @@ fn wetEdge(uv:vec2f)->vec3f{
 // limit keeps them in the water between the lens and the first surface.
 fn suspendedLight(dir:vec3f,path:f32)->f32{
   if(g.diveGlass.z<=0.||path<.08){return 0.;}
-  let drift=vec3f(.016,.007,.11*g.river.x)*g.eye.w;
-  let eye=(g.eye.xyz-drift)*4.;
+  // Use the pool's integrated wrinkle displacement. A current change
+  // affects future motion only. The 51,200-cell clock wraps after
+  // exactly 100 periods of this slower, 64-cell lattice.
+  let flow=g.poolPlaces[0].xy/8.;
+  let shift=vec3f(flow.x,-.028*g.eye.w,flow.y);
+  let eye=g.eye.xyz*4.+64.*fract(shift/64.);
   var light=0.;
   let reach=min(2.5,path)*4.;
   for(var i=0;i<10;i++){
     if(f32(i)>reach){break;}
     let cell=floor(eye+dir*(f32(i)+.5));
-    let seed=dot(cell,vec3f(11.7,37.8,73.5));
+    let seed=dot(64.*fract(cell/64.),vec3f(11.7,37.8,73.5));
     let offset=cell+vec3f(hash(seed),hash(seed+18.),hash(seed+55.))-eye;
     let z=dot(offset,dir);
     // Half-open depth bins avoid counting the same mote twice.

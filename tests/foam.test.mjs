@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 test('surface pressure, gravity, inertia and drag use SI units and a single radius', () => {
@@ -363,4 +363,31 @@ test('rock films dry faster in sun or wind and take up rain until a stable wet f
   assert.equal(clear, 0)
   assert.ok(sun > wind && wind > shade && shade > cold && cold > 0)
   assert.ok(gain / (gain + loss) > .9)
+})
+
+test('waves upload film rates separately from the steps and reuse them until the weather changes', () => {
+  const device = deviceForAudit()
+  const bed = device.createBuffer({ size: 256 * 256 * 4 })
+  const grid = new m.WaveGrid(device, 128, bed)
+  const sim = new m.Simulation()
+  const s = { ...m.defaults, liquid: 'Water', liquidMix: 0, weather: 'Rain', rain: 75 }
+  try {
+    for (const [rain, changed] of [[75, true], [75, false], [0, true], [0, false]]) {
+      s.rain = rain
+      sim.tick(s)
+      device.log.uniforms.length = 0
+      grid.advance(device.createCommandEncoder(), sim, s, 1)
+      const [steps, world] = device.log.uniforms
+      assert.equal(steps.length, 64 * m.solverSteps(s, 128))
+      assert.equal(device.log.uniforms.length, changed ? 2 : 1)
+      if (changed) {
+        assert.equal(world.length, 36)
+        assert.deepEqual([...world.slice(2, 4)], m.rockFilmRates(s))
+      }
+    }
+  } finally {
+    grid.destroy()
+    bed.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })

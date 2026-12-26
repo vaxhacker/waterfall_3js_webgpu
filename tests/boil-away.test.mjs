@@ -225,7 +225,8 @@ test('the wave solver projects the full delayed sheet but only drives waves with
   try {
     for (const boilAway of [0, 0.25, 0.75, 0.99, 1]) {
       grid.advance(device.createCommandEncoder(), sim, { ...s, boilAway }, 1)
-      const data = device.log.uniforms.at(-1)
+      const data = device.log.uniforms.findLast(u => u.length >= 64)
+      assert.equal(data.length, 64)
       const discharge = sim.transit.discharge(0) / 10.5
       assert.ok(discharge > 2)
       assert.ok(Math.abs(data[5] - discharge * (1 - boilAway)) < 1e-6)
