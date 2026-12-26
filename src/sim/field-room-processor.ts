@@ -1,0 +1,210 @@
+/** One sample clock for both stereo and labelled quad. No tempo or transport. */
+export const fieldRoomProcessor = 'wf-field-room-1'
+export const fieldRoomSource = () => String.raw`
+const rad = Math.PI / 180
+const limit = (x, a, b) => Math.max(a, Math.min(b, x))
+const unit = x => limit(x, 0, 1)
+const amp = db => 10 ** (db * .05)
+const ease = hz => 1 - Math.exp(-2 * Math.PI * Math.min(hz, sampleRate * .43) / sampleRate)
+const soft = x => Math.abs(x) <= .88 ? x : Math.sign(x) * (.88 + .12 * Math.tanh((Math.abs(x) - .88) / .12))
+const smooth = (s, x, n) => {
+  for (let i = 0; i < s.length; i++) s[i] += (x[i] - s[i]) * n
+}
+function slot() {
+  return {
+    current: new Float64Array(18), target: new Float64Array(18),
+    memory: new Float64Array(8), active: false,
+  }
+}
+function plan(slot, mic, headroom, first) {
+  const t = slot.target
+  slot.removing = !mic
+  if (!mic) {
+    t.fill(0, 0, 12)
+    return
+  }
+  const { model:m, x, depth, height, aim, tilt, pan, width, level, send } = mic
+  const distance = unit(Math.hypot((x - .5) * 1.25, depth - .89, (height - 1.5) / 10))
+  const z = depth * 2 - 1
+  const horizontal = (x - .5) * 2
+  const widthScale = width * m.width
+  const gain = amp(level) * headroom
+  // A stereo rig's left and right turn with its stand. Single capsules
+  // keep the recording's stereo perspective when their pickup cone turns.
+  const rotation = m.pattern === 'sphere' || m.pattern === 'pair' ? aim * rad : 0
+  const forward = m.focus ? aim * rad : 0
+  const sharpness = m.pattern === 'dish' ? 12 : m.pattern === 'beam' ? 6 : 1.35
+  const elevation = tilt * rad
+  const h = Math.cos(elevation)
+  for (const count of [2, 4]) {
+    const o = count === 2 ? 8 : 0
+    for (let j = 0; j < count; j++) {
+      const side = j % 2 ? 1 : -1, front = j < 2 ? 1 : -1
+      const dx = side - .56 * horizontal, dz = front - .55 * z
+      const bearing = Math.atan2(dx, dz)
+      const distanceToChannel = Math.hypot(dx, dz)
+      const rise = Math.atan2((front > 0 ? 1.85 : .65) - height, 3.5 * distanceToChannel)
+      const dot = limit(h * Math.cos(rise) * Math.cos(bearing - forward) + Math.sin(elevation) * Math.sin(rise), -1, 1)
+      let polar = 1
+      // The two lobes of a ribbon have opposite polarity and a side null.
+      if (m.pattern === 'eight') polar = dot
+      else if (m.focus) polar = 1 - m.focus + m.focus * ((1 + dot) * .5) ** sharpness
+      const u = Math.sin(bearing - rotation) * Math.SQRT2
+      const stereo = limit(u * widthScale * (1 - Math.abs(pan)) + pan, -1, 1)
+      const near = limit(1.37 / Math.max(.82, distanceToChannel), .56, 1.38)
+      const scale = gain * polar * near * (count === 4 ? .59 : .94)
+      t[o + j] = scale * Math.sqrt((1 - stereo) * .5)
+      t[o + count + j] = scale * Math.sqrt((1 + stereo) * .5)
+    }
+  }
+  t[12] = send * (.45 + 1.3 * distance)
+  t[13] = amp(m.body + (m.focus ? 1.8 * (1 - distance) : 0)) - 1
+  t[14] = amp(m.air - 4.7 * distance + .3 * (height - 1.5)) - 1
+  t[15] = ease(m.top * (1 - .43 * distance))
+  t[16] = ease(m.cut)
+  t[17] = 1 - .46 * distance
+  if (first || !slot.active) {
+    slot.current.set(t)
+    if (!first) slot.current.fill(0,0,12)
+  }
+  slot.active = true
+}
+class WaterRoom {
+  constructor() {
+    this.pos = 0
+    this.size = Math.ceil(sampleRate * .25)
+    this.l = new Float32Array(this.size)
+    this.r = new Float32Array(this.size)
+    this.lengths = [.0297,.0367,.0411,.0479].map(seconds => Math.round(seconds * sampleRate) | 1)
+    this.line = this.lengths.map(n=>new Float32Array(n))
+    this.head = new Int32Array(4)
+    this.lp = new Float64Array(4)
+    this.v = new Float64Array(4)
+    this.t = new Float64Array(9)
+    this.p = new Float64Array(9)
+    this.left = 0
+    this.right = 0
+  }
+  configure(space,first) {
+    const t=this.t
+    for(let i=0;i<4;i++) t[i]=10**(-3*this.lengths[i]/(sampleRate*limit(space.decay,.12,6.2)))
+    t[4]=ease(limit(space.cutoff,520,17600))
+    t[5]=unit(space.diffuse)
+    t[6]=limit(space.pre,.001,.16)*sampleRate
+    t[7]=space.wet === 1 ? 0 : Math.cos(space.wet * Math.PI *.5)
+    t[8]=Math.sin(space.wet * Math.PI *.5)
+    if (first) this.p.set(t)
+  }
+  read(buf,offset) {
+    let i = this.pos - offset
+    if (i < 0) i += this.size
+    const a = i|0
+    return buf[a] + (buf[a+1===this.size ? 0 : a+1] - buf[a]) * (i-a)
+  }
+  step(l,r) {
+    const p=this.p, v=this.v
+    this.l[this.pos]=l
+    this.r[this.pos]=r
+    const a=this.read(this.l,p[6]), b=this.read(this.r,p[6])
+    const left = a + .36*this.read(this.r,p[6]+sampleRate*.011)
+    const right = b + .36*this.read(this.l,p[6]+sampleRate*.017)
+    if (++this.pos===this.size) this.pos=0
+    for (let i=0;i<4;i++) {
+      const x=this.line[i][this.head[i]]
+      this.lp[i]+=p[4]*(x-this.lp[i])
+      v[i]=this.lp[i]
+    }
+    const half=.5*(v[0]+v[1]+v[2]+v[3])
+    // Convex combination of two norm-preserving feedback matrices.
+    for (let i=0;i<4;i++) {
+      const direct=i===0?left:i===1?right:i===2?(left+right)*.7071:(left-right)*.7071
+      const feedback=(1-p[5])*v[i]+p[5]*(half-v[i])
+      this.line[i][this.head[i]]=.34*direct+p[i]*feedback
+      if (++this.head[i]===this.lengths[i]) this.head[i]=0
+    }
+    this.left=.51*left+.53*(v[0]+v[2]-v[3])
+    this.right=.51*right+.53*(v[1]+v[2]+v[3])
+  }
+}
+
+const low = ease(270), high = ease(3700)
+function colour(x, coef, state, o) {
+  state[o] += coef[16]*(x-state[o])
+  const y=x-state[o]
+  state[o+1]+=low*(y-state[o+1])
+  state[o+2]+=high*(y-state[o+2])
+  const eq=y+coef[13]*state[o+1]+coef[14]*(y-state[o+2])
+  state[o+3]+=coef[15]*(eq-state[o+3])
+  return state[o+3]
+}
+class FieldRoom extends AudioWorkletProcessor {
+  constructor({processorOptions:frame}) {
+    super()
+    this.m = Array.from({length:8},slot)
+    this.room = new WaterRoom()
+    this.peaks = new Float32Array(8)
+    this.measured = 0
+    this.step = 1-Math.exp(-16/(sampleRate*.012))
+    this.apply(frame,true)
+    this.port.onmessage = e => {
+      if (!e.data) this.stopped=true
+      else this.apply(e.data,false)
+    }
+  }
+  apply(frame,first) {
+    let energy=0
+    for (const voice of frame.mics) if(voice) energy+=Math.min(1,amp(voice.level)**2)
+    const cap=.86/Math.sqrt(Math.max(1,energy))
+    for(let j=0;j<8;j++) plan(this.m[j],frame.mics[j],cap,first)
+    this.room.configure(frame.space,first)
+  }
+  process(ins,outs) {
+    if(this.stopped) return false
+    const s=ins[0],q=ins[1],l=outs[0][0],r=outs[0][1],room=this.room
+    const a=s[0],b=s[1],c=q[0],d=q[1],e=q[2],f=q[3]
+    for(let i=0;i<l.length;i++){
+      const al=a?a[i]:0,ar=b?b[i]:al
+      const fl=c?c[i]:0,fr=d?d[i]:0,rl=e?e[i]:0,rr=f?f[i]:0
+      let left=0,right=0,sendL=0,sendR=0
+      const update=(i&15)===0
+      if(update) smooth(room.p,room.t,this.step)
+      for(let j=0;j<8;j++){
+        const voice=this.m[j]
+        if (!voice.active) continue
+        const p=voice.current
+        if (update) {
+          smooth(p,voice.target,this.step)
+          if(voice.removing) {
+            let peak=0
+            for(let k=0;k<12;k++) peak+=Math.abs(p[k])
+            if(peak<1e-6) {
+              voice.active=false
+              voice.memory.fill(0)
+              continue
+            }
+          }
+        }
+        const x=p[0]*fl+p[1]*fr+p[2]*rl+p[3]*rr+p[8]*al+p[9]*ar
+        const y=p[4]*fl+p[5]*fr+p[6]*rl+p[7]*rr+p[10]*al+p[11]*ar
+        const m=colour(x,p,voice.memory,0),n=colour(y,p,voice.memory,4)
+        this.peaks[j]=Math.max(this.peaks[j],Math.abs(m),Math.abs(n))
+        left+=m*p[17]
+        right+=n*p[17]
+        sendL+=m*p[12]
+        sendR+=n*p[12]
+      }
+      room.step(sendL,sendR)
+      l[i]=soft(left*room.p[7]+room.left*room.p[8])
+      r[i]=soft(right*room.p[7]+room.right*room.p[8])
+    }
+    this.measured+=l.length
+    if(this.measured>=sampleRate/16) {
+      this.port.postMessage(this.peaks)
+      this.peaks.fill(0)
+      this.measured=0
+    }
+    return true
+  }
+}
+registerProcessor('wf-field-room-1',FieldRoom)
+`

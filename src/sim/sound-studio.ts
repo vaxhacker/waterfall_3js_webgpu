@@ -437,7 +437,7 @@ export function createStudio(
     const horizon = now + scheduleAhead
     const s = design
     const tick = 15 / s.audioTempo
-    parts.run('Field', () => waterPlayer.update(s))
+    parts.run('Field', () => waterPlayer.schedule(s))
     parts.run('Choir and birds', () => soundscape?.schedule(s, now, horizon))
     parts.run('Wildlife', () => wildlife?.schedule(s, now, horizon))
     parts.run('Fire', () => fire?.schedule(s, now, horizon))
@@ -573,7 +573,7 @@ export function createStudio(
     // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
     const landing = Math.sqrt(landedShare(s))
     parts.run('Falls', () => cascade.update(s, intensity, landing))
-    parts.run('Field', () => waterPlayer.update(s))
+    parts.run('Field', () => waterPlayer.update(s, area))
     set(field.gain, s.audioField * 0.01 * landing)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {

@@ -145,7 +145,9 @@ class FieldScreen extends LitElement {
     const noise = reading?.state === 'fallback'
     const index = loop?.take ?? this.take
     const take = fieldRecordings[index] ?? fieldRecordings[0]
-    const sourceTip = `${take.note} ${take.credit} · ${index ? 'CC0' : 'Public domain'}. The trace shows the source before the fader, swell and mixer.`
+    const quad = take.channels === 4
+    const credit = quad ? take.credit : `${take.credit} · ${index ? 'CC0' : 'Public domain'}`
+    const sourceTip = `${take.note} ${credit}. The trace shows the source before the fader, swell and mixer.`
     const { start, end, attack, release } = this.region
     const position = loop ? start + (end - start) * loop.position / loop.duration : 0
     return html`<div class="deck">
@@ -165,7 +167,8 @@ class FieldScreen extends LitElement {
         ${loop ? html`<div class="position">
           <strong>${loop.position.toFixed(1)}<small> / ${loop.duration.toFixed(1)} s</small></strong>
           <span>Loop</span>
-        </div>` : !noise ? html`<div class="format">Stereo ${index ? 'MP3' : 'WAV'}<span>${index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
+        </div>` : !noise ? html`<div class="format">${quad ? 'Quad Opus' : index ? 'Stereo MP3' : 'Stereo WAV'}
+          <span>${quad ? '48 kHz · 240k' : index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
       </div>
       <div class="wave" role="group" aria-label="Loop and fade handles" aria-description=${editTip} data-tip=${editTip}
         @pointerdown=${this.edit} @pointermove=${this.edit} @pointerup=${this.edit} @pointercancel=${this.edit}
