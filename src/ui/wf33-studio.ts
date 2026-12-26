@@ -4,8 +4,6 @@
  */
 import { html, type PropertyValues } from 'lit'
 import type { Wf33Reading } from '../sim/wf33'
-import { sampleTables, wf33Card } from '../sim/wf33-card'
-import './sample-card'
 import {
   type Wf33Element, type Wf33Key, wf33PathAt, wf33Paths, wf33SoundAt, wf33Sounds,
 } from '../sim/wf33-design'
@@ -38,11 +36,7 @@ function cycleOf(element: Wf33Element) {
     if ('table' in element) return wf33Drawing(element.table, at)
     return Math.sin(2 * Math.PI * at + element.bend * Math.sin(2 * Math.PI * element.ratio * at))
   })
-  return drawing(values)
-}
-function drawing(values: number[]) {
-  const points = values.length - 1
-  const top = Math.max(1e-9, ...values.map(Math.abs))
+  const top = Math.max(...values.map(Math.abs))
   return values.map((v, i) => `${i ? 'L' : 'M'}${((100 * i) / points).toFixed(1)} ${(20 - (18 * v) / top).toFixed(1)}`).join('')
 }
 const cornersOf = wf33Sounds.map(({ corners }) => {
@@ -87,25 +81,7 @@ export class Wf33Studio extends InstrumentPanel {
       if (x !== this.stick?.[0] || y !== this.stick?.[1]) this.stick = x === undefined || y === undefined ? undefined : [x, y]
     }, () => { this.stick = undefined })
   }
-  private readonly local: (FieldCorner | undefined)[] = []
-  private stopWatching?: () => void
-  override connectedCallback() {
-    super.connectedCallback()
-    const update = () => {
-      for (let i = 0; i < 2; i++) {
-        const clip = wf33Card.playing(i)
-        if (!clip) { this.local[i] = undefined; continue }
-        const cycle = sampleTables(clip)[0]!
-        const values = Array.from({ length: 97 }, (_, j) => cycle[Math.round((cycle.length - 1) * j / 96)]!)
-        this.local[i] = { name: clip.name, wave: drawing(values) }
-      }
-      this.requestUpdate()
-    }
-    this.stopWatching = wf33Card.watch(update)
-    update()
-  }
   override disconnectedCallback() {
-    this.stopWatching?.()
     clearTimeout(this.wakeTimer)
     this.waking = false
     super.disconnectedCallback()
@@ -166,10 +142,7 @@ export class Wf33Studio extends InstrumentPanel {
     const size = s.audioWf33Size / 100
     const way = (ways[wf33PathAt(s)] ?? []).map(([right, up]): FieldPlace =>
       [clamp(live[0] + size * right), clamp(live[1] + size * up)])
-    const factory = cornersOf[wf33SoundAt(s)]?.() ?? []
-    const corners = this.local[0] || this.local[1]
-      ? factory.map((item, i) => i % 2 ? item : this.local[i / 2] ?? item) : factory
-    return html`<vector-field .corners=${corners} .own=${own} .now=${this.stick ?? live}
+    return html`<vector-field .corners=${cornersOf[wf33SoundAt(s)]?.() ?? []} .own=${own} .now=${this.stick ?? live}
       .way=${size ? way : []} ?on=${s.audioWf33 > 0 && !this.blocked} @place=${this.place}
       hint="Drag the stick. Each corner holds one element of the sound."></vector-field>`
   }
@@ -204,8 +177,7 @@ export class Wf33Studio extends InstrumentPanel {
         ${this.slider('audioWf33', 'Volume')}
         ${groups.map((group) => this.group(group))}
       </section>
-    </article>
-    <sample-card .card=${wf33Card} purpose="Take a waveform from each sound for the two left corners"></sample-card>`
+    </article>`
   }
 }
 customElements.define('wf33-studio', Wf33Studio)

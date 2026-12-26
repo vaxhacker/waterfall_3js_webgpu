@@ -76,13 +76,6 @@ export function wf33Kernel(
    * was drawn for the notes that need it at 48 kHz. */
   const highest = Math.min(0.43 * rate, 20640)
   const elements = Float64Array.from(rows)
-  // A local spectrum belongs to a corner across programs. Keep the original
-  // wave bank intact. Only simultaneous changes need two reads per sample.
-  type Copies = readonly Float32Array[] | undefined
-  const local = Array.from({ length: 2 }, () => ({
-    current: undefined as Copies, next: undefined as Copies, wanted: undefined as Copies, mix: 1,
-  }))
-  const fade = 1 / (rate * 0.035)
 
   // A sine wave with one more sample for reading between two.
   const sines = 2048
@@ -227,13 +220,11 @@ export function wf33Kernel(
     }
 
     if (table >= 0) {
-      const card = local[corner >> 1]!
-      const copies = card.current ?? tables[table]
+      const copies = tables[table]
       if (!copies) return
       let richest = 0
       while (richest < harmonics.length - 1 && harmonics[richest]! * note > highest) richest++
       const cycle = copies[richest]!
-      const next = card.mix < 1 ? (card.next ?? tables[table])?.[richest] : undefined
       for (let ear = 0; ear < 2; ear++) {
         const out = dry[ear as 0 | 1]
         const move = (note * (ear ? detune : 1 / detune)) / rate
@@ -243,14 +234,8 @@ export function wf33Kernel(
           const position = turn * size
           const index = position | 0
           const a = cycle[index]!
-          const portion = position - index
-          let value = a + (cycle[index + 1]! - a) * portion
-          if (next) {
-            const b = next[index]!
-            value += (b + (next[index + 1]! - b) * portion - value) * Math.min(1, card.mix + n * fade)
-          }
           gain += strength
-          out[n] = out[n]! + gain * value
+          out[n] = out[n]! + gain * (a + (cycle[index + 1]! - a) * (position - index))
           turn += move
           if (turn >= 1) turn -= 1
         }
@@ -328,16 +313,6 @@ export function wf33Kernel(
       else sounding = true
     }
     quiet = sounding ? 0 : quiet + seconds
-    for (const card of local) {
-      if (card.mix < 1) {
-        card.mix = Math.min(1, card.mix + chunk * fade)
-        if (card.mix === 1) card.current = card.next
-      }
-      if (card.mix === 1 && card.current !== card.wanted) {
-        card.next = card.wanted
-        card.mix = 0
-      }
-    }
 
     // One soft filter for the whole sound: two gentle sections in a row.
     const open = -Math.expm1((-2 * Math.PI * Math.min(0.4 * rate, 7500 * 2 ** bright)) / rate)
@@ -393,15 +368,6 @@ export function wf33Kernel(
   }
 
   return {
-    replace(slot: number, copies: Copies) {
-      const card = local[slot]!
-      card.wanted = copies
-      if (quiet > 0.2) {
-        card.current = copies
-        card.next = copies
-        card.mix = 1
-      }
-    },
     /** Output length must be a multiple of 32. */
     process(outL: Float32Array, outR: Float32Array) {
       if (quiet > 0.2) {

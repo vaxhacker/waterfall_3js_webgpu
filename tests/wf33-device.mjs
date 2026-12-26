@@ -1,6 +1,5 @@
 /** WATERFALL-33 in Chrome: its buttons, its stick and its paths. */
 import assert from 'node:assert/strict'
-import { checkSampleCard } from './sample-card-device.mjs'
 
 export async function checkWf33(page) {
   await page.evaluate(() => {
@@ -89,9 +88,7 @@ export async function checkWf33(page) {
       return problems
     })
     assert.deepEqual(issues, [])
-    await view.evaluate(el => { el.style.overflow = 'auto'; el.style.height = '100vh' })
-    await synth.evaluate(el => { el.style.width = '390px' })
-    await checkSampleCard(page, synth, 'Wf33')
+    assert.equal(await synth.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
   } finally {
     await view.evaluate((el) => el.remove())
   }

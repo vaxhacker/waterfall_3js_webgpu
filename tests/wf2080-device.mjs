@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { checkSampleCard } from './sample-card-device.mjs'
 
 /** Run the voice as the deck does and measure what it plays. */
 async function renderWf2080(page) {
@@ -181,13 +180,7 @@ export async function checkWf2080(page) {
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
     await checkLayout(page.locator('#wf-test'), rack, false)
-    // The card opens below the faceplate. Give this fixed fixture the
-    // same scrolling room as the instrument window before using its buttons.
-    await page.locator('#wf-test').evaluate(el => {
-      el.style.height = '100vh'
-      el.style.overflow = 'auto'
-    })
-    await checkSampleCard(page, rack, 'Wf2080')
+    assert.equal(await rack.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
   } finally {
     await page.evaluate(() => document.getElementById('wf-test')?.remove())
   }
