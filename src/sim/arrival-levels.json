@@ -139,7 +139,10 @@
     "Shore wash": -21.4,
     "Canopy rain": -22.4,
     "Glass rain": -23.5,
-    "Garden at dawn": -21.7
+    "Garden at dawn": -21.7,
+    "Midnight spillway": -21.2,
+    "Glass cistern": -22.5,
+    "Below the pier": -21.6
   },
   "audioChant": {
     "": -21.8,

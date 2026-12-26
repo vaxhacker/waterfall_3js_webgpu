@@ -101,3 +101,15 @@ with libmp3lame. The exact WAV stems, trims and cuts are in
 ```sh
 node build/local-water.mjs "/path/to/instruments"
 ```
+
+## Check the whole tour
+
+Run `npm run build` and then `node tests/night-glass.mjs` with Node 24 and
+Chrome installed. The first check moves a solo mic 240 times at 48 kHz
+while switching through all three takes and back. An audio worklet checks
+the recording strip in real time so that music cannot hide a dropout.
+
+The second check renders both decks offline through all seven stops and
+back to the opening take. It checks the active recordings, shared instrument
+download, Scene IR, peak and both channels in 100 ms windows after startup.
+Neither check measures physical speaker output.

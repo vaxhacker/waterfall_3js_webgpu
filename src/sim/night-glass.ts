@@ -1,3 +1,4 @@
+import { sceneFailure } from './audio-module'
 import { noteOutputs, playableAt } from './note-output'
 import type { VoiceNodes } from './voice'
 
@@ -9,12 +10,19 @@ const cuts = {
 } as const
 export function glassTape(ctx: BaseAudioContext, read: (file: string) => Promise<AudioBuffer>) {
   let tape: AudioBuffer | undefined, ice: AudioBuffer | undefined
+  const failure = sceneFailure(ctx)
   let pending: Promise<void> | undefined
   function load() {
+    // Both decks share the attempt. Keep failed fetches quiet until the
+    // next scene, including when automation keeps moving the dial.
+    if (failure.lasts) return pending
     pending ??= read('audio/night-glass.mp3').then(buffer => {
-      if (buffer.duration < 17.99) return
+      if (buffer.duration < 17.99) throw Error('Incomplete Night glass tape')
       tape = buffer
-    }).catch(() => { /* The original instruments keep playing. */ })
+    }).catch(() => {
+      failure.note()
+      pending = undefined
+    })
     return pending
   }
   function grains() {
@@ -33,9 +41,9 @@ export function glassTape(ctx: BaseAudioContext, read: (file: string) => Promise
 export function nightGlass(nodes: VoiceNodes, bank: ReturnType<typeof glassTape>) {
   const { ctx } = nodes
   const output = noteOutputs(nodes)
-  let amount = 0, phase = 0, ready: Promise<void> | undefined
+  let percent = 0, phase = 0, ready: Promise<void> | undefined
   function play(cut: keyof typeof cuts, target: AudioNode, when: number, rate: number, level: number, pan = 0, limit = Infinity) {
-    if (!amount || !bank.tape || !level) return
+    if (!percent || !bank.tape || !level) return
     const [offset, length] = cuts[cut]
     const source = ctx.createBufferSource()
     source.buffer = bank.tape
@@ -43,8 +51,8 @@ export function nightGlass(nodes: VoiceNodes, bank: ReturnType<typeof glassTape>
     source.playbackRate.value = speed
     const start = playableAt(ctx, when), duration = Math.min(length / speed, limit), end = start + duration
     const gain = output(source, target, end, pan)
-    gain.setValueAtTime(level * amount, start)
-    gain.setValueAtTime(level * amount, end - Math.min(.04, duration / 3))
+    gain.setValueAtTime(level * percent / 100, start)
+    gain.setValueAtTime(level * percent / 100, end - Math.min(.04, duration / 3))
     gain.linearRampToValueAtTime(0, end)
     source.start(start, offset, length)
     source.stop(end)
@@ -52,15 +60,15 @@ export function nightGlass(nodes: VoiceNodes, bank: ReturnType<typeof glassTape>
   return {
     play,
     update(value: number) {
-      amount = value / 100
-      if (amount) ready ??= bank.load()
+      percent = value
+      if (percent && !bank.tape) ready = bank.load()
     },
     // The dial controls the proportion of recorded grains drawn from
     // Icepalace. Live grains retain the water history and its own clock.
     grain() {
-      phase += amount
-      if (phase < 1) return undefined
-      phase -= 1
+      phase += percent
+      if (phase < 100) return undefined
+      phase -= 100
       return bank.grains()
     },
     get ready() { return ready },
