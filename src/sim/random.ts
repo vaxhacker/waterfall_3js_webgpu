@@ -266,6 +266,7 @@ export const lockGroups = {
     ...keys(headworksDefaults),
     'floorDrain',
     'floorRelief',
+    'seasonStrength', 'seasonLength', 'floorErosion', 'debrisRate',
     ...keys(splashDefaults),
     ...keys(rippleDefaults),
     ...keys(whirlDefaults),
@@ -925,6 +926,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // Keep exposure paired with film speed and preserve quiet moments, dormant
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
+  'seasonStrength', 'seasonLength', 'floorErosion', 'debrisRate',
   ...shroomTraits,
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),

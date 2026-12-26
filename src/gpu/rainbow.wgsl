@@ -2,9 +2,20 @@
 // through a scaled Gaussian is another Gaussian. A logistic CDF closely
 // approximates its integral between the lens and the first visible surface.
 // Path length through the cloud, and the distance to its middle.
+// Mist released into a crosswind accelerates over its residence time.
+// Keep the source attached to the falls. Older droplets drift farther
+// downwind, so the *volume* moves while optical angles stay solar.
+fn prismDrift(age:f32)->vec2f{
+  let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
+  let front=2.*PI*paceCome(g.breeze.x*g.cycle.x/g.breeze.w,PACE_GUSTS);
+  let gust=1.+g.breeze.z*.35*sin(front-age);
+  return g.prismCenter.w*gust*(age-log(1.+1.2*age)/1.2)*
+         (vec2f(g.physics.y,0.)+axis*g.prismExtent.w);
+}
 fn mistSpan(dir:vec3f,stop:f32)->vec2f {
   let v=dir*g.prismExtent.xyz;
-  let q=(g.eye.xyz-g.prismCenter.xyz)*g.prismExtent.xyz;
+  let shift=prismDrift(1.2);
+  let q=(g.eye.xyz-g.prismCenter.xyz-vec3f(shift.x,0.,shift.y))*g.prismExtent.xyz;
   let rate=max(.001,length(v));
   let t=-dot(q,v)/(rate*rate);
   let d=q+t*v;
@@ -16,7 +27,8 @@ fn airborneSpray()->f32 {return g.optics.w*.74+g.fx.z*.55*sqrt(max(.0,g.fluid.x)
 fn mistBillow(p:vec3f)->f32 {
   if(g.prismCenter.w<=.001){return 1.;}
   let wind=g.eye.w*g.prismExtent.w;
-  let samplePoint=p.xy+.38*p.zy+wind*vec2f(-1.,.15);
+  let carry=prismDrift(clamp(.7+.31*(p.y-poolStage()),0.,2.8));
+  let samplePoint=p.xy+.38*p.zy+wind*vec2f(-1.,.15)-vec2f(carry.x+.38*carry.y,0.);
   let billow=fbm(samplePoint*.46+.08*vec2f(wind,0.));
   let flecks=noise(samplePoint*3.2-vec2f(0.,wind*.83));
   return mix(1.,smoothstep(.25,.73,billow+.19*(flecks-.5))*1.48,g.prismCenter.w);

@@ -1470,6 +1470,7 @@ export class Lab {
     // Stills, fixed-size recordings and scored tests keep the full reflection.
     renderer.geometryScale = this.stats.onFrame ? originalScale : this.geometry.scale(!!this.capture || !!this.recordSize)
     renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
+    this.stage.fixedRays = !!this.capture || !!this.recordSize
     renderer.finishTrees = !!this.capture
     renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
     const growing = this.stage.draw(
@@ -1958,7 +1959,7 @@ export class Lab {
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
         this.budget.rays.sample(this.fps, this.pacer.gpuMs, this.budget.rayTarget,
-          measuring && this.measuringFrame && !this.besideEffect && requested.trace)
+          measuring && this.measuringFrame && !this.besideEffect && requested.trace, this.gpuIdle)
         this.compiled = this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job

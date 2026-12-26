@@ -40,7 +40,8 @@ test('every wave substep uses the discharge arriving on its physics tick', () =>
       }
     }
     grid.advance(device.createCommandEncoder(), sim, s, 24)
-    const data = device.log.uniforms.at(-1)
+    // Each step is 64 floats. A separate 36-float surface update can follow it.
+    const data = device.log.uniforms.findLast(u => u.length >= 64)
     assert.equal(data.length, expected.length * 64)
     for (const [i, value] of expected.entries()) {
       const message = `${side}² with ${substeps} substeps, dispatch ${i}`
@@ -51,7 +52,8 @@ test('every wave substep uses the discharge arriving on its physics tick', () =>
     // last live batch must not be replayed into a replacement scene.
     sim.transit.restore({ seconds: 0, cycles: 0, profile: Array(16).fill(10.5) })
     grid.advance(device.createCommandEncoder(), sim, { ...s, pulse: 0 }, 4)
-    const restored = device.log.uniforms.at(-1)
+    const restored = device.log.uniforms.findLast(u => u.length >= 64)
+    assert.equal(restored.length, substeps * 4 * 64)
     for (let i = 0; i < substeps * 4; i++) assert.equal(restored[i * 64 + 5], 1)
     grid.destroy()
   }
