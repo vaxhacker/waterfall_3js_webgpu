@@ -10,7 +10,7 @@ import './mix-transport'
 import styles from './styles/mix-controls.css'
 import layout from './styles/mix-layout.css'
 
-const names = /^(a ?b( mix)?|mix|crossfader|sweep|loop)$/
+const names = /^(a ?b( mix)?|mix|crossfader|sweep|loop|toaster|video toaster)$/
 /** Whether a search asks for the A/B mix. */
 export const namesMix = (query: string) => names.test(query.toLowerCase().replace(/[^a-z]+/g, ' ').trim())
 
@@ -79,7 +79,9 @@ export class MixControls extends MixPart {
         <mix-scene side="A" .mix=${mix}></mix-scene>
         <mix-fader .mix=${mix}></mix-fader>
         <mix-scene side="B" .mix=${mix}></mix-scene>
-        <footer><mix-transport .mix=${mix}></mix-transport></footer>
+        <footer><mix-transport .mix=${mix}></mix-transport>
+          <button class="toaster" @click=${() => emit(this, 'show-toaster', false)}>TOASTER</button>
+        </footer>
         <mix-loop .mix=${mix}></mix-loop>
       </section>
       <div><mix-blend .mix=${mix}></mix-blend></div>`

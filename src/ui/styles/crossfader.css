@@ -81,3 +81,11 @@ aside.glass {
   }
 }
 aside .apply { white-space: normal; overflow-wrap: anywhere; }
+aside.switcher { width: min(368px, 100%); padding: 0; border: none; border-radius: 7px; }
+footer button.toaster { font: italic 900 12px Arial,sans-serif; color: #ffe4aa; background: #25334d; box-shadow: inset 0 -3px #ff9350; }
+footer button.toaster[aria-expanded=true] { color: #081628; background: #7df3dc; }
+@container (width > 704px) {
+  section { grid-template-columns: 16% minmax(0, 1fr) 16%; gap: 6px 8px; }
+  footer { gap: 4px; }
+  footer button { padding-inline: 6px; }
+}

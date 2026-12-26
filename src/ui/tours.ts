@@ -13,7 +13,6 @@ import './cue-rhythm'
 import './follow-action'
 import './transition-fields'
 import './video-transition'
-import type { VideoTransitionPicker } from './video-transition'
 import { videoDiagram } from './video-diagram'
 import type { Switcher, VideoTransition } from '../sim/switcher'
 import './shot-controls'
@@ -23,7 +22,7 @@ import type { Intro } from '../sim/tour-intro'
 import type { TourPosition } from '../sim/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { skipUnused } from '../sim/config'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
 import { initialClock, presets, type Settings } from '../sim/settings'
@@ -207,7 +206,7 @@ export const isRange = (field: unknown): field is HTMLInputElement => field inst
  * custom captured settings. Only explicit load and play cross the boundary. */
 export class TourEditor extends LitElement {
   static override properties = {
-    scrub: { attribute: false }, liveSwitch: { attribute: false },
+    toaster: { state: true }, scrub: { attribute: false }, liveSwitch: { attribute: false },
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
     settings: { attribute: false }, player: { attribute: false }, touring: { attribute: false }, playing: { type: Boolean },
@@ -215,6 +214,7 @@ export class TourEditor extends LitElement {
   }
   static override styles = [...foundation, actions, toursStyles]
   declare draft: Tour
+  declare private toaster: { from: Cue, to: Cue, opener: HTMLElement } | undefined
   declare liveSwitch?: () => Switcher | undefined
   declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement) => void
   private readonly monitor = createRef<HTMLCanvasElement>()
@@ -293,6 +293,9 @@ export class TourEditor extends LitElement {
       }
       this.picked = false
     }
+    const next = this.interval.next
+    if (this.toaster && (this.toaster.from !== this.active || next === undefined || this.toaster.to !== this.draft.cues[next]))
+      this.toaster = undefined
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -479,6 +482,13 @@ export class TourEditor extends LitElement {
       ? { index: this.activeCue, offset: this.offset + next.hold - cue.hold } : undefined
     const cues = [...this.draft.cues]
     cues[this.activeCue] = next
+    // Keep the uncommitted look while timing the same exit, including a
+    // one-cue loop. Changing mode, replacing a scene or reordering still
+    // invalidates the preview in willUpdate.
+    const desk = this.toaster
+    if (desk?.from === cue && patch.mode === undefined) {
+      this.toaster = { ...desk, from: next, to: desk.to === cue ? next : desk.to }
+    }
     this.updateDraft({ cues }, place)
   }
   focusIntro() {
@@ -674,8 +684,30 @@ export class TourEditor extends LitElement {
           this.revise(tour)
         }}/></label>`
   }
-  private chooseVideo({ detail }: CustomEvent<HTMLSelectElement>) {
-    void this.renderRoot.querySelector<VideoTransitionPicker>('video-transition')?.open(detail)
+  private chooseVideo(opener: HTMLElement) {
+    const next = this.interval.next
+    const to = next === undefined ? undefined : this.draft.cues[next]
+    if (to) this.toaster = { from: this.active, to, opener }
+  }
+  private closeToaster() {
+    const opener = this.toaster?.opener
+    this.toaster = undefined
+    if (opener?.isConnected) {
+      focusWindow(opener)
+      opener.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  private readonly previewVideo = (sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement }) => {
+    if (!sample) return this.scrub?.()
+    const { video, position, screen } = sample
+    const { index, cue } = this.interval
+    const { out, in: arrival } = cue
+    if (!this.toaster || !(out + arrival)) return
+    const elapsed = !out || !arrival ? position * (out + arrival)
+      : position < .5 ? position * 2 * out : out + (position * 2 - 1) * arrival
+    const cues = [...this.draft.cues]
+    cues[index] = { ...cue, mode: 'Video transition', video }
+    this.scrub?.({ tour: { ...this.draft, cues }, index, offset: cue.hold + elapsed }, screen)
   }
   private inspector() {
     const { cues } = this.draft
@@ -714,17 +746,12 @@ export class TourEditor extends LitElement {
       </section>
       <section class="timing" ?data-selected=${showExit}>
         <h3>Timing <span>${timecode(start)} – ${timecode(exit + duration)}</span></h3>
-        <transition-fields .video=${!!after} @choose-video=${this.chooseVideo} .cue=${i + 1} .options=${item} .label=${`Transition ${i + 1}`}
+        <transition-fields .video=${!!after} @choose-video=${(e: CustomEvent<HTMLSelectElement>) => this.chooseVideo(e.detail)} .cue=${i + 1} .options=${item} .label=${`Transition ${i + 1}`}
           .heading=${after ? 'To ' + after.scene : 'Exit off · Last scene'}
           @transition-change=${(e: CustomEvent<Partial<SlideOptions>>) => this.edit(e.detail)}>${this.hold()}</transition-fields>
-        ${after ? html`<video-transition .compact=${!item.video} .recipe=${item.video} .live=${this.liveSwitch}
-          .owner=${item} .destination=${after} .label=${`Cue ${i + 1} → Cue ${next! + 1}`}
-          .action=${`Apply to cue ${i + 1}`}
-          @video-change=${({ detail }: CustomEvent<VideoTransition>) => {
-            if (this.active !== item || this.interval.next !== next || this.draft.cues[next!] !== after) return
-            this.finish()
-            this.edit({ mode: 'Video transition', video: { ...detail } })
-          }}></video-transition>` : nothing}
+        ${after ? html`<button class="toaster" aria-expanded=${!!this.toaster}
+          @click=${(e: Event) => this.toaster ? this.closeToaster() : this.chooseVideo(e.currentTarget as HTMLElement)}>
+          TOASTER · ${item.video?.name ?? 'Wipes & moves'}</button>` : nothing}
         ${balance ? html`<label class="balance" style=${`--at:${100 * item.out / join}%`}>
           <span>Balance <b>${hundredths(join)} s</b></span>
           <div class="handoff">
@@ -759,7 +786,15 @@ export class TourEditor extends LitElement {
         <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) => this.edit({accentWindow:e.detail})}></cue-rhythm>
       </section>
       <section class="shape">
-        ${item.video ? html`<div class="video-exit">
+        ${this.toaster && after && next !== undefined ? html`<video-transition .recipe=${item.video} .live=${this.liveSwitch}
+          .label=${`Cue ${i + 1} → ${next + 1}`} .action=${`Apply to cue ${i + 1}`}
+          .previewVideo=${this.previewVideo} @close-toaster=${this.closeToaster}
+          @video-change=${({ detail }: CustomEvent<VideoTransition>) => {
+            if (this.active !== item || this.interval.next !== next || this.draft.cues[next] !== after) return
+            this.closeToaster()
+            this.finish()
+            this.edit({ mode: 'Video transition', video: { ...detail } })
+          }}></video-transition>` : item.video ? html`<div class="video-exit">
           <strong>${item.video.name} · ${after ? join.toFixed(2) + ' s' : 'Exit off'}</strong>
           ${videoDiagram(item.video, showExit ? transitionClock(item, this.offset - item.hold).progress * 100 : 50)}
           <span>${after ? 'Drag the playhead across the exit to see both scenes.' : 'Add a scene or loop the tour to use this exit.'}</span>

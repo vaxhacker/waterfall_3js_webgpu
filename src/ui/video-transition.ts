@@ -1,192 +1,209 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import type { VideoFeed } from '../gpu/video-monitor'
+import type { Crossfader } from '../sim/crossfader'
 import {
-  copyVideoTransition, defaultVideoTransition, readVideoTransition, switcherFor,
-  videoMoves, videoWipes, type Switcher, type VideoName, type VideoTransition,
+  copyVideoTransition, dialsOf, isLayer, switcherDefaults, switcherFor,
+  videoMoves, videoWipes, videoLayers, type Switch, type Switcher, type VideoTransition,
 } from '../sim/switcher'
 import { emit, focusWindow } from './events'
-import { foundation } from './foundation'
-import { requiredElements } from './required-element'
+import { MixPart, refreshMix } from './mix-part'
+import './switcher-parts'
 import { switchMark } from './switcher-marks'
 import { videoDiagram } from './video-diagram'
 import { videoFields } from './video-fields'
+import { videoLength } from './video-transport'
 import styles from './styles/video-transition.css'
 
-const banks = { Wipes: videoWipes, Moves: videoMoves }
+const banks = { Wipes: videoWipes, Moves: videoMoves, Layers: videoLayers }
 type Bank = keyof typeof banks
-const bankOf = (name: VideoName): Bank => videoMoves.some(n => name === n) ? 'Moves' : 'Wipes'
+const bankOf = (name: Switch): Bank => isLayer(name) ? 'Layers' : videoMoves.some(n => name === n) ? 'Moves' : 'Wipes'
 
-/** Both A/B and a tour cue supply a destination and receive a single edited
- * copy. No live commands, armed timers or running scene references go back.
- *
- * @fires video-change the confirmed VideoTransition
- */
-export class VideoTransitionPicker extends LitElement {
-  static override styles = [...foundation, styles]
-  static override properties = {
+/** A live desk takes its position and picture from the rail. A preview owns
+ * only a recipe and a local T-bar. Nothing reaches the destination until Apply. */
+export class VideoTransitionPicker extends MixPart {
+  static override styles = [...super.styles, styles]
+  static override properties: PropertyDeclarations = {
     recipe: { attribute: false }, live: { attribute: false }, label: {}, action: {},
-    owner: { attribute: false }, destination: { attribute: false }, compact: { type: Boolean },
+    watchVideo: { attribute: false }, black: { type: Boolean },
     draft: { state: true }, bank: { state: true }, position: { state: true }, warning: { state: true },
   }
+  declare previewVideo?: (sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement }) => void
   declare recipe?: VideoTransition | undefined
-  declare live?: Switcher | (() => Switcher | undefined) | undefined
-  declare label?: string
-  declare action?: string
-  declare owner?: unknown
-  declare destination?: unknown
-  declare compact?: boolean
-  declare private draft?: VideoTransition | undefined
+  declare live?: () => Switcher | undefined
+  declare label: string
+  declare action: string
+  declare watchVideo?: VideoFeed
+  declare black?: boolean
+  declare private draft: Switcher
   declare private bank: Bank
   declare private position: number
   declare private warning: string
-  private start: { from: unknown, to: unknown, label: string | undefined, look: string } | undefined
-  private opener: HTMLElement | undefined
-  private watches: AbortController | undefined
+  private release: (() => void) | undefined
+  private feed: VideoFeed | undefined
+  private scrubbing = false
 
-  private get sheet() { return requiredElements(this.renderRoot)('#sheet') }
-  private get changed() {
-    const saved = this.start
-    return saved && (this.owner !== saved.from || this.destination !== saved.to ||
-      saved.label !== this.label || saved.look !== JSON.stringify(this.recipe))
+  protected reads(mix: Crossfader) {
+    return [mix.switcher, mix.dial, mix.holdBaseAudio, mix.running, mix.side]
   }
-  async open(opener?: HTMLElement) {
-    this.opener = opener ?? this.renderRoot.querySelector<HTMLElement>('.edit') ?? undefined
-    this.start = { from: this.owner, to: this.destination, label: this.label, look: JSON.stringify(this.recipe) }
-    this.warning = ''
-    this.position = 50
-    this.select(this.recipe ?? defaultVideoTransition)
-    await this.updateComplete
-    if (!this.isConnected || !this.start) return
-    this.watches?.abort()
-    this.watches = new AbortController()
-    const { signal } = this.watches
-    const size = new ResizeObserver(this.place)
-    size.observe(this.sheet)
-    signal.addEventListener('abort', () => size.disconnect())
-    window.addEventListener('resize', this.place, { signal })
-    window.visualViewport?.addEventListener('resize', this.place, { signal })
-    this.sheet.showPopover()
-    this.place()
-    const tile = this.renderRoot.querySelector<HTMLButtonElement>('.grid [aria-pressed=true]')
-    if (tile) {
-      focusWindow(tile)
-      tile.scrollIntoView({ block: 'nearest' })
-    }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    this.draft ??= this.recipe ? switcherFor(this.recipe) : { ...switcherDefaults }
+    this.bank ??= bankOf(this.mix?.switcher?.name ?? this.draft.name)
+    this.position ??= .5
   }
-  private readonly place = () => {
-    const frame = this.opener?.getBoundingClientRect()
-    const wide = window.visualViewport?.width ?? window.innerWidth
-    const high = window.visualViewport?.height ?? window.innerHeight
-    if (!frame || !this.start) return
-    // Prefer the edge of the whole A/B settings panel over its narrower
-    // select. Leave the live fader and Stop exposed when there is room.
-    const root = this.getRootNode()
-    const panel = root instanceof ShadowRoot ? root.host.closest('aside') : undefined
-    const anchor = panel?.getBoundingClientRect() ?? frame
-    const left = anchor.left - 16, right = wide - anchor.right - 16
-    const beside = Math.max(left, right) >= 350
-    const width = Math.min(526, beside ? Math.max(left, right) : wide - 12)
-    const sheet = this.sheet
-    sheet.style.width = width + 'px'
-    const rail = panel?.parentElement?.getBoundingClientRect()
-    const bottom = rail && rail.top > 245 ? rail.top-6 : high-6
-    const space = beside ? bottom - 10 : Math.min(bottom-6, Math.max(240, high*.62))
-    sheet.style.maxHeight = space + 'px'
-    sheet.style.left = (beside ? (left > right ? anchor.left-width-8 : anchor.right+8) : (wide-width)/2) + 'px'
-    const y = beside ? Math.min(frame.top-80, bottom-2-sheet.offsetHeight) : bottom-sheet.offsetHeight
-    sheet.style.top = Math.max(6, y) + 'px'
+  protected override firstUpdated() {
+    const key = this.renderRoot.querySelector<HTMLElement>('.grid [aria-pressed=true], .grid [tabindex="0"]')
+    if (key) focusWindow(key)
+    this.scrollIntoView({ block: 'nearest' })
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.requestUpdate()
   }
   override disconnectedCallback() {
-    this.clean()
+    this.endPreview()
+    this.release?.()
+    this.release = this.feed = undefined
     super.disconnectedCallback()
   }
-  private clean() {
-    this.watches?.abort()
-    this.watches = this.start = undefined
-    this.opener = undefined
-    this.draft = undefined
+  protected override updated() {
+    if (!this.isConnected || this.feed === this.watchVideo) return
+    this.release?.()
+    this.feed = this.watchVideo
+    const canvas = this.renderRoot.querySelector('canvas')
+    this.release = canvas ? this.feed?.(canvas) : undefined
   }
-  private dismiss() {
-    const opener = this.opener
-    this.sheet.hidePopover()
-    if (opener?.isConnected) focusWindow(opener)
-  }
-  private apply() {
-    if (!this.draft || this.changed) return
-    const recipe = readVideoTransition(this.draft)
-    this.dismiss()
-    emit(this, 'video-change', recipe)
-  }
-  private select(look: VideoTransition) {
-    this.draft = { ...look }
-    this.bank = bankOf(look.name)
-    this.warning = ''
+  private set(patch: Partial<Switcher>) {
+    if (this.mix) {
+      this.mix.switchTo(patch)
+      this.changed()
+    } else {
+      this.draft = { ...this.draft, ...patch }
+      this.warning = ''
+    }
   }
   private copy() {
-    const live = typeof this.live === 'function' ? this.live() : this.live
-    const value = live && copyVideoTransition(live)
-    if (value) this.select(value)
-    else this.warning = 'Choose a live wipe or move first.'
+    const live = this.live?.()
+    const recipe = live && copyVideoTransition(live)
+    if (!recipe) {
+      this.warning = 'Choose a live wipe or move first.'
+      return
+    }
+    this.set(switcherFor(recipe))
+    this.bank = bankOf(recipe.name)
   }
   private key(e: KeyboardEvent) {
-    e.stopPropagation()
     if (e.key === 'Escape') {
       e.preventDefault()
-      this.dismiss()
+      e.stopPropagation()
+      emit(this, 'close-toaster', null)
       return
     }
     const tiles = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('.grid button')]
-    const at = tiles.findIndex(el => el === e.target)
+    const at = e.target instanceof HTMLButtonElement ? tiles.indexOf(e.target) : -1
     if (at < 0) return
     const cols = tiles.filter(el => el.offsetTop === tiles[0]?.offsetTop).length
     const goal = { ArrowLeft: at-1, ArrowRight: at+1, ArrowUp: at-cols, ArrowDown: at+cols,
       Home: 0, End: tiles.length-1 }[e.key]
     if (goal === undefined) return
     e.preventDefault()
+    e.stopPropagation()
     tiles[goal]?.focus()
   }
-  private contents(draft: VideoTransition) {
-    const names = banks[this.bank]
-    const currentBank = this.bank === bankOf(draft.name)
-    return html`<header>
-        <h2>Video transition</h2>
-        <span>${this.start?.label}</span>
-      </header>
-      <div class="body">
-        <div class="banks" role="group" aria-label="Video styles">
-          ${(['Wipes', 'Moves'] as const).map(bank => html`<button type="button" aria-pressed=${bank === this.bank}
-            @click=${() => { this.bank = bank }}>${bank}</button>`)}
-          ${this.live ? html`<button type="button" class="copy" @click=${this.copy}>Copy from live</button>` : nothing}
-        </div>
-        <div class="grid" role="group" aria-label=${this.bank}>
-          ${names.map((name, i) => html`<button type="button" aria-pressed=${name === draft.name}
-            tabindex=${(currentBank ? name === draft.name : !i) ? 0 : -1}
-            @click=${() => this.select(copyVideoTransition({ ...switcherFor(draft), name }) ?? { name })}>
-            ${switchMark(name)}<span>${name}</span></button>`)}
-        </div>
-        <div class="preview">
-          ${videoDiagram(draft, this.position)}
-          <label><strong>${draft.name}</strong>Illustration · ${this.position}%
-            <input type="range" min="0" max="100" aria-label="Scrub illustration"
-              .value=${String(this.position)} @input=${(e: Event) => { this.position = (e.target as HTMLInputElement).valueAsNumber }} />
-          </label>
-        </div>
-        <div class="trim">${videoFields(switcherFor(draft), (key, value) => { this.draft = { ...draft, [key]: value } })}</div>
-        ${this.warning ? html`<p role="status">${this.warning}</p>` : nothing}
-      </div>
-      <footer>
-        ${this.changed ? html`<span role="alert">Destination changed. Reopen to edit.</span>` : nothing}
-        <slot name="transport"></slot>
-        <button type="button" @click=${this.dismiss}>Cancel</button>
-        <button class="apply" type="button" ?disabled=${!!this.changed} @click=${this.apply}>${this.action ?? 'Apply'}</button>
-      </footer>`
+  private move(value: number, slide: boolean) {
+    if (this.mix) {
+      if (slide) {
+        this.mix.follow(value)
+        refreshMix()
+      } else {
+        this.mix.seek(value)
+        this.changed()
+      }
+      return
+    }
+    this.position = value
+    if (!this.scrubbing) return
+    const video = copyVideoTransition(this.draft)
+    const screen = this.renderRoot.querySelector('canvas')
+    if (video && screen) this.previewVideo?.({ video, position: value, screen })
+  }
+  private endPreview = () => {
+    if (!this.scrubbing) return
+    this.scrubbing = false
+    this.previewVideo?.()
   }
   protected override render() {
-    return html`${this.compact ? nothing : html`<button type="button" class="edit" aria-haspopup="dialog" aria-expanded=${!!this.start}
-        @click=${() => this.open()}>${this.recipe ? html`${switchMark(this.recipe.name)}${this.recipe.name} · Edit` : 'Video transition…'}</button>`}
-      <div id="sheet" popover="auto" role="dialog" aria-label=${'Video transition · ' + (this.label ?? '')}
-        @keydown=${this.key} @beforetoggle=${(event: ToggleEvent) => { if (event.newState === 'closed') this.clean() }}>
-        ${this.draft ? this.contents(this.draft) : nothing}
-      </div>`
+    const { mix } = this
+    const look = mix?.switcher ?? this.draft
+    const p = mix?.dial ?? this.position
+    const chosen = mix && !mix.switcher ? undefined : look.name
+    const current = chosen && bankOf(chosen) === this.bank
+    const names = banks[this.bank]
+    const controls = chosen && dialsOf(chosen).length
+    const recipe = copyVideoTransition(look)
+    return html`<article aria-label="TOASTER" @keydown=${this.key}>
+      <header>
+        <h3><i></i>TOASTER</h3>
+        <span class="lamp" ?data-live=${!!mix}>${mix ? 'Live' : 'Preview'}</span>
+        <button class="close" aria-label="Close TOASTER" @click=${() => emit(this, 'close-toaster', null)}>×</button>
+      </header>
+      <div class="panel">
+        <div class="console">
+          <div class="display">
+            <div class="screen">
+              ${!mix && recipe ? videoDiagram(recipe, p * 100) : nothing}
+              <canvas ?hidden=${!mix} aria-label=${mix ? 'Program output' : 'Tour preview'}></canvas>
+            </div>
+            <div class="readout">
+              <small title=${this.label}>${this.label}</small>
+              <strong>${chosen ?? 'Pick a key'}</strong>
+              <output>${Math.round(p * 100)}% B</output>
+            </div>
+          </div>
+          <div class="banks" role="group" aria-label="Video styles">
+            ${(Object.keys(banks) as Bank[]).filter(b => mix || b !== 'Layers').map(b => html`<button
+              aria-pressed=${b === this.bank} @click=${() => { this.bank = b }}>${b}</button>`)}
+          </div>
+          <div class="grid" data-bank=${this.bank} role="group" aria-label=${this.bank}>
+            ${names.map((name, i) => html`<button aria-label=${name} title=${name} aria-pressed=${chosen === name}
+              tabindex=${(current ? name === chosen : !i) ? 0 : -1} @click=${() => this.set({ name })}>
+              ${switchMark(name)}<span>${name}</span></button>`)}
+          </div>
+        </div>
+        <switcher-lever .position=${p}
+          .hint=${mix ? 'Push up to B or pull down to A. Moves the live fader.' : 'Push up to B or pull down to A. Preview only.'}
+          @pointerdown=${(e: PointerEvent) => {
+            if (mix?.running) { mix.stop(); this.changed() }
+            if (!mix && e.isPrimary && e.composedPath()[0] instanceof HTMLInputElement) {
+              this.scrubbing = true
+              this.move(p, false)
+            }
+          }}
+          @pointerup=${this.endPreview} @pointercancel=${this.endPreview} @lostpointercapture=${this.endPreview}
+          @bar-slide=${(e: CustomEvent<number>) => this.move(e.detail, true)}
+          @bar-seek=${(e: CustomEvent<number>) => this.move(e.detail, false)}></switcher-lever>
+      </div>
+      ${controls ? html`<details>
+        <summary>Adjust ${chosen}</summary>
+        <div class="trim">${videoFields(look, (key, value) => this.set({ [key]: value }))}
+          ${chosen?.endsWith('key') ? html`<label><input type="checkbox" .checked=${look.invert}
+            @change=${() => this.set({ invert: !look.invert })}/>Invert key</label>` : nothing}
+        </div>
+      </details>` : nothing}
+      ${this.warning ? html`<p role="status">${this.warning}</p>` : nothing}
+      ${mix?.videoLayer ? html`<label class="audio"><input type="checkbox" .checked=${mix.holdBaseAudio}
+        @change=${() => { mix.holdBaseAudio = !mix.holdBaseAudio; this.changed() }}/>Hold base audio · ${mix.side}</label>` : nothing}
+      <footer>
+        ${mix ? html`${videoLength(mix, () => this.changed())}
+          <button @click=${() => emit(this, 'video-effects', null)}>Effects</button>
+          <button class="fade" aria-pressed=${!!this.black} title="Fade the picture over one second. Audio continues."
+            @click=${() => emit(this, 'program-fade', null)}>${this.black ? 'Fade back up' : 'Fade to Black'}</button>`
+          : html`${this.live ? html`<button @click=${this.copy}>Copy from live</button>` : nothing}
+            <slot name="transport"></slot>
+            <button @click=${() => emit(this, 'close-toaster', null)}>Cancel</button>
+            <button class="apply" @click=${() => emit(this, 'video-change', recipe)}>${this.action}</button>`}
+      </footer>
+    </article>`
   }
 }
 customElements.define('video-transition', VideoTransitionPicker)
