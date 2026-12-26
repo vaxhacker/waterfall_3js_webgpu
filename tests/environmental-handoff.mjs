@@ -414,10 +414,15 @@ async function checkDucking(page) {
     const ctx = new OfflineAudioContext(4, 6 * rate, rate)
     const sink = ctx.createChannelMerger(4)
     sink.connect(ctx.destination)
-    const library = soundLibrary(ctx)
+    // Both comparison tracks need the same first-play fade. A shared
+    // player skips that fade on the second deck because a real transition
+    // would crossfade it in. Share only the noise and impulse waveforms.
+    const libraries = [soundLibrary(ctx), soundLibrary(ctx)]
+    libraries[1].noise = libraries[0].noise
+    libraries[1].gorge = libraries[0].gorge
     const decks = [0, 2].map((offset) => {
       const split = ctx.createChannelSplitter(2)
-      const deck = createStudio(ctx, split, library)
+      const deck = createStudio(ctx, split, libraries[offset / 2])
       split.connect(sink, 0, offset)
       split.connect(sink, 1, offset + 1)
       return deck
@@ -460,6 +465,7 @@ async function checkDucking(page) {
       for (const deck of decks) deck.schedule(time)
     }
     tick(0)
+    await Promise.all(decks.map(deck => deck.ready))
     const pauses = []
     for (let i = 1; i < 150; i++)
       pauses.push(
@@ -474,7 +480,7 @@ async function checkDucking(page) {
     const [buffer] = await Promise.all([ctx.startRendering(), ...pauses])
     chain.disconnect()
     for (const deck of decks) deck.close()
-    library.close()
+    for (const library of libraries) library.close()
     function delta(start, end) {
       const energies = [0, 2].map((offset) => {
         let total = 0

@@ -14,6 +14,8 @@ import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
+import { emit } from './events'
+import { mixKey, type Bus } from '../sim/mixer'
 import { AudioPanel } from './audio-panel'
 import { trackName } from '../sim/insert-design'
 import rackStyles from './styles/app-rack.css'
@@ -254,16 +256,34 @@ export class InstrumentView extends AudioPanel {
   protected override get audioView() {
     return this.spec.bus
   }
+  private async showChannel(track: Bus) {
+    if (this.spec.console) {
+      emit(this, 'open-mixer', mixKey(track, 'Dry'))
+      return
+    }
+    this.effects.openStrip(track)
+    await this.updateComplete
+    const heading = this.renderRoot.querySelector<HTMLButtonElement>('.channel-name button')
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView({ block: 'start', inline: 'nearest' })
+  }
+
   protected override render() {
     if (!studiosReady()) return this.missing
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
-    if(!this.standalone || !track || this.spec.console) return this.instrument()
+    if (!this.standalone || !track) return this.instrument()
+    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel(track)}>
+      <span>${trackName(track)}</span>
+      <strong>${this.spec.console ? 'Open Mixer ↗' : 'Channel & FX ↓'}</strong>
+    </button>`
+    if (this.spec.console) return html`<div class="console-face">${jump}${this.instrument()}</div>`
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
+      ${jump}
       ${this.instrument()}
       ${this.effects.channel(track, {
-        scene: this.sceneName, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
+        scene: this.owner ?? this.sceneName, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
         enabled: this.audible, paused: !this.playing,
       })}
       ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
@@ -281,8 +301,9 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const definition = definitionOf(this.app)
-    // A sound app gets the transport and the meters, as the older ones do below.
-    if (definition && definition.group !== 'Sound') return this.defined(definition)
+    // Source editors use the transport and meter bindings below. Scene-wide
+    // controls such as PUREMOODS use their declared authored/live inputs.
+    if (definition && !definition.bus) return this.defined(definition)
     const tag = definition ? unsafeStatic(definition.element) : elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`

@@ -4,11 +4,12 @@
 
 Next: [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
-## Three layers
+## Application layers
 
 ![The shell uses the interface, the renderer and the simulation. Interface and renderer both import the simulation, which imports neither.](layers.svg)
 
-- **[Simulation](../../src/sim)** holds the settings, the water, the sound, tours and saves. It never imports the other two, so all of it except sound and capture runs in plain Node. Most tests use that.
+- **[Audio processing](../../src/audio/README.md)** holds reusable microphone DSP. The simulation and interface can both use it.
+- **[Simulation](../../src/sim)** holds the settings, the water, the audio engine, tours and saves. It never imports the interface or renderer, so all of it except sound and capture runs in plain Node. Most tests use that.
 - **[Renderer](../../src/gpu)** draws one scene with WebGPU. It reads settings and simulation state and never changes a setting. One file, [pool-monitor.ts](../../src/gpu/pool-monitor.ts), borrows a drawing helper from the interface.
 - **[Interface](../../src/ui)** is Lit elements: typed properties in, events out. Eight imports reach into the renderer, for monitors and object shapes.
 - **The shell** is [main.ts](../../src/main.ts) (windows, keys, tours, A/B, links) and [lab.ts](../../src/lab.ts) (device, frame loop, tools, capture).
@@ -118,6 +119,8 @@ The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool fro
 
 ## Sound and sidechain
 
+See the [audio code map](../../src/audio/README.md) for file ownership, layout rules and test commands by symptom.
+
 ![The stereo mix feeds speakers, optional recording and the Mix detector. External inputs feed analysis only. Water events reach the same follower directly. Its value drives modulation.](audio.svg)
 
 The [Mixer](../../src/ui/mixer.ts) and the sound apps reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/sim/strip-catalog.ts) sets the order of the strips and the [mixer definitions](../../src/sim/mixer.ts) their routing and reset values.
@@ -126,7 +129,7 @@ Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../
 
 A strip passes its [effects](../../src/sim/insert.ts), balance and sends, then a shared bus, the Master and the crossfader. PAN•FORD is the exception. It has its own road to the crossfader, so nothing may assume that all sound passes the bus.
 
-The effects run on the audio thread. Each processor is one function sent as text, so it can use nothing from outside itself. Node tests cannot see that mistake. The browser can.
+Worklet code runs on the audio thread in a separate scope. Include every helper in the generated source, as the [mic processor](../../src/audio/field/room-processor.ts) does. Exercise the bundled version in Chrome.
 
 [`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
 

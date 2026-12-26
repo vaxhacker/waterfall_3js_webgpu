@@ -417,7 +417,12 @@ export async function checkFieldRecorder(page) {
     await takes.selectOption({ label: 'Glass rain' })
     assert.equal(await host.evaluate(el => el.settings.audioFieldTake), 5)
     await desk.locator('.take').getByText('Quad', { exact: true }).waitFor()
+    const pickup = desk.locator('field-pickup')
+    const meter = pickup.getByRole('meter')
+    assert.equal(await pickup.getByRole('img').count(), 4)
+    assert.equal(await meter.getAttribute('aria-valuetext'), 'Off')
     await takes.selectOption({ label: 'Flowing water' })
+    assert.equal(await pickup.getByRole('img').count(), 2)
     const mic = desk.locator('.strip').first()
     await desk.getByRole('button', { name: 'Remove mic 1' }).click()
     assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isDisabled(), true)
@@ -494,6 +499,35 @@ export async function checkFieldRecorder(page) {
       el.running = true
     })
     await map.locator('[data-ir]').waitFor()
+    await host.evaluate(el => el.reading.source.levels.set([.5, .125]))
+    await pickup.locator('[aria-valuetext="-6 dB"]').waitFor()
+    await desk.getByRole('button', { name: /^Select mic 2,/ }).click()
+    await pickup.locator('[aria-valuetext="-18 dB"]').waitFor()
+    await desk.getByRole('button', { name: 'Channel', exact: true }).click()
+    await desk.getByRole('button', { name: 'Mute mic 2' }).click()
+    await pickup.locator('[aria-valuetext="Muted"]').waitFor()
+    assert.equal(await meter.getAttribute('aria-valuenow'), '-60')
+    await desk.getByRole('button', { name: 'Solo mic 2' }).click()
+    await pickup.locator('[aria-valuetext="-18 dB"]').waitFor()
+    await desk.getByRole('button', { name: /^Select mic 1,/ }).click()
+    await pickup.locator('[aria-valuetext="Solo 2"]').waitFor()
+    await desk.getByRole('button', { name: /^Select mic 2,/ }).click()
+    await desk.getByRole('button', { name: 'Mute mic 2' }).click()
+    await desk.getByRole('button', { name: /^Select mic 1,/ }).click()
+    await pickup.locator('[aria-valuetext="-6 dB"]').waitFor()
+    await desk.getByRole('button', { name: 'Position', exact: true }).click()
+    for (const width of [320, 390, 900]) {
+      await host.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+      const box = await desk.evaluate(el => [el.clientWidth, el.scrollWidth])
+      assert.equal(box[0], box[1], 'mic desk must fit at ' + width)
+      const stage = await map.boundingBox(), display = await pickup.boundingBox()
+      assert.ok(Math.abs(stage.y + stage.height - display.y) < 12)
+      assert.ok(Math.abs(stage.width - display.width) < 2)
+      if (width < 400) {
+        const blend = await desk.locator('.blend').boundingBox()
+        assert.ok(Math.abs(display.y + display.height - blend.y) < 12)
+      }
+    }
     await map.screenshot({ path: '.cache/field-reflections.png' })
     for (const state of ['loading', 'fallback', 'unavailable', 'paused']) {
       await host.evaluate((el, state) => {
@@ -509,6 +543,8 @@ export async function checkFieldRecorder(page) {
     }
     await desk.getByRole('button', { name: 'Original', exact: true }).click()
     await map.locator('[data-ir]').waitFor({ state: 'detached' })
+    await pickup.locator('[aria-valuetext="Bypass"]').waitFor()
+    assert.equal(await meter.getAttribute('aria-valuenow'), '-60')
     console.log('Field recorder waveform, dry meters, exact entry, routing, visibility and 245–940 px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())
