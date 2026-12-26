@@ -1,4 +1,5 @@
 export const photoEdges = [0, 1920, 3840, 7680, 11520, 15360] as const
+export const photoBounces = [1, 2, 3, 4, 6] as const
 export const photoSamples = [1, 2, 4, 8, 16, 32, 64, 128] as const
 
 export const shutterCurves = ['Even', 'Soft edges', 'Front sync', 'Rear sync', 'Strobe'] as const
@@ -29,6 +30,7 @@ export type PhotoOptions = {
   samples: (typeof photoSamples)[number]
   budget: keyof typeof photoBudgets
   pathTracing?: boolean
+  bounces?: (typeof photoBounces)[number]
   shutter?: keyof typeof photoShutters
   curve?: ShutterCurve
 }
@@ -42,6 +44,7 @@ export interface PhotoPlan {
   readonly stride: number
   readonly exposures: number
   readonly pathTracing?: boolean
+  readonly bounces?: number
   readonly duration?: number
   readonly curve?: ShutterCurve
 }
@@ -60,6 +63,7 @@ export function photoPlan(
     ![sourceWidth, sourceHeight].every((x) => Number.isSafeInteger(x) && x > 0 && x <= 32768) ||
     (options.pathTracing !== undefined && typeof options.pathTracing !== 'boolean') ||
     !photoEdges.includes(options.edge) ||
+    (options.bounces !== undefined && !photoBounces.includes(options.bounces)) ||
     !photoSamples.includes(options.samples) ||
     !Object.hasOwn(photoBudgets, options.budget) ||
     (options.shutter !== undefined && !Object.hasOwn(photoShutters, options.shutter)) ||
@@ -102,7 +106,7 @@ export function photoPlan(
     passHeight: Math.ceil(height / stride),
     samples,
     exposures: samples * stride * stride,
-    ...(options.pathTracing && { pathTracing: true }),
+    ...(options.pathTracing && { pathTracing: true, bounces: options.bounces ?? 3 }),
     ...(duration && { duration, curve }),
   }
 }

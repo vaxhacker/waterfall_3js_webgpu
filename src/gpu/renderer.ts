@@ -35,6 +35,7 @@ import { moteUniforms, moteBatches } from '../sim/motes'
 import { oilUniforms } from '../sim/oil'
 import { skyUniforms } from '../sim/sky'
 import { lifeUniforms } from '../sim/life'
+import { LightGrid, WaterHistory } from './light-grid'
 import { shroomUniforms } from '../sim/shroom-traits'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
@@ -512,6 +513,9 @@ export class Renderer {
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
+  private lightGrid?: LightGrid
+  private waterHistory?: WaterHistory
+  private readonly unusedHistory: GPUBuffer
   private bindings?: ReturnType<Renderer['makeBindings']>
   private dyeAtlas?: DyeAtlas
   private masks?: CoverageMaps
@@ -664,6 +668,7 @@ export class Renderer {
       })
       this.uploadQueue = { vertices, cursor: 0 }
     } else this.stone = this.assets.upload(vertices, stoneUsage())
+    this.unusedHistory = device.createBuffer({ size: 8, usage: GPUBufferUsage.STORAGE })
     this.bed = this.assets.upload(this.terrain.heights, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
     this.bodies = device.createBuffer({
       size: this.bodyData.byteLength,
@@ -1177,7 +1182,7 @@ export class Renderer {
         globals: GPUBindGroup[]
         bindView:(uniform:GPUBuffer)=>GPUBindGroup
         bindShaded:WindowFrame['bind']
-        water: GPUBindGroup
+        water: (cube: GPUTextureView) => GPUBindGroup
         poolFrame: GPUBindGroup
         probeInputs: GPUBindGroup
         rayInput: GPUBindGroup | undefined
@@ -1188,6 +1193,7 @@ export class Renderer {
       levels,
       skyKey,
       skyInputs,
+      spray: this.mist?.sunlight,
       frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
       // Neither pass needs the wave buffer. Reuse even when it flips.
       post,
@@ -1249,10 +1255,12 @@ export class Renderer {
             dye,
             { buffer: this.contact },
             this.view(this.bankLight ?? this.noise),
+            { buffer: this.mist?.sunlight ?? this.bed },
           ]
           const bindShaded = (uniform: GPUBuffer, shade?: GPUTextureView) => this.group(p.globals, resources(uniform, shade))
           // Callers map lists of cameras with this one, so it takes nothing but the camera.
           const bindView=(uniform:GPUBuffer)=>bindShaded(uniform)
+          let pool: { cube: GPUTextureView; grid: GPUBuffer; memory: GPUBuffer; group: GPUBindGroup } | undefined
           groups = {
             bindView,
             bindShaded,
@@ -1270,21 +1278,23 @@ export class Renderer {
                 { binding: 5, resource: { buffer: this.bed } },
               ],
             }),
-            water: this.group(p.water, [
-              { buffer },
-              opaque,
-              depth,
-              this.view(rt.mirror),
-              sunMap ? this.view(sunMap) : glow,
-              { buffer: this.bed },
-              this.view(rt.mirrorZ),
-            ]),
+            water: (cube) => {
+              const grid = this.lightGrid?.cells ?? this.bed
+              const memory = this.waterHistory?.buffer ?? this.unusedHistory
+              if (pool?.cube === cube && pool.grid === grid && pool.memory === memory) return pool.group
+              const group = this.group(p.water, [
+                { buffer }, opaque, depth, this.view(rt.mirror), sunMap ? this.view(sunMap) : glow,
+                { buffer: this.bed }, this.view(rt.mirrorZ), { buffer: grid }, { buffer: memory }, cube,
+              ])
+              pool = { cube, grid, memory, group }
+              return group
+            },
             rayInput: sunMap
               ? this.device.createBindGroup({
                   layout: p.rayGrid.getBindGroupLayout(1),
                   entries: [
                     { binding: 0, resource: { buffer } },
-                    { binding: 7, resource: { buffer: this.rayField! } },
+                    { binding: 10, resource: { buffer: this.rayField! } },
                   ],
                 })
               : undefined,
@@ -1498,6 +1508,8 @@ export class Renderer {
     this.fireMap?.destroy()
     this.noAir?.destroy()
     this.mist?.destroy()
+    this.releaseWaterLight()
+    this.unusedHistory.destroy()
     this.treeRoots?.destroy()
     this.iceCone?.destroy()
     this.iceFront?.destroy()
@@ -1534,7 +1546,14 @@ export class Renderer {
     ])
       item.destroy()
   }
+  private releaseWaterLight() {
+    this.lightGrid?.destroy()
+    delete this.lightGrid
+    this.waterHistory?.buffer.destroy()
+    delete this.waterHistory
+  }
   releaseTargets() {
+    this.releaseWaterLight()
     this.relief?.release()
     this.videoEffects?.rest()
     this.releaseFixedShadow()
@@ -2076,9 +2095,24 @@ export class Renderer {
     const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
     this.assets.bindBanks(stream?.reliefView ?? atlas, stream?.hempView)
     const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
+    const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
+    // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
+    const fog = boil && wantsBoil && airy
+    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
+    const misty = fog || shows('mist', plume, `${rock} ${run}`, () => p.ready(() => {
+      // The settings alone do not say whether the falls strike any rock.
+      p.warmMist(rock, false, shaped)
+      void this.compile(s, shaped)
+    }))
+    if (misty) this.mist ??= new MistVolume(device)
+    else if (this.mist && !airborne(s)) {
+      this.mist.destroy()
+      this.mist = undefined
+    }
     const destination = mix?.image ?? rt.glow
     if (
       this.bindings?.rt !== rt ||
+      this.bindings.spray !== this.mist?.sunlight ||
       this.bindings.atlas !== atlas ||
       this.bindings.galaxy !== galaxy ||
       this.bindings.dye !== (this.dyeAtlas?.view ?? galaxy) ||
@@ -2222,31 +2256,31 @@ export class Renderer {
     const spheres = this.spheres
     let uniformLength = 0
     let photoOffset = 0, mistOffset = 0, canopyOffset = 0
-    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
-    const mirrorSheet = localSheet(s, this.miniature, flowing)
-    const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
-    // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
-    const fog = boil && wantsBoil && airy
-    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
-    const misty = fog || shows('mist', plume, `${rock} ${run}`, () => p.ready(() => {
-      // The settings alone do not say whether the falls strike any rock.
-      p.warmMist(rock, false, shaped)
-      void this.compile(s, shaped)
-    }))
-    if (this.mist && !airborne(s)) {
-      this.mist.destroy()
-      this.mist = undefined
+    const survey = rays >= 3 && !this.miniature ? (rays >= 4 ? 192 : 128) : 0
+    if (survey !== (this.lightGrid?.side ?? 0)) {
+      this.lightGrid?.destroy()
+      delete this.lightGrid
+      if (survey) this.lightGrid = new LightGrid(device, survey)
     }
+    const temporal = rays >= 2 && !this.miniature && !film && !sim.paused && mirrorPass && !formsOnly
+    if (!temporal || this.waterHistory?.width !== w || this.waterHistory.height !== h) {
+      this.waterHistory?.buffer.destroy()
+      delete this.waterHistory
+      if (temporal) this.waterHistory = new WaterHistory(device, w, h)
+    }
+    const probeBatch = film?.plan.pathTracing ? film.offset.batch : batch
+    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, probeBatch) ?? noSphereCasts
+    const mirrorSheet = localSheet(s, this.miniature, flowing)
     // The liquid forms already have a filtered, depth-aware view of the
     // surroundings. Reuse it instead of rendering a second cube every frame.
-    const probeSide = mirrorSheet && !spheres?.capture ? (q === 2 ? 128 : 64) : 0
+    const probeSide = (mirrorSheet || survey) && !spheres?.capture ? (survey ? (film ? 256 : 128) : q === 2 ? 128 : 64) : 0
     if (probeSide !== (this.curtainProbe?.side ?? 0)) {
       this.curtainProbe?.destroy()
       this.curtainProbe = probeSide ? new LocalReflection(device, probeSide) : undefined
     }
     const local = spheres?.capture ?? this.curtainProbe?.prepare(s, sim.riverTravel, sim.time,
-      stream?.mask ?? 0, batch, true)
-    const origin = mirrorSheet ? local?.position : undefined
+      stream?.mask ?? 0, probeBatch, true)
+    const origin = mirrorSheet || survey ? local?.position : undefined
     const cube = local && origin ? local.view : this.assets.fallbackCube
     const traced = rays > 0 && traceCurtain(s, this.miniature)
     if (traced) rt.solid ??= solidDepth(device, w, h)
@@ -2737,7 +2771,7 @@ export class Renderer {
         hempUniforms(s),
         shapeUniforms(s),
         orreryUniforms(s,orbit),
-        origin?.x ?? 0, origin?.y ?? 0, origin?.z ?? 0, origin ? s.sheetLocal : 0,
+        origin?.x ?? 0, origin?.y ?? 0, origin?.z ?? 0, mirrorSheet && origin ? s.sheetLocal : 0,
         s.sheetBlur, s.sheetRipple, s.sheetHaze, s.sheetLuster,
         s.sheetBeam, s.beamFog, s.beamFocus, s.beamRibs,
         neonUniforms(s),
@@ -2808,6 +2842,10 @@ export class Renderer {
         ...lipStones?.footprints ?? noLipStones,
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
         ...shroomUniforms(s))
+      const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
+        `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
+      real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
+        +(misty && rays >= 2 && s.shadows), +!fog, 0, 0)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -3232,9 +3270,29 @@ export class Renderer {
     }
     this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, canopy: canopyOffset, mesh: meshSize, bind: bindShaded }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
+    // Publish the sunlight volume before any of the three camera passes.
+    const mistPlan = misty ? p.mist(rock, fog) : undefined
+    if (mistPlan) {
+      this.mist!.encode(cmd, mistPlan, {
+        uniforms: this.uniforms, shared: this.shared, floor: this.contact,
+      }, q, mirrorPass && !formsOnly)
+    }
+    const roots = treeRoots?.mesh
+    const lightGeometry = `${this.area} ${s.basin} ${treeRoots?.revision} ${this.stones?.revision} ${slide?.revision} ${!!this.uploadQueue}`
+    const supports = () => [
+      ...this.stones?.supports ?? [], ...this.field.supports,
+      ...(slide ? [slide.support] : []),
+      ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
+      { vertices: this.stone, triangles: this.counts[0]! / 3, beside: !!slide },
+    ]
+    this.lightGrid?.build(cmd, lightGeometry, s.basin, supports)
+    const stands = strands && coated.length > 0 && !this.uploadQueue
+    if (this.moss && stands) {
+      this.moss.stand(cmd, p.strandSteps(), p.strandFrame, lightGeometry, supports,
+        this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!, this.contact)
+    } else if (!waits) this.moss?.fell()
     // Render the off-camera environment from the liquid group itself.
-    // These faces never include the forms sampling them. The small pool
-    // shader uses live geometry and a distant sky to stop recursion.
+    // Keep the reflective forms out of their own probe.
     if (!local) {
       this.field.releaseLocal()
       if (this.banks.length > 2) this.banks.length = 2
@@ -3277,10 +3335,10 @@ export class Renderer {
         pass.setPipeline(base(p.sky))
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
-        // A dedicated curtain capture omits its own surface. The shared
-        // sphere probe keeps the falls, including the view behind the camera.
-        if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
-        else if (spheres?.capture && falls){
+        // The pool and sphere probes include the falls. Bind the fallback
+        // cube while drawing the curtain so the pass cannot sample itself.
+        if ((spheres?.capture || survey) && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
+        else if ((spheres?.capture || survey) && falls){
           pass.setPipeline(base(p.falls('Curtain', rock, look, stain, boil)))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
@@ -3307,31 +3365,12 @@ export class Renderer {
       }, mirrorScans === 'reflection')
     }
     let seenLeaves: ReturnType<Field['project']>
-    const mistPlan = misty ? p.mist(rock, fog) : undefined
-    // Runs after the reflection, so the time of that pass stays comparable with mist off.
-    const stepMist = () => {
-      this.mist ??= new MistVolume(device)
-      this.mist.encode(cmd, mistPlan!, {
-        uniforms: this.uniforms, shared: this.shared, floor: this.contact,
-      }, q, mirrorPass && !formsOnly)
-    }
-    const stands = strands && coated.length > 0 && !this.uploadQueue
-    if (this.moss && stands) {
-      const roots = treeRoots?.mesh
-      this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${treeRoots?.revision} ${this.stones?.revision} ${slide?.revision}`, () => [
-        ...this.stones?.supports ?? [], ...this.field.supports,
-        ...(slide ? [slide.support] : []),
-        ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
-        { vertices: this.stone, triangles: this.counts[0]! / 3, beside: !!slide },
-      ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!, this.contact)
-    } else if (!waits) this.moss?.fell()
     const foggy = photoreal && s.redwoodFog > 0
     if (redwoods && foggy) redwoods.air ??= new RedwoodAir(device, p.redwoodAir, redwoods.far)
     else if (redwoods && !s.routes.redwoodFog) redwoods.clearFog()
     const forest = foggy ? redwoods?.air : undefined
     forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
-      if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
       const variant = i ? base : primary
       let pass = cmd.beginRenderPass({
         // A cached sky leaves this as the first measured render pass.
@@ -3510,7 +3549,6 @@ export class Renderer {
       }
       pass.end()
       if (i && mistPlan) {
-        stepMist()
         const layer = cmd.beginRenderPass({ label: 'Mist reflection', colorAttachments: [color(rt.mirror, 'load')] })
         layer.setBindGroup(0, globals[1]!)
         this.mist!.draw(layer, mistPlan, p.mistLayer(fog), this.view(rt.mirrorZ), 1)
@@ -3546,7 +3584,7 @@ export class Renderer {
     let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
     water.setPipeline(primary(p.poolWater(this.own.includes('lake'), stain)))
     water.setBindGroup(0, poolFrame)
-    water.setBindGroup(1, waterGroup)
+    water.setBindGroup(1, waterGroup(cube))
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
     if (slide?.levels.clear && (flowing || s.freeze > 0)) {
