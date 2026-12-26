@@ -105,21 +105,29 @@ async function checkHourglass(app, page) {
     assert.deepEqual(await pointers(false), rest)
     assert.equal(await move(), null, 'a finished wait leaves no animation')
     // A menu can close under a stationary mouse before the wait begins.
-    const exposed = await app.evaluateHandle(el => {
+    const pair = await app.evaluateHandle(el => {
       const button = document.createElement('button')
       button.style.cssText = 'position:fixed;left:10px;top:10px;width:60px;height:60px;z-index:99999'
-      el.shadowRoot.append(button, button.cloneNode())
-      return button
+      const menu = button.cloneNode()
+      el.shadowRoot.append(button, menu)
+      return { button, menu }
     })
     try {
       await page.mouse.move(40, 40)
-      await exposed.evaluate(button => button.nextElementSibling.remove())
+      await pair.evaluate(({ menu }) => menu.remove())
       await pointers(true)
-      assert.ok(await exposed.evaluate(button => button.getAnimations().some(a =>
-        a.effect.getKeyframes().some(k => k.cursor))), 'the newly exposed control animates without a mouse move')
+      assert.ok(await pair.evaluate(p => {
+        p.cursor = p.button.getAnimations().find(a => a.effect.getKeyframes().some(k => k.cursor))
+        return !!p.cursor
+      }), 'the newly exposed control animates without a mouse move')
+      // A menu can also cover and uncover the button during the same wait.
+      await pair.evaluate(({ button, menu }) => button.after(menu))
+      await page.waitForFunction(p => p.cursor.effect.target === p.menu, pair)
+      await pair.evaluate(({ menu }) => { menu.style.display = 'none' })
+      await page.waitForFunction(p => p.cursor.effect.target === p.button, pair)
     } finally {
-      await exposed.evaluate(button => button.remove())
-      await exposed.dispose()
+      await pair.evaluate(({ button, menu }) => { button.remove(); menu.remove() })
+      await pair.dispose()
       await pointers(false)
     }
     await page.emulateMedia({ forcedColors: 'active' })

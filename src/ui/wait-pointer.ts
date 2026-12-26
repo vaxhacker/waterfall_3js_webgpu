@@ -9,6 +9,7 @@ const smooth = new Set(['luna', 'aero', 'metro', 'fluent', 'aqua', 'brushed', 'd
 // the corners of the caps, even when the glass turns on its side.
 const round = 'M9 5H23V8C23 12 17 14 17 16S23 20 23 24V27H9V24C9 20 15 18 15 16S9 12 9 8Z'
 const steps = 'M10 6H22V11H21V12H20V13H19V14H18V15H17V17H18V18H19V19H20V20H21V21H22V26H10V21H11V20H12V19H13V18H14V17H15V15H14V14H13V13H12V12H11V11H10Z'
+const frameMs = 100
 const frames = 20
 const cycle = 3 * frames
 
@@ -98,6 +99,7 @@ export class WaitCursor {
   private x = -1
   private y = -1
   private motion: Animation | undefined
+  private tracking?: number
   private start = cycle - frames
   private settings: Settings | undefined
   private still = ''
@@ -135,7 +137,7 @@ export class WaitCursor {
       if (!child || child === leaf) break
       leaf = child
     }
-    this.follow(leaf ?? null)
+    this.follow(leaf && leaf !== this.host ? leaf : null)
   }
 
   private follow(leaf: Element | null) {
@@ -148,7 +150,10 @@ export class WaitCursor {
     if (!leaf || !s || this.reduced.matches || this.contrast.matches) return
     const keys = Array.from({ length: cycle + 1 }, (_, i) =>
       ({ cursor: waitPointer(s, this.start + i, true), easing: 'step-end' }))
-    this.motion = leaf.animate(keys, { duration: cycle * 100, iterations: Infinity })
+    this.motion = leaf.animate(keys, { duration: cycle * frameMs, iterations: Infinity })
+    // A menu can cover or uncover a stationary pointer without a pointer
+    // event or a change to the host. Recheck only while the glass moves.
+    this.tracking = window.setInterval(() => this.locate(), frameMs)
   }
 
   // Firefox can show the system cursor for an entire short wait if the
@@ -179,6 +184,7 @@ export class WaitCursor {
   }
 
   private play = () => {
+    if (this.motion) window.clearInterval(this.tracking)
     this.motion?.cancel()
     this.motion = undefined
     this.host.style.setProperty('--busy', this.settings && this.contrast.matches ? 'wait' : this.still)
