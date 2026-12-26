@@ -9,6 +9,7 @@
 - In SHROOMZ, choose Honeycomb to grow morels. Turn a mushroom over in Inspect, try Black light and save a favorite. The same cap and stem shapes grow along the bank.
 - In DRYFT, drag a tube to set the amount of fog, mist or glitter. Drag the handles in the glass to place it. In PELT, use Place to choose where moss and lichen grow.
 - Turn the PUREMOODS disc to move existing voices into one of eight scales. Choose Off to hear the original pitches. SCRIPTURE has eight new programs, including Two banks.
+- HUSH opens on the map. Place a deer, drag it to move it or turn it by the nose. Look for WF-33 in a compact rack and find the boiling controls under Mr. BOILS.
 - Use Matrix in Sens0R to connect one signal to several controls. Drag a lit LFO letter on a control to change its amount, or click the letter to set a range.
 - Dye and foam curl together where the waterfall hits the pool. Try Ribbon Candy. SunO))) can shade rocks and foliage where the banks block the sky.
 - In Performance, try Virtualized Geometry for finer plants and boulders up close. Auto water ray tracing follows your frame target. In Photo, choose Path tracing to sample reflections and indirect light in a frozen pool view.
