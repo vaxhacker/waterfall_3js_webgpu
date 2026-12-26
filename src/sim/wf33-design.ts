@@ -1,5 +1,5 @@
 /**
- * WATERFALL-33: a small vector synthesizer. Four elements stand in the corners
+ * WF-33: a small vector synthesizer. Four elements stand in the corners
  * of a square, and one stick blends them, by hand or along a path that runs in
  * time with the music. Here are its three sounds and its settings. The notes
  * are in wf33-score.ts, the path in wf33-path.ts, the sound in wf33-kernel.ts.
@@ -98,59 +98,59 @@ export const wf33Paths = [
 
 export const wf33 = defineDials({
   audioWf33: [
-    0, 'WATERFALL-33 volume', 0, 100, 1, '%',
+    0, 'WF-33 volume', 0, 100, 1, '%',
     'Blend the vector synthesizer into the scene. Zero turns it off.',
   ],
   audioWf33Sound: [
-    0, 'WATERFALL-33 sound', 0, wf33Sounds.length - 1, 1, '',
+    0, 'WF-33 sound', 0, wf33Sounds.length - 1, 1, '',
     'Choose Vapor, Chimes or Engine. Each has four elements of its own.',
   ],
 
   // The stick
   audioWf33X: [
-    0, 'WATERFALL-33 left–right', -100, 100, 1, '',
+    0, 'WF-33 left–right', -100, 100, 1, '',
     'Move the stick between the two elements on the left and the two on the right.',
   ],
   audioWf33Y: [
-    0, 'WATERFALL-33 down–up', -100, 100, 1, '',
+    0, 'WF-33 down–up', -100, 100, 1, '',
     'Move the stick between the two lower elements and the two upper ones.',
   ],
 
   // Its path
   audioWf33Path: [
-    1, 'WATERFALL-33 path', 0, wf33Paths.length - 1, 1, '',
+    1, 'WF-33 path', 0, wf33Paths.length - 1, 1, '',
     'Let the stick move by itself: Stay, Circle, Eight, Corners or Wander.',
   ],
   audioWf33Size: [
-    80, 'WATERFALL-33 path size', 0, 100, 1, '%',
+    80, 'WF-33 path size', 0, 100, 1, '%',
     'How far the path takes the stick from its place. At 100 it reaches the edge.',
   ],
   audioWf33Bars: [
-    4, 'WATERFALL-33 path length', 1, 16, 1, 'bars',
+    4, 'WF-33 path length', 1, 16, 1, 'bars',
     'How long the stick takes to come back to where it began.',
   ],
 
   // Tone
   audioWf33Bright: [
-    0, 'WATERFALL-33 brightness', -100, 100, 1, '',
+    0, 'WF-33 brightness', -100, 100, 1, '',
     'Make all four elements darker or brighter.',
   ],
   audioWf33Attack: [
-    0, 'WATERFALL-33 attack', -100, 100, 1, '',
+    0, 'WF-33 attack', -100, 100, 1, '',
     'Let notes begin faster or slower than written.',
   ],
   audioWf33Release: [
-    0, 'WATERFALL-33 release', -100, 100, 1, '',
+    0, 'WF-33 release', -100, 100, 1, '',
     'Let notes end sooner or ring longer than written.',
   ],
 
   // Space
   audioWf33Chorus: [
-    45, 'WATERFALL-33 chorus', 0, 100, 1, '%',
+    45, 'WF-33 chorus', 0, 100, 1, '%',
     'Blend in two slowly moving copies.',
   ],
   audioWf33Width: [
-    100, 'WATERFALL-33 width', 0, 140, 1, '%',
+    100, 'WF-33 width', 0, 140, 1, '%',
     'Narrow or widen the sound. Zero gives mono.',
   ],
 })

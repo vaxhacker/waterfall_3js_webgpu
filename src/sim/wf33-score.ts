@@ -1,5 +1,5 @@
 /**
- * What the WATERFALL-33 plays: one round of eight chords, two bars each, as
+ * What the WF-33 plays: one round of eight chords, two bars each, as
  * slow chords, as chimes or as a sequence. Any step can be asked for by itself,
  * so the music is the same wherever playback began.
  */
