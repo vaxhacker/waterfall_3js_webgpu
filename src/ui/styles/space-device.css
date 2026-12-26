@@ -25,7 +25,7 @@
   color:#ffeed0;
 }
 .plate span { color:#ff9d63; }
-.plate small { display:block; color:#ebddc1; margin-top:4px; font-size:12px; }
+.plate small { display:var(--rack-context, block); color:#ebddc1; margin-top:4px; font-size:12px; }
 .selectors { display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); }
 .selectors .device-choice, .cut, .device-choice label {
   min-width:0;
