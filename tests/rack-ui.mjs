@@ -139,12 +139,12 @@ export async function checkSpaceInserts(mixer) {
   const face = id => mixer.locator(`rack-device[data-device="${id}"] space-device`)
   const dub = face('SPACEDUB'), comb = face('Comb')
   const power = dub.getByRole('switch', { name: 'SPACEDUB', exact: true })
-  const cut = dub.getByRole('button', { name: 'Input cut' })
+  const cut = dub.getByRole('button', { name: 'Input cut', exact: true })
   const settings = () => mixer.evaluate(({ settings: s }) => [
     s.audioFxFallsDubBypass, s.audioFxFallsDubCut, s.audioFxFallsDubModel, s.audioFxFallsEchoMode,
     s.audioFxFallsCombBypass, s.audioFxFallsCombPitch, s.audioFxMasterDubModel, s.audioFxMasterCombPitch,
   ])
-  assert.equal(await comb.getByRole('button', { name: 'Input cut' }).count(), 0)
+  assert.equal(await comb.getByRole('button', { name: 'Input cut', exact: true }).count(), 0)
   assert.equal(await power.getAttribute('data-setting'), 'audioFxFallsDubBypass')
   assert.equal(await comb.locator('device-strip [slot=modulation] parameter-routes').evaluate(el => el.param),
     'audioFxFallsCombBypass')
@@ -157,7 +157,6 @@ export async function checkSpaceInserts(mixer) {
   await cut.click()
   assert.deepEqual(await settings(), [0, 0, 2, 8, 0, 45, 0, 57])
 }
-
 
 export async function checkRack(page) {
   await page.evaluate(() => {
