@@ -83,6 +83,7 @@ const { outputFiles } = await build({
       'sim/macro-presets',
       'gpu/renderer',
       'gpu/light-grid',
+      'gpu/timer',
       'gpu/vertex-layouts',
       'gpu/pipelines',
       'gpu/shader-source',

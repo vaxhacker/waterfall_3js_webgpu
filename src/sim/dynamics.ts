@@ -11,7 +11,7 @@ import { ForgeDrive } from './forge'
 import { AirMotion } from './air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
-import { airLoad, dragTravel } from './decompression'
+import { sheetWind, airLoad, dragTravel } from './decompression'
 import { airTime, clockSpeed, jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
 import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
@@ -31,7 +31,7 @@ import { MoteClocks } from './mote-clocks'
 import { PaceClocks, patternPace, ventPace } from './pace-clocks'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
-import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
+import { pickRiver, riverAt, riverPoint, riverCeiling, RiverWakes } from './channel'
 import { pourDrop, pourRate } from './pour'
 import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from './launch-sample'
 import { burstVelocity, burstCohesion } from './splash'
@@ -580,6 +580,31 @@ export class Simulation {
     return b
   }
 
+  private releaseDebris(s: Settings, tide: number) {
+    const rate = s.debrisRate / 60
+    const count = Math.floor(this.time * rate + 1e-9)
+    if (count === Math.floor((this.time - STEP) * rate + 1e-9) || s.freeze >= 99 ||
+        s.fallDirection <= 0 || !riverFlow(s)) return
+    // A deterministic cross-stream sequence leaves the spray RNG alone.
+    // Limit even a closed basin with no path for objects to escape.
+    let crates = 0
+    for (const b of this.bodies) if (b.kind === 'Crate' && ++crates >= 48) return
+    const lane = .25 * Math.sin(count * 2.4)
+    const radius = .09 + .035 * Math.cos(count * 1.7)
+    if (s.riverEnabled) {
+      const p = riverPoint(s, Math.min(5, .7 * s.riverLength), lane)
+      const stream = riverAt(s, p.x, p.z)
+      if (!stream) return
+      p.y += radius
+      this.emit('Crate', p, new Vector3(stream.vx, 0, stream.vz), radius)
+    } else if (landedShare(s)) {
+      const x = -.53 + .38 * sheetWind(s) + lane * s.lip
+      const z = -3.14 + jetReach(s) * (1.48 + .75 * Math.sqrt(riverFlow(s) / 10.5))
+      const y = this.floor?.level(x, z) ?? tide
+      this.emit('Crate', new Vector3(x, y + .38, z), new Vector3(0, -1, 0), radius)
+    }
+  }
+
   private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
     if (this.bodies.length >= MAX_BODIES) return
     this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
@@ -837,6 +862,7 @@ export class Simulation {
     } else if (this.roofAge || this.roofShift) this.roofShift = this.roofAge = 0
     floor?.tick(s, this.transit, STEP)
     const tide = poolStage(s, this.time)
+    if (s.debrisRate) this.releaseDebris(s, tide)
     this.floodMemory.step(s, tide, STEP)
     if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)

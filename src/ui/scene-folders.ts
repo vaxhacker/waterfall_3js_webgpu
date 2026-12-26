@@ -130,10 +130,11 @@ export class SceneFolder extends SettingsPanel {
           aria-description="Choose a place for the group, set it in motion and adjust the drops.">Open Spheres ↗</button>` },
       { title: 'Oil & glue', body: (p) => p.sliders('necking', 'resinBubbles') },
       { title: 'Pool & shoreline', body: (p) => html`
+        ${p.sliders('seasonStrength', 'seasonLength', 'debrisRate')}
         ${p.control('hardFloor')}
         ${p.settings.hardFloor ? html`
           <small>Pour onto the floor or run the falls. At 0% the drains close and water collects. Switching to the pool clears the puddles.</small>
-          ${p.sliders('floorDrain', 'floorRelief')}
+          ${p.sliders('floorDrain', 'floorRelief', 'floorErosion')}
         ` : p.slider('depth')}
         ${p.sliders('basin', 'opening', 'bankStart', 'swell', 'current', 'glass', 'clearWater', 'caustics', 'shoreFoam', 'normal', 'reflection')}` },
       { title: 'Flood memory', body: (p) => p.settings.hardFloor

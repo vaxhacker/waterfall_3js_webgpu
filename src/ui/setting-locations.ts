@@ -117,7 +117,7 @@ export const settingLocations:Record<string,string>={
   "Fluid › Flood memory": "floodEnabled floodBase floodPulse floodPeriod floodHold floodSoak floodDry floodPocket floodStain floodMoss floodLife",
   "Fluid › Hydrodynamics": "plunge eddies damping",
   "Fluid › Oil & glue": "necking resinBubbles",
-  "Fluid › Pool & shoreline": "hardFloor depth basin opening bankStart swell current glass clearWater caustics shoreFoam normal reflection floorDrain floorRelief",
+  "Fluid › Pool & shoreline": "hardFloor depth basin opening bankStart swell current glass clearWater caustics shoreFoam normal reflection floorDrain floorRelief floorErosion seasonStrength seasonLength debrisRate",
   "Fluid › Pour nozzle": "pourLocked discharge pourHeight pourSpeed pourWidth pourSize pourSpread pourTilt pourHeading pourWobble pourJets pourSpin pourPulse pourRate pourX pourZ nozzle",
   "Fluid › Pressure & flight": "gasPressure jetTemp skinDepth escapeRate boilAway boilLevel boilBank",
   "Fluid › Real falls": "realHeight realPace realLight realFootLine",
