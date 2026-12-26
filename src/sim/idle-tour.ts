@@ -149,6 +149,8 @@ export const idleTour: ReelScene[] = [
       saverCity: 0.83,
       saverRate: 0.86,
       vrShips: 4,
+      vrMachGloss: 0.86,
+      vrShipFinish: 6,
       vrAltitude: 6.74,
       vrShipSize: 1.16,
       vrOrbit: 5.65,

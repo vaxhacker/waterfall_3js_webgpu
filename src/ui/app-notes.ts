@@ -101,7 +101,7 @@ export const appNotes = {
     'Aim the light fixtures and set their colors, spread and flicker.',
     'Three waterproof lamps from the company night photography kit.'),
   wrlds: note(['vrml', 'models', '3d'],
-    'Place a windmill, pavilion, towers and saucers around the falls and turn them by hand.',
+    'Pick a model, preview its finishes and place it beside the falls.',
     'Found on a tape marked “valley, do not touch”. Somebody had touched it.'),
   orrery: note(['sky', 'orbit', 'planets'],
     'Position celestial bodies and set their paths through the sky.',

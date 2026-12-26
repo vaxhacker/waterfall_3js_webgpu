@@ -156,6 +156,7 @@ struct Globals {
   millStock:vec4f,patinaWear:vec4f,millCoat:vec4f,millRelief:vec4f,
   webShrine:vec4f,webMotion:vec4f,webMill:vec4f,webCity:vec4f,webOrbit:vec4f,webStudy:vec4f,webInk:vec4f,
   sail:vec4f, mill:vec4f, // offset, cloth, billow, dye / brick, wear, patina, jetty
+  webFinish:vec4f,webSurface:vec4f,webForm:vec4f,
   stormTravel:vec4f,gasPhase:vec4f,sparkPhase:array<vec4f,2>,
   hyper:vec4f, projection4:vec4f, soap:vec4f, lensFilm:vec4f, plasma:vec4f, contours:vec4f,
   crt:vec4f,crtBank:vec4f,crtStand:vec4f,crtVideo:vec4f,crtRaster:vec4f,crtScope:vec4f,
