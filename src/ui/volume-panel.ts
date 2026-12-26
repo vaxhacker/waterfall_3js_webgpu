@@ -76,7 +76,8 @@ export class VolumePanel extends LitElement {
     const button = anchor.getBoundingClientRect(), { offsetWidth: width, offsetHeight: height } = panel
     const below = button.bottom + 8
     const top = below + height <= innerHeight - 8 ? below : button.top - height - 8
-    const fader = panel.querySelector('audio-fader')!
+    const fader = panel.querySelector<HTMLElement>('audio-fader')
+    if (!fader) return
     panel.style.left = `${clamp(button.left + button.width / 2 - (fader.offsetLeft + fader.offsetWidth / 2), 8, Math.max(8, innerWidth - width - 8))}px`
     panel.style.top = `${clamp(top, 8, Math.max(8, innerHeight - height - 8))}px`
   }

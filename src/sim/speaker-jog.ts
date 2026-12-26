@@ -23,9 +23,12 @@ function register(make: typeof jogKernel, name: string) {
     }
     process(inputs: Float32Array[][], outputs: Float32Array[][]) {
       if (this.closed) return false
-      const l = outputs[0]![0]!
-      this.tape.process(inputs[0]?.[0], inputs[0]?.[1], l, outputs[0]![1]!)
-      if (this.watching && (this.report -= l.length) <= 0) {
+      const l = outputs[0]?.[0], r = outputs[0]?.[1]
+      if (!l || !r) return true
+      this.tape.process(inputs[0]?.[0], inputs[0]?.[1], l, r)
+      if (!this.watching) return true
+      this.report -= l.length
+      if (this.report <= 0) {
         this.port.postMessage(this.tape.position())
         this.report = sampleRate / 30
       }

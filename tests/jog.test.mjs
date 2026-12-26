@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({ entryPoints:['src/sim/jog-kernel.ts'], bundle:true, format:'esm', write:false, target:'es2022' })
-const { jogKernel } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { jogKernel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const rate = 8000
 function desk() {
   const tape = jogKernel(rate, 2)
@@ -92,4 +92,25 @@ test('a fast reverse shuttle suppresses folding from the top of the spectrum', (
   }
   assert.ok(tape.position().speed < -6)
   assert.ok(head.every(sample => Math.abs(sample) < .07))
+})
+
+test('moving forward reaches the live edge and never adds noise to silence', () => {
+  const tape = jogKernel(44100, 1)
+  const block = new Float32Array(441)
+  const left = new Float32Array(441), right = new Float32Array(441)
+  const step = seconds => {
+    if (seconds) tape.command({ type: 'turn', seconds })
+    tape.process(block, undefined, left, right)
+    assert.ok(left.every(x => x === 0) && right.every(x => x === 0))
+  }
+  tape.command({ type: 'start' })
+  for (let n = 0; n < 150; n++) step()
+  for (let n = 0; n < 20; n++) step(-.02)
+  assert.ok(tape.position().behind > .45)
+  for (let n = 0; n < 8; n++) step(.035)
+  assert.ok(tape.position().speed > 1 && tape.position().behind < .45)
+  for (let n = 0; n < 40; n++) step(.04)
+  tape.command({ type: 'release', inertia: .24 })
+  for (let n = 0; n < 40; n++) step()
+  assert.ok(tape.position().behind < .01)
 })
