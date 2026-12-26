@@ -4,7 +4,7 @@ import { defineDials } from './dials'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
-import { color, colorFields, colorNames, type ColorEffect, type ColorKey } from './color-design'
+import { color, colorFields, colorLabels, colorNames, isColor, type ColorEffect, type ColorKey } from './color-design'
 import { gate, gateFields, type GateKey } from './gate-design'
 import { glue, type GlueDesign } from './glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
@@ -87,9 +87,10 @@ const create = (id: TrackId) => {
     const local = (`audioFx${id}${key.slice(5)}`) as InsertKey
     const [name, min, max, step, unit] = range
     const title = name.replace(/^(Output EQ|Master tape) · /,'').replace(/^Bus glue /,'')
+    const display = device === 'Converter' ? 'Bitcrusher' : isColor(device) ? colorLabels[device] : device
     insertDefaults[local] = value
-    insertControls[local] = [label+' · '+(device === 'Converter' ? 'Bitcrusher' : device)+' · '+title,min,max,step,unit]
-    insertAdvice[local] = label+' · '+(device === 'Converter' ? 'Bitcrusher' : device)+'. '+help.replace(' Affects playback and recording.','').replace('full mix','channel').replace('stereo bus','channel')
+    insertControls[local] = [label+' · '+display+' · '+title,min,max,step,unit]
+    insertAdvice[local] = label+' · '+display+'. '+help.replace(' Affects playback and recording.','').replace('full mix','channel').replace('stereo bus','channel')
     keys[key] = local
     insertOwners.set(local, {id,device,key})
   }

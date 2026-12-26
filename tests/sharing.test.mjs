@@ -432,8 +432,9 @@ test('a connection survives every way of saving, also where its number is the de
   }
   await save(keys, false)
   // A link holds fewer connections. Try the settings that are left out while unused.
-  // Effects have the same settings on every strip. Those of one strip stand for all.
-  await save(equal.filter(key => Object.hasOwn(laterDefaults, key) && !/^audioFx(?!Falls)\w+(Vent|Warm|Gate[A-Z]|Converter|Flight|Prism|Trail|Peak|Dotted|Burn)/.test(key)), true)
+  // Bound each URL independently of the number of strips while covering every key.
+  const linked = equal.filter(key => Object.hasOwn(laterDefaults, key))
+  for (let i = 0; i < linked.length; i += 240) await save(linked.slice(i, i + 240), true)
 })
 
 test('Ribbon Candy links and tours made before the landing eddies keep their smooth dye', async () => {

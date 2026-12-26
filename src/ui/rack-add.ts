@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import type { RackEffect } from '../sim/effect-chains'
+import { colorLabels } from '../sim/color-design'
 import type { AppPreviewRenderer } from './app-preview'
 import { emit } from './events'
 import './face-picker'
@@ -15,12 +16,7 @@ export const effectNames: Record<RackEffect, string> = {
   FUMAR0LE: 'FUMAR0LE',
   AUDIOWARMER: 'AUDIOWARMER',
   Gate: 'Gate',
-  TURBULENCE: 'TURBULENCE',
-  Spectrum: 'Spectral delay',
-  Trails: 'Stereo trails',
-  Peak: 'Peak limiter',
-  Dotted: 'Dotted echo',
-  Drive: 'Overdrive',
+  ...colorLabels,
   Converter: 'Bitcrusher',
 }
 

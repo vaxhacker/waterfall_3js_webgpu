@@ -29,16 +29,16 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Overdrive | Saturate one channel and filter the new harmonics. |
 | Peak limiter | Limit sample peaks at this point in the chain. The final Master protection stays in place. |
 
-**Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Converter on Master. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.
+**Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Bitcrusher on Master. Its saved device ID remains `Converter`. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.
 
 With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or compression. If every remaining insert is empty, bypassed, flat or waiting for an external key, the return stays silent. An open spatial effect supplies only its wet sound. A silent Multitap pattern therefore stays silent.
 
 ## Playback and transitions
 
 - Each source and return belongs to its cue. An implicit order and a separately saved copy of the default order compare equal. A change to a source or return order distinguishes cue patches during a morph. A Master order edit keeps the sequencers and room tails running.
-- In the original routing Tape and EQ run on each cue before its soft clip, listener gain and crossfader. Glue and Converter run on the shared mix. When an active Glue or Converter precedes Tape or EQ, the full ordered rack runs after the crossfader. The level reaching those processors can consequently change. Both cues use the same Master order, and the shared Mix detector and capture output keep their connections.
+- In the original routing Tape and EQ run on each cue before its soft clip, listener gain and crossfader. Glue, Bitcrusher and the optional inserts run on the shared mix. When one of those active processors precedes Tape or EQ, the full ordered rack runs after the crossfader. The level reaching those processors can consequently change. Both cues use the same Master order, and the shared Mix detector and capture output keep their connections.
 - The incoming path fills for 38 ms, then complementary linear gains transfer the signal over 16 ms. A device moving across the crossfader finishes fading out on one side before fading in on the other. An edit during warmup replaces the pending path. Parameter edits in an unchanged order reuse the existing processors.
-- A removed Glue contributes no delay or detector request. An empty strip still waits for the longest enabled Glue in its parallel stage. The dry mix waits for both returns. The two cues keep a common delay through a handoff. The Master adds its own Glue and Converter delays once.
+- A removed Glue contributes no delay or detector request. An empty strip still waits for the longest chain of Glue lookahead and Bitcrusher sampler delay in its parallel stage. The dry mix waits for both returns. The two cues keep a common delay through a handoff. Master adds its own Glue and Bitcrusher delays once.
 - The EQ plots follow the actual EQ input and output. Closing a plot releases its analysers. Audio-clock events release superseded paths and bypassed worklets even if the graphics loop stops sending updates.
 
 ## Render checks

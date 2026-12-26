@@ -48,6 +48,12 @@ export const colorFields = {
   Drive: ['audioBurnDrive', 'audioBurnCutoff', 'audioBurnMix', 'audioBurnBypass'],
 } as const satisfies Record<string, readonly ColorKey[]>
 export type ColorEffect = keyof typeof colorFields
+// IDs travel in saved rack orders. Everywhere a person looks up a device
+// (picker, rack, parameter search) should use the same display name.
+export const colorLabels = {
+  TURBULENCE: 'TURBULENCE', Spectrum: 'Spectral delay', Trails: 'Stereo trails',
+  Peak: 'Peak limiter', Dotted: 'Dotted echo', Drive: 'Overdrive',
+} as const satisfies Record<ColorEffect, string>
 export const colorNames = Object.keys(colorFields) as ColorEffect[]
 export const colorPower = {
   TURBULENCE: 'audioFlightBypass',
