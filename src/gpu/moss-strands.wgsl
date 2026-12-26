@@ -460,7 +460,8 @@ const quadStep=array<vec2u,6>(vec2u(0u,0u),vec2u(1u,0u),vec2u(0u,1u),vec2u(0u,1u
     let long=item.root.w*select(1.,.45+.4*own,part==1u);
     let away=vec3f(cos(6.2832*own),0.,sin(6.2832*own));
     let p=hangPoint(item,own,f32(part),long,t);
-    let half=select(.02+.03*own,.016+.026*own,item.make.x==1.)*min(1.,.45+long*2.5)*(1.-.42*t)*smoothstep(-.08,.1,t)
+    let taper=(1.-.59*t)*(.84+.16*sin(19.*t+own*23.));
+    let half=select(.014+.024*own,.016+.026*own,item.make.x==1.)*min(1.,.45+long*2.5)*taper*smoothstep(-.08,.1,t)
       *item.make.w*select(1.,1.-smoothstep(.55*farPixel,.95*farPixel,pixel),part==1u);
     out.make.w=1.;
     let side=normalize(normalize(cross(vec3f(0.,1.,0.),toEye))+.55*(own-.5)*2.*away);
@@ -564,6 +565,8 @@ fn cupPoint(item:Item,quad:u32,corner:vec2u)->Strand{
     }else{
       let m=mossBuild(select(u32(v.make.y),CURTAIN,u32(v.make.y)==PEAT));
       color=mossPigment(m,tile.r,young,.8,own,fract(own*7.),faceNoise(v.p,n,2.3,71.),0.,moss.kind.w);
+      let w=n*n;
+      color*=1.+1.17*mossGrain(v.p,w*w/max(.0001,dot(w,w)),pixel);
       color=mossHue(color,moss.tone.x)*mix(1.,.66,moist);
     }
   }

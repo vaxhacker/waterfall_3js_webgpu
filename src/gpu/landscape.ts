@@ -358,6 +358,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     const ca = Math.cos(tilt),
       sa = Math.sin(tilt)
     const smooth = mat === 0 && !onRiver && !support && detail >= 2 && !shapeOnly
+    // Tall outer banks split along tilted beds. Cut into the existing
+    // envelope, without moving the lip, low bank or submerged footing.
+    const jointed = k === .42 && ry > 3 && Math.abs(x) > 4 && mat === 0 && !onRiver
     const tone = Math.round(shade * 2048)
     const cs = Math.cos(s), ss = Math.sin(s), cs2 = Math.cos(2 * s), ss2 = Math.sin(2 * s)
     for (let i = 0; i < points.length; i++) {
@@ -373,6 +376,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       p[0] = x + ca * X + sa * Y
       p[1] = y + ca * Y - sa * X
       p[2] = z + Z + X * 0.09
+      if (jointed && p[1] > 1) {
+        const height = p[1] - .19 * p[0] + .12 * p[2]
+        const bed = Math.sin(height * 2.13 + .48 * Math.sin(height * .83))
+        const split = Math.max(0, .8 - Math.abs(bed + noise)) ** 2
+        const wear = Math.min(1, p[1] - 1) * (.22 * split + .09 * (1 + Math.sin(1.64 * height + s)))
+        p[0] -= ca * X * wear
+        p[2] -= Z * wear
+      }
       if (footing !== undefined && p[1] < -.1) {
         // A buttress reaches the bed. Flare its lower course slightly
         // so there are no daylight cracks between neighbouring feet.

@@ -91,7 +91,14 @@ src/materials/hemp/fan.webp. The flower layer is procedural.
 
 Mossy Rock by Rob Tuytel, Poly Haven. CC0.
 https://polyhaven.com/a/mossy_rock
-2K diffuse, OpenGL normal and ARM texture maps converted to WebP.
+2K diffuse, OpenGL normal XY and ARM occlusion/roughness maps converted to WebP.
+The blue channels of nor_gl and arm contain cliff and moss detail respectively.
+
+Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
+https://polyhaven.com/a/rock_face_03
+Moss 001 by ambientCG. CC0.
+https://ambientcg.com/a/Moss001
+Grayscale detail derived from 4K color scans.
 
 Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
@@ -108,7 +115,8 @@ Forest Slope by Andreas Mischok
 https://polyhaven.com/a/forest_slope
 
 Mesh data converted to quantized indexed triangles in field.bin. Local WebP
-maps supply albedo, occlusion, normals and foliage cutouts. Forest Slope
+maps supply albedo, occlusion, normals and foliage cutouts. Fern and shrub
+color and alpha maps use 4K sources reduced to 2K or 1K. Forest Slope
 provides the two halves of the canopy panorama.
 
 Earth surface
