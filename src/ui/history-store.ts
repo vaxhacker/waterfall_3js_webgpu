@@ -114,27 +114,44 @@ export class HistoryStore {
    * saving it. Fails where the browser keeps nothing. */
   static async open(): Promise<{ store: HistoryStore; kept: Kept | undefined }> {
     const db = await connect()
-    const last = sessionStorage.getItem(key)
-    // A duplicated tab starts with a copy of the other one's session. Read it
-    // once it is held, as another tab could be removing it.
-    // A reloading tab gets a moment to let go of the old name. A new
-    // name has no competing owner. Even on a slow start it needs its lock
-    // before another tab can see the session and offer to clear it.
-    const mine = last ? await claim(last, { signal: AbortSignal.timeout(500) }).catch(() => undefined) : undefined
-    const kept = last ? await find(db, last) : undefined
-    const id = mine && last ? last : crypto.randomUUID()
-    const store = new HistoryStore(db, id, mine ?? (await claim(id)))
-    sessionStorage.setItem(key, id)
-    if (mine) for (const step of kept?.steps ?? []) store.notes.set(step.id, note(step))
-    void store.tidy().catch(() => undefined)
-    return { store, kept }
+    let release: (() => void) | undefined
+    try {
+      const last = sessionStorage.getItem(key)
+      // A duplicated tab starts with a copy of the other one's session. Read it
+      // once it is held, as another tab could be removing it.
+      // A reloading tab gets a moment to let go of the old name. A new
+      // name has no competing owner. Even on a slow start it needs its lock
+      // before another tab can see the session and offer to clear it.
+      const mine = last ? await claim(last, { signal: AbortSignal.timeout(500) }).catch(() => undefined) : undefined
+      release = mine
+      const kept = last ? await find(db, last) : undefined
+      const id = mine && last ? last : crypto.randomUUID()
+      release ??= await claim(id)
+      const store = new HistoryStore(db, id, release)
+      if (mine) for (const step of kept?.steps ?? []) store.notes.set(step.id, note(step))
+      sessionStorage.setItem(key, id)
+      void store.tidy().catch(() => undefined)
+      return { store, kept }
+    } catch (error) {
+      // A refused write or failed reload leaves no owner for the claim.
+      release?.()
+      db.close()
+      throw error
+    }
   }
 
   /** Save under a new name from here on. What is stored is an earlier session then. */
   async renew() {
     const id = crypto.randomUUID()
-    const store = new HistoryStore(this.db, id, await claim(id))
-    sessionStorage.setItem(key, id)
+    const release = await claim(id)
+    try {
+      sessionStorage.setItem(key, id)
+    } catch (error) {
+      // The existing session still owns its name and the shared database.
+      release()
+      throw error
+    }
+    const store = new HistoryStore(this.db, id, release)
     this.revision++
     this.release()
     return store

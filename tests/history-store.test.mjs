@@ -317,3 +317,23 @@ test('quota retry checks free space again and never evicts an open tab', async (
     b.close()
   }
 })
+
+test('failed session storage writes release only the new History lock', async () => {
+  const disk = new Disk()
+  const tab = disk.tab()
+  const refuse = () => { throw Error('Storage is full') }
+  tab.sessionStorage.setItem = refuse
+  await assert.rejects(load(tab.navigator, tab.sessionStorage, tab.indexedDB, tab.IDBKeyRange).open(), /Storage is full/)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(disk.closedConnections, 1)
+  assert.equal(disk.locks.size, 0, 'opening failed before a tab could own this lock')
+  const live = await start(disk)
+  const before = [...disk.locks.keys()]
+  live.sessionStorage.setItem = refuse
+  await assert.rejects(live.store.renew(), /Storage is full/)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(disk.closedConnections, 1)
+  assert.deepEqual([...disk.locks.keys()], before, 'the old session must stay protected')
+  assert.equal(live.sessionStorage.getItem('waterfall:history'), live.id)
+  live.close()
+})
