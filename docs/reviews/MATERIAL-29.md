@@ -42,9 +42,9 @@ The cross-section is an illustration driven by the controls. In the main scene a
 
 ## Lava on the ledges
 
-[Open Black Transit](https://thewaterfall.co/#p=gbtav7). Follow the two narrow curtains beside the main column. Both reach the rock face, spread across the ledges and peel off into the basin. Fresh lava opens glowing seams at the second impact.
+The comparison below uses the former scene Black Transit. Follow the two narrow curtains beside the main column. Both reach the rock face, spread across the ledges and peel off into the basin. Fresh lava opens glowing seams at the second impact.
 
-[![Black Transit with molten runoff on both banks](studio-29/transit.webp)](https://thewaterfall.co/#p=gbtav7)
+![Black Transit with molten runoff on both banks](studio-29/transit.webp)
 
 The top row shows the original bank contact with the new lava material. The bottom row adds the corrected flow. Each column uses the same camera, terrain, time and material in both renders. Turn off the side jets and the two 832 × 468 frames match byte for byte.
 

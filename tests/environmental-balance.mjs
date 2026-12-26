@@ -32,8 +32,12 @@ export async function checkBalance() {
         import { SlideTrack, isBlend } from './src/sim/slides'
         import { cueSettings, TourPlayer, tours } from './src/sim/tours'
         import { transitionDuration } from './src/sim/transition'
-        import { controls, preset, presets } from './src/sim/settings'
-        const named = name => preset(presets.findIndex(x => x.name === name))
+        import { controls, defaults, preset, presets } from './src/sim/settings'
+        import archived from './src/sim/removed-scenes.json'
+        // The Camp at Blue Hour reference mix still uses its original settings.
+        const named = name => Object.hasOwn(archived, name)
+          ? { ...defaults, ...archived[name] }
+          : preset(presets.findIndex(x => x.name === name))
         window.mixes = {
           loopCut, printRate, soundBank,
           SensorPlayback, detectorLanes, controls, presets, preset, mixerBuses, areaResponse, riverFlow, ForgeDrive, audioPresets, named,

@@ -116,35 +116,35 @@ const successors = {
   'Temple of Tides': ['Sunken Keep'],
   'Porcelain Thread': ['White Ribbon'],
   'Beat Frequency': ['Saddle of Stars'],
-  'Helical Spring': ['The Gorge Breathes'],
+  'Helical Spring': ['The Gorge Breathes', 'Strange Attractor'],
   'Mooncap Grotto': ['Lissajous Falls'],
   'Saffron Moon': ['Nix • Methane Sea'],
-  'Storm Organ': ['Chain Reaction'],
+  'Storm Organ': ['Chain Reaction', 'Thunderhead'],
   'Missing Macaws': ['Neon Negative'],
-  'Macaw Crossing': ['Scarlet Flyway'],
+  'Macaw Crossing': ['Scarlet Flyway', 'Bonus Lagoon'],
   'A Fire in the Snow': ['Night Watch'],
   'The Red Comes Back': ['Silver Nitrate'],
   'Hailstone': ['Thundersnow'],
   'The Mercurial Well': ['Three Against Two'],
-  'Caldera': ['Fault Line'],
+  'Caldera': ['Fault Line', 'Black Transit'],
   'Blood Moon': ['Harvest of Cinders'],
   'Through the Ferns': ['Jade Cathedral'],
   'Scarlet in Profile': ['Last Flight Out'],
   'Cherry Rush': ['Ruby Narrows'],
   'Obsidian Forge': ['Furnace of Stars'],
-  'Liquid Mandala': ['Lotus Engine'],
+  'Liquid Mandala': ['Lotus Engine', 'π = 4'],
   'Mode 13h': ['Palette Thief'],
   'Postcard, Second Printing': ['Bad Registration'],
   'Low Battery, High Water': ['Four Shades of Moss'],
   'The Ibis Gate': ['A Wizard’s Palace'],
   'The Fourteenth Mark': ['The Bronze Meridian', 'The Missing Astronomer'],
-  'Ice Cathedral': ['Winter Orrery', 'The Pale Choir'],
+  'Ice Cathedral': ['Winter Orrery', 'The Pale Choir', 'Three Lanterns'],
   'Catchment': ['The Orchard Is Weightless', 'Rain Made of Mirrors'], // Weightless Records
   'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side'],
   'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],
   'Radio at the Narrows': ['Capacitor Beach'], // Reverse Label
   'Two Signals West': ['Pocket Archipelago'],
-  'Black on Chrome': ['Runout Groove', 'Salt on the Needle'],
+  'Black on Chrome': ['Runout Groove', 'Salt on the Needle', 'Mercury Loop'],
   'Motor Oil Mirage': ['The Mirror Gives Way', 'Alien Spring'], // Signal damage
   'Dial-Up Paradise': ['The Last Chord'], // 300% Electronica
   'The Apricot Sea': ['Inside the Petal'], // Paper Current
@@ -154,6 +154,24 @@ const successors = {
   'The Last Dry Dock': ['Salvage Weather'],
   'Check the Loop for Leaks': ['Mind Your Head on the Hatch'],
   'The Lacquer Garden': ['Neon Mycelium'], // The Black Index
+  'Moth Light': ['Lantern Hollow'],
+  'Golden Hour': ['Last Light'],
+  'Heather Honey': ['Amber Thread'],
+  'Lunar Falls': ['Lunar Tide'],
+  'The Red Sacrament': ['Event Horizon'],
+  'Firefly Garden': ['Quiet Current'],
+  'Silver Meadow': ['Wind Through Reeds'],
+  'Bamboo Downpour': ['Rain in Stillness'],
+  'Gravity Rose': ['Negative Time'],
+  'Yellowstone · Sky Vent': ['Hot Springs'],
+  'Havasu Falls': ['River Glass'],
+  'Autumn Takes the Floor': ['The Ninth Bath'],
+  'The Sysop Breaks In': ['Terminal Velocity'],
+  'Bass Fissure': ['Kiln Run'],
+  'The Melt Line': ['Under the Ice Shelf'],
+  'Palm Spring': ['Sandstone Oasis'],
+  'Ember Grotto': ['Camp at Blue Hour'],
+  'Before the Plunge': ['Time Is a River'],
 }
 /** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
@@ -262,7 +280,10 @@ export function formerScene(title: string | undefined): Readonly<Partial<Setting
   if (!title || !removedScenes.has(title)) return
   const known = formerScenes.get(title)
   if (known) return known
-  const now = preset(presetIndex(title)), then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults }
+  const now = preset(presetIndex(title))
+  // A retired scene may itself have changed. Older patches omitted the
+  // original values, newer ones explicitly carry any changes to them.
+  const then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults, ...earlierScenes[title] }
   const former = Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
   formerScenes.set(title, former)
   return former

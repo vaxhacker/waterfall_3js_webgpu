@@ -43,7 +43,7 @@ const bloodFalls: Fall = {
     {
       title: 'On the set',
       text: [
-        'No scene shows Blood Falls. For the company it keeps, look at [Antarctica · The Black Lead](scene:Antarctica · The Black Lead) and [Under the Ice Shelf](scene:Under the Ice Shelf). For the other kind of red, [Exit Through Europa](scene:Exit Through Europa) goes where some of the people who study this place would like to go.',
+        'No scene shows Blood Falls. For the company it keeps, look at [Antarctica · The Black Lead](scene:Antarctica · The Black Lead) and [The Melt Line](scene:The Melt Line). For the other kind of red, [Exit Through Europa](scene:Exit Through Europa) goes where some of the people who study this place would like to go.',
       ],
     },
   ],
@@ -106,7 +106,7 @@ const denmarkStrait: Fall = {
     {
       title: 'On the set',
       text: [
-        'No scene shows it, and there would be nothing to see. The nearest thing is a cold day in a doorway: the cold air goes out along the floor. In [Under the Ice Shelf](scene:Under the Ice Shelf) the app at least goes under water.',
+        'No scene shows it, and there would be nothing to see. The nearest thing is a cold day in a doorway: the cold air goes out along the floor. In [The Melt Line](scene:The Melt Line) you can dip the camera below the surface and look back up through the meltwater.',
       ],
     },
   ],

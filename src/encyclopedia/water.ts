@@ -88,7 +88,7 @@ const falling: Entry = {
     },
   ],
   diagram: 'falling',
-  scenes: ['Angel Falls', 'Terminal Velocity'],
+  scenes: ['Angel Falls', 'Lunar Falls'],
   see: ['surges', 'spray', 'plunge-pool', 'measuring', 'other-worlds', 'staubbach'],
   sources: [
     { title: 'Doubting, Testing, and Confirming Galileo: Riccioli’s experiments, 1651 (translation)', publisher: 'arXiv', url: 'https://arxiv.org/pdf/1204.3267' },

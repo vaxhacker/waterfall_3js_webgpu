@@ -2,23 +2,6 @@ import type { Settings } from '../settings'
 
 export const bank06 = {
   // Game worlds
-  'Bonus Lagoon': {
-    altitude: 3.8, frameY: 2.92, framePitch: 27.8, spacing: 1.25, flight: 0.87, birdGlow: 0.94,
-    sun: -35, caustics: 1.47, spray: 34,
-    audioSteel: 61, audioSteelHits: 6, audioSteelReach: 8, audioSteelMallet: 63, audioSteelRing: 0.72,
-    audioSteelBloom: 64, audioSwing: 22, audioRoar: 58, audioField: 26, audioSpray: 27, audioBells: 19,
-    audioMacawChance: 42, audioEcho: 19,
-  },
-  // Two crust pulses per surge of lava. Clock B lands in the gaps between impacts.
-  'Kiln Run': {
-    fallDirection: 0.4, magmaPlate: 90, magmaFront: 80,
-    ash: 135, ashSize: 9, ashLight: 0.72, skyPower: 0.63, tintSkyHue: 19, tintSkyAmount: 36,
-    crust: 0.94, bloom: 18, mist: 18, frameX: -0.82, framePitch: 7.3,
-    audioTekher: 47, audioTekherA: 8, audioTekherB: 4, audioTekherShift: 2, audioTekherFills: 18,
-    audioTekherGate: 100, audioTekherRoll: 16, audioTekherSnap: 55, audioTekherFM: 49, audioTekherSeed: 237,
-    audioTekherBend: 54, audioTekherDecay: 314, audioTekherFeedback: 19, audioPulse: 19,
-    audioGrainSize: 249, audioSwell: 36, audioCycle: 8, audioNoise: 5, audioPad: 16,
-  },
   'Memory Card Sea': {
     longitude: -4.5, latitude: 33, planetPhase: -33,
     skyPower: 0.46, bloom: 15, framePitch: -12.7, fallTwist: 33,

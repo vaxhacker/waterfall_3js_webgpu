@@ -15,7 +15,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Black on Chrome': 'Champagne',
   'Nickel Orchard': 'Champagne',
   'Motor Oil Mirage': 'Champagne',
-  'Mercury Loop': 'Champagne',
   'Mirror Test': 'Champagne',
   'Bees in the Amp': 'Champagne',
   'The Diner at Light Speed': 'Champagne',
@@ -26,7 +25,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Woods, weather and people who measure them
   'Steam in the Cedars': 'Champagne',
   'Yellowstone · Sky Vent': 'Champagne',
-  'Hot Springs': 'Graphite',
   'First Draw': 'Champagne',
   'Red Maple Pass': 'Champagne',
   'The Last Ferryman': 'Champagne',
@@ -67,10 +65,8 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Wireframe Island': 'Crimson',
   'Four Stacks': 'Crimson',
   'The Lacquer Garden': 'Graphite',
-  'Three Lanterns': 'Graphite',
   'A Lantern in the Rain': 'Graphite',
   'The Carp That Swallowed Summer': 'Graphite',
-  'Rain in Stillness': 'Graphite',
 
   // Water with a lifeguard
   'Swimming Lessons for Stones': 'Crimson',
@@ -89,7 +85,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Macaw Crossing': 'Tropical',
   'Macaws Hold Court': 'Tropical',
   'Scarlet in Profile': 'Tropical',
-  'Bonus Lagoon': 'Tropical',
   'Parrot Patrol': 'Tropical',
   'Dial-Up Paradise': 'Tropical',
   'Trouble in Paradise': 'Tropical',
@@ -135,7 +130,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Red at a Distance': 'Ice',
 
   // Molten rock and hot ground
-  'Kiln Run': 'Lava',
   'Keeper of the Coals': 'Lava',
 
   // Temples and pyramids
@@ -215,20 +209,15 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Swifts Sleep Behind It': 'Champagne',
 
   // Picked by the reviewer of each scene
-  'Lantern Hollow': 'Graphite',
   'Hailstone': 'Graphite',
   'Skógafoss': 'Graphite',
   'Single Thread': 'Graphite',
   'Infinite Fold': 'Space',
   'Cherry Rush': 'Crimson',
   'Hotline 2400': 'Lava',
-  'π = 4': 'Champagne',
   'Glass Harmonica': 'Champagne',
   'Paper Canyon': 'Ruins',
-  'River Glass': 'Ruins',
   'Near and Far': 'Ruins',
-  'Negative Time': 'Neon',
-  'Terminal Velocity': 'Neon',
   'Missing Macaws': 'Tropical',
   'A Quorum of Frogs': 'Tropical',
 

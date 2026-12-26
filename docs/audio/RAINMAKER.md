@@ -15,7 +15,7 @@ These are starting points for comparison. Existing scenes remain unchanged.
 | Scene | Preset | Level | Listen for |
 | --- | --- | --- | --- |
 | Through the Ferns | Tree mist | 14% | A soft sweep under the bird replies |
-| Rain in Stillness | River stones | 9% | Occasional hollow taps against the existing water grains |
+| Bamboo Downpour | River stones | 9% | Occasional hollow taps against the existing water grains |
 | Jade Monsoon | Monsoon | 12% | Short passes through the wider storm sound |
 
 Compare against Level at zero with Master unchanged. Keep the original balance where the extra clicks mask the water.

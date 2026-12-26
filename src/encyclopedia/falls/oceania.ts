@@ -370,7 +370,7 @@ const milfordSound: Fall = {
     {
       title: 'On the set',
       text: [
-        'No scene shows the sound. The scene of [Sutherland Falls](scene:Sutherland Falls) is the next valley, with the drizzle, and [Rain in Stillness](scene:Rain in Stillness) has more of it. To play the weather, take the [flow](control:flow) from almost nothing to full and back.',
+        'No scene shows the sound. [Sutherland Falls](scene:Sutherland Falls) is in the next valley. For heavier rain, try [Bamboo Downpour](scene:Bamboo Downpour). To play the weather, take the [flow](control:flow) from almost nothing to full and back.',
       ],
     },
   ],
