@@ -96,6 +96,11 @@ export async function checkToaster(page) {
   assert.deepEqual(await shape(), custom)
   assert.equal((await state()).position, .37)
   await fader.locator('morpheus-device').waitFor()
+  if (page.viewportSize().width >= 780) {
+    const keep = await button(fader, 'Keep mix').boundingBox()
+    const tools = await morph.boundingBox()
+    assert.ok(Math.abs(keep.y - tools.y) < 8, 'the desktop actions share a row')
+  }
   await shot('morpheus')
   const viewport = page.viewportSize()
   await page.setViewportSize({width:844,height:390})
