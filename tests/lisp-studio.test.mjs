@@ -77,6 +77,13 @@ test('each scope has its own lifetime, including shadows and failed writes', () 
   for (const level of [':app', ':tour', ':cue']) assert.equal(lisp.run('(defvar bad 1 :scope ' + level + ')', defaults).lines[0].wrong, true)
 })
 
+test('tour reports the entrance before numbering the first cue', () => {
+  const say = talk()
+  assert.equal(say('(tour)').lines[0].text, 'No tour playing.')
+  assert.equal(say('(tour)', { clock: { ...clock, cue: -1 } }).lines[0].note, 'Entering first scene')
+  assert.equal(say('(tour)', { clock }).lines[0].note, 'Cue 1 · 1.0 s')
+})
+
 test('native tours are data, unsupported scripts and failed lines do nothing', () => {
   const lisp = new SceneLisp(), say = talk(lisp)
   say(examples.deftour)

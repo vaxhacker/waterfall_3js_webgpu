@@ -160,6 +160,21 @@ test('Lisp seek keeps a manual pause and leaves a running tour running', () => {
   }
 })
 
+test('seeking into a transition while paused holds the arriving cue', () => {
+  const { shell, say, run, until } = launch(true)
+  shell.openTour(tour())
+  say('(pause)')
+  say('(seek 1.5)')
+  assert.equal(shell.tour.manual, true)
+  until(() => shell.lispClock().cue === 1)
+  run(.3)
+  assert.equal(shell.lispClock().time, 2)
+  assert.equal(shell.tour.held, true)
+  say('(resume)')
+  run(.2)
+  assert.ok(shell.lispClock().time > 2)
+})
+
 test('an immediate setting and a glide on one line undo and redo together', () => {
   const { shell, say, step, update } = launch(true)
   const view = () => ({ sky: shell.editable.sky, flow: shell.editable.flow, at: shell.edits.history.line.at })

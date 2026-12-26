@@ -433,7 +433,9 @@ export class SceneLisp {
     if (transport.includes(name)) {
       const { clock } = this.app
       if (name === 'tour' && first === undefined) {
-        this.listing.push({ text: clock?.tour?.name ?? 'No tour playing.', note: clock?.tour ? 'Cue ' + (clock.cue + 1) + ' · ' + clock.time.toFixed(1) + ' s' : '' })
+        const note = !clock?.tour ? '' : clock.cue < 0 ? 'Entering first scene'
+          : `Cue ${clock.cue + 1} · ${clock.time.toFixed(1)} s`
+        this.listing.push({ text: clock?.tour?.name ?? 'No tour playing.', note })
         return clock?.tour?.name ?? null
       }
       if (this.playback) throw Error('Use one playback command per line.')
