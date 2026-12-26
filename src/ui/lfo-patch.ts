@@ -4,11 +4,13 @@ import { channels, type Parameter } from '../sim/settings'
 import { lfoColors, SettingsPanel } from './fields'
 import { display, percent, targetLabel } from './input-routing'
 import { jumpTo } from './setting-place'
+import { routeDigits } from './route-digits'
+import displayStyles from './styles/route-display.css'
 import styles from './styles/lfo-patch.css'
 
 /** The designer describes outgoing connections. Jump to the destination to change one. */
 export class LfoPatch extends SettingsPanel {
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, displayStyles, styles]
   protected override render() {
     const s = this.settings
     return html`<div class="rail">
@@ -28,7 +30,7 @@ export class LfoPatch extends SettingsPanel {
               return html`<button class="route" style=${'--signal:' + lfoColors[id]}
                 aria-label=${'Go to ' + label + ' · LFO ' + id + ' ' + amount}
                 @click=${() => jumpTo(this, key)}>
-                <b>${id}</b><span>${label}</span><output>${amount}</output>
+                <b>${id}</b><span>${label}</span><output class="lcd">${routeDigits(amount)}%</output>
                 ${range ? html`<small>${display(key, range.min)} – ${display(key, range.max)}</small>` : ''}
               </button>`
             })

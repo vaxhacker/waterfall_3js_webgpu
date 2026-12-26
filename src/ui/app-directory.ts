@@ -15,6 +15,8 @@ export const appDirectory = {
   input: { title: 'Input', group: 'Sound' },
 } as const
 export type AppId = keyof typeof appDirectory
+export type EmbeddedApp = Exclude<AppId, 'widget' | 'lisp'>
+export const canEmbed = (id: AppId): id is EmbeddedApp => id !== 'widget' && id !== 'lisp'
 const appIds = Object.keys(appDirectory) as AppId[]
 
 /** Search aliases and compact line drawings belong to the launcher. Device

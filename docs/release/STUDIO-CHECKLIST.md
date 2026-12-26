@@ -744,7 +744,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] **Neon Runoff**. Keep the mood of Blackwater Exchange. Make the other works, drainage channels, exhaust and lights believable at human and industrial scales.
 - [x] **Skycity**. Research underground illustration, animation, film and urban design. Give Cloud Customs and Reservoir of Air a city with a working aqueduct, layered clouds and readable human scale.
 - [x] **The Empty Baths**. Study liminal games and architectural photography. Keep The Other End as a reference. Review empty concourses, corridors, lighting, material scale, reflections and the visible source of flooding.
-- [x] **Machine Garden**. Rework The Singing Spine. Give Amber Lens heavy industrial structure, The Brine Organ a utilitarian research facility and Salvage Weather a weathered recovery machine. Review Weld Light and The Last Dry Dock with the same attention.
+- [x] **Machine Garden**. Check The Singing Spine, Weld Light and The Last Dry Dock. Verify that the three remaining scenes play in order and that older bookmarks open a current scene.
 - [x] **Binary Light**. Separate the two solar elevations in Double Exposure. Preserve its framing.
 - [x] **Ink, print and animation**. Rebuild the skulls in The Big Drip and related shots. Revisit The Bronze Giant. Preserve The Night Crew’s direction, increase whitewater separation in The White Cut and keep the painterly studies quiet.
 - [x] **Worlds on a Wire**. Give Temple of the Glowing Orb and The Windmill Demo a geometry and motion pass in the original low-poly style. Check all five shots.

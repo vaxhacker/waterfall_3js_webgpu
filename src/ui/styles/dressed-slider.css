@@ -65,24 +65,6 @@
 /* Printed straight on the panel, so it takes the panel's ink. */
 :host([dressed]) .channels > .input-link { color: var(--print); }
 
-/* The popup is the ordinary one, in the colours of the window theme. The slider
-   sets the theme's own values on it. Glass has no --desk values. */
-:host([dressed]) > .amount {
-  --desk-style: initial; --desk-chrome: initial; --desk-face: initial; --desk-mid: initial; --desk-color: initial;
-  --desk-text: initial; --desk-pick: initial; --desk-pick-text: initial; --desk-font: initial; --desk-corner: initial;
-  --desk-round: initial; --desk-ruler: initial; --desk-select: initial; --desk-field: initial; --desk-field-bg: initial;
-  --desk-field-ink: initial; --desk-head-ink: initial;
-  --control-chrome: var(--desk-chrome);
-  --control-scheme: var(--desk-style);
-  --silver-ink: var(--desk-face);
-  --aqua: var(--desk-color, var(--window-accent)) !important;
-  --ui-stroke: var(--desk-ruler, 1px solid #ffffff30);
-  --ui-radius: var(--desk-corner, 9px);
-  --ui-muted: var(--silver-ink, var(--desk-text, #c1d5d6));
-  color-scheme: var(--desk-style, dark);
-  font-family: var(--desk-font, Inter, 'Segoe UI', Arial, sans-serif);
-}
-
 /* A knob has the same sizes everywhere, so a row of them is a straight row. */
 :host([dressed='knob']) {
   display: grid;

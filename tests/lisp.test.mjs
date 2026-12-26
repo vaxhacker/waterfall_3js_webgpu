@@ -180,7 +180,7 @@ test('a list of functions works after a reload', () => {
   assert.equal(run('(car (cdr fs))', again), run('(car (cdr fs))'))
   // Sixty doublings of one list still end quickly.
   run('(defvar big (list (lambda () 1)))')
-  assert.match(run('(dotimes (i 60) (setq big (list big big)))'), /too long to write out/)
+  assert.match(run('(dotimes (i 60) (setf big (list big big)))'), /too long to write out/)
   assert.equal(run('(length big)'), '1')
 })
 test('globals stay, and locals go with their scene', () => {
@@ -188,11 +188,11 @@ test('globals stay, and locals go with their scene', () => {
   const run = (line, on = lisp) => first(on.run(line, m.defaults))
   assert.equal(run('(defvar calm 4)'), 'CALM')
   run('(setq x 2) (setq names (quote (a b))) (defun rush (n) (flow (* n calm)))')
-  // (setq) on a global changes the global, also from inside a function.
-  run('(defun calmer () (setq calm (1+ calm)))')
+  // setf explicitly changes the existing binding, even inside a function.
+  run('(defun calmer () (setf calm (1+ calm)))')
   assert.equal(run('(calmer)'), '5')
   assert.equal(run('(list calm x)'), '(5 2)')
-  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text, picks }) => [text, ...picks.map((pick) => pick.text)].join(' ')), ['Yours in every scene: (rush) (calmer) calm', 'In this scene or tour: x names'])
+  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text, picks }) => [text, ...picks.map((pick) => pick.text)].join(' ')), [':global (rush) (calmer) calm', ':scene x names'])
   lisp.leave()
   assert.equal(run('calm'), '5')
   assert.deepEqual(lisp.run('(rush 3)', m.defaults).patch, { flow: 15 })
@@ -222,14 +222,14 @@ test('a function remembers the (let) around it, also after a reload', () => {
   const lisp = new m.SceneLisp()
   const run = (line, on = lisp) => first(on.run(line, m.defaults))
   run('(let ((k 5) (unused 6)) (defun five () k))')
-  run('(let ((n 0) (add (lambda (a) (1+ a)))) (defun next () (setq n (add n))))')
-  assert.deepEqual([run('(five)'), run('(next)'), run('(next)')], ['5', '1', '2'])
+  run('(let ((n 0) (add (lambda (a) (1+ a)))) (defun bump () (setq n (add n))))')
+  assert.deepEqual([run('(five)'), run('(bump)'), run('(bump)')], ['5', '1', '2'])
   // A line that fails leaves what it remembers alone too.
-  assert.match(run('(next) (flow 99)'), /flow takes/)
+  assert.match(run('(bump) (flow 99)'), /flow takes/)
   assert.equal(lisp.sources.get('defun five'), '(let ((k 5)) (defun five () k))')
   const again = new m.SceneLisp()
   again.restore(lisp.sources.values())
-  assert.deepEqual([run('(five)', again), run('(next)', again)], ['5', '3'])
+  assert.deepEqual([run('(five)', again), run('(bump)', again)], ['5', '3'])
   // It can even remember itself.
   assert.equal(run('(let ((me nil)) (setq me (lambda (n) (if (= n 0) "done" (me (- n 1))))) (defun around () (me 3)))'), 'AROUND')
   again.restore([lisp.sources.get('defun around')])

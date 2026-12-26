@@ -83,42 +83,6 @@ export const machines = defineDials({
     '',
     'Thread luminous filaments through overlapping bone plates on the rib vaults. Inspection hue tints the strands.',
   ],
-  machinePods: [
-    0,
-    'Organ pipes',
-    0,
-    6,
-    1,
-    '',
-    'Grow pairs of fluted resonators along the banks, each with its own feeding tubes.',
-  ],
-  machineScale: [
-    1,
-    'Resonator size',
-    0.45,
-    1.8,
-    0.01,
-    '×',
-    'Enlarge the resonators, their mouths and the bundle of pipes at each base.',
-  ],
-  machineIris: [
-    0,
-    'Iris radius',
-    0,
-    5,
-    0.01,
-    'm',
-    'Set a luminous iris in a spiral of curved vanes above the weir. Zero removes the entire assembly.',
-  ],
-  machineArmor: [
-    0,
-    'Iris armor',
-    0,
-    24,
-    1,
-    '',
-    'Fit overlapping shutter plates to the luminous iris. Zero exposes the tips of the vanes.',
-  ],
   machinePylons: [
     0,
     'Pylon height',
@@ -209,24 +173,6 @@ export const machines = defineDials({
     '',
     'Place a suited technician at a control console on a small service platform. The second station faces the first across the pool.',
   ],
-  machineRobot: [
-    0,
-    'Salvage robot',
-    0,
-    4.5,
-    0.05,
-    'm',
-    'Set the height of a salvage robot on its own loading pier. Zero removes both the robot and pier.',
-  ],
-  machineRobotZ: [
-    3.62,
-    'Pier offset',
-    -4,
-    9,
-    0.01,
-    'm',
-    'Slide the robot and its pier along the left bank relative to First footing Z.',
-  ],
   machineWeld: [
     0,
     'Weld sparks',
@@ -243,7 +189,7 @@ export const machines = defineDials({
     1.5,
     0.01,
     'Hz',
-    'Set the rate of the salvage robot’s tool stroke and welding passes. Zero holds the machinery and sparks still.',
+    'Set the pace of each welding pass. Zero holds the sparks still.',
   ],
   machineHull: [
     0,
@@ -315,7 +261,7 @@ export const machines = defineDials({
     360,
     1,
     '°',
-    'Tint the inspection lamps, the veins under each arch and the central iris.',
+    'Tint the inspection lamps and the veins under each arch.',
   ],
   machineGlow: [
     1.2,
@@ -355,10 +301,6 @@ export const machineTerrain = [
   'machineSweep',
   'machineRibStep',
   'machineNerves',
-  'machinePods',
-  'machineScale',
-  'machineIris',
-  'machineArmor',
   'machinePylons',
   'machineLab',
   'machineCables',
@@ -369,8 +311,6 @@ export const machineTerrain = [
   'machineBays',
   'machineHoist',
   'machineCrew',
-  'machineRobot',
-  'machineRobotZ',
   'machineWeld',
   'machineHull',
   'machineBreach',
@@ -379,14 +319,11 @@ export const machineTerrain = [
 
 export function machinePresent(s: Settings) {
   return (
-    s.machineIris > 0 ||
     s.machineHoist > 0 ||
     s.machinePylons > 0 ||
-    s.machineRobot > 0 ||
     s.machineHull > 0 ||
     Math.max(
       s.machineRibs,
-      s.machinePods,
       s.machineArms,
       s.machineBays,
       s.machineCrew,
@@ -408,26 +345,6 @@ export function wristOffset(s: Settings) {
   return s.machineWidth - 1.2 - ((reach - 1.2) * (s.machineReach - 0.1)) / 0.9
 }
 
-export function irisMount(s: Settings) {
-  const r = s.machineIris
-  return { y: 6.5 + 0.63 * r, z: -3.4 + 0.19 * r }
-}
-
-// The elbow pin is also the origin of the moving forearm in all three GPU passes.
-export function robotMount(s: Settings) {
-  const reach = s.machineRobot / 3.2
-  // Even a tall robot in a narrow channel needs a clear strip of water
-  // between its pier and the centre of the waterfall.
-  const x = -0.72 - Math.max(0.56 * s.machineWidth, 1.28 * reach + 0.6)
-  const z = s.machineZ + s.machineRobotZ
-  return {
-    x,
-    z,
-    reach,
-    elbow: [x + 0.69 * reach, 0.48 + 1.94 * reach, z + 0.26 * reach] as [number, number, number],
-  }
-}
-
 export function weldMount(s: Settings) {
   return { y: Math.max(0.34, s.machineLift - 1.72), z: s.machineZ + 0.19 }
 }
@@ -441,21 +358,6 @@ function sources(s: Settings) {
   }
   if (s.machineArms >= 0.5)
     return [wristOffset(s), s.machineLift - 0.74, s.machineZ, s.machineArms >= 1.5 ? 1 : 0]
-  if (s.machineIris) {
-    const { y, z } = irisMount(s)
-    return [0, y, z + 0.27 * s.machineIris, 0]
-  }
-  if (s.machineRobot) {
-    const { x, z, reach } = robotMount(s)
-    return [-0.72 - x - 0.21 * reach, 0.48 + 2.86 * reach, z + 0.42 * reach, 0]
-  }
-  if (s.machinePods >= 0.5)
-    return [
-      s.machineWidth - 0.61 * s.machineScale,
-      3.29 * s.machineScale,
-      s.machineZ + 0.64 * s.machineScale,
-      s.machinePods >= 1.5 ? 1 : 0,
-    ]
   if (s.machineRibs >= 0.5) return [s.machineWidth - 0.46, 1.16, s.machineZ + 0.42, 1]
   if (s.machineCrew >= 0.5)
     return [s.machineWidth * 0.61 - 0.2, 1.41, s.machineZ + 2.08, s.machineCrew >= 1.5 ? 1 : 0]
@@ -477,21 +379,13 @@ export function machinesUniforms(s: Settings) {
     machinePresent(s) ? s.machineGlow : 0,
     s.machineSpill,
     s.machinePulse,
-    ...robotMount(s).elbow,
+    0, 0, 0, // Keep the remaining uniform offsets stable.
     s.machineCycle,
   ]
 }
 
 export const machineRecipes = {
   Spine: { machineRibs: 5, machineWidth: 3.85, machineHeight: 7.51, machineSweep: 1.12, machineCut: 1 },
-  'Amber iris': {
-    machineIris: 3.8,
-    machinePods: 2,
-    machineLightHue: 31,
-    machinePaintHue: 36,
-    machineGlow: 1.81,
-  },
-  Organ: { machinePods: 6, machineWidth: 3.28, machineScale: 1.44, machineLightHue: 352, machineGlow: 1.48 },
   Salvage: {
     machineArms: 1,
     machineWidth: 5,
@@ -509,16 +403,6 @@ export const machineRecipes = {
     machineLightHue: 42,
     machinePaintHue: 192,
   },
-  'Shutter vault': {
-    machineIris: 3.81,
-    machineArmor: 16,
-    machinePylons: 13.9,
-    machineWidth: 5.72,
-    machineCut: 1,
-    machinePaintHue: 26,
-    machineLightHue: 32,
-    machineGlow: 2.36,
-  },
   'Pump lab': {
     machineLab: 2,
     machineCables: 4,
@@ -527,7 +411,6 @@ export const machineRecipes = {
     machinePaintHue: 178,
     machineLightHue: 17,
   },
-  'Dock robot': { machineRobot: 3.2, machineRobotZ: 3.68, machinePaintHue: 29, machineLightHue: 183 },
   'Welding line': {
     machineArms: 2,
     machineWeld: 52,

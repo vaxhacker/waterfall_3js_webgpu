@@ -10,6 +10,9 @@ import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
 import type { Field } from './fields'
 import './lfo-wave'
+import './lisp-panel'
+import type { LispPanel } from './lisp-panel'
+import type { StudioHost } from './lisp-studio'
 import { lispName, reading, settingCall } from './lisp-names'
 import type { Shown } from './lisp-shown'
 import { lfoParts, movedByLfo, wordingOf } from './lisp-things'
@@ -31,6 +34,8 @@ interface Surroundings {
 /** The scene that all answers show, and the clock and the meters that some of
  * them read by themselves. */
 export class AnswerFeed extends SettingFeed implements Surroundings {
+  hostApp: StudioHost | undefined
+  readonly panels = new Map<number, LispPanel>()
   sceneName: string | undefined
   running = false
   readTime: (() => number) | undefined
@@ -200,6 +205,7 @@ export class LispAnswer extends LitElement {
       }
       case 'lfo': return this.lfo(shown, scene)
       case 'channel': return this.strip(shown, scene)
+      case 'panel': return html`<lisp-panel .feed=${this.feed} .view=${shown}></lisp-panel>`
       case 'scene': return this.scene(shown, line)
       default: return nothing
     }

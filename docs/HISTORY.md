@@ -32,6 +32,8 @@ The list in the lower right corner has the sessions before this one, the newest 
 
 Click a session to see its timeline and steps. **Go to** and **Morph to** work as they do in this session. The scene opens as a new step, so Undo returns to what you had, and the earlier session stays as it was. **This session** at the top leads back.
 
+If you open `offline.html` directly, the browser can start a new session on reload. If that happens, open **Apps → History** in the same browser, choose the earlier session and a step, then click **Go to**. This works as long as the browser kept the saved session.
+
 A session that is open in another tab says so. **Clear** forgets the session you are looking at, unless another tab has it open.
 
 ## What a step tells you

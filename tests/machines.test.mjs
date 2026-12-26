@@ -36,7 +36,6 @@ const {
   machinesUniforms,
   machineExcavated,
   wristOffset,
-  robotMount,
   weldMount,
   defaults,
   preset,
@@ -76,7 +75,7 @@ test('Machine garden stays dormant until a structure is added and every setting 
 })
 
 test('Machine Garden scenes resolve by artist and preserve the exact recipe values', () => {
-  assert.equal(machineTour.length, 6)
+  assert.deepEqual(machineTour.map(({ name }) => name), ['The Singing Spine', 'Weld Light', 'The Last Dry Dock'])
   for (const [i, { name, options }] of machineTour.entries()) {
     const index = presets.findIndex((p) => p.name === name)
     assert.ok(index >= 0, name)
@@ -85,12 +84,12 @@ test('Machine Garden scenes resolve by artist and preserve the exact recipe valu
     for (const [key, value] of Object.entries(options)) {
       if (typeof value === 'number') assert.equal(exactValue(key, String(value)), value, `${name} ${key}`)
     }
-    for (const query of i < 3 ? ['#giger', 'biomechanical'] : ['Luan Tie', 'Luaan Tie', 'workshop']) {
+    for (const query of i === 0 ? ['#giger', 'biomechanical'] : ['Luan Tie', 'Luaan Tie', 'workshop']) {
       assert.ok(sceneFilter(query)(sceneCatalog()[index]), `${name} ${query}`)
     }
     assert.equal(machinesUniforms(shot).length, 16)
     assert.equal(machinesUniforms(shot)[9], shot.machineGlow)
-    assert.ok(i < 3 ? shot.machineRibs + shot.machinePods + shot.machineIris > 0 : shot.machineArms > 0)
+    assert.ok(i === 0 ? shot.machineRibs > 0 : shot.machineArms > 0)
   }
 })
 
@@ -127,11 +126,9 @@ test('The open pool lies under the arches and arms, with matching preview and fi
     machineGrip: 1,
     machineRibs: 6,
     machineJoints: 22,
-    machinePods: 6,
     machineCrew: 2,
     machineBays: 4,
     machineHoist: 11,
-    machineIris: 5,
     machineZ: 1.1,
     machineCut: 1,
     machineSweep: 2,
@@ -182,10 +179,8 @@ test('Moving either wrist keeps both links rigid and the lamp inside its own gri
 test('Machine Garden additions are opt-in, keep the channel open and share preview support geometry', () => {
   for (const key of [
     'machineNerves',
-    'machineArmor',
     'machineBreach',
     'machineRibStep',
-    'machineRobotZ',
     'machineCycle',
   ]) {
     const patch = { ...defaults, machineCut: 1, [key]: machines.controls[key][2] }
@@ -207,7 +202,6 @@ test('Machine Garden additions are opt-in, keep the channel open and share previ
     'machinePylons',
     'machineLab',
     'machineCables',
-    'machineRobot',
     'machineWeld',
     'machineHull',
     'machineCranes',
@@ -238,37 +232,25 @@ test('Each weld has its own reflected light and full spark count at every tool p
     }
 })
 
-test('Moving the salvage pier keeps the shader pivot and rigid forearm on the same elbow pin', () => {
-  for (const machineRobot of [0.05, 3.2, 4.5])
-    for (const machineRobotZ of [-4, 9]) {
-      const s = { ...defaults, machineRobot, machineRobotZ, machineCycle: 0.36 }
-      const { elbow } = robotMount(s)
-      const u = machinesUniforms(s)
-      assert.deepEqual(u.slice(12), [...elbow, s.machineCycle])
-      const fixed = { ...s, machineCycle: 0 }
-      assert.equal(fieldKey(s), fieldKey(fixed))
-      assert.deepEqual(machinesUniforms(fixed).slice(12), [...elbow, 0])
-      let moving = 0,
-        pin = false
-      machineSculpture(s, (p, _b, _c, kind, finish, n) => {
-        if (kind !== 5.125) return
-        const near = Math.hypot(p[0] - elbow[0], p[1] - elbow[1]) < 1e-6
-        if (finish === 140 && near && !n) pin = true
-        if (finish >= 164 && finish < 170 && near) moving++
-      })
-      assert.ok(pin && moving > 0)
-    }
+test('retired machinery cannot build a platform, cast light or change the terrain', () => {
+  const gone = { machineRobot: 3, machineRobotZ: 5, machinePods: 6, machineScale: 1.4, machineIris: 4, machineArmor: 16 }
+  const empty = { ...defaults, machineCut: 1 }
+  const saved = { ...empty, ...gone }
+  for (const key of Object.keys(gone)) {
+    assert.ok(!(key in machines.controls), key)
+    assert.ok(!(key in machines.defaults), key)
+    assert.ok(Object.values(machineRecipes).every((recipe) => !(key in recipe)), key)
+    assert.ok(presets.every(({ options }) => !(key in options)), key)
+  }
+  assert.deepEqual(validateSettings(saved), empty)
+  assert.equal(machineExcavated(saved), false)
+  assert.equal(fieldKey(saved), fieldKey(empty))
+  assert.deepEqual(machinesUniforms(saved), machinesUniforms(empty))
+  for (const preview of [true, false]) machineSculpture(saved, () => assert.fail('Retired geometry'), preview)
 })
 
 test('Every Machine Garden shot retains a flowing cascade, open landing and its own machinery', () => {
-  const identifiers = [
-    'machineNerves',
-    'machineArmor',
-    'machineLab',
-    'machineRobot',
-    'machineWeld',
-    'machineHull',
-  ]
+  const identifiers = ['machineNerves', 'machineWeld', 'machineHull']
   for (const [i, { name }] of machineTour.entries()) {
     const s = preset(presets.findIndex((p) => p.name === name))
     assert.ok(s[identifiers[i]] > 0, name)
@@ -290,8 +272,4 @@ test('Changing hull damage only removes exposed plating, even at maximum height'
   const torn = inspect({ ...s, machineBreach: 1 }, false)
   assert.deepEqual(intact.caps, torn.caps)
   assert.ok(torn.faces < intact.faces)
-  const narrow = { ...defaults, machineWidth: 2.6, machineRobot: 4.5, machineRobotZ: 3 }
-  const support = inspect(narrow, false).caps
-  const floor = new Terrain(new Float32Array(support), support.length / 8, narrow.basin, narrow.depth)
-  assert.ok(floor.at(-0.72, robotMount(narrow).z) < 0)
 })

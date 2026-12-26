@@ -9,11 +9,13 @@ import { display, percent, signalName, targetLabel } from './input-routing'
 import { detectors, groups, resolve, responses, type Response, type ResponseState, type Scope } from './music-choices'
 import { matchesRecipe } from './preset-picker'
 import tools from './styles/input-tools.css'
+import panel from './styles/route-panel.css'
+import pickers from './styles/route-picker.css'
 import styles from './styles/music-response.css'
 
 export class MusicResponse extends SettingsPanel {
   static override properties = { sensor: { type: Boolean }, base: { attribute: false }, state: { attribute: false }, mode: {} }
-  static override styles = [...super.styles, tools, styles]
+  static override styles = [...super.styles, tools, styles, panel, pickers]
   declare sensor: boolean
   declare base: Settings
   declare state: ResponseState
@@ -42,13 +44,13 @@ export class MusicResponse extends SettingsPanel {
       ${this.sensor && this.mode && this.mode !== 'Water' && !sceneSuggestions.some(r => r.title === response.name)
         ? html`<small>${this.mode} stays connected. These targets will follow it until you switch to Water.</small>` : nothing}
       <div class="scope">
-        ${scopes.length > 1 ? html`<label>Apply to
+        ${scopes.length > 1 ? html`<label class="route-picker">Apply to
           <select aria-label="Response scope"
             @change=${(e: Event) => { this.state.scope = (e.currentTarget as HTMLSelectElement).value as Scope; this.requestUpdate() }}>
             ${scopes.map(scope => html`<option .selected=${scope === this.state.scope}>${scope}</option>`)}
           </select>
         </label>` : nothing}
-        <button class="primary" ?disabled=${!any} @click=${() => this.apply(response)}>Apply response</button>
+        <button class="primary route-key" ?disabled=${!any} @click=${() => this.apply(response)}>Apply response</button>
       </div>
       <div class="note" role="status">${any
         ? this.sensor ? `${routes.length} new or changed targets` : `${detector} detector changes · ${routes.length} new or changed targets · ${picture.length} picture edits` +
@@ -72,7 +74,7 @@ export class MusicResponse extends SettingsPanel {
     const selected = this.state.selected
     const shown = groups.filter(name => (name === 'Water and scene') === !!this.sensor)
     return html`${!this.sensor ? html`<div class="line"><strong>Response</strong><small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small></div>` : nothing}
-      <label>${this.sensor ? 'Route preset' : 'Response preset'}
+      <label class="route-picker">${this.sensor ? 'Route preset' : 'Response preset'}
         <select aria-label="Response preset" aria-description="Review suggested changes before adding or replacing routes."
           @change=${(e: Event) => this.show((e.currentTarget as HTMLSelectElement).value)}>
           <option value="" .selected=${!selected}>Choose a response…</option>

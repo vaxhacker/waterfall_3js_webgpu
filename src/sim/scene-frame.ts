@@ -16,8 +16,8 @@ const cleared = {
   rainTemple: 0, twinShrines: 0, roundLookout: 0, stoneGateway: 0, courtWalls: 0,
   courtRing: 0, causeway: 0, chacMool: 0, relicGate: 0, relicBays: 0,
   relicIbis: 0, relicSteps: 0, relicGauge: 0, relicDial: 0,
-  machineIris: 0, machineHoist: 0, machinePylons: 0, machineRobot: 0, machineHull: 0,
-  machineRibs: 0, machinePods: 0, machineArms: 0, machineBays: 0, machineCrew: 0,
+  machineHoist: 0, machinePylons: 0, machineHull: 0,
+  machineRibs: 0, machineArms: 0, machineBays: 0, machineCrew: 0,
   machineLab: 0, machineCables: 0, machineWeld: 0, machineCranes: 0,
 } satisfies Partial<Settings>
 

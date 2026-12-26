@@ -240,7 +240,7 @@ export function macroAudit(m) {
     // here, so that no other gesture can lose its last scene unnoticed.
     const palette = { ...m.defaults, ...m.formerSettings['Palette Thief'] }
     assert.equal(macros(palette)[4].label, 'Blue glass')
-    const saved = ['edgespin', 'heavydrops', 'iceblue', 'lancets', 'silverdust', 'stretchorb']
+    const saved = ['edgespin', 'heavydrops', 'iceblue', 'iris', 'lancets', 'silverdust', 'stretchorb']
     for (const id of saved) {
       const links = m.gestures[id].slice(1)
       assert.ok(links.length >= 2, id)

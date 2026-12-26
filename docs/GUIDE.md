@@ -402,7 +402,7 @@ Click a numeric readout for exact entry. Enter commits a valid value. Escape can
 
 [![Adjusting the amount and range of LFO A on the rate of LFO B](studio/lfo-route.webp)](studio/lfo-route.webp)
 
-Both editors use a signed amount from −100% to +100%. Click the percentage to type. Negative amounts reverse motion. **Map range** sets endpoints in the destination’s units. Expand **Exact values, scale and curve** to fine-tune them. Smaller amounts blend with the original setting. Saving keeps the underlying settings and routes.
+Both editors show the signed amount on a green LCD. The center mark is zero. Drag left for a negative amount or right for a positive one, up to ±100%. Click the digits to type. Negative amounts reverse motion. **Map range** sets endpoints in the destination’s units. Expand **Exact values, scale and curve** to fine-tune them. Smaller amounts blend with the original setting. Saving keeps the underlying settings and routes.
 
 Try A on Flow rate. Set A to Sine. Connect B beside A’s Rate and use a low amount to hear or see the pace change. Try **Hold** for random jumps or **Smooth random** for a wandering path.
 
@@ -855,7 +855,7 @@ In **Render → Motion detail** try **Fast pan** for an orbit through wet foliag
 
 Press **X** for a seeded randomizer with preview, reroll, ten recipes and fifteen groups you can lock. Coherent starts from a preset. Remix keeps your current scene as the starting point. All random lets settings vary independently. Tilt and shape bias the distribution. Extreme resolutions, mesh detail and debug views require separate opt-in.
 
-New seeds start with `library-` and draw from the current collection. Keep the prefix when sharing a seed. Earlier seeds retain their original scene order. If the selected scene has left the library, the seed starts from its [replacement](reviews/SCENE-CUTS.md). Remix always starts from your current scene.
+Every seed draws from the current catalog. The same seed and options repeat a roll in this version. When the catalog or controls change, a seed can give a different result. Save a scene file or copy its link to keep a particular result. Remix always starts from your current scene.
 
 The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
 

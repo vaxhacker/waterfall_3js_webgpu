@@ -24,8 +24,6 @@ import { colorDefaults, colorTargets, harmonies } from './color'
 import { designerDefaults } from './designer'
 import { riverProfiles } from './environment'
 import { category } from './gallery'
-import { once } from './once'
-import { retiredScenes } from './retired-scenes'
 import { lifeDefaults, mushrooms } from './life'
 import { shroomTraits } from './shroom-traits'
 import { pond } from './pond'
@@ -684,26 +682,6 @@ export const shuffleDefaults: Shuffle = {
   locks: [],
 }
 
-// A saved seed picks a position in the catalog that existed when it was
-// made. Keep the original group too. A successor in a different collection
-// must not move any of the other positions in a recipe.
-export const seedPrefix = 'library-'
-const sceneOrders = once(() => {
-  const current = presets.map(({ name }, index) => ({ index, group: category(name) }))
-  const earlier = current.slice()
-  for (const { index, group, successor } of retiredScenes) {
-    const replacement = presets.findIndex(({ name }) => name === successor)
-    earlier.splice(index, 0, { index: replacement, group })
-  }
-  return { current, waterway: earlier.slice(0, 588), original: earlier.slice(0, 582) }
-})
-
-function sceneOrder(seed: Shuffle['seed']) {
-  const orders = sceneOrders()
-  if (seed === undefined || String(seed).startsWith(seedPrefix)) return orders.current
-  return String(seed).startsWith('1.14-') ? orders.waterway : orders.original
-}
-
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
 export function seeded(seed: string | number) {
@@ -983,17 +961,10 @@ const fixed = new Set<keyof Settings>([
   'iceGrowth',
   'iceHours',
 ])
-// Both shuffle modes used one draw per dial. Keep later settings on the
-// same draws for existing seeds after removing seven observatory dials.
-function* shuffleDials(offset: () => number) {
-  for (const key of dials) {
-    if (fixed.has(key) || unshuffled.has(key)) continue
-    yield key
-    if (key === 'palaceIvory') for (let i = 0; i < 7; i++) offset()
-  }
-}
+const shuffleDials = dials.filter(key => !fixed.has(key) && !unshuffled.has(key))
+
 function vary(s: Settings, offset: () => number) {
-  for (const key of shuffleDials(offset)) {
+  for (const key of shuffleDials) {
     const [, lo, hi] = controls[key]
     const v = s[key]
     const u = offset()
@@ -1045,7 +1016,7 @@ function colorize(s: Settings, hue: number, strength: number, pick: Pick) {
 // sensitive dials using the same shaped draw, so tilt and strength still work.
 function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => number) {
   const between = (a: number, b: number) => a + (b - a) * range(0.5 + offset() / 2, 0, 1)
-  for (const key of shuffleDials(offset)) {
+  for (const key of shuffleDials) {
     const [, lo, hi] = controls[key]
     const logarithmic = key === 'viscosity' || key === 'density'
     s[key] = snap(key, logarithmic ? lo * (hi / lo) ** between(0, 1) : between(lo, hi))
@@ -1143,8 +1114,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   const pick: Pick = (values) => values[Math.floor(random() * values.length)]!
   const recipe = wild || remix ? 'Any scene' : (options.recipe ?? 'Any scene')
   const style: Style = recipes[recipe]
-  const candidates = sceneOrder(seed).flatMap(({ index, group }) =>
-    !style.groups.length || style.groups.includes(group) ? [index] : [],
+  const candidates = presets.flatMap(({ name }, i) =>
+    !style.groups.length || style.groups.includes(category(name)) ? [i] : [],
   )
   const index = remix && presets[options.currentIndex ?? -1] ? options.currentIndex! : pick(candidates)
   const s = structuredClone(remix ? current : preset(index))
@@ -1157,7 +1128,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !unshuffled.has(key))
-        // Adding a new option must not change which value an existing seed rolls.
+        // The cliff and its controls are opt-in.
         Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds : choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)
       if (

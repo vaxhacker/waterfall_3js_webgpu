@@ -4,7 +4,7 @@ export const machineBank: ParameterBankSpec = {
   title: 'machine garden',
   recipes: machineRecipes,
   base: machines.defaults,
-  help: 'Add a vault, pump lab, salvage robot or shipyard to the pool. Use Replace natural banks to build a new spillway behind the machines.',
+  help: 'Add a vault, pump lab or shipyard to the pool. Use Replace natural banks to build a new spillway behind the machines.',
   fields: ['machineWidth', 'machineZ', 'machineCut'],
   groups: [
     {
@@ -16,10 +16,6 @@ export const machineBank: ParameterBankSpec = {
         'machineSweep',
         'machineRibStep',
         'machineNerves',
-        'machinePods',
-        'machineScale',
-        'machineIris',
-        'machineArmor',
       ],
       open: true,
     },
@@ -41,8 +37,8 @@ export const machineBank: ParameterBankSpec = {
       open: true,
     },
     {
-      title: 'Salvage crew',
-      fields: ['machineRobot', 'machineRobotZ', 'machineWeld', 'machineCycle'],
+      title: 'Welding',
+      fields: ['machineWeld', 'machineCycle'],
       open: true,
     },
     {

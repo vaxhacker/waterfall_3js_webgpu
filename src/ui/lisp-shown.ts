@@ -1,3 +1,5 @@
+import type { Panel } from './lisp-studio'
+import type { Value } from '../sim/lisp'
 import type { Channel } from '../sim/modulation'
 import type { TrackId } from '../sim/insert-design'
 import type { Field } from './fields'
@@ -10,3 +12,4 @@ export type Shown =
   | { readonly kind: 'lfo'; readonly id: Channel }
   | { readonly kind: 'channel'; readonly id: TrackId }
   | { readonly kind: 'scene'; readonly index: number }
+  | { readonly kind: 'panel'; panel: Panel; state: Map<string, Value> }
