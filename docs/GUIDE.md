@@ -394,7 +394,7 @@ Click a numeric readout for exact entry. Enter commits a valid value. Escape can
 
 ## Move a slider automatically
 
-**Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar and fine spray while mist and bloom rise and fall. Turn on sound to hear the two amber rows. The teal rows work with sound off. Choose a row’s name to search for a different control.
+**Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar and fine spray while mist and bloom rise and fall. Turn on sound to hear the two amber rows. The teal rows work with sound off. Choose a row’s name and filter by **Audio** or **Visual** to map a parameter. PX-24 leaves notes, pitches, strikes and scores alone.
 
 Drag across a row to draw. Use ← and → to select a step, ↑ and ↓ to change it, or Shift with ↑ and ↓ to move by ten. The **From** and **To** values set the range in the control’s own units. Swap them to reverse the motion. **Glide** at zero jumps to each value. At 100% it takes the whole step to get there.
 

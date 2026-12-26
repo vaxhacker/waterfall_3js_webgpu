@@ -1,0 +1,98 @@
+import { html, LitElement } from 'lit'
+import { emit } from './events'
+import focus from './styles/focus.css'
+import styles from './styles/step-values.css'
+
+export interface StepEdit {
+  index: number
+  values: readonly number[]
+}
+
+/** A row of percentage sliders for any length of loop. The owner supplies
+ * immutable values and the active length. Moving the playhead is independent
+ * of edits, so even a fast clock leaves the focused slider in place.
+ * @fires step-select index of the focused slider
+ * @fires step-edit StepEdit with a complete row, including the inactive tail
+ */
+export class StepValues extends LitElement {
+  static override styles = [focus, styles]
+  static override properties = {
+    label: {}, values: { attribute: false }, length: { type: Number }, selected: { type: Number },
+  }
+  declare label: string
+  declare values: readonly number[]
+  declare length: number
+  declare selected: number
+  private drag: { id: number; last: number; values: number[] } | undefined
+  private current = -1
+
+  constructor() {
+    super()
+    this.label = ''
+    this.values = []
+    this.length = Infinity
+    this.selected = -1
+  }
+
+  set playhead(index: number) {
+    if (index === this.current) return
+    const cells = this.renderRoot?.querySelector('.bars')?.children
+    cells?.[this.current]?.removeAttribute('data-head')
+    cells?.[index]?.setAttribute('data-head', '')
+    this.current = index
+  }
+  protected override render() {
+    return html`<div class="bars" @pointerdown=${this.paint} @pointermove=${this.paint}
+      @lostpointercapture=${() => { this.drag = undefined }}>
+      ${this.values.map((v, i) => html`<div role="slider" tabindex=${i === Math.max(0, this.selected) ? 0 : -1}
+        aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${v}
+        aria-label=${`${this.label} step ${i + 1}`} ?data-tail=${i >= this.length}
+        ?data-edit=${this.selected === i} ?data-head=${this.current === i}
+        title=${`${i + 1} · ${v}%`} @focus=${() => emit(this, 'step-select', i)}
+        @keydown=${(e: KeyboardEvent) => this.keys(e, i, v)}><i style=${`height:${v}%`}></i></div>`)}
+    </div>`
+  }
+  private paint(e: PointerEvent) {
+    if (!this.values.length || !e.isPrimary) return
+    if (e.type === 'pointermove' && this.drag?.id !== e.pointerId) return
+    const bars = e.currentTarget as HTMLElement
+    const rect = bars.getBoundingClientRect()
+    const index = Math.max(0, Math.min(this.values.length - 1,
+      Math.floor((e.clientX - rect.left) * this.values.length / rect.width)))
+    const value = Math.max(0, Math.min(100, Math.round(100 * (rect.bottom - e.clientY) / rect.height)))
+    if (e.type === 'pointerdown') {
+      if (e.button !== 0) return
+      bars.setPointerCapture(e.pointerId)
+      this.drag = { id: e.pointerId, last: index, values: [...this.values] }
+      emit(this, 'step-select', index)
+    }
+    const d = this.drag
+    if (!d || d.id !== e.pointerId) return
+    const start = d.values[d.last]!, distance = Math.abs(index - d.last)
+    if (!distance && start === value) return
+    // Fill cells crossed between pointer samples in either direction.
+    for (let n = 1; n < distance; n++)
+      d.values[d.last + Math.sign(index - d.last) * n] = Math.round(start + (value - start) * n / distance)
+    d.values[index] = value
+    d.last = index
+    emit<StepEdit>(this, 'step-edit', { index, values: [...d.values] })
+  }
+  private keys(e: KeyboardEvent, index: number, v: number) {
+    const jump = e.shiftKey ? 10 : 1, count = this.values.length
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const next = (index + (e.key === 'ArrowRight' ? 1 : -1) + count) % count
+      const cell = (e.currentTarget as HTMLElement).parentElement?.children[next]
+      if (cell instanceof HTMLElement) cell.focus()
+    } else {
+      const values = [...this.values]
+      if (e.key === 'Home' || e.key === 'End') values[index] = e.key === 'Home' ? 0 : 100
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+        values[index] = Math.max(0, Math.min(100, v + (e.key === 'ArrowUp' ? jump : -jump)))
+      else return
+      if (values[index] !== v) emit<StepEdit>(this, 'step-edit', { index, values })
+    }
+    e.preventDefault()
+    e.stopPropagation()
+  }
+}
+customElements.define('step-values', StepValues)

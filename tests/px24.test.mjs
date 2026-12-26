@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/sim/px24'
-    export { defaults, preset } from './src/sim/settings'
+    export { defaults, controls, preset } from './src/sim/settings'
     export { advanceLive, modulate, renderSettings, retune } from './src/sim/modulation'
     export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
     export { structureChanges, resetScene } from './src/sim/scene-changes'
@@ -104,4 +104,18 @@ test('a lane takes over a video effect until muted, leaving other mappings intac
   assert.equal(m.modulate(mapped, 0).vtMosaic, 37)
   lane.muted = true
   assert.equal(m.modulate(mapped, 0).vtMosaic, 20)
+})
+
+test('mapping and scene import accept processing parameters and refuse notes and triggers', () => {
+  for (const key of ['audioCutoff', 'audioMixFallsPan', 'audioSynthTone', 'audioEcho', 'audioRoom',
+    'audioSpray', 'vtFeedback', 'vtChroma', 'mist', 'exposure']) assert.ok(m.target(key), key)
+  for (const key of ['audioRoot', 'audioPitch', 'audioDetune', 'audioSynthTune', 'audioSynthPattern',
+    'audioSynthLength', 'audioSteelNote', 'audioSankyokuString', 'audioSteelStrike', 'audioDidgeridooStrike',
+    'audioSankyokuStrike', 'audioPanFordStrike', 'audioTempo', 'audioLevel', 'macro1', 'tempo', 'depthA']) {
+    const [, low, high] = m.controls[key]
+    const p = m.initialPattern()
+    Object.assign(p.lanes[0], { key, low, high })
+    assert.equal(m.target(key), false, key)
+    assert.throws(() => m.readPattern(p), /PX-24/, key)
+  }
 })

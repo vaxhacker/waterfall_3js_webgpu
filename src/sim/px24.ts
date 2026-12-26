@@ -1,7 +1,18 @@
 import { assignable } from './destinations'
 import { logarithmicDial } from './dials'
-import { isMacro } from './macro-dials'
-import { channels, controls, lfoDials, type Parameter, type Settings } from './settings'
+import { pictureTarget } from './scene-detectors'
+import { isInsert } from './insert-design'
+import { mixerControls } from './mixer'
+import { analog } from './analog-design'
+import { outputEQControls } from './equalizer'
+import { reverbControls } from './reverb-design'
+import { returnEcho, returnHeads, returnReverb } from './return-design'
+import { tape } from './tape-design'
+import { glue } from './glue-design'
+import { converter } from './converter-design'
+import { limiter } from './limiter-design'
+import { fieldMics } from './field-mic-design'
+import { controls, type Parameter, type Settings } from './settings'
 
 export const steps = 24
 export const divisions = [1, 2, 3, 4, 6, 8] as const
@@ -24,13 +35,18 @@ export interface Pattern {
   lanes: readonly Lane[]
 }
 
-// The sequencer writes terminal controls. Leave the clocks, LFO feedback
-// network and macro fan-out upstream of it, and the master volume by hand.
-const reserved = new Set(['audioTempo', 'audioLevel', 'tempo',
-  ...channels.flatMap(id => Object.keys(lfoDials).map(key => key + id))])
+// Use the picture router's non-musical destinations plus the mix and effect
+// racks. A voice's strike, pitch or score can also be a numeric dial, so a
+// new voice never becomes a destination merely by declaring its controls.
+const processing = [mixerControls, analog.controls, outputEQControls, reverbControls,
+  returnEcho.controls, returnHeads.controls, returnReverb.controls, tape.controls,
+  glue.controls, converter.controls, limiter.controls, fieldMics.controls]
+const color = new Set<string>(['audioCutoff', 'audioDrive', 'audioSynthTone', 'audioSynthSweep',
+  'audioSynthPeak', 'audioSynthWidth', 'audioVowel', 'audioBellWidth', 'audioOrbit', 'audioDrift'] satisfies Parameter[])
+
 export function target(key: unknown): key is Parameter {
-  return typeof key === 'string' && Object.hasOwn(controls, key) &&
-    !reserved.has(key) && !isMacro(key) && assignable(key as Parameter)
+  if (typeof key !== 'string' || !Object.hasOwn(controls, key) || !assignable(key as Parameter)) return false
+  return pictureTarget(key) || color.has(key) || isInsert(key) || processing.some(group => Object.hasOwn(group, key))
 }
 
 export function initialPattern(): Pattern {
