@@ -1,3 +1,4 @@
+import { scenes as waterwayScenes } from './waterway-tour'
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
 import { cues as christmasCues, scenes as christmasScenes } from './christmas-tour'
@@ -149,4 +150,5 @@ export const reels: Reel[] = [
   { name: 'Walk Softly', scenes: softScenes, cues: softCues },
   { name: 'Count Until It Lands', scenes: countScenes, cues: countCues },
   { name: 'Synesthesia', scenes: synesthesiaScenes },
+  { name: 'Follow the Water', scenes: waterwayScenes },
 ]

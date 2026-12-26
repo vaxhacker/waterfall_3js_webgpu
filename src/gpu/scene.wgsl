@@ -303,6 +303,18 @@ fn clearOfTrees(p:vec3f)->f32{
   }
   return room;
 }
+// Share the live section with the falling sheet in every camera and shadow.
+fn waterwayPoint(p:vec3f,bank:bool)->vec3f {
+  let d=max(0.,-p.z)*select(1.,g.channel.x,bank);
+  var bed=vec3f(BRINK.x,1.95*g.cascade.y,BRINK.y);
+  if(g.channel.x>0.){bed=channelSection(d);}
+  let u=clamp(p.x,-1.,1.);
+  let x=bed.x+u*bed.y+(p.x-u)+siteCrest(.5*u,d).x;
+  var y=p.y;
+  if(bank&&p.y<0.&&p.y>=-1.7){y*=max(.12,channelDraft(d))/1.18;}
+  if(!bank&&g.hall.x>0.){y=min(y,y*clamp((g.hall.w-6.51)/2.65,.08,1.));}
+  return vec3f(x,bed.z+y,channelZ(x,d)+max(0.,p.z));
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
@@ -319,6 +331,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if((u32(g.museum.w)&1u)!=0u && (v.kind.x==6.+5.25/256. || v.kind.x==6.+12.25/256.)){
     return vec3f(0.,-80.,0.);
   }
+  if(v.kind.x==5.15625||v.kind.x==5.1875){return warp(waterwayPoint(p,v.kind.x==5.15625));}
   if(v.kind.y<0.){p=riverBank(p);}
   let kind=floor(v.kind.x);
   if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
@@ -1544,6 +1557,11 @@ fn maskFilm(p:vec3f,blotch:f32,pixel:f32)->f32 {
 // buffer. A forest or a plain river never pays to compile these materials.
 fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->FoundrySurface{
   let p=v.world;
+  if(finish<=3){
+    let grain=noise(p.xy*3.+p.z)*.46+.58;
+    let base=select(select(vec3f(.21,.185,.15),vec3f(.042,.143,.083),finish==2),vec3f(.12,.065,.031),finish==3);
+    return FoundrySurface(base*grain,n,.84,.0,vec3f(0.));
+  }
   if(finish<10){return FoundrySurface(vec3f(.122,.113,.09),n,.66,.1,vec3f(0.));}
   if(finish<32){
     let s=waterfrontFinish(v.local,p,n,view,finish,v.kind.y-f32(finish),wet,px);

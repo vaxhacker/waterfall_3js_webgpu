@@ -663,7 +663,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>551–582</strong> · Worth Its Weight to The Red Comes Back</summary>
+<summary><strong>551–588</strong> · Worth Its Weight to First Shift at the Baths</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -699,6 +699,12 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 580 · [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) | Bellows + Iron pour | **1 Bellows** · ↓ Low roar, ↑ Fine spray | **Draw the iron** · Fan the flames and light the gallery. Open the tap and light the mist. |
 | 581 · [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) | Paddle drive + Fine strands | **1 Paddle drive** · ↑ Tidal swell, ↓ Wave period | **Light between paddles** · Drive the paddles through heavy spray. Separate the narrow bright strands. |
 | 582 · [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) | Silver tone + Bud, flower, pod | **1 Silver tone** · ↑ Reverb width, ↓ Reverb cutoff | **Silver to scarlet** · Soften the darks on the print. Draw the climbing leaves towards the wall. |
+| 583 · [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) | Repaint the parasols + Discharge | **1 Repaint the parasols** · ↓ Low roar, ↑ Fine spray | **Coral morning** · Paint the stripes blue and colour the tiles. Open the lip and swell the falling sheet. |
+| 584 · [Room With an Aqueduct](https://thewaterfall.co/#p=iht0ab) | Discharge + River bend | **1 Discharge** · ↑ Tidal swell, ↓ Wave period | **Under the keystone** · Let the sun climb across the back wall. Widen the bend and speed the current. |
+| 585 · [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) | Grout lines + Tube light | **1 Grout lines** · ↓ Low roar, ↑ Fine spray | **A longer echo** · Colour the bright ceiling lights. Widen the grout and the painted stripe. |
+| 586 · [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) | Tube light + Grout lines | **2 Grout lines** · ↓ Low roar, ↑ Fine spray | **Follow the tubes** · Colour the bright ceiling lights. Open the lip and swell the falling sheet. |
+| 587 · [Night Gate Seven](https://thewaterfall.co/#p=xufzk9) | Tube light + Discharge | **2 Discharge** · ↑ Tidal swell, ↓ Wave period | **Gatehouse blues** · Loosen the rhythm of the tube flicker. Open the lip and swell the falling sheet. |
+| 588 · [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) | Pool lamps + River bend | **1 Pool lamps** · ↓ Low roar, ↑ Fine spray | **Lift the roof** · Let the sun climb across the back wall. Widen the bend and speed the current. |
 
 </details>
 
@@ -708,9 +714,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 582 scenes have 6,269 macro slots linking to 1,198 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,656 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,216 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,522,178 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,656 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 588 scenes have 6,320 macro slots linking to 1,198 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,704 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 28,441 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,525,352 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,704 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

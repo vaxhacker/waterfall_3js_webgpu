@@ -94,6 +94,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Walk Softly](https://thewaterfall.co/#t=1prdc27) | 1 min 59 s | 6 | First Down to the Water | Still Deciding About You |
 | [Count Until It Lands](https://thewaterfall.co/#t=12r32f3) | 2 min 22 s | 7 | Nobody Planted the Poppies | The Swifts Sleep Behind It |
 | [Synesthesia](https://thewaterfall.co/#t=nzujdf) | 1 min 45 s | 5 | The Beacon Holds Its Breath | The Red Comes Back |
+| [Follow the Water](https://thewaterfall.co/#t=14rfqxo) | 1 min 55 s | 6 | Check In at the Weir | First Shift at the Baths |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -104,7 +105,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 582 scenes across 88 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 588 scenes across 89 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1127,3 +1128,14 @@ Use Find in your browser to search 582 scenes across 88 collections. Numbers mat
 | 580 | [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) | Water | Ultra photorealistic | The blast dies back to a pilot flame. As the stone cools, the fine spray returns. Try moving the sample to the blue water beyond the furnace. |
 | 581 | [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) | Water | Ultra photorealistic | Motion between the spokes ducks the field recording. The first big change after a lull lifts the mist and spray together. Move the box to still bamboo and listen for the gaps. |
 | 582 | [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) | Water | Ultra photorealistic | Watch the pool and poppies fade to gray. The master lets go and the reverb draws in. As color returns, watch the reduction meter in Glue. |
+
+### Follow the Water
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 583 | [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) | Water | Ultra photorealistic | Follow the blue mosaic from the pool to the canal above the umbrellas. |
+| 584 | [Room With an Aqueduct](https://thewaterfall.co/#p=iht0ab) | Water | Ultra photorealistic | The hotel stays open while a stone arch takes the place of the infinity edge. |
+| 585 | [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) | Water | Ultra photorealistic | Keep the arch and canal. The sun deck gives way to a long, echoing hall. |
+| 586 | [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) | Water | Ultra photorealistic | Look upstream through the arch. The last bend disappears under a row of fluorescent tubes. |
+| 587 | [Night Gate Seven](https://thewaterfall.co/#p=xufzk9) | Water | Ultra photorealistic | The corridor runs on behind the steel gate. Its lower edge cuts a bright line across the spray. |
+| 588 | [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) | Water | Ultra photorealistic | The roof lifts away. Morning finds the same gate and passage feeding a rust-streaked tank. |

@@ -92,6 +92,10 @@ const entries = {
     'foam bubbles suds soap froth lather raft pool film drainage lace rafts shore',
     'M2 17h20M7 17a4 4 0 1 1 .1 0M15 17a5 5 0 1 1 .1 0M11 8a2.500 2.500 0 1 1 .1 0M18 5h.1M4 21h16',
   ],
+  waterway: [
+    'upstream river entrance source canal arch gate tunnel liminal gallery pool Riveria destination mix route',
+    'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M3 13V9a9 7 0 0 1 18 0v4M7 13V9a5 4 0 0 1 10 0v4',
+  ],
   river: [
     'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
     'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
@@ -301,7 +305,7 @@ const entries = {
 /** Four columns of about the same height, so the wide menu shows every app at once. */
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', ...under('Water'), 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'waterway', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', ...under('Water'), 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Tools', [...toolAppIds, ...under('Tools')]],
   ],
   [

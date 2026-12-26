@@ -107,6 +107,7 @@ export const instruments = {
   stacks: { title: 'Stacks', group: 'Water', keys: ['surgePattern'], opaque: true },
   whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
   foam: { title: 'Foam', group: 'Water', keys: foamAppKeys, opaque: true },
+  waterway: { title: 'WATERWAY', group: 'Water', keys: ['waterwaySource', 'waterwayEntry'], opaque: true },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
   spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },

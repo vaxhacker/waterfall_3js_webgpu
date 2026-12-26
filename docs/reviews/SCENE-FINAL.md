@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 582** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 588** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -870,3 +870,12 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 580 · [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) · 1 tour — Pending
 - [ ] 581 · [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) · 1 tour — Pending
 - [ ] 582 · [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) · 1 tour — Pending
+
+### Follow the Water
+
+- [ ] 583 · [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) · 1 tour — Pending
+- [ ] 584 · [Room With an Aqueduct](https://thewaterfall.co/#p=iht0ab) · 1 tour — Pending
+- [ ] 585 · [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) · 1 tour — Pending
+- [ ] 586 · [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) · 1 tour — Pending
+- [ ] 587 · [Night Gate Seven](https://thewaterfall.co/#p=xufzk9) · 1 tour — Pending
+- [ ] 588 · [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) · 1 tour — Pending

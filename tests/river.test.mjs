@@ -142,7 +142,7 @@ test('excavating the banks keeps the upstream rock positions, face normals and s
     return { start, data: vertices.subarray(start, end) }
   }
   const original = river(scene)
-  const hall = river({ ...scene, hallBays: 3, hallCut: 1 })
+  const hall = river({ ...scene, hallBays: 3, hallCut: 1, waterwaySource: 'Forest river' })
   assert.ok(hall.start < original.start)
   assert.deepEqual(hall.data, original.data)
 })
