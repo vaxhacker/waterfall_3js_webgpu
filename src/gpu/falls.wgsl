@@ -2201,6 +2201,11 @@ fn sprayPixel(v:SprayParticle)->ZonePixel {
   let tone=sprayTone(v,length(vec2f(dpdx(v.uv.x),dpdy(v.uv.x)))*g.sampling.x);
   return gradeSample(tone.value,tone.zone,tone.height,tone.wet,v.speed,v.pos.xy);
 }
+fn spraySunlight(p:vec3f)->vec3f{
+  var sun=lightColor();
+  if(g.transport.z>0.){sun+=solarColor()*columnWeight(p);}
+  return sun;
+}
 fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
   if(otherSpray()&&v.attrs.x>=SPRAY_AIR){return SprayTone(airFilm(v,footprint),Z_POOL,v.world.y,1.);}
   if(otherSpray()&&v.attrs.x<SPRAY_BEAD){
@@ -2242,7 +2247,7 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
     let density=select((1.-r2)*shell*(.28+1.18*cotton),shell*(.22+1.26*cotton)*smoothstep(0.,.28,1.-r2),tuft);
     let visibility=sprayLight(p);
     let sky=skyTint()*(.49+.25*sat(p.y)+.29*cotton+.18*bank);
-    let beam=lightColor()*g.whitewater.x*g.jetSpray.w*visibility;
+    let beam=spraySunlight(p)*g.whitewater.x*g.jetSpray.w*visibility;
     let rim=.63+.55*r2+.52*fleck;
     let scatter=sprayGlow(dot(-view,g.sun.xyz));
     var color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
@@ -2271,7 +2276,7 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
   // keeping luminance continuous instead of sampling a vanishing glint.
   let resolved=1.-smoothstep(.17,.53,footprint*(1.+.32*g.stability.x));
   let visibility=sprayLight(v.world);
-  let sun=lightColor()*g.jetSpray.w*visibility;
+  let sun=spraySunlight(v.world)*g.jetSpray.w*visibility;
   let sparkle=.037+1.94*pow(seed,11.)+.69*phase.x+.74*phase.y;
   let scatter=mix(1.,.24+.28*seed*seed,select(openWater(),0.,drip));
   var n=view;
@@ -2368,7 +2373,7 @@ fn particleColor(v:Particle)->vec4f {
     // Forward Mie lobe with a broad shoulder for multiply scattered light.
     let forward=.034/pow(1.49-1.4*cosTheta,1.5);
     let visibility=sprayLight(v.world);
-    let sun=lightColor()*g.whitewater.x*g.jetSpray.w*visibility;
+    let sun=spraySunlight(v.world)*g.whitewater.x*g.jetSpray.w*visibility;
     let view=normalize(scenePoint(g.eye.xyz)-v.world);
     let lit=skyTint()*(.78+.25*g.whitewater.y)+sun*(.035+.34*forward)+spraySpectrum(view,visibility);
     if(kind>9.5){
@@ -2406,7 +2411,7 @@ fn particleColor(v:Particle)->vec4f {
     let rim=pow(sat(dot(-view,g.sun.xyz)),4.)*(.11+.63*r2*r2);
     let skyFill=skyTint()*(.19+.57*sat(.47+.53*reflected.y)+.39*fresnel);
     let visibility=sprayLight(v.world);
-    let sun=lightColor()*g.jetSpray.w*visibility*(.013+.63*flash+.41*rim);
+    let sun=spraySunlight(v.world)*g.jetSpray.w*visibility*(.013+.63*flash+.41*rim);
     c=mix(c,skyFill+sun+beadTint(finishTint())*.18,ingredientShare(0.))+spraySpectrum(view,visibility);
     if(ingredientShare(2.)>0.){c=mix(c,silverBead(surf,view,visibility),ingredientShare(2.));}
   }

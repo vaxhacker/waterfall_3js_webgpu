@@ -321,7 +321,7 @@ struct Globals {
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
-  transport:vec4f, // volumetric sunlight, falling veil, reserved
+  transport:vec4f, // volumetric sunlight, falling veil, sun columns, reserved
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {
@@ -576,6 +576,55 @@ fn skyTint()->vec3f {
   // The cloud deck cuts the direct beam more than diffuse skylight.
   tint*=mix(vec3f(1.),vec3f(.69,.78,.91),g.stormSky.y);
   return canopyTint(tint);
+}
+// A single bilinear comparison suits beads smaller than one shadow texel.
+// A billow evaluates the same test across its face, so it can pass through
+// a shaft of sunlight without its entire silhouette flashing on and off.
+fn sprayLight(p:vec3f)->f32{
+  if(g.detail.w==0.){return 1.;}
+  let q=g.light*vec4f(p,1.);
+  let uv=q.xy*vec2f(.5,-.5)+.5;
+  let edge=min(uv,1.-uv);
+  if(q.z<=0.||q.z>=1.||min(edge.x,edge.y)<=0.){return 1.;}
+  let s=textureSampleCompareLevel(shadowDepth,shadowFilter,uv,q.z-.001);
+  return mix(1.,s,(1.-g.ambient.y)*smoothstep(.001,.054,min(edge.x,edge.y)))*mix(1.,canopyLight(p),1.-g.ambient.y);
+}
+
+// Openings in a broken canopy, in metres at y=2.4. Each admits a bundle
+// parallel to the sun. Wide penumbras overlap the much narrower shafts.
+const GAP_COUNT=13u;
+const SUN_GAPS=array<vec4f,GAP_COUNT>( // x, z, radius, peak density
+  vec4f(-6.1,2.3,.85,.32),
+  vec4f(-4.45,5.4,1.48,.17),
+  vec4f(-4.67,5.3,.29,1.35),
+  vec4f(-3.96,5.5,.13,1.62),
+  vec4f(-2.62,.5,.52,.78),
+  vec4f(-.84,3.6,1.67,.21),
+  vec4f(-1.12,3.5,.61,.83),
+  vec4f(-.48,3.6,.19,1.26),
+  vec4f(.06,3.9,.095,1.8),
+  vec4f(1.82,1.6,.33,.76),
+  vec4f(3.76,5.8,1.12,.26),
+  vec4f(3.54,5.9,.41,1.07),
+  vec4f(5.58,1.2,.76,.48)
+);
+fn acrossSun(v:vec3f)->vec3f{return v-g.sun.xyz*dot(v,g.sun.xyz);}
+fn gapOffset(p:vec3f,gap:vec4f)->vec3f{
+  return acrossSun(p-vec3f(gap.x,2.4,gap.y));
+}
+fn gapWeight(offset:vec3f,gap:vec4f)->f32{
+  let profile=sat(1.-dot(offset,offset)/(gap.z*gap.z));
+  return profile*profile*gap.w;
+}
+// Same cross section for particles, even when the sun is off screen.
+fn columnWeight(p:vec3f)->f32{
+  if(p.y<poolStage()){return 0.;}
+  var total=0.;
+  for(var i=0u;i<GAP_COUNT;i++){
+    let gap=SUN_GAPS[i];
+    total+=gapWeight(gapOffset(p,gap),gap);
+  }
+  return total*g.transport.z;
 }
 fn solarColor()->vec3f {
   if(g.orrery.x>0.&&g.scene.y==0.){return mix(vec3f(6.,1.94,.46),vec3f(6.4,5.43,3.67),smoothstep(-.05,.28,g.sun.y));}

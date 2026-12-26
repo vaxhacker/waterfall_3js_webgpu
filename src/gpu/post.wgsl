@@ -158,6 +158,52 @@ fn diffuseGlow(uv:vec2f,axis:vec2f)->vec3f{
 @fragment fn horizontalGlowFS(q:Quad)->@location(0) vec4f{
   return vec4f(diffuseGlow(q.uv,vec2f(1.,0.)),0.);
 }
+// Clip each sunlit cylinder to the visible interval. Three Gauss samples
+// integrate its quartic cross section exactly, including partial chords.
+// Compare the shadow map at all three positions so a branch can split
+// the shaft. Sample the more gradual change in drifting haze at the centre.
+fn sunColumns(uv:vec2f)->vec3f{
+  let film=passUV(uv);
+  let at=g.inv*vec4f(film*vec2f(2.,-2.)+vec2f(-1.,1.),sampleZ(uv),1.);
+  let segment=at.xyz/at.w-g.eye.xyz;
+  let dir=normalize(segment);
+  var stop=min(length(segment),48.);
+  let level=poolStage();
+  if(g.eye.y<=level){return vec3f(0.);}
+  if(dir.y<0.){stop=min(stop,(level-g.eye.y)/(-dir.y));}
+  let across=acrossSun(dir);
+  let speed2=max(1e-10,dot(across,across));
+  var density=0.;
+  for(var i=0u;i<GAP_COUNT;i++){
+    let gap=SUN_GAPS[i];
+    let start=gapOffset(g.eye.xyz,gap);
+    let t=-dot(start,across)/speed2;
+    let nearest=start+t*across;
+    let span2=gap.z*gap.z-dot(nearest,nearest);
+    if(span2<=0.){continue;}
+    let span=sqrt(span2/speed2);
+    let lo=max(.12,t-span);
+    let hi=min(stop,t+span);
+    if(lo>=hi){continue;}
+    let mid=.5*(lo+hi);
+    let point=g.eye.xyz+dir*mid;
+    let offset=start+mid*across;
+    let stepSize=.38729833*(hi-lo);
+    let delta=stepSize*across;
+    let near=gapWeight(offset-delta,gap)*sprayLight(point-stepSize*dir);
+    let center=gapWeight(offset,gap)*sprayLight(point);
+    let far=gapWeight(offset+delta,gap)*sprayLight(point+stepSize*dir);
+    let mean=(8.*center+5.*(near+far))/18.;
+    let drift=point.xy+point.z*vec2f(.37,-.22)-vec2f(g.stormTravel.z*.27,g.eye.w*.062);
+    let air=.68+.46*noise(drift*.76)+.20*noise(drift*2.1);
+    let mist=1.+.47*exp(-.64*(point.y-level));
+    density+=mean*(hi-lo)*air*mist*exp(-mid*.032);
+  }
+  let forward=sat(dot(dir,g.sun.xyz));
+  let phase=.078+.088*forward*forward;
+  let scatter=phase*g.transport.z*density;
+  return solarColor()*scatter/(1.+1.45*scatter);
+}
 @fragment fn bloomFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);
   var light=vec3f(0.);
@@ -166,6 +212,7 @@ fn diffuseGlow(uv:vec2f,axis:vec2f)->vec3f{
   var jitter=0.;
   if(g.optics.z+g.beams.x+g.bounce.z>0.){jitter=noise(uv*g.screen.xy*.25);}
   if(g.optics.z>0.){rays=shaftField(uv,g.screen.zw-uv,jitter);}
+  if(g.transport.z>0.){light+=sunColumns(uv);}
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   // One shared glow pass. Project the same infinite direction used to
   // draw the lunar disc, including the offset for each Photo subframe.
@@ -649,7 +696,7 @@ fn sampleObjective(film:vec2f)->vec3f{
     c*=1.-ao*.055*(1.-cover);
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
-  if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z>0.){
+  if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z+g.transport.z>0.){
     // Light shafts and haze still need their own reconstruction filter.
     var b=vec4f(0.);
     if(g.beams.x+g.bounce.z+g.optics.z>0.){
@@ -662,7 +709,7 @@ fn sampleObjective(film:vec2f)->vec3f{
       let edge=.5/vec2f(textureDimensions(glow));
       b=textureSampleLevel(glow,linear,clamp(passUV(uv),edge,1.-edge),0.);
     }
-    if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z>0.){c+=b.rgb;}
+    if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.transport.z>0.){c+=b.rgb;}
     c+=lightColor()*b.a*g.optics.z*.35;
   }
   if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}

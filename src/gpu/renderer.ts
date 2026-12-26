@@ -2307,10 +2307,12 @@ export class Renderer {
     const branches = planted ? this.branches : undefined
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
     const vines = shows('vines', planted, `${s.shadows}`) ? branches : undefined
+    const travel = sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat)
+    const weatherLight = stormSky(s, sim.time, travel, exposureStep)
+    const [cover, shade] = weatherLight
+    const daylight = (orbit?.sunlight ?? s.sunlight) * (1 - shade)
+    const columns = sun.y > 0 ? s.sunColumns * .01 * daylight * (1 - cover) ** 2 : 0
     {
-      const travel = sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat)
-      const weatherLight = stormSky(s, sim.time, travel, exposureStep)
-      const [cover, shade] = weatherLight
       const values = pack(this.frameData, [
         camera.vp.elements,
         camera.inverse.elements,
@@ -2374,7 +2376,7 @@ export class Renderer {
         s.beads,
         s.stretch,
         s.variance / 100,
-        (orbit?.sunlight ?? s.sunlight) * (1 - shade),
+        daylight,
         s.freeze / 100,
         s.icicles,
         s.frost / 100,
@@ -2845,7 +2847,7 @@ export class Renderer {
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
         `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, 0, 0)
+        +(misty && rays >= 2 && s.shadows), +!fog, columns, 0)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -3756,7 +3758,7 @@ export class Renderer {
       postPass(rt.opaque, p.shutter, bindings.shutter)
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
     }
-    if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) {
+    if (!maskPreview && (s.bloom || s.shafts || columns || moonBeam || halation || s.lampMist)) {
       if (scatter) {
         postPass(rt.glow, p.highlights, bindings.bright)
         postPass(rt.horizontalGlow!, p.horizontalGlow, bindings.horizontalGlow)
