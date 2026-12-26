@@ -106,7 +106,7 @@ export class TreeScale extends LivePicture {
         <canvas class="falls"></canvas>${previewFalls()}
         <canvas class="tree" ?hidden=${this.real}></canvas>${previewTree()}
         <redwood-glass class="tree" shot="whole" ?hidden=${!this.real} .metres=${scaleTop} .watchVideo=${this.watchVideo}
-          @tree-shown=${(event: CustomEvent<number | undefined>) => { this.real = event.detail !== undefined }}></redwood-glass><canvas class="ferns"></canvas>${previewGround()}`}
+          @tree-shown=${(event: CustomEvent<number | undefined>) => { this.real = !!event.detail }}></redwood-glass><canvas class="ferns"></canvas>${previewGround()}`}
       <svg class="person" viewBox="0 0 100 180"><path d=${personPath}/></svg>
       <div class="rule">${marks.map(mark => html`<span style=${`--at:${mark}`}>${mark}</span>`)}</div>
       <small class="person">1.8 m</small><small class="falls">6 m</small>

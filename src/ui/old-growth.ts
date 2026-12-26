@@ -101,7 +101,7 @@ export class OldGrowthStudio extends InstrumentPanel {
           ${this.visible ? nothing : html`<foot-drawing .look=${look} .ferns=${s.redwoodFerns}>${previewTrunk()}</foot-drawing>`}
           <redwood-glass .watchVideo=${this.watchVideo}
             @grove-busy=${(event: CustomEvent<boolean>) => { this.growing = event.detail }}
-            @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail; this.fallback = event.detail === undefined }}></redwood-glass>`}
+            @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail ?? undefined; this.fallback = !this.visible }}></redwood-glass>`}
         <h2><tall-type text="OLD GROWTH" width="13.5"></tall-type></h2>
         ${wait ? html`<span class="working" role="status">
           <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 2h12M4 18h12M5 2c0 6 5 6 5 8s-5 2-5 8M15 2c0 6-5 6-5 8s5 2 5 8"/></svg>
