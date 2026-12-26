@@ -17,5 +17,5 @@ export const cliffzApp = defineApp({
   glyph: 'M2 21V7l4-3 4 1-2 7 2 2-1 7H2Zm20 0V3l-5 1-2 6 2 4-3 7h8ZM2 10l7-2m-7 8 7-2m7-6 6-2m-6 10 6-2',
   tags: ['rocks', 'terrain', 'minerals'],
   use: 'Drag the cliff tops and rock face to shape both banks. Set the tide line for mineral deposits.',
-  lore: 'The geologist pencilled in the tower on the right before the survey party had even crossed the river.',
+  lore: 'The geologist sketched the tower on the right before the survey party crossed the river.',
 })
