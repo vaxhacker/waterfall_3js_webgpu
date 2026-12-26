@@ -23,13 +23,15 @@ The [tables](../../src/sim/wf33-tables.ts) store relative strengths of up to 24 
 
 ## Let the stick travel
 
-Choose **Circle**, **Eight**, **Corners** or **Wander** under the field. The path goes round the place where you put the stick. **Size** sets how far, and **Length** how many bars it takes. It always starts on a bar line. **Stay** holds the stick still.
+Choose **Circle**, **Eight**, **Corners** or **Wander**. The path goes round the place where you put the stick. **Size** sets how far, and **Length** how many bars it takes. It always starts on a bar line. **Stay** holds the stick still.
 
-**Left–right** and **Down–up** also take an LFO or the sidechain, like any other setting.
+The display shows the current X and Y position. The four bars show the blend in reading order, from the upper left to the lower right. Use **X** for left–right and **Y** for down–up. **Center** resets both axes and keeps the path running.
 
 ## Shape the sound
 
-At their middle, **Dark–bright**, **Attack** and **Release** leave a sound as written. **Chorus** and **Width** set how wide it is.
+Drag a fader, tap its scale or use the arrow keys. Click the number to type a value. Double-click the fader to reset it. At their middle marks, **Bright**, **Attack** and **Release** leave the sound as written. **Chorus** and **Width** set how wide it is.
+
+Open **Modulation & pins** below the faders to connect an LFO or the sidechain, or pin a control to Favorites.
 
 Notes follow the root pitch and tempo in Орбита. The strip sends to Return B (Reverb) from the start, and the reverb itself belongs to the scene.
 
