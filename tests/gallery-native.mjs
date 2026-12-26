@@ -8,18 +8,29 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
 import { deflateSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { fallBox, fallProfile } from './fall-profile.mjs'
 
 const opt = (key, fallback) =>
   process.argv.find((x) => x.startsWith('--' + key + '='))?.slice(key.length + 3) ?? fallback
 const width = Number(opt('width', '640'))
 assert.ok(width % 64 === 0 && width >= 128 && width <= 4096, 'Use a width divisible by 64 in [128,4096]')
-const height = (width * 9) / 16
+const watchFall = process.argv.includes('--fall-motion')
+const landscape = (width * 9) / 16
+const height = watchFall ? Number(opt('height', landscape)) : landscape
+assert.ok(Number.isInteger(height) && height >= 72 && height <= 4096, 'Use a height in [72,4096]')
+const box = opt('box', '.38,.32,.59,.63').split(',').map((v) => v.trim() ? Number(v) : NaN)
 const quality = opt('quality', 'High')
 const tag = opt('tag', 'opening')
 const cameraMargin = Number(opt('panel', '0'))
 const lowStudy = process.argv.includes('--low-study')
-const frames = Number(opt('frames', lowStudy ? '15' : '1'))
+const frames = Number(opt('frames', watchFall ? '36' : lowStudy ? '15' : '1'))
 assert.ok(Number.isSafeInteger(frames) && frames > 0 && frames <= 1800)
+if (watchFall) {
+  assert.ok(frames >= 3, 'Use at least three frames for a motion study')
+  assert.ok(!process.argv.some((v) => v === '--low-study' || v.startsWith('--compare-') || /^--[a-z]+-samples$/.test(v)),
+    'Run --fall-motion on its own with --indices and --variations')
+  fallBox(width, height, box) // Reject a bad crop before starting the GPU.
+}
 assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
 assert.match(tag, /^[a-z0-9_-]+$/i)
@@ -248,6 +259,18 @@ function measure(pixels, reference) {
   return { black: black / count, white: white / count, mean: mean / count, delta }
 }
 
+async function readFrame(device, output, readback, visit) {
+  const cmd = device.createCommandEncoder()
+  cmd.copyTextureToBuffer({ texture: output }, { buffer: readback, bytesPerRow: width * 4 }, [width, height])
+  device.queue.submit([cmd.finish()])
+  await readback.mapAsync(GPUMapMode.READ)
+  try {
+    visit(new Uint8Array(readback.getMappedRange()))
+  } finally {
+    readback.unmap()
+  }
+}
+
 async function expose(m, device, renderer, output, readback, base, label, comparison) {
   const stage = new m.Stage()
   stage.attach(renderer)
@@ -255,36 +278,52 @@ async function expose(m, device, renderer, output, readback, base, label, compar
   const detector = new m.Sidechain(() => undefined)
   const keys = new Set()
   const dt = 1 / 30
-  camera.frame(base)
-  if (comparison.cameraLead) camera.advance(comparison.cameraLead, base, keys)
-  renderer.clear()
-  for (let i = 0; i < frames; i++) {
-    const s = m.liveSettings(base, sim, detector)
-    detector.syncWater(sim, s)
-    renderer.syncTerrain(s, sim)
-    camera.advance(dt, s, keys)
-    detector.observeArea(s, sim, camera.camera)
-    const steps = m.advanceLive(sim, dt, base, s, detector)
-    if (i === frames - 1 && comparison.dive) camera.dive.restore(comparison.dive)
-    camera.update(width / height, s.fov, cameraMargin, s, sim.terrain, sim)
-    if (i === frames - 1) comparison.beforeDraw?.(sim, s)
-    stage.draw(output, s, steps, dt, cameraMargin)
-    if (i < frames - 1) await device.queue.onSubmittedWorkDone()
+  const motion = watchFall ? fallProfile(width, height, box) : undefined
+  const scene = motion ? { ...base, grain: 0 } : base
+  camera.frame(scene)
+  if (motion) {
+    camera.reducedMotion = true
+    camera.arrival = scene.settle
   }
-  const cmd = device.createCommandEncoder()
-  cmd.copyTextureToBuffer({ texture: output }, { buffer: readback, bytesPerRow: width * 4 }, [width, height])
-  device.queue.submit([cmd.finish()])
-  await readback.mapAsync(GPUMapMode.READ)
+  if (comparison.cameraLead) camera.advance(comparison.cameraLead, scene, keys)
+  renderer.clear()
   let picture
   try {
-    const data = new Uint8Array(readback.getMappedRange())
-    picture = measure(data, comparison.reference)
-    comparison.reference ??= data.slice()
-    await writeFile(join(dir, label + '.png'), png(m, data))
+    // Let history buffers settle for five draws before measuring motion.
+    for (let i = motion ? -5 : 0; i < frames; i++) {
+      const s = m.liveSettings(scene, sim, detector)
+      detector.syncWater(sim, s)
+      renderer.syncTerrain(s, sim)
+      if (!motion) camera.advance(dt, s, keys)
+      detector.observeArea(s, sim, camera.camera)
+      const steps = m.advanceLive(sim, dt, scene, s, detector)
+      if (i === frames - 1 && comparison.dive) camera.dive.restore(comparison.dive)
+      camera.update(width / height, s.fov, cameraMargin, s, sim.terrain, sim)
+      if (i === frames - 1) comparison.beforeDraw?.(sim, s)
+      stage.draw(output, s, steps, dt, cameraMargin)
+      const last = i === frames - 1
+      if (!last && (!motion || i < 0)) {
+        await device.queue.onSubmittedWorkDone()
+        continue
+      }
+      let still
+      await readFrame(device, output, readback, (data) => {
+        motion?.sample(data)
+        if (last) {
+          picture = measure(data, comparison.reference)
+          comparison.reference ??= data.slice()
+        }
+        if (last || i === 0 || i === Math.floor(frames / 2)) still = png(m, data)
+      })
+      if (still) {
+        const suffix = last ? '' : i === 0 ? '-first' : '-middle'
+        await writeFile(join(dir, label + suffix + '.png'), still)
+      }
+    }
   } finally {
-    readback.unmap()
     detector.disconnect()
   }
+  if (motion) picture.bands = motion.report()
   return {
     picture,
     time: sim.time,
