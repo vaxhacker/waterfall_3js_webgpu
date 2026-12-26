@@ -276,3 +276,25 @@ test('BLKH0LE Infinite layers notes, Freeze overrides it and Size automation can
   render(2)
   assert.ok(render(.5).rms < before.rms * .001)
 })
+
+test('Vintage models change the actual impulse response and wait for the held tank', () => {
+  const prints = m.holeModels.map((_, audioHoleModel) => {
+    const { l } = impulse({ audioHoleModel, audioHoleDepth: 0 }, 44100, .7)
+    assert.ok(l.every(x => Number.isFinite(x) && Math.abs(x) < 1))
+    return l
+  })
+  for (const [i, a] of prints.entries()) {
+    for (const b of prints.slice(i + 1)) assert.ok(a.some((x, j) => Math.abs(x - b[j]) > .0001))
+  }
+  const a = renderer({}), b = renderer({})
+  for (const r of [a, b]) {
+    r.dsp.excite(0)
+    r.render(.4)
+  }
+  a.dsp.update({ ...defaults, audioHoleHold: 1 })
+  b.dsp.update({ ...defaults, audioHoleHold: 1, audioHoleModel: 3 })
+  assert.deepEqual(a.render(.5), b.render(.5))
+  a.dsp.update(defaults)
+  b.dsp.update({ ...defaults, audioHoleModel: 3 })
+  assert.notEqual(a.render(.5).rms, b.render(.5).rms)
+})
