@@ -250,12 +250,17 @@ small {
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The chart of the pool runs from edge to edge, at one height for all of it. */
 :host(#hydro) {
-  --window-width: 1040px;
-  --window-height: min(800px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 800px) / 2, 60px);
+  --window-width: 904px;
+  --window-height: calc(100dvh - 16px);
+  --chart-height: 696px;
+  left: clamp(8px, (100vw - var(--window-width)) / 2, var(--edge, 18px));
+  top: clamp(8px, (100dvh - var(--chart-height)) / 2, 76px);
 }
-:host(#hydro) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#hydro) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+@media (width < 718px) {
+  :host(#hydro) { --chart-height: 800px; }
+}
+:host(#hydro) section:has(#content:not([hidden])) { height: min(var(--chart-height), var(--window-height)); }
+:host(#hydro) #content:not([hidden]) { container: pool / size; flex: 1; padding: 0; overflow-x: hidden; }
 :host(#hydro) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The surgery stands to the right, like PELT, with the bar in view where there is room. */
 :host(#openwide) {

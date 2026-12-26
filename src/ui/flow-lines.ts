@@ -24,9 +24,9 @@ const tapers = Array.from({ length: linePoints }, (_, n) => Math.sqrt(1 - n / (l
 /** 0 in still water, 1 in the fastest. Half of it at a brisk walk. */
 export const pace = (speed: number) => speed / (speed + 1.2)
 /** Pixels across a line where the water is this fast. */
-export const lineWidth = (speed: number) => 1.1 + 3.3 * pace(speed)
+export const lineWidth = (speed: number) => 1.1 + 2.1 * pace(speed)
 /** Pixels from head to tail. Still water leaves a dot. */
-export const lineLength = (speed: number) => 118 * Math.sqrt(speed / (speed + 1.1)) * (speed / (speed + .012))
+export const lineLength = (speed: number) => 94 * Math.sqrt(speed / (speed + 1.1)) * (speed / (speed + .012))
 
 /** Lines on the water. Each has a head that drifts with the current, and a
  * tail that follows the current back from it, so the picture is true at every
@@ -69,7 +69,7 @@ export class FlowLines {
   /** Moves the heads on by some seconds and draws every line again. */
   trace(velocity: Velocity, view: PoolView, box: Box, seconds: number) {
     const { x, z, age, life, points } = this, { left, top, scale } = view, { width, height } = box
-    const wanted = Math.min(lineRoom, Math.round(width * height / 370)), edge = 60
+    const wanted = Math.min(lineRoom, Math.round(width * height / 475)), edge = 60
     for (; this.filled < wanted; this.filled++) this.sow(this.filled, view, box, true)
     this.filled = this.count = wanted
     for (let i = 0; i < wanted; i++) {
