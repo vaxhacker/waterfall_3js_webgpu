@@ -36,7 +36,7 @@ Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. Type `(undo)` to 
 
 </details>
 
-Try `(embed "Mixer")` to put a working mixer in the answer. **Detach** floats it over the waterfall. **Return inline** brings it back. Type `(help "topics")` for more examples, or [build a reusable panel or tour](docs/LISP.md).
+Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")` to open it in its own window. Use `(help "topics")` for more examples, or [build a reusable panel or tour](docs/LISP.md).
 
 | Try next | Where to start |
 | --- | --- |
