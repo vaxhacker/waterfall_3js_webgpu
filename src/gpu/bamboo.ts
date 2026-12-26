@@ -31,32 +31,61 @@ export function bamboo(tri: Triangle<Finish>, root: Point, height: number, wide:
     tri(l, m, n, 11.01, [w(r0), w(r0) | side, w(r1)], root)
     tri(m, o, n, 11.01, [w(r0) | side, w(r1) | side, w(r1)], root)
   }
-  function leaf(a: Point, turn: number, pitch: number, length: number, w: number, tone: number) {
-    const bits = code(3, turn, pitch) | (round(w * 500) << 15) | (round(tone * 31) << 19)
-    const wide = step(a, turn, pitch + 0.12, length * 0.34)
+  // A pointed blade. The second pair of corners lets the blade hang past
+  // the shoulder without pulling the whole leaf down. Keep the very same
+  // endpoints and the same first pair on the smaller mesh.
+  function leaf(a: Point, turn: number, pitch: number, length: number, tone: number, curl: number) {
+    const width = min(15, round(length * 38))
+    const w = width * 0.002
+    const bits = code(3, turn, pitch) | (width << 15) | (round(tone * 15) << 19)
+    const first = step(a, turn, pitch + curl, length * 0.34)
     const tip = step(a, turn, pitch, length)
-    const l = beside(wide, turn, -w), r = beside(wide, turn, w)
-    tri(a, l, tip, 11.01, [bits, bits | (1 << 13), bits | (3 << 13)], root)
-    tri(a, tip, r, 11.01, [bits, bits | (3 << 13), bits | (2 << 13)], root)
+    const l = beside(first, turn, -w), r = beside(first, turn, w)
+    const left = bits | (1 << 13), right = bits | (2 << 13), end = bits | (3 << 13)
+    tri(a, l, r, 11.01, [bits, left, right], root)
+    if (light) {
+      tri(l, tip, r, 11.01, [left, end, right], root)
+      return
+    }
+    const last = step(a, turn, pitch + 0.48 * curl, length * 0.67)
+    const u = beside(last, turn, -0.72 * w), v = beside(last, turn, 0.72 * w)
+    const farLeft = left | (1 << 23), farRight = right | (1 << 23)
+    tri(l, u, r, 11.01, [left, farLeft, right], root)
+    tri(r, u, v, 11.01, [right, farLeft, farRight], root)
+    tri(u, tip, v, 11.01, [farLeft, end, farRight], root)
   }
-  // Leaves hang in a loose fan from the end of a twig.
-  // Those deep in the crown are darker.
+
+  // Each spray has one slender stem. Alternate the blades along it, in
+  // two ranks, with a shorter, almost axial blade at the end.
   function spray(at: Point, turn: number, pitch: number, id: number, leaves: number, out: number) {
+    const run = 0.09 + 0.12 * hash(id, 8)
+    let stem = at, width = 0.0015
+    const length = 0.21 + 0.11 * hash(id, 9)
+    const side = hash(id, 10) < 0.5 ? 1 : -1
+    const droop = 0.21 + 0.48 * hash(id, 11)
     for (let i = 0; i < leaves; i++) {
-      const across = (i - (leaves - 1) / 2) * 0.7 + 0.5 * (hash(id, i, 1) - 0.5)
-      const long = 0.32 * (0.72 + 0.5 * hash(id, i, 2))
-      const fall = max(-1.5, pitch - 0.25 - 0.7 * hash(id, i, 3))
-      leaf(at, turn + across, fall, long, long * 0.076, 0.6 * out + 0.4 * hash(id, i, 4))
+      const t = (i + 1) / leaves
+      const base = step(at, turn, pitch, run * t)
+      // Put a vertex under every attachment so wind cannot separate it.
+      const r = i < leaves / 2 ? 0.001 : 0.0005
+      twig(stem, base, turn, pitch, width, r)
+      stem = base
+      width = r
+      const across = (i % 2 ? side : -side) * (1.04 - 0.73 * t) + 0.38 * (hash(id, i, 1) - 0.5)
+      const long = length * (0.78 + 0.38 * hash(id, i, 2)) * (i === leaves - 1 ? 0.81 : 1)
+      const fall = max(-1.47, pitch - droop + 0.56 * (hash(id, i, 3) - 0.5))
+      leaf(base, turn + across, fall, long, 0.46 * out + 0.54 * hash(id, i, 4), 0.12 + 0.27 * hash(id, i, 5))
     }
   }
 
   // Internodes are short at the foot, longest in the middle and short again
   // where the crown nods over.
   const count = round(height / 0.3)
-  const spans = Array.from({ length: count }, (_, j) => 0.35 + sin(PI * ((j + 0.5) / count) ** 0.8))
+  const spans = Array.from({ length: count }, (_, j) =>
+    (0.35 + sin(PI * ((j + 0.5) / count) ** 0.8)) * (0.9 + 0.2 * hash(j, 20)))
   const unit = height / spans.reduce((a, b) => a + b)
   const away = 2 * PI * hash(1), lean = 0.07 * hash(2), nod = 0.7 + 0.5 * hash(3)
-  const radius = min(THICK, wide * (0.0072 * height + 0.01))
+  const radius = min(THICK / 1.08, wide * (0.0072 * height + 0.01))
   const nodes: { p: Point; t: number; r: number; pitch: number }[] = []
   for (let j = 0, p = root, t = 0; j <= count; j++) {
     const pitch = PI / 2 - lean - nod * t ** 3
@@ -66,22 +95,43 @@ export function bamboo(tri: Triangle<Finish>, root: Point, height: number, wide:
     t += span / height
   }
 
-  const sides = light ? 4 : 6
+  // Three rings describe a swollen node. The two bits after the
+  // azimuth tell the shader which side of the scar each ring lies on.
+  // The last corner has azimuth 8 so the grain wraps across the seam.
+  const sides = light ? 4 : 8
   const tone = round(15 * hash(4)) << 14
-  const ring = (j: number) => Array.from({ length: sides + 1 }, (_, k): [Point, number] => {
-    const a = (2 * PI * k) / sides, { p, r } = nodes[j]!
-    const bits = 1 | ((round((64 * k) / sides) & 63) << 2) | (j << 8) | tone | (light ? 0 : round(r * (63 / THICK)) << 18)
-    return [[p[0] + r * cos(a), p[1], p[2] + r * sin(a)], bits]
-  })
   const thin = nodes.findIndex(({ r }) => r < 0.014)
-  const every = light ? 2 : 1
-  for (let j = 0; j < thin; j += every) {
-    const low = ring(j), high = ring(min(thin, j + every))
+  const swollen = (j: number) => !light && j > 0 && j < thin && nodes[j]!.r > 0.032
+  function ring(j: number, shoulder = 0) {
+    const { p, r } = nodes[j]!
+    const next = nodes[j + shoulder]!
+    const t = shoulder ? 0.05 : 0
+    const size = !shoulder && swollen(j) ? r * (1.046 + 0.034 * hash(j, 21)) : r + t * (next.r - r)
+    const packed = round(size * 63 / THICK)
+    const flags = 1 | ((shoulder + 1) << 6) | (j << 8) | tone | (light ? 0 : packed << 18)
+    const x = p[0] + t * (next.p[0] - p[0]), z = p[2] + t * (next.p[2] - p[2])
+    const y = p[1] + t * (next.p[1] - p[1])
+    return Array.from({ length: sides + 1 }, (_, k): [Point, number] => {
+      const angle = 8 * k / sides
+      const a = (angle % 8) * PI / 4
+      return [[x + size * cos(a), y, z + size * sin(a)], flags | (angle << 2)]
+    })
+  }
+  let low = ring(0)
+  function connect(high: ReturnType<typeof ring>) {
     for (let k = 0; k < sides; k++) {
       const [a, b, c, d] = [low[k]!, high[k]!, high[k + 1]!, low[k + 1]!]
       tri(a[0], b[0], d[0], 11.01, [a[1], b[1], d[1]], root)
       tri(b[0], c[0], d[0], 11.01, [b[1], c[1], d[1]], root)
     }
+    low = high
+  }
+  for (let j = 0; j < thin;) {
+    j = min(thin, j + (light ? 2 : 1))
+    const flare = swollen(j)
+    if (flare) connect(ring(j, -1))
+    connect(ring(j))
+    if (flare) connect(ring(j, 1))
   }
   for (let j = thin; j < count; j++) {
     const a = nodes[j]!, b = nodes[j + 1]!
@@ -101,15 +151,17 @@ export function bamboo(tri: Triangle<Finish>, root: Point, height: number, wide:
       let at = p
       const parts = k ? 2 : 3
       for (let i = 0; i < parts; i++) {
-        const pitch = 0.62 - 0.45 * i
+        const pitch = 0.56 + 0.28 * hash(id, 3) - (0.34 + 0.23 * hash(id, 4)) * i
         const next = step(at, turn, pitch, reach / parts)
         twig(at, next, turn, pitch, 0.004 - 0.001 * i, 0.003 - 0.001 * i)
         const side = (i + j) % 2 ? 1 : -1
-        spray(next, turn + 0.7 * side, pitch, 4 * id + i, light ? 3 : 2, i / 3)
+        if (i < parts - 1 && (!light || i === parts - 2)) {
+          spray(next, turn + (0.54 + 0.52 * hash(id, i, 8)) * side, pitch - 0.25, 4 * id + i, 2 + (j + i) % 2, i / parts)
+        }
         at = next
         turn += 0.3 * (hash(id, i, 7) - 0.5)
       }
-      spray(at, turn, -0.4, 4 * id + 3, 3, 1)
+      spray(at, turn, 0.15 - 0.48 * hash(id, 5), 4 * id + 3, 3 + j % 2, 1)
     }
   }
 }

@@ -1,4 +1,5 @@
 // The parts and packed corners come from bamboo.ts: 1 culm, 2 twig, 3 leaf.
+fn bambooAngle(code:u32)->f32{return f32((code>>2u)&7u)*PI/4.;}
 fn bambooPoint(v:Geometry,speed:ptr<function,f32>)->vec3f{return warp(bambooStand(v,speed));}
 // Where it stands before an effect bends the scene around it.
 fn bambooStand(v:Geometry,speed:ptr<function,f32>)->vec3f{
@@ -8,7 +9,7 @@ fn bambooStand(v:Geometry,speed:ptr<function,f32>)->vec3f{
   let code=u32(v.kind.y);
   var p=v.n+(v.p-v.n)*sprout;
   if((code&3u)==1u){
-    let turn=f32((code>>2u)&63u)*PI/32.;
+    let turn=bambooAngle(code);
     p+=vec3f(cos(turn),0.,sin(turn))*bambooShoot(v,sprout);
   }
   // The culm is held at the foot and swings furthest at the tip. Its
@@ -21,7 +22,8 @@ fn bambooStand(v:Geometry,speed:ptr<function,f32>)->vec3f{
   *speed=sway.w*keep;
   let corner=(code>>13u)&3u;
   if((code&3u)==3u&&corner!=0u){
-    let flap=windSample(p,select(.3,.9,corner==3u)*sprout,f32(code>>19u));
+    let t=select(select(.34,.67,(code>>23u)!=0u),1.,corner==3u);
+    let flap=windSample(p,t*t*.83*sprout,f32((code>>19u)&15u));
     p+=flap.xyz;
     *speed+=flap.w;
   }
@@ -38,7 +40,8 @@ fn bambooPixel(at:vec3f)->f32{
 fn bambooCulm(v:Geometry,p:vec3f,out:vec3f,tri:vec3f,speed:f32)->Varyings{
   let code=u32(v.kind.y);
   let foot=1.-.6*g.living.y*(1.-smoothstep(0.,.36,v.p.y-v.n.y));
-  let local=vec3f(f32((code>>8u)&63u),dot(out.xz,vec2f(.78,.62)),-1.-f32((code>>14u)&15u)/15.);
+  let joint=f32((code>>8u)&63u)+.05*(f32((code>>6u)&3u)-1.);
+  let local=vec3f(joint,f32((code>>2u)&15u)/8.,-1.-f32((code>>14u)&15u)/15.);
   return Varyings(clip(p),p,out,vec2f(11.,foot),local,tri,speed);
 }
 // The radius of a culm at this ring, for its soft outline. 0 without one.
@@ -49,7 +52,7 @@ fn bambooRadius(v:Geometry,size:f32)->f32{
 fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
   let code=u32(v.kind.y);
   let part=code&3u;
-  let turn=f32((code>>2u)&63u)*PI/32.;
+  let turn=select(f32((code>>2u)&63u)*PI/32.,bambooAngle(code),part==1u);
   let out=vec3f(cos(turn),0.,sin(turn));
   let size=plantProgress(v.n,fract(v.kind.x)*731.);
   let pixel=bambooPixel(at);
@@ -61,7 +64,7 @@ fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
   let corner=(code>>13u)&3u;
   let view=normalize(scenePoint(g.eye.xyz)-at);
   let slant=cross(view,dir);
-  let across=normalize(slant);
+  let across=slant*inverseSqrt(max(1e-10,dot(slant,slant)));
   let facing=dot(across,flat);
   var p=at;
   if(part==2u){
@@ -73,12 +76,16 @@ fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
     let rim=select(max(wide,.5),wide+1.2,soft);
     p+=side*(across*rim*pixel-flat*w);
     let shade=.62*select(mix(.2,1.,min(1.,2.*wide)),1.,soft);
-    return Varyings(clip(p),p,normalize(vec3f(out.x,1.5,out.z)),vec2f(bambooSpan(wide),shade),vec3f(.5,side*rim/wide,-1.),tri,speed);
+    return Varyings(clip(p),p,normalize(vec3f(out.x,1.5,out.z)),vec2f(bambooSpan(wide),shade),vec3f(.5,side*rim/wide,-.5),tri,speed);
   }
-  let seed=f32(code>>19u)/31.;
+  let seed=f32((code>>19u)&15u)/15.;
+  let distal=(code>>23u)!=0u;
+  let scale=select(1.,.72,distal);
   let w=f32((code>>15u)&15u)*.002*size;
   var local=vec3f(0.,0.,.66+.4*seed);
-  let normal=normalize(vec3f(-dir.x*dir.y,1.-dir.y*dir.y,-dir.z*dir.y)+.35*flat*(seed-.5));
+  let arc=select(select(.34,.67,distal),f32(corner)/3.,corner==0u||corner==3u);
+  let angle=pitch+.31-.65*arc;
+  let normal=normalize(vec3f(0.,cos(angle),0.)-out*sin(angle)+(.26+arc)*flat*(seed-.5));
   if(soft){
     // The arch of a leaf shows when its blade is seen from the edge.
     let wide=max(w*sqrt(facing*facing+.07)/pixel,.001);
@@ -89,10 +96,9 @@ fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
     else{
       // Room for the round belly of the leaf and the soft pixel around it.
       let side=select(-1.,1.,corner==2u);
-      let rim=1.5*wide+1.2;
-      let up=vec3f(0.,cos(pitch),0.)-out*sin(pitch);
-      p+=side*(across*select(-1.,1.,facing>0.)*rim*pixel-flat*w)-.041*long*up;
-      local=vec3f(.34,side*rim/wide,local.z);
+      let rim=select(1.5,.87,distal)*wide+1.2;
+      p+=side*(across*select(-1.,1.,facing>0.)*rim*pixel-flat*w*scale);
+      local=vec3f(arc,side*rim/wide,local.z);
     }
     return Varyings(clip(p),p,normal,vec2f(bambooSpan(wide),local.z),local,tri,speed);
   }
@@ -101,9 +107,10 @@ fn bambooVertex(v:Geometry,at:vec3f,tri:vec3f,speed:f32)->Varyings{
   let cover=min(1.,w*abs(facing)/(select(3.,.5,corner==0u)*pixel));
   if(corner==3u){local.x=1.;}
   else if(corner!=0u){
-    local.x=.34;
-    local.y=select(-1.,1.,corner==2u);
-    p+=across*local.y*select(-1.,1.,facing>0.)*max(0.,.5*pixel-w*abs(facing));
+    local.x=arc;
+    let side=select(-1.,1.,corner==2u);
+    local.y=side*scale;
+    p+=across*side*select(-1.,1.,facing>0.)*max(0.,.5*pixel-w*scale*abs(facing));
   }
   return Varyings(clip(p),p,normal,vec2f(11.,local.z*mix(.5,1.,cover)),local,tri,speed);
 }
@@ -138,16 +145,64 @@ fn bambooWhole(v:Varyings,at:vec2f)->bool{
   return bambooCover(at)>=.99&&(v.kind.x-11.01)*64.>bambooInk();
 }
 fn bambooGap(v:Varyings)->bool{return bambooSoft()&&!bambooWhole(v,bambooSection(v));}
-// Green to straw-colored wood. Pale wax gathers under each node, above a
-// dark scar.
-fn bambooWood(local:vec3f,px:f32,fine:f32,wet:f32)->vec3f{
+// x counts internodes, y turns once around the cane. Sample a full
+// period of the grain texture around the circumference so the fibers
+// meet at the seam. Filter each scale before it starts to shimmer.
+fn bambooWood(local:vec3f,px:vec2f,n:ptr<function,vec3f>,wet:f32,rough:ptr<function,f32>)->vec3f{
+  if(local.z>-.75){
+    *rough=.81-.18*wet;
+    return vec3f(.145,.182,.047)*(1.-.27*wet);
+  }
   let age=-1.-local.z;
-  let below=1.-fract(local.x);
-  let sharp=1.-smoothstep(.1,.5,px);
-  let wax=(1.-smoothstep(.04,.2+px,below))*sharp;
-  let scar=(1.-smoothstep(.008,.03+px,min(below,1.-below)))*sharp;
-  var wood=mix(vec3f(.115,.215,.065),vec3f(.2,.23,.075),age*age);
-  wood*=.86+.28*fine;
-  wood=mix(wood,vec3f(.4,.45,.34),.6*wax*(1.-.6*wet));
-  return wood*(1.-.45*scar)*(1.-.35*wet);
+  let axis=(*n).xz;
+  let turn=local.y*512.+age*173.;
+  let t=local.x;
+  let mottle=noise(axis*6.+vec2f(53.*age,t*2.3));
+  let clear=1.-smoothstep(.015,.10,max(px.x,px.y));
+  let grain=clear*(noise(axis*18.+vec2f(t*3.7,87.*age))-.5);
+  let fine=1.-smoothstep(.35,1.4,max(px.y*512.,px.x*23.));
+  let fiber=fine*(noise(vec2f(turn+.64*mottle,t*23.))-.5);
+  let pores=(1.-smoothstep(.4,1.6,max(px.y*512.,px.x*256.)))*(noise(vec2f(turn,t*256.))-.5);
+  let dye=sat(age*age+.23*(mottle-.5)+.16*grain);
+  var wood=mix(vec3f(.055,.166,.052),vec3f(.24,.284,.071),dye);
+  wood*=.88+.24*mottle+.31*grain+.38*fiber+.29*pores;
+
+  // A dark sheath scar below the lip and a broken line of wax above.
+  // The small displacement is in cane coordinates, including in the mirror.
+  let d=fract(t+.5+.014*grain+.006*pores)-.5;
+  let blur=px.x*.64;
+  let close=1.-smoothstep(.046,.27,px.x);
+  let scar=close*(1.-smoothstep(.009,.026+blur,abs(d+.008)));
+  let stripe=close*(1.-smoothstep(.002,.012+blur,abs(d-.023)));
+  let wax=stripe*sat(.61+.48*grain+.74*pores+.27*mottle);
+  let bloom=clear*(1.-smoothstep(.026,.125,abs(d-.028)));
+  wood=mix(wood,vec3f(.49,.57,.34),(.69*wax+.12*bloom)*(1.-.57*wet));
+  wood*=1.-.65*scar;
+  let seam=1.-smoothstep(.002,.014,px.x);
+  wood+=seam*(1.-smoothstep(.0005,.003+blur,abs(d)))*vec3f(.14,.152,.045);
+  let edge=close*(1.-smoothstep(.009,.052+blur,abs(d)));
+  let slope=edge*clamp(d*90.,-1.,1.)*.46+.23*stripe-.19*scar;
+  let ridge=vec3f(-axis.y,0.,axis.x)*(.095*grain+.11*fiber+.12*pores);
+  *n=normalize(*n+vec3f(0.,slope,0.)+ridge*g.geometry.y);
+  *rough=.48+.14*wax+.08*grain-.21*wet;
+  return wood*(1.-wet*(.29+.12*grain));
+}
+
+// Small drops gather on the blade, away from its edge. Perturb the
+// normal in blade space so the glint moves with the sun and camera.
+fn bambooDew(uv:vec3f,px:vec2f,across:vec3f,wet:f32,n:ptr<function,vec3f>)->f32{
+  let grid=vec2f(21.,3.2);
+  let clear=1.-smoothstep(.08,.38,max(px.x*grid.x,px.y*grid.y));
+  if(clear<=0.||wet<=.12){return 0.;}
+  let p=uv.xy*grid+uv.z*61.;
+  let id=floor(p);
+  let drop=noise(id+.5);
+  let radius=.12+.19*noise(id+33.5);
+  let q=(fract(p)-.5+.17*vec2f(drop-.5,noise(id+71.5)-.5))/radius;
+  let r=dot(q,q);
+  let mask=smoothstep(1.,1.09,drop+.39*wet)*(1.-smoothstep(.62,1.,r));
+  let bead=mask*clear*(1.-smoothstep(.42,.79,abs(uv.y)))*smoothstep(.08,.31,uv.x)*(1.-smoothstep(.66,.86,uv.x));
+  let w=across*inverseSqrt(max(1e-20,dot(across,across)));
+  *n=normalize(*n+bead*(q.y*w+q.x*cross(w,*n)));
+  return bead;
 }
