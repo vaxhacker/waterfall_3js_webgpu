@@ -22,6 +22,8 @@ const { outputFiles } = await build({
   banner: {
     js: `
       const window = { setInterval: () => 1 }
+      const AudioContext = class { constructor() { throw Error('Audio unavailable') } }
+      const removeEventListener = () => {}
       const screen = { full: false }
       const matchMedia = query => ({ matches: query === '(display-mode: fullscreen)' && screen.full })
       const document = Object.assign(new globalThis.EventTarget(), {
@@ -188,4 +190,33 @@ test('a stream leaves the release check until after Stop', () => {
   stream.state = 'idle'
   notice.tick()
   assert.equal(checks, 1)
+})
+
+test('a stream that fails before Lit paints still gives the host time to retry', async () => {
+  const notice = new ReleaseNotice()
+  const stream = new Broadcast(() => ({}))
+  const states = []
+  stream.view = 'window'
+  stream.addEventListener('change', () => states.push(stream.state))
+  notice.broadcast = stream
+  notice.next = 'bbbbbbbbbbbbbbbb'
+  notice.seconds = 1
+  notice.snapshot = () => '{}'
+  notice.renderRoot = {}
+  notice.update = ReactiveElement.prototype.update
+  page.location.replaced.length = 0
+  notice.connectedCallback()
+  try {
+    await notice.updateComplete
+    await stream.start('live_example')
+    await notice.updateComplete
+    assert.deepEqual(states, ['connecting', 'idle'])
+    assert.equal(notice.seconds, 15)
+    for (let i = 0; i < 14; i++) notice.tick()
+    assert.deepEqual(page.location.replaced, [])
+    notice.tick()
+    assert.equal(page.location.replaced.length, 1)
+  } finally {
+    notice.disconnectedCallback()
+  }
 })
