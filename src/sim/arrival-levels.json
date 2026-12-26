@@ -283,5 +283,11 @@
   },
   "audioEmbers": {
     "": -40.2
+  },
+  "audioLeakyPipe": {
+    "": -23.1,
+    "Loose tap": -23.1,
+    "Copper tank": -24.1,
+    "Cracked elbow": -19.4
   }
 }

@@ -17,11 +17,12 @@ import { tensionApp } from './tension-app'
 import { videoEffectsApp } from './video-effects-app'
 import { toxicApp } from './toxic-app'
 import { wf33App } from './wf33-app'
+import { leakyPipeApp } from './leaky-pipe-app'
 
 /** Apps that are described in one place. Older ones are still spread over
  * instrument-catalog, app-directory, app-notes, app-activity and
  * instrument-view, and can move here one at a time. */
-export const definedApps = [opiumApp, frondzApp, openWideApp, shroomzApp, fathomzApp, muddApp, toxicApp, hydroApp, videoEffectsApp, tensionApp, wf33App, puremoodsApp, cliffzApp] as const
+export const definedApps = [opiumApp, frondzApp, openWideApp, shroomzApp, fathomzApp, muddApp, toxicApp, hydroApp, videoEffectsApp, tensionApp, wf33App, puremoodsApp, cliffzApp, leakyPipeApp] as const
 
 export type DefinedApp = (typeof definedApps)[number]['id']
 const each = <T>(part: (app: AppDefinition) => T) =>

@@ -698,6 +698,8 @@ small {
 /* The synthesizer reaches the frame on every side. */
 :host(#wf33) { --window-width: 820px; }
 :host(#wf33.instrument) #content { padding: 0; border-top: 0; }
+:host(#leakypipe) { --window-width: 620px; }
+:host(#leakypipe.instrument) #content { padding: 0; border-top: 0; }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);

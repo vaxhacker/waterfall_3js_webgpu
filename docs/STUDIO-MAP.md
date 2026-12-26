@@ -165,6 +165,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | SP1R1TB0X | Radio sweep, interference and noise |
 | BAD MATH | Interacting clocks, transients and feedback |
 | Rainmaker | Tilt, bead flow, shell resonance and automatic motion |
+| LEAKYPIPE | Open the valve, tune the plink and pipe resonance, or set Drips per minute to zero to play by hand. |
 | Sankyoku | Balance the Japanese ensemble and change the interlocking rhythms. |
 | PAN•FORD | [Slow bass phrases](audio/PAN-FORD.md) and their long echo |
 
