@@ -75,14 +75,20 @@ function palette(s: Settings) {
   return { pixel, inks, theme: s.theme, hue: s.accentHue, urls: [] as string[] }
 }
 
-// Native pointers use still images. Generate a frame only when it is shown
-// and keep at most one palette, even when the accent dial is moving.
+// Cache just the still cursor until motion starts. Keep one palette at a
+// time, even when the accent dial is moving.
 let last: ReturnType<typeof palette> | undefined
 
-export function waitPointer(s: Settings, frame = 0) {
+export function waitPointer(s: Settings, frame = 0, preload = false) {
   if (!last || s.theme !== last.theme || s.accentHue !== last.hue) last = palette(s)
   const i = frame % cycle
-  last.urls[i] ??= `url("data:image/svg+xml,${encodeURIComponent(draw(last, i))}") 16 16, wait`
+  if (!last.urls[i]) {
+    const src = `data:image/svg+xml,${encodeURIComponent(draw(last, i))}`
+    // Firefox first loads each image when its keyframe comes up, showing
+    // the system spinner in between. Start the loads as we build the keys.
+    if (preload) new Image().src = src
+    last.urls[i] = `url("${src}") 16 16, wait`
+  }
   return last.urls[i]
 }
 
@@ -141,7 +147,7 @@ export class WaitCursor {
     const s = this.settings
     if (!leaf || !s || this.reduced.matches || this.contrast.matches) return
     const keys = Array.from({ length: cycle + 1 }, (_, i) =>
-      ({ cursor: waitPointer(s, this.start + i), easing: 'step-end' }))
+      ({ cursor: waitPointer(s, this.start + i, true), easing: 'step-end' }))
     this.motion = leaf.animate(keys, { duration: cycle * 100, iterations: Infinity })
   }
 
