@@ -1,3 +1,4 @@
+import { sceneBase } from './scene-base'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
@@ -20,6 +21,7 @@ export interface Route {
   source: Settings['waterwaySource'] | 'Hidden'
   entry: Settings['waterwayEntry']
   destination: Destination
+  fit?: 'room' | 'banks'
 }
 const pairs: Record<Destination, [River, Entrance]> = {
   Gorge: ['Forest river', 'Rock ledge'],
@@ -42,10 +44,15 @@ export function destination(s: Settings): Destination {
   return 'Gorge'
 }
 export function route(s: Settings): Route {
-  return { source: s.riverEnabled ? s.waterwaySource : 'Hidden', entry: s.waterwayEntry, destination: destination(s) }
+  const to = destination(s)
+  const r: Route = { source: s.riverEnabled ? s.waterwaySource : 'Hidden', entry: s.waterwayEntry, destination: to }
+  // Fitting a room or pool leaves the original river and its rock ledge in place.
+  if (sceneBase(s) === 'landscape' && (to === 'Liminal Spaces' || s.resortEnabled))
+    r.fit = to === 'Liminal Spaces' && s.hallCut === 1 ? 'room' : 'banks'
+  return r
 }
 export function match(r: Route) {
-  const [source, entry] = pairs[r.destination]
+  const [source, entry] = r.fit ? pairs.Gorge : pairs[r.destination]
   return { source: r.source === 'Match' ? source : r.source, entry: r.entry === 'Match' ? entry : r.entry, destination: r.destination }
 }
 export function routePatch(s: Settings, changes: Partial<Route>): Partial<Settings> {
@@ -61,9 +68,9 @@ export function routePatch(s: Settings, changes: Partial<Route>): Partial<Settin
   patch.resortEnabled = to === 'Riveria' || to === 'Industrial basin'
   if (to === 'Liminal Spaces') {
     patch.hallBays = s.hallBays || 7
-    patch.hallCut = 2
+    patch.hallCut = changes.fit === 'room' ? 1 : changes.fit === 'banks' ? 0 : 2
   } else if (patch.resortEnabled) {
-    patch.resortReplace = 1
+    patch.resortReplace = changes.fit === 'banks' ? 0 : 1
     const industrial = s.resortRail > 0 && !s.resortShades
     if ((to === 'Industrial basin') !== industrial) Object.assign(patch, industrial
       ? { resortRail: 0, resortShades: 5, resortConcrete: 0, resortRust: 3 }
