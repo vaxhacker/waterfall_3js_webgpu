@@ -1,3 +1,7 @@
+import './placement/map'
+import { VisibleMeter } from './visible-meter'
+import { sphereBoard, type Lift } from './placement/spheres'
+import { floodLimit } from '../sim/flood-memory'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
 import { draftFrame } from '../sim/frames'
@@ -87,7 +91,7 @@ export class SpheresStudio extends SettingsPanel {
     preview: { type: Boolean, reflect: true },
     readSpheres: { attribute: false },
     rig: { attribute: false },
-    mode: { state: true },
+    mode: { state: true }, mapping: { state: true }, lift: { state: true }, scene: { attribute: false },
     location: { state: true },
     blocked: { state: true },
     page: { state: true },
@@ -99,6 +103,9 @@ export class SpheresStudio extends SettingsPanel {
   declare preview?: boolean
   declare readSpheres?: SphereFeed
   declare rig?: CameraRig
+  private declare mapping: boolean
+  private declare lift: Lift
+  declare scene?: object
   private declare mode: Mode
   private declare location: Selection | undefined
   private declare blocked: 'spot' | 'fit' | Motion | undefined
@@ -117,6 +124,9 @@ export class SpheresStudio extends SettingsPanel {
   constructor() {
     super()
     this.mode = 'Place'
+    this.mapping = false
+    this.lift = 'Follow'
+    new VisibleMeter(this, 80, () => this.mapping && this.mode === 'Place' && !!this.running)
     this.page = 0
     this.chosen = 'orbCount'
     this.size = '640 756'
@@ -349,7 +359,8 @@ export class SpheresStudio extends SettingsPanel {
       : here?.target === 'Auto' && here.name !== 'Auto' ? `Auto chose ${here.name}.`
       : !s.riverEnabled ? 'Bend and Source turn on the river.' : 'Follows the shape of the falls.'
     return html`<div class="quick" role="group" aria-label=${mode} ?data-drips=${dripping} ?data-tight=${offerFit}>
-      <header><h2>${places ? 'Placement' : dripping ? 'Dripping' : 'Movement'}</h2>
+      <header>${places ? html`<button type="button" class="map-switch" aria-pressed=${this.mapping}
+          @click=${() => { this.mapping = !this.mapping }}>◎ Map</button>` : html`<h2>${dripping ? 'Dripping' : 'Movement'}</h2>` }
         ${places ? html`<button type="button" class="auto" aria-description="Find room in this shot. A new first sphere can be sized to fit." aria-pressed=${here?.target === 'Auto'} @click=${() => this.moveTo('Auto')}>Auto place</button>`
           : html`<span>${active ?? 'Custom'}</span>`}</header>
       <div class="choices">${names.map((name, i) => {
@@ -360,11 +371,33 @@ export class SpheresStudio extends SettingsPanel {
           ${this.diagram(i)}<span>${name}${enable ? ' +' : ''}</span></button>`
       })}</div>
       ${dripping ? html`<section aria-label="Drop controls">${this.row('orbDrip')}${this.row('orbDripRadius')}</section>`
-        : html`<div class="status"><p role="status">${message}</p>
+        : html`<div class="status"><p role="status">${places && this.mapping ? nothing : message}</p>
           ${offerFit ? html`<button type="button" class="fit" @click=${() => this.fitPath(retry)}
             aria-description="Find a clear spot in this view and shrink the group and its path if needed.">Fit ${retry ?? 'group'}</button>` : nothing}</div>`}
     </div>`
   }
+  private map() {
+    if (this.preview || !this.mapping || this.mode !== 'Place') return nothing
+    const sim = this.readSpheres?.(), s = this.settings
+    if (!sim) return nothing
+    const board = sphereBoard(s, sim, this.lift, this.scene)
+    if (!board) return nothing
+    const water = floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
+    const offset = this.lift === 'Water' ? water : 0
+    const anchored = s.orbAnchor > 0
+    const key = anchored ? 'orbClear' : 'orbY'
+    return html`<div class="plan">
+      <placement-map .board=${board}></placement-map>
+      <label><select aria-label="Height reference" .value=${this.lift}
+        @change=${(e: Event) => { this.lift = (e.target as HTMLSelectElement).value as Lift }}>
+        ${(['Follow', 'Fixed', 'Water'] as const).map(m => html`<option ?selected=${this.lift === m}>${m}</option>`)}
+      </select>
+      <input aria-label="Group elevation" type="range" min=${controls[key][1]} max=${controls[key][2]} step=".01"
+        .value=${String(s[key])} @input=${(e: Event) => this.tune({ [key]: (e.target as HTMLInputElement).valueAsNumber })}>
+      <output>${(s[key] - (anchored ? 0 : offset)).toFixed(2)} m</output></label>
+    </div>`
+  }
+
   private strip() {
     const { chosen, settings: s, live } = this, label = sliderLabel(chosen), now = live && valueText(chosen, live[chosen])
     return html`<div class="strip" role="group" aria-label=${`Mapping and pin for ${label}`}>
@@ -386,6 +419,7 @@ export class SpheresStudio extends SettingsPanel {
       ${this.stop('tether', 'x', ['orbTether'], 'Pull away from the orb for a quicker return after a hit.')}
       `}
       <maker-mark></maker-mark>
+      ${this.map()}
       ${!dials ? this.choices() : html`
       ${layout.phone ? html`<label class="pick"><span>${title}</span><em>${fields.length} of ${sphereKeys.length}</em>
         <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.5l5 5 5-5"/></svg>

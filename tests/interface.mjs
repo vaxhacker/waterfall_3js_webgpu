@@ -577,6 +577,7 @@ async function boulder(browser) {
 }
 
 async function hush(browser) {
+  await (await import('./placer-device.mjs')).checkPlacer(browser)
   await (await import('./hush-device.mjs')).checkHush(browser)
 }
 

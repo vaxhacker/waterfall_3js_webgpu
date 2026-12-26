@@ -1,4 +1,8 @@
 /** The preview uses the same mushroom geometry and materials as the scene. */
+import './placement/map'
+import type { LandArea } from './deer-land'
+import { patchPanel } from './placement/patches'
+import type { Terrain } from '../sim/terrain'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
@@ -32,7 +36,7 @@ export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
-    dark: { state: true }, inspect: { state: true },
+    mapping: { state: true }, zoom: { state: true }, selected: { state: true }, readTerrain: { attribute: false }, dark: { state: true }, inspect: { state: true },
     page: { state: true }, previous: { state: true }, saved: { state: true }, temporary: { state: true },
   }
   declare live?: Settings
@@ -41,6 +45,10 @@ export class ShroomzStudio extends InstrumentPanel {
   declare scene?: object | undefined
   /** That scene as it was loaded. */
   declare origin?: Settings | undefined
+  declare readTerrain?: () => Terrain | undefined
+  declare private mapping: boolean
+  declare private selected: number
+  declare private zoom: LandArea | undefined
   declare private dark: boolean
   declare private inspect: boolean
   declare private page: ShroomPage
@@ -52,14 +60,19 @@ export class ShroomzStudio extends InstrumentPanel {
 
   constructor() {
     super()
-    this.dark = this.inspect = false
+    this.mapping = this.dark = this.inspect = false
+    this.selected = 0
     this.page = 'Grove'
     this.saved = savedShrooms()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
-    if (changes.has('scene')) this.previous = undefined
+    if (changes.has('scene')) {
+      this.previous = undefined
+      this.zoom = undefined
+      this.selected = 0
+    }
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -155,7 +168,8 @@ export class ShroomzStudio extends InstrumentPanel {
   }
 
   openSetting(key: Field) {
-    this.page = shroomPageFor(key)
+    this.mapping = key === 'mushroomPatches'
+    if (!this.mapping) this.page = shroomPageFor(key)
   }
 
   private leaveInspect(event: KeyboardEvent) {
@@ -234,6 +248,7 @@ export class ShroomzStudio extends InstrumentPanel {
       <nav aria-label="SHROOMZ controls">
         ${pageNames.map(page => html`<button type="button" aria-pressed=${this.page === page}
           @click=${() => { this.page = page }}>${page}</button>`)}
+        <button type="button" data-setting="mushroomPatches" @click=${() => { this.mapping = true }}>Place</button>
       </nav>
       <div class="play" role="group" aria-label="Explore looks">
         <button type="button" class="shuffle" data-tip="Plant a new look with a fresh shape, palette and motion."
@@ -262,6 +277,9 @@ export class ShroomzStudio extends InstrumentPanel {
   }
 
   protected override render() {
+    const terrain = this.mapping && this.readTerrain?.()
+    if (terrain) return html`<article aria-label="SHROOMZ" class="mapping">${patchPanel(this.settings, terrain,
+      this.selected, i => { this.selected = i }, patch => this.tune(patch), () => { this.mapping = false; this.zoom = undefined }, this.scene, this.zoom, area => { this.zoom = area })}</article>`
     return html`<article aria-label="SHROOMZ" data-page=${this.page}>
       ${this.preview()}
       <div class="kinds">

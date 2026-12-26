@@ -1,3 +1,4 @@
+import { Magnet } from '../placement/session'
 import type { Land } from '../gpu/deer-sites'
 import type { Place } from './chosen'
 import { apart, slide, type Offer, type Site } from './sites'
@@ -21,7 +22,8 @@ export interface Held extends Place {
   readonly home: Site
   /** Degrees. 0 faces the viewer, 90 faces right. */
   readonly heading: number
-  to(hand: Place, transfer?: boolean): Move
+  accepts(hand: Place, unit?: number): boolean
+  to(hand: Place, transfer?: boolean, unit?: number): Move
   /** The new list, or nothing where it has no room to turn. */
   face(heading: number): string | undefined
   /** The text from before. */
@@ -173,13 +175,23 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
     // destination once, even if a hand hovers on the boundary for seconds.
     const destinations = new Map<Site, Move | undefined>()
     const fits = (thing: Thing) => within(thing, home) && !offer.flaw(thing, shown ? undefined : 'space')
+    const destination = (site: Site) => {
+      if (!destinations.has(site)) destinations.set(site, this.send(slot, site, offer, home))
+      return destinations.get(site)
+    }
+    const magnet = new Magnet<Site>()
+    const targets = offer.sites.filter(site => apart(site, home) > .01)
     return {
+      accepts: (hand, unit = 32) => {
+        const point = centimetres(hand)
+        if (!within(point, home)) return targets.some(site => apart(site, hand) < Math.max(.45, 17 / unit) && !!destination(site))
+        const thing = this.stand({ ...wish, ...point }, slot, others, 0, fits)
+        return !!thing && fits(thing)
+      },
       x, z, home, heading: this.headingOf(wish), before: this.text,
-      to: (hand, transfer = true) => {
-        const site = transfer && [...offer.sites].sort((a, b) => apart(a, hand) - apart(b, hand))[0]
-        const jump = site && apart(site, home) > .01 && apart(site, hand) < stays * apart(home, hand)
-        if (jump && !destinations.has(site)) destinations.set(site, this.send(slot, site, offer, home))
-        const sent = jump && destinations.get(site)
+      to: (hand, transfer = true, unit = 32) => {
+        const site = transfer && magnet.pick(hand, targets, Math.max(.45, 17 / unit))
+        const sent = site && apart(site, hand) < stays * apart(home, hand) && destination(site)
         if (sent) return apart(sent, hand) > .5 ? { ...sent, why: this.why(sent, hand, slot, offer) } : sent
         // A walker may have to turn to find a path. Keep the direction of
         // the last accepted step along with its rounded coordinates.

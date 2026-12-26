@@ -53,7 +53,7 @@ header {
 }
 h2 { flex: none; margin: 0; }
 h2 svg { display: block; height: 40px; }
-h2 path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+h2 path, .patch-head path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .halo path { stroke: #7a3dff; stroke-width: 11; }
 .gap path { stroke: #0d0816; stroke-width: 7.5; }
 .ink path { stroke: #ff8a1f; stroke-width: 4.6; }
@@ -266,3 +266,31 @@ maker-mark {
 @media (forced-colors: active) {
   .views [aria-pressed=true], .tools [aria-pressed=true] { outline: 2px solid Highlight; }
 }
+
+article.mapping { display: block; }
+.patch-panel { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 36%); gap: 14px; }
+.patch-panel placement-map {
+  width: 100%; aspect-ratio: 1; align-self: center; border-radius: 16px;
+  --place-ink: var(--mint); --target: 32px;
+  --place-land: grayscale(.95) sepia(1) hue-rotate(221deg) saturate(4) brightness(.65);
+}
+.patch-head, .patch-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.patch-head { grid-column: 1/-1; font-weight: 900; color: var(--mint); font-size: 20px; letter-spacing: .05em; }
+.patch-controls { display: grid; align-content: center; gap: 9px; }
+.patch-panel button, .patch-panel select {
+  min-height: 38px; border: none; border-radius: 20px; background: #36204f;
+  color: var(--ink); padding: 0 9px; font: 600 13px var(--desk-font);
+}
+.patch-panel button:disabled { opacity: .5; }
+.patch-head button:last-child, .patch-panel button:enabled:hover { color: var(--flock); background: var(--mint); }
+.patch-controls label { display: grid; grid-template-columns: 65px 1fr 61px; align-items: center; }
+.patch-controls input { min-width: 0; width: 100%; height: 32px; accent-color: var(--mint); }
+.patch-controls output { text-align: right; font-variant-numeric: tabular-nums; }
+@container shroomz (width < 615px) {
+  .patch-panel { grid-template-columns: 1fr; gap: 8px; }
+  .patch-panel button, .patch-panel select { padding-inline: 7px; min-height: 42px; }
+}
+.patch-head strong { margin-right: auto; }
+.patch-head strong svg { display: block; width: 143px; height: 40px; }
+.patch-panel placement-map { --mask-ink: #fd8dff; }
+@container shroomz (width < 360px) { .patch-head strong svg { width: 112px; } }

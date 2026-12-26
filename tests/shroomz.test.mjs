@@ -32,8 +32,8 @@ const {
 
 test('SHROOMZ holds every setting of the mushrooms once', () => {
   const world = settingLocations['World › Mushrooms'].split(' ').sort()
-  assert.deepEqual([...shroomzKeys].sort(), world)
-  assert.deepEqual(['mushroom', ...Object.values(shroomGroups).flatMap(group => Object.keys(group))].sort(), world)
+  assert.deepEqual([...shroomzKeys, 'mushroomPatches'].sort(), world)
+  assert.deepEqual(['mushroom', 'mushroomPatches', ...Object.values(shroomGroups).flatMap(group => Object.keys(group))].sort(), world)
   assert.deepEqual(Object.keys(otherLocations).filter(key => otherLocations[key].includes('Apps › SHROOMZ')).sort(), world)
 })
 
