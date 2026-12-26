@@ -3839,6 +3839,8 @@ test('a scene that keeps the last picture for a while says so until it is over',
   for (const ending of ['ready', 'menu', 'lost device']) {
     const { lab, shell } = controller()
     const told = []
+    let starts = 0
+    lab.onWaitStart = () => starts++
     lab.onWait = (waiting) => told.push(waiting)
     lab.onError = () => {}
     let ready
@@ -3849,6 +3851,7 @@ test('a scene that keeps the last picture for a while says so until it is over',
     assert.equal(shell.agentHost.loading, true, 'an agent hears of it at once')
     for (const now of [40, 60, 180]) lab.animate(now)
     assert.equal(shell.agentHost.loading, true)
+    assert.equal(starts, 1, 'prepare the first cursor image before showing it')
     assert.deepEqual(told, [], 'a short wait passes without a word')
     for (const now of [200, 220, 2000]) lab.animate(now)
     assert.deepEqual(told, [true])
@@ -3863,6 +3866,7 @@ test('a scene that keeps the last picture for a while says so until it is over',
     lab.animate(2020)
     lab.animate(2040)
     assert.deepEqual(told, [true, false], ending)
+    assert.equal(starts, 1, 'prepare only once per wait')
     if (ending === 'ready') assert.equal(shell.agentHost.loading, false)
   }
 })

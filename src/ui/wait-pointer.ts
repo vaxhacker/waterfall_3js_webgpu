@@ -151,6 +151,14 @@ export class WaitCursor {
     this.motion = leaf.animate(keys, { duration: cycle * 100, iterations: Infinity })
   }
 
+  // Firefox can show the system cursor for an entire short wait if the
+  // first image hasn't loaded, especially when reduced motion keeps it still.
+  prepare(settings: Settings) {
+    if (this.x < 0 || this.contrast.matches) return
+    waitPointer(settings, 0, true)
+    if (!this.reduced.matches) waitPointer(settings, this.start + frames, true)
+  }
+
   show(settings?: Settings) {
     if (settings && !this.settings) {
       this.start = (this.start + frames) % cycle

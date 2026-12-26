@@ -2184,6 +2184,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.achievements.warm(this.lab.sim.hearth)
       this.requestUpdate()
     }
+    this.lab.onWaitStart = () => this.waitCursor.prepare(this.lab.glance)
     this.lab.onWait = (waiting) => {
       this.waiting = waiting
       this.requestUpdate()

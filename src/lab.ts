@@ -313,6 +313,8 @@ export class Lab {
   ready = false
   onStats = () => {}
   onLoading = (_step: number, _label: string) => {}
+  /** Prepare the pointer while the wait is still too short to show. */
+  onWaitStart = () => {}
   /** The last picture stays while the next scene gets ready, long enough to
    * look like a missed click. Called again when it ends. */
   onWait = (_waiting: boolean) => {}
@@ -1576,6 +1578,7 @@ export class Lab {
   private waitedFrom = 0
   private waitShown = false
   private reportWait(waiting: boolean, now = 0) {
+    if (waiting && !this.waitedFrom) this.onWaitStart()
     this.waitedFrom = waiting ? this.waitedFrom || now : 0
     const shown = waiting && now - this.waitedFrom > 150
     if (shown === this.waitShown) return
