@@ -89,9 +89,19 @@ export async function checkHydro(page) {
     const paused = await picture()
     assert.ok(paused.length > 20000, 'there is a picture')
     assert.equal(await picture(), paused, 'a paused scene has a still picture')
+    // A handle can light up without asking WebGL for another picture.
+    await water.evaluate(el => { el.lastUpdate = el.updateComplete })
+    await dial.locator('drag-target.spin').hover()
+    await chart.getByText('Swirl speed', { exact: false }).waitFor()
+    await page.mouse.move(0, 0)
+    await chart.locator('.reading').waitFor({ state: 'detached' })
+    assert.ok(await water.evaluate(el => el.lastUpdate === el.updateComplete), 'a readout leaves the paused water alone')
     await host.evaluate(el => { el.playing = true })
     const running = await picture()
-    assert.notEqual(await picture(), running, 'it moves with the scene')
+    // A busy software renderer can still be on the same frame after 160 ms.
+    const time = await water.evaluate(el => el.time)
+    await page.waitForFunction(([el, before]) => el.time > before, [await water.elementHandle(), time], { timeout: 5000 })
+    assert.ok(await picture() !== running, 'it moves with the scene')
     await host.evaluate(el => { el.playing = false })
     const rest = await picture()
     await set({ whirlArms: 7 })
@@ -142,7 +152,7 @@ export async function checkHydro(page) {
     got = await merged()
     assert.deepEqual(Object.keys(got), ['whirlDraw'])
     near(got.whirlDraw, draw + 21 / await dial.evaluate(el => el.reach), slack / 15, 'the pull')
-    const [cx, cy] = await at(dial.locator('drag-target.place')), [sx, sy] = await at(dial.locator('drag-target.spin'))
+    const [cx] = await at(dial.locator('drag-target.place')), [sx, sy] = await at(dial.locator('drag-target.spin'))
     assert.ok(sx > cx, 'it turns clockwise')
     await drag(dial.locator('drag-target.spin'), 2 * (cx - sx), 0)
     got = await merged()
@@ -181,9 +191,26 @@ export async function checkHydro(page) {
     assert.ok((await merged()).current < -.3)
     await button('Off').click()
     assert.deepEqual(await asked(), [{ whirlSpeed: 0 }])
+    // A tap can also start it here, leaving the shape alone.
+    await settled()
+    const before = await chart.evaluate(el => el.view)
+    await page.mouse.click(frame.x + 240, frame.y + frame.height * .6)
+    const placed = await merged()
+    assert.deepEqual(Object.keys(placed).sort(), ['whirlSpeed', 'whirlX', 'whirlZ'])
+    assert.equal(placed.whirlSpeed, 1.56)
+    near(placed.whirlX, before.left + 240 / before.scale, .02, 'started across')
+    near(placed.whirlZ, before.top + frame.height * .6 / before.scale, .02, 'started down')
     await button('Maelstrom').click()
     assert.deepEqual(await asked(), [{ whirlRadius: 2.08, whirlSpeed: 5.36, whirlDraw: 1.37, whirlFoam: 1.58, whirlArms: 3 }])
     assert.equal(await button('Maelstrom').getAttribute('aria-pressed'), 'true')
+
+    // With a quarter turn and no draw, the two arrows are on the same line.
+    await set({ whirlSpeed: -3.6, whirlDraw: 0, whirlX: 0, whirlZ: 3.1 })
+    await settled()
+    for (const [part, label] of [['spin', 'Swirl speed'], ['pull', 'Inward pull']]) {
+      await dial.locator(`drag-target.${part}`).hover()
+      assert.ok((await chart.locator('.reading').textContent()).includes(label))
+    }
 
     // The cut: down is deeper.
     await set({ whirlSpeed: 2, whirlDepth: 1 })
@@ -252,7 +279,11 @@ export async function checkHydro(page) {
     await host.evaluate(el => { el.settings = { ...el.base, whirlRadius: 1.5 } })
     await settled()
     assert.ok(await dial.evaluate(el => el.ring) > 1.2 * still)
-    assert.match(await dial.locator('text').first().textContent(), /^1\.5 m$/)
+    const reading = chart.locator('.reading')
+    await dial.locator('drag-target.ring').hover()
+    assert.match(await reading.textContent(), /Core radius\s+1\.5 m$/)
+    await page.mouse.move(0, 0)
+    await reading.waitFor({ state: 'detached' })
     // A pull goes on from the set value too.
     await drag(dial.locator('drag-target.ring'), 14, 14)
     near((await merged()).whirlRadius, 1 + 14 * Math.SQRT2 / await scale(), 1.5 * slack / await scale(), 'the hand moves what was set')
@@ -282,6 +313,8 @@ export async function checkHydro(page) {
     await set({ hardFloor: false, riverEnabled: false, freeze: 100 })
     await panel.getByText('The water is frozen.', { exact: true }).first().waitFor()
     assert.equal(await water.isVisible(), false, 'no moving pool when frozen')
+    await page.mouse.click(frame.x + 180, frame.y + frame.height * .72)
+    assert.deepEqual(await asked(), [], 'a tap on ice changes nothing')
     await set({ freeze: 0 })
     await water.waitFor()
 
@@ -304,9 +337,16 @@ export async function checkHydro(page) {
       })
       assert.ok(content <= room, `at ${width} × ${height} everything is on one page: ${content} px in ${room}`)
     }
-    for (const width of [920, 768, 520, 390, 320]) {
+    for (const width of [920, 768, 680, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
+      const bounds = await shell.boundingBox()
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, `inside the screen at ${width} px`)
+      const coast = await chart.evaluate(el => {
+        const beside = el.nextElementSibling.getBoundingClientRect().left >= el.getBoundingClientRect().right
+        return el.shore.side === (beside ? 'right' : 'bottom')
+      })
+      assert.ok(coast, `the coast meets the sliders at ${width} px`)
       const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('article, section, .land, .levels, .level, .kinds, flow-slider')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.className ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
@@ -315,12 +355,17 @@ export async function checkHydro(page) {
     await page.setViewportSize({ width: 390, height: 844 })
     await settled()
     for (const part of ['place', 'ring', 'pull', 'spin']) {
-      const target = await dial.locator('drag-target.' + part).boundingBox(), water = await chart.boundingBox()
+      const target = await dial.locator(`drag-target.${part}`).boundingBox(), water = await chart.boundingBox()
       assert.ok(target.width >= 44 && target.height >= 44, part)
       assert.ok(target.x + target.width / 2 > water.x && target.x + target.width / 2 < water.x + water.width && target.y + target.height / 2 > water.y && target.y + target.height / 2 < water.y + water.height, `${part} lies in the picture`)
     }
     await drag(dial.locator('drag-target.place'), 30, 0)
     assert.ok('whirlX' in await merged())
+    // The lowest control can be used without losing sight of the water.
+    const top = (await chart.boundingBox()).y
+    await slider('Spiral arms').scrollIntoViewIfNeeded()
+    assert.equal((await chart.boundingBox()).y, top)
+    assert.ok((await slider('Spiral arms').boundingBox()).y >= top + (await chart.boundingBox()).height)
     // Also those of the widest whirlpool with the strongest pull.
     for (const [width, height] of [[390, 844], [1440, 900]]) for (const whirlX of [-10, 10]) {
       await page.setViewportSize({ width, height })
@@ -328,7 +373,7 @@ export async function checkHydro(page) {
       await settled()
       const water = await chart.boundingBox()
       for (const part of ['place', 'ring', 'pull', 'spin']) {
-        const [x, y] = await at(dial.locator('drag-target.' + part))
+        const [x, y] = await at(dial.locator(`drag-target.${part}`))
         assert.ok(x > water.x + 4 && x < water.x + water.width - 4 && y > water.y + 4 && y < water.y + water.height - 4, `${part} at ${x} ${y} of ${JSON.stringify(water)}`)
       }
     }

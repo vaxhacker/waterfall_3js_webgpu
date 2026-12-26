@@ -3,7 +3,7 @@ import type { CascadeTransit } from '../sim/cascade'
 import type { Parameter, Settings } from '../sim/settings'
 import './flow-chart'
 import './funnel-section'
-import { type HydroGroup, hydroGroups, hydroIdle, hydroKeys, riverShares, stillPool, whirlChoices, whirling } from './hydro-settings'
+import { type HydroGroup, hydroGroups, hydroIdle, hydroKeys, riverShares, startSpeed, stillPool, whirlChoices, whirling } from './hydro-settings'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
 import { matchesRecipe } from './preset-picker'
@@ -41,7 +41,7 @@ export class HydroStudio extends InstrumentPanel {
   }
   /** The button goes away, so the speed of the whirlpool takes over its focus. */
   private async start() {
-    this.tune({ whirlSpeed: whirlChoices[1]!.patch.whirlSpeed! })
+    this.tune({ whirlSpeed: startSpeed })
     await this.updateComplete
     this.renderRoot.querySelector('[data-param=whirlSpeed] flow-slider')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
   }
