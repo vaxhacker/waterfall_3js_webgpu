@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
@@ -207,7 +207,7 @@ async function checkRouting(host) {
   }
   const name = 'Beat 8 velocity'
   for (const action of ['Pin ', 'LFO A · ']) await button(action + name).click()
-  await toggleSidechain(button('Sidechain · ' + name))
+  await checkSidechain(button('Sidechain · ' + name), 'audioBreakVelocity8')
   await button(`LFO B · ${name}`).press('ArrowDown')
   const field = velocity.getByLabel(`LFO B amount · ${name}`, { exact: true })
   await field.press('Home')
@@ -393,7 +393,6 @@ export async function checkBreakDevice(page, pictures = false) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioBreakVelocity8'],
       ['map-lfo', { key: 'audioBreakVelocity8', bit: 1 }],
-      ['map-lfo', { key: 'audioBreakVelocity8', bit: 16 }],
     ])
   } finally { await host.evaluate(el => el.remove()) }
 }

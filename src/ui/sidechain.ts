@@ -6,7 +6,7 @@ import { emit } from './events'
 import type { Field } from './fields'
 import { RouteEditor } from './route-editor'
 import { PinController } from './pins'
-import { consumers, signalName, targetLabel } from './input-routing'
+import { consumers } from './input-routing'
 import type { InputProcessing, ProcessView } from './input-processing'
 import { SourceSelection, type InputSourcePicker } from './input-source'
 import type { Equalizer } from './equalizer'
@@ -18,7 +18,7 @@ import tools from './styles/input-tools.css'
 import styles from './styles/sidechain.css'
 
 const tabs = [
-  { id: 'Source', help: 'Connect and test one local input. Open the Sens0R matrix for assignments.' },
+  { id: 'Source', help: 'Connect and test one local input. Map it to a dial in any app.' },
   { id: 'Response', help: 'Review detector presets, grouped targets and optional picture changes.' },
   { id: 'Detector', help: 'Shape sensitivity, detector cuts, threshold and the ADSR envelope.' },
   { id: 'Input EQ', help: 'Equalize the detector signal independently of playback.' },
@@ -195,8 +195,8 @@ export class SideChain extends RouteEditor {
       ${!water && targets.length && !s.chainDepth ? html`<div class="line"><span>Depth zero · ${targets.length} input targets</span>
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
       <button class="primary" @click=${() => emit(this,'open-input',{ matrix:true })}>Sens0R matrix ↗</button>
-      ${targets.map(key => html`<button class="link" @click=${() => emit(this,'open-input',{ target:key })}>
-        ${targetLabel(this.base,key)} · ${signalName(this.base.chainLanes[key] ?? 0,c.mode)} ↗</button>`)}
+      ${this.preview ? nothing : html`<input-targets matrix .version=${this.version}
+        .base=${this.base} .settings=${this.settings} .chain=${c} .paused=${this.paused} .playing=${this.playing}></input-targets>`}
       ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
     </section>
     <section class="foot">

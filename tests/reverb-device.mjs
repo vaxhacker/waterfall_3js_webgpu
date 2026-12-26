@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Drive the real Lit controls in the interface fixture. The test supplies
@@ -117,11 +117,10 @@ export async function checkReverbDevice(page) {
     assert.match(await scope.locator('header').innerText(), /12.00 s cap|12 s cap/)
     await button('Pin Reverb space').click()
     await button('LFO D · Reverb space').click()
-    await toggleSidechain(button('Sidechain · Tail extension'))
+    await checkSidechain(button('Sidechain · Tail extension'), 'audioTail')
     assert.deepEqual(await host.evaluate((el) => el.signals), [
       ['pin-setting', 'audioRoom'],
       ['map-lfo', { key: 'audioRoom', bit: 8 }],
-      ['map-lfo', { key: 'audioTail', bit: 16 }],
     ])
 
     await load('Endless observatory')
@@ -187,7 +186,7 @@ export async function checkReverbDevice(page) {
     await toggle.click()
     assert.equal(await read('audioArea'), 99.9)
 
-    assert.equal(await host.evaluate((el) => el.signals.length), 3)
+    assert.equal(await host.evaluate((el) => el.signals.length), 2)
 
     const checkWidths = () =>
       host.evaluate((el) => {
@@ -235,7 +234,7 @@ export async function checkReverbDevice(page) {
     assert.match(await scope.locator('header').innerText(), /395 ms/)
     await button('Pin Reverb space').click()
     await button('LFO B · Reverb mix').click()
-    await toggleSidechain(button('Sidechain · Reverb bypass'))
+    await checkSidechain(button('Sidechain · Reverb bypass'), 'audioFxBirdsReverbBypass')
     await button('Edit value · Tail extension').click()
     await host.getByLabel('Exact value · Tail extension').fill('11.125')
     await host.getByLabel('Exact value · Tail extension').press('Enter')
@@ -260,10 +259,9 @@ export async function checkReverbDevice(page) {
         start,
       ),
     )
-    assert.deepEqual(await host.evaluate((el) => el.signals.slice(3, 6)), [
+    assert.deepEqual(await host.evaluate((el) => el.signals.slice(2, 4)), [
       ['pin-setting', 'audioFxBirdsRoom'],
       ['map-lfo', { key: 'audioFxBirdsReverbMix', bit: 2 }],
-      ['map-lfo', { key: 'audioFxBirdsReverbBypass', bit: 16 }],
     ])
     await area.press('ArrowLeft')
     await host.evaluate((el) => {

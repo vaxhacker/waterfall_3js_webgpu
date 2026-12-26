@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** The dedicated Designer has one map strip for the selected destination.
@@ -326,11 +326,11 @@ export async function checkDesigner(page) {
     await dial('lip').press('ArrowRight')
     assert.equal(await read('lip'), 1.06)
     const sidechain = control('button', 'Sidechain · Lip width')
-    await sidechain.press('ArrowDown')
-    assert.equal(await control('group', 'Sidechain mapping · Lip width').count(), 0)
-    assert.deepEqual(await host.evaluate(el => el.maps.at(-1)), { key: 'lip', bit: 16 })
-    await toggleSidechain(sidechain)
-    assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
+    const beforeSC = await host.evaluate(el => el.maps.length)
+    await checkSidechain(sidechain, 'lip', 'ArrowDown')
+    await checkSidechain(sidechain, 'lip')
+    assert.equal(await host.evaluate(el => el.maps.length), beforeSC)
+    assert.deepEqual(await read('routes'), { lip: 2 })
     // Rock under the falls is cut to their width, so modulation rests there.
     const maps = () => host.evaluate((el) => el.maps.length)
     const [free, mapped] = [control('button', 'LFO A · Lip width'), control('button', 'LFO B · Lip width')]

@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkBashDevice(page) {
@@ -225,17 +225,15 @@ export async function checkBashDevice(page) {
     if (touch) await pin.tap()
     else await pin.click()
     await button('LFO A · Block scale').click()
-    await toggleSidechain(button('Sidechain · Block scale'))
+    await checkSidechain(button('Sidechain · Block scale'), 'bashWidth')
     await button('LFO B · Horizontal tear').click()
     await button('Pin Channel split').click()
-    await toggleSidechain(button('Sidechain · Data corruption'))
+    await checkSidechain(button('Sidechain · Data corruption'), 'glitch')
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'bashWidth'],
       ['map-lfo', { key: 'bashWidth', bit: 1 }],
-      ['map-lfo', { key: 'bashWidth', bit: 16 }],
       ['map-lfo', { key: 'tear', bit: 2 }],
       ['pin-setting', 'split'],
-      ['map-lfo', { key: 'glitch', bit: 16 }],
     ])
     assert.equal(await host.getByRole('combobox', { name: /Video filter/ }).count(), 0)
     await host.evaluate(el => { el.settings = { ...el.settings, filter:'Halftone', philterBypass: false } })

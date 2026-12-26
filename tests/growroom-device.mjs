@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkGrowroom(page) {
@@ -123,11 +123,11 @@ export async function checkGrowroom(page) {
     await button('Unpin Hemp appearance').click()
     await button('Map LFO · Hemp tint').click()
     await button('LFO A · Hemp tint').click()
-    await toggleSidechain(button('Sidechain · Hemp tint'))
+    await checkSidechain(button('Sidechain · Hemp tint'), 'hempTint')
     await button('Map LFO · Hemp tint').click()
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'hempForm'], ['pin-setting', 'hempForm'],
-      ['map-lfo', { key: 'hempTint', bit: 1 }], ['map-lfo', { key: 'hempTint', bit: 16 }],
+      ['map-lfo', { key: 'hempTint', bit: 1 }],
     ])
 
     // Compare the rendered layers, including motion values that differ from

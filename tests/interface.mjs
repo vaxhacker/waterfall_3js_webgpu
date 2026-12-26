@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import { designerWorker } from '../build/designer-worker.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
@@ -292,8 +292,8 @@ const panel = bench(async (page, browser) => {
   await explorer.evaluate((panel) =>
     panel.addEventListener('map-lfo', ({ detail }) => (window.route = detail)),
   )
-  await toggleSidechain(button('Sidechain · Flow rate'))
-  assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
+  await checkSidechain(button('Sidechain · Flow rate'), 'flow')
+  assert.equal(await page.evaluate(() => window.route), undefined)
   await explorer.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
       window.amount = detail
@@ -307,7 +307,7 @@ const panel = bench(async (page, browser) => {
   await amount.waitFor()
   await page.mouse.up()
   assert.equal(await amount.inputValue(), '100')
-  assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
+  assert.equal(await page.evaluate(() => window.route), undefined)
   await amount.press('Home')
   assert.deepEqual(await page.evaluate(() => window.amount), { key: 'flow', bit: 1, amount: -1 })
   await amount.press('Escape')
@@ -2055,7 +2055,11 @@ const equations = bench(async (page) => {
 })
 
 const measuring = process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag))
-if (process.argv.includes('--tension')) {
+if (process.argv.includes('--sidechain')) {
+  await runParts({alone:{sensor:bench(async (page,browser) =>
+    (await import('./sensor-device.mjs')).checkSensor(page,browser,outputFiles[0].text))}})
+  result = { sidechain:true }
+} else if (process.argv.includes('--tension')) {
   async function navigation(browser) {
     const keys = ['tension', 'contactAngle', 'capillaryWaves']
     await jumps.checkSettingJumps(browser, keys)

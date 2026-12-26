@@ -1,9 +1,11 @@
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
 import { checkTabInput } from './environmental-input.mjs'
+import { changeSource } from './sidechain-browser.mjs'
 
 // An isolated fixture makes these checks independent of GPU availability,
 // audio hardware, browser microphone grants and network assets.
@@ -125,16 +127,16 @@ async function checkInputs(page) {
   assert.deepEqual(await read('chainLanes'), { crestGlint: 1, ripple: 2, shafts: 3 })
   assert.equal(await side.locator('pickup-meter meter').count(), 3)
   await button(side,'Edit Spray connection').click()
-  const lane = side.getByRole('combobox', { name: 'Sidechain source · Spray', exact: true })
-  await lane.selectOption({ label: 'Impact' })
+  await changeSource(side, 2, 'Input')
   assert.equal((await read('chainLanes')).spray, 2)
   assert.equal((await read('routeAmounts')).spray[16], 0.72)
-  await button(side,'← Back to targets').click()
+  await side.getByLabel('Sidechain amount · Spray', { exact: true }).press('Escape')
+  assert.equal(await side.locator('sidechain-fields').count(), 0)
+  assert.ok(await button(side, 'Edit Spray connection').evaluate(el => el.matches(':focus')))
   await side.getByRole('slider', { name: 'Falling sheet', exact: true }).press('ArrowLeft')
   assert.equal(await read('senseSheet'), 159.9)
   await button(side, 'Map LFO · Falling sheet').click()
-  await button(side, 'Sidechain · Falling sheet').press('Enter')
-  assert.deepEqual(await page.evaluate(() => window.input.map), { key: 'senseSheet', bit: 16 })
+  await checkSidechain(side.getByRole('button', { name: 'Sidechain · Falling sheet', exact:true }), 'senseSheet', 'Enter')
   await button(side, 'Pin Falling sheet').click()
   assert.equal(await page.evaluate(() => window.input.pin), 'senseSheet')
   await button(side, 'Edit value · Waterfall pickup').click()
@@ -167,13 +169,17 @@ async function checkInputs(page) {
   assert.equal((await read('chainLanes')).audioSynth, 12)
   assert.equal((await read('routeAmounts')).audioTapeBLevel[16], 0.84)
   await tab('Source',external)
-  assert.equal(await button(side,'Edit Spray connection').count(), 0)
+  for (const panel of [external, side]) {
+    assert.equal(await panel.locator('input-targets[matrix]').count(), 1)
+    await button(panel, 'Edit Spray connection').waitFor()
+  }
   await tab('Matrix')
   await button(side,'Edit Spray connection').click()
-  await side.getByRole('combobox',{name:'Sidechain source · Spray'}).selectOption({ label: 'Wind level' })
+  await changeSource(side, 8, 'Scene', 'Level')
   await tab('Signals')
   await button(side,'Edit Spray connection').waitFor()
-  await button(external,'Sens0R matrix ↗').waitFor()
+  const spray = external.locator('.connection').filter({ has: page.locator('[data-edit="spray"]') })
+  assert.match(await spray.locator('.source').innerText(), /Wind level/)
   assert.equal((await read('chainLanes')).spray, 8)
   await response('Storm echoes')
   await response('Fire choir')

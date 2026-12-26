@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Nothing is sent to the speaker. Exercise the exact browser graph, its
@@ -251,7 +251,7 @@ export async function checkTekher(page) {
     assert.equal(await read('audioTekherFeedback'), 0)
     await button('Pin Clock B period').click()
     await button('LFO A · Clock B destination').click()
-    await toggleSidechain(button('Sidechain · Feedback'))
+    await checkSidechain(button('Sidechain · Feedback'), 'audioTekherFeedback')
     await host.evaluate(el => { el.running = true })
     assert.match(await host.getByRole('status').first().innerText(), /Raise Level/)
     await drag(dial('Level'), 0, -40)
@@ -283,7 +283,6 @@ export async function checkTekher(page) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioTekherB'],
       ['map-lfo', { key: 'audioTekherRoute', bit: 1 }],
-      ['map-lfo', { key: 'audioTekherFeedback', bit: 16 }],
     ])
     assert.ok(await host.evaluate(el => el.writes.every(p => Object.keys(p).every(k => k.startsWith('audioTekher')))))
   } finally {

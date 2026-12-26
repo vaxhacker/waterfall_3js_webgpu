@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Isolate the existing strip in an offline copy of the scene deck. A
@@ -206,10 +206,9 @@ export async function checkBells(page) {
     await width.press('ArrowLeft')
     assert.equal(await current('audioBellWidth'), 93)
     for (const label of ['Pin Bell spread', 'LFO A · Glass bells']) await button(label).click()
-    await toggleSidechain(button('Sidechain · Forge hammer'))
+    await checkSidechain(button('Sidechain · Forge hammer'), 'audioHammer')
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioBellWidth'], ['map-lfo', { key: 'audioBells', bit: 1 }],
-      ['map-lfo', { key: 'audioHammer', bit: 16 }],
     ])
     assert.deepEqual(await host.evaluate(el => el.polls), [])
     await host.evaluate(el => { el.running = true })

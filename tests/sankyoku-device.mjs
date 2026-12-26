@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkSankyoku(page) {
@@ -145,11 +145,10 @@ export async function checkSankyoku(page) {
     assert.equal(await read('audioLevel'), 34)
     await button('Pin Level').click()
     await button('LFO C · Seed').click()
-    await toggleSidechain(button('Sidechain · Shime-daiko · Mix'))
+    await checkSidechain(button('Sidechain · Shime-daiko · Mix'), 'audioSankyokuDrumMix')
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioSankyoku'],
       ['map-lfo', { key: 'audioSankyokuSeed', bit: 4 }],
-      ['map-lfo', { key: 'audioSankyokuDrumMix', bit: 16 }],
     ])
     assert.ok(await host.evaluate(el => el.changes.every(patch => Object.keys(patch).every(k => k.startsWith('audioSankyoku')))))
     // Hold the actual audio rack just after the second koto attack. The

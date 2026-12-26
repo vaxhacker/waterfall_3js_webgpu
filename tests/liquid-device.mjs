@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { checkBeaker } from './liquid-beaker.mjs'
 
@@ -338,7 +338,7 @@ export async function checkLiquids(page, browser, code) {
     assert.equal(await get('mixBias'), 0)
     await choice('Liquid A').selectOption('Water')
     await button('LFO A · Viscosity').click()
-    await toggleSidechain(button('Sidechain · Viscosity'))
+    await checkSidechain(button('Sidechain · Viscosity'), 'viscosity')
     await button('Map LFO · Liquid B share').click()
     await button('LFO D · Liquid B share').click()
     const pinned = await host.evaluate(el => el.pins.includes('viscosity'))
@@ -378,11 +378,11 @@ export async function checkLiquids(page, browser, code) {
     await exact('Maple light', 20)
     assert.match(await scope.locator('.caption').innerText(), /Very dark maple/)
     assert.equal(await picker.inputValue(), '')
-    await toggleSidechain(button('Sidechain · Turns'))
+    await checkSidechain(button('Sidechain · Turns'), 'syrupCoils')
     await button('LFO C · Thinning').click()
     assert.deepEqual(await host.evaluate(el => el.maps), [
-      { key: 'viscosity', bit: 1 }, { key: 'viscosity', bit: 16 }, { key: 'liquidMix', bit: 8 },
-      { key: 'syrupCoils', bit: 16 }, { key: 'syrupHeat', bit: 4 },
+      { key: 'viscosity', bit: 1 }, { key: 'liquidMix', bit: 8 },
+      { key: 'syrupHeat', bit: 4 },
     ])
     await picker.selectOption('Cold honey')
     const flight = async () => parseFloat(await scope.locator('dd').nth(1).innerText())

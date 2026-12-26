@@ -1,127 +1,35 @@
-.route {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0,1fr) auto;
-  gap: 8px;
-  padding-block: 4px;
-  border-top: var(--ui-stroke);
+.matrix-case { display:grid; gap:7px; }
+.matrix-head {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+  border-bottom:2px solid #d95039; padding-bottom:7px;
 }
-.destination {
-  display: grid;
-  text-align: left;
-  justify-content: start;
-  gap: 2px;
-}
-.destination b { color: var(--aqua); }
-.examples { display:grid; gap:5px; }
-.examples small { color:#bbd2d9; }
-.examples strong {
-  margin-top:6px;
-  color:var(--aqua);
-  font:600 11px/1.4 ui-monospace,monospace;
-  text-transform:uppercase;
-  letter-spacing:.09em;
-}
-.examples button { display:flex; align-items:center; justify-content:space-between; gap:5px; background:#10232d; }
-.examples span { color:#ffc57f; font:600 12px/1.2 ui-monospace,monospace; }
-@container (width < 320px) {
-  .line:has(#add) strong { flex-basis:6ch; }
-  #add { flex:1 0 100%; }
-}
-@container (width < 260px) {
-  .route { grid-template-columns: minmax(0,1fr); gap: 3px; }
-  .route button:last-child { justify-self:end; min-height: 29px; }
-}
-.sensor-route { --source:#80f6dc; border-top-color:#91b4c43f; }
-.sensor-route[data-trigger] { --source:#ffc57f; }
-.sensor-route .destination {
-  justify-content:stretch;
-  border-radius:4px;
-  font-size:12px;
-  padding:5px 7px;
-  background:#212529;
-  border:2px solid #060708;
-}
-.sensor-route[data-selected] .destination { border-left:3px solid var(--source); padding-left:5px; }
-.sensor-route .from {
-  display:flex;
-  gap:6px;
-  align-items:center;
-  color:var(--source);
-  font:600 11px/1.25 ui-monospace,monospace;
-}
-.from i {
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  flex:none;
-  background:color-mix(in srgb, var(--source) var(--value), #3c4a52);
-}
-.sensor-route[data-fresh] i { box-shadow:0 0 5px #ffb95b; background:#ffd280; }
-.from em { margin-left:auto; font:inherit; padding: 3px 5px; }
-.sensor-route .destination b { color:#f3f7ff; }
-.sensor-route .destination small { color:#acccdd; font-size:11px; }
-.sensor-route .action { display:grid; justify-content:end; gap:3px; }
-.sensor-route .action small { color:var(--source); font-size:11px; text-align:center; }
-@container (width < 285px) {
-  .sensor-route { grid-template-columns:minmax(0,1fr); }
-  .sensor-route .action { display:flex; align-items:center; gap:8px; }
-}
-[data-sensors] {
-  min-width:0;
-  max-height:265px;
-  overflow:auto;
-  scrollbar-color:#517384 #172933;
-  scrollbar-width:thin;
-  scroll-padding:3px;
-  padding-inline:2px;
-}
-.matrix-case { display: grid; gap: 7px; }
-.matrix-case .matrix-head {
-  border-bottom: 2px solid #d95039;
-  padding-bottom: 8px;
-}
-.route-panel .line.route-title > b { --signal: #fa91bc; flex: none; }
-.route-panel .route-title:has(.primary)::after { display: none; }
-.route-panel .route-title .primary { max-width: 100%; flex: none; }
-.route-panel .line.route-title { gap: 8px; }
-.matrix-head { display:grid; gap:8px; align-items:center; grid-template-columns:minmax(0,1fr) auto; }
-.matrix-head chain-lane { max-width:350px; }
-.connections { max-height: min(53dvh, 398px); overflow:auto; scrollbar-width:thin; scroll-padding:4px; }
+.matrix-head strong { color:#80edd7; font-size:14px; }
+.matrix-head #add { min-width:62px; margin-left:auto; }
+.connections { max-height:min(54dvh,440px); overflow:auto; scrollbar-width:thin; scroll-padding:4px; }
 .connection, .headings {
-  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(140px,1fr) 32px;
-  gap:8px; align-items:center; padding:4px 0;
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(148px,1.1fr) minmax(0,1.25fr) 30px;
+  gap:8px; align-items:center; padding:5px;
 }
-.headings {
-  grid-template-columns:minmax(0,.66fr) minmax(0,.99fr) minmax(140px,1fr) 32px;
-  color:#efc17e; padding-left:8px; text-transform:uppercase; letter-spacing:.1em;
-  font:600 11px ui-monospace,monospace;
-}
+.headings { color:#efc17e; text-transform:uppercase; letter-spacing:.06em; font:600 11px ui-monospace,monospace; }
 .connection { background:#24282b; border-bottom:1px solid #050607; }
 .connection:nth-child(even) { background:#1b1e21; }
+.connection[data-open] { box-shadow:inset 2px 0 #80edd7; }
 .connection .destination:not(.pin,.toggle) {
-  display:grid; grid-template-columns:2fr 3fr; align-items:center; gap:8px; padding:4px 8px;
+  display:grid; align-items:center; text-align:left; gap:3px; padding:4px;
   background:transparent; border:0; color:#f1f4f8; font-size:12px;
 }
-.connection .destination b { color:inherit; }
-.connection small { font-size:11px; color:#acc6d2; }
-.connection .source { color:#82e2d5; }
+.connection .destination:is(:hover,:focus-visible) { background:#ffffff12; }
+.connection small { font-size:11px; color:#bbd0db; font-variant-numeric:tabular-nums; }
+.connection .source { color:#82e2d5; padding-left:3px; }
 .connection[data-trigger] .source { color:#ffc57f; }
-.connection meter { display:block; width:90%; height:8px; accent-color:currentColor; mask:repeating-linear-gradient(90deg, black 0 4px, transparent 4px 5px); }
+.connection meter { display:block; width:100%; height:8px; accent-color:currentColor; }
 .connection meter::-webkit-meter-bar { background:#090b0c; border:0; }
 .connection meter::-webkit-meter-optimum-value { background:currentColor; }
 .connection meter::-moz-meter-bar { background:currentColor; }
-.connection button.remove.route-key { font-size:17px; padding:2px; margin-right:3px; }
-section.route-panel { gap: 6px; }
-:host([matrix]) :is(section, .field-pair, .back) { max-width: 460px; width: 100%; margin: auto; }
-:host([matrix]) .field-pair { gap: 7px; }
-.connection .destination:is(:hover,:focus-visible) { background: #ffffff12; }
-.connection .destination:focus-visible b { text-decoration: underline; }
+.connection button.remove.route-key { font-size:17px; padding:2px; }
+.edit { grid-column:1/-1; display:grid; margin:0 auto; width:min(100%,430px); gap:7px; padding:6px; box-sizing:border-box; }
 @container (width < 530px) {
   .headings { display:none; }
-  .connection { grid-template-columns:minmax(0,1fr) 32px; gap:0 6px; }
-  .connection route-amount { grid-area:2 / 1 / 3 / -1; margin-inline:6px; }
-}
-@container (width < 340px) {
-  .matrix-head { grid-template-columns:minmax(0,1fr); }
+  .connection { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 29px; gap:4px; }
+  .connection route-amount { grid-area:2 / 1 / 3 / -1; }
 }

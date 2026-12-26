@@ -54,8 +54,8 @@ async function launch(browser) {
 /** Gives a part of the suite its own page with the toolbar on it. Unless it is
  * `bare`, the page is as the first part leaves it, with the entire window tree
  * of the app and the instruments loaded. */
-const bench = (check, { bare = false } = {}) => async (browser) => {
-  const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
+const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser) => {
+  const page = await browser.newPage({ hasTouch, viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.
   page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 4000)
@@ -188,7 +188,7 @@ const desktop = bench(async (fixture, page) => {
   await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
   await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
   await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
-  await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
+  await checkInputWindow(fixture,page)
 })
 
 // Scene changes replace the active preset. Keep them on their own page.
@@ -238,12 +238,18 @@ const tinselFit = bench(async (fixture, page) => {
   await (await import('./tinsel-fit.mjs')).checkTinselFit(fixture, page)
 })
 
+const { checkClickMapping, checkInputWindow } = await import('./input-window.mjs')
+const clickMapping = bench(checkClickMapping, { hasTouch:true })
+if (process.argv.includes('--sidechain')) {
+  await runParts({alone:{clickMapping, mapping:bench(checkInputWindow)}})
+} else {
 const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
 await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, desktop, clickMapping, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })
+}

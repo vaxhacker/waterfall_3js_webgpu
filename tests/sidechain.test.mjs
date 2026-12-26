@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
       export { logarithmicDial } from './src/sim/dials'
-      export { predict } from './src/ui/input-routing'
+      export { predict, newConnection } from './src/ui/input-routing'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
@@ -42,7 +42,7 @@ const {
   InputHistory, editRoute, setConnection, sidechainConnection,
   CameraRig,
   logarithmicDial,
-  predict,
+  predict, newConnection,
   controls,
   ChainFollower,
   InputCheck,
@@ -1116,4 +1116,23 @@ test('changing the source preserves its range and amount through zero and Combin
   assert.equal(start.chainLanes.flow,8)
   assert.equal(start.routeAmounts.flow[16],-.8)
   assert.throws(() => setConnection(start,'flow',17,false))
+})
+
+test('mapping Light to two dials leaves their bases alone and preserves each response on reconnect', () => {
+  const original = { ...defaults, spray:50, mist:50, routes:{ spray:1 }, routeAmounts:{ spray:{ 1:0 } } }
+  const attach = (base,key,lane,amount) => {
+    const route = newConnection(base,key,lane)
+    return { ...base, ...editRoute(base,{ ...route, bit:16, amount:amount ?? route.amount }) }
+  }
+  const linked = attach(attach(original,'spray',33,.2),'mist',33,-.2)
+  assert.equal(linked.routes.spray,17)
+  assert.equal(linked.spray,original.spray)
+  assert.equal(linked.mist,original.mist)
+  const live = modulate(linked,0,{value:0,lane:id => id === 33 ? .5 : 0})
+  assert.ok(live.spray > linked.spray && live.mist < linked.mist)
+  const detached = { ...linked, ...setConnection(linked,'spray',16,false) }
+  assert.equal(detached.routes.spray,1)
+  assert.deepEqual(sidechainConnection(attach(detached,'spray',33),'spray'),sidechainConnection(linked,'spray'))
+  assert.equal(attach(linked,'mist',14).routeAmounts.mist[16],-.2)
+  assert.throws(() => attach(linked,'audioSynth',33), /Invalid sidechain lane/)
 })

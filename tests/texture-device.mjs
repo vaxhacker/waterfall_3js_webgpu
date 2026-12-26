@@ -1,3 +1,4 @@
+import { openSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkTextureDevice(page) {
@@ -113,9 +114,15 @@ export async function checkTextureDevice(page) {
     await button('Pin Texture scale').click()
     await button('Unpin Texture scale').click()
     await button('LFO A · Texture scale').click()
-    await button('Sidechain · Texture scale').press('ArrowDown')
+    const sc = await openSidechain(button('Sidechain · Texture scale'), 'textureScale', 'ArrowDown')
+    assert.equal((await read('routes')).textureScale, 1)
+    await sc.getByRole('button', { name: 'Input', exact: true }).click()
+    assert.equal((await read('routes')).textureScale, 1)
+    await sc.locator('button[data-lane="0"]').click()
+    await sc.locator('route-amount').waitFor()
     assert.equal((await read('routes')).textureScale, 17)
-    assert.equal(await editor.locator('sidechain-fields').count(),0)
+    await sc.locator('route-amount').getByRole('slider').press('Escape')
+    await sc.waitFor({ state: 'hidden' })
     const location = await scale.boundingBox()
     await host.evaluate(el => { el.settings = { ...el.base, textureScale: 1.75 } })
     assert.equal(await scale.inputValue(), '1')
