@@ -1,6 +1,7 @@
+import { OutputLevels } from './output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
-import { afterFade, glideLead } from './audio-nodes'
+import { afterFade, glideLead, peakReader } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
@@ -15,7 +16,7 @@ import { audioDefaults } from './audio-design'
 import { masterLimiter } from './limiter'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
-import type { Crossfader } from './crossfader'
+import type { Crossfader, SceneSlot } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
@@ -23,6 +24,7 @@ import { hasMacroRoute } from './macro-dials'
 import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
+import { isBlend } from './transition'
 import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
 import { eqProbe } from './insert-path'
@@ -145,7 +147,8 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   const processed = ctx.createGain()
   const master = createInsert('Master', monitor, processed, key, undefined, library)
   const limiter = masterLimiter(processed, limit)
-  limit.connect(output).connect(ctx.destination)
+  limit.connect(output)
+  const levels = new OutputLevels(ctx, output)
   const dive = createDiveFilter(limit, output)
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
@@ -174,9 +177,10 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     master.close()
     limiter.close()
     monitor.disconnect()
+    levels.close()
     output.disconnect()
   }
-  return { move, lead, output, monitor, master, limiter, limit, ports, dive, close }
+  return { move, lead, levels, monitor, master, limiter, limit, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -222,8 +226,16 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     )
     this.open(0)
   }
-  get output() {
-    return this.fade.output
+  get output() { return this.fade.levels.speakers }
+  get levels() { return this.fade.levels }
+  // Display meters retire after 750 ms. Keep both ears attached for the
+  // lifetime of the capture, even when sender reports are seconds apart.
+  streamMeter() {
+    const reader = peakReader(this.ctx, this.levels.stream)
+    return {
+      peak: () => this.quiet || this.ctx.state !== 'running' ? 0 : Math.max(...reader.peaks()),
+      disconnect: reader.disconnect,
+    }
   }
   get eqScope(): EQScope {
     return this.view
@@ -256,7 +268,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
       nextScene(this.ctx)
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling, () => this.levels.master)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)
@@ -273,15 +285,35 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
-  private beginning: { id: VoiceId; until: number } | undefined
+  private beginning: { id: VoiceId; slot: SceneSlot | undefined; until: number } | undefined
   /** Start a voice from its first note. A voice that was silent until now is
    * built by the next update, and starts there. */
-  readonly beginVoice = (id: VoiceId) => {
-    this.beginning = { id, until: this.ctx.currentTime + 2 }
+  readonly beginVoice = (id: VoiceId, slot?: SceneSlot) => {
+    this.beginning = { id, slot, until: this.ctx.currentTime + 2 }
   }
-  private begins() {
-    const { beginning: waiting, lead } = this
-    if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
+  private begins(mix?: Crossfader) {
+    const waiting = this.beginning
+    if (!waiting) return
+    const { slot, until } = waiting
+    if (this.ctx.currentTime > until || (slot && slot !== mix?.slot('A') && slot !== mix?.slot('B'))) {
+      this.beginning = undefined
+      return
+    }
+    let deck = this.lead
+    if (mix) {
+      // Begin belongs to the instrument being edited. The louder voice can
+      // be on the other side of a hard cut or a layered picture.
+      const target = slot ?? mix.active
+      if (target.before) return
+      if (this.passage?.kind === 'ab') {
+        const right = mix.slot(mix.flipped ? 'A' : 'B')
+        deck = this.voices[target === right ? this.other : this.active]
+      } else if (target !== mix.active) return
+    }
+    if (deck?.beginVoice(waiting.id)) this.beginning = undefined
+  }
+  prepareField(index: number) {
+    this.library.fields.prefetch(index)
   }
   /** Let PAN•FORD's echo go now, in every deck or in one end of an A/B mix. */
   readonly clearTail = (end?: 'from' | 'to') => {
@@ -385,7 +417,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       p.complete = frame.complete
     } else if (frame.complete) this.jump(from, frame.target)
     else this.begin(from, frame.target, 'tour', frame.progress, false)
-    if (this.passage) this.passage.entered = frame.mode === 'Match' || frame.mode.endsWith('morph') ? frame.complete : frame.incoming
+    if (this.passage) this.passage.entered = isBlend(frame.mode) ? frame.complete : frame.incoming
   }
   /** Someone changed a setting on the way. The crossfade goes on. */
   retarget(from: Settings, to: Settings) {
@@ -397,7 +429,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const flipped = (mix.side === 'A') === mix.reverse
     const from = mix.shown(flipped ? 'B' : 'A').settings
     const to = mix.shown(flipped ? 'A' : 'B').settings
-    const progress = flipped ? 1 - mix.position : mix.position
+    const progress = mix.audioProgress
     const p = this.passage
     if (p?.kind === 'ab') {
       p.from = from
@@ -417,6 +449,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     listener?: DiveAudio,
     waiting?: boolean,
   ) {
+    this.levels.listen(Math.min(design.audioLevel, this.ceiling?.() ?? 100))
     const { passage: next } = this
     if (waiting && next?.kind === 'cut') {
       // The old scene plays on until the next one is ready. The cut is for that
@@ -477,7 +510,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const timing = retiring && mixTiming(design, retiring.timing)
       if (timing) retiring?.align(timing)
       active.update(flow, distance, design, time, area, impact, timing)
-      this.begins()
+      this.begins(mix)
       this.view.refresh()
       return
     }
@@ -500,7 +533,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
-    this.begins()
+    this.begins(mix)
     this.view.refresh()
   }
   private render(
@@ -594,6 +627,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
+    this.levels.retire()
     this.passage = undefined
     this.releaseAt = 0
   }

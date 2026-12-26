@@ -310,6 +310,12 @@ test('bounded catch-up and a single asynchronous summary only while a pattern de
       close(sim.patterns.coverage, 0.45, 1e-9)
       assert.equal(log.live, resting)
       assert.equal(film.meter, undefined)
+      // A scene opens on a pattern that has grown, not on its loose seeds.
+      log.dispatches.length = 0
+      film.advance(device.createCommandEncoder(), grid, s, sim, 0, true)
+      const [first, ...rest] = updates(log).map(([entry]) => entry)
+      assert.equal(first, 'plant')
+      assert.ok(rest.length >= 1000 && rest.every((entry) => entry === 'grow'))
     } finally {
       film.destroy()
       grid.destroy()
@@ -430,9 +436,11 @@ if (process.env.CASCADE_DAWN)
       routes: { audioSynth: 16, audioEcho: 16 }, chainLanes: { audioSynth: 25, audioEcho: 24 } }
     const chain = new m.Sidechain(() => undefined)
     chain.syncWater(sim, s)
-    const advance = (steps, patch = {}, reset = false) => {
+    // Restarted in a running scene, a pattern grows from its seeds. A scene that opens has grown already.
+    const advance = (steps, patch = {}, restart = false) => {
       const cmd = device.createCommandEncoder()
-      film.advance(cmd, grid, { ...s, ...patch }, sim, steps, reset)
+      if (restart) sim.patterns.revision++
+      film.advance(cmd, grid, { ...s, ...patch }, sim, steps, false)
       device.queue.submit([cmd.finish()])
       film.submitted()
     }

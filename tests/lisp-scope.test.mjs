@@ -65,6 +65,7 @@ function launch(watching) {
     prompt.settings = shell.editable
     prompt.addEventListener('visit-scene', shell.visitScene)
     prompt.addEventListener('tune', ({ detail }) => tuned.push(detail))
+    prompt.addEventListener('glide-settings', ({ detail: { glides, now } }) => shell.startGlide(glides, now))
     return prompt
   }
   let prompt = open()
@@ -134,6 +135,27 @@ function check(ways, expected, prepare = () => {}) {
     assert.equal(app.names, expected, `${way}, window ${watching ? 'open' : 'closed'}`)
   }
 }
+
+test('an immediate setting and a glide on one line undo and redo together', () => {
+  const { shell, say, step, update } = launch(true)
+  const view = () => ({ sky: shell.editable.sky, flow: shell.editable.flow, at: shell.edits.history.line.at })
+  const before = view(), sky = before.sky === 'Nebula' ? 'Sunset' : 'Nebula', flow = before.flow === 18 ? 9 : 18
+  say(`(sky "${sky}") (flow ${flow} :over 2)`)
+  assert.equal(shell.editable.sky, sky)
+  assert.equal(shell.glides.lasting, true)
+  const now = performance.now()
+  for (const ms of [500, 1000, 2500]) {
+    shell.glides.step(now + ms)
+    update()
+  }
+  assert.equal(shell.glides.lasting, false)
+  const end = view()
+  assert.deepEqual(end, { sky, flow, at: before.at + 1 })
+  step('undo')
+  assert.deepEqual(view(), before)
+  step('redo')
+  assert.deepEqual(view(), end)
+})
 
 test('names stay as long as nothing else is opened', () => {
   check({

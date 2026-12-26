@@ -70,6 +70,17 @@ test('sparse startup views read the same settings as all editable scenes', () =>
 const names = (query) => sceneCatalog().filter(sceneFilter(query)).map(({ name }) => name)
 const shows = (query) => searchTours(tours, query).map(({ name }) => name)
 
+test('the same spelling variants find Synesthesia in both libraries', () => {
+  const series = tours.find(t => t.name === 'Synesthesia').cues.map(c => c.scene)
+  for (const query of ['synesthesia', 'synethesia', 'synaesthesia']) {
+    assert.deepEqual(names(query), series)
+    assert.equal(shows(query)[0], 'Synesthesia')
+  }
+  assert.equal(shows('color sidechain')[0], 'Synesthesia')
+  assert.deepEqual(names('#color-sidechain'), series)
+  assert.deepEqual(names('#synesthesia #trigger'), ['Through the Spokes'])
+})
+
 test('every preset has searchable labels and resolves by title without changing its gallery ID', () => {
   assert.equal(sceneCatalog().length, presets.length)
   const titles = new Set(presets.map(({ name }) => name))
@@ -139,6 +150,9 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
   for (const tour of tours) assert.equal(shows(tour.name)[0], tour.name)
   for (const [query, title] of [
     ['#water-wheel #jetty', 'Disk Two'],
+    ['Legowelt', 'Night Glass FM'],
+    ['#field-recorder #scene-ir', 'Night Glass FM'],
+    ['Below the pier', 'Night Glass FM'],
     ['F.S.O.L.', 'Environments'],
     ['F.S.O.M.', 'Future Sound of Manchester'],
     ['#Manchester #live-grains', 'Future Sound of Manchester'],

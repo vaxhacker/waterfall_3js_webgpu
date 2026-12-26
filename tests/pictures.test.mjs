@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { presets } from './src/sim/settings'
     `,
   },
-  loader: { '.bin': 'empty' },
+  loader: { '.bin': 'empty', '.wgsl': 'text' },
   bundle: true,
   write: false,
   format: 'esm',

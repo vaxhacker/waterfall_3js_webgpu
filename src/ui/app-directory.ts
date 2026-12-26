@@ -53,7 +53,7 @@ const entries = {
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency lag framerate stats', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
   color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves paint brightness contrast saturation', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
   designer: [
-    'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger width height size wider taller',
+    'waterfall designer shape ribbons flow laminar spray lip designer edit lip rocks rapids whitewater shelf chute lip foam direction nozzle burst sputter pulse trigger width height size wider taller',
     'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
   ],
   gallium: [
@@ -65,7 +65,7 @@ const entries = {
     'M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2',
   ],
   boulder: [
-    'boulder bouncer bounce rocks rock stone boulders obstacle object place cliff ledge bank formation strata minerals crystals collision impact strike',
+    'boulder bouncer bounce rocks rock stone boulders obstacle object place base pool collision impact strike pile',
     'M2 20l3-8 5-3 4 4 3-2 5 9zM10 9l1 6 3-2M12 1v5m4-4-1 5M8 2l1 4',
   ],
   headworks: [
@@ -92,6 +92,10 @@ const entries = {
     'foam bubbles suds soap froth lather raft pool film drainage lace rafts shore',
     'M2 17h20M7 17a4 4 0 1 1 .1 0M15 17a5 5 0 1 1 .1 0M11 8a2.500 2.500 0 1 1 .1 0M18 5h.1M4 21h16',
   ],
+  waterway: [
+    'upstream river entrance source canal arch gate tunnel liminal gallery pool Riveria destination mix route',
+    'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M3 13V9a9 7 0 0 1 18 0v4M7 13V9a5 4 0 0 1 10 0v4',
+  ],
   river: [
     'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
     'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
@@ -105,7 +109,7 @@ const entries = {
     'M10 3a7 7 0 1 0 .01 0M7 8a3 3 0 0 1 3-2M19 15a3 3 0 1 0 .01 0M20 4.5a1.5 1.5 0 1 0 .01 0',
   ],
   sensor: [
-    'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive',
+    'sensor synesthesia synaesthesia synethesia color hue chroma warmth brightness environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive',
     'M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0',
   ],
   lfo: [
@@ -147,7 +151,7 @@ const entries = {
     'M2 6l4-4 5 5-4 4zM9 12l5 10m-2-13 10 5M11 11l9 9M15 2v4m-2-2h4M4 14v4m-2-2h4',
   ],
   suno: [
-    'suno sun solar sunlight lighting shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights',
+    'suno sun solar sunlight lighting lightmap light map shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights',
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
   ],
   wrlds: [
@@ -167,7 +171,7 @@ const entries = {
     'M12 22v-5M12 17Q3 20 1 13q5 0 8 2Q3 10 4 5q6 4 7 9Q8 6 12 1q4 5 1 13 1-5 7-9 1 5-5 10 3-2 8-2-2 7-11 4Z',
   ],
   pelt: [
-    'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte',
+    'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte placement tideline spray zone ledges walls',
     'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3',
   ],
   hush: [
@@ -284,7 +288,7 @@ const entries = {
     'M3 21l18-5M3 16l18 5M12 2C13 7 8 7 8 11c-1-1-2-2-2-4-3 5 0 8 6 8s8-5 4-10c0 3-1 4-2 4 0-3-1-5-2-7Z',
   ],
   dryft: [
-    'drift dryft particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite smoke dusty foggy',
+    'drift dryft ether vat particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite smoke dusty foggy',
     'M8 2h8M9 2v3Q4 8 4 13v8h16v-8q0-5-5-8V2M7 17q2.5-2.5 5 0t5 0M8 13h.1m4-3h.1m3 3h.1',
   ],
   fire: [
@@ -301,22 +305,22 @@ const entries = {
 /** Four columns of about the same height, so the wide menu shows every app at once. */
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort', ...under('Water')]],
+    ['Water', ['designer', 'waterway', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', ...under('Water'), 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Tools', [...toolAppIds, ...under('Tools')]],
   ],
   [
     ['Scene', ['boulder', 'growroom', ...under('Scene'), 'oldgrowth', 'pelt', 'hush', 'tinsel', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter', ...under('Image')]],
-    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
   ],
   [
+    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher', ...under('Rhythm')]],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', ...under('Instruments')]],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford', ...under('Voices & drones')]],
-    ['Editors', ['timeline', ...under('Editors')]],
-    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
   ],
   [
+    ['Editors', ['timeline', ...under('Editors')]],
+    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture', ...under('Soundscape')]],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit', ...under('Sound design')]],
     ['Educational', ['encascada', ...under('Educational')]],
@@ -402,7 +406,12 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppO
     )
     .filter((column) => column.length)
   const ids: AppId[] = groups.flatMap((column) => column.flatMap((group) => group.ids))
-  if (order === 'Groups') return { groups, ids }
+  if (order === 'Groups') {
+    // Keep every prefix match, in place. A unique whole keyword can lead
+    // the preview even if an earlier group contains a longer word.
+    const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(' ' + words + ' ')) : []
+    return whole.length === 1 ? { groups, ids, keyword: whole[0] } : { groups, ids }
+  }
   const found = new Set(ids)
   const first = order === 'Recent first' ? recent : new Set<AppId>()
   const sorted = [...first, ...byName.filter((id) => !first.has(id))].filter((id) => found.has(id))

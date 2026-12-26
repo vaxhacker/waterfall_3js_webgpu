@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the real browser graph. Only offline nodes connect to this
@@ -163,7 +164,7 @@ export async function checkDidgeridoo(page) {
     assert.ok(await accent.isDisabled())
     assert.match(await status.innerText(), /off or paused/)
     assert.equal(await host.getByRole('slider').count(), 10)
-    assert.equal(await preset.inputValue(), 'Open air')
+    assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     await preset.focus()
     await preset.press('Escape')
     assert.equal(await count(), 0)
@@ -231,7 +232,7 @@ export async function checkDidgeridoo(page) {
     assert.ok(hits[0][1].velocity < 0.35 && hits[1][1].velocity > 0.95)
     await button('Pin Vowel').click()
     await button('LFO D · Lips').click()
-    await button('Sidechain · Breath').click()
+    await toggleSidechain(button('Sidechain · Breath'))
     assert.deepEqual(await host.evaluate(el => el.events.slice(3)), [
       ['pin-setting', 'audioDidgeridooVowel'],
       ['map-lfo', { key: 'audioDidgeridooLips', bit: 8 }],

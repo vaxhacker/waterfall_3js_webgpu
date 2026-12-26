@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { stormCover } from '../sim/weather-input'
 
 // Only camera-independent panoramas in scene.wgsl:skyRadiance. Treat
 // new backdrops as animated until their shader inputs have been checked.
@@ -22,6 +23,7 @@ const panoramas = new Set<Settings['backdrop']>([
 export function staticSkyKey(s: Settings, height: number, mask: number, flash: number) {
   if (
     !panoramas.has(s.backdrop) ||
+    stormCover(s) ||
     s.orreryEnabled ||
     s.skyDrift ||
     s.neonRidge ||
@@ -76,4 +78,26 @@ export function staticSkyKey(s: Settings, height: number, mask: number, flash: n
     s.nebula,
     s.eclipse,
   ].join('/')
+}
+
+/** Only a view that actually showed procedural stars needs to dissolve
+ * them into the completed panorama. A frozen photo must not vary by tile. */
+export class GalaxyArrival {
+  private start: number | 'waiting' | undefined
+
+  fallback(backdrop: Settings['backdrop'], ready: boolean, live: boolean, now: number) {
+    if (!live || (backdrop !== 'Milky Way' && backdrop !== 'Red eclipse' && backdrop !== 'Blood firmament')) {
+      this.start = undefined
+      return 0
+    }
+    if (!ready) {
+      this.start = 'waiting'
+      return 0
+    }
+    if (this.start === undefined) return 0
+    if (this.start === 'waiting') this.start = now
+    const t = Math.min(1, Math.max(0, (now - this.start) / 800))
+    if (t === 1) this.start = undefined
+    return 1 - t * t * (3 - 2 * t)
+  }
 }

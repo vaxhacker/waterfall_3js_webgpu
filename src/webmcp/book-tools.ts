@@ -1,5 +1,5 @@
 import type { AgentTool } from './host'
-import { limit, number, object, oneOf, query, reads, text } from './input'
+import { pagination, object, oneOf, query, reads, text } from './input'
 
 /** The book is large. It loads when someone reads it. */
 const book = () => import('./book')
@@ -10,9 +10,9 @@ export const bookTools: readonly AgentTool[] = [
     name: 'find_articles',
     title: 'Search Encascada',
     description: 'Search Encascada, the encyclopedia of waterfalls in this page: real falls, how falls work and how they form. Use it to answer questions about waterfalls. For records, such as the tallest fall, give order and no query.',
-    inputSchema: object({ query: query('A fall, place, river or subject, for example “Iceland” or “foam”. Leave it out to list from A.'), order: { type: 'string', enum: orders, description: 'List only falls, the greatest first, with their figures.' }, limit }),
+    inputSchema: object({ query: query('A fall, place, river or subject, for example “Iceland” or “foam”. Leave it out to list from A.'), order: { type: 'string', enum: orders, description: 'List only falls, the greatest first, with their figures.' }, ...pagination }),
     annotations: reads,
-    run: async (_host, args) => (await book()).search(text(args, 'query'), Math.round(number(args, 'limit', 1, 50) ?? 10),
+    run: async (_host, args) => (await book()).search(text(args, 'query'), args,
       args.order === undefined ? undefined : oneOf(args, 'order', orders)),
   },
   {

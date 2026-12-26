@@ -41,7 +41,7 @@ struct FireMapPixel{@builtin(position) pos:vec4f,@location(0) uv:vec2f}
   let drift=lavaDrift(0.);
   let rock=(xz-drift)*1.45+poolWrinkles(xz*4.)*.31;
   let stream=sqrt(arrivalFlow(1.)*flowPulse(-g.fallPace.z)/10.5);
-  let q=landing(xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let q=landing(xz,g.jetFlight.x,landingSpeed(),g.ice.x,g.impactSpan,g.impactAxis);
   let fresh=exp(-.48*dot(q,q))*sat(stream*2.);
   let scale=g.caldera.z;
   let c=lavaCrust(rock*scale,1.-.78*fresh,.02);

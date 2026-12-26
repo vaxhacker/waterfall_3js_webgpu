@@ -129,7 +129,7 @@ export const bank10 = {
   'Executive Aquarium': {
     frameYaw: 7.4, frameX: -0.88, frameY: 1.52, framePitch: 14.5, tankSize: 1.24,
     tankBubbles: 1.61, schoolSpread: 1.39, swimDepth: 0.54, seaGlow: 0.31, caustics: 1.03,
-    normal: 9, ripple: 25, fallGather: 85, fallFlare: 0.84, impactMist: 22, skyPower: 0.94, sun: -57, sunHalo: 0.25,
+    normal: 9, ripple: 25, fallGather: 85, fallFlare: 0.84, skyPower: 0.94, sun: -57, sunHalo: 0.25,
     audioRoar: 31, audioField: 26, audioDrops: 57, audioDetune: 11, audioPad: 44, audioSwell: 23, audioCycle: 10,
     audioEuclid: 42, audioRing1Voice: 8, audioRing1Steps: 32, audioRing1Pulses: 3, audioRing1Pitch: 12,
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 1.15, audioPanMotion: 83,
@@ -206,6 +206,8 @@ export const bank10 = {
   // Let the 17, 13 and 7 step lanes keep rotating under a slower dotted grain figure.
   'The Spores Have Clocks': {
     frameRadius: 11.8, frameY: 2.06, frameZ: 0.72, focus: 10.8, focusPull: 2.1, skyPower: 0.62,
+    // Clear the mushroom caps on both banks as the flow pulses.
+    reach: 1.72, fallGather: 19,
     stars: 0.21, shadowFloor: 0.08, capWidth: 0.94, capGlow: 1.87, spores: 62,
     glitter: 213, glitterSize: 15, fallFray: 22, fallIrregularity: 28,
     audioSynthPeak: 9.6, audioGrains: 37, audioDensity: 14, audioGrainRise: 71, audioGrainRoll: 2,

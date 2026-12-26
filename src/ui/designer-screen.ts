@@ -24,6 +24,7 @@ const grips: Record<DesignerBank, readonly Grip[]> = {
     ['fallWaist', 'Waist', 'fallFocus'],
     ['fallFlare', 'Landing'],
   ],
+  Rapids: [],
   Ribbons: [
     ['fallBands', 'Ribbons'],
     ['fallGap', 'Gap'],
@@ -180,6 +181,7 @@ export class DesignerScreen extends LitElement {
         this.frame = 0
         const direct = this.direct
         this.direct = false
+        if (this.inert) return
         if (!direct && this.raster.defer(this.tick)) return
         const canvas = this.renderRoot.querySelector('canvas')
         // The filament layer writes pixels directly. Keep this 2D canvas
@@ -214,11 +216,11 @@ export class DesignerScreen extends LitElement {
         const previous = this.painted
         if (previous && previous.length === frame.length && previous.every((value, i) => value === frame[i])) return
         ctx.setTransform(w / this.width, 0, 0, h / this.height, 0, 0)
-        const animate = !direct && previous && !this.preview && this.width >= 460 &&
+        const animate = !direct && previous && !this.preview &&
           this.meter.shown && this.running && !this.reduced.matches && this.raster.available
-        const probe = drawDesigner(ctx, ...args, animate ? this.raster : undefined)
+        const probing = drawDesigner(ctx, ...args, animate ? this.raster : undefined)
         this.painted = frame
-        canvas.toggleAttribute('data-probing', !!probe)
+        if (probing !== undefined) canvas.toggleAttribute('data-probing', probing)
       })
   }
 

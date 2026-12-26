@@ -56,6 +56,8 @@ export function placedBoxes(boxes: Map<number, Box3>, { draws, values }: Placeme
 
 type Bounds = ReturnType<typeof placedBoxes>[number]
 const padding = 0.02
+// A list also serves the next views, until a plane came this much nearer to a box, in metres.
+const slack = 0.1
 
 // Project the half-axes and the independent world-space wind allowance
 // onto the plane normal. Only a whole box on the far side can be rejected.
@@ -68,11 +70,16 @@ function reaches(box: Bounds, n: Vector3, constant: number, margin: number) {
 
 // Upper bound in each axis of windBend, including flutter, the last
 // z oscillation, the local fan at peak speed and the fern multiplier.
-function plantMargin(s: Settings) {
+function plantMargin(s: Settings, previous?: number) {
   const speed = Math.abs(s.wind)
   const scale = s.sway * (0.032 + speed * 0.033)
   const motion = 1.31 * (1 + s.gust) + 0.32 * s.flutter + 0.48 * speed + 0.18
-  return (scale * motion + 0.025 * s.fanPower) * Math.max(1, s.fernFlex)
+  const reach = (scale * motion + 0.025 * s.fanPower) * Math.max(1, s.fernFlex)
+  // Keep the exact envelope for stills and steady wind. If a gust changes
+  // it, round outward to the next 2.5 cm so nearby bends share one list.
+  // The shader still gets the exact wind on every frame.
+  if (previous === undefined || previous === reach) return reach
+  return Math.ceil(reach * 40) / 40
 }
 
 // warp() leaves the first two spaces alone. Other spaces, patterns
@@ -88,6 +95,9 @@ export function mirrorExtent(s: Settings) {
   return s.hardFloor ? 0 : 2 * (floodLimit(s) + (s.orreryEnabled ? s.orreryTide : 0))
 }
 
+type Batch = Placements['draws'][number]
+export type ScanBatch = Batch & { level?: 'fine' | 'coarse' | undefined }
+
 // Compact whole transforms in their original order. scanVS takes no
 // instance_index and the blended fern edges reuse exactly the same list.
 export class ScanView {
@@ -96,7 +106,8 @@ export class ScanView {
   private readonly packed: Float32Array
   private readonly frustum = new Frustum()
   private readonly horizontal = new Vector3()
-  private readonly projection = new Matrix4()
+  private readonly kept = new Frustum()
+  private readonly reach = new Vector3()
   private previous?: { cull: boolean; mirror: boolean; margin: number; shift: number; shrubs: number; foreground: number }
 
   constructor(
@@ -106,10 +117,78 @@ export class ScanView {
     this.draws = source.draws.map((d) => ({ ...d }))
     this.packed = new Float32Array(source.values.length)
     this.selected = new Uint16Array(source.values.length / 16)
+    for (const { center, x, y, z } of bounds) for (const k of ['x', 'y', 'z'] as const)
+      this.reach[k] = Math.max(this.reach[k], Math.abs(center[k]) + Math.abs(x[k]) + Math.abs(y[k]) + Math.abs(z[k]))
   }
 
   fork() {
     return new ScanView(this.source, this.bounds)
+  }
+
+  /** Whatever the kept list hides is still outside the view. */
+  private serves(vp: Matrix4, mirror: boolean, more: number) {
+    const { frustum, kept, reach } = this
+    frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
+    // clip() reflects world Y. Reflect each plane once instead of each box.
+    if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
+    return frustum.planes.every(({ normal: n, constant }, i) => {
+      const { normal: m, constant: before } = kept.planes[i]!
+      return Math.abs(n.x - m.x) * (reach.x + more) + Math.abs(n.y - m.y) * (reach.y + more) + Math.abs(n.z - m.z) * (reach.z + more) + Math.abs(constant - before) < slack
+    })
+  }
+
+  private readonly projection = new Matrix4()
+  private levels?: Uint8Array
+  private runs: ScanBatch[] | undefined
+  private lastScale = 0
+
+  /** Preserve instance order for blended edges. Only split runs at a
+   * change of mesh. Clip W gives depth along the view, even with zoom. */
+  detail(pixels: number) {
+    if (this.runs && pixels === this.lastScale) return this.runs
+    this.lastScale = pixels
+    this.levels ??= new Uint8Array(this.selected.length)
+    const levels = this.levels
+    const e = this.projection.elements
+    const candidates: { id: number; score: number; cost: number }[] = []
+    for (const d of this.draws) {
+      for (let i = d.first; i < d.first + d.instances; i++) {
+        const id = this.selected[i]! - 1
+        const { center, x, y, z } = this.bounds[id]!
+        const depth = e[3] * center.x + e[7] * center.y + e[11] * center.z + e[15]
+        const radius = Math.sqrt(x.lengthSq() + y.lengthSq() + z.lengthSq())
+        const size = radius * pixels / Math.max(.01, depth)
+        if (d.plant) {
+          // Prefer the plants already refined near a threshold.
+          const score = size * (levels[id] === 2 ? 1.15 : 1)
+          if (score > 175) candidates.push({ id, score, cost: d.length })
+          levels[id] = 0
+        } else levels[id] = +(size < (levels[id] === 1 ? 68 : 56))
+      }
+    }
+    // Four children replace each triangle. Three extra triangles cost
+    // exactly the original number of indices. Bound even a macro lens.
+    let left = 180000
+    for (const { id, cost } of candidates.sort((a, b) => b.score - a.score)) {
+      if (cost > left) continue
+      levels[id] = 2
+      left -= cost
+    }
+    const runs: ScanBatch[] = []
+    for (const d of this.draws) {
+      let run: ScanBatch | undefined
+      for (let i = d.first; i < d.first + d.instances; i++) {
+        const value = levels[this.selected[i]! - 1]
+        const level = value === 2 ? 'fine' : value === 1 ? 'coarse' : undefined
+        if (run && run.level === level) run.instances++
+        else {
+          run = { ...d, first: i, instances: 1, level }
+          runs.push(run)
+        }
+      }
+    }
+    this.runs = runs
+    return runs
   }
 
   private visible(box: Bounds, mirror: boolean, margin: number) {
@@ -129,7 +208,7 @@ export class ScanView {
     const cull = !!vp && linearProjection(s)
     const { draws, values } = this.source
     const { frustum, selected, packed } = this
-    const margin = s.foliage && cull ? plantMargin(s) : 0
+    const margin = s.foliage && cull ? plantMargin(s, this.previous?.margin) : 0
     // Enclose the translated mirror frustum for the whole cycle. A static
     // camera keeps its cached list while the water rises or falls.
     const shift = cull && mirror ? mirrorExtent(s) : 0
@@ -138,14 +217,16 @@ export class ScanView {
     // The envelope includes every growth and wind phase, so a fixed
     // camera can reuse its list while the individual plants keep moving.
     const last = this.previous
+    const near = cull && this.serves(vp, mirror, padding + shift + margin)
     if (last && last.cull === cull && last.mirror === mirror &&
       last.margin === margin && last.shift === shift && last.shrubs === shrubs && last.foreground === foreground &&
-      (!cull || this.projection.equals(vp))) return
+      (!cull || near)) return
+    this.runs = undefined
+    if (cull) this.projection.copy(vp)
     this.previous = { cull, mirror, margin, shift, shrubs, foreground }
     if (cull) {
-      frustum.setFromProjectionMatrix(this.projection.copy(vp), WebGPUCoordinateSystem)
-      // clip() reflects world Y. Reflect each plane once instead of each box.
-      if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
+      this.kept.copy(frustum)
+      for (const plane of frustum.planes) plane.constant += slack
     }
     let count = 0
     let changed = false

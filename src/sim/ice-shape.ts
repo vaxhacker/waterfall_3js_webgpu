@@ -37,6 +37,8 @@ export interface Icicle {
   drop?: number
   /** 2 hangs from the frozen ground at the edge of the hole. */
   start?: number
+  /** How far a drop is from its pace times the time of the scene, in rounds. */
+  apart?: number
 }
 
 type Spot = { x: number; y: number; z: number }
@@ -292,6 +294,14 @@ export function drips(icicles: readonly Icicle[], level = 0, most = 48): Icicle[
     radius: .007 + .005 * (i.seed % 1), drift: [0, 0], bend: 1, flat: 1, turn: 0, seed: i.seed, thin: 1, growth: i.growth, drop: 1,
   }))
 }
+
+/** Mild air makes the ice drip faster. */
+export const dripThaw = (s: Settings) => clamp(s.airTemp / 6)
+/** How many times a second a drop swells and falls, as dropPlace() in
+ * ice-cone.wgsl has it. `left` is what has not melted of the ice. The share of the
+ * seed is rounded as the shader does it, because it counts for all the time since. */
+export const dripPace = ({ seed, length }: Icicle, s: Settings, left: number) =>
+  1 / ((1 + 2.5 * (Math.fround(Math.fround(seed) * Math.fround(7.31)) % 1)) / Math.max(.05, s.iceDrip * mix(.35, 1.6, dripThaw(s))) + Math.sqrt(2 * length * left / 9.81))
 
 /** The cone of frozen spray, the snow over the pool and the way the water
  * takes through it. Lengths in metres. */

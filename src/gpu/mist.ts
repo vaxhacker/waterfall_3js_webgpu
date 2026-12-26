@@ -8,8 +8,9 @@ const block = 64
 /** Cells of the shared block that holds shade and bursts, in whole groups of 4. */
 const calm = [48, 28, 24] as const
 
-/** MistField in mist.wgsl: a box, the plume, two lists of four and nine rows. */
-const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48
+/** MistField in mist.wgsl: a box, the plume, two lists of four and nine rows.
+ * Behind them the bank of boil-fog.wgsl. */
+const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48 + 48
 
 export type MistPlan = ReturnType<typeof mistPlan>
 /** Every pass that shapes the mist. Nothing here is built until a scene asks for it. */
@@ -54,6 +55,7 @@ export function mistPlan(device: GPUDevice, source: ShaderSource) {
     entries: [
       { binding: 0, visibility: F, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: F, texture: { viewDimension: '3d' } },
+      { binding: 2, visibility: F, texture: { sampleType: 'depth' } },
     ],
   })
   const settle = device.createBindGroupLayout({
@@ -61,6 +63,9 @@ export function mistPlan(device: GPUDevice, source: ShaderSource) {
     entries: [
       { binding: 0, visibility: C, buffer: { type: 'storage' } },
       { binding: 1, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '3d' } },
+      { binding: 2, visibility: C, buffer: { type: 'storage' } },
+      { binding: 3, visibility: C, texture: { viewDimension: '3d' } },
+      { binding: 4, visibility: C, sampler: {} },
     ],
   })
   const layout = device.createPipelineLayout({ bindGroupLayouts: [frame, work] })
@@ -100,7 +105,7 @@ interface MistGrid {
   volume: GPUTexture
   work: GPUBindGroup
   looks: WeakMap<GPUTextureView, GPUBindGroup>
-  spray?: GPUBindGroup
+  spray: WeakMap<GPUTextureView, GPUBindGroup>
 }
 export interface MistScene {
   uniforms: readonly GPUBuffer[]
@@ -109,6 +114,7 @@ export interface MistScene {
   floor: GPUBuffer
 }
 
+/** Mist from the landing. */
 export function mistActive(s: Settings) {
   return s.realVeil + s.realPlume > 0 && s.mist > 0
 }
@@ -150,6 +156,7 @@ export class Billows {
 }
 
 export class MistVolume {
+  readonly sunlight: GPUBuffer
   private readonly field: GPUBuffer
   private readonly billows: Billows
   private readonly clamp: GPUSampler
@@ -161,6 +168,9 @@ export class MistVolume {
   private sceneKey: readonly unknown[] = []
   constructor(private readonly device: GPUDevice) {
     this.field = device.createBuffer({ label: 'Mist shape', size: fieldBytes, usage: GPUBufferUsage.STORAGE })
+    this.sunlight = device.createBuffer({
+      label: 'Sun through spray', size: 4 * (8 + calm[0] * calm[1] * calm[2]), usage: GPUBufferUsage.STORAGE,
+    })
     this.billows = new Billows(device)
     this.calm = device.createTexture({
       label: 'Mist shade and bursts',
@@ -195,7 +205,7 @@ export class MistVolume {
         { binding: 6, resource: this.clamp },
       ],
     })
-    return { frame, volume, work, looks: new WeakMap() }
+    return { frame, volume, work, looks: new WeakMap(), spray: new WeakMap() }
   }
   encode(cmd: GPUCommandEncoder, plan: MistPlan, scene: MistScene, quality: number, mirror: boolean) {
     if (this.quality !== quality) {
@@ -225,7 +235,13 @@ export class MistVolume {
     pass.dispatchWorkgroups(1)
     this.settle ??= this.device.createBindGroup({
       layout: plan.calm,
-      entries: [{ binding: 0, resource: { buffer: this.field } }, { binding: 1, resource: this.calm.createView() }],
+      entries: [
+        { binding: 0, resource: { buffer: this.field } },
+        { binding: 1, resource: this.calm.createView() },
+        { binding: 2, resource: { buffer: this.sunlight } },
+        { binding: 3, resource: this.billows.texture.createView() },
+        { binding: 4, resource: this.billows.repeat },
+      ],
     })
     pass.setBindGroup(1, this.settle)
     pass.setPipeline(plan.step('settle'))
@@ -263,18 +279,23 @@ export class MistVolume {
     pass.setBindGroup(1, look)
     pass.draw(6)
   }
-  /** Give the spray that follows in this pass the mist in front of it. */
-  veil(pass: GPURenderPassEncoder, plan: MistPlan) {
+  /** Give the spray that follows in this pass the mist in front of it and the depth behind it. */
+  veil(pass: GPURenderPassEncoder, plan: MistPlan, depth: GPUTextureView) {
     const grid = this.grids[0]!
-    if (!grid.spray) grid.spray = this.device.createBindGroup({
-      layout: plan.spray,
-      entries: [{ binding: 0, resource: { buffer: grid.frame } }, { binding: 1, resource: grid.volume.createView() }],
-    })
-    pass.setBindGroup(1, grid.spray)
+    let spray = grid.spray.get(depth)
+    if (!spray) {
+      spray = this.device.createBindGroup({
+        layout: plan.spray,
+        entries: [{ binding: 0, resource: { buffer: grid.frame } }, { binding: 1, resource: grid.volume.createView() }, { binding: 2, resource: depth }],
+      })
+      grid.spray.set(depth, spray)
+    }
+    pass.setBindGroup(1, spray)
   }
   destroy() {
     for (const grid of this.grids) { grid.volume.destroy(); grid.frame.destroy() }
     this.grids = []
+    this.sunlight.destroy()
     this.field.destroy()
     this.billows.destroy()
     this.calm.destroy()

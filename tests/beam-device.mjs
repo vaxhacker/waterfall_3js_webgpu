@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function mount(page, width) {
@@ -86,7 +87,7 @@ export async function checkBeam(page, browser, bundle) {
     }
     await button('Map LFO · Key dimmer').click()
     await button('LFO A · Key dimmer').click()
-    await button('Sidechain · Key dimmer').click()
+    await toggleSidechain(button('Sidechain · Key dimmer'))
     await button('Map LFO · Key dimmer').click()
     await button('Pin Key dimmer').click()
     assert.deepEqual(await edits(), [

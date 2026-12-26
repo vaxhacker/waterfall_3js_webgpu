@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 const night = {
@@ -318,22 +319,24 @@ export async function checkMoonbeamz(page) {
     const routes = app.locator('parameter-routes')
     const socket = name => routes.getByRole('button', { name: `${name} · Moonlit mist` })
     for (const [name, bit] of [['LFO A', 1], ['LFO B', 2], ['LFO C', 4], ['LFO D', 8], ['Sidechain', 16]]) {
-      await socket(name).click()
+      if (bit === 16) await toggleSidechain(socket(name))
+      else await socket(name).click()
       assert.equal((await read('routes')).moonBeamMist, bit)
-      await socket(name).press('ArrowDown')
-      assert.ok(await routes.locator('.amount').evaluate(box => box.matches(':popover-open')))
-      await meter.waitFor()
-      await app.getByRole('slider', { name: `${name} amount · Moonlit mist` }).press('ArrowLeft')
-      assert.equal((await read('routeAmounts')).moonBeamMist[bit], .99)
-      if (bit === 16) await routes.locator('.input-link').click()
-      else await app.getByRole('button', { name: 'Close amount' }).click()
-      await socket(name).click()
+      if (bit === 16) await toggleSidechain(socket(name))
+      else {
+        await socket(name).press('ArrowDown')
+        assert.ok(await routes.locator('.amount').evaluate(box => box.matches(':popover-open')))
+        await meter.waitFor()
+        await app.getByRole('slider', { name: `${name} amount · Moonlit mist` }).press('ArrowLeft')
+        assert.equal((await read('routeAmounts')).moonBeamMist[bit], .99)
+        await app.getByRole('button', { name: 'Disconnect', exact: true }).click()
+      }
       assert.equal((await read('routes')).moonBeamMist ?? 0, 0)
     }
     assert.equal(await routes.locator('.channels button').count(), 5, 'no buttons of its own')
     await routes.getByRole('button', { name: 'Pin Moonlit mist' }).click()
     await routes.getByRole('button', { name: 'Unpin Moonlit mist' }).click()
-    assert.deepEqual((await drain()).filter(([name]) => name.startsWith('open') || name.startsWith('pin')), [['open-input', { target: 'moonBeamMist' }], ['pin-setting', 'moonBeamMist'], ['pin-setting', 'moonBeamMist']])
+    assert.deepEqual((await drain()).filter(([name]) => name.startsWith('open') || name.startsWith('pin')), [['pin-setting', 'moonBeamMist'], ['pin-setting', 'moonBeamMist']])
     await key('Back').click()
     assert.equal(await strip(), 'detail')
     await page.keyboard.press('Escape')

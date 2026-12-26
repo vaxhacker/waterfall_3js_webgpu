@@ -18,7 +18,8 @@ export interface SettingChange {
 }
 
 const wiring = ['routes', 'routeAmounts', 'routeRanges'] as const
-function moved(a: Settings, b: Settings, field: Field) {
+/** Whether a control of this setting would look different. */
+export function moved(a: Settings, b: Settings, field: Field) {
   if (a[field] !== b[field] || isMacro(field)) return true
   const key = field as Parameter
   return wiring.some((part) => a[part] !== b[part] && a[part]?.[key] !== b[part]?.[key])
@@ -39,6 +40,7 @@ export class SettingRow extends SettingsPanel {
     path: {},
     located: { type: Boolean },
     unnamed: { type: Boolean, reflect: true },
+    inline: { type: Boolean, reflect: true },
     inactive: {},
     tags: { attribute: false },
     change: { attribute: false },
@@ -53,6 +55,9 @@ export class SettingRow extends SettingsPanel {
   /** Something right above already shows the name. It stays the control's
    * name for assistive technology. */
   declare unnamed: boolean
+  /** On one line, without the path and the tags. For a place that shows the
+   * name in front of it. */
+  declare inline: boolean
   declare inactive?: 'macro' | 'insert'
   declare tags: readonly string[]
   declare change?: SettingChange | undefined
@@ -62,7 +67,7 @@ export class SettingRow extends SettingsPanel {
   constructor() {
     super()
     this.path = ''
-    this.located = this.unnamed = this.selected = false
+    this.located = this.unnamed = this.inline = this.selected = false
     this.tags = []
   }
   // Live values arrive on every frame. Only this setting matters here.
@@ -76,6 +81,7 @@ export class SettingRow extends SettingsPanel {
     return undefined
   }
   protected override pin(field: Field, label: string) {
+    if (this.inline) return super.pin(field, label)
     return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
       ?selected=${this.selected}></setting-marks>${super.pin(field, label)}</span>`
   }
@@ -106,7 +112,7 @@ export class SettingRow extends SettingsPanel {
     const { field, change, tags, inactive } = this
     const body = html`${this.savedControl()}${change ? this.changed(change) : nothing}
       ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`
-    return this.located ? body : html`<control-path .scene=${this.settings} .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
+    return this.located || this.inline ? body : html`<control-path .scene=${this.settings} .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
   }
 }
 customElements.define('setting-row', SettingRow)

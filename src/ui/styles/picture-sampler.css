@@ -1,0 +1,62 @@
+:host { display:grid; min-width:0; align-content:center; container-type:inline-size; }
+.sampler { display:grid; gap:6px; --height:152px; }
+.sampler[data-portrait] {
+  grid-template-columns:minmax(0,1.2fr) minmax(96px,1fr);
+  grid-template-rows:1fr 1fr;
+  --height:224px;
+  gap:9px;
+}
+[data-portrait] .monitor { grid-column:1; grid-row:1/3; }
+[data-portrait] .tools { align-self:end; flex-direction:column; }
+@container (width < 218px) {
+  .sampler[data-portrait] { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+  [data-portrait] .monitor { grid-row:auto; }
+  [data-portrait] .tools { flex-direction:row; }
+}
+.tools { display:flex; gap:5px; }
+.tools button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  flex:1;
+  min-height:32px;
+  padding:3px;
+  background:#142732;
+  border:1px solid #466571;
+  color:#deefee;
+  font:600 12px/1.2 system-ui,sans-serif;
+  border-radius:4px;
+}
+.tools svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.8; }
+.tools button:disabled { opacity:.55; }
+.tools button[aria-pressed=true] { color:#0b231f; background:var(--aqua); }
+.tools button:enabled:hover { border-color:var(--aqua); }
+.monitor {
+  display:grid;
+  place-items:center;
+  height:calc(var(--height) + 2px);
+  background:repeating-linear-gradient(-45deg,#091820 0 3px,#0b1d26 3px 6px);
+  border:1px solid #05171f;
+  border-radius:4px;
+  overflow:hidden;
+}
+.image {
+  width:min(100%,calc(var(--ratio) * var(--height)));
+  aspect-ratio:var(--ratio);
+  background:#08131b;
+  display:grid;
+  position:relative;
+  padding:0;
+  border:0;
+  overflow:hidden;
+  touch-action:none;
+  user-select:none;
+  cursor:crosshair;
+}
+canvas { position:absolute; inset:0; width:100%; height:100%; }
+.status { margin:auto; color:#b7cfcd; font-size:12px; line-height:1.3; }
+.bounds, .pip { position:absolute; pointer-events:none; }
+.bounds { box-shadow:inset 0 0 0 1.5px #fff, inset 0 0 0 2.5px #000a, 0 0 0 400px #00101988; }
+.pip { width:13px; height:13px; border:2px solid #fff; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000; }
+small { color:#c4d7dc; font:12px/1.3 system-ui,sans-serif; }

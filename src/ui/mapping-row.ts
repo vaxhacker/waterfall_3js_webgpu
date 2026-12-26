@@ -33,7 +33,7 @@ export class MappingRow extends ParameterRoutes {
   /** Show the amount of the connected source, or of the first one. */
   private amount() {
     if (this.editing) return this.closeAmount()
-    const bit = [1, 2, 4, 8, 16].find(b => this.mask & b) ?? 1
+    const bit = [1, 2, 4, 8].find(b => this.mask & b) ?? 1
     void this.openAmount(bit)
   }
   protected override closeAmount() {
@@ -46,7 +46,7 @@ export class MappingRow extends ParameterRoutes {
     return html`<p>${this.heading ?? label}</p>
       <div class="sockets channels" role="group" aria-label=${'Modulation · ' + label}>
         ${assignable(this.param) ? html`<div>${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}</div>` : nothing}
-        <div>${assignable(this.param) ? html`${this.routeButton(label, 16, undefined, true)}
+        <div>${assignable(this.param) ? html`${this.routeButton(label, 16)}
           <button type="button" class="depth" aria-label=${'Amount and range · ' + label} aria-expanded=${!!this.editing}
             data-tip="Set how far the connected source moves this value." @click=${this.amount}>LFO</button>` : nothing}
           ${this.pinned === undefined ? nothing : html`<button type="button" class="keep" aria-label=${pin} aria-pressed=${this.pinned}

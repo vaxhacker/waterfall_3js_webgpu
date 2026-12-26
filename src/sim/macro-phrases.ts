@@ -7,8 +7,6 @@ export type Phrase = readonly [strength: number, left: Direction, right: Directi
 
 export const phrases: Readonly<Record<GestureId, Phrase>> = {
   lancets: [36, ['Copper dusk', 'dim the lamps and bring out the copper'], ['Pale walls', 'light the windows and brighten the limestone']],
-  hat: [34, ['Still brim', 'shorten the drift and turn the clasp left'], ['Broad eddy', 'turn the clasp right and widen the drift']],
-  brooch: [39, ['Blue felt', 'cool the cloth and dim the clasp'], ['Bright clasp', 'warm the dye and light the moonstone']],
   burnish: [38, ['Green salt', 'let the bronze turn green'], ['Gold rims', 'polish the raised edges of the bronze']],
   inlay: [36, ['Dark glass', 'dim the lenses beneath the arch'], ['Signal fires', 'light the amber and turquoise inlays']],
   head: [39, ['Short fall', 'draw the stream towards the rock'], ['Heavy arc', 'throw a heavier sheet out from the lip']],
@@ -274,8 +272,8 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   sails: [38, ['Slow sails', 'turn the sails towards a slower sweep'], ['Quick sails', 'carry the windmill into a faster turn']],
   towers: [34, ['Narrow street', 'bring the two rows of towers closer'], ['Broad street', 'open the gap between the towers']],
   ships: [38, ['Low pass', 'lower the ships into a tight formation'], ['Wide pass', 'spread the ships into a higher orbit']],
-  bounce: [40, ['Low bounce', 'shorten the arc of the ball'], ['High bounce', 'lift the ball into a wider bounce']],
-  checker: [36, ['Broad checks', 'slow the spin over broad checks'], ['Fine checks', 'spin a tighter check pattern']],
+  bounce: [40, ['Low bounce', 'shorten the arc of the ball'], ['High bounce', 'lift the ball into a slower bounce']],
+  checker: [36, ['Fine checks', 'slow the spin over fine checks'], ['Broad checks', 'spin a broader check pattern']],
   floor: [36, ['Reverse floor', 'slide the floor back through the turn'], ['Turning floor', 'slide the floor through a forward turn']],
 
   // Desktop subjects
@@ -477,7 +475,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   thinveil: [36, ['White water', 'fill the fall with air until the rock is gone'], ['Clear water', 'thin the fall until the rock shows through it']],
   overhang: [35, ['Dark roof', 'leave the rock overhead in the dark'], ['Lit roof', 'throw light from the wet stone up at the roof']],
   muddy: [38, ['Dry week', 'let the clay settle until the river runs clear'], ['Washed-out road', 'stir in clay until the whole river is yellow']],
-  boulder: [37, ['Quiet stone', 'let the water slide off the boulder'], ['Broken water', 'throw the water wide where it hits the boulder']],
+  boulder: [37, ['Quiet stone', 'let the water slide off the boulder'], ['Broken water', 'throw water wide off the boulder']],
   clearing: [35, ['Storm overhead', 'pull the clouds back over the cliff'], ['Blue again', 'send the last clouds out over the lake']],
   meltwater: [38, ['August', 'let the falls dry down to a single thread'], ['Snowmelt', 'send the last of the snow down the cliff']],
   sundown: [36, ['An hour of sun', 'keep the sun on the cliff a little longer'], ['Last light', 'let the sun go and leave the cliff to the moon']],
@@ -487,6 +485,11 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   rootbeer: [37, ['Cream soda', 'shake the falls until they come down pale'], ['Root beer', 'stain the falls dark and let the bubbles out']],
   stairs: [38, ['Dry ledges', 'let the stone show between the threads'], ['Every step wet', 'send the river over the whole stair']],
   tea: [36, ['Weak tea', 'let the light down to the stones'], ['Black tea', 'steep the pool until it is nearly black']],
+
+  taller: [37, ['Half as high', 'lower the cliff until the water comes down fast and whole'], ['Twice as high', 'raise the cliff until the water takes its time']],
+  sow: [36, ['A few strays', 'thin the poppies out until each one stands alone'], ['The whole bank', 'let the poppies spread until the bank is red']],
+  ownlight: [36, ['Hard to find', 'let the falls glow just enough to find them'], ['The whole wood', 'let the light of the falls reach every leaf']],
+  swifts: [36, ['A few early birds', 'leave a handful of swifts over the river'], ['The whole flock', 'call them all in from the forest at once']],
 
   poolLamps: [36, ['Green pool', 'turn the lamps down and let the water go green'], ['Violet pool', 'turn the lamps up and let the water go violet']],
   parasols: [35, ['Red canvas', 'keep the red stripes and wash the tiles white'], ['Blue canvas', 'paint the stripes blue and colour the tiles']],
@@ -510,9 +513,25 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   funsize: [35, ['Fun size', 'zoom out until the sweets are small'], ['Family pack', 'zoom in until the sweets fill the picture']],
   holdup: [36, ['Back in the bag', 'take most of the light away'], ['Up to the light', 'shine a low, strong sun straight into the sweets']],
   tally: [36, ['Early days', 'leave two lines on each dull pod'], ['A long wait', 'cut six lines into each one and polish the pods']],
+  // Old trees, new palms, moss and deer
+  fogbank: [37, ['Burned off', 'let the sun burn the fog away'], ['Thick as milk', 'let fog in until the far trees go']],
+  bark: [36, ['Old gray bark', 'gray the bark and let moss climb it'], ['Cinnamon', 'bring out the red in the bark']],
+  crowns: [37, ['Not a twig', 'let the wind drop out of the crowns'], ['Talking treetops', 'set the crowns swaying far overhead']],
+  trade: [37, ['Flat calm', 'let the fronds hang straight down'], ['Small craft warning', 'lean on the palms until they bend']],
+  hanging: [37, ['Fresh trim', 'trim the moss back to the stone'], ['Down to here', 'let the moss grow down to the water']],
+  wring: [-36, ['Soaking wet', 'hang a drop on every tip'], ['Squeezed out', 'wring the last drops out of the moss']],
+  cushions: [37, ['Sat on', 'press the cushions flat'], ['Overstuffed', 'stuff the cushions until they bulge']],
+  ears: [36, ['Half asleep', 'let the deer get on with breakfast'], ['Something moved', 'have every ear turn at once']],
+  winterfur: [36, ['Summer coat', 'change back into the thin red coat'], ['Thick gray coat', 'grow the long coat for the cold']],
   treelights: [38, ['Lights down', 'turn the lights down until the tree nearly sleeps'], ['Lights up', 'turn the lights up until the water has them too']],
   bulbs: [37, ['One short string', 'take most of the lights off again'], ['Every last string', 'wind on every string in the box']],
   trimming: [37, ['Bare boughs', 'leave most of the ornaments in the box'], ['Full house', 'hang up everything there is']],
   boughsnow: [37, ['Shaken off', 'shake the snow off the boughs'], ['Bent boughs', 'load the boughs until they bend']],
   timetable: [37, ['Slow train', 'let the train crawl past fewer presents'], ['Express', 'send the train around faster and pile up the presents']],
+  longsecond: [36, ['Real time', 'let the water fall as fast as it likes'], ['Long second', 'slow the water until every edge can be read']],
+  taps: [38, ['Cold tap', 'turn the warm lamp down and the cold one up'], ['Hot tap', 'turn the cold lamp down and the warm one up']],
+  repaint: [37, ['Other bucket', 'turn both lamps back around the color wheel'], ['Fresh paint', 'send both lamps on around the color wheel']],
+  sayno: [38, ['Under its breath', 'let the water slip past the stone'], ['At full volume', 'burst the whole fall on the stone']],
+  footfall: [37, ['On tiptoe', 'let each thread touch the pool without a ring'], ['Both feet', 'spread wide collars and send rings across the pool']],
+  turnsky: [36, ['Other way', 'turn the sky back and dim it'], ['Half a turn', 'send bright new colors through the reflections']],
 }

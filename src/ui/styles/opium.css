@@ -15,6 +15,10 @@ article {
   background: #1a1220;
   font-family: system-ui, sans-serif;
 }
+/* The marks of a light window are dark, and this face is dark in every style. */
+@container style(--desk-style: light) {
+  article { --desk-mid: initial; }
+}
 header, h2, h3 {
   display: flex;
   align-items: center;

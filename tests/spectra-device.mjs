@@ -186,15 +186,26 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     assert.ok(await hold.isDisabled())
     await source.selectOption('Master')
     await signal()
+    // Four times a second, even if the preference changed between paints
+    // and this scope missed the event. Keep the signal live throughout.
+    const checkRate = async () => {
+      const [reads, quarters] = await host.evaluate(async el => {
+        const {reads} = el, start = performance.now()
+        await new Promise(done => setTimeout(done, 750))
+        return [el.reads - reads, (performance.now() - start) / 250]
+      })
+      assert.ok(reads > 0 && reads <= quarters + 1, `${reads} reads in ${quarters} quarters of a second`)
+    }
+    await host.evaluate(el => { Object.defineProperty(el.reduced, 'matches', { value: true, configurable: true }) })
+    try {
+      await checkRate()
+    } finally {
+      await host.evaluate(el => { delete el.reduced.matches })
+    }
     await page.emulateMedia({reducedMotion:'reduce'})
+    await page.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
     await signal()
-    // Four times a second, not twenty. A busy computer can stretch the wait.
-    const [reads, quarters] = await host.evaluate(async el => {
-      const {reads} = el, start = performance.now()
-      await new Promise(done => setTimeout(done, 750))
-      return [el.reads - reads, (performance.now() - start) / 250]
-    })
-    assert.ok(reads > 0 && reads <= quarters + 1, `${reads} reads in ${quarters} quarters of a second`)
+    await checkRate()
     await hold.click()
     await host.evaluate(el => {el.playing = false})
     assert.deepEqual(await host.evaluate(el => [el.writes, el.hasAttribute('signal')]), [[],false])

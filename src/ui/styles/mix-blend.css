@@ -20,7 +20,7 @@
   min-height: 26px;
   accent-color: var(--aqua);
 }
-.row label, .row:has(select) {
+.row label, .row.blend {
   display: grid;
   grid-template-columns: 49px minmax(0, 1fr) auto;
   gap: 8px;
@@ -35,3 +35,4 @@ p {
   font-size: var(--ui-detail);
   margin: 10px 0;
 }
+.audio { display: flex; align-items: center; min-height: 32px; gap: 8px; }

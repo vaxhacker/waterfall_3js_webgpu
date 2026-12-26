@@ -3,13 +3,18 @@
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { waterwaySettings } from './waterway'
+import { boilSettings } from './boil-away'
 import { iceSettings } from './ice-cone'
 import { frontSettings } from './ice-front'
 import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
-import { mossSettings } from './moss'
+import { lipDesignSettings } from './lip-plan'
+import { lipSettings } from './lip-rapids'
+import { mossSettings, placementSettings } from './moss'
 import { palmSettings } from './palms'
 import { deerSettings } from './placed-deer'
+import { patchSettings } from './placed-patches'
 import { rockSettings } from './placed-rocks'
 import { xmasSettings } from './placed-trees'
 import { poppySettings } from './poppies'
@@ -20,7 +25,9 @@ import { rockSpraySettings } from './rock-spray'
 import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
 import { repeatSettings } from './surge-pattern'
+import { tensionSettings } from './tension'
 import { treeRootSettings } from './tree-roots'
+import { videoEffectSettings } from './video-effects'
 import { stainSettings } from './water-stain'
 
 /** Groups of settings that came after scenes were being shared. Add a new one
@@ -44,6 +51,14 @@ export const settingGroups = [
   redwoodSettings,
   xmasSettings,
   frontSettings,
+  boilSettings,
+  lipSettings,
+  lipDesignSettings,
+  videoEffectSettings,
+  tensionSettings,
+  placementSettings,
+  patchSettings,
+  waterwaySettings,
 ] as const
 
 type Groups = typeof settingGroups

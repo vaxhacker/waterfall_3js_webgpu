@@ -1,6 +1,6 @@
 # WɐtèrfɐllSim Rainmaker
 
-With the simulation and global audio running, raise **Level** to bring in the rainstick. The **Fern canopy** sound rocks through an eight-beat cycle. Center **Tilt** to hear the full sweep. To play one pour, set **Rock** to zero and drag either end downward. Tip back once the beads settle. The arrow keys tilt the stick and Enter centers it. Presets preserve Level, the strip and the scene.
+With the simulation and global audio running, raise **Level** to bring in the rainstick. The **Fern canopy** sound rocks through an eight-beat cycle. Center **Tilt** to hear the full sweep. To play one pour, set **Rock** to zero and drag either end downward. Tip back once the beads settle. The arrow keys tilt the stick and Enter centers it. Presets preserve a Level you set, the strip and the scene. While the instrument is silent, a preset also [sets its level](MIXES.md#new-sounds-find-their-level).
 
 The gold pins light at contact. The panel samples the sounding side of the audio clock, keeping the scheduled 140 ms of future motion out of view. Silent hand gestures use the same rolling model without audio. Reduced motion keeps the hand adjustment and stops animated playback.
 

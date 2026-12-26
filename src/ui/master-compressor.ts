@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { gluePresets, lookaheads } from '../sim/glue-design'
-import { detectorLanes, firstSceneLane, sensorLabel } from '../sim/scene-signals'
+import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import type { FallsAudio } from '../sim/sound'
 import { SettingsPanel, emit } from './fields'
@@ -116,7 +116,8 @@ export class MasterCompressor extends SettingsPanel {
     const s=this.settings, k=deviceKeys(this.track)
     const active=s[k.audioGlueMix]>0 && s[k.audioGlueBypass]<0.5
     const source=detectorLanes[Math.round(s[k.audioGlueSource])]??-1
-    const field = source >= firstSceneLane ? 'sceneGain' : source >= 0 && this.chain?.mode === 'Water' ? 'senseFalls' : null
+    const field = isPictureLane(source) ? { picture: source }
+      : source >= firstSceneLane ? 'sceneGain' : source >= 0 && this.chain?.mode === 'Water' ? 'senseFalls' : null
     const app = field ? 'Sens0R' : 'Input'
     return html`
       <device-strip label="Glue" .field=${k.audioGlueBypass} .enabled=${active} .subject=${trackName(this.track)+' Glue'}

@@ -10,6 +10,9 @@ import { lift } from './lift'
 import { blends, type MixBlend } from './mix-blend'
 import type { MixFader } from './mix-fader'
 import './mix-loop'
+import './video-transition'
+import type { VideoFeed } from '../gpu/video-monitor'
+import { copyVideoTransition, switcherFor, type VideoTransition } from '../sim/switcher'
 import { MixPart } from './mix-part'
 import './mix-scene'
 import './mix-transport'
@@ -26,11 +29,16 @@ export type MixAction = 'cancel' | 'keep' | 'apply'
 export class SceneCrossfader extends MixPart {
   static override styles = [...super.styles, layout, button, actions, crossfader]
   static override properties = {
-    expanded: { state: true },
+    expanded: { state: true }, desk: { reflect: true },
+    watchVideo: { attribute: false }, black: { type: Boolean },
     live: { attribute: false },
     notice: {},
   }
   declare live?: Settings
+  declare watchVideo?: VideoFeed
+  declare black?: boolean
+  declare private desk: 'preview' | 'live' | undefined
+  private staged?: { a: object, b: object, look: unknown }
   declare private expanded: boolean
   declare notice?: string
 
@@ -59,6 +67,7 @@ export class SceneCrossfader extends MixPart {
    * that this blend leaves out, that is the choice of blend. */
   async reveal(field: Field): Promise<Landing> {
     lift(this)
+    this.desk = undefined
     this.expanded = true
     await this.updateComplete
     if (await revealSetting(this, field)) return true
@@ -69,14 +78,56 @@ export class SceneCrossfader extends MixPart {
     const names = (['through', 'zones'] as const).filter((mode) => revealFields(mode).includes(field)).map((mode) => blends[mode])
     return `Choose ${names.join(' or ')} to set ${settingLabel(field)}.`
   }
+  showToaster(preview = false) {
+    lift(this)
+    this.expanded = false
+    const { mix } = this
+    this.staged = { a: mix.slot('A'), b: mix.slot('B'), look: mix.switcher }
+    this.desk = preview ? 'preview' : 'live'
+  }
+  private closeToaster() {
+    const settings = this.desk === 'preview'
+    this.desk = undefined
+    this.expanded = settings
+    void this.updateComplete.then(() => {
+      const handle = settings ? this.blend?.choice : this.renderRoot.querySelector<HTMLButtonElement>('.toaster')
+      if (handle) focusWindow(handle)
+    })
+  }
+  private toaster() {
+    const { mix, staged } = this
+    const live = this.desk === 'live'
+    return html`<aside class="glass switcher" aria-label="A/B TOASTER">
+      <video-transition .mix=${live ? mix : undefined} .watchVideo=${live ? this.watchVideo : undefined}
+        .black=${this.black} .recipe=${mix.switcher && copyVideoTransition(mix.switcher)}
+        .label=${`${this.name('A')} → ${this.name('B')}`} action="Use in A/B" @close-toaster=${this.closeToaster}
+        @video-change=${({detail}: CustomEvent<VideoTransition>) => {
+          if (staged?.a !== mix.slot('A') || staged.b !== mix.slot('B') || staged.look !== mix.switcher) {
+            this.closeToaster()
+            return
+          }
+          mix.switchTo({ ...switcherFor(detail), beats: mix.switcher?.beats ?? 0 })
+          this.desk = 'live'
+          this.changed()
+        }}>
+        ${!live && mix.running ? html`<button type="button" slot="transport" @click=${() => { mix.stop(); this.changed() }}>Stop</button>` : nothing}
+      </video-transition>
+    </aside>`
+  }
   closeOptions() {
+    if (this.desk) {
+      this.closeToaster()
+      return true
+    }
     if (!this.expanded) return false
     this.expanded = false
     this.renderRoot.querySelector<HTMLButtonElement>('.options')?.focus({ preventScroll: true })
     return true
   }
   private async toggleOptions(event: MouseEvent) {
-    if (this.closeOptions()) return
+    if (this.expanded && this.closeOptions()) return
+    lift(this)
+    this.desk = undefined
     this.expanded = true
     if (event.detail === 0) {
       await this.updateComplete
@@ -85,36 +136,39 @@ export class SceneCrossfader extends MixPart {
     }
   }
   protected reads(mix: Crossfader) {
-    return [mix.coverage, mix.coverage && mix.active.settings]
+    return [mix.coverage, mix.coverage && mix.active.settings, mix.switcher, mix.side, mix.slot('A'), mix.slot('B')]
+  }
+  private optionsKey(event: KeyboardEvent) {
+    if (!this.expanded || event.key !== 'Escape' || event.defaultPrevented) return
+    const control = event.composedPath()[0]
+    if (control instanceof HTMLSelectElement && control.matches(':open')) return
+    // Escape belongs to the focused mix controls before the window behind them.
+    if (control instanceof HTMLInputElement && !['range', 'checkbox'].includes(control.type)) return
+    event.stopPropagation()
+    this.closeOptions()
   }
   private choosing() {
+    this.desk = undefined
     this.expanded = false
   }
   private options() {
     const mix = this.mix
-    return html`<aside class="glass" aria-label="Mix settings">
+    return html`<aside class="glass" aria-label="Mix settings" @keydown=${this.optionsKey}>
       <header>
         <h2>${icon('sliders', 17)}Mix settings</h2>
         <button class="square" aria-label="Close mix settings" @click=${this.closeOptions}>
           ${icon('close', 16)}
         </button>
       </header>
-      <mix-blend .mix=${mix} @capture-side=${this.closeOptions}
-        @keydown=${(event: KeyboardEvent) => {
-          const { choice } = this.blend ?? {}
-          if (event.key === 'Escape' && choice && event.composedPath()[0] === choice && !choice.matches(':open')) {
-            event.stopPropagation()
-            this.closeOptions()
-          }
-        }}></mix-blend>
+      <mix-blend .mix=${mix} @show-toaster=${(e: CustomEvent<boolean>) => this.showToaster(e.detail)} @capture-side=${this.closeOptions}></mix-blend>
       ${mix.coverage
         ? html`<zone-sends .settings=${this.live ?? mix.active.settings} .mode=${mix.coverage}></zone-sends>`
         : html`<button
         class="apply"
         @click=${() => emit(this, 'finish-mix', 'apply')}
-        title="Use the blended settings on the nearer landscape and close the crossfader."
+        title=${mix.switcher ? 'End the mix and keep this scene alone.' : 'Use the blended settings on the nearer landscape and close the crossfader.'}
       >
-        Apply as one scene
+        ${mix.switcher ? `End on ${mix.side} · ${this.name(mix.side)}` : 'Apply as one scene'}
       </button>`}
     </aside>`
   }
@@ -127,11 +181,14 @@ export class SceneCrossfader extends MixPart {
       <mix-scene side="B" .mix=${mix} @choose-endpoint=${this.choosing}></mix-scene>
       <footer>
         <mix-transport .mix=${mix}></mix-transport>
+        <button class="toaster" aria-expanded=${!!this.desk} title="Choose a wipe, move or layer for the A/B fader"
+          @click=${() => this.desk ? this.closeToaster() : this.showToaster()}>TOASTER</button>
         <button
           class="options"
           aria-expanded=${!!this.expanded}
           title="Shape the morph, adjust timing or capture the current settings."
           @click=${this.toggleOptions}
+          @keydown=${this.optionsKey}
         >
           Settings${icon(this.expanded ? 'down' : 'up', 13)}
         </button>
@@ -140,18 +197,18 @@ export class SceneCrossfader extends MixPart {
           @click=${() => emit(this, 'finish-mix', 'cancel')}
           title="Return to the scene you started with (Esc)."
         >
-          Cancel
+          ${mix.switcher ? 'Restore start' : 'Cancel'}
         </button>
         <button
           class="keep"
           @click=${() => emit(this, 'finish-mix', 'keep')}
-          title="Keep both scenes live and bring back the tools. Reopen with A/B."
+          title="Stop the fader, keep both scenes and bring back the tools. Reopen with A/B."
         >
           Keep mix
         </button>
       </footer>
       <mix-loop .mix=${mix}></mix-loop>
-      ${this.expanded ? this.options() : this.notice ? html`<div class="notice" role="status">${this.notice}</div>` : nothing}
+      ${this.desk ? this.toaster() : this.expanded ? this.options() : this.notice ? html`<div class="notice" role="status">${this.notice}</div>` : nothing}
     </section>`
   }
 }

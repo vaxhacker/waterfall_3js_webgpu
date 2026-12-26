@@ -3,6 +3,7 @@ import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
 import { fireSound, fireTakes } from '../sim/fire-sound'
 import { FireHistory } from './fire-history'
 import { badge, panes } from './fire-glass'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/fire-studio.css'
@@ -35,7 +36,8 @@ export class FireStudio extends InstrumentPanel {
   static override properties: PropertyDeclarations = { meterLevels: { attribute: false } }
   declare meterLevels?: MeterReader
 
-  private grip?: { id: number, input: HTMLInputElement, value: number, cancelled: boolean }
+  private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean }
+  private readonly held = new HeldSettings(this)
   private readonly history = new FireHistory()
   private readonly peaks: MeterReader = id => {
     const reading = this.meterLevels?.(id) ?? noSignal
@@ -68,10 +70,11 @@ export class FireStudio extends InstrumentPanel {
     return this.meterLevels ? '' : 'Meter unavailable'
   }
 
-  private begin(event: PointerEvent) {
+  private begin(event: PointerEvent, key: keyof typeof panes) {
     if (!event.isPrimary || event.button !== 0) return
     const input = event.currentTarget as HTMLInputElement
-    this.grip = { id: event.pointerId, input, value: input.valueAsNumber, cancelled: false }
+    // Not the value an LFO has it at.
+    this.grip = { id: event.pointerId, input, key, value: this.own[key], cancelled: false }
   }
 
   private end(event: Event) {
@@ -86,24 +89,25 @@ export class FireStudio extends InstrumentPanel {
       delete this.grip
       if (event.type !== 'pointercancel') return
     }
-    if (grip.input.valueAsNumber !== grip.value) {
-      grip.input.valueAsNumber = grip.value
-      grip.input.dispatchEvent(new Event('input'))
-    }
+    if (this.own[grip.key] !== grip.value) this.tune({ [grip.key]: grip.value })
+    this.held.end(grip.key)
     // The browser's native thumb can keep capturing input after Escape.
     // Ignore that pointer until release, even if it leaves the glass.
     grip.cancelled = true
   }
 
-  private setLevel(key: keyof typeof panes, event: Event) {
+  private setLevel(key: keyof typeof panes, event: Event, shown: number) {
     const input = event.currentTarget as HTMLInputElement
-    if (this.grip?.cancelled && this.grip.input === input) input.valueAsNumber = this.grip.value
-    else this.tune({ [key]: input.valueAsNumber })
+    if (this.grip?.cancelled && this.grip.input === input) input.valueAsNumber = shown
+    else {
+      this.held.move(key, input.valueAsNumber)
+      this.tune({ [key]: input.valueAsNumber })
+    }
   }
 
   private layer(key: keyof typeof panes) {
     const [label, min, max, step, unit] = fireSound.controls[key]
-    const value = this.settings[key]
+    const value = this.held.value(key, this.settings[key])
     const text = Math.round(value) + unit
     const heat = (value - min) / (max - min)
     const tip = `${fireSound.advice[key]} Drag up on the glass to raise the level. Home silences this layer. Escape cancels a drag.`
@@ -115,9 +119,9 @@ export class FireStudio extends InstrumentPanel {
         <input type="range" id=${key} data-setting=${key} min=${min} max=${max} step=${step}
           aria-label=${label} aria-description=${tip} aria-valuetext=${text} aria-orientation="vertical"
           .value=${String(value)}
-          @pointerdown=${this.begin} @pointerup=${this.end} @pointercancel=${this.end}
-          @lostpointercapture=${this.end} @blur=${this.end} @keydown=${this.end}
-          @input=${(e: Event) => this.setLevel(key, e)} />
+          @pointerdown=${(e: PointerEvent) => { this.held.press(e, key, value); this.begin(e, key) }} @pointerup=${this.end} @pointercancel=${this.end}
+          @lostpointercapture=${this.end} @blur=${this.end} @keydown=${(e: KeyboardEvent) => { this.held.key(e, key, value); this.end(e) }}
+          @input=${(e: Event) => this.setLevel(key, e, value)} />
       </div>
       <precise-value .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>
       ${this.routing(key)}

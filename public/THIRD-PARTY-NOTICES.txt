@@ -91,7 +91,14 @@ src/materials/hemp/fan.webp. The flower layer is procedural.
 
 Mossy Rock by Rob Tuytel, Poly Haven. CC0.
 https://polyhaven.com/a/mossy_rock
-2K diffuse, OpenGL normal and ARM texture maps converted to WebP.
+2K diffuse, OpenGL normal XY and ARM occlusion/roughness maps converted to WebP.
+The blue channels of nor_gl and arm contain cliff and moss detail respectively.
+
+Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
+https://polyhaven.com/a/rock_face_03
+Moss 001 by ambientCG. CC0.
+https://ambientcg.com/a/Moss001
+Grayscale detail derived from 4K color scans.
 
 Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
@@ -108,7 +115,8 @@ Forest Slope by Andreas Mischok
 https://polyhaven.com/a/forest_slope
 
 Mesh data converted to quantized indexed triangles in field.bin. Local WebP
-maps supply albedo, occlusion, normals and foliage cutouts. Forest Slope
+maps supply albedo, occlusion, normals and foliage cutouts. Fern and shrub
+color and alpha maps use 4K sources reduced to 2K or 1K. Forest Slope
 provides the two halves of the canopy panorama.
 
 Earth surface
@@ -158,7 +166,7 @@ from August 2008. Converted to 32 kHz 16-bit PCM.
 https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg
 
 Optional Field recorder takes
-All four recordings were released by their makers under CC0 1.0.
+All five recordings were released by their makers under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
 These stereo excerpts use the high-quality Freesound player files.
 Each was trimmed to 24 seconds, high-pass filtered at 30 Hz, level matched,
@@ -186,6 +194,31 @@ audio/field/canopy.mp3 • Canopy rain
 00:46–01:10
 https://freesound.org/people/Cinetony/sounds/620488/
 https://cdn.freesound.org/previews/620/620488_5985747-hq.mp3
+
+audio/field/garden.mp3 • Garden at dawn
+“Garden at Dawn Warsaw Suburbs 2” by MaciekKubera, 4 March 2025,
+02:06–02:30 from the stereo player file. Original recorded June 2013
+with a Sony MS5 (90° front) and Zoom H4n (120° rear).
+https://freesound.org/people/MaciekKubera/sounds/790889/
+https://cdn.freesound.org/previews/790/790889_2332564-hq.mp3
+
+Night Glass FM • original sound design for WaterfallSim
+The following productions incorporate instrument sounds by Legowelt.
+https://www.legowelt.org/samples/
+The CC0 description above applies only to the original field recordings.
+
+audio/field/spillway.mp3 • Midnight spillway
+Tom Kaszuba’s River falls with JD-800, Kawai K4 and E-mu Vintage Pro.
+audio/field/cistern.mp3 • Glass cistern
+Cinetony’s Canopy rain with Jupiter-8, Electribe ER-1 and Quasimidi Sirius.
+audio/field/breakwater.mp3 • Below the pier
+Tom Kaszuba’s Shore wash with JD-800, Matrix 1000, PSS-795 and Korg Mono/Poly.
+
+audio/night-glass.mp3 • Night glass instrument layers
+Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain with Legowelt’s
+Kawai K4, Korg Mono/Poly, Drumnibus, Yamaha PSS-795, Electribe ER-1,
+Alpha Juno, Yamaha SY35, Juno 106, Jupiter-8, Matrix 1000 and JD-800 sounds.
+The Roland JV-2080 pack is by Legowelt and Elektrovolt.
 
 The four room responses below come from the University of York OpenAIR library.
 Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/

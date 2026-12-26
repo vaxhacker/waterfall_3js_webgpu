@@ -38,6 +38,10 @@ export class LoadedScenes {
   set(owner: object, settings: Settings) {
     this.scenes.set(owner, { ...settings })
   }
+  /** Whoever goes on from here says how the scene was. */
+  forget(owner: object) {
+    this.scenes.delete(owner)
+  }
   /** A session snapshot stores the edited scene. Fall back to its own
    * preset only when its original comparison point is gone. */
   usePresetIfMissing(owner: object, index: number, settings: Settings) {

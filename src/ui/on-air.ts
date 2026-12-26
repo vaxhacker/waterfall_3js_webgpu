@@ -52,8 +52,9 @@ export class OnAir extends LitElement {
     if (address) this.broadcast?.setAddress(address.value)
     const field = this.renderRoot.querySelector<HTMLInputElement>('input[name=key]')
     const pasted = field?.value ?? ''
-    // Leave nothing on the page for the stream to show.
-    if (field) field.value = ''
+    // Leave nothing on the page for the stream to show. After a mistake in the
+    // address there is no stream, and the key is still needed.
+    if (field && this.broadcast?.url) field.value = ''
     void this.broadcast?.start(pasted)
   }
 
@@ -123,7 +124,7 @@ export class OnAir extends LitElement {
             ${Object.entries(streamSizes).map(([id, { label }]) =>
               html`<option value=${id} .selected=${id === (broadcast?.size ?? '720p30')}>${label}</option>`)}
           </select></label>
-          <label class="check"><input type="checkbox" .checked=${live(broadcast?.sound ?? true)}
+          <label class="check" title="Hold the speaker button to set a separate stream volume"><input type="checkbox" .checked=${live(broadcast?.sound ?? true)}
             @change=${(e: Event) => broadcast?.setSound((e.target as HTMLInputElement).checked)} />
             ${brand.name} sound${!broadcast?.sound || this.audible ? '' : ' (now off)'}</label>
         </div>
@@ -131,7 +132,7 @@ export class OnAir extends LitElement {
         <p class="status" role="status" ?data-failed=${!busy && !!broadcast?.message}>${broadcast?.status}${broadcast?.onAir
           ? broadcast.picture.background ? ' You can close this window or use another tab.' : ' Keep this tab visible.' : ''}</p>
         ${busy ? html`<button type="button" class="stop" @click=${() => broadcast?.stop()}>Stop stream</button>`
-          : html`<button class="go">Stream</button>`}
+          : html`<button class="go" ?disabled=${broadcast?.recovering}>Stream</button>`}
         <p class="private"><b>Nothing goes to The Waterfall Co.</b> There is no server of ours in between. Your browser sends the
           stream and your key straight to ${broadcast?.address === undefined ? 'Twitch' : 'the address you enter'}, and forgets the key when you close or reload the page.</p>
       </div>

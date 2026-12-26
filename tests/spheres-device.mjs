@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Works the sleeve against the running simulation, through the same .base
@@ -12,9 +13,18 @@ export async function checkSpheres(page) {
   const strip = () => studio.locator('.strip strong').textContent()
   const frames = () => studio.locator('record-sleeve').evaluate(el => el.painter?.frames ?? 0)
   const settle = () => page.waitForTimeout(140)
+  const button = name => role('button', name)
+  const choose = name => button(name).click()
+  const picture = async name => {
+    if (!process.env.SPHERES_PICTURES || !await studio.locator('record-sleeve canvas').count()) return
+    await page.mouse.move(page.viewportSize().width - 2, 20)
+    await settle()
+    await studio.screenshot({ path: process.env.SPHERES_PICTURES + '/' + name + '.png' })
+  }
   /** Wait until the picture has settled. */
   const rest = () => studio.locator('record-sleeve').evaluate(async el => {
-    for (let same = 0, was = ''; same < 4;) {
+    for (let same = 0, was = '', tries = 0; same < 4; tries++) {
+      if (tries > 140) throw new Error('Spheres frame did not settle')
       await new Promise(resolve => setTimeout(resolve, 60))
       const now = JSON.stringify(el.frame)
       same = now === was ? same + 1 : 0
@@ -47,6 +57,15 @@ export async function checkSpheres(page) {
     assert.equal(await view.evaluate(el => el.edits.length), 0)
     assert.equal(await studio.locator('orb-stop').count(), 0)
 
+    assert.equal(await button('Place').getAttribute('aria-pressed'), 'true')
+    assert.equal(await studio.locator('.choices button').count(), 9)
+    assert.equal(await button('Remove sphere').isDisabled(), true)
+    await choose('Drips')
+    await choose('Off')
+    assert.equal(await base('orbCount'), 0)
+    await view.evaluate(el => { el.edits.length = 0 })
+    await choose('Dials')
+
     // An LFO, a macro or a tour can bring spheres into an empty scene. The
     // picture reads other live values itself, without a redraw of the controls.
     await role('slider', 'Sphere radius').focus()
@@ -62,14 +81,17 @@ export async function checkSpheres(page) {
       el.renders = 0
       el.render = () => { el.renders++; return render.call(el) }
     })
-    assert.deepEqual(await live({ orbCount: 3 }), [false, 3, 1])
-    assert.deepEqual(await live({ orbCount: 4, orbHue: 200 }), [false, 3, 1])
+    assert.deepEqual(await live({ orbCount: 3 }), [false, 2, 1])
+    assert.deepEqual(await live({ orbCount: 4, orbHue: 200 }), [false, 2, 1])
     assert.deepEqual(await live({ orbCount: 0, orbHue: 200 }), [true, 0, 2])
     assert.equal(await view.evaluate(el => el.edits.length), 0)
 
     await role('button', 'Add the first sphere').click()
-    assert.deepEqual(await view.evaluate(el => el.edits), [{ orbCount: 1 }])
-    await studio.locator('orb-stop.centre .stop').waitFor()
+    assert.equal(await base('orbCount'), 1)
+    assert.equal(await view.evaluate(el => el.edits.length), 1)
+    assert.equal(await base('riverEnabled'), false)
+    await studio.locator('orb-stop.stretch .stop').waitFor()
+    assert.equal(await studio.locator('orb-stop.centre').count(), 0)
     assert.equal(await studio.locator('maker-mark').getAttribute('aria-label'), 'Waterfall Co.')
 
     // Every setting has a control on the line of the index that search opens.
@@ -79,8 +101,11 @@ export async function checkSpheres(page) {
     assert.equal(await lines.count(), 11)
     for (let i = 0; i < 11; i++) {
       await lines.nth(i).click()
-      const shown = await studio.locator('section').evaluate(el => [...el.querySelectorAll('flow-slider')].map(row => row.param))
+      const shown = await studio.locator('section').evaluate(el => [...el.querySelectorAll('[data-key]')].map(row => row.dataset.key))
       assert.equal(String(shown.length), await lines.nth(i).locator('b').textContent())
+      assert.equal(await lines.nth(i).getAttribute('aria-label'), await studio.locator('section').getAttribute('aria-label'))
+      assert.ok(await lines.nth(i).getAttribute('aria-description'))
+      assert.equal(await studio.locator('.sw button:not([aria-description]), .sw button[tabindex="-1"]').count(), 0)
       const fits = await studio.evaluate(el => el.shadowRoot.querySelector('section').getBoundingClientRect().bottom <= el.shadowRoot.querySelector('.strip').getBoundingClientRect().top + 1)
       assert.ok(fits, `Line ${i + 1} runs into the strip`)
       seen.push(...shown)
@@ -91,7 +116,14 @@ export async function checkSpheres(page) {
       assert.equal(await studio.evaluate(el => el.shadowRoot.activeElement?.param), key)
       assert.equal(await studio.locator('.strip parameter-routes').evaluate(el => el.param), key)
     }
+    for (const key of ['orbX', 'orbY', 'orbZ', 'orbAnchor', 'orbClear', 'orbAlong', 'orbAcross']) {
+      assert.ok(await studio.evaluate((el, key) => el.reveal(key), key))
+      assert.equal(await studio.evaluate(el => el.shadowRoot.activeElement?.dataset.setting), key)
+      assert.equal(await studio.locator('.strip parameter-routes').evaluate(el => el.param), key)
+      assert.equal(await studio.locator('flow-slider[data-key="' + key + '"]').count(), 0)
+    }
     assert.equal(await studio.evaluate(el => el.reveal('flow')), false)
+    await picture('dials')
 
     // Each stop moves its own settings and follows the pointer.
     await patch({ orbDrift: 0, orbPulse: 0, orbElastic: 0, orbOrbit: 0 })
@@ -113,17 +145,6 @@ export async function checkSpheres(page) {
     assert.deepEqual(await fresh(), ['orbStretch'])
     assert.ok(await base('orbStretch') > 1.1)
     await patch({ orbStretch: 1 })
-    const middle = await rest(), [across, up] = await pull('centre', 24, -20)
-    near(across, 24)
-    near(up, -20)
-    assert.deepEqual(await fresh(), ['orbX', 'orbY'])
-    // Let go, the group stays there.
-    const put = await rest()
-    near(put.x, middle.x + 24)
-    near(put.y, middle.y - 20)
-    near(put.scale, middle.scale)
-    assert.ok(await base('orbX') > 0 && await base('orbY') > 2.7)
-    await patch({ orbX: 0, orbY: 2.7 })
     const outward = await studio.locator('orb-stop.tether').evaluate(el => el.hasAttribute('data-back') ? -1 : 1)
     near((await pull('tether', 14 * outward, 0))[0], 14 * outward)
     assert.deepEqual(await fresh(), ['orbTether'])
@@ -131,17 +152,18 @@ export async function checkSpheres(page) {
     await patch({ orbTether: 1.14 })
 
     // Escape puts a drag back. Arrows and typed values are exact.
-    const held = await studio.locator('orb-stop.centre .stop').boundingBox()
+    const stretch = 'Vertical stretch, on the picture'
+    const held = await studio.locator('orb-stop.stretch .stop').boundingBox()
     await page.mouse.move(held.x + 10, held.y + 10)
     await page.mouse.down()
-    await page.mouse.move(held.x + 50, held.y - 20)
-    assert.notEqual(await base('orbX'), 0)
+    await page.mouse.move(held.x + 10, held.y - 15)
+    assert.notEqual(await base('orbStretch'), 1)
     await page.keyboard.press('Escape')
     await page.mouse.up()
-    assert.deepEqual([await base('orbX'), await base('orbY')], [0, 2.7])
-    await role('slider', 'Sphere height, on the picture').press('ArrowUp')
-    await role('slider', 'Sphere height, on the picture').press('Shift+ArrowRight')
-    assert.deepEqual([await base('orbX'), await base('orbY')], [.1, 2.71])
+    assert.equal(await base('orbStretch'), 1)
+    await role('slider', stretch).press('ArrowUp')
+    assert.ok(await base('orbStretch') > 1)
+    await patch({ orbStretch: 1 })
     await role('button', 'Edit value · Tether frequency, on the picture').click()
     await role('textbox', 'Exact value · Tether frequency, on the picture').fill('2.5')
     await page.keyboard.press('Enter')
@@ -153,40 +175,96 @@ export async function checkSpheres(page) {
     assert.equal(await base('orbSatellites'), 2)
     assert.equal(await strip(), 'Satellite beads')
     await role('button', 'LFO B · Satellite beads').click()
-    await role('button', 'Sidechain · Satellite beads').click()
+    await toggleSidechain(role('button', 'Sidechain · Satellite beads'))
     assert.deepEqual(await view.evaluate(el => el.maps.map(map => [map.key, map.bit])), [['orbSatellites', 2], ['orbSatellites', 16]])
     await role('button', 'Pin Satellite beads').click()
     await role('button', 'Unpin Satellite beads').click()
 
-    // The slider moves the group and nothing else. The River button also opens
-    // the channel, and says so. Lip leaves it open.
-    await role('slider', 'Anchor blend').press('End')
-    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, false])
-    assert.match(await role('button', 'River').getAttribute('data-tip'), /^Enable the river/)
-    await role('slider', 'Across channel, on the picture').press('ArrowRight')
-    assert.equal(await base('orbAcross'), .1)
-    await role('button', 'Pool').click()
-    await role('button', 'River').click()
+    // Placement is a single named edit. Selecting it with the keyboard or
+    // clicking it again is deterministic. Only upstream enables the river.
+    await choose('Place')
+    assert.equal(await studio.locator('orb-stop').count(), 0)
+    const before = await view.evaluate(el => el.edits.length)
+    await button('Left bank').press('Enter')
+    const left = await base('orbX')
+    assert.equal(await view.evaluate(el => el.edits.length), before + 1)
+    await choose('Right bank')
+    assert.ok(await base('orbX') > left)
+    await choose('Left bank')
+    assert.equal(await base('orbX'), left)
+    await choose('Skim')
+    const low = await base('orbY')
+    await choose('High mist')
+    assert.ok(await base('orbY') > low)
+    await choose('Spray')
+    await choose('Pool')
+    await choose('Auto place')
+    assert.equal(await base('riverEnabled'), false)
+    assert.match(await button('Bend').getAttribute('aria-description'), /Turns on the river/)
+    await choose('Bend')
     assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, true])
-    await role('button', 'Lip').click()
+    const bend = await base('orbAlong')
+    await choose('Source')
+    assert.ok(await base('orbAlong') > bend)
+    await choose('Lip')
     assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [1, true])
-    await role('button', 'Pool').click()
+    await choose('Pool')
+    await choose('Add sphere')
+    assert.equal(await base('orbCount'), 2)
+    await rest()
+    await picture('place')
+    await choose('Remove sphere')
+    assert.equal(await base('orbCount'), 1)
+
+    await patch({ orbMirror: .77, orbHue: 93, orbDrip: 2.5 })
+    await choose('Motion')
+    for (const name of ['Still', 'Float', 'Breathe', 'Sway', 'Bob', 'Tumble', 'Swarm', 'Reverse', 'Orbit']) {
+      await choose(name)
+      assert.equal(await button(name).getAttribute('aria-pressed'), 'true', name)
+      assert.deepEqual([await base('orbCount'), await base('orbMirror'), await base('orbHue'), await base('orbDrip')], [1, .77, 93, 2.5])
+    }
+    assert.equal(await base('orbLead'), 0)
+    assert.ok(await base('orbOrbit') > 0)
+    await rest()
+    await picture('motion')
+    await choose('Drips')
+    for (const name of ['Off', 'Dew', 'Drops', 'Rain', 'Pour', 'Threads']) {
+      await choose(name)
+      assert.equal(await button(name).getAttribute('aria-pressed'), 'true', name)
+      assert.equal(await base('orbDrip') > 0, name !== 'Off')
+      assert.ok(await base('orbOrbit') > 0)
+    }
+    const rate = await base('orbDrip')
+    await role('slider', 'Drip rate').press('ArrowRight')
+    assert.ok(await base('orbDrip') > rate)
+    assert.equal(await studio.locator('.quick header span').textContent(), 'Custom')
+    assert.equal(await strip(), 'Drip rate')
 
     // The bank's own presets.
     const presets = studio.locator('preset-picker select')
     await presets.selectOption('Glass torus')
     assert.deepEqual([await base('orbRibbons'), await base('orbHalfTurns')], [1, 0])
 
+    await choose('Threads')
+    await view.evaluate(el => { el.sim.spheres.dripPhase = 1.88 })
+    await rest()
+    await picture('drips')
+    assert.ok(await studio.locator('record-sleeve').evaluate(el => el.field.hung > 0))
+
     // Paint only when something on the sleeve is different.
     if (await studio.locator('record-sleeve canvas').count()) {
-      await patch({ orbRipple: 0, orbShimmer: 0 })
+      await patch({ orbRipple: 0, orbShimmer: 0, orbDrip: 0, orbBandYaw: 0 })
       await rest()
       const still = await frames()
       await page.waitForTimeout(400)
       assert.equal(await frames(), still)
+      await patch({ orbBandYaw: 45 })
+      await rest()
+      const turned = await frames()
+      assert.ok(turned > still, 'turning a paused torus repaints the sleeve')
       await patch({ orbMirror: .8 })
       await page.waitForTimeout(200)
-      assert.ok(await frames() > still)
+      assert.ok(await frames() > turned)
       await view.evaluate(el => { el.style.display = 'none' })
       await patch({ orbMirror: .2 })
       await page.waitForTimeout(200)
@@ -219,10 +297,146 @@ export async function checkSpheres(page) {
     // A phone shows one name at a time, and a list for the index.
     await page.setViewportSize({ width: 390, height: 844 })
     await view.evaluate(el => { el.style.width = '374px' })
+    await choose('Place')
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+      await button('Left bank').tap()
+      const x = await base('orbX')
+      await button('Right bank').tap()
+      assert.ok(await base('orbX') > x)
+      await button('Motion').tap()
+      await button('Breathe').tap()
+      assert.ok(await base('orbPulse') > 0)
+      await button('Place').tap()
+    }
+    await choose('Pool')
+    await rest()
+    await picture('phone-place')
+    for (const width of [304, 344, 374, 505, 570, 640]) {
+      await page.setViewportSize({ width: width + 16, height: 644 })
+      await view.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+      for (const mode of ['Place', 'Motion', 'Drips']) {
+        await choose(mode)
+        await settle()
+        const problems = await studio.evaluate(el => {
+          const root = el.shadowRoot, box = node => node.getBoundingClientRect()
+          const sheet = box(root.querySelector('article')), footer = box(root.querySelector('.presets'))
+          return [...root.querySelectorAll('.quick button, .quick flow-slider')].filter(node => {
+            const r = box(node)
+            return r.right > sheet.right + 1 || r.left < sheet.left || r.bottom > footer.top + 1 ||
+              node.scrollWidth > node.clientWidth + 1 || (node.closest('.choices') && r.height < 40)
+          }).map(node => node.getAttribute('aria-label') ?? node.dataset.key ?? node.innerText)
+        })
+        assert.deepEqual(problems, [], mode + ' ' + width)
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 700 })
+    await view.evaluate(el => { el.style.width = '304px' })
+    await choose('Dials')
+    const overlap = await studio.evaluate(async el => {
+      const lost = []
+      for (let i = 0; i < 11; i++) {
+        el.page = i
+        await el.updateComplete
+        for (const row of el.shadowRoot.querySelectorAll('section flow-slider')) {
+          const label = row.shadowRoot.querySelector('label span')
+          const control = row.querySelector('.sw') ?? row.shadowRoot.querySelector('precise-value')
+          if (label.getBoundingClientRect().right > control.getBoundingClientRect().left + 1) lost.push(row.param)
+        }
+      }
+      return lost
+    })
+    assert.deepEqual(overlap, [], 'narrow dial labels clear the count buttons and values')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await view.evaluate(el => { el.style.width = '374px' })
+    await choose('Dials')
+    assert.ok(await studio.locator('.pick select').getAttribute('aria-description'))
     await studio.locator('.pick select').selectOption({ index: 5 })
     assert.equal(await studio.locator('section flow-slider').count(), 10)
     await role('slider', 'Vertical stretch, on the picture').focus()
     assert.equal(await studio.locator('orb-stop .note:visible').count(), 1)
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+      await rest()
+      const client = await page.context().newCDPSession(page)
+      try {
+        const box = await studio.locator('orb-stop.stretch .stop').boundingBox()
+        const x = box.x + box.width / 2, y = box.y + box.height / 2
+        const start = await base('orbStretch')
+        const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await touch('touchStart', [{ x, y }])
+        await touch('touchMove', [{ x, y: y - 24 }])
+        await touch('touchEnd', [])
+        assert.ok(await base('orbStretch') > start, 'touch drag stretches the form')
+        assert.deepEqual(await view.evaluate(el => Object.keys(el.edits.at(-1))), ['orbStretch'])
+        await patch({ orbStretch: start })
+      } finally {
+        await client.detach()
+      }
+    }
+    await choose('Remove sphere')
+    await studio.locator('.empty').waitFor()
+    await choose('Motion')
+    await choose('Bob')
+    assert.equal(await base('orbCount'), 1)
+    assert.ok(await base('orbHeight') > await base('orbWidth'))
+
+    // A phone shot can be too narrow for an existing ring. Auto never
+    // resizes the artwork. Only the separate Fit group command may do so.
+    await patch({ orbCount: 9, orbSatellites: 0, orbRadius: 2.2, orbWidth: 6, orbHeight: 2, orbDepth: 1,
+      orbDrift: .08, orbOrbit: .1, orbLead: 0, orbAnchor: 0, orbStretch: 1, orbRoll: 0, orbYaw: 0,
+      orbRibbons: 0, orbRing: 1, orbElastic: 0, orbPulse: 0, orbSpread: 0 })
+    const shot = await view.evaluate(el => {
+      const rig = new window.model.CameraRig()
+      rig.frame(el.base)
+      rig.arrival = el.base.settle
+      rig.reducedMotion = true
+      rig.update(390 / 844, el.base.fov, 0, el.base, el.sim.terrain)
+      el.rig = rig
+      return rig.vp.toArray()
+    })
+    await choose('Place')
+    await choose('Auto place')
+    assert.equal(await base('orbRadius'), 2.2)
+    await button('Fit group').waitFor()
+    await choose('Motion')
+    await button('Fit group').waitFor()
+    const edits = await view.evaluate(el => el.edits.length)
+    await choose('Fit group')
+    assert.equal(await view.evaluate(el => el.edits.length), edits + 1)
+    assert.ok(await base('orbRadius') < 2.2)
+    assert.deepEqual([await base('orbCount'), await base('orbOrbit')], [9, .1])
+    assert.deepEqual(await view.evaluate(el => el.rig.vp.toArray()), shot)
+    assert.equal(await button('Fit group').count(), 0)
+    assert.equal(await studio.locator('.quick p').textContent(), 'Group sized to fit this view.')
+    await choose('Place')
+    assert.equal(await button('Auto place').getAttribute('aria-pressed'), 'true')
+    await choose('Motion')
+    await choose('Sway')
+    await choose('Place')
+    assert.equal(await button('Auto place').getAttribute('aria-pressed'), 'true')
+
+    // The requested motion cannot start at this size. Nothing changes
+    // until Fit applies the requested path and its placement in one edit.
+    await choose('Motion')
+    await patch({ orbCount: 0, orbSatellites: 15, orbRadius: 3.6, orbStretch: 2.8, orbGap: 3, orbBead: .6 })
+    const beforeBlocked = await view.evaluate(el => el.edits.length)
+    await choose('Orbit')
+    assert.equal(await view.evaluate(el => el.edits.length), beforeBlocked)
+    assert.equal(await base('orbCount'), 0)
+    await choose('Fit Orbit')
+    assert.equal(await view.evaluate(el => el.edits.length), beforeBlocked + 1)
+    assert.deepEqual([await base('orbCount'), await base('orbSatellites')], [1, 15])
+    assert.ok(await base('orbRadius') < 3.6)
+    assert.ok(await base('orbWidth') < 1.65)
+    assert.equal(await button('Orbit').getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await view.evaluate(el => el.rig.vp.toArray()), shot)
+    const fittedWidth = await base('orbWidth')
+    await choose('Place')
+    await choose('Auto place')
+    await choose('Motion')
+    assert.equal(await base('orbWidth'), fittedWidth)
+    assert.equal(await button('Orbit').getAttribute('aria-pressed'), 'true', 'moving keeps the fitted orbit')
+    await patch({ orbWidth: fittedWidth + .1 })
+    assert.equal(await studio.locator('.quick header span').textContent(), 'Custom')
   } finally {
     await view.evaluate(el => el.remove())
     await page.setViewportSize(viewport)

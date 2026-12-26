@@ -20,7 +20,9 @@ path { vector-effect: non-scaling-stroke; }
 .fine { stroke: #ffffff80; stroke-width: 1px; }
 .main { stroke: #fff; stroke-width: 1.4px; }
 .fill { stroke: var(--arc-ink, #fff); stroke-width: 2.5px; }
+/* An inline path has no touch-action, and the page would scroll instead. */
 .hit {
+  display: block;
   stroke: transparent;
   stroke-width: 26px;
   pointer-events: stroke;

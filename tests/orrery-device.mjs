@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 const bodies = ['sun', 'moon', 'planet', 'B', 'C', 'lunar']
@@ -787,7 +788,7 @@ async function checkRouting(page) {
   const row = o.host.locator('parameter-routes')
   await row.getByRole('button', { name: /^Pin / }).click()
   await row.locator('button[data-bit="1"]').click()
-  await row.locator('button[data-bit="16"]').click()
+  await toggleSidechain(row.locator('button[data-bit="16"]'))
   await exact('orreryRate', -.0017)
   await use('orreryTide')
   await row.locator('button[data-bit="4"]').click()

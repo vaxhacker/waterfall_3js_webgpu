@@ -6,11 +6,11 @@ import { chromium } from 'playwright-core'
 
 // Whole scenes as they leave the app, without a sound device. The other Node
 // tests see single parts and stayed green with a silent, broken or 3 dB
-// louder output. Pairs of scenes play with a cut between them, so that the
-// first one has to let go. Update a level when a scene is changed on purpose.
+// louder output. Compare both paths with the same scenes in 1.10.2.
+// Editing the playing deck keeps its state. A cut starts a fresh deck.
 const pairs = [
-  [['First World.wrl', -22.9], ['Into K-Space', -26]],
-  [['Radio at the Narrows', -21.5], ['Sodium Over the Cut', -24.8]],
+  { names: ['First World.wrl', 'Into K-Space'], edit: [-22.9, -26], cut: [-22.9, -26.4] },
+  { names: ['Radio at the Narrows', 'Sodium Over the Cut'], edit: [-21.5, -24.8], cut: [-21.5, -23.6] },
 ]
 const rate = 48000, half = 2.5
 
@@ -25,6 +25,7 @@ async function soundPage(t) {
     stdin: {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
+        export { SlideTrack } from './src/sim/slides'
         export { rooms as reverbRooms } from './src/sim/reverb-design'
         export { eventLog } from './src/sim/event-log'
         export { liveSettings } from './src/sim/modulation'
@@ -49,13 +50,14 @@ async function soundPage(t) {
 test('whole scenes play without a hole or a bad sample, at their level, and stop with their scene', async (t) => {
   const { page, source } = await soundPage(t) ?? {}
   if (!page) return
-  for (const pair of pairs) {
-    const result = await page.evaluate(renderPair, { source, names: pair.map(([name]) => name), rate, half })
-    const info = `${pair.map(([name]) => name).join(', then ')}: ${JSON.stringify(result)}`
+  for (const { names, edit, cut } of pairs) for (const jump of [false, true]) {
+    const result = await page.evaluate(renderPair, { source, names, rate, half, jump })
+    const info = `${jump ? 'Cut' : 'Edit'} · ${names.join(', then ')}: ${JSON.stringify(result)}`
+    assert.equal(result.cuts, jump ? 1 : 0, info)
     assert.equal(result.bad, 0, `Samples that are not numbers in ${info}`)
     assert.deepEqual(result.holes, [], `Silence at these seconds in ${info}`)
-    for (const [i, [name, level]] of pair.entries())
-      assert.ok(Math.abs(result.levels[i] - level) < 1, `${name} plays at ${result.levels[i]} dBFS, not ${level}. ${info}`)
+    for (const [i, level] of (jump ? cut : edit).entries())
+      assert.ok(Math.abs(result.levels[i] - level) < 1, `${names[i]} plays at ${result.levels[i]} dBFS, not ${level}. ${info}`)
     assert.ok(result.started > 20, info)
     assert.equal(result.endless, 0, `Firefox and Safari ignore the start of a loop without an end. ${info}`)
     assert.equal(result.running, 0, `Sources that never stop in ${info}`)
@@ -204,7 +206,7 @@ test('a water recording that did not load is asked for once in each scene until 
 })
 
 /** Runs in the page. */
-async function renderPair({ source, names, rate, half }) {
+async function renderPair({ source, names, rate, half, jump }) {
   const { SoundMixer, areaResponse, liveSettings, preset, presets, riverFlow } =
     await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
   let seed = 77
@@ -215,7 +217,7 @@ async function renderPair({ source, names, rate, half }) {
   const ctx = new OfflineAudioContext(2, 2 * half * rate, rate)
   // Notes end by themselves. What plays on until it is told to stop has to be told.
   const running = new Set()
-  let started = 0, endless = 0
+  let started = 0, endless = 0, cuts = 0
   for (const make of ['createOscillator', 'createConstantSource', 'createBufferSource']) {
     const native = ctx[make].bind(ctx)
     ctx[make] = () => {
@@ -236,9 +238,15 @@ async function renderPair({ source, names, rate, half }) {
   const mixer = new SoundMixer(ctx)
   const scenes = names.map((name) => preset(presets.findIndex((scene) => scene.name === name)))
   const clock = { value: 0, readTick: mixer.readTick }
+  // At 25 ticks/s the 2.5 s boundary lies between two ticks.
+  // Cut on the same tick that first reads the second scene.
+  const cut = Math.ceil(half * 25)
   async function tick(i) {
-    const time = i / 25, base = scenes[+(time >= half)]
-    if (i === half * 25) mixer.jump(...scenes)
+    const time = i / 25, base = scenes[+(i >= cut)]
+    if (jump && i === cut) {
+      mixer.jump(...scenes)
+      cuts++
+    }
     const s = liveSettings(base, { signalTime: time, time: time * base.timeScale }, clock)
     mixer.update(riverFlow(s) * (1 - s.freeze / 100), s.frameRadius || 10, s, time * base.timeScale,
       base.audioArea ? areaResponse(base) : undefined)
@@ -275,5 +283,39 @@ async function renderPair({ source, names, rate, half }) {
     const side = Math.min(Math.max(...power.slice(i - 4, i)), Math.max(...power.slice(i + 1, i + 5)))
     return side > 1e-7 && level < side * 1e-4 ? [i / 200] : []
   })
-  return { levels, bad, holes: holes.slice(0, 5), started, endless, running: running.size }
+  return { levels, bad, holes: holes.slice(0, 5), cuts, started, endless, running: running.size }
 }
+
+test('a video transition keeps both listeners on their own stages until B takes over', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const trace = await page.evaluate(async (source) => {
+    const { SoundMixer, SlideTrack, defaults } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const a = { ...defaults, audioLevel: 75, audioCarrier: 100, audioCarrierHz: 110, audioMixCarrierSolo: 1 }
+    const b = { ...a, audioCarrierHz: 165 }
+    const ctx = new OfflineAudioContext(2, 48000, 48000)
+    const visits = []
+    const mixer = new SoundMixer(ctx, (s, other) => { visits.push([s.audioCarrierHz, other]) })
+    const track = new SlideTrack()
+    const exit = { mode: 'Video transition', video: { name: 'Page peel' }, hold: 0, out: .125, in: .375 }
+    mixer.update(0, 6, a, 0)
+    await mixer.ready
+    const updates = [0, .125, .25, .375, .5].map((offset, i) => ctx.suspend(.2 + offset).then(async () => {
+      const frame = track.advance(i ? .125 : 0, 0, a, exit, 1, b)
+      mixer.transition(a, frame)
+      mixer.update(0, 6, frame.settings, .2 + offset)
+      await mixer.ready
+      return ctx.resume()
+    }))
+    const [pcm] = await Promise.all([ctx.startRendering(), ...updates])
+    mixer.close()
+    const signal = pcm.getChannelData(0)
+    const peaks = Array.from({ length: 8 }, (_, i) =>
+      signal.slice((i + 2) * 4800, (i + 3) * 4800).reduce((peak, v) => Math.max(peak, Math.abs(v)), 0))
+    return { visits, peaks }
+  }, source)
+  const pair = [[110, false], [165, true]]
+  assert.deepEqual(trace.visits, [...pair, ...pair, ...pair, ...pair, [165, false]])
+  assert.ok(trace.peaks.every(peak => peak > .001), JSON.stringify(trace.peaks))
+})

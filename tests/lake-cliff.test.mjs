@@ -472,10 +472,11 @@ test('a plant without a place here says so', () => {
 })
 
 test('where FOUNDRY or a machine takes the cliff away, the bank and its plants are back, and nothing says otherwise', () => {
-  const plants = [8, 9, 20] // grass, shrubs and the branches that climb the bank
+  const plants = [8, 9] // grass and shrubs
   for (const cut of [{ citySluice: 2 }, { cityBasin: 4 }, { machineCut: 1, machineArms: 2 }]) {
     const s = { ...lake, foliage: true, hemp: 80, shrubs: 60, grass: 60, branchCover: 1, ...cut }, [name] = Object.keys(cut)
-    const { vertices, solidCount } = m.prepare(s, true), kinds = new Set()
+    const { vertices, solidCount, terrain } = m.prepare(s, true), kinds = new Set()
+    assert.ok(terrain.vines.spans.leaf.at(-1) > terrain.vines.spans.leaf[0], `${name}: branches climb the bank`)
     for (let i = solidCount * 8; i < vertices.length; i += 8) kinds.add(Math.floor(vertices[i + 6]))
     assert.ok(plants.every((kind) => kinds.has(kind)), name)
     for (const key of ['hemp', 'shrubs', 'grass', 'hempWidth']) assert.doesNotMatch(m.instrumentEntry(key, s).hint ?? '', /lake cliff/i, `${name} ${key}`)

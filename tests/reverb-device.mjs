@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Drive the real Lit controls in the interface fixture. The test supplies
@@ -26,7 +27,7 @@ export async function checkReverbDevice(page) {
       audioMixFallsDry: -60,
       routes: { audioTail: 4 },
     }
-    const chain = { base: () => device.baseSettings ?? device.settings }
+    const chain = new window.model.Sidechain(() => undefined, () => device.baseSettings ?? device.settings)
     device.addEventListener('get-chain', (event) => event.detail(chain))
     device.addEventListener('tune', ({ detail }) => {
       device.writes.push(detail)
@@ -116,7 +117,7 @@ export async function checkReverbDevice(page) {
     assert.match(await scope.locator('header').innerText(), /12.00 s cap|12 s cap/)
     await button('Pin Reverb space').click()
     await button('LFO D · Reverb space').click()
-    await button('Sidechain · Tail extension').click()
+    await toggleSidechain(button('Sidechain · Tail extension'))
     assert.deepEqual(await host.evaluate((el) => el.signals), [
       ['pin-setting', 'audioRoom'],
       ['map-lfo', { key: 'audioRoom', bit: 8 }],
@@ -234,7 +235,7 @@ export async function checkReverbDevice(page) {
     assert.match(await scope.locator('header').innerText(), /395 ms/)
     await button('Pin Reverb space').click()
     await button('LFO B · Reverb mix').click()
-    await button('Sidechain · Reverb bypass').click()
+    await toggleSidechain(button('Sidechain · Reverb bypass'))
     await button('Edit value · Tail extension').click()
     await host.getByLabel('Exact value · Tail extension').fill('11.125')
     await host.getByLabel('Exact value · Tail extension').press('Enter')

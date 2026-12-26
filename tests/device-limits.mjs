@@ -1,4 +1,24 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+
+// Saved limits need one origin across navigations. Serve the offline file
+// directly on loopback so the entire build needn't cross the debugging pipe.
+export async function serveOffline(page, url) {
+  const html = await readFile(new URL(url))
+  const version = await readFile('dist/version.json')
+  const server = createServer((req, res) => {
+    const path = req.url.split('?')[0]
+    if (path === '/version.json') return res.writeHead(200, { 'Content-Type': 'application/json' }).end(version)
+    if (path !== '/' && path !== '/index.html') return res.writeHead(204).end()
+    res.writeHead(200, { 'Content-Type': 'text/html' }).end(html)
+  })
+  page.once('close', () => server.close())
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return 'http://127.0.0.1:' + server.address().port + '/'
+}
 
 export async function checkDeviceLimits(page) {
   const app = page.locator('cascade-lab')
@@ -78,6 +98,19 @@ export async function checkDeviceLimits(page) {
   assert.deepEqual(tourFit, [true, true, false], 'single-scene tour holds stay eligible')
   assert.equal(await option('Resolution cap').inputValue(), '960')
   await settle()
+  const virtual = option('Virtualized Geometry'), detail = option('Geometry Detail')
+  const micro = option('Micro Detail'), adaptive = option('Adaptive Performance')
+  assert.equal(await virtual.isChecked(), false)
+  assert.ok(await detail.isDisabled() && await micro.isDisabled() && await adaptive.isDisabled())
+  await virtual.check()
+  await detail.fill('96')
+  await micro.fill('48')
+  await adaptive.uncheck()
+  await settle()
+  assert.deepEqual(await app.evaluate(({lab}) => lab.geometry.options), {
+    enabled: true, detail: 96, micro: 48, adaptive: false,
+  })
+  assert.equal(await profiles.inputValue(), 'Auto fit')
   const before = await positions()
   for(const choice of ['Ultra light', 'Detail 30', 'Balanced','Unrestricted','Auto fit','Laptop']) {
     await selectProfile(choice)
@@ -91,6 +124,13 @@ export async function checkDeviceLimits(page) {
   }
   console.log('Every profile keeps the dialog and its controls stationary')
   // The reflection choice belongs to no profile, and no profile resets it.
+  const rays = option('Water ray tracing')
+  assert.equal(await rays.inputValue(), 'Auto')
+  for (const mode of ['Off', 'High', 'Ultra']) {
+    await rays.selectOption(mode)
+    assert.equal(await app.evaluate(({ lab }) => lab.budget.rays.mode), mode)
+    assert.equal(await app.evaluate(() => localStorage.getItem('cascade.water-rays.v1')), mode)
+  }
   const reflections = option('Ultra pool reflections')
   const half = () => app.evaluate(({ lab }) => [lab.budget.halfReflections, localStorage.getItem('cascade.reflections.v1')])
   assert.equal(await reflections.inputValue(), 'Full size')
@@ -99,9 +139,11 @@ export async function checkDeviceLimits(page) {
     await selectProfile(choice)
     await settle()
     assert.equal(await profiles.inputValue(), choice)
+    assert.equal(await rays.inputValue(), 'Ultra')
     assert.deepEqual(await half(), [true, 'half'], choice)
   }
   assert.equal(await app.evaluate(({ lab }) => /halfReflections|cascade\.reflections/.test(lab.json())), false)
+  await rays.selectOption('Auto')
   await reflections.selectOption({ index: 0 })
   assert.deepEqual(await half(), [false, null])
   await check([1280, 'Low'], 'Laptop')
@@ -192,6 +234,12 @@ export async function checkDeviceLimits(page) {
   assert.equal(await option('Frame cap').inputValue(), '24')
   assert.equal(await option('Render scale').inputValue(), '67')
   assert.equal(await sharpness.inputValue(), '100')
+  assert.ok(await virtual.isChecked())
+  assert.equal(await detail.inputValue(), '96')
+  assert.equal(await micro.inputValue(), '48')
+  assert.equal(await adaptive.isChecked(), false)
+  await virtual.uncheck()
+  assert.ok(await detail.isDisabled())
   const base = page.url().split('?')[0].split('#')[0]
   const saved = await app.evaluate(() => localStorage.getItem('cascade.device.v1'))
   await loaded(base + '?lite=ultra')

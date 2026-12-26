@@ -21,6 +21,11 @@ export class KeepInView implements ReactiveController {
   show() {
     this.kept?.scrollIntoView({ block: 'nearest' })
   }
+  /** Now, and once what was added has all its parts. */
+  follow() {
+    this.show()
+    requestAnimationFrame(() => this.show())
+  }
   private measure() {
     return `${this.watched?.clientHeight} ${this.kept?.clientHeight}`
   }

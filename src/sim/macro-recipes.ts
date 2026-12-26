@@ -1,6 +1,7 @@
 import { hasMixture } from './liquid-mix'
 import { analogKeys } from './analog-design'
 import { drumVelocityKeys } from './break-score'
+import { earlierScenes } from './earlier-scenes'
 import { effectOrder } from './effect-chains'
 import { eqPlan, outputEQDefaults } from './equalizer'
 import { deviceKeys, eqFields } from './insert-design'
@@ -32,7 +33,7 @@ const subjects = [
   'orbitCubic', 'planet', 'moon', 'rings', 'shardCount', 'birds', 'bats', 'fish', 'rays', 'jellies',
   'fungi', 'palms', 'pines', 'barrelCount', 'outfallCount', 'glitter', 'ash', 'groundFog', 'pollen',
   'fireflies', 'lightning', 'keyPower', 'fillPower', 'rimPower',
-  'palaceHeight', 'wizardHat', 'oreForge', 'tideWheel', 'paletteIndexed', 'patternMix', 'branchCover', 'relicGate',
+  'palaceHeight', 'oreForge', 'tideWheel', 'paletteIndexed', 'patternMix', 'branchCover', 'relicGate',
 ] as const satisfies readonly Parameter[]
 
 function composition(s: Partial<Settings>) {
@@ -51,7 +52,14 @@ export function factoryLayout(s: Settings): Layout | undefined {
       const plan = layouts[name]
       if (plan) library.set(composition(options), plan)
     }
-    // Edited copies of scenes that were taken out keep their macros.
+    // Edited copies from before a scene was done over keep its macros.
+    for (const { name, options } of presets) {
+      const plan = layouts[name], earlier = earlierScenes[name]
+      if (!plan || !earlier) continue
+      const was = composition({ ...options, ...earlier })
+      if (!library.has(was)) library.set(was, plan)
+    }
+    // So do those of scenes that were taken out.
     for (const [name, options] of Object.entries(formerSettings as Record<string, Partial<Settings>>)) {
       const plan = layouts[name], is = composition(options)
       if (plan && !library.has(is)) library.set(is, plan)

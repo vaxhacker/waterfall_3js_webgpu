@@ -1,4 +1,5 @@
 import { fieldDials } from './field-design'
+import { fieldMics } from './field-mic-design'
 import { infinity } from './infinity-design'
 import { analog } from './analog-design'
 import { outputEQDefaults, outputEQControls, outputEQAdvice } from './equalizer'
@@ -21,6 +22,8 @@ import { scripture } from './scripture-design'
 import { brin } from './brin-design'
 import { tekher } from './tekher-design'
 import { wf2080 } from './wf2080-design'
+import { wf33 } from './wf33-design'
+import { mood } from './mood-design'
 import { spirit } from './spirit-design'
 import { panFord } from './pan-ford-design'
 import { didgeridoo } from './didgeridoo-design'
@@ -64,6 +67,8 @@ export const audioDefaults = {
   ...scripture.defaults,
   ...panFord.defaults,
   ...wf2080.defaults,
+  ...wf33.defaults,
+  ...mood.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -111,6 +116,7 @@ export const audioDefaults = {
   audioCutoff: 9800,
   audioEcho: 0,
   ...reverbDefaults,
+  ...fieldMics.defaults,
 }
 
 export type AudioDesign = typeof audioDefaults
@@ -142,6 +148,8 @@ export const audioControls = {
   ...scripture.controls,
   ...panFord.controls,
   ...wf2080.controls,
+  ...wf33.controls,
+  ...mood.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -189,6 +197,7 @@ export const audioControls = {
   audioCutoff: ['Tone cutoff', 250, 18000, 10, 'Hz'],
   audioEcho: ['Dotted echo', 0, 100, 1, '%'],
   ...reverbControls,
+  ...fieldMics.controls,
 } as const
 
 export const audioAdvice: Record<keyof AudioDesign, string> = {
@@ -219,6 +228,8 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...scripture.advice,
   ...panFord.advice,
   ...wf2080.advice,
+  ...wf33.advice,
+  ...mood.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,
@@ -269,6 +280,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioCutoff: 'Roll off high frequencies before the echo and reverb sends.',
   audioEcho: 'Add dotted repeats to the direct mix and Room sends. Return A has its own Echo timing and feedback.',
   ...reverbAdvice,
+  ...fieldMics.advice,
 }
 
 function patch(changes: Partial<AudioDesign>): AudioDesign {

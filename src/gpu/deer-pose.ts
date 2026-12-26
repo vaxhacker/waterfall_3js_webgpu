@@ -23,6 +23,8 @@ export interface DeerPose {
   /** The skull against the horizon: nose up, turned to the left of the body, tilted. */
   head: readonly [up: number, left: number, tilt: number]
   jaw: number
+  /** Sideways angle of the lower jaw during a chew. */
+  grind?: number
   /** Left and right ear: turned about its length, and laid back. */
   ears: readonly [left: readonly [turn: number, back: number], right: readonly [turn: number, back: number]]
   /** Eyes: looking up and to the left, and how far the lids are shut. */

@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'
+      export { FallsAudio } from './src/sim/sound'
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
       export { renderSettings } from './src/sim/modulation'
@@ -256,7 +257,7 @@ test('PAN•FORD keeps the echo of a loop note after one played by hand', t => {
 })
 
 /** A real mixer with its decks. `run` plays a scene and says how many notes began. */
-function desk(t, sample) {
+function desk(t, sample, ceiling) {
   browser(t, ['cancelAndHoldAtTime'])
   m.timers.clear()
   t.after(() => m.timers.clear())
@@ -277,7 +278,7 @@ function desk(t, sample) {
   }
   for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'ConstantSource', 'StereoPanner', 'Panner', 'WaveShaper', 'Delay', 'Convolver', 'Analyser', 'DynamicsCompressor', 'ChannelSplitter', 'ChannelMerger', 'IIRFilter'])
     ctx[`create${kind}`] = node
-  const mixer = new m.SoundMixer(ctx, sample)
+  const mixer = new m.SoundMixer(ctx, sample, undefined, undefined, ceiling)
   const run = (seconds, scene, mix) => {
     const before = begun
     for (let i = 0; i < seconds * 50; i++) {
@@ -291,6 +292,110 @@ function desk(t, sample) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('stream meters stay connected between one-second reports, sleep with the mix and detach once', t => {
+  const { ctx, mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const scene = { ...m.defaults, ...silent }
+  run(.08, scene)
+  ctx.createMediaStreamDestination = () => ({ stream: { getAudioTracks: () => [{}] } })
+  const analysers = [], make = ctx.createAnalyser
+  let removed = 0
+  ctx.createAnalyser = () => {
+    const node = make(), since = ctx.currentTime
+    const sample = analysers.length % 2 === 0 ? -.3 : .3
+    node.getFloatTimeDomainData = data => data.fill(ctx.currentTime > since ? sample : 0)
+    analysers.push(node)
+    return node
+  }
+  const send = mixer.levels.stream, unlink = send.disconnect
+  send.disconnect = target => { if (target?.connect) removed++; return unlink.call(send, target) }
+  const live = audio.capture(true)
+  assert.equal(analysers.length, 2, 'start both ears before the first stats report')
+  for (let second = 0; second < 6; second++) {
+    ctx.currentTime += 1
+    assert.ok(live.peak() > .29, 'an opposite-polarity stereo mix is audible')
+  }
+  mixer.silence()
+  assert.equal(live.peak(), 0)
+  live.detach()
+  live.detach()
+  assert.equal(removed, 1)
+  assert.equal(analysers.length, 2)
+})
+
+test('a louder independent stream never lifts the listener ceiling on a shared scene', t => {
+  let ceiling = 15
+  const { mixer, run } = desk(t, undefined, () => ceiling)
+  const { levels } = mixer
+  for (const output of [levels.speakers, levels.stream]) {
+    output.gain.setTargetAtTime = value => { output.gain.value = value }
+    output.gain.setValueAtTime = value => { output.gain.value = value }
+  }
+  const scene = { ...m.defaults, ...silent, audioLevel: 95 }
+  run(.1, scene)
+  levels.route(80, false)
+  const gains = () => [levels.speakers.gain.value, levels.stream.gain.value]
+  assert.deepEqual(gains(), [.15, .8])
+  ceiling = 0
+  run(.1, scene)
+  assert.deepEqual(gains(), [0, .8])
+  levels.route(undefined, false)
+  assert.deepEqual(gains(), [0, 0])
+  ceiling = 15
+  run(.1, { ...scene, audioLevel: 5 })
+  assert.deepEqual(gains(), [.05, .05])
+})
+
+test('real mixer routes the stream separately from a recording during a change of scene', t => {
+  const { ctx, mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const connected = [], detached = []
+  const listen = mixer.output, send = mixer.levels.stream
+  assert.notEqual(listen, send)
+  let serial = 0
+  ctx.createMediaStreamDestination = () => {
+    const track = { id: ++serial }
+    return { id: track.id, stream: { getAudioTracks: () => [track] } }
+  }
+  for (const node of [listen, send]) {
+    node.gain.value = 1
+    node.gain.setTargetAtTime = (value) => { node.gain.value = value }
+    node.connect = target => { if (target.id) connected.push([target.id, node === listen]); return target }
+    node.disconnect = target => { if (target?.id) detached.push(target.id) }
+  }
+  const clip = audio.capture(), live = audio.capture(true)
+  const a = { ...m.defaults, ...silent, audioLevel: 55 }, b = { ...a, audioRoar: a.audioRoar + 5 }
+  run(.12, a)
+  audio.routeStream(55, false)
+  assert.equal(mixer.levels.master, 100)
+  assert.deepEqual([listen.gain.value, send.gain.value], [.55, .55])
+  run(.3, { ...a, audioLevel: 0 })
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [100, 0, .55])
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = b
+  mix.seek(.4)
+  run(.3, a, mix)
+  audio.routeStream(0, false)
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [100, .55, 0])
+  audio.routeStream(90, true)
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [100, 0, .9])
+  assert.deepEqual(connected, [[1, true], [2, false]])
+  live.detach()
+  live.detach()
+  clip.detach()
+  assert.deepEqual(detached, [2, 1])
+  audio.routeStream(undefined, false)
+  assert.deepEqual([listen.gain.value, send.gain.value], [.55, .55])
+  mixer.retire()
+  assert.deepEqual([mixer.levels.master, listen.gain.value, send.gain.value], [undefined, 1, 1])
+  assert.equal(mixer.output, listen)
+  assert.equal(mixer.levels.stream, send)
+})
 
 test('turning Swing in a scene with an LFO keeps the notes', t => {
   const still = { ...m.defaults, ...silent, audioBeat: 80, audioPanFord: 80, audioPanFordNotes: 8, audioPanFordBars: 4, audioPanFordRest: 0, routes: { flow: 1 } }
@@ -344,6 +449,100 @@ test('PAN•FORD plays its first note at once in an A/B mix too', t => {
     const at = mixer.readVoice('PanFord')?.points?.[0][1]
     assert.ok(at - from < .2, `first note after ${at - from} s with the fader at ${position}`)
   }
+})
+
+// With one note every 24 bars, a fresh note on either deck can only be Begin.
+function panDesk(t) {
+  const { ctx, mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioPanFord: 80, audioPanFordBars: 24, audioPanFordNotes: 1 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioRoar: a.audioRoar + 9 }
+  mix.seek(.3)
+  run(3, a, mix)
+  const from = ctx.currentTime
+  const tick = () => run(.04, a, mix)
+  function restarted() {
+    // Read each deck separately, without using the midpoint to decide who played.
+    if (mix.flipped) mix.swap()
+    mix.clearSwitcher()
+    delete mix.coverage
+    const played = []
+    for (const position of [0, 1]) {
+      mix.seek(position)
+      run(.04, a, mix)
+      const at = mixer.readVoice('PanFord')?.points?.[0][1]
+      assert.ok(Number.isFinite(at))
+      if (at > from) played.push(mix.active)
+    }
+    return played
+  }
+  return { mix, mixer, tick, restarted }
+}
+
+for (const mode of ['hard Match', 'through', 'zones', 'Inset']) {
+  test(`PAN•FORD Begin follows the edited deck in ${mode}`, t => {
+    const { mix, mixer, tick, restarted } = panDesk(t)
+    if (mode === 'hard Match') {
+      mix.mode = 'Match'
+      mix.shape.matchBlend = 0
+      mix.seek(.5)
+    } else {
+      if (mode === 'Inset') {
+        mix.switchTo({ name: 'Inset' })
+        mix.holdBaseAudio = false
+      } else mix.coverage = mode
+      mix.seek(.7)
+    }
+    tick()
+    const target = mix.active
+    mixer.beginVoice('PanFord', target)
+    tick()
+    const played = restarted()
+    assert.equal(played.length, 1)
+    assert.ok(played[0] === target)
+  })
+}
+
+test('PAN•FORD Begin keeps its original deck across a swap and a fader move', t => {
+  const { mix, mixer, tick, restarted } = panDesk(t)
+  const target = mix.active
+  const audio = new m.FallsAudio(undefined, undefined, undefined, () => mix.active)
+  audio.studio = mixer
+  audio.beginVoice('PanFord')
+  mix.swap()
+  mix.seek(.1)
+  assert.notEqual(mix.active, target)
+  tick()
+  const played = restarted()
+  assert.equal(played.length, 1)
+  assert.ok(played[0] === target)
+})
+
+test('PAN•FORD Begin never transfers a pending request to a replacement', t => {
+  const { mix, mixer, tick, restarted } = panDesk(t)
+  const old = mix.active
+  mixer.beginVoice('PanFord', old)
+  mix.choose('A', 2)
+  mix.active.settings = { ...old.settings }
+  tick()
+  assert.equal(restarted().length, 0)
+})
+
+test('PAN•FORD Begin waits for the chosen scene instead of restarting its placeholder', t => {
+  const { mix, mixer, tick, restarted } = panDesk(t)
+  const original = mix.active
+  const first = mixer.readVoice('PanFord').points[0][1]
+  mix.choose('A', 2, true)
+  const chosen = mix.active
+  chosen.settings = { ...original.settings }
+  mixer.beginVoice('PanFord', chosen)
+  tick()
+  assert.equal(mixer.readVoice('PanFord').points[0][1], first)
+  mix.arrive(true)
+  tick()
+  const played = restarted()
+  assert.equal(played.length, 1)
+  assert.ok(played[0] === chosen)
 })
 
 test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {

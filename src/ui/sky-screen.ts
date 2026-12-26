@@ -207,7 +207,12 @@ class SkyScreen extends LitElement {
       @pointerdown=${this.start} @pointermove=${this.move}
       @pointercancel=${this.cancel} @pointerup=${this.release} @lostpointercapture=${this.release}
       @keydown=${this.keydown}
-      @input=${(e: Event) => this.edit({ skyYaw: (e.currentTarget as HTMLInputElement).valueAsNumber })}>`
+      @input=${(e: Event) => {
+        const input = e.currentTarget as HTMLInputElement
+        // Chrome also moves a native range to wherever a finger lands.
+        if (this.grab) input.valueAsNumber = s.skyYaw
+        else this.edit({ skyYaw: input.valueAsNumber })
+      }}>`
   }
   private gain(key: 'skyContrast' | 'skyPower') {
     const value = this.live[key]

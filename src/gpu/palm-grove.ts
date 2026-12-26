@@ -7,7 +7,7 @@ import type { Terrain } from '../sim/terrain'
 import { kindRows, kindTable, palmForms } from './palm-kinds'
 import { buildPalms, palmParts, type PalmPart, type Range } from './palm-mesh'
 import { clearFalls, fallsSight, fallsWidth, findGround, growPalms, underPalms, type Palm, type Shrub } from './palm-sites'
-import { palmLens } from './palm-view'
+import { palmLens, viewKey } from './palm-view'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
 /** Trunks of one palm, as the shader draws them. */
@@ -92,7 +92,7 @@ export class PalmGrove {
 
   /** Grow the grove of a scene. `area` names its ground, `roots` the places palms always had. */
   plant(s: Settings, terrain: Terrain, area: string, roots: Float32Array) {
-    const key = [area, Math.floor(s.palms), s.palmPlace, s.plantLayout, redwoodGround(s), ...Object.values(fallsWidth(s)),
+    const key = [area, Math.floor(s.palms), s.palmPlace, s.plantLayout, redwoodGround(s), ...Object.values(fallsWidth(s)), viewKey(s),
       // Also in its old place: a palm in the way of the falls finds another by the starting view.
       palmLens(s), ...[...palmTerrain, ...framingKeys].map((name) => s[name])].join()
     if (this.planted?.terrain !== terrain || this.planted.key !== key) {

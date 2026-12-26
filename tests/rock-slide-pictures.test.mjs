@@ -121,7 +121,9 @@ test('mist rises where a slide meets the pool, and dry rock beside it stays clea
 })
 
 test('liquid metal on a slide mirrors smoothly', when, async () => {
-  const w = await studio('Nickel Orchard', { ...steps, slideGather: .1 })
+  // A floating sphere and its hanging drops cover part of the sample below.
+  // Measure the bands on the slide itself.
+  const w = await studio('Nickel Orchard', { ...steps, slideGather: .1, orbCount: 0 })
   try {
     // Its beds mirror the sky and the ground by turns, in bands across the
     // water. A ring around every grain turned the color as often across them.
@@ -131,7 +133,7 @@ test('liquid metal on a slide mirrors smoothly', when, async () => {
       across += Math.abs(hue(x + 1, y) - hue(x, y))
       down += Math.abs(hue(x, y + 1) - hue(x, y))
     }
-    assert.ok(down > 20000 && across < .62 * down, `${(across / down).toFixed(2)}`)
+    assert.ok(down > 20000 && across < .62 * down, `${(across / down).toFixed(6)}`)
   } finally { w.end() }
 })
 

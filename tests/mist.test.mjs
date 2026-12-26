@@ -42,6 +42,43 @@ test('mist runs only for flowing photographic water that asks for it', async () 
   }
 })
 
+test('drifting air sees the depth behind it, and no pass writes that depth meanwhile', () => {
+  const ctx = setup({ quality: 'High' })
+  const { s, device, renderer, output, maps, rig, sim } = ctx
+  const encoder = device.createCommandEncoder, drawn = []
+  device.createCommandEncoder = () => {
+    const cmd = encoder()
+    return { ...cmd, beginRenderPass(spec) {
+      const pass = cmd.beginRenderPass(spec), depth = spec.depthStencilAttachment
+      let shader, seen
+      return { ...pass,
+        setPipeline(p) { shader = p.fragment?.entryPoint; pass.setPipeline(p) },
+        setBindGroup(id, group) { if (id === 1) seen = group.entries.find(e => e.binding === 2)?.resource; pass.setBindGroup(id, group) },
+        draw(...args) { drawn.push({ shader, depth, seen }); pass.draw(...args) },
+        drawIndexed(...args) { drawn.push({ shader, depth, seen }); pass.drawIndexed(...args) },
+      }
+    } }
+  }
+  try {
+    // Glass drops write depth after the mist, and a campfire before it.
+    for (const patch of [{}, { fire: true }]) {
+      drawn.length = 0
+      renderer.render(output, rig, sim, m.validateSettings({ ...s, impactMist: 40, reflection: 100, ...patch }), 1)
+      const air = drawn.filter(({ shader }) => shader === 'moteFS' || shader === 'particleFS')
+      const direct = air.filter(({ seen, depth }) => seen?.texture === depth.view.texture)
+      assert.ok(direct.some(({ shader }) => shader === 'moteFS') && direct.some(({ shader }) => shader === 'particleFS'))
+      assert.ok(direct.every(({ depth }) => depth.depthReadOnly))
+      const mirrored = air.filter((one) => !direct.includes(one))
+      assert.ok(mirrored.every(({ seen }) => seen?.texture.width === 1), 'the mirror gets an empty depth')
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('mist outlives the water that made it and clears from the pool up', () => {
   // The times below are for water that falls at its normal speed.
   const s = m.validateSettings({ ...m.preset(0), ...misty, flow: 20, pulse: 0, fallDirection: 1 })
@@ -73,7 +110,7 @@ test('a saved scene brings its mist back exactly', () => {
   const copy = new m.Simulation()
   m.restoreScene(saved, new m.CameraRig(), copy)
   assert.deepEqual(copy.transit.snapshot(), sim.transit.snapshot())
-  assert.deepEqual(copy.transit.mistUniforms(), sim.transit.mistUniforms())
+  assert.deepEqual(copy.transit.mistUniforms(s), sim.transit.mistUniforms(s))
   seconds(sim, dry, .5)
   seconds(copy, dry, .5)
   assert.deepEqual(copy.transit.snapshot(), sim.transit.snapshot())

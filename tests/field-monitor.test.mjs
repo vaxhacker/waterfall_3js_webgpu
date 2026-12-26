@@ -48,11 +48,13 @@ const { outputFiles: extras } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/config', 'sim/settings',
+      'sim/night-glass', 'sim/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
       'sim/modulation', 'sim/mixer', 'ui/instrument-catalog', 'ui/mixer-address',
     ].map(name => `export * from './src/${name}'`).join('\n'),
   },
   platform:'node', format:'esm', bundle:true, write:false, minify:true, target:'es2022',
+  define: { AudioWorkletNode: 'FieldDriver' },
+  banner: { js: 'class FieldDriver { constructor(ctx,id,options) { return ctx.processor(id,options) } }' },
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(extras[0].contents).toString('base64')}`)
 
@@ -152,7 +154,167 @@ test('silent optional takes do not fetch and rapid changes cannot resurrect a st
   assert.equal(decodes, 2)
 })
 
-test('each optional recording has source and rights notices, a short preview and a bounded MP3', async () => {
+test('all mic parameters belong to Field, survive sharing and default to dry on legacy scenes', () => {
+  const legacy = { ...m.defaults }
+  for (const key of m.micKeys) {
+    delete legacy[key]
+    assert.equal(m.instrumentFor(key), 'field')
+    assert.ok(m.assignable(key))
+    assert.deepEqual(m.mixerAddress(key), { track: 'Field', device: 'Source' })
+  }
+  assert.deepEqual(m.validateSettings(legacy), m.defaults)
+  assert.equal(m.defaults.audioFieldRigEnable, 0)
+  const changed = { ...m.preset(0), ...m.arrange(5), audioFieldMic8Aim: 75, audioFieldRigWet: 41,
+    audioFieldRigSpace: 2, routes: { audioFieldMic3Height: 4, audioFieldRigWet: 2 } }
+  const patch = JSON.parse(JSON.stringify(m.presetPatch(0, changed)))
+  const read = m.validateSettings(m.restorePatch(0, patch, () => Error('bad')))
+  for (const key of [...m.micKeys, 'routes', 'audioGrains', 'audioLevel', 'audioFieldTake']) assert.deepEqual(read[key], changed[key], key)
+})
+
+function audioGraph() {
+  const connections = new Map(), markers = [], modules = [], processors = []
+  function make(kind, level = 1) {
+    const output = []
+    const node = {
+      kind, gain: { value: level }, offset: { value: 0 },
+      connect(to, from = 0, at = 0) { output.push({ to, from, at }); return to },
+      disconnect(to) {
+        for (let i = output.length - 1; i >= 0; i--) if (!to || output[i].to === to) output.splice(i, 1)
+      },
+    }
+    connections.set(node, output)
+    return node
+  }
+  const ctx = {
+    state: 'running', currentTime: 0, destination: make('output'),
+    audioWorklet: { async addModule(url) { modules.push(url) } },
+    createChannelSplitter: () => make('split'),
+    createChannelMerger: () => make('merge'),
+    createConstantSource() {
+      const node = Object.assign(make('marker'), { start() {}, stop() {} })
+      markers.push(node)
+      return node
+    },
+    processor(id, options) {
+      const node = make('worklet')
+      node.messages = []
+      node.id = id
+      node.options = options
+      node.port = { postMessage(message) { node.messages.push(message) }, close() { node.closed = true } }
+      processors.push(node)
+      return node
+    },
+  }
+  const nodes = { ctx, gain: value => make('gain', value), set(param, value) { param.value = value } }
+  const finish = () => { for (const node of markers.splice(0)) node.onended?.() }
+  return { nodes, ctx, modules, processors, finish, edges: node => connections.get(node) }
+}
+
+test('stereo bypass loads no processor, quad folds by side and the recording strip has no feedback edge', async () => {
+  const { nodes, ctx, modules, processors, finish, edges } = audioGraph()
+  const target = nodes.gain(1)
+  const room = m.createFieldRoom(nodes, target)
+  room.update(m.defaults)
+  const stereo = room.input(2), dry = edges(stereo)[0].to
+  assert.equal(dry.gain.value, 1)
+  assert.equal(modules.length, 0)
+  const quad = room.input(4)
+  assert.equal(quad.channelCount, 4)
+  assert.equal(quad.channelInterpretation, 'discrete')
+  const split = edges(quad)[0].to
+  assert.deepEqual(edges(split).map(({ from, at }) => [from, at]), [[0, 0], [1, 1], [2, 0], [3, 1]])
+  const fold = edges(edges(split)[0].to)[0].to
+  assert.equal(fold.gain.value, .5)
+  assert.equal(edges(fold)[0].to, dry)
+  const s = { ...m.arrange(2), audioFieldRigMix: 50 }
+  room.update(s)
+  assert.equal(room.state(), 'loading')
+  await room.ready
+  assert.equal(room.state(), 'active')
+  const [work] = processors
+  const wet = edges(work)[0].to
+  assert.equal(work.options.numberOfInputs, 2)
+  assert.deepEqual(work.options.outputChannelCount, [2])
+  assert.equal(edges(quad)[1].to, work)
+  assert.equal(edges(quad)[1].at, 1)
+  assert.equal(edges(stereo)[1].at, 0)
+  assert.equal(edges(wet)[0].to, target)
+  assert.equal(edges(dry)[0].to, target)
+  assert.equal(edges(target).length, 0)
+  assert.ok(Math.abs(dry.gain.value - .5) < 1e-6)
+  assert.equal(dry.gain.value + wet.gain.value, 1)
+  work.port.onmessage({ data: new Float32Array(8).fill(.25) })
+  assert.equal(room.levels[7], .25)
+  room.update(m.defaults)
+  assert.equal(dry.gain.value, 1)
+  assert.equal(wet.gain.value, 0)
+  ctx.currentTime = .05
+  room.update(s)
+  finish()
+  assert.equal(room.state(), 'active', 'quick A/B cancels retirement')
+  room.update(m.defaults)
+  finish()
+  assert.ok(work.closed)
+  assert.equal(room.levels[0], 0)
+  assert.equal(edges(stereo).length, 1)
+  assert.equal(edges(quad).length, 1)
+  room.update(s)
+  await room.ready
+  assert.equal(modules.length, 1)
+  processors[1].onprocessorerror()
+  assert.equal(room.state(), 'unavailable')
+  assert.equal(dry.gain.value, 1)
+  room.close()
+  assert.equal(edges(stereo).length, 0)
+  assert.equal(edges(quad).length, 0)
+})
+
+test('unsupported audio worklet leaves the exact direct gain and avoids repeated loads', async () => {
+  const { nodes, ctx } = audioGraph()
+  let loads = 0
+  ctx.audioWorklet.addModule = async () => { loads++; throw Error('unavailable') }
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  room.update(m.arrange(0))
+  await room.ready
+  for (let i = 0; i < 40; i++) room.update(m.arrange(1))
+  assert.equal(room.state(), 'unavailable')
+  assert.equal(loads, 1)
+  room.close()
+})
+
+test('Glass rain is a built-in quad take and survives a saved mic scene', async t => {
+  const take = m.fieldRecordings.findIndex(r => r.name === 'Glass rain')
+  assert.equal(take, 5)
+  const s = { ...m.preset(0), audioFieldTake: take, audioFieldRigEnable: 1 }
+  const read = m.validateSettings(m.restorePatch(0, m.presetPatch(0, s), () => Error('bad patch')))
+  assert.equal(read.audioFieldTake, take)
+  assert.equal(read.audioFieldRigEnable, 1)
+  assert.equal(m.fieldRecordings.filter(r => r.channels === 4).length, 1)
+  const files = []
+  const before = globalThis.document
+  globalThis.document = { getElementById: () => null }
+  t.after(() => {
+    if (before === undefined) delete globalThis.document
+    else globalThis.document = before
+  })
+  t.mock.method(globalThis, 'fetch', async url => {
+    files.push(url)
+    return new Response(new Uint8Array([1, 2, 3]))
+  })
+  let channels = 2
+  const ctx = { sampleRate: 48000, decodeAudioData: async () => ({ duration: 24, numberOfChannels: channels }) }
+  const shelf = m.fieldLibrary(ctx, () => Promise.resolve(undefined), () => .35)
+  assert.equal(await shelf.request(take).ready, undefined, 'do not treat collapsed audio as four speakers')
+  channels = 4
+  const clip = await shelf.request(take).ready
+  assert.equal(clip.buffer.numberOfChannels, 4)
+  assert.equal(clip.start, .35)
+  assert.strictEqual(await shelf.request(take).ready, clip)
+  assert.deepEqual(files, Array(2).fill('audio/field/glass-rain.ogg'))
+  shelf.close()
+})
+
+test('takes have short previews, bounded audio and either credits or a local generator', async () => {
   const { readFile, stat } = await import('node:fs/promises')
   const text = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
   const previews = JSON.parse(await readFile('src/ui/field-previews.json', 'utf8'))
@@ -163,6 +325,15 @@ test('each optional recording has source and rights notices, a short preview and
     const trace = previews[file]
     assert.equal(Buffer.from(trace,'base64').length, 128)
     peaks.add(trace)
+    if (file === 'glass-rain') {
+      assert.ok((await stat(source)).isFile())
+      const opus = await readFile('public/audio/field/glass-rain.ogg')
+      assert.ok(opus.length < 800000)
+      const head = opus.indexOf('OpusHead')
+      assert.ok(head > 0)
+      assert.equal(opus[head + 9], 4)
+      continue
+    }
     assert.ok(text.includes(source), source)
     if (file === 'water') continue
     const path = `audio/field/${file}.mp3`
@@ -171,4 +342,135 @@ test('each optional recording has source and rights notices, a short preview and
     assert.ok(size > 600000 && size < 700000)
   }
   assert.equal(peaks.size, m.fieldRecordings.length)
+})
+
+test('a scene can start a field read early, cancel a skipped take and share the next read with playback', async t => {
+  const before = globalThis.document
+  globalThis.document = { getElementById: () => null }
+  t.after(() => {
+    if (before === undefined) delete globalThis.document
+    else globalThis.document = before
+  })
+  const reads = []
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    reads.push(signal)
+    return new Response(new Uint8Array([1]))
+  })
+  const ctx = { sampleRate: 48000, decodeAudioData: async () => ({ duration: 12, numberOfChannels: 2 }) }
+  const shelf = m.fieldLibrary(ctx, () => Promise.resolve(undefined), () => 0)
+  shelf.prefetch(1)
+  shelf.prefetch(1)
+  assert.equal(reads.length, 1)
+  shelf.prefetch(2)
+  assert.ok(reads[0].aborted)
+  const player = shelf.request(2)
+  shelf.prefetch(0)
+  assert.equal(reads.length, 2)
+  assert.ok(!reads[1].aborted)
+  const clip = await player.ready
+  assert.equal(clip.take, 2)
+  assert.equal(await shelf.request(2).ready, clip)
+  player.release()
+  shelf.close()
+})
+
+for (const fault of ['offline', 'truncated']) {
+  test(`Night glass · ${fault} tape falls back and retries only after the scene changes`, async () => {
+    const { nodes, ctx } = audioGraph()
+    let requests = 0
+    const bank = m.glassTape(ctx, async file => {
+      assert.equal(file, 'audio/night-glass.mp3')
+      requests++
+      if (requests === 1 && fault === 'offline') throw Error('Offline')
+      return { duration: requests === 1 ? 14 : 18 }
+    })
+    const a = m.nightGlass(nodes, bank), b = m.nightGlass(nodes, bank)
+    a.update(0)
+    assert.equal(requests, 0)
+    a.update(100)
+    b.update(72)
+    assert.equal(a.ready, b.ready)
+    await a.ready
+    assert.equal(bank.tape, undefined)
+    assert.equal(a.grain(), undefined)
+    a.play('hammer', ctx.destination, 0, 1, 1)
+    for (let i = 0; i < 60; i++) a.update(i)
+    assert.equal(requests, 1)
+    m.nextScene(ctx)
+    a.update(50)
+    b.update(65)
+    await Promise.all([a.ready, b.ready])
+    assert.equal(requests, 2)
+    assert.equal(bank.tape.duration, 18)
+    m.nextScene(ctx)
+    b.update(100)
+    assert.equal(requests, 2)
+  })
+}
+
+test('Night glass keeps two decks independent and selects the requested percentage of grains', async () => {
+  const { nodes } = audioGraph()
+  const ice = {}
+  const bank = { load: async () => {}, grains: () => ice }
+  for (const amount of [1, 10, 33, 50, 82, 99, 100]) {
+    const a = m.nightGlass(nodes, bank), b = m.nightGlass(nodes, bank)
+    a.update(amount)
+    b.update(100 - amount)
+    let count = 0, other = 0
+    for (let i = 0; i < 100; i++) {
+      if (a.grain() === ice) count++
+      if (b.grain() === ice) other++
+    }
+    assert.deepEqual([count, other], [amount, 100 - amount])
+  }
+})
+
+test('Night glass extracts only the last six seconds in both ears and shares the copy', async () => {
+  const ctx = { createBuffer(channels, frames, rate) {
+    const data = Array.from({ length: channels }, () => new Float32Array(frames))
+    return { data, sampleRate: rate, copyToChannel(samples, i) { data[i].set(samples) } }
+  } }
+  const bank = m.glassTape(ctx, async () => ({
+    duration: 18, numberOfChannels: 2, sampleRate: 10,
+    getChannelData: ear => Float32Array.from({ length: 180 }, (_, i) => i + 1000 * ear),
+  }))
+  assert.equal(bank.grains(), undefined)
+  await bank.load()
+  const ice = bank.grains()
+  assert.equal(ice, bank.grains())
+  for (const [i, track] of ice.data.entries()) {
+    assert.equal(track.length, 60)
+    assert.equal(track[0], i * 1000 + 120)
+    assert.equal(track.at(-1), i * 1000 + 179)
+  }
+})
+
+test('Field Room ignores redundant frames, sends changed paths and retires with the IR indicator off', async () => {
+  const { nodes, processors, ctx, finish } = audioGraph()
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  const s = { ...m.arrange(0), audioFieldRigSpace: m.sceneIR, audioFieldRigWet: 50 }
+  const area = { decay: 1, cutoff: 8000, scatter: .62, predelay: .02,
+    atMic: x => [{ delay: .03, gain: .5, pan: x * 2 - 1 }] }
+  room.update(s, area)
+  assert.equal(room.impulse, false)
+  await room.ready
+  assert.equal(room.impulse, true)
+  const [work] = processors
+  const tick = (next, landscape = area) => { ctx.currentTime += .03; room.update(next, landscape) }
+  tick(s)
+  const before = work.messages.length
+  tick({ ...s }, { ...area })
+  assert.equal(work.messages.length, before)
+  tick(s, { ...area, atMic: () => [{ delay: .31, gain: .25, pan: .7 }] })
+  assert.equal(work.messages.length, before + 1)
+  assert.equal(work.messages.at(-1).space.paths[0].delay, .31)
+  tick({ ...s, audioFieldRigWet: 0 })
+  assert.equal(room.impulse, false)
+  tick(s)
+  assert.equal(room.impulse, true)
+  tick({ ...s, audioFieldRigEnable: 0 })
+  assert.equal(room.impulse, false)
+  finish()
+  assert.equal(work.closed, true)
+  room.close()
 })

@@ -52,6 +52,8 @@ export function vents(
   terrain?: Terrain,
   dt = 0,
   burst?: (x: number, z: number, r: number, velocity: number) => void,
+  /** How far the bubbles are from frequency times `t`, see ventPace in pace-clocks.ts. */
+  apart = 0,
 ) {
   const { radius, frequency, velocity } = boiling(s)
   if (!frequency) return
@@ -60,8 +62,8 @@ export function vents(
       r = Math.sqrt((j + 0.5) / s.ventCount) * s.ventSpread
     const x = 3.7 * Math.sin(a) * r - 0.38,
       z = s.ventZ + 4.4 * Math.cos(a) * r
-    const rate = frequency * (0.74 + 0.38 * Math.cos(a * 11))
-    const u = t * rate + j * 0.676
+    const pace = 0.74 + 0.38 * Math.cos(a * 11), rate = frequency * pace
+    const u = t * rate + apart * pace + j * 0.676
     const f = u - Math.floor(u)
     const size = (terrain?.at(x, z) ?? -1) > -0.04 ? 0 : radius * (0.76 + 0.23 * Math.sin(a * 2.1))
     if (burst && size && f < dt * rate) burst(x, z, size, velocity)

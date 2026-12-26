@@ -46,8 +46,7 @@ export function bankCounter(device) {
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     })
     const { depthGaps, hidden } = renderer.banks[0]
-    const branches = s.foliage && renderer.terrain.branches?.length ? renderer.branches : undefined
-    const count = counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0] - (branches?.hidden ?? 0)
+    const count = counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]
     const density = Math.fround(s.hemp / 100)
     const draw = async (fill) => {
       const cmd = device.createCommandEncoder()

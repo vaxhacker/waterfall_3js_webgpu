@@ -28,11 +28,14 @@ export class BrinStudio extends InstrumentPanel {
   private lights: Lights[] = []
   private lit = false
   private waiting = false
+  private readonly following = () => this.motion || this.waiting
   private readonly meter = new VisibleMeter(
     this,
     100,
-    () => this.motion || this.waiting,
-    () => this.paint(),
+    this.following,
+    // A tick may see reduced motion before the change event arrives.
+    // Let the meter stop its timer even if the browser misses that event.
+    () => this.following() ? this.paint() : this.requestUpdate(),
   )
 
   private drag:
@@ -206,7 +209,7 @@ export class BrinStudio extends InstrumentPanel {
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker instant compact subject="Brïn Éo" .recipes=${brinPresets} .settings=${s}></preset-picker>
+          <preset-picker instant compact subject="Brïn Éo" level="audioBrin" .recipes=${brinPresets} .settings=${s}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>

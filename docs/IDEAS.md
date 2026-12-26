@@ -305,7 +305,7 @@ Looks to try in scenes of real falls:
 - R10 | Pick | Develop a long quiet set from snow, dust, field recordings, low drones and softly decaying indoor light.
 - R11 | Pick | Explore scratchboard, grotesque ink, surreal biological lines, stippled sci-fi, woodcut shadows and restrained neon in black and white.
 - R12 | Pick | Paint a misty mountain opening using softened brush layers, reflected pines and water highlights with controllable edge detail.
-- R13 | Requested | Revisit the original wizard’s palace and flooded archaeological exploration concepts after the release. Check visual fit before adding props.
+- R13 | Requested | Revisit the observatory and flooded archaeological exploration concepts after the release. Check visual fit before adding props.
 - R14 | Pick | Build a performance from floating chrome and liquid spheres. Let droplet collisions tune the chord, ring size and reflection.
 - R15 | Pick | Develop an original fantasy ruin tour with distant towers, a veiled eclipse, cold blue mineral spill and lights buried in stone.
 - R16 | Pick | Build a group of quiet fluorescent spaces. One failing fixture changes the reflection, hum and nearby light with the same circuit.

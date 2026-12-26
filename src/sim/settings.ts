@@ -56,7 +56,8 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
-import { groupControls, groupDefaults } from './setting-groups'
+import { placementSettings } from './moss'
+import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
@@ -85,7 +86,7 @@ import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
-import { draftFrame, knownNames } from './frames'
+import { copyValues, draftFrame, knownNames } from './frames'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -149,6 +150,18 @@ const lfoControls = Object.fromEntries(
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
+// Keep the original field recorder and pool controls at their saved indices.
+const { audioNightGlass, ...originalAudio } = audioDefaults
+const { audioNightGlass: glassControl, ...originalAudioControls } = audioControls
+const { resortReplace, ...poolDefaults } = resortDefaults
+const { resortReplace: replaceControl, ...poolControls } = resort.controls
+// These dials extend older instruments. Append them after the last group
+// in 1.12.1 so future groups keep all three sets of positions intact.
+function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T) {
+  const groups = settingGroups.map(group => group === placementSettings
+    ? { ...group[part], ...extra } : group[part])
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T
+}
 export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
@@ -176,7 +189,7 @@ export const motionDefaults = {
   ...foundry.defaults,
   ...effluent.defaults,
   ...liminal.defaults,
-  ...resortDefaults,
+  ...poolDefaults,
   ...machines.defaults,
   ...suns.defaults,
   ...printmaking.defaults,
@@ -236,7 +249,7 @@ export const motionDefaults = {
   ...lifeDefaults,
   ...rippleDefaults,
   ...chainDefaults,
-  ...audioDefaults,
+  ...originalAudio,
   ...insertDefaults,
   routeAmounts: {},
   routeRanges: {},
@@ -260,6 +273,7 @@ export const motionDefaults = {
   planetLight: 1.3,
   starlight: 0.018,
   ambient: 1,
+  bankLightmap: 0,
   skyContrast: 1,
   skySaturation: 1,
   skyBlur: 0,
@@ -633,7 +647,7 @@ export const controls = {
   ...foundry.controls,
   ...effluent.controls,
   ...liminal.controls,
-  ...resort.controls,
+  ...poolControls,
   ...machines.controls,
   ...suns.controls,
   ...printmaking.controls,
@@ -685,7 +699,7 @@ export const controls = {
   ...lifeControls,
   ...rippleControls,
   ...chainControls,
-  ...audioControls,
+  ...originalAudioControls,
   ...insertControls,
   ...colorControls,
   ...gradeControls,
@@ -705,6 +719,7 @@ export const controls = {
   planetLight: ['Planet bounce', 0, 12, 0.1, '×'],
   starlight: ['Starlight', 0, 1, 0.001, '×'],
   ambient: ['Sky fill', 0, 3, 0.01, '×'],
+  bankLightmap: ['Bank lightmap', 0, 100, 1, '%'],
   skyContrast: ['Sky contrast', 0.5, 2, 0.01, '×'],
   skySaturation: ['Sky saturation', 0, 2, 0.01, '×'],
   skyBlur: ['Horizon softness', 0, 6, 0.05, ''],
@@ -1059,7 +1074,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...groupControls,
+  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1274,15 +1289,14 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...groupDefaults,
-  // Links and saved work count on the order of settings. New ones go last.
+  ...orderedGroups('defaults', { resortReplace, audioNightGlass }),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
  * as long as copying their values. */
 export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
 
-knownNames(defaults, settingNames)
+knownNames(settingNames)
 
 export interface Preset {
   name: string
@@ -1296,7 +1310,10 @@ const sources: Preset[] = [
     description: 'Forest light · Ferns and mist',
     // On a phone the fall fills the screen, and at full speed its strands
     // flicker over the flash limit.
-    options: { ...sanctuaryOpening, fallDirection: 0.65 },
+    options: {
+      ...sanctuaryOpening, fallDirection: 0.65, spray: 75,
+      realLight: .6, realAir: .65, realShade: 1.25, realFootLine: .4, realGlow: .5,
+    },
   },
   {
     name: 'Golden Hour',
@@ -4066,7 +4083,7 @@ export function presetView(index: number): Readonly<Settings> {
 }
 
 export function preset(index: number, current: Settings = defaults): Settings {
-  return populatePreset({ ...defaults }, index, current)
+  return populatePreset(copyValues(defaults), index, current)
 }
 
 const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const
@@ -4077,8 +4094,8 @@ export function scenesToPrepare(from: number) {
   const slow: number[] = [], quick: number[] = []
   for (let i = 0; i < presets.length; i++) {
     const scene = (from + i) % presets.length
-    const { options } = presets[scene]!, { region = defaults.region, altar = defaults.altar } = options
-    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts({ region, altar }).length > 0
+    const { options } = presets[scene]!
+    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts(presetView(scene)).length > 0
     ;(heavy ? slow : quick).push(scene)
   }
   return { slow, quick }

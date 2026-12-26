@@ -11,7 +11,8 @@ const { outputFiles } = await build({
       import './src/ui/boulder-studio'
       import { BoulderPainter } from './src/ui/boulder-painter'
       import { preset, presets } from './src/sim/settings'
-      import { formationKeys } from './src/ui/boulder-settings'
+      import './src/ui/cliffz'
+      import { formationKeys } from './src/ui/cliffz-app'
       import { settingLabel } from './src/ui/catalog'
       import { revealSetting } from './src/ui/reveal'
       import { readRocks } from './src/sim/placed-rocks'
@@ -30,7 +31,25 @@ const { outputFiles } = await build({
       })
       studio.addEventListener('map-lfo', e => window.routed.push(e.detail))
       window.names = formationKeys.map(settingLabel)
-      window.reveal = (field) => revealSetting(studio, field)
+      studio.addEventListener('open-instrument', e => {
+        if (e.detail !== 'cliffz') return
+        const cliff = window.cliff = document.createElement('cliffz-studio')
+        cliff.pins = []
+        cliff.settings = studio.settings
+        cliff.addEventListener('tune', e => {
+          window.sent.push(e.detail)
+          cliff.settings = studio.settings = { ...cliff.settings, ...e.detail }
+        })
+        cliff.addEventListener('map-lfo', e => window.routed.push(e.detail))
+        studio.style.display = 'none'
+        document.querySelector('main').append(cliff)
+      })
+      window.closeCliff = () => {
+        window.cliff.remove()
+        studio.style.display = ''
+        document.querySelector('main').scrollTop = 0
+      }
+      window.reveal = (field) => revealSetting(field === 'rocks' ? studio : window.cliff, field)
       studio.pins = []
       window.prepared = 0
       studio.addEventListener('prepare-rocks', () => window.prepared++)
@@ -125,6 +144,10 @@ async function hands(t) {
   assert.equal(await prepared(), 1)
   await page.evaluate(() => window.start('', { riverEnabled: true }))
   assert.equal(await prepared(), 1, 'not for a scene that takes no boulders')
+  assert.match(await page.locator('.why').innerText(), /Upstream river is on.*foot of the falls need it off/)
+  await page.evaluate(() => window.start('', { riverEnabled: true, waterfallShape: 'Horseshoe' }))
+  assert.match(await page.locator('.why').innerText(), /Horseshoe falls/)
+  assert.equal(await page.getByRole('button', { name: /Open CLIFFZ/ }).count(), 1)
   await page.evaluate(() => window.start())
   assert.equal(await prepared(), 2)
   await page.evaluate(() => window.start('', { lip: 1 }))
@@ -289,14 +312,58 @@ async function hands(t) {
   return text
 }
 
-/** Under the boulders are the same sliders as in World › Rock formations. */
 async function cliffs(t) {
-  const { page } = t, names = await page.evaluate(() => window.names)
-  const summary = page.locator('boulder-studio summary')
-  assert.equal(await page.getByRole('slider').count(), 0, 'the cliffs start folded')
-  await summary.click()
-  await page.locator('rock-formation-controls').waitFor({ state: 'visible' })
-  assert.deepEqual(await page.locator('rock-formation-controls flow-slider').evaluateAll((all) => all.map((el) => el.label)), names)
+  const { page, down, move, up } = t, names = await page.evaluate(() => window.names)
+  assert.equal(await page.locator('boulder-studio flow-slider').count(), 0)
+  await page.getByRole('button', { name: /Open CLIFFZ/ }).click()
+  const app = page.locator('cliffz-studio')
+  await app.waitFor()
+  assert.deepEqual(await app.locator('flow-slider').evaluateAll(all => all.map(el => el.label)), names)
+  assert.equal(await page.evaluate(async () => {
+    const found = await window.reveal('strata')
+    return found && window.cliff.shadowRoot.activeElement.param
+  }), 'strata')
+  await page.evaluate(() => { document.querySelector('main').scrollTop = 0 })
+  const marker = app.locator('[data-drag=rockHeight]')
+  const grip = async () => {
+    const box = await marker.boundingBox()
+    return [box.x + box.width / 2, box.y + box.height / 2]
+  }
+  const placed = await page.evaluate(() => window.studio.settings.rocks)
+  const painted = () => page.evaluate(() => window.cliff.shadowRoot.querySelector('canvas').toDataURL())
+  const start = await painted()
+  const first = await grip(), heightBefore = await page.evaluate(() => { window.sent = []; return window.cliff.settings.rockHeight })
+  const end = [first[0], first[1] + (heightBefore > 1.2 ? 24 : -24)]
+  await down(first)
+  await move(first, end)
+  assert.notEqual(await painted(), start)
+  assert.deepEqual(await page.evaluate(() => window.sent), [], 'the sketch does not rebuild terrain under a moving hand')
+  await up()
+  const edits = await page.evaluate(() => window.sent)
+  assert.equal(edits.length, 1)
+  assert.deepEqual(Object.keys(edits[0]), ['rockHeight'])
+  assert.notEqual(edits[0].rockHeight, heightBefore)
+  const second = await grip(), again = [second[0], second[1] + 20]
+  await down(second)
+  await move(second, again)
+  if (t.phone) await t.touch('touchCancel')
+  else {
+    await page.keyboard.press('Escape')
+    await up()
+  }
+  assert.deepEqual(await page.evaluate(() => window.sent), edits, 'cancel restores the drawing')
+  if (!t.phone) {
+    await down(second)
+    await move(second, again)
+    await page.evaluate(() => { window.cliff.scene = {} })
+    await up()
+    assert.deepEqual(await page.evaluate(() => window.sent), edits, 'a drag cannot move to the next scene')
+  }
+  await marker.press('Home')
+  assert.equal(await page.evaluate(() => window.cliff.settings.rockHeight), .4)
+  await marker.press('ArrowUp')
+  assert.equal(await page.evaluate(() => window.cliff.settings.rockHeight), .41)
+  assert.equal(await page.evaluate(() => window.studio.settings.rocks), placed)
   const slider = page.getByRole('slider', { name: names[1], exact: true })
   await slider.focus()
   await page.keyboard.press('ArrowRight')
@@ -310,14 +377,8 @@ async function cliffs(t) {
   await page.getByRole('button', { name: `LFO B · ${names[5]}` }).click()
   assert.deepEqual(await page.evaluate(() => window.routed.splice(0)), [{ key: 'efflorescence', bit: 2 }])
   await page.getByRole('button', { name: `Pin ${names[5]}` }).waitFor()
-  const wide = await page.evaluate(() => {
-    const box = window.studio.getBoundingClientRect()
-    return [...window.studio.shadowRoot.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > box.right + 1 && !el.closest('boulder-shelf, stone-chips')).map((el) => el.localName)
-  })
-  assert.deepEqual(wide, [], 'nothing hangs over the edge')
-  await summary.click()
-  await page.locator('rock-formation-controls').waitFor({ state: 'hidden' })
-  await page.evaluate(() => { document.querySelector('main').scrollTop = 0 })
+  assert.ok(await page.evaluate(() => window.cliff.scrollWidth <= window.cliff.clientWidth + 1))
+  await page.evaluate(() => window.closeCliff())
 }
 
 async function rest(t) {
@@ -366,34 +427,20 @@ async function rest(t) {
   assert.deepEqual(small, [])
 }
 
-/** Desktop keeps the controls in view in both states, scrolling within the bank on a short screen. */
+/** Desktop keeps both windows in reach, including when the falls cannot take a pile. */
 async function fits(browser) {
   for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1280, 640], [1920, 950], [1920, 1200]]) {
     const t = await open(browser, { width, height }), { page, wait } = t
-    for (const patch of [{}, { riverEnabled: true }]) for (const expanded of [false, true]) {
-      await page.evaluate(([s, p, open]) => {
-        window.studio.shadowRoot.querySelector('details').open = open
-        return window.start(s, p)
-      }, [start, patch, expanded])
+    for (const patch of [{}, { riverEnabled: true }]) {
+      await page.evaluate(([s, p]) => window.start(s, p), [start, patch])
       await wait(300)
-      const wrong = await page.evaluate((expanded) => {
+      const wrong = await page.evaluate(() => {
         const main = document.querySelector('main'), all = window.studio.renderRoot, bad = [], box = (e) => e.getBoundingClientRect()
         // Its window hangs 6 to 72 pixels from the top, and its title and edges take 53.
         const room = innerHeight - 53 - Math.min(72, Math.max(6, innerHeight - 818)), over = window.studio.scrollHeight - room
         if (over > 0) bad.push(`${over} pixels too high`)
-        const bank = all.querySelector('rock-formation-controls')
-        const parts = ['stone-chips', 'say-line', 'summary', '.why'].flatMap((s) => all.querySelector(s) ?? [])
-        // Closed details can retain a measured height while their contents are hidden.
-        if (bank.checkVisibility() !== expanded || !!window.falls().layout.bank !== expanded) bad.push('wrong Cliffs state')
-        if (expanded) {
-          const rows = [...bank.renderRoot.children].filter((e) => e.offsetHeight)
-          if (rows.length !== 9) bad.push(`${rows.length} sliders`)
-          if (bank.scrollWidth > bank.clientWidth + 1) bad.push('bank overflows')
-          for (const [i, row] of rows.entries()) {
-            if (i && box(rows[i - 1]).bottom > box(row).top + 1) bad.push('sliders overlap')
-          }
-          parts.push(bank)
-        }
+        const parts = ['stone-chips', 'say-line', 'footer', '.why'].flatMap(s => all.querySelector(s) ?? [])
+        if (all.querySelector('rock-formation-controls')) bad.push('the bank controls belong in CLIFFZ')
         const list = [...parts, ...all.querySelector('boulder-shelf')?.renderRoot.querySelectorAll('button') ?? []], edge = box(window.studio)
         for (const [i, a] of list.entries()) {
           const p = box(a)
@@ -404,8 +451,24 @@ async function fits(browser) {
           }
         }
         return main.scrollWidth > main.clientWidth ? [...bad, 'sideways'] : bad
-      }, expanded)
+      })
       assert.deepEqual(wrong, [], `${width}x${height} ${JSON.stringify(patch)}`)
+      await page.getByRole('button', { name: /Open CLIFFZ/ }).click()
+      const issues = await page.evaluate(() => {
+        const cliff = window.cliff, rows = [...cliff.shadowRoot.querySelectorAll('flow-slider')]
+        const bad = [], box = e => e.getBoundingClientRect()
+        if (rows.length !== 9) bad.push('missing controls')
+        if (cliff.scrollWidth > cliff.clientWidth + 1) bad.push('cliffs overflow')
+        for (const [i, row] of rows.entries()) {
+          const a = box(row)
+          for (const b of rows.slice(i + 1).map(box))
+            if (Math.min(a.right,b.right) > 1 + Math.max(a.left,b.left) && Math.min(a.bottom,b.bottom) > 1 + Math.max(a.top,b.top))
+              bad.push('sliders overlap')
+        }
+        window.closeCliff()
+        return bad
+      })
+      assert.deepEqual(issues, [])
     }
     assert.deepEqual(t.errors, [])
     await t.context.close()
@@ -457,7 +520,6 @@ export async function checkBoulder(browser) {
 
     await cliffs(t)
     await rest(t)
-    assert.equal(await page.evaluate(async () => { const found = await window.reveal('strata'); return found && window.studio.shadowRoot.querySelector('rock-formation-controls').shadowRoot.activeElement.param }), 'strata')
     assert.ok(await page.evaluate(() => window.reveal('rocks')))
 
     // Closed and opened again, the drawing is made anew.
@@ -482,10 +544,8 @@ export async function checkBoulder(browser) {
     await touch('touchCancel')
     await wait(400)
     assert.equal(await page.evaluate(() => window.studio.settings.rocks), text, 'an interrupted touch puts everything back')
-    // Open the cliffs to make the page taller than a phone.
-    const summary = page.locator('boulder-studio summary')
-    await summary.click()
-    await page.locator('rock-formation-controls').waitFor({ state: 'visible' })
+    // Simulate a shorter window without reopening the old bank of sliders.
+    await page.evaluate(() => { document.querySelector('main').style.maxHeight = '350px' })
     // A finger beside the boulders scrolls the page, and one on a boulder doesn't.
     const top = () => page.evaluate(() => document.querySelector('main').scrollTop)
     await t.drag([40, 200], [40, 60])
@@ -493,7 +553,7 @@ export async function checkBoulder(browser) {
     await page.evaluate(() => { document.querySelector('main').scrollTop = 0 })
     await t.drag(a, [a[0], a[1] - 120])
     assert.equal(await top(), 0)
-    await summary.click()
+    await page.evaluate(() => { document.querySelector('main').style.maxHeight = '' })
     await page.evaluate((s) => window.start(s), text)
     await wait(300)
     await cliffs(t)

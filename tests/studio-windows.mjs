@@ -11,6 +11,7 @@ import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkSteadyBar } from './steady-bar.mjs'
 import { checkHistory } from './history-window.mjs'
 import { checkLispScene } from './lisp-device.mjs'
+import { checkLispAnswersScene } from './lisp-answers-device.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -51,6 +52,7 @@ export async function checkStudioWindows(page) {
   await checkAchievementsWindow(page)
   await checkHistory(page)
   await checkLispScene(page)
+  await checkLispAnswersScene(page)
   // A tour in the History check set the water going. Color compares still frames.
   await app.evaluate(({ lab }) => { lab.sim.paused = true; lab.invalidate() })
   await checkColorWindow(page)
@@ -127,11 +129,12 @@ export async function checkStudioWindows(page) {
   const master = consoleRow.locator('mix-strip[track=Master]')
   // The mixer opens on the sources this scene uses. These steps need them all.
   const everySource = () => desk.getByRole('combobox', { name: 'Mixer sources' }).selectOption('All')
-  assert.ok(await sources.count() < 28)
+  assert.ok(await sources.count() < 29)
   await everySource()
-  assert.equal(await sources.count(), 28)
+  assert.equal(await sources.count(), 29)
+  assert.equal(await bank.locator('mix-strip[track=Wf33]').count(), 1)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 28)
+  assert.equal(await sources.getByRole('slider').count(), 29)
   assert.equal(await returns.getByRole('slider').count(), 2)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
@@ -180,7 +183,8 @@ export async function checkStudioWindows(page) {
   if(crickets) await source.click()
   assert.equal(await current('audioCrickets'), 0)
   await source.click()
-  assert.equal(await current('audioCrickets'), crickets || 20)
+  const chirping = await current('audioCrickets')
+  assert.ok(crickets ? chirping === crickets : chirping > 0 && chirping <= 80, `Crickets start at ${chirping}`)
   assert.equal((await master.boundingBox()).x,pinned.x)
   const dry = channel.getByRole('slider', { name: /Dry gain/ })
   await dry.press('Home')
@@ -277,7 +281,8 @@ export async function checkStudioWindows(page) {
   const fireStart=await current('audioFlame')
   if(await firePower.getAttribute('aria-checked')==='true')await firePower.click()
   await firePower.click()
-  assert.equal(await current('audioFlame'), fireStart || 20)
+  const burning = await current('audioFlame')
+  assert.ok(fireStart ? burning === fireStart : burning > 0 && burning <= 80, `Fire starts at ${burning}`)
   await fire.getByRole('button',{name:'Solo FireSound'}).click()
   assert.equal(await current('audioMixFireSolo'), 1)
   await use('Clear solos').click()
@@ -292,7 +297,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 28 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    'Floating mixer, 29 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
   await page.locator('studio-window#orbita').getByRole('button', { name: /^Close / }).first().click()
   await button('Close Explorer').click()

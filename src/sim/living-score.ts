@@ -337,12 +337,16 @@ export const livingScore: ReelScene[] = [
     {
       ...dyeRecipes.Porcelain,
       ...silt.patch,
-      ...frame(-0.36, 0.11, 2.46, 2, 88, 3.08),
+      ...frame(-0.36, 0.11, 2.46, 2, 88, 2.8),
       theme: 'Polar',
       breath: 0,
       rollArc: 0,
       toneMix: 0,
-      dyeLead: 7.2,
+      // Slow enough to follow one fold. At full speed every line flashed.
+      timeScale: 0.2,
+      foamDrift: 0.8,
+      dyeLead: 8,
+      dyeVeins: 76,
       dyeFeed: 'Pulse',
       dyeDuration: 2.1,
       dyeInterval: 2.8,

@@ -9,8 +9,6 @@ export type Gesture = readonly [name: string, first: Stroke, second: Stroke, ...
 
 export const gestures = {
   lancets: ['Light the palace', ['palaceLight', 1.19], ['palacePatina', .39, 1.08], ['palaceIvory', .27, .93]],
-  hat: ['Ride the eddy', ['wizardHatYaw', 29, .91], ['wizardHatDrift', .33, 1.07]],
-  brooch: ['Moonstone', ['wizardHatGem', .67, 1.19], ['wizardHatHue', 59, .92]],
 
   burnish: ['Polish bronze', ['relicPatina', -47, 1.16], ['relicGilding', 49, 0.93]],
   inlay: ['Light the glass', ['relicBlue', 0.96, 1.12], ['relicAmber', 1.27, 0.86]],
@@ -291,8 +289,9 @@ export const gestures = {
   sails: ['Windmill', ['vrSails', 0.17, 0.96], ['vrSailCloth', -39, 1.06], ['vrSailBelly', 47, 1.1], ['vrMachYaw', 15, 1.08]],
   towers: ['Tower canyon', ['vrSetback', 1.67, 1.08], ['vrDeck', 0.49], ['vrRowZ', 0.95, 1.18]],
   ships: ['Formation', ['vrSpeed', 0.079, 0.96], ['vrOrbit', 2.17, 1.08], ['vrAltitude', 1.07, 1.18], ['vrShipSize', 0.45, 1.31]],
-  bounce: ['Bounce', ['checkerHeight', 1.3, 0.96], ['checkerRate', 0.32, 1.08], ['checkerReach', 1.17, 1.18], ['checkerSquash', 0.17, 1.31]],
-  checker: ['Checker spin', ['checkerSpin', 0.71, 0.96], ['checkerTilt', 28, 1.08], ['checkerTiles', 6, 1.18], ['checkerHue', 37, 1.31]],
+  // Slow the flight as the bounce rises and widen the checks as the spin speeds up.
+  bounce: ['Bounce', ['checkerHeight', 0.5, 0.96], ['gravity', -1.7, 0.96], ['checkerSquash', 0.17, 1.31]],
+  checker: ['Checker spin', ['checkerSpin', 0.71, 0.96], ['checkerTilt', 28, 1.08], ['checkerTiles', -2, 1.18], ['checkerHue', 37, 1.31]],
   floor: ['Moving floor', ['floorSpin', 24, 1.08], ['floorScroll', 1.3, 0.96], ['floorSize', 0.57, 1.31], ['floorContrast', 0.37, 1.18]],
 
   // Desktop effects
@@ -514,6 +513,12 @@ export const gestures = {
   stairs: ['Fill the stairs', ['flow', 8, 0.92], ['shoreFoam', 0.9, 1.08], ['foam', 15, 1.18]],
   tea: ['Steep the pool', ['stainTannin', 0.3, 0.94], ['zonePoolSaturation', 28, 1.08], ['zonePoolBrightness', -0.6, 1.18]],
 
+  // Count Until It Lands
+  taller: ['Raise the cliff', ['realHeight', 180, 0.94], ['realCoarsen', 0.6, 1.06], ['realPlume', 0.4, 1.14]],
+  sow: ['Let them spread', ['poppies', 32, 0.94], ['poppySize', 0.28, 1.08], ['grass', 24, 1.18]],
+  ownlight: ['Let it glow', ['fillPower', 15, 0.94], ['zoneSheetBrightness', 0.5, 1.08], ['zonePlantsBrightness', 0.6, 1.18]],
+  swifts: ['Call the swifts home', ['bats', 24, 0.94], ['batSpeed', 0.6, 1.08], ['batSize', -0.2, 1.18]],
+
   // Lost Property
   poolLamps: ['Pool lamps', ['resortLampHue', 74, 0.96], ['resortWaterHue', 58, 1.08], ['resortPower', 2.6, 1.18]],
   parasols: ['Repaint the parasols', ['resortAccent', -140, 0.96], ['resortTint', 42, 1.08], ['resortHue', 62, 1.18], ['resortPitch', 0.3, 1.31]],
@@ -538,12 +543,31 @@ export const gestures = {
   holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
   tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
 
+  // Old trees, new palms, moss and deer. None of these moves a root.
+  fogbank: ['Let the fog in', ['redwoodFog', 0.27, 0.95], ['shafts', 46, 1.08], ['haze', 0.6, 1.18]],
+  bark: ['Redden the bark', ['redwoodColor', 0.34, 0.95], ['redwoodBark', 0.72, 1.08], ['redwoodMoss', -0.32, 1.18]],
+  crowns: ['Wind up high', ['redwoodSway', 1.3, 0.95], ['breeze', 0.6, 1.08], ['gust', 0.4, 1.18]],
+  trade: ['Trade wind', ['palmWind', 34, 0.95], ['palmSway', 0.9, 1.08]],
+  hanging: ['Let the moss down', ['mossHang', 0.42, 0.95], ['mossGlow', 0.8, 1.08]],
+  wring: ['Wring it out', ['mossDrops', -0.45, 0.95], ['mossDry', 0.4, 1.08], ['mossBlush', 0.4, 1.18]],
+  cushions: ['Plump the cushions', ['mossDepth', 0.9, 0.95], ['mossShoots', 0.6, 1.08], ['mossStalks', 0.36, 1.18]],
+  ears: ['Prick up the ears', ['deerAlert', 0.5, 0.95], ['deerMovement', 0.42, 1.08]],
+  winterfur: ['Grow a winter coat', ['deerWinter', 0.5, 0.95], ['deerFur', 0.8, 1.08], ['deerColor', -0.5, 1.18]],
+
   // Christmas trees. Each keeps every tree where it stands.
   treelights: ['Turn up the tree', ['xmasGlow', 1.05, 0.95], ['xmasTopperGlow', 0.95, 1.08]],
   bulbs: ['String more lights', ['xmasLights', 340, 0.95], ['xmasBulb', 0.55, 1.08]],
   trimming: ['Trim the tree', ['xmasBaubles', 84, 0.95], ['xmasFigures', 26, 1.08], ['xmasBaubleSize', 0.34, 1.18]],
   boughsnow: ['Snow on the boughs', ['xmasSnow', 0.55, 0.95], ['xmasFull', -0.24, 1.08]],
   timetable: ['Change the timetable', ['xmasTrain', 0.36, 0.95], ['xmasGifts', 11, 1.08], ['xmasShine', 0.28, 1.18]],
+
+  // The Wrong Side of the Railing
+  longsecond: ['Stretch the second', ['timeScale', -0.24, 0.96], ['surgeRate', -0.42, 1.08], ['surgeEdge', 0.5, 1.18]],
+  taps: ['More hot, less cold', ['rimPower', 64, 0.95], ['keyPower', -64, 1.05]],
+  repaint: ['Repaint the water', ['keyHue', 76, 0.95], ['rimHue', -76, 1.05]],
+  sayno: ['Say it louder', ['rockSpray', 0.92, 0.94], ['toeLift', 0.94, 1.08], ['impactSurge', 0.74, 1.18], ['toeReach', 0.84, 1.31]],
+  footfall: ['Land harder', ['metalWake', 0.9, 0.95], ['metalRise', -0.09, 1.08], ['metalSpread', 0.62, 1.18]],
+  turnsky: ['Turn the sky', ['skyYaw', 64, 0.96], ['skyPower', 0.38, 1.08], ['skySaturation', 0.4, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

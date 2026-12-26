@@ -30,7 +30,18 @@ export interface PictureLayer {
  * window, and it holds the last picture when the source rests. */
 export class StreamPicture {
   readonly canvas = document.createElement('canvas')
-  private readonly paper = this.canvas.getContext('2d', { alpha: false })!
+  private context: CanvasRenderingContext2D | null = null
+  private get paper() {
+    // Keep the preview and Stop button usable if capture is temporarily
+    // unavailable. Broadcast can retry the copy on the next picture.
+    if (!this.context) {
+      this.context = this.canvas.getContext('2d', { alpha: false })
+      if (!this.context) throw Error('Capture canvas unavailable')
+      this.context.imageSmoothingQuality = 'medium'
+    }
+    if (this.context.isContextLost?.()) throw Error('Capture canvas lost')
+    return this.context
+  }
   private due = 0
   private last = -Infinity
   private held = -Infinity
@@ -38,9 +49,36 @@ export class StreamPicture {
   layer: PictureLayer | undefined
   private layered = false
   private stamp: number | undefined
+  private fade = 0
+  /** Scene pixels are already faded. Any additional titles must follow. */
+  set blackout(amount: number) {
+    // A paused scene can stop drawing on the very frame a throttle skips.
+    if (amount !== this.fade && (amount === 0 || amount === 1)) this.due = performance.now()
+    this.fade = amount
+  }
+  private get titleStamp() {
+    return this.layered && this.fade < 1 ? this.layer?.stamp : undefined
+  }
+  private overlay(paper: CanvasRenderingContext2D) {
+    this.layer?.paint(paper, this.canvas)
+    if (this.fade > 0) {
+      // Blend the clean, already faded picture back over its titles.
+      paper.save()
+      paper.globalAlpha = this.fade
+      paper.drawImage(this.clean, 0, 0)
+      paper.restore()
+    }
+  }
+
   /** The scene without its layer, kept only while there is one. */
   private readonly clean = Object.assign(document.createElement('canvas'), { width: 0, height: 0 })
   private output: WritableStreamDefaultWriter<VideoFrame> | undefined
+  private pending: VideoFrame | undefined
+  private skipped = false
+  /** Request a fresh scene after a lost canvas or a skipped final frame. */
+  restored = () => {}
+  /** A failed writer may leave its track looking live forever. */
+  broken = false
   fps = 30
   /** Pictures offered to the call so far, taken or not. */
   made = 0
@@ -49,53 +87,105 @@ export class StreamPicture {
 
   constructor() {
     this.resize({ width: 1280, height: 720 })
+    this.canvas.addEventListener?.('contextlost', () => this.forget())
+    this.canvas.addEventListener?.('contextrestored', () => {
+      this.forget()
+      this.context = null
+      this.restored()
+    })
+  }
+  private redrawSkipped() {
+    if (!this.skipped) return
+    this.skipped = false
+    this.due = 0
+    this.restored()
+  }
+  private forget() {
+    this.skipped = false
+    this.last = this.held = -Infinity
+    this.due = 0
+    this.stamp = undefined
+    this.drop()
   }
   resize({ width, height }: PictureSize) {
     if (this.canvas.width === width && this.canvas.height === height) return
     this.canvas.width = width
     this.canvas.height = height
-    this.paper.imageSmoothingQuality = 'medium'
-    this.stamp = undefined
+    this.context = null
+    this.forget()
   }
   /** The track to send. One at a time, until it is stopped. */
   track() {
+    this.broken = false
     if (typeof MediaStreamTrackGenerator === 'undefined' || !direct) return this.canvas.captureStream().getVideoTracks()[0]!
     const track = new MediaStreamTrackGenerator({ kind: 'video' })
-    this.output = track.writable.getWriter()
-    this.output.closed.catch(() => {})
+    const writer = track.writable.getWriter()
+    this.output = writer
+    this.redrawSkipped()
+    const ended = () => { if (this.output === writer) this.broken = true }
+    void writer.closed.then(ended, ended)
     return track
   }
   release(track: MediaStreamTrack) {
     track.stop()
-    this.output?.close().catch(() => {})
+    const writer = this.output
     this.output = undefined
+    if (this.pending) {
+      this.pending.close()
+      this.pending = undefined
+      void writer?.abort().catch(() => {})
+    } else void writer?.close().catch(() => {})
   }
   private send() {
     this.made++
     // A slow encoder skips pictures instead of falling behind.
-    if (!this.output || (this.output.desiredSize ?? 0) <= 0) return
+    const writer = this.output
+    if (!writer || this.pending || this.broken || (writer.desiredSize ?? 0) <= 0) return
     const frame = new VideoFrame(this.canvas, { timestamp: Math.round(performance.now() * 1000) })
-    this.output.write(frame).catch(() => frame.close())
+    this.pending = frame
+    const done = () => {
+      if (this.pending !== frame) return
+      this.pending = undefined
+      frame.close()
+      this.redrawSkipped()
+    }
+    void writer.write(frame).then(done, () => {
+      done()
+      if (this.output === writer) this.broken = true
+    })
   }
   /** Copy a source that is on screen now. Extra frames are skipped evenly. */
-  draw(source: HTMLCanvasElement | HTMLVideoElement, size: PictureSize, whole = false) {
+  draw(source: HTMLCanvasElement | HTMLVideoElement, size: PictureSize, whole = false, preview = false) {
     const now = performance.now(), step = 1000 / this.fps
-    if (now < this.due - step / 4 || !size.width || !size.height) return
+    if (now < this.due - step / 4 || !size.width || !size.height) return false
     this.due = Math.max(this.due + step, now)
+    // Do not copy a WebGPU image just to discard it at a busy writer.
+    // A preview still needs the copy, and a shared tab may not redraw.
+    if (this.pending && !whole && !preview) {
+      this.made++
+      this.skipped = true
+      return false
+    }
+    this.skipped = false
     const { from, to, bars } = fitPicture(size, this.canvas, whole)
-    if (bars) this.paper.fillRect(0, 0, this.canvas.width, this.canvas.height)
-    this.paper.drawImage(source, ...from, ...to)
+    const paper = this.paper
+    if (bars) paper.fillRect(0, 0, this.canvas.width, this.canvas.height)
+    paper.drawImage(source, ...from, ...to)
     this.last = now
     this.layered = !whole
-    this.stamp = whole ? undefined : this.layer?.stamp
+    this.stamp = this.titleStamp
     if (this.stamp !== undefined) {
       this.keep()
-      this.layer?.paint(this.paper, this.canvas)
+      this.overlay(paper)
     } else this.drop()
     this.send()
+    return true
   }
   private keep() {
-    Object.assign(this.clean, { width: this.canvas.width, height: this.canvas.height })
+    // Setting either dimension reallocates the backing store, even if it
+    // already has the right size. Keep it for the whole title.
+    if (this.clean.width !== this.canvas.width) this.clean.width = this.canvas.width
+    if (this.clean.height !== this.canvas.height) this.clean.height = this.canvas.height
     this.clean.getContext('2d', { alpha: false })?.drawImage(this.canvas, 0, 0)
   }
   private drop() {
@@ -107,18 +197,28 @@ export class StreamPicture {
    * lies over it goes on moving, and leaves nothing behind when it goes.
    * Tells whether the picture is up to date. Ask again if it is not. */
   hold() {
+    if (this.blank) return false
+    if (this.skipped && this.pending) return true
     const now = performance.now(), step = 1000 / this.fps
-    const stamp = this.layered ? this.layer?.stamp : undefined, moved = stamp !== this.stamp
+    const stamp = this.titleStamp, moved = stamp !== this.stamp
     // A running scene draws the layer itself. Do not take its turn.
     if (now - this.last <= (moved ? 2.5 * step : 400) || now - this.held < (moved ? step * .75 : 400)) return !moved
+    if (this.context?.isContextLost?.()) {
+      this.forget()
+      return false
+    }
     this.held = now
     if (moved) {
       if (this.stamp === undefined) this.keep()
       else this.paper.drawImage(this.clean, 0, 0)
       this.stamp = stamp
-      if (stamp !== undefined) this.layer?.paint(this.paper, this.canvas)
+      if (stamp !== undefined) this.overlay(this.paper)
       else this.drop()
-    } else this.paper.drawImage(this.canvas, 0, 0)
+    } else if (!this.output) {
+      // Only captureStream needs a repaint. Direct tracks take the same
+      // canvas again with a fresh timestamp, without another GPU copy.
+      this.paper.drawImage(this.canvas, 0, 0)
+    }
     this.send()
     return true
   }

@@ -1,0 +1,94 @@
+/* The screens of an oscillator. The owner sets --signal, their color. */
+.scope, .envelope-screen {
+  --grid: color-mix(in srgb, var(--signal) 12%, transparent);
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  color: var(--signal);
+  background: linear-gradient(150deg,#ffffff09,transparent 43%),
+    radial-gradient(ellipse at center, color-mix(in srgb, var(--signal) 10%, #070b10), #06090e);
+  box-shadow: inset 0 1px 5px #000, 0 0 0 2px #212424, 0 0 0 3px #555854, 0 2px 0 3px #fff8;
+  font: 11px/1 var(--mono);
+}
+.scope {
+  margin: 1px 3px 7px;
+  padding: 7px 7px 5px;
+  contain: paint;
+}
+.scope::after, .envelope-screen::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(transparent 0 1.8px, #00000033 2px 3px),
+    linear-gradient(164deg, #ffffff0a 34%, transparent 34%);
+}
+.readout, .scale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.readout {
+  font-size: 12px;
+  text-shadow: 0 0 7px color-mix(in srgb, currentColor 50%, transparent);
+}
+.readout b { color: #edf5f7; font-weight: 600; }
+.scale {
+  font-size: 10px;
+}
+.scale i {
+  position: relative;
+  height: 5px;
+  flex: 1;
+  background: linear-gradient(to right, #ffffff26 49%, #ffffff79 49% 51%, #ffffff26 51%);
+  mask: repeating-linear-gradient(90deg,#000 0 4px, transparent 4px 5px);
+}
+.scale i::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: min(50%, 50% + var(--level));
+  right: min(50%, 50% - var(--level));
+  background: var(--signal);
+}
+.scope svg,
+.envelope-screen svg {
+  display: block;
+  width: 100%;
+  height: 63px;
+  margin: 2px 0;
+  background:
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 8.333% 100%,
+    linear-gradient(0deg, var(--grid) 1px, transparent 1px) 0 0 / 100% 16.666%;
+}
+.ticks {
+  stroke: currentColor;
+  stroke-width: .9px;
+  opacity: .58;
+  stroke-dasharray: 2 2;
+}
+.shine, .trace {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.shine {
+  stroke-width: 4px;
+  opacity: .45;
+  filter: blur(2px);
+}
+.trace {
+  stroke-width: 1.8px;
+}
+circle {
+  fill: white;
+  stroke: currentColor;
+  stroke-width: 1.8px;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+@media (forced-colors: active) {
+  .trace { stroke: CanvasText; }
+}

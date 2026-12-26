@@ -62,7 +62,7 @@ fn poolVent(i:u32,time:f32)->Vent{
   var vent=Vent(vec3f(xz.x,0.,xz.y),0.,0.,r.z,vec2f(0.));
   let rim=smoothstep(0.,.05,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));
   let stream=sqrt(arrivalFlow(1.)*flowPulse(-g.fallPace.z)/10.5);
-  let q=landing(xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let q=landing(xz,g.jetFlight.x,landingSpeed(),g.ice.x,g.impactSpan,g.impactAxis);
   vent.fresh=exp(-.48*dot(q,q))*sat(stream*2.);
   let gas=gasLeft(xz-drift,r.z,time,.24*vent.fresh)*rim;
   if(gas<.02||!floatingWet(xz)){return vent;}
@@ -266,8 +266,9 @@ fn lavaSpark(id:u32,i:u32)->LavaFlame{
   var power=1.;
   if(spatter){
     let stream=sqrt(arrivalFlow(1.)*flowPulse(-g.fallPace.z)/10.5);
-    let along=(2.*throwSeed-1.)*landingRadius(stream,g.ice.x,g.impactSpan);
-    let reach=mix(g.impactAxis.w*(1.48+.75*stream),3.02,g.impactSpan.w);
+    let projection=landingSpeed();
+    let along=(2.*throwSeed-1.)*landingRadius(projection,g.ice.x,g.impactSpan);
+    let reach=mix(g.impactAxis.w*(1.48+.75*projection),3.02,g.impactSpan.w);
     start=vec3f(-.53+.38*g.jetFlight.x+g.impactAxis.x*along,poolStage()+.03,-3.14+reach+g.impactAxis.y*along);
     // Bursts: a gas bubble breaks and throws several drops at once.
     power=smoothstep(.45,.72,noise(vec2f(born*.9,3.7+floor(3.*throwSeed)*9.)))*sat(stream*2.);

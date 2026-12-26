@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkHall(page) {
@@ -141,6 +142,14 @@ export async function checkHall(page) {
       assert.deepEqual(await get(key), value)
     await preset.selectOption('Night attendant')
     await jump.selectOption({ label: 'Architecture' })
+    assert.equal(await get('hallCut'), 2)
+    const landscape = slider('Gallery landscape')
+    await landscape.press('Home')
+    assert.equal(await get('hallCut'), 0)
+    await landscape.press('ArrowRight')
+    assert.equal(await get('hallCut'), 1)
+    await landscape.press('End')
+    assert.equal(await get('hallCut'), 2)
     await slider('Gallery ceiling').press('ArrowUp')
     assert.equal(await preset.inputValue(), '')
     await undo.click()
@@ -152,7 +161,7 @@ export async function checkHall(page) {
     assert.equal(await get('hallHeight'), 7.035)
     await role('Pin Gallery ceiling').click()
     await role('LFO A · Tube brightness').click()
-    await role('Sidechain · Gallery haze').click()
+    await toggleSidechain(role('Sidechain · Gallery haze'))
     await jump.selectOption({ label: 'Porcelain' })
     await role('Map LFO · Ceramic hue').click()
     await role('LFO D · Ceramic hue').click()

@@ -67,21 +67,26 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
 }
 // March toward a source at infinity and count the open sky on the way.
 // The Sun and the Moon share it. Leak is the light an obstacle lets by.
-fn openSky(uv:vec2f,delta:vec2f,jitter:f32,leak:f32)->f32{
+// Haze scatters light, so each step may look a little to the side, up to wide.
+// The shadow of a straight edge then softens on its way instead of cutting the haze.
+fn openSky(uv:vec2f,delta:vec2f,jitter:f32,leak:f32,wide:f32)->f32{
+  let aspect=g.screen.x/g.screen.y;
+  let side=vec2f(-delta.y/aspect,delta.x*aspect)*wide;
   var rays=0.;
   for(var i=0;i<32;i++){
     let k=(f32(i)+jitter)/32.;
-    let coord=uv+delta*k*0.79;
+    let coord=uv+(delta+side*(2.*fract(f32(i)*.618034+jitter)-1.))*k*0.79;
     rays+=max(leak,smoothstep(0.9974,0.99999,sampleZ(coord)))*(1.-k);
   }
   return rays;
 }
+const SHAFT_SPREAD=.2;
 fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
   let distance=length(delta);
   if(distance>=1.45){return 0.;}
   // Open water shows where the light stops, so it fades out over the lake.
   let fade=select(1.,1.-smoothstep(.85,1.45,distance),g.style.w==14.);
-  return openSky(uv,delta,jitter,0.)*exp(-distance*2.48)*0.0625*fade;
+  return openSky(uv,delta,jitter,0.,SHAFT_SPREAD)*exp(-distance*2.48)*0.0625*fade;
 }
 // Density of the air and light along the ray, for one point of the picture.
 fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{
@@ -95,35 +100,72 @@ fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{
   let distance=length(center-uv)*g.moonRays.z;
   let mist=moonMist(uv);
   if(distance>=1.45&&mist<=0.){return vec2f(0.);}
-  let open=openSky(uv,center-uv,jitter,g.moonRays.w);
+  let open=openSky(uv,center-uv,jitter,g.moonRays.w,0.);
   let air=select(0.,open*exp(-distance*2.48)*.0625,distance<1.45);
   // The cloud around the falls is denser than clear air and close to the
   // camera, so its light falls off more slowly with the angle to the disc.
   return vec2f(density,air+mist*open*exp(-distance*.9)*.0625);
 }
-@fragment fn bloomFS(q:Quad)->@location(0) vec4f {
+// A quarter-size texel integrates its entire source tile. Apply the highlight
+// threshold and the material send before reducing, so a moving pin of light
+// never falls between spaced samples or borrows its neighbour's mask.
+@fragment fn highlightsFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);
-  var light=vec3f(0.);
+  let stepUV=.25/(ceil(.25*vec2f(textureDimensions(hdr)))*g.photoUV.xy);
   let local=(u32(g.coverage.x)&3u)!=0u;
-  if(g.optics.y+g.emulsion.z>0.){
-    for(var i=0;i<16;i++){
-      let a=f32(i)*2.4;
-      let pos=uv+vec2f(cos(a),sin(a))*sqrt(f32(i))*mix(.0012,.0062,g.whitewater.w)*vec2f(g.screen.y/g.screen.x,1.);
-      var hot=max(vec3f(0.),sampleHDR(pos)-0.71)*0.0625;
+  let red=vec3f(.39,.061,.016)*g.emulsion.z;
+  var light=vec3f(0.);
+  for(var j=0;j<4;j++){
+    for(var i=0;i<4;i++){
+      let pos=uv+(vec2f(f32(i),f32(j))-1.5)*stepUV;
+      var hot=max(vec3f(0.),sampleHDR(pos)-.71);
       if(local){
-        // Attenuate the source of the blur. A lamp on a selected wall
-        // can still scatter light beyond the wall into an excluded sky.
         let hit=coverageAt(pos);
-        hot*=g.optics.y*zoneLevel(hit,0u)+vec3f(.39,.061,.016)*g.emulsion.z*zoneLevel(hit,1u);
+        hot*=g.optics.y*zoneLevel(hit,0u)+red*zoneLevel(hit,1u);
       }
       light+=hot;
     }
   }
+  if(!local){light*=g.optics.y+red;}
+  return vec4f(light*.0625,0.);
+}
+
+// Blur in film space. A single bilinear read combines two neighbouring
+// Gaussian taps. Use consecutive pairs so the halo has no gaps or copies of
+// the source, even when a highlight is smaller than one glow texel.
+fn diffuseGlow(uv:vec2f,axis:vec2f)->vec3f{
+  let dims=vec2f(textureDimensions(hdr));
+  let pixels=dot(axis,dims*g.photoUV.xy*vec2f(g.screen.y/g.screen.x,1.));
+  let sigma=clamp(pixels*mix(.0034,.0126,g.whitewater.w),.7,16.);
+  let falloff=-.5/(sigma*sigma);
+  let radius=ceil(3.*sigma);
+  let stepUV=axis/dims;
+  let edge=.5/dims;
+  var light=textureSampleLevel(hdr,linear,uv,0.).rgb;
+  var weight=1.;
+  for(var i=1.;i<=radius;i+=2.){
+    let d=vec2f(i,i+1.);
+    let w=exp(d*d*falloff);
+    let pair=w.x+w.y;
+    let offset=stepUV*(i+w.y/pair);
+    let a=textureSampleLevel(hdr,linear,clamp(uv-offset,edge,1.-edge),0.);
+    let b=textureSampleLevel(hdr,linear,clamp(uv+offset,edge,1.-edge),0.);
+    light+=pair*(a.rgb+b.rgb);
+    weight+=2.*pair;
+  }
+  return light/weight;
+}
+@fragment fn horizontalGlowFS(q:Quad)->@location(0) vec4f{
+  return vec4f(diffuseGlow(q.uv,vec2f(1.,0.)),0.);
+}
+@fragment fn bloomFS(q:Quad)->@location(0) vec4f {
+  let uv=filmUV(q.uv);
+  var light=vec3f(0.);
+  if(g.optics.y+g.emulsion.z>0.){light=diffuseGlow(q.uv,vec2f(0.,1.));}
   var rays=0.;
   var jitter=0.;
   if(g.optics.z+g.beams.x+g.bounce.z>0.){jitter=noise(uv*g.screen.xy*.25);}
   if(g.optics.z>0.){rays=shaftField(uv,g.screen.zw-uv,jitter);}
-  if(!local){light*=g.optics.y+vec3f(.39,.061,.016)*g.emulsion.z;}
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   // One shared glow pass. Project the same infinite direction used to
   // draw the lunar disc, including the offset for each Photo subframe.
@@ -447,7 +489,7 @@ fn sampleObjective(film:vec2f)->vec3f{
   let trapLevel=g.orbitGrade.y*zoneLevel(routed,4u);
   let damageLevel=g.damage.x*zoneLevel(routed,5u);
   let demoLevel=g.demo.y*zoneLevel(routed,6u);
-  let phase=g.eye.w*g.demo.z;
+  let phase=paceCome(g.demo.z,PACE_DEMO);
   if(g.demo.x>0.&&demoLevel>0.&&g.demo.x!=3.){
     let aspect=vec2f(g.screen.x/g.screen.y,1.);
     let center=(uv-.5)*aspect;
@@ -542,17 +584,8 @@ fn sampleObjective(film:vec2f)->vec3f{
   if(g.lens.y>0. && g.style.x>=2.){
     let z=sampleZ(uv);
     let depth=0.07/(1.-z*0.9995625);
-    // Thin lens circle of confusion in sensor heights. The blur trim
-    // magnifies small circles for miniature and macro shots.
     let close=g.closeFocus.x;
-    let f=g.iris.w;
-    let minFocus=mix(.5,max(.071,(f+1.)*.001),close);
-    let focus=max(minFocus,g.lens.x+(uv.y-.5)*g.iris.z);
-    let coc=max(0.,abs(depth-focus)-g.closeFocus.y*close)/max(.07,depth);
-    let diameter=f*f*coc/(g.lensKit.x*max(1.,1000.*focus-f)*g.frost.w);
-    // Close focus uses the real radius in sensor heights at full blur.
-    // The optional wider band approximates stacking several focus planes.
-    let radius=min(.064,g.lens.y*diameter*mix(15.,.5,close));
+    let radius=focusRadius(depth,uv.y);
     if(radius*g.screen.y>.24){
       var blur=vec3f(0.);
       var weights=0.;
@@ -617,11 +650,17 @@ fn sampleObjective(film:vec2f)->vec3f{
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
   if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z>0.){
+    // Light shafts and haze still need their own reconstruction filter.
     var b=vec4f(0.);
-    for(var j=-1;j<=1;j++){
-      for(var i=-1;i<=1;i++){
-        b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
+    if(g.beams.x+g.bounce.z+g.optics.z>0.){
+      for(var j=-1;j<=1;j++){
+        for(var i=-1;i<=1;i++){
+          b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
+        }
       }
+    }else{
+      let edge=.5/vec2f(textureDimensions(glow));
+      b=textureSampleLevel(glow,linear,clamp(passUV(uv),edge,1.-edge),0.);
     }
     if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z>0.){c+=b.rgb;}
     c+=lightColor()*b.a*g.optics.z*.35;

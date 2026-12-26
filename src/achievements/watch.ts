@@ -176,18 +176,19 @@ export class AchievementWatch implements ReactiveController {
       this.glowing = false
     } else if (heat < 0.2) this.glowing = false
   }
+  /** Returns what a recipe or a macro set, which is no work by hand. */
   tuned(patch: Partial<Settings>, base: Settings, loaded: Settings | undefined, next: Settings) {
     this.syncRound()
-    // The scene is still loading, and this is part of it.
-    if (!loaded) return
     const recipe = choices(base, patch) > byHand
     const followers = movedTargets(next, base).filter(key => patch[key] === undefined && next[key] !== base[key])
+    const given: Partial<Settings> = recipe ? { ...patch } : {}
+    for (const key of followers) given[key] = next[key]
+    // The scene is still loading, and this is part of it.
+    if (!loaded) return given
     if (recipe || followers.length) {
-      const given: Partial<Settings> = recipe ? { ...patch } : {}
-      for (const key of followers) given[key] = next[key]
       if (this.baseline?.loaded === loaded) Object.assign(this.baseline.settings, given)
       this.given.set(loaded, { ...this.given.get(loaded), ...given })
-      if (recipe) return
+      if (recipe) return given
     }
     // A socket and an amount connect a setting without the menu of the LFOs.
     const { routes } = patch
@@ -198,6 +199,7 @@ export class AchievementWatch implements ReactiveController {
       const value = patch[key]
       if (typeof value === 'number' && reached(value)) this.once(deed)
     }
+    return given
   }
   /** What recipes have set in a scene since it loaded. */
   givenTo(loaded: Settings) {

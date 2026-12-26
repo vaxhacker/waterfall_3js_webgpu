@@ -3,7 +3,7 @@
 export type HammerBlow = { at: number; pan: number; size: number }
 type Strike = (begin: number, end: number, length: number, level: number, pan: number) => void
 
-export function forgeBell(strike: Strike) {
+export function forgeBell(strike: Strike, attack?: (gain: number, pan: number) => void) {
   let last = -Infinity
   return (impact: HammerBlow | undefined, volume: number, width: number, root: number) => {
     if (!impact || Math.abs(impact.at - last) < 0.001) return
@@ -11,6 +11,7 @@ export function forgeBell(strike: Strike) {
     if (!volume) return
     const pan = impact.pan * width * 0.01
     const gain = volume * 0.01
+    attack?.(gain, pan)
     // A short body knock excites three inharmonic modes. At workshop
     // scale the longest ring is two octaves above the scene root.
     const pitch = Math.min(2350, 4 * root * Math.sqrt(1.5 / Math.max(0.32, impact.size)))

@@ -142,7 +142,7 @@ export class CarrierStudio extends InstrumentPanel {
           <span>${brand.wordmark}</span>
           <h3>Divine Moment <em>of Truth</em></h3>
         </div></div>
-        <preset-picker instant compact subject="Carrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
+        <preset-picker instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
       </header>
       <div class="console">
         <carrier-scope .root=${this.settings.audioRoot} .pair=${this.settings} .status=${this.status} .reader=${this.reader}></carrier-scope>

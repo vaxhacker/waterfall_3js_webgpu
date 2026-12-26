@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function renderBrin(page) {
@@ -195,7 +196,7 @@ export async function checkBrin(page) {
     await device.locator('.phrase.Felt').getByRole('slider',{name:'Mix'}).press('Home')
     assert.notEqual(await ridge('Felt'), dragged, 'Muted controls redraw the corresponding voice')
     await preset.selectOption('Orchard')
-    assert.equal(await value('audioBrin'), 0)
+    assert.ok(await value('audioBrin') > 0, 'a chosen sound can be heard')
     assert.equal(await value('audioPad'), 22)
     const volume = device.getByRole('slider', { name: 'Level', exact: true })
     await volume.press('End')
@@ -210,7 +211,7 @@ export async function checkBrin(page) {
     await button('Pin Level').click()
     await button('Unpin Level').click()
     await button('LFO C · Drift').click()
-    await button('Sidechain · Tail').click()
+    await toggleSidechain(button('Sidechain · Tail'))
     assert.deepEqual(await host.evaluate(el => el.events), [
       ['map-lfo', { key: 'audioBrinDrift', bit: 4 }],
       ['map-lfo', { key: 'audioBrinTail', bit: 16 }],
@@ -227,11 +228,21 @@ export async function checkBrin(page) {
     await device.screenshot({ path: ".cache/brin-playing.png" })
     assert.equal(await device.locator('.playhead:visible').count(), 3)
     assert.equal(await device.locator('.pitch').evaluateAll(nodes => nodes.every(node => /\d/.test(node.textContent))), true)
+    // Change the preference without sending an event to this meter.
+    // A stationary display must also stop reading the audio engine.
+    await device.evaluate(el => { Object.defineProperty(el.reduced, 'matches', { value: true, configurable: true }) })
+    try {
+      await device.locator('.beat.held').first().waitFor({ state: 'detached', timeout: 3000 })
+      await idle()
+    } finally {
+      await device.evaluate(el => { delete el.reduced.matches })
+    }
     await host.evaluate(el => { el.track = 'Drone' })
     await idle()
     await host.evaluate(el => { el.track = 'Brin' })
     await device.waitFor({ state: 'visible' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
     await idle()
     assert.equal(await device.locator('.beat.held').count(), 0)
     await page.emulateMedia({ reducedMotion: 'no-preference' })

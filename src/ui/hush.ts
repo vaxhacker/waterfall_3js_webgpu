@@ -8,7 +8,7 @@ import { advice } from './advice'
 import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
-import { deerKey, deerPlaces } from './deer-places'
+import { deerKey, deerPlaces, deerSpace, firstPlaces } from './deer-places'
 import { deerGroups, deerHead, deerPose } from './deer-samples'
 import { screenOf, type Standing } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
@@ -18,7 +18,7 @@ import './look-pill'
 import './maker-mark'
 import { displayValue } from './parameter-help'
 import './picture-choice'
-import { awaited, groupFor, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
+import { pendingGroup, placesKey, Survey, type Coming, type Offer, type Site } from './sites'
 import styles from './styles/hush.css'
 import { VisibleMeter } from './visible-meter'
 
@@ -56,6 +56,7 @@ export class HushStudio extends InstrumentPanel {
   /** The arrangement that a look brings as soon as there are places. */
   private coming: Coming | undefined
   private readonly ring = new ChosenDeer(this)
+  private initial: { key: string, land: Terrain, offer: Offer<Standing> } | undefined
   private readonly survey = new Survey<Offer<Standing>>(() => this.look(), () => !!this.renderRoot.querySelector('deer-map')?.hasAttribute('held'))
 
   constructor() {
@@ -72,9 +73,24 @@ export class HushStudio extends InstrumentPanel {
     this.terrain = this.readTerrain?.()
     this.land = this.readLand?.()
     const { settings: s, land } = this
-    if (!s || !land || this.preview) return
+    if (!s || !land || this.preview) {
+      this.survey.stop()
+      this.offer = undefined
+      this.initial = undefined
+      return
+    }
     const screen = screenOf(innerWidth, innerHeight)
-    this.offer = this.survey.read(deerKey(s, land, screen), land, () => deerPlaces(s, land, screen))
+    const key = deerKey(s, land, screen)
+    const ready = this.survey.read(key, land, () => deerPlaces(s, land, screen))
+    if (ready) {
+      this.initial = undefined
+      this.offer = ready
+      return
+    }
+    if (this.initial?.land !== land || this.initial.key !== key) {
+      this.initial = { key, land, offer: firstPlaces(s, land, screen) }
+    }
+    this.offer = this.initial.offer
   }
   /** The scene as the places know it. */
   private get here() { return this.land ? placesKey(this.settings, this.land, screenOf(innerWidth, innerHeight)) : '' }
@@ -91,14 +107,12 @@ export class HushStudio extends InstrumentPanel {
   protected override updated(changes: PropertyValues<this>) {
     super.updated(changes)
     const { coming, offer, settings: s } = this
-    // Undo or another scene leaves nothing to bring.
-    if (coming && (s.deer || !awaited(coming, s, this.here, this.pins))) this.coming = undefined
-    else if (coming && offer?.done) {
-      const herd = groupFor(offer, coming.ids, screenOf(innerWidth, innerHeight))
-      this.coming = undefined
-      if (herd) this.write(herd.text)
-      else this.refuse('There is no good place for a deer here.')
-    }
+    if (!coming) return
+    const choice = pendingGroup(coming, s, this.here, this.pins, s.deer, offer, screenOf(innerWidth, innerHeight))
+    if (choice === 'wait') return
+    this.coming = undefined
+    if (choice === 'empty') this.refuse('There is no good place for a deer here.')
+    else if (choice !== 'cancel') this.write(choice.text)
   }
 
   private get herding() { return this.land && herdingOf(this.settings, this.land) }
@@ -108,8 +122,9 @@ export class HushStudio extends InstrumentPanel {
   private refuse(why: string) { this.refused = this.herding && { herding: this.herding, why } }
   private add(site?: Site) {
     const { herding, offer } = this, wish = herding?.count ? next : this.wish
-    if (!herding || !offer) return
+    if (!herding || !offer || herding.full) return
     const added = herding.add({ ...wish, x: 0, z: 0, heading: 0 }, offer, site)
+    if (!added && wish.stance === 'Walking' && offer.sites.length) return this.refuse(cannot.Walking)
     if (!added) return this.refuse(herding.count ? 'There is no other good place here.' : 'There is no good place for a deer here.')
     this.ring.slot = added.slot
     this.wish = first
@@ -122,7 +137,7 @@ export class HushStudio extends InstrumentPanel {
       this.wish = { ...this.wish, ...patch }
       return
     }
-    const deer = herding.change(slot, patch)
+    const deer = herding.change(slot, patch, this.offer ?? { sites: [], flaw: deerSpace(this.settings, land) })
     if (deer === undefined || patch.stance === 'Walking' && !herdingOf({ ...this.settings, deer }, land).at(slot)?.route.length) return this.refuse(cannot[patch.stance ?? 'Standing'])
     this.write(deer)
   }
@@ -148,18 +163,17 @@ export class HushStudio extends InstrumentPanel {
   }
 
   protected override render() {
-    const s = this.settings, live = this.live ?? s, { herding } = this, slot = herding?.chosen(this.ring.slot) ?? -1
+    const s = this.settings, { herding } = this, slot = herding?.chosen(this.ring.slot) ?? -1
     const { role, stance } = herding?.slots[slot] ?? this.wish, names = roleNames[s.deerKind], count = herding?.count ?? 0, refused = herding && this.refused?.herding === herding ? this.refused.why : undefined, { offer } = this
     const herds = deerGroups.filter(({ id }) => offer?.groups.some((group) => group.id === id)).slice(0, 6)
     return html`<article aria-label="HUSH" ?inert=${this.preview}>
       <div class="air" aria-hidden="true"></div>${word}
-      <deer-portrait .watchVideo=${this.watchVideo} .kind=${s.deerKind} .role=${role} .number=${Math.max(0, slot)}
-        .age=${s.deerAntlers} .drawnAge=${live.deerAntlers}></deer-portrait>
+      <deer-portrait .watchVideo=${this.watchVideo} .kind=${s.deerKind} .role=${role} .number=${Math.max(0, slot)}></deer-portrait>
       <look-pill label="Ready-made look" .looks=${hushLooks} .settings=${s} @recipe-applied=${this.dressed}></look-pill>
       <section class="watching" aria-label="Movement">${watching.map(key => this.level(key, key === 'deerAlert' ? advice[key] : undefined))}</section>
       <section class="antlers" aria-label="Antlers">${antlers.map(key => this.level(key))}</section>
       <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .offer=${offer} .watchVideo=${this.watchVideo} @place-add=${(e: CustomEvent<Site>) => this.add(e.detail)}></deer-map>
-      <picture-choice class="herds" label="Where they stand" style="--columns:${herds.length}" .value=${offer?.groups.find(({ text }) => text === s.deer)?.id} .options=${herds} @choose=${this.arrange}></picture-choice>
+      <picture-choice class="herds" label="Where they stand" style="--columns:${Math.max(1, herds.length)}" .value=${offer?.groups.find(({ text }) => text === s.deer)?.id} .options=${herds} @choose=${this.arrange}></picture-choice>
       <section class="this" aria-label=${slot < 0 ? 'First deer' : 'This deer'}>
         <h3>${slot < 0 ? 'First deer' : 'This deer'} ${this.pin('deer', 'Deer')}</h3>
         <picture-choice class="heads" label="Buck, doe or fawn" .value=${role} .options=${deerRoles.map(id => ({ id, label: names[id], picture: deerHead(s.deerKind, id) }))}
@@ -168,7 +182,7 @@ export class HushStudio extends InstrumentPanel {
           @choose=${(e: CustomEvent<DeerStance>) => this.become({ stance: e.detail })}></picture-choice>
       </section>
       <div class="count">
-        <button type="button" class="plain" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || !offer || herding.full} @click=${() => this.add()}>Add a deer</button>
+        <button type="button" class="plain" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || !offer || (!offer.done && !offer.sites.length) || herding.full} @click=${() => this.add()}>Add a deer</button>
         <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ?? (count && offer?.aside ? 'Turn the phone to see them.' : `${count} of ${deerLimit}`)}</output>
         <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
       </div>

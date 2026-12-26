@@ -8,6 +8,7 @@ import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
 import { airTime, jetSection } from '../sim/nappe'
 import { syrupDrag, syrupDraw, syrupShare } from '../sim/syrup'
+import { capillaryLength } from '../sim/tension'
 
 export type Pigment = readonly [number, number, number]
 
@@ -79,7 +80,7 @@ const unit = (n: number) => Math.min(1, Math.max(0, n))
 // governs the rounded shoulders, while the arriving momentum spreads the
 // impact. Log compression keeps water and molasses on the same glass.
 export function pourProfile({ s, section }: PourModel) {
-  const capillary = Math.sqrt(.001 * s.tension / (s.density * s.gravity))
+  const capillary = capillaryLength(s)
   const round = capillary / (.0027 + capillary)
   const momentum = s.density * section.unitFlow * section.speed
   const spread = momentum / (momentum + 23000)

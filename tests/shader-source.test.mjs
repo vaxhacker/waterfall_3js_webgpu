@@ -48,6 +48,34 @@ test('a module keeps the declarations an entry point reaches, in their written o
   assert.throws(() => new m.ShaderSource(device, 'Cut', 'fn broken() {').module('broken'), /Incomplete/)
 })
 
+test('line starts keep their breaks and no indentation reaches the driver', () => {
+  const body = [
+    '  fn weight() -> f32 {',
+    '\t  let x = 2.; // still two',
+    '    return/* space between tokens */x;',
+    '  }',
+  ]
+  const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('weight')
+  assert.deepEqual(code.split('\n').map(line => line.trimEnd()),
+    ['fn weight() -> f32 {', 'let x = 2.;', 'return x;', '}'])
+})
+
+test('member names and locals do not pull unrelated functions into a shader', () => {
+  const source = new m.ShaderSource(device, 'Study', `
+    fn finish()->f32 { return 1.; }
+    fn depth()->f32 { return 2.; }
+    fn light()->f32 { return 3.; }
+    struct Layer { depth:f32, }
+    fn bloom(input:Layer)->f32 {
+      let finish = input.depth;
+      return finish + light /* from the scene */ ();
+    }
+  `, 'fn light()->f32 { return 4.; }')
+  const code = source.module('bloom').code
+  assert.doesNotMatch(code, /fn (finish|depth)\(|return 3\./)
+  assert.match(code, /fn light\(\).*return 4\./)
+})
+
 test('clean water gets no line that only a stain needs', () => {
   const source = new m.ShaderSource(device, 'Study', `
     fn stained()->bool { return true; }
@@ -68,7 +96,7 @@ test('clean water gets no line that only a stain needs', () => {
 })
 
 /** Every module of every pipeline the renderer can ask for. */
-function everyModule() {
+function everyModule(opening = false) {
   globalThis.GPUShaderStage ??= { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 }
   const modules = new Map()
   const audit = deviceForAudit()
@@ -97,8 +125,90 @@ function everyModule() {
   for (const plant of ['moss', 'lichen']) for (const support of ['Bank', 'Scan', 'Root', 'Slide', 'Beside']) library.coat(plant, support)
   for (const step of ['mossMeasure', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)
   library.drawingOutput('bgra8unorm')
+  if (opening) {
+    const first = m.pipelinePlan(audit, 'bgra8unorm', true).now()
+    first.falls('Glisten', 'clear', '')
+    for (const look of ['Real', 'Surge', 'Kinds']) for (const part of ['Curtain', 'Glisten'])
+      for (const stain of [false, true]) first.falls(part, 'clear', look, stain)
+  }
   return { modules: [...modules.values()], pipelines, made }
 }
+
+test('explicit pass layouts reserve four of the sixteen fragment texture slots', () => {
+  const { made } = everyModule(true)
+  for (const { label, layout } of made) {
+    if (layout === 'auto') continue
+    const slots = layout.bindGroupLayouts.flatMap(group => group.entries)
+      .filter(entry => entry.texture && (entry.visibility & GPUShaderStage.FRAGMENT)).length
+    assert.ok(slots <= 12, `${label} uses ${slots} fragment textures`)
+  }
+})
+
+test('the opening omits unused shaders and restores the direct-link programs on demand', () => {
+  const full = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  const first = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true).now()
+  const code = (pipeline) => pipeline.fragment.module.code
+  const program = (p, key) => {
+    if (key === 'realCurtain') return p.falls('Curtain', 'clear', 'Real')
+    if (key === 'realGlisten') return p.falls('Glisten', 'clear', 'Real')
+    return key === 'glisten' ? p.falls('Glisten', 'clear', '') : p[key]
+  }
+  const passes = [
+    ['pool', /fn (pondLayer|dyeStain)\(/],
+    ['spray', /fn (immersedBubble|materialSpray|jetDirection)\(/],
+    ['sky', /fn (planetDisc|moonfallSky|lakeBeyond)\(/],
+    ['captureSky', /fn (planetDisc|moonfallSky)\(/],
+    ['rocks', /fn foundrySpill\(/],
+    ['scanned', /fn foundrySpill\(/],
+    ['curtain', /fn dyeStain\(/],
+    ['glisten', /fn dyeStain\(/],
+    ['realCurtain', /fn dyeStain\(/],
+    ['realGlisten', /fn dyeStain\(/],
+  ]
+  const needs = Object.fromEntries(passes.map(([key]) => [key, true]))
+  const general = first.forView(needs)
+  let plain = 0, total = 0
+  for (const [key, removed] of passes) {
+    const original = program(full, key), current = program(first, key)
+    plain += code(current).length
+    total += code(original).length
+    assert.ok(removed.test(code(original)), key)
+    assert.ok(!removed.test(code(current)), key)
+    assert.ok(code(general(current)) === code(original), key)
+    assert.equal(first.forView({})(current), current)
+    assert.equal(first.forView(needs, first.shaped)(current), first.shaped(general(current)))
+    assert.equal(first.forView(needs, first.masked)(current), first.masked(general(current)))
+  }
+  assert.ok(plain < .85 * total, `${plain} of ${total} shader characters`)
+  for (const material of [
+    (p) => p.poolWater(false, true), (p) => p.poolWater(true, false),
+    (p) => p.bank('rocks', ['lake', 'objects']), (p) => p.falls('Glisten', 'clear', '', true),
+  ]) assert.ok(code(material(first)) === code(material(full)))
+})
+
+test('Rock spray keeps dye vector writes portable to Firefox', () => {
+  const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  const { code, label } = p.falls('Curtain', 'struck', 'Real', true).fragment.module
+  assert.equal(label, 'Rock spray')
+  assert.match(code, /fn dyeStain\(/)
+  // Naga rejects assignment to multiple components even when Dawn accepts it.
+  assert.doesNotMatch(code, /\.(?:[xyzw]{2,4}|[rgba]{2,4})\s*[-+*/%&|^]?=(?!=)/)
+})
+
+test('fixed pipeline switches also remove the functions behind them', () => {
+  const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  const has = (pipeline, fn) => pipeline.fragment.module.code.includes(`fn ${fn}(`)
+  for (const [off, on, fn] of [
+    [p.rocks, p.bank('floodRocks', []), 'floodShine'],
+    [p.output, p.drawingOutput('bgra8unorm'), 'studioFinish'],
+    [p.curtain, p.falls('Curtain', 'clear', 'Real'), 'realWater'],
+    [p.falls('Curtain', 'clear', 'Real'), p.falls('Curtain', 'clear', 'Surge'), 'surgeWater'],
+  ]) {
+    assert.equal(has(off, fn), false, fn)
+    assert.equal(has(on, fn), true, fn)
+  }
+  assert.equal(has(p.bloom, 'finish'), false)
+})
 
 test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
@@ -197,7 +307,7 @@ test('the browser compiler accepts every trimmed module', { skip: !process.env.C
   Object.assign(globalThis, globals)
   const real = await (await gpu.requestAdapter()).requestDevice()
   try {
-    const { modules } = everyModule()
+    const { modules } = everyModule(true)
     for (const spec of modules) {
       const { messages } = await real.createShaderModule(spec).getCompilationInfo()
       assert.deepEqual(messages.filter((x) => x.type === 'error').map((x) => `${spec.label}: ${x.message}`), [])
@@ -224,6 +334,8 @@ test('the falls and the spray hold one copy of their largest parts', () => {
   for (const [entry, parts] of [
     ['fallsFS', ['fallingSheet', 'riverColor', 'turnLight', 'dyeCoat', 'sharedGrade']],
     ['sprayVS', ['waterSpray']],
+    ['waterfrontMotion', ['skiffMotion']],
+    ['fireLight', ['hearthLight']],
     ['particleFS', ['sharedGrade']],
   ]) {
     const { code } = modules.find((module) => module.code.includes(`fn ${entry}(`))

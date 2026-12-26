@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config',
+      'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
       'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design',
-      'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks',
+      'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', 'picture-signals', '../gpu/picture-reader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -305,6 +306,389 @@ test('a visible monitor preserves routed water, triggers and detector history ac
       assert.equal(b.chain.value, a.chain.value)
       for (const id of Object.values(lanes)) assert.equal(b.chain.lane(id), a.chain.lane(id))
       assert.equal(b.chain.scene?.trigger(12)?.count, a.chain.scene?.trigger(12)?.count)
+    }
+  }
+})
+
+test('Synesthesia arms only for listeners and ignores a held color, elapsed score time and stale pictures', () => {
+  const {chain, sim, s, tick} = setup({ mist: 43, audioRoar: 41, audioSpray: 33 }, { pictureHue: 359, pictureBand: 12 })
+  const red = frame(255,0,0), gray = frame(127,127,127)
+  const bank = chain.scene, picture = bank.picture
+  assert.ok(picture)
+  const pulse = bank.trigger(43)
+  picture.receive(red, s)
+  tick(24)
+  assert.equal(pulse.count, 0)
+  assert.equal(chain.lane(41), 0)
+  near(chain.lane(33),.2126,.001)
+  for(let i=0;i<12;i++) { picture.receive(red,s); tick(10) }
+  assert.equal(pulse.count,0)
+  picture.receive(gray,s)
+  tick(12)
+  near(chain.lane(41),128/255,.001)
+  picture.receive(red,s)
+  tick()
+  assert.equal(pulse.count,1)
+  assert.equal(chain.lane(43),1)
+  assert.ok(m.modulate(s,0,chain).mist>s.mist)
+  tick(24)
+  near(chain.lane(43),.05)
+  tick(50)
+  assert.equal(chain.lane(33),0)
+  picture.receive(red,s)
+  tick(2)
+  assert.equal(pulse.count,1)
+  const unlinked = {...s,routes:{}}
+  chain.syncWater(sim,unlinked)
+  assert.equal(chain.scene,undefined)
+  assert.equal(sim.waterInput,undefined)
+  chain.syncWater(sim,s)
+  assert.notEqual(chain.scene.picture,picture)
+  picture.receive(gray,s)
+  tick(1)
+  assert.equal(chain.lane(33),0)
+  assert.equal(chain.mode,undefined)
+})
+
+function frame(r,g,b) {
+  const bytes = new Uint8Array(64*36*4)
+  for(let i=0;i<bytes.length;i+=4) bytes.set([r,g,b,255],i)
+  return bytes
+}
+
+test('the Synesthesia loop follows five different pictures with the water mix alone', async () => {
+  const tour = m.tours.find(t => t.name === 'Synesthesia')
+  const link = new URL(await m.tourURL(tour))
+  assert.ok(link.hash.startsWith('#t='))
+  const { loop, cues } = await m.readTour(link.hash)
+  assert.ok(loop && cues.every(c => c.keepVolume))
+  const examples = {
+    Light:  [frame(255, 255, 255), 'audioRoar'],
+    Hue:    [frame(0, 235, 255), 'audioRoar'],
+    Warmth: [frame(255, 96, 0), 'audioSpray'],
+    Change: [frame(255, 255, 255), 'audioField'],
+    Chroma: [frame(42, 255, 0), 'audioRoar'],
+  }
+  const seen = []
+  for (const { scene } of cues) {
+    const s = m.validateSettings(m.preset(m.sceneIndex(scene)))
+    const chain = new m.Sidechain(() => assert.fail('No audio input needed'), () => s)
+    const sim = new m.Simulation()
+    chain.syncWater(sim, s)
+    const lanes = Object.values(s.chainLanes)
+    const source = m.pictureSensors.find(row => lanes.includes(row.level))
+    assert.ok(source && lanes.every(id => id === source.level || id === source.trigger), scene)
+    seen.push(source.name)
+    for (const [key, mask] of Object.entries(s.routes)) {
+      if (key.startsWith('audio')) assert.equal(mask, 16, key)
+      if (mask & 16) assert.ok(m.pictureTarget(key), key)
+    }
+    assert.equal(m.synthTrigger(s), undefined)
+    for (const key of ['audioSynth', 'audioBeat', 'audioGrains', 'audioPad', 'audioDrops'])
+      assert.equal(s[key], 0, scene + ' ' + key)
+    const [pixels, duck] = examples[source.name]
+    const observe = image => {
+      chain.scene.picture.receive(image, s)
+      for (let i = 0; i < 10; i++) sim.tick(s)
+      return m.modulate(s, sim.signalTime, chain)
+    }
+    const rest = observe(frame(0, 0, 0))
+    assert.equal(rest[duck], s[duck])
+    assert.equal(chain.scene.trigger(source.trigger).count, 0)
+    const hit = observe(pixels)
+    assert.ok(hit[duck] < rest[duck], scene)
+    if (source.name === 'Change') {
+      assert.ok(hit.audioSpray > rest.audioSpray && hit.mist > rest.mist)
+      assert.equal(chain.scene.trigger(source.trigger).count, 1)
+      for (let i = 0; i < 16; i++) observe(pixels)
+      assert.equal(chain.scene.trigger(source.trigger).count, 1)
+      assert.ok(m.modulate(s, sim.signalTime, chain).audioField > hit.audioField)
+    }
+    if (source.name === 'Chroma') {
+      assert.ok(s.audioGlueMix > 0 && hit.audioWidth > rest.audioWidth)
+      assert.equal(m.detectorLanes[s.audioGlueSource], source.level)
+      assert.ok(chain.keyLevel(s.audioGlueSource) > 0)
+    }
+    assert.equal(chain.mode, undefined)
+    chain.disconnect()
+  }
+  assert.deepEqual(seen.sort(), Object.keys(examples).sort())
+})
+
+test('pixel region, hue wrap, gray, brightness, chroma, polarity and cooldown', () => {
+  const {chain,s,tick} = setup({ audioRoar:33, audioDrops:34, mist:35, ripple:37, spray:42, flow:43 },
+    {pictureSize:25, pictureX:0, pictureHue:0,pictureBand:24})
+  const pic=chain.scene.picture, pulse=chain.scene.trigger(43)
+  const split=frame(0,0,255)
+  for(let y=0;y<36;y++) for(let x=0;x<32;x++) split.set([255,0,0,255],4*(64*y+x))
+  pic.receive(split,s); tick(5)
+  near(chain.lane(42),1)
+  near(chain.lane(34),1)
+  near(chain.lane(35),1)
+  s.pictureX=100
+  pic.receive(split,s); tick(12)
+  near(chain.lane(42),0)
+  near(chain.lane(35),0)
+  near(chain.lane(33),.0722)
+  assert.equal(chain.lane(37),0)
+  for(const rgb of [[255,0,0],[0,0,0],[255,0,0]]) { pic.receive(frame(...rgb),s); tick() }
+  assert.equal(pulse.count,1)
+  pic.receive(frame(200,200,200),s); tick(18)
+  near(chain.lane(34),0)
+  pic.receive(frame(255,0,0),s); tick()
+  assert.equal(pulse.count,2)
+  s.routeAmounts={flow:{16:-.15}}
+  s.flow=10
+  assert.ok(m.modulate(s,0,chain).flow < s.flow)
+})
+
+test('the preview outlines the actual sampled cells and owns the pixels after WebGPU releases them', () => {
+  const { chain, tick, s } = setup({ mist: 42 }, { pictureSize: 2, pictureX: 100, pictureY: 100, pictureHue: 359 })
+  const data = frame(0, 0, 0)
+  const picture = chain.scene.picture
+  assert.equal(picture.image, undefined)
+  assert.deepEqual(m.pictureBounds(s), { left: 63, top: 35, w: 1, h: 1 })
+  assert.deepEqual(m.pictureBounds({ ...s, pictureSize: 100 }), { left: 0, top: 0, w: 64, h: 36 })
+  data.set([255, 0, 4, 255], data.length - 4)
+  picture.receive(data, s, 9/16)
+  data.fill(0)
+  tick(3)
+  assert.equal(picture.aspect, 9/16)
+  assert.equal(picture.revision, 1)
+  assert.equal(m.pickedHue(...picture.image.slice(-4)), 359)
+  assert.equal(m.pickedHue(255, 0, 1), 0)
+  assert.equal(m.pickedHue(10, 10, 10), undefined)
+  assert.ok(chain.lane(42) > .99)
+  tick(61)
+  assert.equal(picture.image, undefined)
+})
+
+test('retuning Hue keeps a separate light trigger and change detector running', () => {
+  const { chain, tick, s } = setup({ mist: 38, audioEcho: 43, audioRoar: 41 }, { pictureHue: 240 })
+  const bank = chain.scene
+  bank.picture.receive(frame(0, 0, 0), s)
+  tick(15)
+  bank.picture.receive(frame(255, 0, 0), s)
+  tick(2)
+  assert.ok(chain.lane(38) > 0)
+  s.pictureHue = 0
+  bank.picture.receive(frame(200, 0, 0), s)
+  tick(2)
+  assert.ok(chain.lane(38) > 0)
+  assert.equal(bank.trigger(43).count, 0)
+  near(bank.trigger(37).input, 55/255)
+})
+
+test('moving the sample and setting the threshold on a held image do not manufacture pulses', () => {
+  const { chain, tick, s } = setup({ audioRoar: 33, mist: 38 }, { pictureSize: 10, sceneThreshold: -3, sceneAttack: 180 })
+  const bank = chain.scene
+  const gray = frame(48, 48, 48)
+  for (let i = 0; i < 14; i++) {
+    s.pictureX = i * 7
+    bank.picture.receive(gray, s)
+    tick(8)
+  }
+  near(chain.lane(33), 48/255, .002)
+  s.sceneThreshold = -25
+  tick(5)
+  bank.picture.receive(gray, s)
+  tick(10)
+  assert.equal(bank.trigger(38).count, 0)
+  bank.picture.receive(frame(0, 0, 0), s)
+  tick(10)
+  bank.picture.receive(gray, s)
+  tick(1)
+  assert.equal(bank.trigger(38).count, 1)
+})
+
+test('a picture can key Bus glue without a route, an audio input or a sequencer', () => {
+  const key = m.detectorLanes.indexOf(42)
+  const { chain, sim, tick, s } = setup({}, { audioGlueSource: key, audioGlueMix: 60, pictureHue: 120, sceneDepth: 0 })
+  assert.ok(key > 0)
+  chain.scene.picture.receive(frame(0, 255, 0), s)
+  tick(8)
+  near(chain.keyLevel(key), 1)
+  assert.equal(chain.lane(42), 0)
+  assert.equal(chain.mode, undefined)
+  assert.equal(m.synthTrigger(s), undefined)
+  chain.syncWater(sim, { ...s, audioGlueBypass: 1 })
+  assert.equal(chain.scene, undefined)
+  assert.equal(chain.keyLevel(key), undefined)
+})
+
+test('color triggers cannot run a score or strikes, including fixed spans and indirect destinations', () => {
+  for(const id of [33,34,35,37,38,39,40,41,42,43]){
+    for(const key of ['audioSynth','audioSynthPattern','audioSteelStrike','audioSankyokuStrike','audioPanFordStrike',
+      'audioDidgeridooStrike','audioPitch','audioTempo','macro1','depthA','sceneThreshold']){
+      const s={...m.defaults,audioSynth:32,routes:{[key]:16},chainLanes:{[key]:id},
+        routeRanges:{[key]:{16:{min:m.controls[key][1],max:m.controls[key][2],scale:1,curve:1}}}}
+      assert.equal(m.synthTrigger(s),undefined)
+      assert.throws(()=>m.validateSettings(s),/sidechain lane/)
+      assert.throws(()=>m.editMapping(s,{key,bit:16,lane:id,amount:1}),/visual control/)
+      assert.equal(m.modulate(s,0,1)[key],s[key])
+    }
+  }
+  for(const id of [18,19,20,21,36,44,1000]) assert.throws(()=>m.validateSettings({...m.defaults,chainLanes:{mist:id}}))
+})
+
+test('color source mappings survive scene serialization and retain other channels', () => {
+  const s={...m.defaults, routes:{mist:1},pictureX:3,pictureHue:357,pictureSize:42}
+  const patch=m.editMapping(s,{key:'mist',bit:16,lane:43,amount:.5})
+  const rig=new m.CameraRig(), sim=new m.Simulation()
+  const saved=m.sceneJSON({...s,...patch},rig,sim,0)
+  const {settings}=m.restoreScene(saved,rig,sim)
+  assert.equal(settings.chainLanes.mist,43)
+  assert.equal(settings.routes.mist,17)
+  assert.equal(settings.pictureX,3)
+  assert.equal(settings.pictureHue,357)
+  assert.equal(settings.pictureSize,42)
+  assert.equal(settings.audioTempo,s.audioTempo)
+  assert.equal(settings.audioSynth,s.audioSynth)
+})
+
+test('only a visible color panel or a color destination requests readback, and preview counts cannot leak', () => {
+  const {chain,s,sim,tick}=setup({})
+  const endWater=chain.watchScene()
+  chain.syncWater(sim,s)
+  assert.equal(chain.previewPicture,undefined)
+  const endPicture=chain.watchScene(true)
+  chain.syncWater(sim,s)
+  const preview=chain.previewPicture
+  const red=frame(255,0,0), black=frame(0,0,0)
+  assert.ok(preview)
+  preview.receive(black,s);tick(15);preview.receive(red,s);tick()
+  assert.equal(chain.lane(40),0)
+  assert.equal(chain.sensorReading(m.sensorIndex(40)).count,1)
+  const active={...s,routes:{spray:16},chainLanes:{spray:40}}
+  chain.syncWater(sim,active)
+  assert.equal(chain.scene.trigger(40).count,0)
+  assert.notEqual(chain.scene.picture,preview)
+  const live=chain.scene.picture
+  live.receive(red,s);tick()
+  assert.equal(chain.lane(40),0)
+  live.receive(black,s);tick(16);live.receive(red,s);tick()
+  assert.equal(chain.scene.trigger(40).count,1)
+  chain.syncWater(sim,{...active,routes:{spray:16,mist:16},chainLanes:{spray:40,mist:43}})
+  assert.equal(chain.scene.picture, live)
+  tick()
+  assert.ok(chain.lane(40)>.5)
+  assert.equal(chain.lane(43),0)
+  endPicture()
+  chain.syncWater(sim,active)
+  assert.equal(chain.previewPicture,undefined)
+  assert.equal(chain.scene.picture,live)
+  endWater()
+  chain.syncWater(sim,s)
+  assert.equal(chain.scene,undefined)
+})
+
+test('a constant picture never makes an event even through tempo changes and a pause', () => {
+  const {chain,s,sim,tick}=setup({flow:37,audioEcho:43,spray:40},{pictureHue:0,pictureBand:15})
+  const still=frame(221,40,31)
+  for(let i=0;i<96;i++){
+    s.audioTempo=i%3===0?72:135
+    chain.scene.picture.receive(still,s)
+    tick(10)
+    if(i===30){sim.paused=true;sim.advance(1,s);sim.paused=false}
+  }
+  for(const lane of [37,40,43]){
+    assert.equal(chain.lane(lane),0)
+    assert.equal(chain.scene.trigger(lane).count,0)
+  }
+})
+
+test('the original Glue key ordinals and all stored scene routes survive adding picture ids', () => {
+  assert.deepEqual(m.detectorLanes.slice(0,25),[-1,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,24,25,26,27,28,29])
+  let examined=0
+  for(let i=0;i<m.presets.length;i++){
+    const start=m.preset(i)
+    if(!Object.keys(start.chainLanes).length)continue
+    const copy=m.validateSettings(start)
+    assert.deepEqual(copy.chainLanes,start.chainLanes)
+    assert.deepEqual(copy.routes,start.routes)
+    examined++
+  }
+  assert.ok(examined>10)
+})
+
+test('resuming a held picture starts a new baseline even if simulation time stood still', () => {
+  const { chain, tick, s } = setup({ mist: 40, spray: 37 })
+  const picture = chain.scene.picture
+  picture.receive(frame(0, 0, 0), s)
+  tick(2)
+  picture.reset()
+  picture.receive(frame(255, 0, 0), s)
+  tick(2)
+  assert.equal(chain.scene.trigger(37).count, 0)
+  assert.equal(chain.scene.trigger(40).count, 0)
+  picture.receive(frame(0, 0, 0), s)
+  tick(16)
+  picture.receive(frame(255, 0, 0), s)
+  tick()
+  assert.equal(chain.scene.trigger(40).count, 1)
+})
+
+if (process.env.CASCADE_DAWN) test('WebGPU picture sampling keeps orientation, sends a single event and cancels pending reads', async () => {
+  const { gpu, globals } = nativeGpu()
+  const keys = ['GPUTextureUsage', 'GPUBufferUsage', 'GPUMapMode']
+  const saved = keys.map(key => globalThis[key])
+  const errors = []
+  const { s, chain, tick } = setup({ spray: 40, mist: 37 }, { pictureX: 0, pictureY: 0, pictureSize: 20 })
+  try {
+    for (const key of keys) globalThis[key] = globals[key]
+    // The canvas may use RGBA or BGRA. Replace the device between the two.
+    for (const format of ['rgba8unorm', 'bgra8unorm']) {
+      const device = await (await gpu.requestAdapter()).requestDevice()
+      device.addEventListener('uncapturederror', event => errors.push(event.error.message))
+      device.pushErrorScope('validation')
+      const picture = device.createTexture({
+        size: [256, 144], format, usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+      })
+      const reader = new m.PictureReader(device)
+      const mosaic = chain.scene.picture
+      mosaic.reset()
+      const read = async (red) => {
+        const full = new Uint8Array(256 * 144 * 4)
+        for (let y = 0; y < 144; y++) for (let x = 0; x < 256; x++) {
+          const left = red && x < 128 && y < 72
+          const i = (y * 256 + x) * 4
+          full[i + (left === (format === 'rgba8unorm') ? 0 : 2)] = 255
+          full[i + 3] = 255
+        }
+        device.queue.writeTexture({ texture: picture }, full, { bytesPerRow: 1024 }, [256, 144])
+        const { promise, resolve } = Promise.withResolvers()
+        assert.ok(reader.read(picture, pixels => resolve(pixels.slice())))
+        assert.equal(reader.read(picture, () => errors.push('second read')), false)
+        const pixels = await promise
+        assert.equal(pixels.length, 64 * 36 * 4)
+        assert.deepEqual([...pixels.slice(0, 4)], red ? [255, 0, 0, 255] : [0, 0, 255, 255])
+        assert.deepEqual([...pixels.slice(-4)], [0, 0, 255, 255])
+        mosaic.receive(pixels, s)
+        tick(3)
+      }
+      try {
+        const count = chain.scene.trigger(40).count
+        await read(false)
+        assert.equal(chain.scene.trigger(40).count, count)
+        await read(true)
+        await read(true)
+        assert.equal(chain.scene.trigger(40).count, count + 1)
+        assert.equal(chain.scene.trigger(37).count, count + 1)
+        assert.ok(reader.read(picture, () => errors.push('late read')))
+        reader.destroy()
+        assert.equal(reader.read(picture, () => errors.push('read after shutdown')), false)
+        await device.queue.onSubmittedWorkDone()
+        assert.equal(await device.popErrorScope(), null)
+        assert.deepEqual(errors, [])
+      } finally {
+        picture.destroy()
+        device.destroy()
+      }
+    }
+  } finally {
+    for (const [index, key] of keys.entries()) {
+      if (saved[index] === undefined) delete globalThis[key]
+      else globalThis[key] = saved[index]
     }
   }
 })

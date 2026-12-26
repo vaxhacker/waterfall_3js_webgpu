@@ -15,12 +15,13 @@ export const viewTools: readonly AgentTool[] = [
     description: 'What is at one point of the picture, as Probe tells it: its colour, what it seems to be and where it is in the scene. The name is an estimate.',
     inputSchema: object({ x: across('0 is the left edge and 100 the right.'), y: across('0 is the top and 100 the bottom.') }, ['x', 'y']),
     annotations: readsShared,
-    async run(host, args) {
+    async run(host, args, signal) {
       if (host.blocked) throw Error(host.blocked)
       if (hears(host)) throw Error(listening)
       const x = number(args, 'x', 0, 100), y = number(args, 'y', 0, 100)
       if (x === undefined || y === undefined) throw Error('Give x and y.')
-      const reading = await host.look(x / 100, y / 100)
+      const reading = await host.look(x / 100, y / 100, signal)
+      if (signal?.aborted) throw Error('The request was cancelled.')
       if (hears(host)) throw Error(listening)
       if (!reading) throw Error('The picture changed or could not be read. Try again.')
       const { hex, label, detail, zone, position, world } = reading

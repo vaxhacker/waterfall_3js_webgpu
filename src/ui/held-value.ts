@@ -1,4 +1,7 @@
-import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
+import type { SettingHold } from '../sim/drivers'
+import type { Parameter } from '../sim/settings'
+import { emit } from './events'
 
 /** The value of a control while a pointer or a key holds it, so automation
  * does not move it from under the hand. A hold that missed its end would
@@ -61,5 +64,39 @@ export class HeldValue implements ReactiveController {
 
   hostDisconnected() {
     this.end()
+  }
+}
+
+/** For a window that draws the sliders of several settings itself. Each stays
+ * under the hand like a shared one, and two fingers can hold two. */
+export class HeldSettings {
+  private readonly hands = new Map<Parameter, HeldValue>()
+
+  constructor(private readonly host: LitElement) {}
+
+  /** What the slider shows: the value in the hand, or else the one in play. */
+  value(key: Parameter, now: number) {
+    return this.hands.get(key)?.value ?? now
+  }
+  press(event: PointerEvent, key: Parameter, now: number) {
+    this.hand(key).press(event, now)
+  }
+  /** Give it the key presses of the slider. */
+  key(event: KeyboardEvent, key: Parameter, now: number) {
+    this.hand(key).key(event, now)
+  }
+  /** The hand moved the slider. */
+  move(key: Parameter, value: number) {
+    this.hands.get(key)?.move(value)
+  }
+  end(key: Parameter) {
+    this.hands.get(key)?.end()
+  }
+  private hand(key: Parameter) {
+    const known = this.hands.get(key)
+    if (known) return known
+    const hold: HeldValue = new HeldValue(this.host, () => emit<SettingHold>(this.host, 'hold-setting', { key, hold }))
+    this.hands.set(key, hold)
+    return hold
   }
 }

@@ -1,12 +1,13 @@
 // How a reading falls over the bars, and the short text that keeps its words.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['scripture-cadence', 'scripture-design', 'scripture-phrase', 'scripture-words', 'settings', 'config', 'later-settings']
+    contents: ['scripture-cadence', 'scripture-design', 'scripture-phrase', 'scripture-words', 'settings', 'config', 'later-settings', 'tours', 'modulation']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   platform: 'node', format: 'esm', bundle: true, write: false, minify: true, target: 'es2022',
@@ -154,5 +155,26 @@ test('echo notes follow the tempo and never outgrow the delay', () => {
     const { audioScriptureLeft: ms } = m.timedEchoes({ ...timed, audioTempo, audioScriptureLeftNote: note })
     if (!note) assert.equal(ms, timed.audioScriptureLeft)
     else assert.ok(ms >= 75 && ms <= 1800 && Number.isInteger(Math.log2(m.scriptureNotes[note][1] * 15000 / audioTempo / ms)))
+  }
+})
+
+test('Eight readings recalls the programs and puts the landing words over the kick', async () => {
+  const tour = m.parseTour(await readFile(new URL('../docs/audio/scripture-tour.json', import.meta.url), 'utf8'))
+  const words = ['light', 'dust', 'nights', 'Deep', 'Behold', 'wine', 'Orion', 'deep']
+  const heard = new Set()
+  assert.equal(tour.cues.length, words.length)
+  for (const [i, { settings: s, scene, keepVolume }] of tour.cues.entries()) {
+    const program = m.scripturePresets.find(p => Object.entries(p.patch).every(([k, v]) => s[k] === v))
+    assert.ok(program && !heard.has(program.name), scene)
+    heard.add(program.name)
+    assert.ok(keepVolume && s.altar && s.audioBeat && s.audioScripture && s.audioScriptureTiming, scene)
+    assert.equal(s.audioScriptureCollection, m.scriptureCollections.indexOf('Single'))
+    const cut = s.audioScriptureCut, line = m.scriptureLine(cut)
+    const landing = compose(cut, s).parts.find(p => p.at === 0 && p.kind === 'word')
+    assert.equal(m.letters(line.words[line.beats.indexOf(landing.beat)]), m.letters(words[i]), scene)
+    const frame = tick => m.modulate(s, tick * 15 / s.audioTempo, { readTick: () => tick })
+    for (const tick of [0, 16]) assert.ok(frame(tick).sigil > s.sigil, scene)
+    assert.ok(Array.from({ length: 32 }, (_, tick) => frame(tick).altarTrim).some(x => x > s.altarTrim), scene)
+    assert.deepEqual(s.chainLanes, { sigil: 30, altarTrim: 31 })
   }
 })

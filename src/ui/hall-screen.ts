@@ -241,7 +241,10 @@ export class HallScreen extends LitElement {
         aria-label="Look around the gallery" aria-valuetext=${`${this.angle}°`} aria-description=${lookTip}
         aria-keyshortcuts="W A S D 0" @keydown=${this.move}
         @input=${(e: Event) => {
-          this.angle = (e.target as HTMLInputElement).valueAsNumber
+          const input = e.target as HTMLInputElement
+          // Chrome also moves a native range to wherever a finger lands.
+          if (this.look) input.valueAsNumber = this.angle
+          else this.angle = input.valueAsNumber
         }}
         @pointerdown=${(e: PointerEvent) => {
           if (!e.isPrimary || e.button !== 0) return

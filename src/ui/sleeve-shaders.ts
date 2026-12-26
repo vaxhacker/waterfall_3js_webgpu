@@ -88,9 +88,34 @@ float strip(vec3 p,Drop d){
   float gu=band.w*(ga*g-gb*f)/max(1e-4,radial),l=length(vec3(ga,gb,gu)),tube=length(vec2(off,y))-band.x;
   return max(tube,l>1e-5?(m-1.)*m/l:-band.y)*min(d.ax.x,d.ax.y);
 }
+// Same neck profile as dripBody in gpu/drips.wgsl. Sleeve Y points down.
+// A subpixel thread gets a half-pixel radius so it cannot flicker in and out.
+float attached(vec3 p,Drop b,int row){
+  vec4 info=texelFetch(drops,ivec2(3,row),0);
+  float gapToBall=ball(p,b);
+  if(info.z<.5) return gapToBall;
+  vec4 lineData=texelFetch(drops,ivec2(2,row),0);
+  float reach=max(.001,lineData.x),down=p.y-b.c.y+reach,across=length(p.xz-b.c.xz);
+  float t=clamp(down/reach,0.,1.),foot=lineData.y,flare=max(.001,info.x),least=.5/density;
+  float widening=foot*exp(-max(0.,down)/flare)*(1.-t*t);
+  float steep=widening/flare+2.*foot*t/max(reach,foot);
+  float neck=(across-max(least,mix(lineData.z,lineData.w,t)+widening))/sqrt(1.+steep*steep);
+  neck=max(neck,max(-down,down-reach));
+  vec4 beads=texelFetch(drops,ivec2(4,row),0);
+  for(int i=0;i<2;i++){
+    vec2 bead=i==0?beads.xy:beads.zw;
+    if(bead.y>0.){
+      float r=max(least,bead.y);
+      neck=smin(neck,.62*(length(vec2(across,(down-bead.x*reach)*.62))-r),.7*r);
+    }
+  }
+  return smin(gapToBall,neck,min(.55*info.y,1.6*lineData.w+.02*info.y));
+}
 float map(vec3 p){
-  Drop a=drop(first); if(kind==2) return strip(p,a);
-  float d=ball(p,a); for(int i=1;i<count;i++){ Drop b=drop(first+i); d=smin(d,ball(p,b),b.soft); } return d;
+  Drop a=drop(first);
+  float d=kind==2?strip(p,a):ball(p,a);
+  for(int i=1;i<count;i++){ Drop b=drop(first+i); d=smin(d,attached(p,b,first+i),b.soft); }
+  return d;
 }
 vec3 slope(vec3 p){ vec2 e=vec2(.35,0.); return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx))); }
 vec2 chord(vec3 p,vec3 v,vec3 c,vec3 ax){ vec3 u=(p-c)/ax,w=v/ax; float a=dot(w,w),m=-dot(u,w)/a; vec3 q=u+w*m; float r=1.-dot(q,q); if(r<=0.) return vec2(1e6,-1e6); r=sqrt(r/a); return vec2(m-r,m+r); }

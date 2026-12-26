@@ -28,15 +28,17 @@ For a timestep *h*, old coverage decays by *exp(−h/τᶠ)*. Its liquid fractio
 
 The [film shader](../src/gpu/foam-detail.wgsl) starts with rounded pockets of different sizes. As they drain, nearby pockets cut off each other's expansion. The nearest two weighted distances describe the wall. Two overlapping samples follow the flow and take turns resetting while invisible. A smaller field fills gaps. Both layers account for motion and pixel size before drawing individual rims.
 
+The [lace shader](../src/gpu/foam-lace.wgsl) decides where foam covers the pool. It builds one height from holes of three sizes, bent by noise and drawn out along the current. The logarithm of the carried coverage gives the age of a raft. An older raft has a higher waterline on that height, so its holes widen until threads and flecks are left. Foam thus keeps a sharp edge as it ages, and thins only a little. Stained water keeps its own rafts, and the lace fades out as the stain comes in. Two copies ride the current and take turns, at a different moment in each place. Their heights are mixed before the edge is cut, so no edge appears twice. Below fresh foam, fine bubbles turn the water pale.
+
 A submerged stream can transmit light well beyond the visible end of its air boundary. The [pool shader](../src/gpu/pool.wgsl) fades from the visible jet to an estimated path through the basin. It reserves capillary rims for solid objects. The depth estimate uses a plane at the selected basin depth where the opaque buffer cannot see the floor.
 
 ## Water on rock
 
-Open **Jog Falls** and set **Fluid → Whitewater → Rebound spray → Rock spray** to zero. The falls pass behind the boulders as if they weren't there. Turn it back up and the water breaks on the stone, runs down over it and throws mist from the hit. Seven scenes start with it on. Everywhere else it starts at zero.
+Open **Jog Falls** and set **Fluid → Whitewater → Rebound spray → Rock spray** to zero. The water still lands on the rock of the banks and runs down over it, with a little spray. Turn it back up and the hit throws drops and mist. Boulders placed by hand only break the water when it is above zero.
 
-[The search](../src/sim/rock-contact.ts) follows 33 paths down the main curtain until each meets the rock. Stone that stands more than half a meter above the hit is a wall beside the water, so nothing lands on it. [The shader](../src/gpu/rock-spray.wgsl) lays the sheet over a slightly rounded copy of the rock and moves some of the pool's droplets up to the hit. The number of droplets stays the same.
+[The search](../src/sim/rock-contact.ts) follows 33 paths down the main curtain until each meets the rock. Stone that stands more than half a meter above the hit is a wall beside the water, so nothing lands on it. Water that has come down into a dip ends there and does not climb the next rock. Without Rock spray, whatever lands lower than half a meter stays hidden in the foam. [The shader](../src/gpu/rock-spray.wgsl) lays the sheet over a slightly rounded copy of the rock and moves some of the pool's droplets up to the hit. The number of droplets stays the same.
 
-Scenes with a hard floor, a river or the shapes of Niagara, Victoria, Multnomah and Latourell don't use it. Neither do scenes whose rock is only a miniature.
+Scenes with a hard floor or the shapes of Niagara, Victoria, Multnomah and Latourell don't use it.
 
 ## Bounds and tests
 

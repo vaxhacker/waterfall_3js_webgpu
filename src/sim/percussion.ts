@@ -1,9 +1,11 @@
+import type { NightGlass } from './night-glass'
+import { chordPitch } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { noteReserve } from './note-output'
 import { euclideanHit, lanes, laneSettings, type Pattern } from './rhythm'
 
-export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode) {
+export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode, glass?: NightGlass) {
   const { ctx, gain, pan, filter, set } = nodes
   const master = gain(0)
   master.connect(mix)
@@ -51,12 +53,17 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
       amp.gain.exponentialRampToValueAtTime(0.0001, end)
       return amp
     }
-    function tone(from: number, to: number, length: number, amount: number, bend = 0.048, offset = 0) {
+    function tone(from: number, to: number, length: number, amount: number, bend = 0.048, offset = 0, pitched = false) {
+      // Fit only the pitched body after lane transposition. The attack,
+      // inharmonic partials and noise keep their original shape.
+      const written = from * pitch
+      const first = pitched ? chordPitch(s, written) : written
+      const last = first === written ? to * pitch : first * (to / from)
       const start = time + offset,
         end = start + length * duration
       const o = ctx.createOscillator()
-      o.frequency.setValueAtTime(hz(from), start)
-      o.frequency.exponentialRampToValueAtTime(hz(to), Math.min(end, start + bend))
+      o.frequency.setValueAtTime(Math.min(first, ctx.sampleRate * 0.45), start)
+      o.frequency.exponentialRampToValueAtTime(Math.min(last, ctx.sampleRate * 0.45), Math.min(end, start + bend))
       o.connect(envelope(start, end, amount, 0.003))
       o.start(start)
       o.stop(end)
@@ -72,6 +79,10 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
       src.stop(end)
     }
     const root = s.audioRoot
+    if (part.instrument === 'Rim' || part.instrument === 'Talking drum') {
+      const rim = part.instrument === 'Rim'
+      glass?.play(rim ? 'rim' : 'bongo', master, time, pitch, level * .85, place.pan.value, duration * (rim ? .12 : .24))
+    }
     switch (part.instrument) {
       case 'Kick':
         tone(161, 49, 0.53, 0.88, 0.067)
@@ -105,12 +116,12 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
         tone(root * 2.22, root * 3, 0.23, 0.23, 0.094)
         break
       case 'Glass':
-        tone(root * 6, root * 6, 0.93, 0.29)
+        tone(root * 6, root * 6, 0.93, 0.29, 0.048, 0, true)
         tone(root * 14.1, root * 13.96, 0.27, 0.1)
         break
       case 'Sonar':
-        tone(root * 3, root * 3.025, 1.6, 0.31, 0.77)
-        tone(root * 4.5, root * 4.5, 0.64, 0.1, 0.15, 0.09)
+        tone(root * 3, root * 3.025, 1.6, 0.31, 0.77, 0, true)
+        tone(root * 4.5, root * 4.5, 0.64, 0.1, 0.15, 0.09, true)
         break
       case 'Water tap':
         tone(root * 4, root * 7, 0.24, 0.34, 0.084)

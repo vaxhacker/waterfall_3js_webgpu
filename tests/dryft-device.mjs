@@ -70,6 +70,21 @@ export async function checkDryft(page) {
       return [...over]
     })
 
+    // Grips and tubes share one display. Full vat only hides the controls.
+    assert.equal(await grip('bank').getAttribute('data-caption'), 'Fog')
+    assert.equal(await grip('plume').getAttribute('data-caption'), 'Mist')
+    assert.equal(await grip('spark').getAttribute('data-caption'), 'Embers')
+    await button('Full vat').click()
+    await settle()
+    assert.equal(await app.locator('picture-grip, wind-vane').count(), 0)
+    assert.equal(await app.locator('.deck').isVisible(), false)
+    assert.ok((await app.locator('dryft-picture').boundingBox()).height > glass.height + 200)
+    await drag(app.locator('particle-chamber'), 60, -28)
+    await page.keyboard.press('Escape')
+    await settle()
+    assert.ok(await app.locator('.deck').isVisible())
+    assert.deepEqual(await take(), [])
+
     // Opening every page of the console and looking around writes nothing.
     const stored = await app.evaluate(el => JSON.stringify(el.settings))
     const pages = { fog: 3, mist: 3, ash: 1, fireAsh: 2, embers: 2, pollen: 1, flies: 1, glitter: 4 }
@@ -88,7 +103,7 @@ export async function checkDryft(page) {
     await button('Mixer', station).click()
     await settle()
     assert.equal(await station.count(), 0)
-    for (const name of ['Presets', 'Engine settings']) {
+    for (const name of ['Presets', 'Motion settings']) {
       await button(name).click()
       await settle()
       assert.deepEqual(await covered(), [], name)
@@ -110,6 +125,20 @@ export async function checkDryft(page) {
       await settle()
       assert.equal(await station.count(), 0)
     }
+
+    // The glitter handle belongs at the top corner of its placed cloud.
+    await tube('glitter').getByRole('slider').click()
+    await button('Place', station).click()
+    await settle()
+    const [reach, height] = await read('glitterReach', 'glitterHeight')
+    const target = await drag(grip('spark'), 25, -17), corner = await centre(grip('spark'))
+    assert.ok(Math.hypot(corner.x - target.x, corner.y - target.y) < 9)
+    const [wider, taller] = await read('glitterReach', 'glitterHeight')
+    assert.ok(wider > reach && taller > height)
+    await set({ glitterReach: reach, glitterHeight: height })
+    await button('Mixer', station).click()
+    await settle()
+    await take()
 
     // The gauge is the sum of the tubes.
     let total = 0
@@ -135,8 +164,43 @@ export async function checkDryft(page) {
     await set(Object.fromEntries(Object.keys(amounts).map(key => [key, 0])))
     await page.waitForTimeout(300)
     assert.equal(await lit(), 0, 'closed tubes leave the vessel empty')
-    await set(amounts)
+    assert.ok(await app.getByText('The vat is empty').isVisible())
+    // Check the rendered particles themselves, not only handle positions.
+    const centreOfLight = async patch => {
+      await set(patch)
+      await settle()
+      return chamber.evaluate(canvas => {
+        const { width, height } = canvas
+        const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+        let mass = 0, x = 0, y = 0
+        for (let i = 0; i < width * height; i++) {
+          const weight = Math.max(0, pixels[4 * i + 3] - 55)
+          mass += weight
+          x += (i % width) * weight
+          y += Math.floor(i / width) * weight
+        }
+        return { x: x / mass / width, y: y / mass / height }
+      })
+    }
+    const [fogX, mistRise, emberLift] = await read('fogX', 'mistRise', 'emberLift')
+    const left = await centreOfLight({ groundFog: 80, fogX: -3 })
+    assert.ok((await centreOfLight({ fogX: 3 })).x > left.x + .13, 'the fog itself moves across the glass')
+    const low = await centreOfLight({ groundFog: 0, fogX, impactMist: 120, mistRise: .25 })
+    assert.ok((await centreOfLight({ mistRise: 3 })).y < low.y - .08, 'raising the mist lifts its cloud')
+    const coals = await centreOfLight({ impactMist: 0, mistRise, cinders: 180, emberLift: .25 })
+    assert.ok((await centreOfLight({ emberLift: 1.4 })).y < coals.y - .07, 'lifting the sparks raises the ember cloud')
+    await set({ cinders: 0, emberLift, fire: false, ash: 23, flow: 0 })
+    await take()
+    await button('Mix all').click()
     await settle()
+    assert.deepEqual(await read('ash', 'fire', 'flow', 'wind'), [23, true, 0, .5])
+    assert.ok((await read(...Object.keys(amounts))).every(value => value > 0))
+    assert.equal(await live('mist'), 0, 'mixing respects a stopped waterfall')
+    assert.equal((await take()).length, 1, 'mix all is a single edit')
+    await set({ ...amounts, flow: 15 })
+    await settle()
+    assert.deepEqual(await take(), [])
+    assert.ok(await grip('plume').isVisible())
     // Handles land where they are dropped.
     for (const [id, dx, dy, keys] of [['bank', 44, 2, 'fogX,fogZ'], ['right', 24, 0, 'fogRadius'], ['plume', 0, -14, 'mistFan,mistRise'], ['spark', 14, -12, 'emberSpread,emberLift']]) {
       await take()
@@ -296,7 +360,9 @@ export async function checkDryft(page) {
     await page.keyboard.press('Escape')
     await settle()
     // Other makers of vapor open where they live.
-    await button('Engine settings').click()
+    await button('Motion settings').click()
+    await button('Scene wind in Local Forecast', station).click()
+    assert.deepEqual(await take(), [['open-apps', 'wind']])
     await button('Explorer', station).click()
     for (const name of ['Precipitation Weather ↗', 'Liquid spray Waterfall ↗', 'Exhaust City ↗', 'Machine fog Fog machine ↗']) await station.locator('.router button').filter({ hasText: name.split(' ')[0] }).click()
     events = await take()
@@ -331,10 +397,11 @@ export async function checkDryft(page) {
     await settle()
 
     // Guides can go, and nothing on the picture is left to press by mistake.
-    await button('Hide guides').click()
+    await button('Full vat').click()
     assert.equal(await app.locator('picture-grip').count(), 0)
-    await button('Show guides').click()
-    assert.ok(await app.locator('picture-grip').count() > 3)
+    await button('Show mixer').click()
+    assert.equal(await grip('bank').count(), 0, 'no fog handle when the bank is off')
+    assert.ok(await grip('spark').isVisible())
 
     // Every key has a home here, and a jump lands on it.
     const lost = await app.evaluate(async el => {

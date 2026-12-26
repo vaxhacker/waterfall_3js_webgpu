@@ -71,6 +71,54 @@ test('a seed makes the scene it made in the version before', () => {
   }
 })
 
+test('earlier seeds still start from their original scene when the six Waterway scenes join the catalog', () => {
+  for (const [seed, name, flow] of [
+    [0, 'Saturn · Between the Rings', 7.3],
+    ['river', 'Nine Tons on the One', 16.7],
+    ['Seattle', 'Black on Chrome', 10.8],
+  ]) {
+    const { index, settings } = randomScene(defaults, { ...shuffleDefaults, seed })
+    assert.equal(presets[index].name, name)
+    assert.equal(settings.flow, flow)
+  }
+})
+
+test('new seeds reach all six Waterway scenes and the last one is also available without a seed', () => {
+  const picks = ['000008z', '00001fh', '000002n', '000004o', '0000178', '000006c']
+  for (const [i, part] of picks.entries()) {
+    const { index } = randomScene(defaults, { ...shuffleDefaults, seed: '1.14-' + part })
+    assert.equal(index, 582 + i)
+  }
+  const { index } = randomScene(defaults, shuffleDefaults, () => 0.99999)
+  assert.equal(index, presets.length - 1)
+  const remix = randomScene(preset(587), { ...shuffleDefaults, remix: true, currentIndex: 587, seed: 'river' })
+  assert.equal(remix.index, 587)
+})
+
+test('bank lighting leaves the 1.11.1 sky and landscape draws in place', () => {
+  const { settings } = randomScene(defaults, { ...shuffleDefaults, seed: 0 })
+  assert.equal(settings.bankLightmap, 0)
+  const kept = randomScene({ ...defaults, bankLightmap: 70 }, { ...shuffleDefaults, seed: 0, locks: ['Light & fire'] })
+  assert.equal(kept.settings.bankLightmap, 70)
+  assert.equal(settings.skyContrast, 1.17)
+  assert.equal(settings.courseHeight, 1.08)
+  assert.equal(settings.juliaX, -0.679)
+})
+
+test('older grove seeds keep their species after the Morel and sculpting controls are added', () => {
+  for (const [seed, options, kind] of [
+    ['river', { recipe: 'Moonlit grove' }, 'Inkcap'],
+    ['sunset', { recipe: 'Moonlit grove' }, 'Chanterelle'],
+    [0, { wild: true, remix: true, currentIndex: 0 }, 'Fly agaric'],
+    [3, { wild: true, remix: true, currentIndex: 0 }, 'Mixed grove'],
+  ]) {
+    const { settings } = randomScene(defaults, { ...shuffleDefaults, ...options, seed })
+    assert.equal(settings.mushroom, kind, String(seed))
+    for (const key of ['capHeight', 'stemBend', 'capRepeats', 'shroomTempo', 'glowTravel'])
+      assert.equal(settings[key], defaults[key], key)
+  }
+})
+
 test('text and numeric seeds replay without reading ambient randomness or mutating the source', () => {
   const source = structuredClone(preset(0))
   source.effectChains = {Master: ['Glue','EQ'], Falls: []}

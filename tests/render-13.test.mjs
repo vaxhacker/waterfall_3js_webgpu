@@ -99,30 +99,70 @@ test('every skipped triangle on a moving camera and its reflection lies beyond a
   assert.ok(omitted.every((n) => n > 0))
 })
 
-test('a paused outlet switch refreshes rush shadows and the mirror follows the same mask', () => {
-  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, reflection: 100 })
+for (const lipRocks of [0, 92]) {
+  test(`a paused outlet switch updates the rush shadows and mirror with lip rocks at ${lipRocks}%`, () => {
+    const state = setup({ ...m.preset(0), quality: 'High', shadows: true, reflection: 100, lipRocks })
+    const { s, output, rig, sim, device, renderer } = state
+    const draw = (sideJets) => {
+      device.log.draws.length = device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, { ...s, sideJets }, 0)
+      const frames = device.log.uniforms.filter((a) => a.length === globalsLength)
+      assert.equal(frames.length, 2)
+      for (const u of frames) assert.equal(readGlobal(u, 'plunging')[2], Number(!sideJets))
+      return device.log.draws.some(([vs]) => vs === 'scanSun')
+    }
+    try {
+      assert.ok(draw(0.57))
+      // Only a raised run cuts a notch. Once the setting falls below
+      // a quarter, the sides of that notch narrow with the flow.
+      assert.ok(!draw(0.25))
+      assert.equal(draw(0.2), lipRocks > 0)
+      assert.ok(!draw(0.2))
+      assert.ok(draw(0))
+      assert.ok(!draw(0))
+      assert.ok(draw(0.57))
+    } finally {
+      close(state)
+    }
+  })
+}
+
+test('a moving wind route follows the plant shadow clock while the visible wind stays current', () => {
+  const scene = m.presets.findIndex((p) => p.name === 'Bamboo Downpour')
+  assert.ok(scene >= 0)
+  const state = setup({ ...m.preset(scene), quality: 'High', shadows: true })
   const { s, output, rig, sim, device, renderer } = state
-  const draw = (sideJets) => {
+  const draw = (time, wind, steps = 1, change = {}) => {
+    sim.time = time
     device.log.draws.length = device.log.uniforms.length = 0
-    renderer.render(output, rig, sim, { ...s, sideJets }, 0)
-    const frames = device.log.uniforms.filter((a) => a.length === globalsLength)
-    assert.equal(frames.length, 2)
-    for (const u of frames) assert.equal(readGlobal(u, 'plunging')[2], Number(!sideJets))
+    renderer.render(output, rig, sim, { ...s, wind, ...change }, steps)
+    const global = device.log.uniforms.find(u => u.length === globalsLength)
+    assert.equal(readGlobal(global, 'physics')[1], Math.fround(wind))
     return device.log.draws.some(([vs]) => vs === 'scanSun')
   }
   try {
-    assert.ok(draw(0.57))
-    assert.ok(!draw(0.2))
-    assert.ok(draw(0))
-    assert.ok(!draw(0))
-    assert.ok(draw(0.57))
+    assert.ok(s.routes.wind)
+    assert.ok(draw(.001, .8))
+    assert.ok(!draw(.017, .805))
+    assert.ok(!draw(.034, .81))
+    assert.ok(draw(.051, .815), 'next plant shadow tick')
+    assert.ok(!draw(.062, .83))
+    assert.ok(draw(.074, .845), 'measure cumulative change from the last depth pass')
+    assert.ok(draw(.08, 1.7), 'a sudden gust is immediate')
+    assert.ok(draw(.085, 1.701, 1, { flow: s.flow + 1 }), 'flow still changes plant depth')
+    assert.ok(draw(.09, 1.702, 1, { routes: {} }), 'manual wind change')
+    assert.ok(draw(.09, 1.703, 0), 'edit without a simulation step')
+    sim.paused = true
+    assert.ok(draw(.09, 1.704, 0))
+    assert.ok(!draw(.09, 1.704, 0))
   } finally {
     close(state)
   }
 })
 
 test('a paused change to the falls redraws the shadows of the plants it moves', () => {
-  const state = setup({ ...m.preset(0), quality: 'High', shadows: true })
+  // Without a free rim, only the plants move as the water freezes.
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, riverEnabled: true, riverLinked: false })
   const { s, output, rig, sim, device, renderer } = state
   const draw = (change) => {
     device.log.draws.length = 0
@@ -136,6 +176,47 @@ test('a paused change to the falls redraws the shadows of the plants it moves', 
       assert.ok(draw(change), Object.keys(change)[0])
       draw({ foliage: false })
       assert.ok(!draw({ ...change, foliage: false }))
+    }
+  } finally {
+    close(state)
+  }
+})
+
+test('only an edited rocky lip adds a raised run to falls without a river', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, foliage: false, riverEnabled: false })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (change) => {
+    device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, { ...s, ...change }, 0)
+    const block = device.log.uniforms.find(u => u.length === globalsLength)
+    return readGlobal(block, 'channel')[0]
+  }
+  try {
+    assert.equal(Math.abs(draw({})), 0)
+    assert.ok(draw({ lipRocks: 92 }) < -3)
+    assert.equal(Math.abs(draw({ lipRocks: 0 })), 0)
+    assert.equal(draw({ riverEnabled: true, riverLength: 16 }), 16)
+    assert.equal(draw({ riverEnabled: true, riverLength: 16, lipRocks: 92 }), 16)
+  } finally {
+    close(state)
+  }
+})
+
+test('the short run and its rim stones cast new shadows as side streams narrow, freeze or stop', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, foliage: false, riverEnabled: false, lipRocks: 92 })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (change) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, ...change }, 0)
+    return device.log.draws.some(([vs]) => vs === 'shadowVS')
+  }
+  try {
+    assert.ok(draw({}))
+    assert.ok(!draw({ sideJets: 0.25 }))
+    for (const change of [{ sideJets: 0.2 }, { freeze: 60 }, { fallGather: 50 }, { flow: 0 }]) {
+      assert.ok(draw(change), Object.keys(change)[0])
+      assert.ok(!draw(change))
+      assert.ok(draw({}))
     }
   } finally {
     close(state)
@@ -295,7 +376,12 @@ test('sky and post reuse one group per view or level and leave four fragment tex
     assert.equal(p.output.layout, p.display.layout)
     assert.equal(p.scanned.layout, p.leafEdges.layout)
     assert.notEqual(p.pool.layout, p.output.layout)
-    assert.equal(slots(p.bloom), 9)
+    assert.equal(slots(p.probePool), 10)
+    assert.equal(slots(p.rocks), 11)
+    assert.equal(slots(p.poolWater(true, true)), 12)
+    assert.equal(slots(p.highlights), 8)
+    assert.equal(slots(p.horizontalGlow), 5)
+    assert.equal(slots(p.bloom), 6)
     assert.equal(slots(p.captureSky), 4)
     assert.equal(slots(p.filterSky), 4)
     const ids = (group) => group.entries.map((e) => e.binding)
@@ -306,6 +392,11 @@ test('sky and post reuse one group per view or level and leave four fragment tex
       assert.equal(previous, level ? bindings.levels[level - 1] : bindings.galaxy)
     }
     const first = bindings.forGrid(grid.current)
+    assert.deepEqual(ids(first.poolFrame), [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 15])
+    assert.deepEqual(ids(first.probeInputs), [0, 2, 5])
+    const water = first.water(renderer.assets.fallbackCube)
+    assert.deepEqual(ids(water), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    assert.equal(first.water(renderer.assets.fallbackCube), water)
     sim.tick(s)
     renderer.render(output, rig, sim, s, 1)
     assert.equal(renderer.bindings, bindings)
@@ -386,31 +477,27 @@ test('growing branches and wind remain in the live shadow pass when stone is cac
     vineReach: 1, vineDensity: 0, vineDrop: 0, growSeconds: 5, growCycle: 1 })
   const { renderer, s, sim, rig, output, device } = state
   try {
-    const data = m.landscapes.read(s)
-    const total = data.vertices.length / 8
-    const shoots = data.terrain.branches.at(-1).end
-    assert.ok(shoots > 0)
+    const { spans } = m.landscapes.read(s).terrain.vines
     const draw = (time, cover = 1) => {
       sim.time = time
       device.log.draws.length = 0
       renderer.render(output, rig, sim, { ...s, branchCover: cover }, 0)
-      return device.log.draws.filter(([vs]) => vs === 'shadowVS')
+      return device.log.draws.filter(([vs]) => vs === 'vineSun').reduce((sum, call) => sum + call[3], 0)
     }
     draw(0)
     draw(0.1)
     const cached = renderer.fixedShadow
-    assert.ok(cached.spans.at(-1) <= total - shoots)
-    let seen = false
+    const pieces = (shown) => ['wood', 'leaf', 'fill', 'bloom'].reduce((sum, key) =>
+      sum + shown.reduce((n, on, i) => on ? n + spans[key][i + 1] - spans[key][i] : n, 0), 0)
+    const seen = new Set()
     for (const [time, cover] of [[1.4, 1], [2.3, 0.35], [3.4, 1], [4.2, 0.5]]) {
-      const calls = draw(time, cover)
-      const [, , count, , start] = calls.at(-1)
-      const end = total - renderer.branches.hidden
-      assert.ok(start <= total - shoots)
-      assert.equal(start + count, end)
+      const count = draw(time, cover)
+      const shown = Array.from({ length: spans.wood.length - 1 }, (_, i) => renderer.branches.frame[2 * i] > 0)
+      assert.equal(count, pieces(shown))
       assert.equal(renderer.fixedShadow, cached)
-      if (end > total - shoots) seen = true
+      seen.add(count)
     }
-    assert.ok(seen)
+    assert.ok(seen.size > 1 && Math.max(...seen) > 0)
   } finally {
     close(state)
   }
@@ -590,20 +677,176 @@ test('a desktop opening draws its first frame without building a pipeline in it'
 
 test('a plain visit compiles exactly what the first scene uses, before the app arrives', async () => {
   const compiled = async (effects) => {
-    const device = deviceForAudit()
+    const drawn = new Set(), built = []
+    const device = deviceForAudit((pipeline) => drawn.add(pipeline))
     const create = device.createRenderPipelineAsync
-    const labels = []
-    device.createRenderPipelineAsync = (spec) => {
-      labels.push(spec.label)
-      return create(spec)
+    device.createRenderPipelineAsync = async (spec) => {
+      const pipeline = await create(spec)
+      built.push(pipeline)
+      return pipeline
     }
     const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
-    const plan = m.startPlan(device, 'bgra8unorm', effects)
-    const renderer = await m.Renderer.overlap(device, 'bgra8unorm', plan)(maps, m.preset(0))
-    renderer.destroy()
-    return labels.sort()
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = m.preset(0), rig = new m.CameraRig(), sim = new m.Simulation()
+    const plan = m.startPlan(device, output.format, effects)
+    const renderer = await m.Renderer.overlap(device, output.format, plan)(maps, s)
+    try {
+      rig.frame(s)
+      sim.terrain = renderer.terrain
+      rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+      renderer.render(output, rig, sim, s, 0)
+      assert.deepEqual(built.filter((p) => !drawn.has(p)).map((p) => p.label), [], 'unused opening passes')
+      assert.equal(built.length, drawn.size)
+      return built.map((p) => p.label).sort()
+    } finally {
+      close({ renderer, maps, output, device })
+    }
   }
   assert.deepEqual(await compiled(m.openingEffects), await compiled([]))
+})
+
+test('late startup and the eager page use the same programs for a plain visit', async () => {
+  const programs = async (eager) => {
+    const device = deviceForAudit()
+    const shaders = new Map(), create = device.createRenderPipelineAsync
+    device.createRenderPipelineAsync = (spec) => {
+      const key = [spec.label, spec.depthStencil?.depthWriteEnabled, JSON.stringify(spec.fragment?.constants)].join()
+      shaders.set(key, spec.vertex.module.code)
+      return create(spec)
+    }
+    const s = m.preset(0), maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const plan = eager ? m.startPlan(device, 'bgra8unorm', m.openingEffects) : undefined
+    const renderer = await m.Renderer.overlap(device, 'bgra8unorm', plan, s)(maps, s)
+    renderer.destroy()
+    maps.destroy()
+    return shaders
+  }
+  const first = await programs(true), late = await programs(false)
+  assert.ok(first.size >= 10)
+  assert.equal(first.size, late.size)
+  for (const [key, code] of first) assert.ok(code === late.get(key), key)
+})
+
+test('a plain visit can switch materials, lights and sky and return without compiling during a draw', async () => {
+  const device = deviceForAudit()
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+  const initial = m.preset(0), rig = new m.CameraRig(), sim = new m.Simulation()
+  const plan = m.startPlan(device, output.format, m.openingEffects)
+  const renderer = await m.Renderer.overlap(device, output.format, plan)(maps, initial)
+  const used = new Map(), late = []
+  const compile = device.createRenderPipeline, encoder = device.createCommandEncoder
+  device.createRenderPipeline = (spec) => {
+    late.push(spec.label)
+    return compile(spec)
+  }
+  device.createCommandEncoder = () => {
+    const cmd = encoder(), begin = cmd.beginRenderPass
+    cmd.beginRenderPass = () => {
+      const pass = begin(), set = pass.setPipeline
+      pass.setPipeline = (pipeline) => {
+        if (pipeline.fragment) used.set(pipeline.fragment.entryPoint, pipeline)
+        set(pipeline)
+      }
+      return pass
+    }
+    return cmd
+  }
+  rig.frame(initial)
+  sim.terrain = renderer.terrain
+  const draw = async (patch, full) => {
+    const s = { ...initial, ...patch }
+    await renderer.compileScene(s)
+    rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+    used.clear()
+    renderer.render(output, rig, sim, s, 0)
+    const name = JSON.stringify(patch)
+    for (const key of ['poolFS', 'fallsFS', 'particleFS', 'rockFS', 'atmosphere']) {
+      assert.ok(used.has(key), `${key} absent ${name}`)
+      assert.equal(used.get(key).label.includes('complete'), full.includes(key), `${key} ${name}`)
+    }
+    assert.deepEqual(late, [], name)
+  }
+  try {
+    const water = ['poolFS', 'fallsFS', 'particleFS']
+    await draw({}, [])
+    const opening = new Map(used)
+    const glass = { realLight: 0, realFootLine: 0 }
+    await draw(glass, [])
+    // The active sheet stays until the replacement is ready.
+    await renderer.looks.pending
+    await draw(glass, [])
+    assert.equal(used.get('fallsFS').fragment.constants.realFalls, 0)
+    await draw({}, [])
+    await renderer.looks.pending
+    await draw({ moon: 6 }, ['atmosphere'])
+    await draw({ jetSpray: 40 }, ['particleFS'])
+    await draw({ pondScum: 30 }, ['poolFS'])
+    await draw({ mixDoseC: 12 }, water)
+    await draw({ liquidMix: 35 }, water)
+    await draw({ sunBPower: 1, gradeFloor: 1, maskBloom: 75 }, [...water, 'rockFS'])
+    assert.equal(used.get('poolFS').fragment.targets.length, 4)
+    await draw({}, [])
+    for (const key of ['poolFS', 'fallsFS', 'particleFS', 'rockFS', 'atmosphere'])
+      assert.equal(used.get(key), opening.get(key), key)
+  } finally {
+    close({ renderer, maps, output, device })
+  }
+})
+
+test('a flooded slide can reveal the selected free fall without compiling inside a frame', async () => {
+  for (const patch of [{}, { realLight: 0, realFootLine: 0 }, { stainTannin: .5 }]) {
+    const device = deviceForAudit(), late = []
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = { ...m.preset(0), ...patch, slideRun: 3.2, floodEnabled: true }
+    const renderer = await m.Renderer.overlap(device, output.format, undefined, s)(maps, s)
+    const create = device.createRenderPipeline
+    device.createRenderPipeline = (spec) => {
+      late.push(spec.label)
+      return create(spec)
+    }
+    try {
+      const rig = new m.CameraRig(), sim = new m.Simulation()
+      rig.frame(s)
+      sim.terrain = renderer.terrain
+      rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+      renderer.render(output, rig, sim, s, 0)
+      assert.ok(device.log.draws.some(([, fs]) => fs === 'slideFS'))
+      device.log.draws.length = 0
+      renderer.render(output, rig, sim, { ...s, slideRun: 0, floodEnabled: false }, 0)
+      assert.ok(device.log.draws.some(([, fs]) => fs === 'fallsFS'))
+      assert.deepEqual(late, [], JSON.stringify(patch))
+    } finally {
+      close({ renderer, maps, output, device })
+    }
+  }
+})
+
+test('mobile and immediate startup prepare only the selected sheet of water', async () => {
+  for (const mode of ['serial', 'parallel', 'immediate', 'fallback']) {
+    for (const [patch, expected] of [
+      [{}, { surges: 0, surgeKinds: 0 }],
+      [{ look: 'N64' }, { realFalls: 0, surgeKinds: 0 }],
+      [{ realSurges: 1, realHeight: 60, surgeKind: 'Rolls' }, {}],
+      [{ stainTannin: .5 }, null],
+      [{ boilAway: .5 }, null],
+      [{ slideRun: 3.2 }, { surges: 0, surgeKinds: 0 }],
+    ]) {
+      const device = deviceForAudit(), sheets = []
+      if (mode === 'fallback') device.createRenderPipelineAsync = undefined
+      const key = mode === 'immediate' || mode === 'fallback' ? 'createRenderPipeline' : 'createRenderPipelineAsync'
+      const create = device[key]
+      device[key] = (spec) => {
+        if (spec.fragment?.entryPoint === 'fallsFS') sheets.push(spec.fragment.constants)
+        return create(spec)
+      }
+      const s = { ...m.preset(0), ...patch }
+      if (mode === 'immediate') m.Renderer.begin(device, 'bgra8unorm', s)
+      else await m.Renderer.prepare(device, 'bgra8unorm', mode === 'serial', s)
+      assert.deepEqual(sheets, expected ? [expected] : [], `${mode} ${JSON.stringify(patch)}`)
+    }
+  }
 })
 
 test('opening retries only rejected passes and supports devices without asynchronous compilation', async () => {

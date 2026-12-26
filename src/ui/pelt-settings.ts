@@ -12,7 +12,7 @@ export const peltGroups = {
 } as const satisfies Record<string, readonly Parameter[]>
 export type PeltGroup = keyof typeof peltGroups
 export const peltKeys = [
-  'mossKind', 'lichenKind', 'mossCover', 'lichen', 'mossSpread', ...peltGroups.Moss, ...peltGroups.Lichen, ...peltGroups.Place,
+  'mossPlacement', 'mossKind', 'lichenKind', 'mossCover', 'lichen', 'mossSpread', ...peltGroups.Moss, ...peltGroups.Lichen, ...peltGroups.Place,
 ] as const satisfies readonly Field[]
 
 /** Automation can bring an amount up from zero, so it counts as raised. */
@@ -51,9 +51,9 @@ export function peltIdle(key: Field, s: Settings) {
   }
 }
 
-/** Mold and roots read these two as well, so a look leaves them alone. */
-const shared: readonly Field[] = ['propGrowth', 'growthWet']
-const plain = Object.fromEntries(peltKeys.filter(key => !shared.includes(key)).map(key => [key, defaults[key]])) as Partial<Settings>
+/** Change the plants without moving them or changing the other growth. */
+const keep: readonly Field[] = ['mossPlacement', 'propGrowth', 'growthWet']
+const plain = Object.fromEntries(peltKeys.filter(key => !keep.includes(key)).map(key => [key, defaults[key]])) as Partial<Settings>
 const look = (patch: Partial<Settings>): Partial<Settings> => ({ ...plain, ...patch })
 
 export const peltLooks: Readonly<Record<string, Partial<Settings>>> = {

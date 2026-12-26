@@ -12,7 +12,7 @@ Open **PAN•FORD** in Apps and press **Turn on**. The first note sounds at once
 | Standing water | A quiet drone with one note against it in 24 bars |
 | Far bank | One note in 24 bars with a 16 second hall |
 
-Choosing a preset starts its phrase from the first note. It leaves **Volume** alone unless that was at zero. Presets also leave the mixer strip, Audio tempo and Root pitch as they are.
+Choosing a preset starts its phrase from the first note. It leaves a **Volume** you set alone. From zero it [finds a level](MIXES.md#new-sounds-find-their-level) that fits what plays. Presets also leave the mixer strip, Audio tempo and Root pitch as they are.
 
 ## The sound
 

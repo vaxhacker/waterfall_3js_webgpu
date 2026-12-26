@@ -8,7 +8,7 @@ Each numbered column covers one beat of a two-bar phrase. Four subdivisions with
 
 **Pattern** changes the groove. **Rotate rhythm** shifts that groove under the eight fixed beat positions. **Glitch fills** and **Fill seed** determine which optional strikes play over four passes of the phrase. **Ghost notes** changes the strength of the softer strokes. Try **Side street** for ghosts. The Classic groove retains its original optional hat rolls.
 
-**Drum kit preset** recalls the generator, kit balance and velocity contour immediately. It preserves Drum level, Wood pulses, mutes, sends, modulation assignments, tempo, swing and the three Euclidean rings. **Factory kit** returns the kit to Classic. Agate’s broader **Beat** presets still recall their original rings, tempo, swing, drum pattern and level. They leave the eight velocity values in place.
+**Drum kit preset** recalls the generator, kit balance and velocity contour immediately. It preserves a Drum level you set, Wood pulses, mutes, sends, modulation assignments, tempo, swing and the three Euclidean rings. While the drums are silent, a kit also [sets its level](MIXES.md#new-sounds-find-their-level). **Factory kit** returns the kit to Classic. Agate’s broader **Beat** presets still recall their original rings, tempo, swing, drum pattern and level. They leave the eight velocity values in place.
 
 ## Shaping the sound
 

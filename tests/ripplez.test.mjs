@@ -12,10 +12,12 @@ const { outputFiles } = await build({
       export { pathFor } from './src/ui/paths'
       export { puddleArea, wettestSpot } from './src/gpu/pool-monitor'
       export { shore } from './src/ui/puddle'
+      export { RipplezStudio } from './src/ui/ripplez'
     `,
     resolveDir: process.cwd(),
   },
-  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  banner: { js: 'const customElements = { define() {} }, matchMedia = () => ({ matches: false })' },
+  loader: { '.bin': 'binary', '.wgsl': 'text', '.css': 'empty', '.webp': 'empty', '.inline.webp': 'dataurl' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -67,4 +69,23 @@ test('the puddle stays on its spot until another holds clearly more water', () =
   assert.deepEqual([Math.round(spot.x * 10), spot.z], [0, .8])
   assert.equal(m.wettestSpot(layout, () => true, { x: .6, z: 1.3 }).x, .6)
   assert.ok(m.wettestSpot(layout, (x) => x > 1, spot).x > 1)
+})
+
+test('the first RiPPLEZ preview has water and all dials without taking the live basin', () => {
+  const studio = new m.RipplezStudio()
+  const feed = () => assert.fail('render must not subscribe')
+  Object.assign(studio, { settings: quiet, watchPool: feed })
+  // Collect the nested Lit templates before any observer, timer or GPU frame.
+  const parts = (value) => Array.isArray(value) ? value.flatMap(parts)
+    : value?.strings ? [...value.strings, ...value.values.flatMap(parts)] : [value]
+  for (const preview of [true, false, true]) {
+    studio.preview = preview
+    const result = parts(studio.render())
+    const count = (tag) => result.filter(part => typeof part === 'string' && part.includes(`<${tag}`)).length
+    assert.equal(count('pool-basin'), preview ? 0 : 1, 'only the open instrument mounts the canvas stack')
+    assert.equal(result.includes(feed), !preview)
+    assert.equal(result.some(part => typeof part === 'string' && part.startsWith('data:image/webp;base64,')), preview)
+    assert.equal(count('flow-slider'), 20)
+    for (const key of m.ripplezKeys) assert.ok(result.includes(key), key)
+  }
 })

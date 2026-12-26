@@ -1,3 +1,4 @@
+import { sceneFrame } from '../sim/scene-frame'
 import type { Settings } from '../sim/settings'
 import { poolAxis as axis, poolHead as start } from '../sim/resort'
 import { resortPool, swimLadder } from './resort'
@@ -26,7 +27,7 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
   const opening = Math.min(wing - pier * 1.5, span - pier)
   const lintel = deck + Math.min(roof - deck - 0.48, 3.35 + s.hallArch * 1.62)
   const rise = Math.min(s.hallArch * opening * 0.51, lintel - deck - 1.9)
-  const feed = s.hallBack && !s.riverEnabled
+  const feed = s.hallBack && !s.riverEnabled && s.waterwayEntry === 'Match'
   const mouth = Math.min(2.85, width - 0.1)
 
   if (feed) {
@@ -116,6 +117,7 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
 }
 
 export function poolHall(s: Settings, tri: Triangle, preview = false) {
+  s = sceneFrame(s)
   if (s.resortEnabled) resortPool(s, tri, preview)
   if (s.hallBypass || !s.hallBays) return
   const { face, block } = masonry(tri)
@@ -146,7 +148,7 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
   grounded(axis, -s.depth + 0.014, middle, extent * 2 + 0.2, length + 0.2, tile)
   if (s.hallPassages) headworks(s, tri, wing, preview)
   if (s.hallBack && !s.hallPassages) {
-    if (!s.riverEnabled) {
+    if (!s.riverEnabled && s.waterwayEntry === 'Match') {
       grounded(axis, 6.36, start - 1.22, extent * 2, 2.37, tile)
       block(axis, 6.354, start - 0.23, Math.min(width * 2, 8), 0.083, 0.65, metal)
       block(axis, 6.23, start - 0.004, Math.min(width * 2, 8), 0.17, 0.085, frame)
@@ -157,7 +159,7 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
         block(axis + side * (width + wing / 2), roof - 0.28, start - 2.34, wing, 0.032, 0.1, light)
       }
     }
-  } else if (!s.hallBack) {
+  } else if (!s.hallBack && !s.riverEnabled && s.waterwayEntry === 'Match') {
     // The falling water emerges from a suspended supply header.
     block(axis, 6.63, start - 0.2, 2 * width, 0.23, 0.57, metal)
     block(axis, (roof + 6.69) / 2, start - 0.37, 2 * width, roof - 6.69, 0.15, concrete)
@@ -172,7 +174,7 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
     const sillHeight = Math.min(1.31, aperture * 0.39)
     const edge = roof + sillHeight
     block(axis, roof + sillHeight * 0.5, start, aperture * 2 + 0.51, sillHeight, 0.79, tile)
-    if (s.hallBack && s.hallPassages && !s.riverEnabled) {
+    if (s.hallBack && s.hallPassages && !s.riverEnabled && s.waterwayEntry === 'Match') {
       const h = roof - 7.5
       block(axis, roof - h * 0.5, start - 0.22, width * 2, h, 0.61, tile)
     }

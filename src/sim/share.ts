@@ -88,6 +88,7 @@ export async function tourURL(tour: Tour, base = playSite) {
 const previousTourCodes = new Map([
   ['3yus5b', entryCode('Light in Transit')],
   ['77307a', entryCode('300% Electronica')],
+  ['1g421vt', entryCode('The Sunken Meridian')],
 ])
 
 export async function readTour(hash: string): Promise<Tour> {
@@ -208,7 +209,7 @@ export async function readShare(hash: string) {
   const settings = patched(index, patch, name)
   const scene = JSON.parse(sceneJSON(preset(index), rig, sim, index))
   const [title, by] = Array.isArray(credit) ? credit : []
-  const json = JSON.stringify({
+  const snapshot = {
     title: title || undefined,
     by: by || undefined,
     ...scene,
@@ -235,10 +236,9 @@ export async function readShare(hash: string) {
       remainder: remainder ?? 0,
       ...(checker ? { bodies: [checker[0]], wakes: checker[1] } : {}),
     },
-  })
-  const restored = restoreScene(json, rig, sim)
-  if (settings.look !== restored.settings.look) {
-    return JSON.stringify({ ...JSON.parse(json), settings: restored.settings })
   }
-  return json
+  // Validation also removes retired targets from routes and macro banks.
+  // Return the migrated settings so the decoded file can be saved as-is.
+  const restored = restoreScene(JSON.stringify(snapshot), rig, sim)
+  return JSON.stringify({ ...snapshot, settings: restored.settings })
 }

@@ -3,7 +3,7 @@ import { sources } from '../sim/event-log'
 import { findEvents } from '../ui/event-words'
 import { sceneName, stepWords } from '../ui/step-words'
 import type { AgentHost, AgentTool, Args } from './host'
-import { limit, number, object, oneOf, page, query, readsShared, text, whole } from './input'
+import { pagination, number, object, oneOf, page, query, readsShared, text, whole } from './input'
 
 const time = (at: number) => new Date(at).toISOString()
 const clip = (words: string, most: number) => words.length > most ? `${words.slice(0, most)}…` : words
@@ -45,7 +45,7 @@ export const logTools: readonly AgentTool[] = [
     name: 'read_history',
     title: 'Read the history',
     description: 'The changes to the scene in this session, newest first, for go_to_step. here marks the one on screen. otherVersion marks steps on another branch: undone before something else was done, or from the other side of a mix. They can still be reached.',
-    inputSchema: object({ limit, step: { type: 'integer', minimum: 1, description: 'Give the number of a step to see everything it changed.' } }),
+    inputSchema: object({ ...pagination, step: { type: 'integer', minimum: 1, description: 'Give the number of a step to see everything it changed.' } }),
     annotations: readsShared,
     run: readHistory,
   },
@@ -71,7 +71,7 @@ export const logTools: readonly AgentTool[] = [
     inputSchema: object({
       query: query('Words that must be in the event, for example “error” or “sound”.'),
       source: { type: 'string', enum: sources, description: 'Only events of this part of the page.' },
-      limit,
+      ...pagination,
     }),
     annotations: readsShared,
     run(host, args) {

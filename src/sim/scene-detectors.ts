@@ -1,5 +1,25 @@
 // Lane IDs are serialized. Keep old pairs and append new ones beyond all
 // published sensors and score lanes. Channels and masks use row indices.
+// Only these values describe pictures. In particular 36 stays unassigned.
+export const pictureSensors = [
+  { name: 'Light', level: 33, trigger: 38, tip: 'Brightness in the sample area.' },
+  { name: 'Chroma', level: 34, trigger: 39, tip: 'Color intensity. White, black and gray stay quiet.' },
+  { name: 'Warmth', level: 35, trigger: 40, tip: 'How far red exceeds blue. Cool and neutral colors rest.' },
+  { name: 'Change', level: 41, trigger: 37, tip: 'How much the pixels changed since the last picture.' },
+  { name: 'Hue', level: 42, trigger: 43, tip: 'Coverage of the hue chosen in Synesthesia, weighted by color intensity.' },
+] as const
+const pictureIds = new Set<number>(pictureSensors.flatMap(row => [row.level, row.trigger]))
+export const isPictureLane = (id: number) => pictureIds.has(id)
+
+// Keep note and score controls out of color routing, including indirect
+// paths through a macro, an LFO or a sensor's own controls.
+const textures = new Set(['audioResponse', 'audioField', 'audioRoar', 'audioSpray', 'audioDrops', 'audioSwell',
+  'audioCycle', 'audioEcho', 'audioSize', 'audioEarly', 'audioDiffusion', 'audioWidth', 'audioLowCut'])
+export function pictureTarget(key: string) {
+  if (key.startsWith('audio')) return textures.has(key)
+  return !/^(?:macro\d|tempo$|chain|scene|sense|picture|(?:rate|depth|phase|division|attack|decay|sustain|hold|release)[ABCD]$)/.test(key)
+}
+
 export const sceneSensors = [
   { name: 'Crest', level: 4, trigger: 11, tip: 'Water crossing the lip. Adjust At the lip to set its strength.' },
   { name: 'Impact', level: 5, trigger: 12, tip: 'Plunge pressure and individual contacts. The contact sensitivities and pickup radius apply.' },
@@ -11,6 +31,7 @@ export const sceneSensors = [
   { name: 'Pattern', level: 24, trigger: 25, tip: 'Follow wet pattern coverage or catch fresh growth on the rock. Enable Wet patterns in World.' },
   { name: 'Branching', level: 26, trigger: 27, tip: 'Follow open forks or pluck a note when a side shoot opens. Try Rain bells in Growth & vines.' },
   { name: 'Pigment', level: 28, trigger: 29, tip: 'Follow the concentration of dye reaching the pool. Each rising arrival can fire a trigger.' },
+  ...pictureSensors,
 ] as const
 export const firstSceneLane = sceneSensors[0].level
 export type SceneLane = (typeof sceneSensors)[number]['level' | 'trigger']

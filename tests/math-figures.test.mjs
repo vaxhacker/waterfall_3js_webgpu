@@ -9,7 +9,11 @@ const { outputFiles } = await build({
       export { defaults, presets, preset } from './src/sim/settings'
       export { poolDisplacement } from './src/sim/ripples'
       export { equations, swellAt, topics } from './src/sim/equations'
-      export { mathFigures } from './src/ui/math-figures'
+      export { CascadeTransit } from './src/sim/cascade'
+      export { airTime, fallTime, LIP, slopeSection } from './src/sim/nappe'
+      export { slideCourse } from './src/sim/slide-flow'
+      export { PaceClocks } from './src/sim/pace-clocks'
+      export { mathFigures, splashPace } from './src/ui/math-figures'
       export { PlotPen, roundTicks } from './src/ui/plot-pen'
       export { ReadingHistory } from './src/ui/reading-trace'
     `,
@@ -133,6 +137,24 @@ test('A reading keeps its recent past until the clock jumps back', () => {
   assert.deepEqual(past.of('a'), [9])
   assert.deepEqual(past.of('b'), [])
 })
+test('The drops in the figures of the falls go on from where they are while gravity moves', () => {
+  for (const [id, count, wraps] of [['fall', 36, 60], ['speeds', 1, 6]]) {
+    const figure = m.mathFigures.Waterfall.find((f) => f.id === id), splash = new m.PaceClocks(m.splashPace, 1), transit = new m.CascadeTransit()
+    let last, jumps = 0
+    for (let k = 0; k < 60; k++) {
+      const s = { ...m.defaults, gravity: 9.81 + Math.sin(k / 10) }, t = 600 + k / 60
+      transit.advance(s, 1 / 60, 1, m.fallTime(s), t)
+      splash.follow(s, t)
+      const pen = new m.PlotPen(sheet([]), 320, figure.height ?? 132, '#62eed8'), dots = []
+      pen.disc = (point) => dots.push(point)
+      figure.draw(pen, { s, base: s, t, signal: t, flights: transit.flights(s, t), ...splash.apart(s, t) })
+      assert.ok(dots.length >= count)
+      jumps += dots.filter((p, i) => last && Math.hypot(p.x - last[i].x, p.y - last[i].y) > 16).length
+      last = dots
+    }
+    assert.ok(jumps <= wraps, `${id}: ${jumps} jumps, and only a drop that starts again may jump`)
+  }
+})
 test('Falls that suggest a greater height take their real time in the figures', () => {
   const s = { ...m.defaults, realHeight: 64, realPace: 1 }
   const [fall] = m.mathFigures.Waterfall
@@ -175,4 +197,39 @@ test('Drops of one size need no chart of their sizes', () => {
   const figure = m.mathFigures.Waterfall.find(({ id }) => id === 'drops')
   assert.equal(figure.when({ s: { ...m.defaults, dropMin: 10, dropMax: 10 } }), false)
   assert.equal(figure.when({ s: m.defaults }), true)
+})
+test('Falls on a rock slope show the rock, and no number of a free fall', () => {
+  const scene = (name) => m.preset(m.presets.findIndex((p) => p.name === name)), find = (list, id) => list.find((f) => f.id === id)
+  const thrown = ['Throw', 'Impact speed', 'Impact core', 'Estimated air', 'Flight time', 'Vertical speed at impact', 'Spray apex above pool', 'Return flight']
+  for (const name of ['Chapel Falls', 'Sable Falls', 'Mosquito Falls']) {
+    const s = { ...scene(name), pulse: 0 }, frame = { s, base: s, t: 0, signal: 0 }, rows = m.equations(s, 0).Waterfall
+    const labels = rows.map(({ label }) => label), value = (label) => rows.find((row) => row.label === label)?.value
+    for (const label of thrown) assert.ok(!labels.includes(label), `${name}: ${label}`)
+    const foot = m.slopeSection(s)(0, 1)
+    // All the water together, solved for the time a free fall takes on Earth without any drag.
+    close(value('Speed at the pool'), m.slideCourse(s).speed * Math.sqrt(2 * m.LIP / 9.81) / m.fallTime(s))
+    close(value('Time down the rock'), m.airTime(s))
+    const { Waterfall } = m.mathFigures, fall = find(Waterfall, 'fall'), shown = Waterfall.filter((f) => f.when?.(frame) ?? true).map(({ id }) => id)
+    assert.ok(!shown.includes('speeds') && !shown.includes('depth') && shown.length >= 2, shown.join())
+    assert.ok(fall.note(frame).endsWith(`ending ${foot.out.toFixed(2)} m out`), fall.note(frame))
+    const log = []
+    fall.draw(new m.PlotPen(sheet(log), 320, fall.height, '#62eed8'), frame)
+    for (const u of [.35, .65, .95]) assert.ok(log.includes(`${m.slopeSection(s)(0, u).speed.toFixed(1)} m/s`), log.join(' | '))
+    assert.ok(!log.some((word) => /spray/.test(word)), log.join(' | '))
+    // The dots of Re and We stand on one ruler of powers of ten. We follows the speed.
+    const dots = (scene) => {
+      const c = sheet([]), at = []
+      c.arc = (x) => at.push(x)
+      find(Waterfall, 'forces').draw(new m.PlotPen(c, 320, 142, '#62eed8'), { ...frame, s: scene, base: scene })
+      return [at[0], at[2]]
+    }
+    const free = { ...s, slideRun: 0 }, of = (label) => m.equations(free, 0).Waterfall.find((row) => row.label === label).value
+    const [re, we] = dots(free), ten = (re - we) / Math.log10(of('Sheet Reynolds') / of('Sheet Weber'))
+    close((we - dots(s)[1]) / ten, Math.log10(of('Impact speed') / value('Speed at the pool')), 1e-6)
+  }
+  const mosquito = m.equations({ ...scene('Mosquito Falls'), pulse: 0 }, 0).Waterfall.find(({ label }) => label === 'Speed at the pool').value
+  assert.ok(mosquito > 5 && mosquito < 7, `most of it falls the last metres: ${mosquito}`)
+  const labels = m.equations(m.defaults, 0).Waterfall.map(({ label }) => label)
+  assert.ok(thrown.every((label) => labels.includes(label)))
+  assert.ok(!labels.includes('Speed at the pool') && !labels.includes('Time down the rock'))
 })

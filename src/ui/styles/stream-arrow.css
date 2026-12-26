@@ -1,0 +1,29 @@
+:host { position: absolute; width: 0; height: 0; }
+svg {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--chart-mark);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.feathers { stroke-width: 1.6; }
+.head { fill: var(--chart-mark); stroke: none; }
+text {
+  fill: var(--chart-mark);
+  stroke: #fffffff2;
+  stroke-width: 4.5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font: italic 600 12.5px/1 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+}
+drag-target {
+  position: absolute;
+  width: 44px;
+  height: 52px;
+  translate: -50% -50%;
+}

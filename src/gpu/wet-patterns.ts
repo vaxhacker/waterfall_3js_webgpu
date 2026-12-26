@@ -7,7 +7,7 @@ import foamState from './foam-state.wgsl'
 import reaction from './wet-patterns.wgsl'
 import meter from './pattern-meter.wgsl'
 
-function buildFilm(device: GPUDevice) {
+function describe(device: GPUDevice) {
   const visibility = GPUShaderStage.COMPUTE
   const group = device.createBindGroupLayout({
     entries: [
@@ -19,19 +19,35 @@ function buildFilm(device: GPUDevice) {
   })
   const layout = device.createPipelineLayout({ bindGroupLayouts: [group] })
   const module = device.createShaderModule({ label: 'Wet patterns', code: foamState + reaction })
-  return {
-    group,
-    plant: device.createComputePipeline({ layout, compute: { module, entryPoint: 'plant' } }),
-    grow: device.createComputePipeline({ layout, compute: { module, entryPoint: 'grow' } }),
-  }
+  const step = (entryPoint: string): GPUComputePipelineDescriptor => ({ layout, compute: { module, entryPoint } })
+  return { group, plant: step('plant'), grow: step('grow') }
 }
-const kernels = new WeakMap<GPUDevice, ReturnType<typeof buildFilm>>()
+const survey = (device: GPUDevice): GPUComputePipelineDescriptor => ({
+  layout: 'auto',
+  compute: { module: device.createShaderModule({ code: meter, label: 'Wet pattern pickup' }), entryPoint: 'survey' },
+})
+interface Film { group: GPUBindGroupLayout; plant: GPUComputePipeline; grow: GPUComputePipeline }
+const kernels = new WeakMap<GPUDevice, Film>()
 const surveys = new WeakMap<GPUDevice, GPUComputePipeline>()
 
 export function preparePatterns(device: GPUDevice) {
-  const pipeline = kernels.get(device) ?? buildFilm(device)
-  kernels.set(device, pipeline)
-  return pipeline
+  let film = kernels.get(device)
+  if (!film) {
+    const { group, plant, grow } = describe(device)
+    film = { group, plant: device.createComputePipeline(plant), grow: device.createComputePipeline(grow) }
+    kernels.set(device, film)
+  }
+  return film
+}
+/** Compile all three beside the pictures. A frame that comes first builds its own. */
+export function warmPatterns(device: GPUDevice, inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
+  if ((kernels.has(device) && surveys.has(device)) || !device.createComputePipelineAsync) return
+  const { group, ...steps } = describe(device)
+  const make = (spec: GPUComputePipelineDescriptor) => inTurn(() => device.createComputePipelineAsync(spec))
+  return Promise.all([make(steps.plant), make(steps.grow), make(survey(device))]).then(([plant, grow, meter]) => {
+    if (!kernels.has(device)) kernels.set(device, { group, plant, grow })
+    if (!surveys.has(device)) surveys.set(device, meter)
+  }, () => {})
 }
 
 // Read a single summary, never the field. Allow one in flight. A late map,
@@ -48,10 +64,7 @@ class PatternMeter {
   private discard = false
 
   constructor(device: GPUDevice, view: GPUTextureView) {
-    this.pipeline = surveys.get(device) ?? device.createComputePipeline({
-      layout: 'auto',
-      compute: { module: device.createShaderModule({ code: meter, label: 'Wet pattern pickup' }), entryPoint: 'survey' },
-    })
+    this.pipeline = surveys.get(device) ?? device.createComputePipeline(survey(device))
     surveys.set(device, this.pipeline)
     this.storage = device.createBuffer({ size: 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
     this.staging = device.createBuffer({ size: 12, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
@@ -113,12 +126,16 @@ class PatternMeter {
   }
 }
 
+/** Seeds are loose spots in rows, and need some seconds to join. A scene opens on what has
+ * grown by then. A pattern that is restarted in a running scene still grows from its seeds. */
+const opened = 600
+
 /** A stage owns both surfaces. Always finish on the first texture so
  * neither the mirror nor the scene bind groups churn on odd frames. */
 export class WetFilm {
   private readonly textures: GPUTexture[]
   private readonly views: GPUTextureView[]
-  private readonly pipeline: ReturnType<typeof buildFilm>
+  private readonly pipeline: Film
   private readonly groups = new WeakMap<GPUBuffer, GPUBindGroup[]>()
   private readonly params: GPUBuffer
   private readonly values = new Float32Array(12)
@@ -177,7 +194,7 @@ export class WetFilm {
     this.fraction += steps * s.patternRate / 2
     const whole = Math.floor(this.fraction + 1e-8)
     this.fraction -= whole
-    const pairs = Math.min(whole, this.side === 64 ? 2 : this.side === 96 ? 4 : 8)
+    const pairs = Math.min(whole, this.side === 64 ? 2 : this.side === 96 ? 4 : 8) + (reset ? opened : 0)
     if (plant || pairs) {
       const v = this.values
       v[0] = s.patternDiffuse

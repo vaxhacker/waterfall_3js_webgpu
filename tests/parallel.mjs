@@ -7,9 +7,9 @@ import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { availableParallelism } from 'node:os'
 import { relative } from 'node:path'
-import { text } from 'node:stream/consumers'
+import { readTap, tapResults } from './tap-output.mjs'
 import { fileURLToPath } from 'node:url'
-import { testPlan } from './test-plan.mjs'
+import { gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
 
 const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
 const running = new Set()
@@ -21,7 +21,8 @@ const failures = () => totals.fail + totals.cancelled
 function report({ files, pattern }, output, code, signal) {
   const before = failures()
   let shown = output
-  if (pattern) {
+  const large = typeof output !== 'string'
+  if (pattern && !large) {
     // Leave out the tests of this file that belong to another process.
     shown = output.replace(/^# Subtest: .*\nok .* # SKIP test name does not match pattern\n {2}---\n(?: {2}.*\n)*? {2}\.\.\.\n/gm, () => {
       totals.tests--
@@ -29,7 +30,14 @@ function report({ files, pattern }, output, code, signal) {
       return ''
     })
   }
-  for (const line of shown.split('\n')) {
+  let finished = false
+  for (const line of large ? tapResults(output) : shown.split('\n')) {
+    if (line.startsWith('# duration_ms')) finished = true
+    if (large && pattern && /^ok .* # SKIP test name does not match pattern$/.test(line)) {
+      totals.tests--
+      totals.skipped--
+      continue
+    }
     const [, total, count] = line.match(/^# (\w+) (\d+)$/) ?? []
     if (Object.hasOwn(totals, total)) totals[total] += Number(count)
     else if (line && !/^(TAP version 13|1\.\.\d+|# duration_ms [\d.]+)$/.test(line))
@@ -37,7 +45,7 @@ function report({ files, pattern }, output, code, signal) {
   }
   const problem =
     code !== 0 && failures() === before ? `stopped with ${signal ?? 'exit code ' + code}`
-    : !/^# duration_ms/m.test(output) ? 'stopped before its last test'
+    : !finished ? 'stopped before its last test'
     : undefined
   if (!problem) return
   totals.tests++
@@ -48,19 +56,12 @@ function report({ files, pattern }, output, code, signal) {
 async function runJob(job) {
   const child = spawn(process.execPath, [
     ...process.execArgv, '--test-reporter=tap', ...(job.pattern ? [`--test-name-pattern=${job.pattern}`] : []),
-    '--input-type=module', '--eval', job.files.map((file) => `import './${file}'`).join('\n'),
+    '--input-type=module', '--eval', job.files.map((file) => `import ${JSON.stringify(`./${file}`)}`).join('\n'),
   ], { stdio: ['ignore', 'pipe', 'inherit'] })
   running.add(child)
-  const [output, [code, signal]] = await Promise.all([text(child.stdout), once(child, 'close')])
+  const [output, [code, signal]] = await Promise.all([readTap(child.stdout), once(child, 'close')])
   running.delete(child)
   report(job, output, code, signal)
-}
-
-async function runJobs(jobs, processes) {
-  const next = jobs.values()
-  await Promise.all(Array.from({ length: processes }, async () => {
-    for (const job of next) await runJob(job)
-  }))
 }
 
 async function runEntry(entry) {
@@ -71,11 +72,12 @@ async function runEntry(entry) {
   process.on('exit', () => {
     for (const child of running) child.kill()
   })
-  const processes = Math.min(8, availableParallelism())
-  const { together, alone } = await testPlan(entry, processes)
+  const native = entry === '--gpu'
+  const processes = native ? gpuLanes() : Math.min(8, availableParallelism())
+  const { together, alone } = native ? nativePlan(process.argv.slice(3)) : await testPlan(entry, processes)
   console.log('TAP version 13')
-  await runJobs(together, processes)
-  await runJobs(alone, 1)
+  await runJobs(together, processes, runJob)
+  await runJobs(alone, 1, runJob)
   console.log(`1..${results}`)
   for (const [name, count] of Object.entries(totals)) console.log(`# ${name} ${count}`)
   console.log(`# duration_ms ${performance.now() - start}`)

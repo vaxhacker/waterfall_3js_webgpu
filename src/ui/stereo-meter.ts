@@ -2,7 +2,7 @@ import meterStyles from './styles/stereo-meter.css'
 import { html, LitElement, nothing } from 'lit'
 import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
 import { requiredElements } from './required-element'
-import { VisibleMeter } from './visible-meter'
+import { peakDb, VisibleMeter } from './visible-meter'
 
 const floor = -60
 const channels = [0, 1] as const
@@ -82,7 +82,7 @@ export class StereoMeter extends LitElement {
       const bar = this.rails[i]
       if (!bar) continue
       const { rail, fill, hold } = bar
-      const db = Math.min(6, Math.max(floor, 20 * Math.log10(signal?.[i] ?? 0)))
+      const db = peakDb(signal?.[i])
       const level = Math.max(db, this.levels[i] - 38 * elapsed)
       const held = this.holds[i]
       if (level >= held || !signal) {

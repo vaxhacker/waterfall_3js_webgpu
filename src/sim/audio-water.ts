@@ -48,15 +48,16 @@ export function whitewater(
   deep.connect(rounded('highpass', 145)).connect(rounded('lowpass', 3400)).connect(substitute)
 
   const low = layer([roar, water]), high = layer([spray, water])
-  function update(s: AudioDesign, intensity: number) {
-    low(s.audioRoar > 0)
-    high(s.audioSpray > 0)
+  /** `landing` is 1 where all of the water lands and 0 where none does. */
+  function update(s: AudioDesign, intensity: number, landing = 1) {
+    low(s.audioRoar > 0 && landing > 0)
+    high(s.audioSpray > 0 && landing > 0)
     const energy = 0.65 + (intensity - 0.65) * (s.audioResponse / 100)
     set(bottom.frequency, 370 + 290 * energy, 0.21)
     set(hiss.frequency, 2450 + 1620 * energy, 0.21)
     set(ripples.frequency, 0.67 + 0.87 * energy, 0.28)
-    set(roar.gain, 0.0075 * s.audioRoar * (0.53 + 0.47 * Math.sqrt(s.audioRoar / 100)))
-    set(spray.gain, 0.0118 * s.audioSpray * (0.64 + 0.36 * Math.sqrt(s.audioSpray / 100)))
+    set(roar.gain, 0.0075 * landing * s.audioRoar * (0.53 + 0.47 * Math.sqrt(s.audioRoar / 100)))
+    set(spray.gain, 0.0118 * landing * s.audioSpray * (0.64 + 0.36 * Math.sqrt(s.audioSpray / 100)))
   }
   return { update, substitute }
 }

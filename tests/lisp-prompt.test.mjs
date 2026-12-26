@@ -19,6 +19,8 @@ test('the closers a line still needs', () => {
     // Text in quotes and comments has no parentheses of its own.
     ['(find "', '")'], ['(find "a (b', '")'], ['(find "a (b"', ')'], ['"', '"'], ['(find "say \\"(', '")'], ['(find "say \\', '")'], ['(find "back\\\\"', ')'],
     ['(flow ; not (this', '\n)'], ['(flow ; not (this\n', ')'], ['(flow 18) ; done (', ''], ['; (', ''], ['(find "a ; (b', '")'], ["(a 'b;c", '\n)'],
+    // A quote with no operand can't be mended with a closer.
+    ["(disconnect 'a '", ''], ["(foo #' ; missing", ''], ["(foo (bar ') (baz", ''], ["(foo ' ; here\n(1", '))'],
     // One too many can't be mended at the end.
     ['(rain 90))', ''], [') (rain', ''], [') "', ''],
   ]) assert.equal(closers(text), needed, text)
@@ -36,7 +38,7 @@ test('a line and its closers read the same as the line', () => {
     const more = closers(text)
     let was
     try { was = forms(text) } catch (error) {
-      assert.match(error.message, /too many/, text)
+      assert.match(error.message, /too many|Put a (name or a value|function) after/, text)
       assert.equal(more, '', text)
       continue
     }

@@ -56,7 +56,7 @@ export const rockSettings = settingGroup({
 
 const shapes = ['Horseshoe', 'Victoria', 'Multnomah', 'Latourell']
 /** Why the main falls can't break on rock here, or nothing when they can.
- * The same conditions as canStrikeRock, which also needs Rock spray. */
+ * The banks break the water in more scenes than these, see canStrikeRock. */
 export function rockBlocked(s: Settings) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return 'This world has no gorge, so boulders have nowhere to stand.'
   if (s.region === 'Power station') return 'The power station takes the place of the falls here, so boulders can’t stand under them.'

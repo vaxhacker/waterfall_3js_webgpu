@@ -60,7 +60,7 @@ class FieldTransport extends LitElement {
     // absolute position avoids cumulative drift across repeated wraps.
     const rate = 8 * 360 / (full - hub)
     const count = loop ? loop.position.toFixed(1).padStart(4, '0') : '––.–'
-    return html`<svg viewBox="0 0 580 320" role="img"
+    return html`<svg ?data-playing=${!!loop} viewBox="0 0 580 320" role="img"
       aria-label=${loop ? `Tape counter ${count} seconds` : 'Tape at loop start'}
       data-tip="Reels follow the source tape. The counter shows seconds into the loop. Lowering Field level or muting the strip leaves the tape running.">
       ${fittings}${chassis}

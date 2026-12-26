@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 const keys = [
@@ -211,7 +212,7 @@ export async function checkDroplets(page, browser, bundle) {
 
     await button('Pin Taper').click()
     await button('LFO A · Waist').click()
-    await button('Sidechain · Stretch').click()
+    await toggleSidechain(button('Sidechain · Stretch'))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'dropTaper'],
       ['map-lfo', { key: 'dropWaist', bit: 1 }],

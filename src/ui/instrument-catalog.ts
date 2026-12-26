@@ -1,10 +1,10 @@
 import { altarKeys, darkInscription } from '../sim/altar'
 import { fieldDials } from '../sim/field-design'
+import { micKeys } from '../sim/field-mic-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
 import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
-import { boulderKeys } from './boulder-settings'
 import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
 import { floodKeys } from './flood-cycle'
@@ -100,13 +100,14 @@ export const instruments = {
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
-  boulder: { title: 'Boulder', group: 'World', keys: boulderKeys },
+  boulder: { title: 'Boulder', group: 'World', keys: ['rocks'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   flood: { title: 'Flood Memory', group: 'Water', keys: floodKeys, opaque: true },
   ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
   stacks: { title: 'Stacks', group: 'Water', keys: ['surgePattern'], opaque: true },
   whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
   foam: { title: 'Foam', group: 'Water', keys: foamAppKeys, opaque: true },
+  waterway: { title: 'WATERWAY', group: 'Water', keys: ['waterwaySource', 'waterwayEntry'], opaque: true },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
   spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
@@ -159,7 +160,7 @@ export const instruments = {
   grains: { title: 'Grains', group: 'Sound', bus: 'Grains', keys: grainKeys },
   chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
   synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
-  field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
+  field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls), ...micKeys], opaque: true },
   apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
   scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
@@ -215,7 +216,8 @@ for (const id of instrumentIds) {
   if (spec.bus) sources.set(spec.bus, id)
 }
 export const instrumentFor = (key: Field, s?: Settings) =>
-  key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter' : owners.get(key)
+  key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter'
+    : key === 'tension' && s && liquidGate(key, s) ? 'liquid' : owners.get(key)
 export const instrumentOn = (bus: Bus) => sources.get(bus)
 
 const delayDials: readonly Field[] = [
@@ -279,7 +281,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     const hint = scriptureDelayIdle(s)
     if (hint) return { focus: 'audioScriptureWet', hint }
   }
-  if (instrumentFor(key) === 'liquid') {
+  if (instrumentFor(key, s) === 'liquid') {
     const gate = liquidGate(key, s)
     if (gate) return gate
   }

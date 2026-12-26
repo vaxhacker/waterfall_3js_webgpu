@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function checkMaterialPreparation(page) {
@@ -711,10 +712,20 @@ export async function checkColorWindow(page) {
   await button('LFO A · Hue shift').click()
   assert.equal((await values('routes'))[0].eq6Shift & 1, 1)
   await button('LFO A · Hue shift').click()
-  await button('Sidechain · Hue shift').click()
-  assert.equal((await values('routes'))[0].eq6Shift & 16, 16)
-  await button('Sidechain · Hue shift').click()
+  await button('Disconnect').click()
   assert.equal((await values('routes'))[0].eq6Shift, undefined)
+  const matrix = app.locator('studio-window#sensor')
+  const target = matrix.locator('input-targets[matrix]')
+  await toggleSidechain(button('Sidechain · Hue shift'))
+  await target.getByRole('button', { name: /^Add .* connection$/ }).waitFor()
+  assert.equal((await values('routes'))[0].eq6Shift, undefined, 'opening the matrix previews the connection')
+  await target.getByRole('button', { name: /^Add .* connection$/ }).click()
+  assert.equal((await values('routes'))[0].eq6Shift & 16, 16)
+  await matrix.getByRole('button', { name: 'Close Sens0R' }).click()
+  await toggleSidechain(button('Sidechain · Hue shift'))
+  await target.getByRole('button', { name: /^Remove .* connection$/ }).click()
+  assert.equal((await values('routes'))[0].eq6Shift, undefined)
+  await matrix.getByRole('button', { name: 'Close Sens0R' }).click()
   console.log('Color search and signal routing passed')
   await search.fill('')
   await explorer.click()

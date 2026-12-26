@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import { renderApollo, renderGenesis } from './apollo-render.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -96,7 +97,7 @@ export async function checkApollo(page) {
     await page.mouse.move(1050,300)
     await key('Pin Level').click()
     await key('LFO A · Start reel').click()
-    await key('Sidechain · Gap').click()
+    await toggleSidechain(key('Sidechain · Gap'))
     await device.getByRole('slider',{name:'Nudge',exact:true}).press('End')
     assert.equal(await value('audioApolloNudge'),24)
     assert.deepEqual(await host.evaluate(el=>el.events),[

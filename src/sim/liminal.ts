@@ -12,13 +12,13 @@ export const liminal = defineDials({
     'Build repeating rooms along the pool. Set zero to remove the building and its lights.',
   ],
   hallCut: [
-    1,
-    'Clear natural banks',
+    2,
+    'Gallery landscape',
     0,
-    1,
+    2,
     1,
     '',
-    'Excavate the banks for a tiled interior. At zero the columns and walkways share the existing cliffs.',
+    '2 replaces the landscape, 1 clears just the room and 0 shares the banks. The gallery also sets the surroundings for a pool inside it.',
   ],
   hallWidth: [
     4.32,

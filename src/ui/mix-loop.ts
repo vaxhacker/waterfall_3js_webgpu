@@ -2,6 +2,7 @@ import { html, nothing } from 'lit'
 import type { Crossfader } from '../sim/crossfader'
 import { sweepPatterns, type SweepPattern } from '../sim/sweep'
 import { MixPiece, refreshMix } from './mix-part'
+import { videoTime } from './video-transport'
 import { optionDiagram } from './option-diagram'
 import { rangeField } from './range-field'
 import field from './styles/mix-field.css'
@@ -21,7 +22,7 @@ export class MixLoop extends MixPiece {
   static override styles = [...super.styles, diagramStyles, field, styles]
 
   protected reads(mix: Crossfader) {
-    return [mix.loop, mix.seconds, mix.sweep.pattern, mix.sweep.delay]
+    return [mix.loop, mix.seconds, mix.sweep.pattern, mix.sweep.delay, mix.switcher, mix.waiting, mix.switcher?.beats && mix.moveTempo]
   }
   protected override render() {
     const { mix } = this
@@ -44,7 +45,7 @@ export class MixLoop extends MixPiece {
         </span>
       </label>
       <div class="timing">
-        ${rangeField({
+        ${mix.switcher?.beats ? videoTime(mix) : rangeField({
           label: 'Time per pass',
           value: mix.seconds,
           min: 0.25,

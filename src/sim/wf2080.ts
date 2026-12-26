@@ -1,3 +1,4 @@
+import { moodOf, writtenRoot } from './mood-design'
 import { audioModule } from './audio-module'
 import type { PulseClock } from './pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
@@ -74,7 +75,7 @@ export function createWf2080(
 ): InstrumentVoice {
   const bus = gain(0)
   bus.connect(destination)
-  const current = {} as Wf2080Settings
+  const current = {} as Wf2080Settings & { writtenRoot: number }
   const loops = shared.get(ctx) ?? createLoops()
   shared.set(ctx, loops)
   const reading: WfReading = { state: 'loading', time: 0, sound: 0, bar: 0 }
@@ -145,7 +146,11 @@ export function createWf2080(
     get ready() { return ready },
     update(s: Wf2080Settings) {
       if (closed) return
-      let anew = resting, turned = false
+      // A new scale changes held notes, even when the key stays put.
+      const root = writtenRoot(s)
+      let anew = resting || moodOf(s) !== moodOf(current), turned = root !== current.writtenRoot
+      current.writtenRoot = root
+      current.audioMood = s.audioMood
       resting = false
       const bars = playing && barsOf(playing, current)
       for (const key of keys) {

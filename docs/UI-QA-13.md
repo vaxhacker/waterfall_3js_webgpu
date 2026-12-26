@@ -10,7 +10,7 @@ Search **Explorer** by setting, section or option. Edit a result directly or fol
 | `flow prints`, `branches`, `wet patterns` | Fluid opens Dye & flow prints. World opens Growth & vines or Wet patterns. |
 | `audio file`, `loopback` | Open audio input & sidechain expands Other inputs. Choosing the shortcut leaves the source unchanged. |
 
-Use the wave button beside a slider. Tap A–D or the pink dot to connect or disconnect. Hold the source or press ↓ to edit its amount and range. A negative amount reverses the response. The pink dot also offers the source menu. When the simulation is paused, Sound explains how to resume input response.
+Use the wave button beside a slider. Tap A–D to connect or disconnect an oscillator. Hold a letter or press ↓ to edit its amount and range. Open SC, change the source and close without connecting. The old scene must stay intact. Reopen SC and select Connect to use the new settings. Negative amounts reverse the response. Disconnect should leave A–D unchanged. When the simulation is paused, Sound explains how to resume input response.
 
 ## Checks
 

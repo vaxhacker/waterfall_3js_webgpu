@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -58,10 +60,17 @@ const surging = [
 const later = [
   'Please Do Not Pull the Thread', 'Spray Falls', 'Munising Falls', 'Miners Falls',
   'Tahquamenon Falls', 'Mosquito Falls', 'Sable Falls', 'Chapel Falls',
+  // The Wrong Side of the Railing
+  'Step Back, Please', 'Worth Its Weight', 'Full of Holes', 'Hot Tap, Cold Tap', 'Here It Comes',
+  'The Stone Says No', 'Do Not Look Up', 'Nothing Is Holding It Up',
+  // Count Until It Lands
+  'Nobody Planted the Poppies', 'It Brings Its Own Light', 'Three Streams Before Dark',
+  'Straight Down the Green Wall', 'The Sun Stays on the Rim',
+  'The Cliff Is Still Warm', 'The Swifts Sleep Behind It',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.
-const made = new Set(['Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later])
+const made = new Set(['Hidden Sanctuary', 'Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later])
 
 test('real falls stay off in every scene that was not made for them', () => {
   m.presets.forEach((p, i) => {
@@ -72,8 +81,19 @@ test('real falls stay off in every scene that was not made for them', () => {
   for (const key of amounts) assert.equal(realFalls.defaults[key], 0, key)
 })
 
+test('the small cascade keeps its shadows, Horseshoe stays full and Victoria uses its Billows recipe', () => {
+  const scene = name => m.preset(m.presets.findIndex(p => p.name === name))
+  const small = scene('Hidden Sanctuary'), wide = scene('Niagara · Horseshoe Falls'), tall = scene('Victoria Falls')
+  assert.equal(fallsLook(small), 'Real')
+  assert.ok(small.spray === 75 && small.realShade > 1 && small.realFootLine > 0 && small.realLight < 1)
+  assert.ok(wide.surgeBetween > 1 && wide.surgeEdge < .5 && wide.realSurges > 0 && wide.realSurges < .5)
+  assert.ok(wide.realAir < 1 && wide.realLight > 0 && wide.realLight < 1)
+  for (const [key, value] of Object.entries({ ...realFallsBank.base, ...surgeMixes['Victoria Falls'] }))
+    assert.equal(tall[key], value, key)
+})
+
 test('files and links made earlier open and save with the same bytes', async () => {
-  for (const name of ['Hidden Sanctuary', 'Skógafoss', 'Niagara · Horseshoe Falls', 'In the White Room']) {
+  for (const name of ['Hidden Sanctuary', 'Skógafoss', 'Niagara · Horseshoe Falls', 'Victoria Falls', 'In the White Room']) {
     const index = m.presets.findIndex((p) => p.name === name)
     assert.ok(index >= 0, name)
     const data = JSON.parse(saved({ ...m.preset(index), flow: 7.25 }, index))
@@ -165,7 +185,7 @@ const pushes = (sim, s = water) => {
   return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter((row) => row[2] > 0)
 }
 const pushesOf = (uniforms) => Array.from({ length: Surges.most }, (_, i) => uniforms.slice(8 + 4 * i, 12 + 4 * i)).filter(([, , size]) => size > 0)
-const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 }
+const water = { ...m.preset(0), ...defaults, fallDirection: 1, realHeight: 60, realSurges: 1 }
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
 /** The shaders' own formulas as functions here, so that the tests read the numbers the GPU gets. */
@@ -646,7 +666,7 @@ const written = async () => {
 }
 
 test('tongues as they come have a shader of their own with these numbers built in', async () => {
-  const s = { ...m.preset(0), realHeight: 60, realSurges: 1 }
+  const s = { ...m.preset(0), ...defaults, realHeight: 60, realSurges: 1 }
   assert.deepEqual(surgeLook(s), await written())
   assert.equal(fallsLook(s), 'Surge')
   // Size and pace were there before the kinds.
@@ -1301,3 +1321,50 @@ test('repeating pushes come at their moment in every round, with reverse and a p
   sim.clear()
   assert.equal(sim.surges.turn, 0)
 })
+
+if (process.env.CASCADE_DAWN)
+  test('Ultra water preserves hue and the order of highlights across folds, quality levels and liquid changes', async () => {
+    const count = 257
+    const code = await withParts(`
+      var<private> g:Globals;
+      @group(0) @binding(0) var<storage,read_write> out:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) i:vec3u){
+        if(i.x>=${count}u){return;}
+        g.style.x=4.;
+        g.post.w=1.;
+        g.cascadePhase.z=1.;
+        switch i.y {
+          case 1u:{g.cascadePhase.z=-1.;}
+          case 2u:{g.post.w=0.;}
+          case 3u:{g.style.x=3.;}
+          case 4u:{g.style.x=1.;}
+          case 5u:{g.stainForm.x=.5;}
+          case 6u:{g.ice.x=.4;}
+          case 7u:{g.scene.w=2.;}
+          case 8u:{g.cascadePhase.z=0.;}
+          case 9u:{g.blend.x=.25;g.ingredient.w=2.;}
+          case 10u:{g.post.w=2.;}
+          default:{}
+        }
+        let amount=cascadeDetail();
+        let rgb=vec3f(1.,.75,.5)*f32(i.x)/16.;
+        let crest=select(0.,1.,i.y==10u);
+        out[i.y*${count}u+i.x]=vec4f(foldLight(rgb,crest,amount),amount);
+      }`, 'common', 'falls')
+    const levels = [1, 1, 0, 0, 0, 0, 0, 0, 0, .75, 1]
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, count, levels.length)
+    for (const [row, level] of levels.entries()) {
+      let last = -1
+      for (let x = 0; x < count; x++) {
+        const i = (row * count + x) * 4
+        const [r, green, b, active] = data.subarray(i, i + 4)
+        assert.equal(active, level)
+        assert.ok(Number.isFinite(r) && r > last)
+        assert.ok(Math.abs(green - .75 * r) < .00001 && Math.abs(b - .5 * r) < .00001)
+        if (!level || !x) assert.equal(r, x / 16)
+        if (row === 1) assert.equal(r, data[x * 4], 'reversing the fall keeps its light')
+        if (row === 10 && x) assert.ok(r > data[x * 4], 'a crest stays brighter than a trough')
+        last = r
+      }
+    }
+  })

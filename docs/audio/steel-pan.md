@@ -1,6 +1,6 @@
 # Steel pan
 
-With audio playing, raise **Level** to join the shared beat. **Hits per bar** gives the rhythm its density. Set it to zero to play by hand. You can also play over the rhythm. Applying a local preset preserves Level, all routes and the rest of the mix.
+With audio playing, choose a preset or raise **Level** to join the shared beat. **Hits per bar** gives the rhythm its density. Set it to zero to play by hand. You can also play over the rhythm. Applying a local preset preserves a Level you set, all routes and the rest of the mix. While the instrument is silent, a preset also [sets its level](MIXES.md#new-sounds-find-their-level).
 
 Tap or sweep across the steel. Two fingers can play different notes at once. Press harder with a pressure-sensitive stylus for a stronger strike. On a keyboard, Tab enters the pan once, left and right move around the ring, and up and down change octave where that note exists. Home and End select the lowest and highest notes. Space or Enter strikes. Hold Shift for a softer touch.
 

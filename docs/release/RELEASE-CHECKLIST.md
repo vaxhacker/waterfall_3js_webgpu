@@ -298,7 +298,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 - [x] Compare the [spatial reconstruction pass](../PERFORMANCE.md#spatial-reconstruction-in-12) with native rendering in software WebGPU. Check frame differences in motion, hatching, contrast and native bypass.
 - [ ] Record hardware timings for reconstruction at 1080p and 4K.
 - [x] Add eight customizable macro controls per scene with editable target ranges and shareable mappings.
-- [ ] Add A Wizard’s Palace with a floating hat, plus an original flooded-tomb adventure with early polygon and photorealistic treatments.
+- [ ] Add an original flooded-tomb adventure with early polygon and photorealistic treatments.
 - [x] Build original algorithmic rhythm and noise studies with Autechre and Merzbow as reference points. Keep signal levels bounded and start muted.
 - [x] Expand environmental sidechaining through the existing water input. Tie the reverb response to the surroundings.
 

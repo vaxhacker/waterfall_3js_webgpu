@@ -89,6 +89,13 @@ export class DropOptics {
    * the axial normal is minus the slope of the radius and the projected
    * slope of the centre line. Only the lookup and coverage vary per pixel. */
   paint(surface: DropSurface, s: DropProfile, cx: number, cy: number, x: number, y: number) {
+    this.paintProfile(surface, station => shapeAt(s, station), cx, cy, x, y)
+  }
+
+  /** A hanging drop has a neck fixed to the rim of the tube. It shares the
+   * liquid optics of the free drops, with its own outline and normals. */
+  paintProfile(surface: DropSurface, profile: (station: number) => { offset: number; radius: number },
+    cx: number, cy: number, x: number, y: number) {
     const { pixels, image, ratio } = surface
     cx *= ratio
     cy *= ratio
@@ -98,8 +105,8 @@ export class DropOptics {
     const bottom = Math.min(image.height, Math.ceil(cy + y))
     for (let j = top; j < bottom; j++) {
       const station = Math.max(-.9999, Math.min(.9999, (j + .5 - cy) / y))
-      const { offset, radius } = shapeAt(s, station)
-      const next = shapeAt(s, station + .035), prev = shapeAt(s, station - .035)
+      const { offset, radius } = profile(station)
+      const next = profile(station + .035), prev = profile(station - .035)
       const slope = -x / (.07 * y)
       const dr = (next.radius - prev.radius) * slope
       const dx = (next.offset - prev.offset) * slope

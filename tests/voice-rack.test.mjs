@@ -5,6 +5,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { voiceGuard } from './src/sim/voice-guard'
       export { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
       export { PulseClock } from './src/sim/pulse-clock'
       export { eventLog } from './src/sim/event-log'
@@ -28,7 +29,7 @@ const { outputFiles } = await build({
   minify: true,
   write: false,
 })
-const { createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
+const { voiceGuard, createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -430,4 +431,39 @@ test('playing controls are independent of automatic accents, levels and disabled
   sensor.count++
   sample(0.4, s, 1)
   assert.deepEqual(hits, [])
+})
+
+test('intermittent faults use a rolling ten second window and only a new scene restores a muted voice', t => {
+  let now = 0
+  t.mock.method(performance,'now',()=>now)
+  const g = voiceGuard()
+  const fail = () => { throw Error('sample failed') }
+  for (now of [0,9000,18000]) g.run('Steel',fail)
+  assert.equal(g.run('Steel',()=>42),42)
+  now = 18999
+  g.run('Steel',fail)
+  assert.equal(g.run('Steel',()=>42),undefined)
+  now = 90000
+  g.end('Steel', fail)
+  assert.equal(g.run('Steel',()=>42),undefined)
+  assert.equal(g.run('Forest',()=>42),42)
+  g.restart()
+  assert.equal(g.run('Steel',()=>42),42)
+})
+
+test('meter faults cannot prolong the lifetime of voice faults', t => {
+  let now = 0
+  t.mock.method(performance,'now',()=>now)
+  const g = voiceGuard()
+  const fail = () => { throw Error('mixed failure') }
+  g.run('Bass',fail)
+  now = 1
+  g.run('Bass',fail)
+  now = 9000
+  g.read('Bass',fail)
+  now = 10001
+  g.run('Bass',fail)
+  assert.equal(g.run('Bass',()=>42),42)
+  g.build('Broken',fail)
+  assert.equal(g.run('Broken',()=>42),undefined)
 })

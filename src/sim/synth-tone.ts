@@ -1,3 +1,4 @@
+import { moodPitch } from './mood-design'
 import { acidGate } from './acid-patterns'
 import type { Hit, Sequence, SynthTone } from './sequencer'
 import type { VoiceNodes } from './voice'
@@ -103,7 +104,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     active.add({ gate, shape, end })
     tailEnd = end
 
-    const pitch = (h: Hit) => s.audioRoot * 2 ** ((h[1] + s.audioSynthTune) / 12)
+    const pitch = (h: Hit) => moodPitch(s, s.audioRoot * 2 ** ((h[1] + s.audioSynthTune) / 12))
     const hz = pitch(hit)
     const saw = ctx.createOscillator(), body = ctx.createOscillator()
     saw.type = 'sawtooth'

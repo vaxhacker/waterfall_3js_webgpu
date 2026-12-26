@@ -134,6 +134,13 @@ test('a resting head has open eyes, a shut mouth and finite numbers', () => {
     const numbers = m.headUniforms(m.headForm(animal), identity, m.restingHead)
     assert.equal(numbers.length, 56)
     assert.ok(numbers.every(Number.isFinite))
+    assert.equal(numbers[52], 0)
+    for (const grind of [-.021, .021]) {
+      const chewing = m.headUniforms(m.headForm(animal), identity, { ...m.restingHead, grind })
+      const expected = numbers.slice()
+      expected[52] = grind
+      assert.deepEqual(chewing, expected, 'the lateral chew must leave the hinge height, depth and ear markings intact')
+    }
   }
 })
 

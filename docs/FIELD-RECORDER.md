@@ -1,0 +1,58 @@
+# Field Recorder
+
+Open **Apps** and search for **Field recorder**. If the scene has a microphone rig enabled or uses the four-channel **Glass rain** take, the recorder opens on **Microphones**. Otherwise, select **Microphones** above the tape deck. Press **Mics** to hear the recording through the selected microphones. Switch to **Original** to compare. The status above Tape tells you if a mixer mute or the master level is keeping the strip quiet.
+
+The input is the recording on the **Recording** strip. The original stereo takes are Flowing water, River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn. The recorder never requests access to a microphone. Changing the recording leaves the other instruments alone.
+
+## Night Glass FM
+
+Open **Tours → Night Glass FM** and turn on audio for a seven-stop loop. The three new stereo mixes also work in any scene. Choose them from the tape deck or the recording menu in **Microphones**.
+
+| Take | Original recording | Listen for |
+| --- | --- | --- |
+| Midnight spillway | River falls | A distant synthesizer roar and a bright edge to the spray |
+| Glass cistern | Canopy rain | Two close, glassy drops about five seconds in |
+| Below the pier | Shore wash | A low wharf sound under the waves, with brushes as they recede |
+
+Open **Loop & fades · Night glass** at the bottom of either panel. The **Night glass** dial adds layers to the playing instruments. Try raising it with Grains or Belfry soloed. At 100% all recorded grains come from the Icepalace blend. Live water stays independent. The dial defaults to zero outside this tour.
+
+## Try a setup
+
+1. Choose **River falls**, then **Setup → Across the gorge**.
+2. Drag the mic from the bank toward the crest. Dotted lines mark the bank, pool and crest. Adjust **Reach** to move a little beyond a line. **Height** covers 0 to 450 cm.
+3. Turn the arrow to aim, then adjust **Tilt**. With a mic or its arrow focused, the arrow keys move or turn it. Shift gives larger key steps and finer pointer movement. Escape cancels a drag.
+4. Click the selected mic’s picture to change its capsule. Pick **+** to add one of up to eight mics. Every stand accepts all thirteen types.
+5. Select a stand and open **Channel** to adjust just that microphone. **Mute** silences it. **Solo** lets you hear it on its own. Choose **Remove** or press Delete to take it off the map. Removing the last mic restores the original recording.
+
+Press **Bank**, **Pool** or **Crest** to snap the selected microphone to that line. The label on the drawing shows the stand number, line and distance left or right of center. The sound comes from the selected take. On a stereo recording, distance, apparent direction and height are modeled using the original left and right channels. Moving a stand does not recover sounds that the recorder missed.
+
+| Cabinet | Choices | What to listen for |
+| --- | --- | --- |
+| Vintage | Broad ribbon, Studio valve, Radio desk, Silver pencil | A bidirectional ribbon, warmer body, a mid-focused dynamic mic or a brighter top end |
+| Modern | Studio condenser, Long shotgun, Quiet omni, Wide pair | Stronger directionality from the shotgun, even pickup from the omni and a broader stereo pair |
+| Spatial | 360° array, Headphone pair | Turn either rig to move the recording between the two ears |
+| Special | Hydrophone, Rock contact, Parabolic dish | Submerged sound, low vibration or a tightly focused slice of the recording |
+
+To compare directionality, put a stand in the middle of **Pool**. Aim the **Long shotgun** at 45° toward the front right of a quad recording. Switch to **Parabolic dish** on the same stand and turn away slowly. The dish isolates a smaller area. The **Broad ribbon** picks up both ends of its axis with opposite polarity. Turn it sideways to hear its null.
+
+These are tonal and directional approximations. Only directional mics use Tilt. The stereo output works over headphones or a pair of speakers.
+
+## Pick a space
+
+**Scene IR** models six early reflections for the current landscape. Try it with one mic, then move from the crest to the bank. It uses the banks, spillway, far wall, roof and pool to calculate timing, strength and stereo direction. Open mics share one response, centered according to their levels and room sends. A synthesized tail follows. The Hidden Sanctuary still appears when those reflections are active. It illustrates the mode. Your scene supplies the geometry.
+
+**Scene** follows the landscape’s general decay without the position-dependent early reflections. Try **Open river** for short reflections, **Gorge** for a long echo or **Under stone** for a darker sound. Adjust **Room** to change how much of the reflection you hear. The **Blend** slider blends that perspective with the original. These choices save with the scene.
+
+## Garden at dawn
+
+Select **Garden at dawn** and choose **Setup → Warsaw garden**. Press **Mics**, then **Original** to compare the same birdsong. In **Channel**, solo stands 1 and 2 individually for the forward directions and 3 and 4 for the rear.
+
+The 24-second loop starts at 2:06 in MaciekKubera’s [stereo preview](https://freesound.org/people/MaciekKubera/sounds/790889/). The four virtual cardioids model the angles of the original Sony MS5 front pair (90°) and Zoom H4n rear pair (120°). The stereo excerpt has no separate rear channels.
+
+## Glass rain
+
+Select **Glass rain** and press **Mics**. Droplets move between four positions around the listener. The capsule hears each position separately. Turn a shotgun mic toward the back, then switch to **Original** to compare what you hear.
+
+WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The nine stereo takes use a modeled perspective. All ten choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
+
+For a separate one-microphone listening experiment and a comparison of the three mixes with their sources, see the [Hidden Sanctuary study](reviews/field-listening/README.md).

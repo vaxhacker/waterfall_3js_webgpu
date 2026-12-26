@@ -317,9 +317,7 @@ export class RibbonProfile {
   }
 }
 
-export const maxDripSites = 8
-export const maxFlyingBeads = 128
-export const dripSlots = 2 * maxDripSites + maxFlyingBeads
+export const maxFlyingBeads = 96
 
 /** Decouple drips from the order of impact and weather random draws. */
 export function beadNoise(seed: number, event: number) {

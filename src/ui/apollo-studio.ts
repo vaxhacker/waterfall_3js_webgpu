@@ -235,7 +235,7 @@ export class ApolloStudio extends InstrumentPanel {
             <path d="M13 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="white"/>
           </svg>
           <h3>APOLLO</h3><b>${mission}</b><span>Air / Ground receiver</span></div>
-        <preset-picker instant compact subject="APOLLO" .settings=${this.settings} .recipes=${programs}></preset-picker>
+        <preset-picker instant compact subject="APOLLO" level="audioApollo" .settings=${this.settings} .recipes=${programs}></preset-picker>
       </header>
       <div class="glass">
         <section class="flight">

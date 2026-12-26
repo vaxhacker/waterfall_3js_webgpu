@@ -202,7 +202,7 @@ This tracks the work in progress. A check marks the named result. Reports on ear
 
 - [x] [Flood memory](../reviews/FLOOD-22.md) raises the pool, shifts reflections, floats bodies and marks the banks. Check all ten controls, 72 stored moisture values, URL and JSON restores, pocket retention and bypass.
 - [x] [The Sunken Meridian](../reviews/FLOOD-22.md#the-sunken-meridian) adds a three-scene tour with ten controls. Check the gauge spacing, collision footprints and the view through the open gate.
-- [x] [A Wizard’s Palace](../reviews/FLOOD-22.md#a-wizards-palace) adds a three-scene tour with fourteen controls. Verify the floating hat at narrow and wide aspects. It rides the surface and contributes a wake. It has no rigid-body collision response.
+- [x] [Observatory](../reviews/FLOOD-22.md#observatory) has seven controls. Check the clearance over the water and the shape of the arches at minimum and maximum gate span.
 - [x] Verify the integrated build. 1,087 Node checks passed with two GPU checks skipped there. The 23 native GPU suites passed separately. Browser checks covered 6,892 settings, 6,734 mappings, 328 toolbar entries, compact controls and six 36-second stereo mixes. See the [separate comparison and its limits](../reviews/FLOOD-22.md#a-check-against-preview-21).
 - [x] Verified [source 4a5886d](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4a5886d) on [Pages 3c6672f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3c6672f). The public URL served Preview 22, build `995aec48f3dac1bd`. All 98 hosted files matched the release byte for byte.
 
@@ -786,7 +786,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Check the editable eight-control macro panel on every preset. Verify links, routes, LFO and sidechain interactions.
 - [x] Test independent audio handoffs and recovery. Add a floating channel mixer, environmental pickup, room response and diagnostics for silence.
 - [x] Compose original electronic and noise studies, experimental sleeve art and groups of floating liquid lenses. See [Reverse Label](../REVERSE-LABEL.md) and [liquid lenses](../GUIDE.md#suspend-a-liquid-lens).
-- [ ] Build a wizard’s palace and a flooded archaeological adventure.
+- [ ] Build an observatory and a flooded archaeological adventure.
 - [ ] Review all visual assets in the app. Independently score readability of the water, composition, materials, integration, animation and cost. Record disagreements and retest the weakest results.
 - [x] Render every preset through the audio engine. Independently rate headroom, noise, balance, variation, scene fit and transitions. Keep quiet scenes intentional.
 - [x] Run the edge-case test audit, browser checks, formatting and release review. Update the main documentation and pictures.

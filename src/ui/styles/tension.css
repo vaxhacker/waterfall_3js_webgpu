@@ -1,0 +1,207 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: tension / inline-size;
+}
+article {
+  --paper: #f4f1e7;
+  --ink: #102c35;
+  --soft: #50646a;
+  --accent: #b33512;
+  --aqua: var(--accent);
+  --silver-ink: var(--ink);
+  --ui-muted: var(--soft);
+  --desk-mid: var(--soft);
+  --ui-hover: #20333817;
+  --desk-field-bg: #fffdf7;
+  --desk-field-ink: var(--ink);
+  --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
+  --desk-track: 3px;
+  --desk-thumb: 12px;
+  --thumb-shadow: 0 0 0 2px var(--paper);
+  --thumb-border: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 328px;
+  min-height: 100%;
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: light;
+  font: 13px/1.4 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+button:disabled { opacity: .55; cursor: default; }
+.sample {
+  position: relative;
+  min-width: 0;
+  min-height: 400px;
+  color: #f9ffff;
+  background: #0d2a34;
+  user-select: none;
+}
+tension-glass, .drop { position: absolute; inset: 0; }
+.drop {
+  width: 100%;
+  height: 100%;
+  cursor: ns-resize;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.drop[data-idle] { cursor: pointer; }
+.change-view {
+  display: flex;
+  position: absolute;
+  top: 4%;
+  right: 5%;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px 6px 8px;
+  font-weight: 600;
+  border-radius: 22px;
+  background: #0013216b;
+  border: 1px solid #cff6ff4f;
+}
+.change-view svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.change-view:hover { background: #061c29ac; border-color: #d5f8fb; }
+.disturb { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+[data-ripples] tension-glass::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#001724a3, transparent 35% 66%, #001421de); }
+.wave-reading { position: absolute; top: 5%; left: 6.5%; text-shadow: 0 1px 3px #051529; }
+.wave-reading b { font-size: 16px; }
+.reading {
+  position: absolute;
+  left: 6.5%;
+  right: 38%;
+  bottom: 5.7%;
+  text-shadow: 0 1px 9px #002b35;
+}
+.liquid {
+  display: block;
+  color: #caf6f7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+output {
+  display: block;
+  font: 450 clamp(30px, 5.5cqw, 50px)/1.18 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+  white-space: nowrap;
+}
+small { color: #caf6f7; font: 500 16px/1 var(--desk-font); letter-spacing: 0; }
+.pull {
+  position: absolute;
+  top: 34%;
+  right: 8%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: #c4edef;
+  font-size: 12px;
+  font-weight: 550;
+}
+.pull svg, .splash svg { width: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.release {
+  position: absolute;
+  right: 6.5%;
+  bottom: 6.5%;
+  padding: 10px 15px;
+  border: 1px solid #d6f9ff8c;
+  border-radius: 30px;
+  background: #00131f35;
+  color: #f2fcff;
+  font-weight: 650;
+  cursor: pointer;
+}
+:is(.drop, .disturb):hover .release { background: #d6ffff27; border-color: #d6ffff; }
+.change-view:focus-visible, :is(.drop, .disturb):focus-visible .release { background: #d6ffff; color: var(--ink); }
+.drop:active .pull { color: white; }
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+  padding: 19px 21px;
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  margin: 0;
+  font: 950 27px/1 Arial, sans-serif;
+  letter-spacing: -.04em;
+  transform-origin: left;
+  transform: scaleX(1.12);
+}
+.panel h2 svg { width: .83em; margin: 0 .03em; fill: var(--accent); }
+.mix { font-size: 12px; font-weight: 650; min-height: 30px; }
+.mix:is(:hover, :focus-visible) { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.panel section { min-width: 0; border-top: 1px solid #102c352c; padding-top: 10px; }
+flow-slider { color: var(--ink); font-size: 13px; }
+flow-slider::part(track) { --track: linear-gradient(90deg, var(--aqua) var(--fill), #20354038 var(--fill)); }
+.level[data-idle] { opacity: .65; }
+.references { display: flex; gap: 4px; margin: 6px 0 8px; }
+.references button {
+  flex: auto;
+  min-height: 32px;
+  padding: 0 3px;
+  font-size: 11.5px;
+  font-weight: 550;
+  border-radius: 5px;
+  background: #102c3510;
+}
+.references b { font-weight: 750; }
+.references button:is(:hover, :focus-visible):enabled { background: #102c3525; }
+.references button[aria-pressed=true]:enabled { color: white; background: var(--ink); }
+.references button:enabled:focus-visible { color: white; background: var(--accent); }
+p { margin: 0; color: var(--soft); font-size: 12px; line-height: 1.45; }
+.effects p + .level { margin-top: 9px; }
+dl { margin: auto 0 0; border-block: 1px solid #102c352c; padding: 9px 0; }
+dl div { display: flex; justify-content: space-between; padding: 2px 0; }
+dt { color: var(--soft); }
+dd { margin: 0; font-weight: 650; }
+.splash {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  background: var(--ink);
+  color: white;
+  font-weight: 650;
+  font-size: 14px;
+  border-radius: 6px;
+}
+.splash:is(:hover, :focus-visible) { background: #1a525f; }
+.splash:focus-visible { background: var(--accent); }
+@container tension (width < 640px) {
+  article { grid-template-columns: minmax(0, 1fr); }
+  .sample { min-height: clamp(288px, 88cqw, 395px); }
+  .panel { padding: 14px 5%; gap: 12px; }
+  .reading { bottom: 4%; }
+  .release { padding: 9px 11px; bottom: 4.8%; }
+  .drop { inset-inline: 15%; width: 70%; }
+  .pull { right: -10%; }
+  .drop .release { right: -12%; }
+  .wave-reading { top: 3.5%; font-size: 12px; }
+  .wave-reading b { font-size: 14px; }
+}
+@container tension (width < 340px) {
+  h2 { font-size: 22px; }
+  .release { padding: 8px; font-size: 12px; }
+  .references button { font-size: 11px; }
+  small { font-size: 13px; }
+}

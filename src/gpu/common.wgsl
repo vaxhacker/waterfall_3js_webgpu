@@ -11,7 +11,7 @@ struct Globals {
   optics: vec4f,    // vibrance, bloom, shafts, mist
   physics: vec4f,   // gravity, wind, flight time, warp
   detail: vec4f,    // tessellation, noise, reflected camera, shadows
-  fx: vec4f,        // wetness, foam, spray, refraction trace
+  fx: vec4f,        // wetness, foam, spray, water rays (0–3 live, 4 + sample for frozen paths)
   post: vec4f,      // AA, AO, debug, quality
   screen: vec4f,    // width, height, sun uv
   style:vec4f,      // mode, grain, map scale, region
@@ -65,7 +65,7 @@ struct Globals {
   materials:vec4f,
   finishDetail:vec4f,
   masonry:vec4f,
-  skyGrade:vec4f,
+  skyGrade:vec4f, // contrast, saturation, blur, procedural star weight
   julia:vec4f,
   skipping:vec4f,
   streamBed:vec4f,
@@ -177,10 +177,11 @@ struct Globals {
   metalClock:vec4f, // flights of the beads, what is missing from the speed of the water, their seconds
   metalBlocks:vec4f, // whole blocks of 512 in those flights and in those seconds, the time of the scene over its blocks, and they
   layerShifts:array<vec4f,7>, // two layers in each, see layer-clocks.ts
-  patterns:array<vec4f,8>, // how far each pattern of the sheet has come, and the size of the clumps
+  patterns:array<vec4f,8>, // sheet positions, clump size and whirlpool angle in radians
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
   moteShifts:array<vec4f,4>, // see mote-clocks.ts
+  paceShifts:array<vec4f,3>, // see pace-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
@@ -244,8 +245,6 @@ struct Globals {
   pondSites:array<vec4f,58>, // xz, radius, individual seed
   pondLeaps:array<vec4f,6>, // position, azimuth, signed height, landing pulse
   palace:vec4f, // patina, lancet glow, ivory, tower height
-  hat:vec4f, // eddy centre xz, brim radius, turn
-  hatFelt:vec4f, // cloth hue, moonstone light, drift, reserved
   resort:vec4f, // half width (zero when off), shallow end Z, deep depth, floor rise
   resortTile:vec4f, // pitch, grout, polish, concrete
   resortGlaze:vec4f, // ceramic RGB, iron stains
@@ -300,11 +299,64 @@ struct Globals {
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
+  stormSky:vec4f, // cloud cover, fraction of sunlight blocked, wind travel and cloud evolution in noise cells
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
+  bankLight:vec4f, // sky occlusion strength, grid spacing, half a texel, edge fade width
+  geometry:vec4f, // projected size multiplier (zero disables refinement), close detail, reserved
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
+  // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
+  boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
+  boilFeed:vec4f, // the river that made the fog, now and about two, five and nine seconds back
+  boilRiver:array<vec4f,4>, // the river at the stations of discharge as if none had boiled away
+  lipFlow:vec4f, // exposure, rock count, signed current, local foam
+  lipStones:array<vec4f,12>, // pairs: lane, station, radii; height, crown xz, skew
+  capillary:vec4f, // length in metres, tan(wall tilt/4), wave speed and strength at fresh impacts
+  capillaryTrain:vec4f, // strength at the falls, cycle, wave number and viscous decay rate
+  shroomCrown:vec4f, // height, rim curl, tilt, lobes
+  shroomStem:vec4f, // width, bend, twist, foot
+  shroomDye:vec4f, // hue shift, saturation, color spread, stem tint
+  shroomPattern:vec4f, // rings, stripes, repeats, accent hue
+  shroomDance:vec4f, // sway, breath, tempo, synchrony
+  shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
+  previousWater:mat4x4f,
+  paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
+  transport:vec4f, // volumetric sunlight, falling veil, reserved
 }
 @group(0) @binding(0) var<uniform> g: Globals;
+struct SprayDepth {
+  low:vec3f, width:u32,
+  high:vec3f, height:u32,
+  depth:array<f32>,
+}
+@group(0) @binding(15) var<storage,read> sprayDepth:SprayDepth;
+fn spraySlice(i:u32,w:u32,f:vec2f)->f32{
+  let a=mix(sprayDepth.depth[i],sprayDepth.depth[i+1u],f.x);
+  let b=mix(sprayDepth.depth[i+w],sprayDepth.depth[i+w+1u],f.x);
+  return mix(a,b,f.y);
+}
+// Continue a receiver's sun ray to the plume boundary when it starts
+// outside the volume. Interpolate optical depth before exponentiation.
+fn sprayTransmission(p:vec3f)->f32{
+  if(g.transport.x==0.||g.sun.y<=0.){return 1.;}
+  let lo=sprayDepth.low;
+  let hi=sprayDepth.high;
+  let inv=1./select(g.sun.xyz,vec3f(.000001),abs(g.sun.xyz)<vec3f(.000001));
+  let entry=min((lo-p)*inv,(hi-p)*inv);
+  let t=max(0.,max(entry.x,max(entry.y,entry.z)));
+  let uv=(p+t*g.sun.xyz-lo)/max(hi-lo,vec3f(.001));
+  if(any(abs(uv-.5)>vec3f(.5001))){return 1.;}
+  let w=sprayDepth.width;
+  let h=sprayDepth.height;
+  if(w<2u||h<2u){return 1.;}
+  let dims=vec3f(vec3u(w,h,arrayLength(&sprayDepth.depth)/(w*h)));
+  let q=clamp(uv*dims-.5,vec3f(0.),dims-1.);
+  let cell=vec3u(min(q,dims-2.));
+  let f=q-vec3f(cell);
+  let i=cell.x+w*(cell.y+h*cell.z);
+  let tau=mix(spraySlice(i,w,f.xy),spraySlice(i+w*h,w,f.xy),f.z);
+  return exp(-min(4.,max(0.,tau)));
+}
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
 fn atLake()->bool{return g.style.w==14.;}
 // The banks hold the power station, the pyramids, the bamboo or the altar. Any
@@ -350,6 +402,13 @@ const CARTOON = 13.;
 const ANIME = 14.;
 const OILS = 15.;
 const VRML = 16.;
+// How far a pattern has come, at so much a second of the scene. A pace that moves
+// would send all of the past to another place, so pace-clocks.ts hands over what
+// has to go on top, which is nothing while the setting rests.
+const PACE_SWAY=0u; const PACE_GUSTS=1u; const PACE_ARMS=2u;
+const PACE_GLOW=3u; const PACE_DEMO=4u; const PACE_MARBLING=5u; const PACE_BENDS=6u; const PACE_DRIPS=7u;
+const PACE_DANCE=8u; const PACE_DRIFT=9u; const PACE_CYCLE=10u; const PACE_BAND=11u;
+fn paceCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+g.paceShifts[clock/4u][clock%4u];}
 // Radius-based Bond and Weber numbers compare gravity and relative
 // motion to surface pressure. Viscous resistance opposes the deformation.
 // Saturating the fourth root keeps the display stable across six orders
@@ -401,6 +460,18 @@ fn lensDistance(uv:vec2f)->f32{
 fn lensMask(uv:vec2f)->f32{
  return 1.-smoothstep(1.-g.timeLens.w,1.,lensDistance(uv));
 }
+// Thin lens circle of confusion in sensor heights. The blur trim
+// magnifies small circles for miniature shots. Close focus uses the
+// real radius and an optional band approximating stacked focus planes.
+fn focusRadius(depth:f32,y:f32)->f32{
+  let close=g.closeFocus.x;
+  let f=g.iris.w;
+  let minFocus=mix(.5,max(.071,(f+1.)*.001),close);
+  let focus=max(minFocus,g.lens.x+(y-.5)*g.iris.z);
+  let coc=max(0.,abs(depth-focus)-g.closeFocus.y*close)/max(.07,depth);
+  let diameter=f*f*coc/(g.lensKit.x*max(1.,1000.*focus-f)*g.frost.w);
+  return min(.064,g.lens.y*diameter*mix(15.,.5,close));
+}
 fn sat(x:f32)->f32 { return clamp(x,0.,1.); }
 // Share the long waves with the wet stone shader. The first component
 // is displacement, so the compiler can drop the slopes on the rock pass.
@@ -437,6 +508,12 @@ fn poolSwell(p:vec2f)->vec3f {
 }
 fn openWater()->f32 {
   return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
+}
+// Extra light transport on clean, moving water in Ultra photorealistic.
+// A partial ice cover or liquid blend gradually takes the effect away.
+fn cascadeDetail()->f32{
+  if(g.style.x!=4.||g.post.w<1.||g.stainForm.x>0.){return 0.;}
+  return openWater()*(1.-whiteIce())*sat(5.*abs(g.cascadePhase.z));
 }
 // Scenes that leave Real falls at zero draw the falls with this off, so that
 // they do not pay for it.
@@ -496,6 +573,8 @@ fn skyTint()->vec3f {
     let twilight=smoothstep(-.18,.09,g.sun.y);
     tint*=mix(vec3f(.025,.05,.12),vec3f(1.),twilight*(.075+.925*g.orrery.z));
   }
+  // The cloud deck cuts the direct beam more than diffuse skylight.
+  tint*=mix(vec3f(1.),vec3f(.69,.78,.91),g.stormSky.y);
   return canopyTint(tint);
 }
 fn solarColor()->vec3f {
@@ -551,15 +630,19 @@ fn lampVector(id:u32,p:vec3f)->vec3f{
  let axis=g.lampAxis[id].xyz;
  return center-axis*clamp(dot(center,axis)/max(1e-8,dot(axis,axis)),-1.,1.);
 }
+// The plain opening has none of these additional light sources.
+fn otherLights()->bool{return true;}
 fn rig(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  var light=c*vec3f(.41,.57,1.)*g.ambient.w*(.6+.4*n.y);
  light+=satelliteLight(g.moon,moonTint(),g.bounce.x,g.moonAir.w,n,v,c,rough)+satelliteLight(g.planet,satelliteTint(g.planet),g.bounce.y,1.,n,v,c,rough);
- light+=shardSpill(p,n,v,c,rough);
- light+=foundrySpill(p,n,v,c,rough);
- light+=hallSpill(p,n,v,c,rough);
- light+=companionSpill(n,v,c,rough);
- light+=machineSpill(p,n,v,c,rough);
- if(g.forgeBase.w>0.){light+=forgeSpill(p,n,v,c,rough);}
+ if(otherLights()){
+   light+=shardSpill(p,n,v,c,rough);
+   light+=foundrySpill(p,n,v,c,rough);
+   light+=hallSpill(p,n,v,c,rough);
+   light+=companionSpill(n,v,c,rough);
+   light+=machineSpill(p,n,v,c,rough);
+   if(g.forgeBase.w>0.){light+=forgeSpill(p,n,v,c,rough);}
+ }
  if(g.lamps[0].w+g.lamps[3].w+g.lamps[6].w<=0.){return light;}
  for(var j=0u;j<3u;j++){
    let src=g.lamps[j*3u];
@@ -688,6 +771,12 @@ fn driftNoise(p:DriftCells)->f32{return noise(driftAt(p));}
 // water left the lip. Any pixel may ask, so the processor takes the whole blocks of
 // these seconds in rounds of the pulse and of the valve, see pulsePlaces in cascade.ts.
 fn flowPulse(later:f32)->f32{return riverPulse(g.cascadePhase.x+later);}
+// Keep the pressure band under the original sheet. The last station of
+// the whole river is zero on ordinary falls. Use arrivalFlow for power.
+fn landingSpeed()->f32{
+  let whole=max(arrivalFlow(1.),g.boilRiver[3].w);
+  return sqrt(max(0.,whole*flowPulse(-g.fallPace.z)/10.5));
+}
 fn releasePulse(release:f32)->f32{return riverPulse(-release);}
 // Seconds of the scene, which run on when the falls stand still.
 fn sceneAhead()->f32{return g.metalBlocks.z-g.cascadePhase.x+512.*(g.metalBlocks.w-g.fallBlocks.x);}
@@ -765,8 +854,9 @@ fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   return sum/(1.+.16*max(0.,solarColor().g*g.droplet.w-1.3));
 }
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
-  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return hearthLight(p,n,view,albedo,rough);}
-  return hearthLight(p,n,view,albedo,rough)+treeLight(p,n,view,albedo,rough);
+  let glow=hearthLight(p,n,view,albedo,rough);
+  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return glow;}
+  return glow+treeLight(p,n,view,albedo,rough);
 }
 fn hearthLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(g.fire.x==0. && g.stick.w<.01){return vec3f(0.);}
@@ -824,6 +914,11 @@ fn waterPaint(source:vec3f)->vec3f{
  let azure=mix(vec3f(.018,.18,.23),vec3f(.69,1.,.91),sat(value));
  return mix(c,azure*(.42+value),g.realm.z);
 }
+fn airDensity(forward:f32)->f32{
+  let snow=select(0.,g.storm.y*.021,g.storm.x==6.);
+  let shower=g.stormSky.x*g.storm.y*select(.012,.018,g.storm.x>=5.);
+  return (.002+.010*g.optics.w+snow+shower)*(1.+.95*forward);
+}
 fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   var c=inputColor;
   if(g.style.x==PULSE){
@@ -851,7 +946,7 @@ fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   }
   let forward=pow(sat(dot(normalize(v),g.sun.xyz)),5.);
   let haze=skyTint()*0.46+lightColor()*(forward*0.092+0.004);
-  let density=(0.002+0.010*g.optics.w+select(0.,g.storm.y*0.021,g.storm.x==6.))*(1.+0.95*forward);
+  let density=airDensity(forward);
   let fog=1.-exp(-max(0.,d-7.)*density*g.air.w);
   if(g.style.x==GUILD||g.style.x==N64){
     let fogGain=select(g.video.x,g.realm.y,g.style.x==GUILD);
@@ -1099,7 +1194,7 @@ fn castShadow(p:vec3f) -> f32 {
 fn warp(source:vec3f)->vec3f {
   var pos=source;
   let mode=g.pattern.x;
-  let t=g.eye.w*g.cycle.z*2.*PI*g.cycle.x;
+  let t=2.*PI*paceCome(g.cycle.z*g.cycle.x,PACE_BENDS);
   let radius=length(source.xz);
   let strength=g.cycle.w*(1.-smoothstep(5.,12.,radius));
   if(mode>0.&&strength>0.){
@@ -1179,6 +1274,7 @@ struct Quad {
 
 // The optical layers share the flow solver. Keep A/B-only frames on the
 // original interpolation path, including pure and identical endpoints.
+fn otherLiquids()->bool{return true;}
 fn dosed()->bool {
  return g.dose.z+g.dose.w>0.;
 }
@@ -1283,7 +1379,7 @@ fn stirred(st:vec2f)->Phases {
    if(extra){return Phases(mergePhases(g.dose),0.);}
    return Phases(vec4f(1.-w,w,0.,0.),0.);
  }
- let t=g.eye.w*g.marbling.y;
+ let t=paceCome(g.marbling.y,PACE_MARBLING);
  let u=(st-vec2f(0.,t*.43))/vec2f(g.blend.z,g.blend.z*g.marbling.x);
  let twist=vec2f(fbm(u*.78+t*.058),fbm(u*.71-t*.041+71.))-.5;
  let p=u+twist*g.blend.w*2.06;

@@ -21,7 +21,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
   },
   target: 'es2022',
-  loader: { '.bin': 'binary' },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true,
   write: false,
   platform: 'node',

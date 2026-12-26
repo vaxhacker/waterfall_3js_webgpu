@@ -20,6 +20,8 @@ const weather = [
   'haze',
   'wetness',
   'lightning',
+  'weatherCycle',
+  'stormClouds',
 ]
 
 test('regional weather is fully editable, bounded, and never enables flashes', () => {
@@ -30,8 +32,9 @@ test('regional weather is fully editable, bounded, and never enables flashes', (
     assert.deepEqual(Object.keys(patch).sort(), weather.slice().sort(), name)
     assert.ok(m.weatherTypes.includes(patch.weather))
     assert.equal(patch.lightning, 0)
+    assert.equal(patch.weatherCycle, false)
     for (const [key, value] of Object.entries(patch)) {
-      if (key === 'weather') continue
+      if (key === 'weather' || key === 'weatherCycle') continue
       const [, min, max, step] = m.controls[key]
       assert.ok(value >= min && value <= max, name + ' ' + key)
       assert.ok(Math.abs(Math.round((value - min) / step) * step + min - value) < 1e-6, name + ' ' + key)
@@ -40,10 +43,11 @@ test('regional weather is fully editable, bounded, and never enables flashes', (
 })
 
 test('regional presets affect air and water, persist in scene data and leave unrelated settings alone', () => {
-  const base = { ...m.defaults, lightning: 92 }
+  const base = { ...m.defaults, lightning: 92, stormClouds: 0, weatherCycle: true, stormPhase: 98, airTemp: 6 }
   for (const { name, patch } of locations) {
     const s = m.applyPatch(base, patch)
     assert.deepEqual(s, { ...base, ...patch }, name)
+    assert.equal(m.weatherFrame(s, 0).rain, patch.rain, name + ' overrides the dry interval')
     assert.equal(
       m.rainStrikes(s, 1) > 0,
       s.weather !== 'Clear',
@@ -70,7 +74,8 @@ test('every scene accepts a regional weather change without a camera, theme, sou
 })
 
 test('the station reads the rendered weather field and the current motion rates', () => {
-  assert.deepEqual([...m.forecastKeys].sort(), [...weather.filter(k => k !== 'veil'), ...m.cycleKeys].sort())
+  const keys = new Set([...weather.filter(k => k !== 'veil'), ...m.cycleKeys])
+  assert.deepEqual([...m.forecastKeys].sort(), [...keys].sort())
   for (const mode of m.weatherTypes) {
     const s = { ...m.defaults, weather: mode, rain: 63, slant: -3, gravity: 9.81 / 4, fallSpeed: 2 }
     const snow = mode === 'Snow' || mode === 'Blizzard'

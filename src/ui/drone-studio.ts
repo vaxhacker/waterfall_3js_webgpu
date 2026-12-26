@@ -1,7 +1,8 @@
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
-import { controls, defaults, type Settings } from '../sim/settings'
+import { controls, type Settings } from '../sim/settings'
+import { droneTones } from '../sim/slow-tones'
 import { paintFjord } from './drone-fjord'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
@@ -25,23 +26,13 @@ const elevation = (s: Pair) => (s.audioDrift - minDrift) / (maxDrift - minDrift)
 const pair = (audioDetune: number, audioDrift: number): Pair => ({ audioDetune, audioDrift })
 const same = (a: Pair, b: Pair) => a.audioDetune === b.audioDetune && a.audioDrift === b.audioDrift
 
-// Each program owns only the pair that both instruments share.
-const programs = {
-  'Blue hour': pair(defaults.audioDetune, defaults.audioDrift),
-  'Eclipse': pair(0, 69),
-  'Ice floes': pair(3, 8),
-  'Sun dogs': pair(16, 53),
-  'Solar wind': pair(26, 13),
-  'Long night': pair(37, 85),
-}
-
 const logo = html`<svg viewBox="0 0 60 43" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
   <path d="M3 32L20 10L32 25L39 17L56 38H4M14 32L20 24L26 32H40L35 26M8 42H52"/>
   <circle cx="31" cy="8" r="6"/><circle cx="39" cy="8" r="6"/>
 </svg>`
 const gesture = 'Drag suns apart to detune, up for slower swells. Tap the sky or slide one ruler. Left and right arrows change Detune, up and down change Drift. Shift steps by ten. Escape cancels a drag. Solid suns follow modulation. Dashed rings mark your settings. Both controls also shape Choir.'
 const meterTip = 'Measured Drone peaks after inserts, pan and Dry gain. The glow in the sky follows these peaks. Sends and Master processing are excluded.'
-const programTip = 'Changes Detune and Drift for Drone and Choir. Keeps both levels, root pitch, routes and sends.'
+const programTip = 'Changes Detune and Drift for Drone and Choir. Keeps levels you set, root pitch, routes and sends.'
 const swellTip = 'Twenty seconds of the six Drone volume envelopes, each starting at the same phase. The times give the fastest and slowest full cycles.'
 
 // These are targets from sound-studio, not analyser data or a running clock.
@@ -272,7 +263,7 @@ export class DroneStudio extends InstrumentPanel {
       </section>
       ${this.sky()}
       <section class="shared" aria-label="Shared with Choir">
-        <preset-picker instant compact subject="Drone + Choir" .settings=${this.written} .recipes=${programs} hint=${programTip}></preset-picker>
+        <preset-picker instant compact subject="Drone + Choir" .level=${this.written.audioChoir ? undefined : 'audioPad'} .settings=${this.written} .recipes=${droneTones} hint=${programTip}></preset-picker>
         <div class="controls">
           ${this.dial('audioDetune', 'Detune')}
           ${this.dial('audioDrift', 'Drift period')}

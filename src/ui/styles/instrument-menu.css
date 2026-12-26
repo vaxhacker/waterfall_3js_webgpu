@@ -288,7 +288,8 @@ i {
            style(--desk-chrome: metro) or style(--desk-chrome: fluent) {
   .directory [role='option'][aria-selected='true'],
   .directory:not(:has([aria-selected='true'])) [role='option']:hover,
-  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek] {
+  /* The last part outweighs the pale ground such a row has in the other styles. */
+  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek]:not([aria-selected='true']) {
     --peak: currentColor;
     background: var(--desk-list);
     color: var(--desk-list-ink);
@@ -296,6 +297,8 @@ i {
   }
   .directory [role='option']:hover .app-icon,
   .directory:not(:has([role='option']:hover)) [data-peek] .app-icon { color: inherit; }
+  .directory:not(:has([aria-selected='true'])) [role='option']:hover .about,
+  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek] .about { color: inherit; }
 }
 @container style(--desk-chrome: win3) or style(--desk-chrome: classic) {
   .directory h3 {
@@ -454,7 +457,7 @@ app-caption {
   @container (min-width: 1141px) {
     .groups { --apart: 3px; }
     .groups h3 { margin-block-end: 0; line-height: 23px; }
-    [role='option'] { min-height: 21.9px; padding-block: 0; }
+    [role='option'] { min-height: 21.1px; padding-block: 0; }
   }
 }
 @media (hover: hover) and (min-height: 1030px) {

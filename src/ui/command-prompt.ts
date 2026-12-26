@@ -140,7 +140,11 @@ export class CommandPrompt extends LitElement {
   }
   private readonly follow = () => {
     const { input } = this
-    if (input) this.caret = input.selectionStart === input.selectionEnd ? input.selectionEnd : -1
+    if (!input) return
+    const caret = input.selectionStart === input.selectionEnd ? input.selectionEnd : -1
+    // The open menu replaces a particular word. Moving away invalidates it.
+    if (caret !== this.caret) this.menu = undefined
+    this.caret = caret
   }
   // Inside a component, Chrome tells only the document that the caret moved.
   override connectedCallback() {
@@ -172,13 +176,18 @@ export class CommandPrompt extends LitElement {
     void this.put(back ? this.earlier.at(-back) ?? '' : this.draft)
   }
   private key(event: KeyboardEvent) {
+    // A key can arrive before the browser sends selectionchange.
+    this.follow()
     const { menu } = this
     // The arrows and letters belong to the prompt, not to whatever is behind it.
     if (event.key !== 'Escape' || menu) event.stopPropagation()
     if (event.isComposing || this.readonly) return
     const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
-    if (menu && event.key === 'Escape') void this.put(menu.line, menu.found.from + menu.found.typed.length)
-    else if (menu && menu.at >= 0 && event.key === 'Enter') this.menu = undefined
+    if (menu && event.key === 'Escape') {
+      void this.put(menu.line, menu.found.from + menu.found.typed.length)
+      // On a phone putting the original text back offers matches again.
+      this.menu = undefined
+    } else if (menu && menu.at >= 0 && event.key === 'Enter') this.menu = undefined
     else if (event.key === 'Enter' && !event.shiftKey) this.enter()
     // Between lines the arrows move the caret.
     else if (event.key === 'ArrowUp' && !this.value.slice(0, selectionStart).includes('\n')) this.recall(1)
@@ -186,6 +195,8 @@ export class CommandPrompt extends LitElement {
     else if (event.key === 'Tab') {
       if (!this.tab(event.shiftKey ? -1 : 1, selectionEnd)) return
     } else if (event.key === 'c' && event.ctrlKey && selectionStart === selectionEnd) {
+      this.back = 0
+      this.draft = ''
       void this.put('')
       emit(this, 'prompt-stop', null)
     } else return

@@ -53,7 +53,8 @@ test('one dose crosses the lip and accelerates with the flight clock to the curv
     close(row.dose, 2 ** (-0.5 / s.dyeDecay))
     tick(sim, s, 60)
     close(p.z, 0)
-    const flight = m.fallTime(s)
+    // A tall sheet keeps its arc but may take longer to reach the pool.
+    const flight = m.airTime(s)
     const before = Math.ceil(flight / m.STEP) - 1
     tick(sim, s, before)
     assert.equal(p.stage, 0)
@@ -164,7 +165,7 @@ test('pulse arrivals arm the pigment follower and trigger without connecting an 
   tick(sim, s, 120)
   assert.equal(chain.lane(28), 0)
   assert.equal(chain.lane(29), 0)
-  tick(sim, s, Math.ceil(m.fallTime(s) * 120) + 4)
+  tick(sim, s, Math.ceil(m.airTime(s) * 120) + 4)
   assert.ok(chain.lane(28) > 0.1)
   assert.ok(chain.lane(29) > 0.1)
   assert.equal(chain.scene.trigger(29).count, 1)
@@ -290,6 +291,33 @@ test('independent opposing currents meet at the crest and stopped releases leave
   assert.equal(geometry.fill(sim.dye, still, 384), 3)
   close(geometry.data[12], m.stationWidth(still, 2))
   close(geometry.data[12], m.riverPoint(still, 2, 0.5).x - m.riverPoint(still, 2, -0.5).x)
+})
+
+test('foam eddies turn back outside both shoulders and follow the width of the landing', () => {
+  const sim = new m.Simulation()
+  const base = {
+    ...scene, waterfallShape: 'Curtain', fallStrength: 0, riverEnabled: false, flow: 10.5,
+    fallDelay: 0, foamDrift: 1, foamCurl: 1.4, current: 0, whirlSpeed: 0, freeze: 0, impactWidth: 1,
+  }
+  for (const lip of [.7, 1.05, 1.4]) {
+    const s = { ...base, lip }
+    const field = m.dyeCurrent(s, sim.transit, 0)
+    const straight = m.dyeCurrent({ ...s, foamCurl: 0 }, sim.transit, 0)
+    const center = field.land(0)
+    const span = field.land(.5).x - center.x + .11
+    for (const side of [-1, 1]) {
+      const x = center.x + side * 1.18 * span
+      const z = center.z + 1
+      assert.ok(field.velocity(x, z).vz < 0, 'outer edge returns toward the falls')
+      assert.ok(straight.velocity(x, z).vz > 0, 'without curl the sheet spreads downstream')
+      assert.ok(field.velocity(center.x + side * .55 * span, z).vz > 0, 'inner edge carries foam away')
+      for (const patch of [{ flow: 0 }, { foamDrift: 0 }, { freeze: 100 }, { fallDirection: 0 }]) {
+        const stopped = m.dyeCurrent({ ...s, ...patch }, sim.transit, 0).velocity(x, z)
+        close(stopped.vx, 0)
+        close(stopped.vz, 0)
+      }
+    }
+  }
 })
 
 test('pool pigment follows the shared drift, changes direction in a vortex and respects dry cells', () => {

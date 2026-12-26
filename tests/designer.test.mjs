@@ -1,23 +1,35 @@
+import { designerWorker } from '../build/designer-worker.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
+  define: await designerWorker(),
   stdin: {
     contents: `
       export * from './src/ui/designer-programs'
       export {designSurface} from './src/sim/designer-flow'
+      export {riverFlow} from './src/sim/discharge'
+      export {transportWeight} from './src/sim/transit-tube'
       export {filaments} from './src/ui/designer-filaments'
-      export {designerFrame} from './src/ui/designer-glass'
+      export {designerFrame,drawDesigner} from './src/ui/designer-glass'
+      export {projectSheet} from './src/ui/designer-sheet'
       export {DesignerRaster} from './src/ui/designer-raster'
       export {bindWorks} from './src/sim/headworks'
       export {projection,home,orbit,zoomAt,fit} from './src/ui/designer-view'
       export {defaults,controls} from './src/sim/settings'
       export {cascadeDefaults,envelope} from './src/sim/cascade'
       export {designerDefaults,waterfallShapes} from './src/sim/designer'
-      export {LIP,jetSection} from './src/sim/nappe'
+      export {LIP,fallTime,jetSection} from './src/sim/nappe'
       export {nozzle} from './src/sim/nozzle'
+      export {lipSettings, lipSites} from './src/sim/lip-rapids'
+      export * from './src/sim/lip-plan'
+      export {smartLipPlan} from './src/sim/lip-placement'
+      export {lipCut} from './src/sim/lip-cut'
+      export {riverPoint} from './src/sim/channel'
       export {rockSlide} from './src/sim/rock-slide'
+      export {slideCourse,slidePath} from './src/sim/slide-flow'
+      export {measurements} from './src/ui/designer-survey'
     `,
     resolveDir: process.cwd(),
   },
@@ -32,7 +44,7 @@ const { defaults, designSurface, LIP, waterfallPrograms, nozzlePrograms, home } 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' vs '))
 
 test('each designer field appears once, with complete, reproducible presets of exactly its own scope', () => {
-  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults }).concat(
+  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.lipSettings.defaults, ...m.lipDesignSettings.defaults }).concat(
     'flow',
     'lip',
     'reach',
@@ -53,6 +65,7 @@ test('each designer field appears once, with complete, reproducible presets of e
       assert.deepEqual(Object.keys(patch).sort(), scope.sort(), name)
       for (const [key, value] of Object.entries(patch)) {
         if (key === 'waterfallShape') assert.ok(m.waterfallShapes.includes(value))
+        else if (key === 'lipPlan') assert.equal(value, '')
         else {
           const [, min, max, step] = m.controls[key]
           assert.ok(value >= min && value <= max, `${name} / ${key}`)
@@ -62,6 +75,109 @@ test('each designer field appears once, with complete, reproducible presets of e
       patches.add(JSON.stringify(patch))
     }
     assert.equal(patches.size, Object.keys(programs).length)
+  }
+})
+
+test('Lip rocks rise from the bed, follow the curved inlet and leave a clear chute', () => {
+  assert.equal(defaults.lipRocks, 0)
+  const s = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: false }
+  assert.deepEqual(m.lipSites({ ...s, ...waterfallPrograms.Natural }), [])
+  const stones = m.lipSites(s)
+  assert.equal(stones.length, 6)
+  assert.ok(stones.some(({ top }) => top < 0), 'a submerged cut breaks up the approach')
+  assert.equal(designSurface(s, 0).stones.length, stones.filter(({ top }) => top > 0).length)
+  assert.ok(stones.some(({ deep, d }) => deep > d), 'the nose projects over the drop')
+  assert.ok(stones.every(({ u, lane, d }) => Math.abs(u) + lane < .5 && (d > .6 || Math.abs(u) > lane)))
+  assert.ok(m.lipSites({ ...s, lipRocks: 1 }).every(({ top }) => top < 0), 'submerged at first')
+  for (const patch of [{ region: 'Power station' }, { slideRun: 3 }, { cityBasin: 1 }, { pattern: 'Spiral' }]) {
+    const state = { ...s, ...patch }
+    assert.ok(m.designerIdle('lipRocks', state, 1, 0))
+    assert.deepEqual(m.lipSites(state), [])
+  }
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
+    for (const lip of [.2, 1.7]) {
+      const river = { ...s, waterfallShape, lip, riverEnabled: true, riverLength: 4, meander: 2, riverWidth: 1 }
+      const sites = m.lipSites(river)
+      assert.equal(sites.length, stones.length)
+      assert.deepEqual(m.lipSites({ ...river, freeze: 100, fallDirection: -1, flow: 0, rapids: 0 }), sites)
+      for (const site of sites) {
+        const p = m.riverPoint(river, site.d, site.u)
+        close(p.x, site.x)
+        close(p.z, site.z)
+        assert.ok(site.lane > 0 && site.lane <= .16 && Math.abs(site.u) + site.lane < .5 && site.wide > 0 && site.deep > 0)
+      }
+    }
+  }
+})
+
+test('lip plans stay inside the banks, leave a chute and turn the same cuts as the wireframe', () => {
+  const plan = m.readLipPlan('')
+  const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: false }
+  assert.equal(defaults.lipFoam, 100)
+  assert.ok(m.designerIdle('lipFoam', { ...state, lipRocks: 0 }, 1, 0))
+  const idle = patch => m.designerIdle('lipFoam', { ...state, ...patch }, 1, 0)
+  assert.equal(idle({ lipFoam: 0 }), '')
+  assert.equal(idle({ foam: 0 }), 'Foam 0%')
+  assert.equal(idle({ riverEnabled: true, riverLinked: false, riverVelocity: -2, riverFoam: 0 }), 'River foam 0%')
+  assert.equal(idle({ riverEnabled: true, riverLinked: true, riverFoam: 0 }), '')
+  assert.equal(idle({ liquid: 'Oil' }), 'No water')
+  assert.equal(idle({ freeze: 94 }), 'Frozen')
+  assert.equal(idle({ fallDirection: 0 }), 'No flow')
+  assert.equal(idle({ lipPlan: m.writeLipPlan(plan.map(r => ({ ...r, height: 0 }))) }), 'No raised rocks')
+  for (const [name, rocks] of Object.entries(m.lipLayouts)) {
+    const lipPlan = m.writeLipPlan(rocks)
+    assert.deepEqual(m.readLipPlan(lipPlan), rocks)
+    assert.equal(m.lipName(lipPlan), name)
+    assert.ok(m.lipGap(rocks) >= 110)
+    const sites = m.lipSites({ ...state, lipPlan })
+    assert.deepEqual(m.lipSites({ ...state, lipPlan, lipFoam: 0 }), sites)
+    for (const rock of sites) {
+      const cut = m.lipCut(rock)
+      assert.ok([...cut.rim, cut.peak].flat().every(n => Math.abs(n) <= 1))
+    }
+  }
+  const stones = m.lipSites(state)
+  assert.ok(stones[0].wide > 1.6 * stones[0].deep)
+  assert.equal(stones.filter(s => s.top > .2).length, 2)
+  const move = (i, patch) => m.adjustLip(plan, i, patch)
+  const edge = m.readLipPlan(move(2, { across: -1000, back: 500, width: 160 }))[2]
+  assert.equal(edge.across, -335)
+  assert.equal(edge.back, m.maxBack)
+  assert.equal(m.readLipPlan(move(2, { back: -4 }))[2].back, 0)
+  assert.equal(m.lipSites({ ...state, lipPlan: move(2, { height: 0 }) }).length, 5)
+  assert.notDeepEqual(designSurface(state, 0).stones, designSurface({ ...state, lipPlan: move(0, { yaw: 90 }) }, 0).stones)
+  const wall = plan.map((r, i) => ({ ...r, back: 15, width: 88, across: 160 * i - 400 }))
+  assert.equal(m.adjustLip(wall, 0, {}), undefined)
+  for (const bad of [null, 1, 'bad', '1'.repeat(61), m.writeLipPlan(wall), '!' + move(2, { yaw: 1 }).slice(1),
+    m.writeLipPlan([{ ...plan[0], height: 121 }, ...plan.slice(1)])]) assert.throws(() => m.readLipPlan(bad))
+})
+
+test('Smart placement fits the inlet once and leaves an editable passage at the brink', () => {
+  const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: true, riverLinked: true, riverLength: 6 }
+  const chosen = m.smartLipPlan(state)
+  assert.equal(m.smartLipPlan({ ...state, lipPlan: chosen, lipRocks: 0, lipFoam: 0 }), chosen)
+  for (const patch of [{ lip: .6 }, { riverWidth: 1 }, { flow: 4 }, { fallDirection: -1 }, { meander: -1 }]) {
+    assert.notEqual(m.smartLipPlan({ ...state, ...patch }), chosen, JSON.stringify(patch))
+  }
+  const unlinked = { ...state, riverLinked: false, riverVelocity: 2 }
+  assert.equal(m.smartLipPlan({ ...unlinked, flow: 0 }), m.smartLipPlan(unlinked))
+  assert.notEqual(m.smartLipPlan({ ...unlinked, riverVelocity: 6 }), m.smartLipPlan(unlinked))
+  const direct = { ...state, riverEnabled: false }
+  assert.notEqual(m.smartLipPlan({ ...direct, flow: 2 }), m.smartLipPlan(direct))
+  assert.equal(m.smartLipPlan({ ...direct, riverWidth: 1, meander: -1 }), m.smartLipPlan(direct))
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
+    for (const lip of [.2, .5, 1, 1.7]) for (const riverWidth of [1, 8]) for (const meander of [-3, 0, 3]) {
+      for (const flow of [0, 12, 24]) for (const fallDirection of [-1, 1]) {
+        const s = { ...state, waterfallShape, lip, riverWidth, meander, flow, fallDirection }
+        const text = m.smartLipPlan(s)
+        const plan = m.readLipPlan(text)
+        assert.equal(plan.length, 6)
+        assert.ok(m.lipGap(plan) >= 200)
+        assert.equal(m.writeLipPlan(plan), text)
+        assert.ok(m.lipSites({ ...s, lipPlan: text }).every(r => r.wide > 0 && Math.abs(r.u) + r.lane < .5))
+        assert.notEqual(m.adjustLip(plan, 0, { back: 46 }), text)
+      }
+    }
   }
 })
 
@@ -109,6 +225,20 @@ test('wireframe tracks designed widths, focus, clear length, gaps and the steppe
   close(at(tier, 0, 1).z, 3.02)
 })
 
+test('a single Victoria ribbon closes the four slots without narrowing the crest', () => {
+  const base = { ...defaults, waterfallShape: 'Victoria', fallStrength: 100, pulse: 0 }
+  const automatic = designSurface({ ...base, fallBands: 0 }, 0)
+  const sheet = designSurface({ ...base, fallBands: 1 }, 0)
+  const point = (surface, x, t) => surface.filament(x)(surface.station(t))
+  for (const x of [-0.5, 0.5]) close(point(sheet, x, 0).x, point(automatic, x, 0).x)
+  for (const x of [-0.29, -0.087, 0.125, 0.337]) {
+    for (const t of [0.3, 0.65, 1]) {
+      assert.equal(point(automatic, x, t).cover, 0)
+      assert.equal(point(sheet, x, t).cover, 1)
+    }
+  }
+})
+
 test('side streams never bend in mid-air: they fall straight down, or spread with the sheet they joined', () => {
   const base = { ...defaults, breakup: 0, fallFlutter: 0, laminarRipple: 0, wind: 0, freeze: 0 }
   for (const slot of [1, 2, 3, 4]) {
@@ -141,6 +271,10 @@ test('local camera zoom retains its pointer anchor, and Fit frames the selected 
     for (const pose of [home, c, m.orbit(c, 110, 85)]) {
       const camera = m.fit(surface, w, h, pose)
       const view = m.projection(w, h, camera)
+      for (const point of surface.stones.flat(2)) {
+        const p = view.project(point)
+        assert.ok(p.x > 0 && p.x < w && p.y > 0 && p.y < h, 'rock crown')
+      }
       for (let i = 0; i <= 8; i++) {
         const trace = surface.filament(i / 8 - 0.5)
         for (let r = 0; r <= 18; r++) {
@@ -165,21 +299,74 @@ test('the Designer skips only identical physical frames, including mutable trans
   settings.audioBeat++
   assert.deepEqual(frame(), initial, 'unrelated automation')
   for (const [source, key] of [
+    [settings, 'hallCut'], [settings, 'resortReplace'],
     [transit.profile, 8], [transit, 'seconds'], [transit, 'cycles'], [gate, 'release'],
     [view, 'yaw'], [view, 'zoom'], [settings, 'fluidity'], [settings, 'wind'], [settings, 'gasPressure'],
-    [settings, 'fallTwist'], [settings, 'jetAir'], [settings, 'jetLaunch'], [settings, 'jetDrag'],
+    [settings, 'fallTwist'], [settings, 'lipRocks'], [settings, 'jetAir'], [settings, 'jetLaunch'], [settings, 'jetDrag'],
   ]) {
     const before = source[key]
     source[key]++
     assert.notDeepEqual(frame(), initial, String(key))
     source[key] = before
   }
+  settings.resortEnabled = !settings.resortEnabled
+  assert.notDeepEqual(frame(), initial, 'switching the pool changes the lip')
+  settings.resortEnabled = !settings.resortEnabled
   assert.notDeepEqual(frame(1, { x: 4, y: 9 }), initial)
   assert.notDeepEqual(frame(1, undefined, 'Spray'), initial)
   const fallback = (time) => m.designerFrame(settings, 'Shape', 640, 324, view, time)
   assert.notDeepEqual(fallback(1), fallback(2))
   settings.fallDirection = 0
   assert.deepEqual(fallback(1), fallback(2))
+})
+
+test('playback sends physical inputs only and projects the same water as the immediate view', () => {
+  for (const patch of [
+    ...Object.values(waterfallPrograms),
+    { sideJets: 1, jetSpray: 20, riverEnabled: false },
+    { lipRocks: 92, riverEnabled: true },
+    { lipRocks: 92, riverEnabled: false, resortEnabled: true, resortReplace: 0 },
+    { lipRocks: 92, riverEnabled: false, resortEnabled: true, resortReplace: 1 },
+    { lipRocks: 92, riverEnabled: false, hallBypass: false, hallBays: 2, hallCut: 2 },
+    { worksEnabled: true, fallDirection: 1, fallDelay: .17, slideRun: 4 },
+    { riverEnabled: true, riverLinked: true, riverDepth: 1, riverWidth: 7, riverSpeed: 1.6, flow: 2 },
+    { riverEnabled: true, riverLinked: true, flow: 0, fallDelay: 1 },
+    { liquid: 'Maple syrup', mixDoseC: 25, liquidC: 'Water', mixDoseD: 40, syrupHeat: 36 },
+  ]) {
+    const s = Object.assign(Object.create(defaults), patch)
+    const gate = { active: true, release: 4.89 }
+    m.bindWorks(s, gate)
+    for (const width of [345, 640]) {
+      const transit = width === 345 ? { seconds: 1.8, cycles: 2, profile: new Float32Array(16).fill(9), private: 42 } : undefined
+      const pointer = { x: width / 2, y: 100 }
+      const camera = { ...home }
+      let job
+      m.drawDesigner({ canvas: {} }, s, 'Spray', width, 230, camera, 3, transit, pointer, {
+        submit(input) { job = structuredClone(input); return true },
+      })
+      assert.equal(job.settings.routes, undefined)
+      assert.equal(job.settings.audioBeat, undefined)
+      assert.equal(job.transit?.private, undefined)
+      assert.equal(job.points, undefined)
+      assert.equal(m.riverFlow(job.settings), m.riverFlow(s))
+      assert.equal(m.transportWeight(job.settings), m.transportWeight(s))
+      if (s.worksEnabled) assert.equal(job.settings.flow, gate.release)
+      const expected = m.projectSheet(designSurface(s, 3, transit), m.projection(width, 230, camera), pointer)
+      // Keep reading the captured frame even after the main thread advances.
+      camera.yaw += 20
+      pointer.y += 4
+      transit?.profile.fill(2)
+      const inputs = new Proxy(job.settings, { get(data, key) {
+        if (!(key in data)) throw Error('Missing physical input ' + String(key))
+        return data[key]
+      } })
+      const surface = designSurface(inputs, job.time, job.transit)
+      const actual = m.projectSheet(surface, m.projection(job.width, job.height, job.camera), job.pointer)
+      assert.deepEqual(actual.probe, expected.probe)
+      assert.deepEqual(actual.sheet.points, expected.sheet.points)
+      assert.deepEqual(actual.sheet.rows, expected.sheet.rows)
+    }
+  }
 })
 
 test('a raster worker coalesces playback, releases stale frames and retires on errors or disconnect', () => {
@@ -189,13 +376,14 @@ test('a raster worker coalesces playback, releases stale frames and retires on e
     constructor() {
       workers.push(this)
     }
-    postMessage(data, transfer) {
-      assert.equal(transfer[0], data.sheet.points.buffer)
+    postMessage(data) {
+      assert.equal(data.job.time, 3)
+      assert.equal(data.sheet, undefined)
       assert.equal(data.width, 120)
       assert.equal(data.height, 90)
     }
     send() {
-      this.onmessage({ data: { close: () => calls.push('closed') } })
+      this.onmessage({ data: { image: { close: () => calls.push('closed') }, probing: false } })
     }
     terminate() {
       calls.push('terminated')
@@ -206,7 +394,7 @@ test('a raster worker coalesces playback, releases stale frames and retires on e
   }
   const previous = new Map(['window', 'Worker', 'OffscreenCanvas'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
   const raster = new m.DesignerRaster(() => calls.push('retry'))
-  const submit = () => raster.submit({ points: new Float64Array(4) }, { width: 120, height: 90 }, () => calls.push('show'))
+  const submit = () => raster.submit({ time: 3 }, { width: 120, height: 90 }, () => calls.push('show'))
   try {
     Object.assign(globalThis, { window: globalThis, Worker, OffscreenCanvas })
     const blocked = new m.DesignerRaster(() => calls.push('unexpected retry'))
@@ -216,9 +404,9 @@ test('a raster worker coalesces playback, releases stale frames and retires on e
       }
     }
     try {
-      const sheet = { points: new Float64Array(4) }
-      assert.equal(blocked.submit(sheet, { width: 120, height: 90 }, () => {}), false)
-      assert.equal(sheet.points.length, 4, 'synchronous fallback still owns the projection')
+      const job = { time: 3 }
+      assert.equal(blocked.submit(job, { width: 120, height: 90 }, () => {}), false)
+      assert.equal(job.time, 3, 'synchronous fallback keeps its input')
       assert.equal(blocked.available, false, 'do not retry worker startup every frame')
     } finally {
       blocked.close()
@@ -306,4 +494,38 @@ test('filaments keep the illuminated core, soft beams, gaps and clipped joins at
   render([1, -200, -200, -10, -10])
   assert.ok(output.every(n => n === 0))
   assert.equal(allocations, 2, 'resize the backing store with the view')
+})
+
+test('the numbers beside a slope are those of the water on the rock, with a dash for what only a free fall has', (t) => {
+  const { Path2D } = globalThis
+  globalThis.Path2D = class { moveTo() {} lineTo() {} }
+  t.after(() => { if (Path2D) globalThis.Path2D = Path2D; else delete globalThis.Path2D })
+  const read = (s, probe) => {
+    const words = [], ctx = new Proxy({}, {
+      get: (own, key) => own[key] ?? ((...args) => {
+        if (key === 'fillText') words.push(args[0])
+        return key === 'measureText' ? { width: 6 * args[0].length } : { addColorStop() {} }
+      }),
+      set: (own, key, value) => { own[key] = value; return true },
+    })
+    m.measurements(ctx, s, m.projection(620, 420, home), home, designSurface(s, 0), probe)
+    return Object.fromEntries(['THROW', 'SPEED', 'CORE', 'AIR'].map((label) => [label, words[words.indexOf(label) + 1]]))
+  }
+  for (const name of ['Sable steps', 'Chapel slide']) {
+    const s = { ...defaults, pulse: 0, ...waterfallPrograms[name] }, path = m.slidePath(s)
+    // The path is solved for the time a free fall takes on Earth without any drag.
+    const pace = Math.sqrt(2 * m.LIP / 9.81) / m.fallTime(s)
+    for (const probe of [undefined, { lane: .2, t: .5, slot: 0, distance: 0 }]) {
+      const { x, z, speed } = path(probe?.lane ?? 0, probe?.t ?? 1), shown = read(s, probe)
+      assert.ok(Number.isFinite(x + speed) && speed > .5)
+      assert.deepEqual([shown.CORE, shown.AIR], ['—', '—'], name)
+      if (!probe) assert.equal(shown.THROW, `${(z + 3.26).toFixed(2)} m`, name)
+      // The strand under the pointer, and all the water together without one.
+      assert.equal(shown.SPEED, `${(pace * (probe ? speed : m.slideCourse(s).speed)).toFixed(1)} m/s`, name)
+    }
+    assert.ok(parseFloat(read({ ...s, gravity: 2 }).SPEED) < .6 * parseFloat(read(s).SPEED), 'less gravity, slower water')
+  }
+  const free = { ...defaults, pulse: 0 }, { distance, speed, depth, voidFraction } = m.jetSection(free, 1)
+  assert.deepEqual(read(free), { THROW: `${distance.toFixed(2)} m`, SPEED: `${speed.toFixed(1)} m/s`,
+    CORE: `${Math.round(1000 * depth)} mm`, AIR: `${(100 * voidFraction).toFixed(1)}%` })
 })

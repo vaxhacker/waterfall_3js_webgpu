@@ -776,7 +776,9 @@ test('saved UI palette, LFO mappings and effect controls survive round-trip and 
   assert.deepEqual(restoreScene(text, rig, sim).settings, profile)
   const old = JSON.parse(text)
   for (const k of Object.keys(motionDefaults)) delete old.settings[k]
-  assert.deepEqual(restoreScene(JSON.stringify(old), rig, sim).settings, s)
+  // Old files fit rooms and pools to their banks. A new edit saves its choice.
+  delete old.settings.resortReplace
+  assert.deepEqual(restoreScene(JSON.stringify(old), rig, sim).settings, { ...s, hallCut: 1, resortReplace: 0 })
 })
 test('changing π alters the analytic swell without changing camera projection or real gravity', () => {
   assert.notEqual(swellAt(1, 3, s), swellAt(1, 3, { ...s, pi: 4 }))
@@ -999,7 +1001,7 @@ test('both live morphs keep the full image visible until the arriving stage take
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 27 + reels.length)
+  assert.equal(tours.length, 29 + reels.length)
   assert.ok(tours.every((tour) => tour.name !== 'Showcase'))
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
@@ -1266,6 +1268,7 @@ test('river recipes use a shared discharge and can detach surface and transport'
 
 test('prop registry batches by species and reuses the same mesh for reflections', () => {
   assert.equal(new Set(sceneProps.map((item) => item.id)).size, sceneProps.length)
+  const indexed = []
   const draws = [],
     bound = []
   let uploads = 0,
@@ -1273,7 +1276,7 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   const pass = {
     setPipeline: (id) => bound.push(id),
     setVertexBuffer: () => {},
-    setIndexBuffer: () => {},
+    setIndexBuffer: (buffer) => { if (bound.at(-1) === 'grove') indexed.push(buffer) },
     draw: (n, count) => draws.push([n, count]),
     drawIndexed: (n, count) => draws.push([n, count]),
   }
@@ -1285,8 +1288,15 @@ test('prop registry batches by species and reuses the same mesh for reflections'
     },
   )
   const scene = { ...s, birds: 2, bats: 3, fungi: 2, tendrils: 1, palms: 1, spores: 5 }
-  for (const level of [0, 0, 1]) registry.draw(pass, scene, level)
-  assert.equal(uploads, 4)
+  registry.draw(pass, scene, 0)
+  assert.equal(uploads, 3) // bird vertices and indices, plus the grove's index buffer
+  registry.draw(pass, scene, 0, true)
+  assert.equal(uploads, 3)
+  registry.draw(pass, scene, 1)
+  assert.equal(uploads, 5)
+  assert.equal(indexed.length, 3)
+  assert.equal(indexed[1], indexed[0], 'the reflected grove uses the same index buffer')
+  assert.equal(indexed[2], indexed[0], 'bird detail does not change the mushroom grid')
   assert.deepEqual(bound.slice(0, 5), ['macaw', 'bat', 'palms', 'grove', 'spore'])
   assert.deepEqual(
     draws.slice(0, 5).map((d) => d[1]),
@@ -1294,7 +1304,7 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   )
   assert.ok(draws.every(([vertices]) => vertices % 3 === 0))
   registry.destroy()
-  assert.equal(released, 4)
+  assert.equal(released, uploads)
 })
 test('texture changes keep all roots, terrain samples and instance batches in the same world', () => {
   const base = preset(sceneIndex('Palm Spring'))
@@ -1481,7 +1491,7 @@ test('reef, mushroom, halo and ripple controls have complete shader blocks and p
   }
   assert.deepEqual(
     mushrooms.map((mushroom) => lifeUniforms({ ...s, mushroom })[0]),
-    [0, 1, 2, 3, 4, 5, 6, 7],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8],
   )
   assert.throws(() => validateSettings({ ...s, mushroom: 'Unlisted' }))
 })
@@ -1964,4 +1974,18 @@ test('skip display respects gravity, lift, spin and mirrored English', () => {
   assert.ok(skipProfile({...launch,spin:0}).every(({dz})=>dz===0))
   assert.ok(skipProfile({...launch,gravity:1})[0].time > right[0].time)
   assert.equal(skipProfile({...launch,force:2}).length,1)
+})
+
+test('Night Glass FM loops seven ten-bar scenes with three field mixes and scene reflections', () => {
+  const tour = tours.find(t => t.name === 'Night Glass FM')
+  assert.ok(tour.loop)
+  assert.deepEqual(tour.cues.map(c => cueSettings(c, s).audioFieldTake), [7, 8, 7, 8, 8, 9, 9])
+  for (const cue of tour.cues) {
+    const scene = cueSettings(cue, s)
+    assert.equal(scene.tempo, 100)
+    assert.equal(scene.audioTempo, scene.tempo)
+    close(cue.hold + cue.out + cue.in, 40 * 60 / scene.tempo)
+    assert.ok(scene.audioNightGlass > 0 && scene.audioFieldRigEnable && scene.audioFieldRigWet > 0)
+    assert.equal(scene.audioFieldRigSpace, 4)
+  }
 })

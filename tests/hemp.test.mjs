@@ -174,6 +174,54 @@ test('each detailed stand has a grounded collar and petiole normals perpendicula
   }
 })
 
+// A few of these plants carry the whole picture. Their places come from the
+// stones of a computer on every land, see stalkGround() in planting.ts.
+test('hemp and bamboo close to the camera stand in the same places on an iPhone and in a small picture', () => {
+  // Every stalk of a land once, by the root that all its corners carry.
+  const stalks = ({ vertices: v }, hemp) => {
+    const found = new Map()
+    for (let i = 0; i < v.length; i += 24) {
+      const kind = Math.floor(v[i + 6])
+      if (kind !== 11 && !(kind === 10 && v[i + 6] - 10 < hemp / 100)) continue
+      const [x, y, z] = v.subarray(i + 3, i + 6)
+      found.set(`${x},${z}`, { x, y, z, id: kind === 10 ? v[i + 6] : 'bamboo' })
+    }
+    return [...found.values()]
+  }
+  for (const scene of ['Northern Lights in Bloom', 'Hemp Garden', 'Canopy over Basalt', 'Sativa at Sundown',
+    'Cedar Bank Hemp', 'Indica in the Mist', 'Silver Meadow', 'Wind Through Reeds']) {
+    const s = m.preset(m.sceneIndex(scene)), rig = new m.CameraRig()
+    rig.frame(s)
+    rig.update(16 / 9, s.fov, 0, s)
+    const eye = rig.camera.position, ahead = rig.target.clone().sub(eye).normalize()
+    const close = stalks(m.prepare(s), s.hemp).filter(({ x, y, z }) => {
+      const way = eye.clone().set(x, y + 1, z).sub(eye)
+      return way.length() < 7 && way.normalize().dot(ahead) > 0.8
+    })
+    assert.ok(close.length > 0, scene)
+    for (const [land, miniature, compact] of [['iPhone', false, true], ['small picture', true, false]]) {
+      const data = m.prepare(s, miniature, undefined, compact), here = stalks(data, s.hemp)
+      for (const { x, y, z } of here)
+        assert.ok(Math.abs(data.terrain.at(x, z) - y - 0.074) < 1e-5, `${scene}, ${land}: a stalk is off the ground`)
+      // A small picture has fewer hemp plants to begin with.
+      const drawn = miniature && m.landscape(s, true)
+      const made = drawn && new Set(drawn.roots.map(({ start }) => drawn.vertices[start + 6]))
+      for (const plant of close) {
+        if (made && plant.id !== 'bamboo' && !made.has(plant.id)) continue
+        const away = Math.min(...here.filter(({ id }) => id === plant.id)
+          .map(({ x, y, z }) => Math.hypot(x - plant.x, y - plant.y, z - plant.z)))
+        assert.ok(away < 0.2, `${scene}, ${land}: a close plant is ${away.toFixed(2)} m away`)
+      }
+      if (miniature || scene !== 'Hemp Garden') continue
+      // The slider changes how many plants are shown, never the land. So one
+      // built without hemp must have them in the same places already.
+      const none = { ...s, hemp: 0 }
+      assert.equal(m.fieldKey(none), m.fieldKey(s))
+      assert.deepEqual(stalks(m.prepare(none, false, undefined, true), s.hemp), here)
+    }
+  }
+})
+
 test('live flower and width controls update shadows, while tint, fibers and trichomes reuse them', () => {
   const { s, renderer, device, output, rig, sim, maps } = setup({
     ...garden, hempForm: 'Northern Lights', quality: 'High', reflection: 100, shadows: true,

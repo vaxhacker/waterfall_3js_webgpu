@@ -1,12 +1,15 @@
+import type { NightGlass } from './night-glass'
+import { chordOf, chordPitch, type Mood, moodOf } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import type { InsertState } from './insert-design'
+import type { SlideWorld } from './rock-slide'
 import type { Settings } from './settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
-    | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'scriptureWords'>>
+    | 'boilAway' | 'freeze' | 'fallDirection' | keyof SlideWorld | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'scriptureWords'>>
 
 // Mirror the lateral flight and depth lanes in macaw.wgsl's birdVS.
 export function macawPosition(s: SoundScene, id: number, time: number) {
@@ -87,6 +90,7 @@ export function createSoundscape(
   nodes: ReturnType<typeof audioNodes>,
   inputs: { Birds: AudioNode; Choir: AudioNode; Drums: AudioNode },
   wind: AudioNode,
+  glass?: NightGlass,
 ) {
   const { ctx, set, filter, gain, oscillator, pan } = nodes
   const choir = gain(0)
@@ -184,16 +188,24 @@ export function createSoundscape(
   root.offset.value = 110
   root.start()
   let entrance = 0
-  function sing(time: number, length: number, detune: number) {
+  /** Sounding voices, so that a new mood can bring them along. */
+  const singing = new Set<{ ratio: GainNode; interval: number }>()
+  const tuned = (s: AudioDesign, interval: number) => chordPitch(s, s.audioRoot * interval) / s.audioRoot
+  function sing(s: AudioDesign, time: number, length: number, detune: number) {
     const n = entrance++
     const o = ctx.createOscillator()
     o.setPeriodicWave(voice)
     o.frequency.value = 0
     // Retune already sounding notes during a morph. Only this per-note
     // connection retains the short-lived nodes from a permanent source.
-    const ratio = gain(intervals[n % intervals.length]!)
+    const interval = intervals[n % intervals.length]!
+    const ratio = gain(tuned(s, interval)), singer = { ratio, interval }
+    singing.add(singer)
     root.connect(ratio).connect(o.frequency)
-    o.onended = () => root.disconnect(ratio)
+    o.onended = () => {
+      singing.delete(singer)
+      root.disconnect(ratio)
+    }
     const side = (n % 2 ? -1 : 1) * (0.32 + Math.random() * 0.5)
     const position = pan(side)
     position.pan.setValueAtTime(side, time)
@@ -204,6 +216,7 @@ export function createSoundscape(
     o.detune.linearRampToValueAtTime(cents - 5, time + length)
     const envelope = gain(0)
     envelope.gain.setValueCurveAtTime(arc, time, length)
+    glass?.play('vowel', envelope, time, chordPitch(s, s.audioRoot * interval) / 131.66, 1.2, 0, length)
     o.connect(envelope).connect(position).connect(throat)
     o.start(time)
     o.stop(time + length)
@@ -230,11 +243,11 @@ export function createSoundscape(
   // A brief burst of inharmonic FM gives the attack of a hollow log.
   // Let the modulation die well before the pitched body of the strike.
   const pulseOutput = noteOutputs(nodes)
-  function pulse(step: number, time: number, pitch: number) {
+  function pulse(s: AudioDesign, step: number, time: number) {
     const hit = woodPulse(step)
     if (!hit) return
     const [ratio, velocity] = hit
-    const f = pitch * ratio
+    const f = chordPitch(s, s.audioRoot * ratio)
     const length = 0.38 + 0.96 / ratio
     const body = ctx.createOscillator()
     const partial = ctx.createOscillator()
@@ -256,12 +269,19 @@ export function createSoundscape(
   }
 
   let vowel = -1
+  let mood: Mood | undefined
+  let chord = 0
   function update(s: SoundScene, sceneTime = 0) {
     flyby(s, sceneTime)
     set(choir.gain, s.audioChoir * 0.0041, 0.12)
     set(birds.gain, s.audioCalls * 0.0015)
     set(percussion.gain, s.audioPulse * 0.0037)
     set(root.offset, s.audioRoot, 0.12)
+    if (mood !== moodOf(s) || chord !== chordOf(s)) {
+      chord = chordOf(s)
+      mood = moodOf(s)
+      for (const { ratio, interval } of singing) set(ratio.gain, tuned(s, interval), 0.12)
+    }
     set(motion.frequency, 1.4 / s.audioDrift)
     if (vowel !== s.audioVowel) {
       vowel = s.audioVowel
@@ -277,7 +297,7 @@ export function createSoundscape(
     if (s.audioChoir && nextVoice < horizon) {
       const start = Math.max(now, nextVoice)
       const length = Math.max(4, Math.min(18, s.audioDrift * 0.32))
-      sing(start, length, s.audioDetune)
+      sing(s, start, length, s.audioDetune)
       nextVoice = start + length * (0.28 + 0.08 * Math.random())
     }
     if (s.audioCalls && nextCall < horizon) {

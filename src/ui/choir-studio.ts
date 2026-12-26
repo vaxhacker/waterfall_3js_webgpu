@@ -2,6 +2,7 @@ import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
+import { choirVowels } from '../sim/slow-tones'
 import { formants } from '../sim/soundscape'
 import { InstrumentPanel } from './instrument-panel'
 import { paintGlass } from './choir-glass'
@@ -10,14 +11,6 @@ import styles from './styles/choir-studio.css'
 
 const vowels = ['oo', 'ah', 'ee']
 const vowelName = (value: number) => vowels[value / 50] ?? (value < 50 ? 'oo to ah' : 'ah to ee')
-const recipes = {
-  'Round · oo': { audioVowel: 0 },
-  'Warm · oh': { audioVowel: 24 },
-  'Soft · aw': { audioVowel: defaults.audioVowel },
-  'Open · ah': { audioVowel: 50 },
-  'Clear · eh': { audioVowel: 76 },
-  'Bright · ee': { audioVowel: 100 },
-}
 const gesture = 'Drag across the singers to blend oo, ah and ee. Arrows move one step. Escape cancels a drag. Double-click to reset.'
 const meterHelp = 'Choir peaks after inserts, pan and Dry gain. The light in the glass follows the left and right channels. Sends are separate.'
 const toneHelp = 'Three filter centers follow the live vowel. Drift on Drone sweeps the filters around these frequencies and sets how long each singer sustains a note.'
@@ -196,8 +189,8 @@ export class ChoirStudio extends InstrumentPanel {
     return html`<div class="cabinet" ?data-lit=${!!meter && !block}>
       <header>
         <h2>${emblem}Choir</h2>
-        <preset-picker instant compact subject="Choir vowel" .recipes=${recipes} .settings=${base}
-          hint="Sets only Vowel color. Keeps level, tuning and routing."></preset-picker>
+        <preset-picker instant compact subject="Choir vowel" level="audioChoir" .recipes=${choirVowels} .settings=${base}
+          hint="Sets Vowel color. Keeps a level you set, tuning and routing."></preset-picker>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
       </header>
       ${this.triptych()}

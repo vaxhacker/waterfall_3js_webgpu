@@ -12,6 +12,38 @@
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
   border-radius: var(--desk-corner, min(18px, var(--radius)));
 }
+.panel[data-air] {
+  width: min(204px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  --fader-length: clamp(78px, 26dvh, 150px);
+}
+.panel[data-split] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panel[data-air] audio-fader {
+  grid-row: 1;
+  justify-self: center;
+  width: min(82px, 100%);
+}
+.panel[data-air] .state { grid-row: 2; }
+.panel[data-split] .send { grid-column: 2; }
+.panel[data-split] .state.send { color: var(--aqua); }
+.stream {
+  grid-column: 1 / -1;
+  border-top: var(--ui-stroke);
+  padding: 5px 6px 0;
+  font-size: var(--ui-label);
+}
+.stream label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.stream input { margin: 0; accent-color: var(--aqua); }
+.stream meter { display: block; width: 100%; height: 12px; }
+.stream meter[data-unknown] { visibility: hidden; }
+/* The scale of the fader is made for the dark Mixer. */
+@container style(--desk-style: light) {
+  .panel {
+    --fader-ink: var(--desk-face);
+    --fader-line: color-mix(in srgb, var(--desk-face) 63%, transparent);
+  }
+}
 .panel:popover-open {
   display: grid;
   gap: 5px;

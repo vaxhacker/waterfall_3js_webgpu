@@ -1,6 +1,6 @@
 // The main curtain against rock. These replace the functions of the same
-// names in falls.wgsl, in a separate set of pipelines. Scenes without rock
-// spray never compile them.
+// names in falls.wgsl, in a separate set of pipelines. Scenes whose falls
+// strike no rock never compile them.
 
 // rock-contact.ts writes this over the hard floor's field, which such a
 // scene doesn't have: strength, contacts, runs, the smoothed rock, then the
@@ -8,16 +8,19 @@
 const ROCK_LANES=33u;
 const ROCK_GRID=160u;
 // Flight fraction and share of the water at the contact, the way the rock
-// faces, the extra reach down it, whether it can carry water at all, and
-// whether the water ends on a shelf.
+// faces, the extra reach down it, how far it lifts the water, and
+// whether the water ends on a shelf, above 1 before the end of its way.
 // Own is 1 on a placed rock, where rock-water.wgsl draws the water that runs on.
-struct RockHit { t:f32, cover:f32, n:vec3f, run:f32, carry:f32, shelf:f32, own:f32 }
+struct RockHit { t:f32, cover:f32, n:vec3f, run:f32, lift:f32, shelf:f32, own:f32, stretch:f32 }
 // True only in the pipelines built for a placed rock, so water that breaks on
 // the banks alone keeps exactly the code it had.
 const ROCK_STANDS=false;
 // One of the 44 vectors of a placed rock, laid out in rock-contact.ts.
 fn placedRock(rock:u32,i:u32)->vec4f {return floorField[1u+2u*ROCK_LANES+ROCK_GRID*ROCK_GRID/4u+44u*rock+i];}
 fn rockAmount()->f32 {return floorField[0].x;}
+// The banks' own rock stops all of its water. A placed one takes a share that
+// grows with Rock spray.
+fn rockHold(hit:RockHit)->f32 {return hit.cover*mix(1.,min(1.,rockAmount()),hit.own);}
 
 // Neighboring lanes blend only when both hit the same surface. Otherwise the
 // nearer lane decides.
@@ -34,11 +37,17 @@ fn rockHit(x:f32)->RockHit {
   let same=1.-smoothstep(.06,.12,abs(a.x-b.x));
   let k=mix(step(lo,hi),hi/max(.00001,lo+hi),same);
   let v=mix(a,b,k);
-  let after=mix(floorField[1u+ROCK_LANES+i].xyz,floorField[2u+ROCK_LANES+i].xyz,f);
+  let c=floorField[1u+ROCK_LANES+i];
+  let d=floorField[2u+ROCK_LANES+i];
+  let after=mix(c.xyz,d.xyz,f);
   var own=0.;
-  if(ROCK_STANDS){own=mix(floorField[1u+ROCK_LANES+i].w,floorField[2u+ROCK_LANES+i].w,f);}
+  if(ROCK_STANDS){own=mix(c.w,d.w,f);}
   let n=normalize(vec3f(v.z,sqrt(max(.01,1.-v.z*v.z-v.w*v.w)),v.w));
-  return RockHit(v.x,lo+hi,n,after.x,after.y,after.z,own);
+  // The foam at the foot of the falls hides what lands low. Rock spray brings it out.
+  let shown=mix(smoothstep(.42,.5,6.48*(1.-v.x*v.x)),1.,max(own,min(1.,rockAmount())));
+  // The water beside a rock stays behind while the water on it runs ahead.
+  let stretch=abs(c.x-d.x)*(1.-min(1.,2.*min(a.y,b.y)));
+  return RockHit(v.x,(lo+hi)*shown,n,after.x*shown,after.y*shown,after.z,own,stretch*shown);
 }
 fn rockCell(i:u32,j:u32)->f32 {
   let k=ROCK_GRID*j+i;
@@ -73,18 +82,17 @@ fn rockSlope(x:f32,d:f32)->vec3f {
 fn rockDrape(p:vec3f,x:f32,fall:f32,layer:f32)->vec3f {
   if(fall<.18){return p;}
   let hit=rockHit(x);
-  if(hit.cover<=0.){return p;}
-  let amount=min(1.,rockAmount());
+  if(hit.lift<=0.){return p;}
   let past=sat((fall-hit.t)/max(.02,1.-hit.t));
   var q=p;
-  q.z+=hit.run*amount*past*past;
+  q.z+=hit.run*past*past;
   // rock-water.wgsl carries it on over a placed rock.
   if(ROCK_STANDS&&hit.own>0.){return p;}
   // Past the foot the end dips under the pool, so no edge shows above it.
   let top=rockTop(q.x,q.z-q.y);
   let rise=top+mix(-.1,.04+.03*layer,smoothstep(0.,.1,top))-q.y;
-  // Water beside a wall, or beside the lanes that land, keeps its own path.
-  let carried=amount*hit.carry*smoothstep(0.,.5,hit.cover)*smoothstep(-.3,-.05,rise);
+  // Water beside a wall, or far from the lanes that land, keeps its own path.
+  let carried=hit.lift*smoothstep(-.3,-.05,rise);
   return q+vec3f(0.,1.,1.)*carried*.5*(rise+sqrt(rise*rise+.0036));
 }
 
@@ -97,7 +105,7 @@ fn rockNormal(r:Ribbon,own:vec3f)->vec3f {
   if(r.source.x>.5||r.coords.z<.18){return own;}
   let cover=rockHit(r.coords.x).cover;
   if(cover<=0.){return own;}
-  let near=rockNear(r.world)*min(1.,rockAmount())*smoothstep(0.,.5,cover);
+  let near=rockNear(r.world)*smoothstep(0.,.5,cover);
   if(near<=0.){return own;}
   let flat=own*inverseSqrt(max(1e-16,dot(own,own)));
   let round=rockSlope(r.world.x,r.world.z-r.world.y);
@@ -111,7 +119,7 @@ fn rockTear(r:Ribbon,strands:f32,front:f32,clump:f32)->vec3f {
   if(r.source.x>.5||t<.18){return vec3f(0.,1.,1.);}
   let hit=rockHit(r.coords.x);
   let past=t-hit.t+.03*(front-.5)+.016*(strands-.5);
-  let hold=hit.cover*min(1.,rockAmount());
+  let hold=rockHold(hit);
   let burst=hold*smoothstep(-.03,.004,past)*(1.-smoothstep(.02,.13,past));
   let threads=smoothstep(.25,.75,.46*strands+.3*front+.24*clump);
   // Only the front of the water volume lies on the rock. Its back would cut
@@ -127,18 +135,24 @@ fn rockTear(r:Ribbon,strands:f32,front:f32,clump:f32)->vec3f {
     return vec3f(mist*cut,1.-hold*cut*smoothstep(-.012,.03,ragged),1.);
   }
   let dry=hold*smoothstep(0.,.06,past)*smoothstep(-.02,.16,r.world.y-poolStage());
-  // What ends on a shelf soaks away instead of stopping at an edge.
-  let soak=hit.shelf*hold*smoothstep(.5,.97,past/max(.02,1.-hit.t)+.3*(threads-.5))*smoothstep(.03,.12,r.world.y-poolStage());
-  return vec3f(burst,(1.-soak)*mix(1.,left,hold*smoothstep(0.,select(.06,.012,back),past)),1.-dry);
+  // What ends on a shelf or before the next rise soaks away instead of stopping at an edge.
+  let soak=min(1.,hit.shelf)*smoothstep(0.,.5,hit.cover)*smoothstep(.5,.97,hit.shelf*past/max(.02,1.-hit.t)+.3*(threads-.5))*smoothstep(.03,.12,r.world.y-poolStage());
+  // Between the two the sheet tears open instead of hanging there like paper.
+  let way=sat((t-hit.t)/max(.02,1.-hit.t));
+  let torn=smoothstep(.35,.9,hit.stretch*way*way);
+  return vec3f(burst,(1.-soak)*(1.-torn)*mix(1.,left,hold*smoothstep(0.,select(.06,.012,back),past)),1.-dry);
 }
 
 fn rockTakes(x:f32,family:f32,haze:bool)->bool {
-  return hash(family+79.)<rockHit(x).cover*min(1.,rockAmount())*select(1.,.6,haze);
+  let hit=rockHit(x);
+  // With Rock spray off most drops still pass on to the pool.
+  let share=mix(mix(.4,1.,min(1.,rockAmount())),1.,hit.own);
+  return hash(family+79.)<rockHold(hit)*share*select(1.,.6,haze);
 }
 // Falling drops end where the sheet lands.
 fn rockCatch(x:f32,t:f32)->f32 {
   let hit=rockHit(x);
-  return min(1.,rockAmount())*hit.cover*smoothstep(hit.t-.04,hit.t,t);
+  return rockHold(hit)*smoothstep(hit.t-.04,hit.t,t);
 }
 
 // One member of a family of droplets, thrown off the rock instead of the pool.

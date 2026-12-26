@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import './figure-grip'
@@ -18,6 +18,31 @@ import { riverFlow, riverSurface, riverVelocity } from '../sim/environment'
 const measures = [
   ['riverLength', 'Length'], ['meander', 'Meander'], ['riverWidth', 'Width'], ['riverGrade', 'Slope'], ['riverDepth', 'Depth'],
 ] as const
+
+function measurements(settings: Settings, water: Settings) {
+  return measures.map(([param, label], index) => {
+    const [, , , step, unit] = controls[param], digits = String(step).split('.')[1]?.length ?? 0
+    const show = (s: Settings) => `${s[param].toFixed(digits)} ${unit}`
+    const text = show(settings), now = show(water)
+    return html`<div class="call" role="group" aria-label=${label} data-setting=${param}>
+      <b><i aria-hidden="true">${index + 1}</i>${label}</b>
+      <precise-value .param=${param} .value=${settings[param]} .text=${text} .label=${label}></precise-value>
+      ${now === text ? nothing : html`<small>now ${now}</small>`}</div>`
+  })
+}
+
+/** The menu keeps the real measurements without starting the animated plate. */
+class RiverCutaway extends LitElement {
+  static override properties = { settings: { attribute: false }, live: { attribute: false } }
+  static override styles = styles
+  declare settings: Settings
+  declare live: Settings
+  protected override render() {
+    return html`<slot></slot>${measurements(this.settings, this.live)}`
+  }
+}
+customElements.define('river-cutaway', RiverCutaway)
+
 const hints: Record<Stop, string> = {
   riverLength: 'Drag up for a longer channel.', meander: 'Drag sideways to bend the river.',
   riverWidth: 'Drag sideways to move the banks.', far: 'Drag sideways to move the banks.',
@@ -341,19 +366,10 @@ export class RiverBlock extends LivePicture {
       .track=${(value: number) => layStop(trial(this.water, param, value), narrow, name)[upright ? 1 : 0] / size}
       style=${`left:${x / sheetWidth * 100}%;top:${y / sheetHeight * 100}%`}></figure-grip>`
   }
-  private callout(param: Parameter, label: string, number: number) {
-    const [, , , step, unit] = controls[param], digits = String(step).split('.')[1]?.length ?? 0
-    const show = (s: Settings) => `${s[param].toFixed(digits)} ${unit}`
-    const text = show(this.settings), now = show(this.water)
-    return html`<div class="call" role="group" aria-label=${label} data-setting=${param}>
-      <b><i aria-hidden="true">${number}</i>${label}</b>
-      <precise-value .param=${param} .value=${this.settings[param]} .text=${text} .label=${label}></precise-value>
-      ${now === text ? nothing : html`<small>now ${now}</small>`}</div>`
-  }
   protected override render() {
     return html`<canvas ${ref(this.land)} aria-hidden="true"></canvas><canvas ${ref(this.light)} aria-hidden="true"></canvas>
       <canvas ${ref(this.lines)} aria-hidden="true"></canvas>
-      ${measures.map(([param, label], i) => this.callout(param, label, i + 1))}
+      ${measurements(this.settings, this.water)}
       ${this.settings.riverEnabled ? [...measures.map(([param, label]) => this.stop(param, param, label)),
         this.stop('far', 'riverWidth', 'Width at the opposite bank')] : nothing}`
   }

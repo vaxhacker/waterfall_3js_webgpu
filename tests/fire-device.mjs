@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -148,7 +149,7 @@ export async function checkFire(page) {
     assert.deepEqual(await read('routes'), { audioFireWidth: 4 })
     await button('Pin Flame rush').click()
     await button('LFO B · Ember crackle').click()
-    await button('Sidechain · Fire activity').click()
+    await toggleSidechain(button('Sidechain · Fire activity'))
     await button('Edit value · Timber pops').click()
     const exact = role('textbox', 'Exact value · Timber pops')
     await exact.fill('59')

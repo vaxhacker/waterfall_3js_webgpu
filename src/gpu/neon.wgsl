@@ -39,6 +39,13 @@ fn neonFalls(base:vec3f,x:f32,travel:Fallen,t:f32,layer:f32,pixel:vec2f)->vec3f{
   return luminous(base,ink,trace,g.neon.z);
 }
 
+// What the lit lines of the falls throw on the mist around them.
+fn neonAir(p:vec3f)->vec3f{
+  if(g.neon.z<=0.){return vec3f(0.);}
+  let ink=mix(phosphor(g.neonHue.z),phosphor(g.neonHue.w),smoothstep(.1,.99,sqrt(sat(1.-p.y/6.4))));
+  return ink*(.3*g.neon.z*min(2.,g.neonInk.x));
+}
+
 fn neonBanks(base:vec3f,p:vec3f,pixel:f32)->vec3f{
   let q=p/g.neonFlow.w;
   let px=pixel/g.neonFlow.w;

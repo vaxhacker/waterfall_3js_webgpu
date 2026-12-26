@@ -1,5 +1,6 @@
 import { bubbleNumbers } from '../../sim/thermal'
-import { jetSection } from '../../sim/nappe'
+import { jetSection, slopeSpeed } from '../../sim/nappe'
+import { slides } from '../../sim/rock-slide'
 import { crestSpeed, swellField, swellLength, swellRates, swellSum, swellTerms } from '../../sim/math-figures'
 import { riverVelocity } from '../../sim/environment'
 import { plotInk, type PlotPen, type Point } from '../plot-pen'
@@ -142,10 +143,11 @@ export const forces: MathFigure = {
   id: 'forces', name: 'Which force wins', height: 142,
   note: () => 'Right of 1, the first force wins. Left of 1, the second.',
   draw(pen, { s }) {
-    const foot = jetSection(s, 1)
+    // Down a rock slope the water arrives slower than through the air.
+    const foot = jetSection(s, 1), slower = slides(s) ? slopeSpeed(s) / foot.speed : 1
     ruler(pen, [
       ['Re', foot.reynolds, 'thickness beats momentum', 'momentum beats thickness'],
-      ['We', foot.weber, 'tension holds the sheet', 'momentum tears the sheet'],
+      ['We', slower * foot.weber, 'tension holds the sheet', 'momentum tears the sheet'],
       ['Fr', Math.abs(riverVelocity(s)) / Math.sqrt(s.gravity * s.riverDepth), 'waves run upstream', 'waves are swept away'],
     ])
   },

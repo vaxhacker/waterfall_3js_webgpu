@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkSaver(page) {
@@ -83,7 +84,7 @@ export async function checkSaver(page) {
     await button('Pin Cruise speed').click()
     await button('Map LFO · Cruise speed').click()
     await button('LFO A · Cruise speed').click()
-    await button('Sidechain · Cruise speed').click()
+    await toggleSidechain(button('Sidechain · Cruise speed'))
     await button('Map LFO · Cruise speed').click()
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'toastSpeed'], ['map-lfo', { key: 'toastSpeed', bit: 1 }],

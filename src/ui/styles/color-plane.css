@@ -148,3 +148,7 @@ input[type="text"] { text-transform: uppercase; }
   .swatch { grid-template-columns: 33px minmax(0, 1fr); }
   .picker .swatch input { height: 32px; font-size: 13px; }
 }
+/* Small enough to stand in front of a slider. */
+:host([folded]) { width: 98px; }
+:host([folded]) .swatch { grid-template-columns: 26px minmax(0,1fr); }
+:host([folded]) .swatch input { height: 26px; }

@@ -125,11 +125,14 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
         if (steps !== undefined && !Number.isInteger(steps)) throw invalid()
         used.add(key)
         const [, min, max] = controls[key]
+        // Older links can carry a fractional detector slot. A return to the
+        // pivot must select a real lane, just like the rest of the travel.
+        const pivot = finite(home, min, max)
         return {
           key,
           low: finite(low, min, max),
           high: finite(high, min, max),
-          home: finite(home, min, max),
+          home: key.endsWith('GlueSource') ? Math.round(pivot) : pivot,
           at: finite(at, 0, 100),
           curve: finite(curve, 0.1, 5),
           ...(scale !== undefined ? { scale: scale as MacroScale } : {}),

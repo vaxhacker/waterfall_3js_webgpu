@@ -1,5 +1,7 @@
 import { Vector3 } from 'three'
+import type { Vines } from '../gpu/vine-parts'
 import type { BranchSite } from './branches'
+import type { Buildings } from './built-space'
 import type { PlacedRock } from './placed-rocks'
 import type { Trunks } from './trunks'
 
@@ -14,6 +16,8 @@ export const FACE = 160
 export const pitch = .05
 const left = -5
 const back = -7
+// Ten metres around the bank include the shoulders beyond both ends.
+const foot = 80, footPitch = .125, footLeft = -6, footBack = -4
 
 export function faceHeight(face: Float32Array, x: number, d: number) {
   const u = (x - left) / pitch, v = (d - back) / pitch
@@ -35,9 +39,15 @@ export interface PlantSpot {
 
 export class Terrain {
   branches: readonly BranchSite[] | undefined
+  vines: Vines | undefined
   face: Float32Array | undefined
+  /** Plan view at the foot of the ledges. The oblique face misses the
+   * bases of overhangs and ends before the longer streams reach the pool. */
+  footing: Float32Array | undefined
   /** The cliff behind the rock of a slide. No falls strike it, but icicles hang from it. */
   behind: Float32Array | undefined
+  /** This land without the rock of a slide. Trees keep the places they have there. */
+  bare: Terrain | undefined
   /** The author's own rocks in the falls. These heights hold only the ones
    * that stand in the pool, and the ledges none of them. */
   rocks: readonly PlacedRock[] | undefined
@@ -46,8 +56,10 @@ export class Terrain {
   readonly heights = new Float32Array(N * N)
   /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
   solid: Uint8Array<ArrayBuffer> | undefined
-  /** Where buildings stand and how high, see built-space.ts. */
-  built: Uint32Array<ArrayBuffer> | undefined
+  /** Where buildings stand and how high. */
+  buildings: Buildings | undefined
+  /** Another ground that takes in all that is added to this one. */
+  twin: Terrain | undefined
   /** Whatever grows in front of a deer can hide it. */
   plants: readonly PlantSpot[] | undefined
   private readonly dx: number
@@ -61,16 +73,21 @@ export class Terrain {
     this.dx = span / N
     this.origin = POOL / 2 / this.dx
     this.heights.fill(-depth)
-    if (ledges) this.face = new Float32Array(FACE * FACE).fill(-1)
+    if (ledges) {
+      this.face = new Float32Array(FACE * FACE).fill(-1)
+      this.footing = new Float32Array(foot * foot).fill(-1)
+    }
     this.add(vertices, vertexCount)
   }
   /** The same land with heights of its own, to add a rock to. It has no ledges yet. */
   copy() {
     const next = new Terrain(new Float32Array(), 0, this.dx * N, 0)
     next.heights.set(this.heights)
+    next.footing = this.footing?.slice()
     next.branches = this.branches
+    next.vines = this.vines
     next.solid = this.solid
-    next.built = this.built
+    next.buildings = this.buildings
     next.plants = this.plants
     next.trunks = this.trunks
     return next
@@ -112,15 +129,24 @@ export class Terrain {
         (bx - left) / pitch, by, (bz - by - back) / pitch,
         (cx - left) / pitch, cy, (cz - cy - back) / pitch)
     }
+    if (this.footing && Math.max(ay, by, cy) > 0 &&
+        Math.min(ax, bx, cx) < footLeft + foot * footPitch && Math.max(ax, bx, cx) > footLeft &&
+        Math.min(az, bz, cz) < footBack + foot * footPitch && Math.max(az, bz, cz) > footBack) {
+      this.raster(this.footing, foot,
+        (ax - footLeft) / footPitch, ay, (az - footBack) / footPitch,
+        (bx - footLeft) / footPitch, by, (bz - footBack) / footPitch,
+        (cx - footLeft) / footPitch, cy, (cz - footBack) / footPitch)
+    }
     this.raster(this.heights, N,
       ax / this.dx + N / 2, ay, az / this.dx + this.origin,
       bx / this.dx + N / 2, by, bz / this.dx + this.origin,
-      cx / this.dx + N / 2, cy, cz / this.dx + this.origin)
+      cx / this.dx + N / 2, cy, cz / this.dx + this.origin, this.twin?.heights)
   }
   private raster(heights: Float32Array, n: number,
     ax: number, ay: number, az: number,
     bx: number, by: number, bz: number,
     cx: number, cy: number, cz: number,
+    also?: Float32Array,
   ) {
     const minX = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
       maxX = Math.min(n - 1, Math.max(ax, bx, cx))
@@ -135,8 +161,9 @@ export class Terrain {
         const u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / det
         const v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / det
         if (u < 0 || v < 0 || u + v > 1) continue
-        const index = z * n + x
-        heights[index] = Math.max(heights[index]!, ay + u * (by - ay) + v * (cy - ay))
+        const index = z * n + x, y = ay + u * (by - ay) + v * (cy - ay)
+        heights[index] = Math.max(heights[index]!, y)
+        if (also) also[index] = Math.max(also[index]!, y)
       }
   }
   /** The number of the cell around a place, or -1 outside. */
@@ -148,6 +175,39 @@ export class Terrain {
   at(x: number, z: number) {
     const cell = this.cell(x, z)
     return cell < 0 ? -2.4 : this.heights[cell]!
+  }
+  /** Highest ground under a rectangular footprint. A solid cell marks a
+   * structure whose top is absent from the height map. Over a shaped river
+   * the channel supplies its own surface, but structures still matter. */
+  footprint(x: number, z: number, wide: number, deep: number, channel = false) {
+    if (channel && !this.solid) return -Infinity
+    const left = Math.max(0, Math.round((x - wide) / this.dx) + N / 2)
+    const right = Math.min(N - 1, Math.round((x + wide) / this.dx) + N / 2)
+    const back = Math.max(0, Math.round((z - deep) / this.dx + this.origin))
+    const front = Math.min(N - 1, Math.round((z + deep) / this.dx + this.origin))
+    const { heights, solid } = this
+    let top = -Infinity
+    for (let row = back; row <= front; row++) {
+      for (let k = row * N + left, end = row * N + right; k <= end; k++) {
+        if (solid?.[k]) return Infinity
+        if (!channel && heights[k]! > top) top = heights[k]!
+      }
+    }
+    return top
+  }
+  /** Leave room for the seven centimetres of skin in front of the
+   * landing. Test both sides of the cell even on a coarse wave grid. */
+  onBank(x: number, z: number) {
+    if (!this.footing) return false
+    const i = Math.floor((x - footLeft) / footPitch)
+    const start = Math.floor((z - footBack) / footPitch)
+    const end = Math.floor((z + .07 - footBack) / footPitch) + 1
+    if (i < 0 || i + 1 >= foot || start < 0 || end >= foot) return true
+    for (let j = start; j <= end; j++) {
+      const k = i + j * foot
+      if (this.footing[k]! > 0 || this.footing[k + 1]! > 0) return true
+    }
+    return false
   }
   // A height belongs to the exact point rasterized on a triangle. The
   // requested coordinates may already be in midair past a sharp edge.

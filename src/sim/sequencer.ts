@@ -1,3 +1,5 @@
+import type { NightGlass } from './night-glass'
+import { moodPitch } from './mood-design'
 import { infinityKeys } from './infinity-keys'
 import { acid, acidPatterns, acidReader, type AcidLine } from './acid-patterns'
 import { createAcidBass, wowCurve, attackFM } from './synth-tone'
@@ -6,7 +8,7 @@ import { sleeveKeys } from './sleeve-keys'
 import { rainKeys } from './lofi-keys'
 import type { audioNodes } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
-import { isTrigger } from './scene-signals'
+import { isPictureLane, isTrigger } from './scene-signals'
 import type { SoundScene } from './soundscape'
 
 // Two bars of sixteenth notes. The first pitch is a bass note, a separate
@@ -289,7 +291,7 @@ export const synthDefaults = {
   ...acid.defaults,
 }
 type Synth = typeof synthDefaults
-export type SynthTone = Synth & { audioRoot: number; audioSwing: number }
+export type SynthTone = Synth & { audioRoot: number; audioSwing: number; audioMood: number }
 export const synthControls = {
   audioSynth: ['Synth level', 0, 100, 1, '%'],
   audioSynthPattern: ['Synth sequence', 0, synthPatterns.length - 1, 1, ''],
@@ -537,7 +539,7 @@ export function synthReader() {
 
 export function synthTrigger(s: SoundScene) {
   const lane = s.chainLanes?.audioSynth
-  return lane && isTrigger(lane) && ((s.routes?.audioSynth ?? 0) & 16)
+  return lane && !isPictureLane(lane) && isTrigger(lane) && ((s.routes?.audioSynth ?? 0) & 16)
     && (s.routeAmounts?.audioSynth?.[16] ?? 1) > 0 && s.sceneDepth !== 0 ? lane : undefined
 }
 
@@ -566,7 +568,7 @@ export class SceneClock {
   }
 }
 
-export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode, edge?: EdgeReader) {
+export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode, edge?: EdgeReader, glass?: NightGlass) {
   const { ctx, gain, filter, pan, set } = nodes
   const master = gain(0),
     keys = gain(0)
@@ -612,8 +614,9 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
 
     const wow = wowCurve(s, time, duration)
     for (const [i, step] of voices.entries()) {
-      const hz = Math.min(ctx.sampleRate * 0.26, s.audioRoot * 2 ** ((step + s.audioSynthTune) / 12))
+      const hz = Math.min(ctx.sampleRate * 0.26, moodPitch(s, s.audioRoot * 2 ** ((step + s.audioSynthTune) / 12)))
       const stereo = high ? (Math.sin(hit[0] * 3.64 + i * 2.49 + 0.72) * s.audioSynthWidth) / 100 : 0
+      if (Math.round(s.audioSynthPattern) === 5) glass?.play('harp', amp, time, hz / 261.5, 1.35, stereo, duration)
       const { wave, base, place, depth } = pitchPath(!!s.audioSynthFM, end).path
       place.disconnect()
       place.pan.value = stereo

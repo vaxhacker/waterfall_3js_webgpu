@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
 import type { MeterReader } from '../sim/mixer'
-import { VisibleMeter } from './visible-meter'
+import { peakDb, VisibleMeter } from './visible-meter'
 import { requiredElements } from './required-element'
 import styles from './styles/field-peaks.css'
 
@@ -46,7 +46,7 @@ class FieldPeaks extends LitElement {
   private sample() {
     const signal = this.meter.shown ? this.reader?.('Field') : undefined
     for (const [ear, { frame, needle, value }] of this.pointers.entries()) {
-      const level = Math.min(6, Math.max(-60, 20 * Math.log10(signal?.[ear] ?? 0)))
+      const level = peakDb(signal?.[ear])
       const text = level.toFixed(1)
       if (frame.ariaValueNow === text) continue
       frame.ariaValueNow = text

@@ -16,9 +16,18 @@ struct Suspension {
   profile:vec4f,
   rotation:vec4f,
   mesh:vec4f,
-  glints:vec4f,
+  glints:vec4f, // speed of the shimmer, hanging drops, first row that is a drop
   probe:vec4f,
-  drops:array<Globule,240>,
+  drops:array<Globule,224>,
+  necks:array<Neck,32>,
+}
+// What a drop hangs by. The place on the wet surface and the width there, then
+// the neck at both ends, how fast it narrows and whose surface it is, then two
+// small drops within it.
+struct Neck {
+  place:vec4f,
+  line:vec4f,
+  beads:vec4f,
 }
 @group(1) @binding(0) var imageBehind:texture_2d<f32>;
 @group(1) @binding(1) var<uniform> groupLens:Suspension;
@@ -345,6 +354,9 @@ fn nearbyForms(p:vec3f,dir:vec3f,owner:u32,water:bool,limit:f32,cone:f32)->Retur
     if(index==owner && i!=count){continue;}
     let band=index<ribbons;
     if(!water && ((!band && index==owner) || f32(index)+1.==partnerIndex)){continue;}
+    // The place where a drop hangs has no picture of it.
+    let hung=i32(index)-i32(groupLens.glints.z);
+    if(!water&&hung>=0&&hung<i32(groupLens.glints.y)&&u32(groupLens.necks[max(0,hung)].line.w)==owner){continue;}
     let a=groupLens.drops[index];
     let interval=sphereChord(p,dir,a.ball.xyz,orbScale(a));
     if(interval.y<.0001 || interval.x>=hit.t){continue;}
@@ -439,6 +451,81 @@ fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
   return mix(fallback,mix(scene.color,light,resolved),groupLens.probe.w);
 }
 
+// The finish: ripples that run over the surface, and the roughness of its shine.
+struct OrbSkin {n:vec3f,rough:f32,delta:vec3f,incidence:f32}
+fn orbSkin(p:vec3f,view:vec3f,normal:vec3f,phase0:f32,center:vec3f)->OrbSkin {
+  var n=normal;
+  let ripple=groupLens.finish.y;
+  var rough=groupLens.finish.x;
+  let t=phase0+g.eye.w;
+  let delta=sin(n.yzx*13.+n.zxy*7.+t*1.4+2.*sin(n.xyz*4.2-.72*t));
+  let wave=delta+.36*sin(n.zxy*30.-n*21.-t*2.17+delta);
+  let incidence=sat(dot(n,view));
+  n=normalize(n+(wave-n*dot(wave,n))*ripple*smoothstep(.04,.48,incidence));
+  if(groupLens.mesh.z>0.){
+    // Advect two bands in local metres. Attenuate unresolved ripples
+    // and transfer their variance to the specular lobe instead of
+    // sparkling randomly when the camera or the subject moves.
+    let q=(p-center)*(2.*PI/groupLens.mesh.w);
+    let footprint=max(length(dpdx(q)),length(dpdy(q)))*g.sampling.x;
+    let power=groupLens.mesh.z;
+    let envelope=1.-smoothstep(1.,4.6,footprint);
+    let phase=2.*PI*groupLens.glints.x*g.eye.w+phase0;
+    let streak=cos(q*.76+q.zxy*.56+phase+delta*.42)+.34*sin(q.zxy*1.34-q.yzx*.78-phase*1.7);
+    n=normalize(n+(streak-n*dot(streak,n))*(.037*power*envelope*smoothstep(.06,.46,incidence)));
+    rough=sqrt(rough*rough+.019*power*power*(1.-envelope));
+  }
+  return OrbSkin(n,rough,delta,incidence);
+}
+fn orbPigment(tint:f32)->vec3f {
+  let h=groupLens.hue.x+groupLens.hue.y*tint;
+  return .5+.5*cos(2.*PI*h+vec3f(0.,-2.0944,2.0944));
+}
+fn orbDye(tint:f32)->vec3f {
+  return mix(mix(vec3f(1.),orbPigment(tint),groupLens.hue.z),clamp(pouredTint(),vec3f(.008),vec3f(1.)),groupLens.liquid.w);
+}
+// What light a surface of this liquid sends to the eye, with what comes through it.
+fn orbLight(p:vec3f,dir:vec3f,n:vec3f,rough:f32,delta:vec3f,tint:f32,dye:vec3f,through:vec3f,owner:u32)->vec3f {
+  let view=-dir;
+  let mu=sat(dot(n,view));
+  let pigment=orbPigment(tint);
+  let eta=groupLens.liquid.x;
+  let metal=groupLens.liquid.y;
+  let intensity=groupLens.finish.z;
+  let specDirection=reflect(dir,n);
+  let visibility=shadow(p);
+  let f0=(eta-1.)/(eta+1.);
+  let fresnel=schlick(f0*f0,mu);
+  let spec=mix(fresnel,metalPower(mu),metal);
+  let r=vec3f(1.)+groupLens.film.y*cos(4.*PI*1.36*groupLens.film.z*
+       (1.+.047*delta.x+.023*delta.z)*sqrt(.46+.54*mu*mu)/vec3f(650.,535.,451.));
+  let cone=orbCone(specDirection);
+  // GGX takes the square root of the lobe width; the lamps use it directly.
+  let gloss=max(rough,sqrt(.22*cone));
+  let lampWidth=sqrt(rough*rough+.25*cone*cone);
+  let light=ggx(n,view,max(.052,gloss),mix(f0*f0,.62,metal))*visibility;
+  let local=localMirror(p,specDirection,rough,cone,owner);
+  let environmentLight=local+fixtureReflection(p,specDirection,lampWidth);
+  let reflected=intensity*(r*environmentLight*spec+min(vec3f(17.),lightColor()*light));
+  var color=reflected*mix(vec3f(1.),sqrt(dye),.81*metal);
+  if(metal<1.){
+    color+=through*(1.-fresnel)*(1.-metal);
+  }
+  let grazing=pow(1.-mu,2.);
+  let fill=.085*rig(p,n,view,dye,rough);
+  color+=fill*(1.-metal)+groupLens.hue.w*pigment*(.34+.88*grazing);
+  color+=intensity*groupLens.film.y*r*skyTint()*(.021+.16*grazing);
+  return atmospheric(p,gradeTarget(max(color,vec3f(0.)),g.waterGrade));
+}
+fn orbPixel(surface:vec3f,id:f32,p:vec3f,distanceTo:f32,point:vec4f,pixel:vec2f)->OrbPixel {
+  let sample=gradeSample(vec4f(surface,id),Z_PROPS,p.y,1.,0.,pixel);
+  var output=sample.color;
+  // The compact mirror stores only forms over transparent black. Preserve
+  // the distance in alpha to let a nearer bank hide their reflection.
+  if(g.detail.z>0. && g.sampling.w< -1.){output.a=distanceTo;}
+  return OrbPixel(output,point.z/point.w,sample.dry,sample.wet,sample.matte);
+}
+
 @fragment fn sphereFS(v:OrbWindow)->OrbPixel{
   let a=groupLens.drops[v.index];
   let flip=orbFlip();
@@ -465,34 +552,22 @@ fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
   var form=a.form;
   var impact=a.strike;
   var age=a.link.z;
+  var body=v.index;
+  var wet=1.;
   if(a.link.x>0.){
     let weight=fused(p,a,b).y;
     n=normalize(mix(pairGradient(p,a),pairGradient(p,b),weight));
     form=mix(form,b.form,weight);
-    if(weight>.5){impact=b.strike; age=b.link.z;}
+    if(weight>.5){impact=b.strike; age=b.link.z; body=u32(a.link.x-1.);}
+    wet=smoothstep(0.,.8,abs(2.*weight-1.));
   }
   if(interior || dot(n,dir)>0.){n=-n;}
-  let ripple=groupLens.finish.y;
-  var rough=groupLens.finish.x;
-  let t=form.z+g.eye.w;
-  let delta=sin(n.yzx*13.+n.zxy*7.+t*1.4+2.*sin(n.xyz*4.2-.72*t));
-  let wave=delta+.36*sin(n.zxy*30.-n*21.-t*2.17+delta);
-  let view=-dir;
-  let incidence=sat(dot(n,view));
-  n=normalize(n+(wave-n*dot(wave,n))*ripple*smoothstep(.04,.48,incidence));
-  if(groupLens.mesh.z>0.){
-    // Advect two bands in local metres. Attenuate unresolved ripples
-    // and transfer their variance to the specular lobe instead of
-    // sparkling randomly when the camera or the subject moves.
-    let q=(p-a.ball.xyz)*(2.*PI/groupLens.mesh.w);
-    let footprint=max(length(dpdx(q)),length(dpdy(q)))*g.sampling.x;
-    let power=groupLens.mesh.z;
-    let envelope=1.-smoothstep(1.,4.6,footprint);
-    let phase=2.*PI*groupLens.glints.x*g.eye.w+form.z;
-    let streak=cos(q*.76+q.zxy*.56+phase+delta*.42)+.34*sin(q.zxy*1.34-q.yzx*.78-phase*1.7);
-    n=normalize(n+(streak-n*dot(streak,n))*(.037*power*envelope*smoothstep(.06,.46,incidence)));
-    rough=sqrt(rough*rough+.019*power*power*(1.-envelope));
+  if(groupLens.glints.y>0.){
+    let pixel=.5*(length(dpdx(p))+length(dpdy(p)))*g.sampling.x;
+    n=filmed(p,n,body,pixel,wet);
   }
+  let skin=orbSkin(p,-dir,n,form.z,a.ball.xyz);
+  n=skin.n;
   if(impact.w>.0001){
     // Geodesic distance to the strike on the unit ellipsoid. Propagate a
     // short damped packet, then a much softer return from the far pole.
@@ -502,51 +577,20 @@ fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
     let reflected=6.283185-arc-age*velocity;
     let packet=sin(d*18.)*exp(-5.8*d*d)-.28*sin(reflected*15.)*exp(-3.6*reflected*reflected);
     let slope=impact.xyz-n*dot(impact.xyz,n);
-    n=normalize(n+slope*clamp(impact.w,0.,2.)*.41*packet*smoothstep(.025,.24,incidence));
+    n=normalize(n+slope*clamp(impact.w,0.,2.)*.41*packet*smoothstep(.025,.24,skin.incidence));
   }
-  let mu=sat(dot(n,view));
-  let h=groupLens.hue.x+groupLens.hue.y*form.y;
-  let pigment=.5+.5*cos(2.*PI*h+vec3f(0.,-2.0944,2.0944));
-  let poured=pouredTint();
-  let dye=mix(mix(vec3f(1.),pigment,groupLens.hue.z),clamp(poured,vec3f(.008),vec3f(1.)),groupLens.liquid.w);
-  let eta=groupLens.liquid.x;
-  let metal=groupLens.liquid.y;
-  let intensity=groupLens.finish.z;
-  let specDirection=reflect(dir,n);
-  let visibility=shadow(p);
-  let f0=(eta-1.)/(eta+1.);
-  let fresnel=schlick(f0*f0,mu);
-  let spec=mix(fresnel,metalPower(mu),metal);
-  let r=vec3f(1.)+groupLens.film.y*cos(4.*PI*1.36*groupLens.film.z*
-       (1.+.047*delta.x+.023*delta.z)*sqrt(.46+.54*mu*mu)/vec3f(650.,535.,451.));
-  let cone=orbCone(specDirection);
-  // GGX takes the square root of the lobe width; the lamps use it directly.
-  let gloss=max(rough,sqrt(.22*cone));
-  let lampWidth=sqrt(rough*rough+.25*cone*cone);
-  let light=ggx(n,view,max(.052,gloss),mix(f0*f0,.62,metal))*visibility;
-  let local=localMirror(p,specDirection,rough,cone,v.index);
-  let environmentLight=local+fixtureReflection(p,specDirection,lampWidth);
-  let reflected=intensity*(r*environmentLight*spec+min(vec3f(17.),lightColor()*light));
-  var color=reflected*mix(vec3f(1.),sqrt(dye),.81*metal);
-  if(metal<1.){
-    var through=orbTransmit(p,dir,n,eta,a,dye,ribbon);
+  let dye=orbDye(form.y);
+  var through=vec3f(0.);
+  if(groupLens.liquid.y<1.){
+    let eta=groupLens.liquid.x;
+    through=orbTransmit(p,dir,n,eta,a,dye,ribbon);
     if(groupLens.film.x>.00001 && g.detail.z==0.){
       let spread=groupLens.film.x;
       let red=orbTransmit(p,dir,n,max(1.,eta-.39*spread),a,dye,ribbon);
       let blue=orbTransmit(p,dir,n,eta+.61*spread,a,dye,ribbon);
       through=vec3f(red.r,through.g,blue.b);
     }
-    color+=through*(1.-fresnel)*(1.-metal);
   }
-  let grazing=pow(1.-mu,2.);
-  let fill=.085*rig(p,n,view,dye,rough);
-  color+=fill*(1.-metal)+groupLens.hue.w*pigment*(.34+.88*grazing);
-  color+=intensity*groupLens.film.y*r*skyTint()*(.021+.16*grazing);
-  let surface=atmospheric(p,gradeTarget(max(color,vec3f(0.)),g.waterGrade));
-  let sample=gradeSample(vec4f(surface,select(103.,110.,ribbon)),Z_PROPS,p.y,1.,0.,v.clip.xy);
-  var output=sample.color;
-  // The compact mirror stores only forms over transparent black. Preserve
-  // the distance in alpha to let a nearer bank hide their reflection.
-  if(g.detail.z>0. && g.sampling.w< -1.){output.a=distanceTo;}
-  return OrbPixel(output,point.z/point.w,sample.dry,sample.wet,sample.matte);
+  let light=orbLight(p,dir,n,skin.rough,skin.delta,form.y,dye,through,v.index);
+  return orbPixel(light,select(103.,110.,ribbon),p,distanceTo,point,v.clip.xy);
 }

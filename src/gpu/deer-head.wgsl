@@ -12,7 +12,7 @@ struct DeerPose {
   ear:vec4f, // foot of the left ear, how pale the iris is
   earOut:vec4f, // along the ear, and in the three w a nick in its edge
   earFace:vec4f, // out of its opening
-  jaw:vec4f, // hinge of the jaw
+  jaw:vec4f, // sideways turn, height and depth of the hinge, ear nick
 }
 // Alone in a studio there is one head and no neck. In a herd, deer.wgsl
 // replaces by name the pose and the functions whose arguments begin with _:
@@ -108,7 +108,13 @@ fn deerMove(point:vec3f,normal:vec3f,flow:vec3f,part:u32,share:f32,left:bool)->D
     axis=-socket[0];
     angle=lid*share*.5*PI*select(-1.,1.,part==2u);
   }else if(part==4u){
-    hub=deer.jaw.xyz;
+    hub=vec3f(0.,deer.jaw.yz);
+    // Both halves of the lower lip travel in the same direction.
+    let lateral=side.x*deer.jaw.x*share;
+    let up=vec3f(0.,1.,0.);
+    j.p=hub+deerSpin(j.p-hub,up,lateral);
+    j.n=deerSpin(j.n,up,lateral);
+    j.t=deerSpin(j.t,up,lateral);
     axis=vec3f(1.,0.,0.);
     angle=deer.face.z*share;
   }else if(part==5u){
@@ -274,8 +280,8 @@ fn deerBall(v:DeerPoint,view:vec3f,n:vec3f,inside:vec3f,sky:vec3f)->vec3f{
   let falls=smoothstep(.985,.997,dot(level,normalize(toFalls.xz)))*smoothstep(-.14,.0,mirror.y)*(1.-smoothstep(.45,.62,mirror.y));
   var room=sky*mix(vec3f(.12,.13,.1),vec3f(1.),ground);
   room=mix(room,skyTint()*(.5+.5*g.droplet.w),.7*falls);
-  let mask=smoothstep(.86,.56,at.y+.16*at.x*at.x);
-  var color=inside+room*schlick(.085,dot(n,view))*mask+deerDay*ggx(n,view,.085,.028)*.8*mask;
+  let mask=smoothstep(.75,.38,at.y+.16*at.x*at.x);
+  var color=inside+room*schlick(.066,dot(n,view))*mask+deerDay*ggx(n,view,.085,.028)*.8*mask;
   // At night the layer behind the pupil throws light back the way it came.
   let back=pow(sat(dot(n,view)),6.)*deerPupil*deer.life.w;
   color+=mix(vec3f(.42,.78,.95),vec3f(.75,.95,.8),deer.life.y)*back;
@@ -340,7 +346,7 @@ fn deerBall(v:DeerPoint,view:vec3f,n:vec3f,inside:vec3f,sky:vec3f)->vec3f{
       var pebble=vec4f(0.);
       if(fine>0.){pebble=deerPebble(v.local*820.);}
       let groove=pebble.w*fine;
-      let skin=vec3f(.026,.023,.0235)*(1.-.5*groove);
+      let skin=mix(vec3f(.026,.023,.0235),vec3f(.014,.014,.016),nose)*(1.-.5*groove);
       let bump=deerAxes()*pebble.xyz;
       let wet=normalize(n-(bump-n*dot(n,bump))*fine*.42);
       layers[1]=DeerLayer(wet,skin,.4,open,.1,vec3f(0.),vec3f(mix(.42,mix(.34,.2,fine),nose),.055,open*(1.-.6*groove)*(1.-.75*pow(1.-sat(dot(wet,view)),3.))),1.);

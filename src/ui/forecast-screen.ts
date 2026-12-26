@@ -1,14 +1,15 @@
 import { weatherFrame } from '../sim/environment'
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import type { PatternClocks } from '../sim/pace-clocks'
 import type { Settings } from '../sim/settings'
-import { gustAtOrigin, precipitationCount, precipitationDrift, precipitationSpeed, rainStrikes } from '../sim/weather-input'
+import { gustAtOrigin, precipitationCount, precipitationDrift, precipitationSpeed, rainStrikes, stormCover } from '../sim/weather-input'
 import { requiredElements } from './required-element'
 import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/forecast-screen.css'
 
-function symbol(s: Settings, count: number) {
+function symbol(s: Settings, count: number, sunny: boolean) {
   const snow = s.weather === 'Snow' || s.weather === 'Blizzard'
   const pellets = snow || s.weather === 'Hail'
   const slant = Math.min(9, Math.max(-9, precipitationDrift(s)))
@@ -22,7 +23,7 @@ function symbol(s: Settings, count: number) {
         <stop stop-color="white"/><stop offset=".42" stop-color="#c1e7ff"/><stop offset="1" stop-color="#5c81ca"/>
       </linearGradient>
     </defs>
-    ${!count || s.weather === 'Drizzle' ? svg`<g transform=${bolt || count ? 'translate(33 28) scale(.74)' : 'translate(46 38)'}>
+    ${sunny ? svg`<g transform=${bolt || count ? 'translate(33 28) scale(.74)' : 'translate(46 38)'}>
       ${Array.from({ length: 12 }, (_, i) => svg`<path transform=${`rotate(${i * 30})`}
         d="M-2.5 -22L0 -35 2.5 -22Z" fill="#fff199"/>`)}
       <circle r="20" fill="url(#solar)" stroke="#fff69a" stroke-width="1.5"/>
@@ -53,7 +54,7 @@ class ForecastScreen extends LitElement {
     station: {},
     sceneName: {},
     running: { type: Boolean },
-    readTime: { attribute: false },
+    readTime: { attribute: false }, readPaces: { attribute: false },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
@@ -61,6 +62,7 @@ class ForecastScreen extends LitElement {
   declare sceneName?: string
   declare running?: boolean
   declare readTime?: () => number
+  declare readPaces?: () => PatternClocks
   private time!: HTMLElement
   private wind!: HTMLElement
   private gust!: HTMLElement
@@ -101,7 +103,7 @@ class ForecastScreen extends LitElement {
     if (!this.time) return
     const time = this.readTime?.() ?? 0
     const s = weatherFrame(this.settings, time)
-    const gust = gustAtOrigin(s, time)
+    const gust = gustAtOrigin(s, time, this.readPaces?.().apart(s, time).gusts)
     const put = (field: HTMLElement, text: string) => {
       if (field.textContent !== text) field.textContent = text
     }
@@ -113,6 +115,8 @@ class ForecastScreen extends LitElement {
     const s = this.settings.weatherCycle && this.meter.shown && this.readTime
       ? weatherFrame(this.settings, this.readTime()) : this.settings
     const count = precipitationCount(s)
+    const cover = stormCover(s)
+    const sunny = !count || cover < .45
     const name = this.station?.split(' · ')[0] ?? s.region
     const place = this.sceneName || s.region
     const type = s.weather === 'Clear' ? 'Clear' : count ? s.weather : 'Dry'
@@ -144,7 +148,7 @@ class ForecastScreen extends LitElement {
         <div class="bulletin">
           <h2>Current Conditions</h2>
           <div class="weather">
-            ${guard([s.weather, !!count, s.lightning > 0, s.fluff, s.slant], () => symbol(s, count))}
+            ${guard([s.weather, !!count, sunny, s.lightning > 0, s.fluff, s.slant], () => symbol(s, count, sunny))}
             <div class="reading">
               <strong>${type}</strong>
               <span class="place" title=${name}>${name}</span>
@@ -158,6 +162,9 @@ class ForecastScreen extends LitElement {
       <dl>
         <div data-tip="Crosswind at the scene origin, including the current gust."><dt>Wind now</dt><dd class="wind"></dd></div>
         <div data-tip="Gust multiplier at the scene origin."><dt>Gust</dt><dd class="gust"></dd></div>
+        <div data-tip="Strength of the storm cloud layer right now. It builds with precipitation and thins as the storm clears.">
+          <dt>Clouds</dt><dd>${Math.round(100 * cover)}%</dd>
+        </div>
         ${count ? html`
           <div data-tip="Horizontal precipitation speed. Sideways rain and blizzards add 6 m/s to Side drift.">
             <dt>Drift</dt><dd>${velocity(precipitationDrift(s))}</dd>

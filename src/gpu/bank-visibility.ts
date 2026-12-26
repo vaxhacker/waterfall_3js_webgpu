@@ -1,4 +1,4 @@
-import { Box3, Frustum, Matrix4, WebGPUCoordinateSystem } from 'three'
+import { Box3, Frustum, Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
 import { overhangs } from './lake-cliff'
 import { linearProjection, mirrorExtent } from './scan-visibility'
@@ -8,6 +8,8 @@ import { linearProjection, mirrorExtent } from './scan-visibility'
 const verticesPerBox = 128 * 3
 const stride = 6
 const margin = 0.025
+// A list also serves the next views, until a plane came this much nearer to a block, in metres.
+const slack = 0.1
 // Skip longer runs on screen, where splitting can cost three draws.
 // The light sees each split only once per shadow refresh.
 const cameraRun = 20 * verticesPerBox
@@ -62,7 +64,8 @@ export function bankBounds(vertices: Float32Array, end: number) {
 // One list per camera. Small gaps stay in the draw to limit the CPU
 // cost of skipping vertices. The light always receives the whole mesh.
 export class BankView {
-  private readonly vp = new Matrix4()
+  private readonly kept = new Frustum()
+  private readonly reach = new Vector3()
   private readonly box = new Box3()
   private readonly frustum = new Frustum()
   private readonly hidden: number[] = []
@@ -72,6 +75,15 @@ export class BankView {
   private source?: Float32Array
   constructor(private readonly mirror: boolean) {}
 
+  /** Whatever the kept list hides is still outside the view. */
+  private serves() {
+    const { reach: { x, y, z }, shift } = this
+    return this.frustum.planes.every(({ normal: n, constant }, i) => {
+      const { normal: m, constant: before } = this.kept.planes[i]!
+      return Math.abs(n.x - m.x) * x + Math.abs(n.y - m.y) * (y + shift) + Math.abs(n.z - m.z) * z + Math.abs(constant - before) < slack
+    })
+  }
+
   project(bounds: Float32Array, s: Settings, vp: Matrix4, foreground = false) {
     if (!bounds.length || !linearProjection(s)) {
       this.depthGaps = undefined
@@ -80,11 +92,21 @@ export class BankView {
     const { box, frustum, hidden, mirror, near } = this
     const depth = foreground ? near : hidden
     const shift = mirror ? mirrorExtent(s) : 0
-    if (this.shift === shift && this.source === bounds && this.depthGaps === depth && this.vp.equals(vp)) return hidden
+    frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
+    if (this.shift === shift && this.source === bounds && this.depthGaps === depth && this.serves()) return hidden
+    if (this.source !== bounds) {
+      const reach = this.reach.set(0, 0, 0)
+      for (let k = 0; k < bounds.length; k += 3) {
+        reach.x = Math.max(reach.x, Math.abs(bounds[k]!))
+        reach.y = Math.max(reach.y, Math.abs(bounds[k + 1]!))
+        reach.z = Math.max(reach.z, Math.abs(bounds[k + 2]!))
+      }
+    }
     this.shift = shift
     this.depthGaps = depth
     this.source = bounds
-    frustum.setFromProjectionMatrix(this.vp.copy(vp), WebGPUCoordinateSystem)
+    this.kept.copy(frustum)
+    for (const plane of frustum.planes) plane.constant += slack
     hidden.length = near.length = 0
     const e = vp.elements
     let start = 0, first = 0

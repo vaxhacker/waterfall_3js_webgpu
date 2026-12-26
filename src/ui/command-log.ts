@@ -1,5 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
+import type { Shown } from './lisp-shown'
 import styles from './styles/command-log.css'
 
 /** One line of an answer. `fill` is what a click puts at the prompt. */
@@ -10,6 +13,8 @@ export interface Line {
   readonly wrong?: boolean
   /** Words after the text, each with a click of its own. */
   readonly picks?: readonly { readonly text: string; readonly fill: string }[]
+  /** What the line is about, if its owner can show that itself. */
+  readonly shown?: Shown
 }
 /** What was typed, and the answer to it. */
 export interface Entry {
@@ -19,15 +24,30 @@ export interface Entry {
   readonly lines: readonly Line[]
 }
 
-/** Commands and their answers, oldest first.
+/** The lines in order, and those that are about something shown together. */
+function pieces(lines: readonly Line[]) {
+  const all: (Line | Line[])[] = []
+  for (const line of lines) {
+    const last = all.at(-1)
+    if (!line.shown) all.push(line)
+    else if (Array.isArray(last)) last.push(line)
+    else all.push([line])
+  }
+  return all
+}
+
+/** Commands and their answers, oldest first. Its owner can draw lines that are
+ * about something. Without that they are text like the others.
  *
  * @fires pick-line the text to put at the prompt
  */
 export class CommandLog extends LitElement {
   static override styles = styles
-  static override properties = { entries: { attribute: false }, prompt: {} }
+  static override properties = { entries: { attribute: false }, prompt: {}, draw: { attribute: false } }
   declare entries: readonly Entry[]
   declare prompt: string
+  /** `last` for the newest answer. */
+  declare draw: ((lines: readonly Line[], last: boolean) => unknown) | undefined
 
   constructor() {
     super()
@@ -41,9 +61,16 @@ export class CommandLog extends LitElement {
     const kind = wrong ? 'line wrong' : 'line'
     return fill ? button(kind, fill, body) : html`<div class=${kind}>${body}</div>`
   }
+  private entry({ input, closers, lines }: Entry, last: boolean) {
+    const { draw } = this
+    return html`<div class="entry">
+      ${input ? html`<div class="input"><b>${this.prompt}</b> ${input}${closers ? html`<span class="closers">${closers}</span>` : nothing}</div>` : nothing}${
+        draw ? pieces(lines).map((piece) => Array.isArray(piece) ? draw(piece, last) : this.line(piece)) : lines.map((line) => this.line(line))}</div>`
+  }
   protected override render() {
-    return html`<div role="log" aria-label="Answers">${this.entries.map(({ input, closers, lines }) => html`<div class="entry">
-      ${input ? html`<div class="input"><b>${this.prompt}</b> ${input}${closers ? html`<span class="closers">${closers}</span>` : nothing}</div>` : nothing}${lines.map((line) => this.line(line))}</div>`)}</div>`
+    const { entries } = this, newest = entries.at(-1)
+    // An answer never changes. A long session draws only the new one.
+    return html`<div role="log" aria-label="Answers">${repeat(entries, (entry) => entry, (entry) => guard([entry, this.prompt, this.draw], () => this.entry(entry, entry === newest)))}</div>`
   }
 }
 customElements.define('command-log', CommandLog)

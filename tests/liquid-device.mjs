@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { checkBeaker } from './liquid-beaker.mjs'
 
@@ -87,10 +88,10 @@ export async function checkLiquids(page, browser, code) {
   const slider = name => face.getByRole('slider', { name, exact: true })
   const choice = name => face.getByRole('combobox', { name, exact: true })
   const photo = () => scope.locator('canvas').evaluate(canvas => canvas.toDataURL())
-  const feedback = async changes => {
+  const feedback = async (changes, rates = {}) => {
     // A new animation tick alone must never count as feedback. Keep the same
     // paused clock and isolate one setting from the live pre-blend frame.
-    const inert = await scope.evaluate(async (glass, edits) => {
+    const inert = await scope.evaluate(async (glass, { edits, rates }) => {
       const { source, running } = glass
       const sheet = glass.shadowRoot.querySelector('canvas')
       const read = async patch => {
@@ -100,6 +101,11 @@ export async function checkLiquids(page, browser, code) {
       }
       glass.running = false
       const base = await read({})
+      const jumps = []
+      for (const [key, value] of Object.entries(rates)) {
+        const sample = await read({ [key]: value })
+        if (sample.some((v, i) => v !== base[i])) jumps.push(key)
+      }
       const missing = []
       for (const [key, value] of Object.entries(edits)) {
         const sample = await read({ [key]: value })
@@ -113,9 +119,10 @@ export async function checkLiquids(page, browser, code) {
       glass.source = source
       glass.running = running
       await glass.updateComplete
-      return missing
-    }, changes)
-    assert.deepEqual(inert, [], 'each live edit changes at least 1% of the paused image')
+      return { missing, jumps }
+    }, { edits: changes, rates })
+    assert.deepEqual(inert.jumps, [], 'a rate change keeps the paused image still')
+    assert.deepEqual(inert.missing, [], 'each live edit changes at least 1% of the paused image')
   }
   const exact = async (label, value) => {
     await button('Edit value · ' + label).click()
@@ -231,11 +238,12 @@ export async function checkLiquids(page, browser, code) {
       if (width === 390) await illustrated(choice('Liquid A'), 'phone', 17)
     }
     await sheet('love', 900)
+    // Mix travel and Film drift are paces. A paused picture stays where it is when they change.
     await feedback({
       liquidMix: 70, mixBias: 1.3, viscosity: 1000, density: 5600, tension: 250, ior: 1.85, absorption: 3.2,
       fluidity: 1.7, mixDrag: 2.5, mixSurface: .75, mixPattern: .51, mixScale: 2.5, mixSwirl: 1.76,
-      mixStretch: 8, mixSpeed: -1.8, mixBoundary: .4, mixFoam: 1.7,
-    })
+      mixStretch: 8, mixBoundary: .4, mixFoam: 1.7,
+    }, { mixSpeed: -1 })
     await picker.selectOption('Ink in ice')
     await sheet('film', 900)
     await verifyDevice('liquid', 13)
@@ -263,9 +271,9 @@ export async function checkLiquids(page, browser, code) {
     await sheet('prism', 270)
     await sheet('prism', 900)
     await feedback({
-      filmNm: 800, oilShine: .3, slickScale: 2, slickRate: -1, slickCurl: 2, slickBreak: .7, slickEdge: 2,
+      filmNm: 800, oilShine: .3, slickScale: 2, slickCurl: 2, slickBreak: .7, slickEdge: 2,
       slickBands: .45, slickMirror: .1, slickRough: .72,
-    })
+    }, { slickRate: -1 })
     await picker.selectOption('Amber current')
     assert.equal(await finish.count(), 0)
     assert.ok(await slider('Marbling').isEnabled())
@@ -330,7 +338,7 @@ export async function checkLiquids(page, browser, code) {
     assert.equal(await get('mixBias'), 0)
     await choice('Liquid A').selectOption('Water')
     await button('LFO A · Viscosity').click()
-    await button('Sidechain · Viscosity').click()
+    await toggleSidechain(button('Sidechain · Viscosity'))
     await button('Map LFO · Liquid B share').click()
     await button('LFO D · Liquid B share').click()
     const pinned = await host.evaluate(el => el.pins.includes('viscosity'))
@@ -370,7 +378,7 @@ export async function checkLiquids(page, browser, code) {
     await exact('Maple light', 20)
     assert.match(await scope.locator('.caption').innerText(), /Very dark maple/)
     assert.equal(await picker.inputValue(), '')
-    await button('Sidechain · Turns').click()
+    await toggleSidechain(button('Sidechain · Turns'))
     await button('LFO C · Thinning').click()
     assert.deepEqual(await host.evaluate(el => el.maps), [
       { key: 'viscosity', bit: 1 }, { key: 'viscosity', bit: 16 }, { key: 'liquidMix', bit: 8 },

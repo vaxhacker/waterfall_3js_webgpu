@@ -1,3 +1,4 @@
+import { landedShare } from '../sim/boil-away'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { landingShape } from '../sim/whitewater'
@@ -47,7 +48,7 @@ export const emptyPond = new Float32Array(4 * (header + sites + homes))
 // Use the steady footprint from landing.wgsl rather than its individual
 // pressure pulses. A long throw or a twisted lip can reach the near shore.
 function plunge(s: Settings) {
-  const flow = riverFlow(s)
+  const flow = riverFlow(s) * landedShare(s)
   if (flow <= 0) return
   const [span, arc, broad, gather, dx, dz, depth, reach] = landingShape(s)
   const speed = Math.sqrt(flow / 10.5)

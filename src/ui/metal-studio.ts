@@ -1,6 +1,6 @@
 import { watchMeter } from './window-stack'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { metalCenter, metalDials } from '../sim/metal-design'
+import { metalCenter, metalDials, metalTones } from '../sim/metal-design'
 import { busAudible, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -8,16 +8,7 @@ import { drawRibbon } from './metal-ribbon'
 import './stereo-meter'
 import styles from './styles/metal-studio.css'
 
-const tones = {
-  'Cold steel': metalDials.defaults,
-  'Lathe': { audioMetalDepth: 220, audioMetalRate: 1.66, audioMetalFocus: 8.2, audioMetalRatio: 3.5 },
-  'Sheet brass': { audioMetalDepth: 720, audioMetalRate: .17, audioMetalFocus: 1.4, audioMetalRatio: 7.2 },
-  'Saw teeth': { audioMetalDepth: 1200, audioMetalRate: 1.2, audioMetalFocus: 5.5, audioMetalRatio: 9.5 },
-  'Wire whistle': { audioMetalDepth: 1060, audioMetalRate: .11, audioMetalFocus: 11, audioMetalRatio: 2.1 },
-  'Steady hiss': { audioMetalDepth: 0, audioMetalRate: .41, audioMetalFocus: 1.8, audioMetalRatio: 6 },
-} satisfies Record<string, typeof metalDials.defaults>
-
-const presetTip = 'Set the sweep, focus and ring ratio together. Keeps the Metal level, Root pitch and mixer settings.'
+const presetTip = 'Set the sweep, focus and ring ratio together. Keeps a level you set, Root pitch and mixer settings.'
 const dryTip = 'Metal dry peaks after inserts, pan and Dry gain. Sends and Master are separate.'
 const depthTip = metalDials.advice.audioMetalDepth +
   ' Drag up on the metal, tap the right scale or use the arrow keys. Shift slows a drag. Escape cancels. Double-click to reset.'
@@ -207,7 +198,7 @@ export class MetalStudio extends InstrumentPanel {
       <header>
         <h2 aria-label="Metal">${logo}</h2>
         <span>Ring-modulated noise</span>
-        <preset-picker instant compact subject="Metal tone" .recipes=${tones}
+        <preset-picker instant compact subject="Metal tone" level="audioNoise" .recipes=${metalTones}
           .settings=${this.authored} .hint=${presetTip}></preset-picker>
       </header>
       <div class="body">

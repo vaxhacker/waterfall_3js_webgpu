@@ -11,18 +11,20 @@ const known = new WeakMap<Terrain, { scene: Settings; trunks: readonly TreeTrunk
 
 /** Where the trees of a scene stand: palms, pines and mangroves. Nothing that
  * only changes how they look moves these. */
-export function treeTrunks(s: Settings, terrain: Terrain): readonly TreeTrunk[] {
-  const scene = authoredSettings(s), last = known.get(terrain)
+export function treeTrunks(s: Settings, ground: Terrain): readonly TreeTrunk[] {
+  // Only palms step aside for the rock of a slope. All others keep their places on the land without it.
+  const terrain = ground.bare ?? ground
+  const scene = authoredSettings(s), last = known.get(ground)
   if (last?.scene === scene) return last.trunks
   const trunks: TreeTrunk[] = [], roots = new Float32Array(4 * 32), pines = scene.foliage && scene.pines > 0 && scene.palms < palms
   if (scene.palms >= 1 || pines) rootedPatches(scene, terrain, roots)
-  if (scene.palms >= 1) for (const [i, stand] of findGround(scene, terrain, palmRoots(scene, terrain, roots)).entries()) if (stand) {
+  if (scene.palms >= 1) for (const [i, stand] of findGround(scene, ground, palmRoots(scene, ground, roots)).entries()) if (stand) {
     const { x, z, toward: [across, along] } = stand
     // As high as a deer stands, a trunk has leaned this far at most.
     trunks.push({ x, z, near: .25, palm: growPalm(scene, i, stand) }, { x: x + .3 * across, z: z + .3 * along, near: .25 })
   }
   if (pines) for (let i = 0; i < palms; i++) if (roots[4 * i + 1]! > -50) trunks.push({ x: roots[4 * i]!, z: roots[4 * i + 2]!, near: .25, pine: i >= scene.palms && i < scene.palms + scene.pines })
   if (scene.mangroves >= 1) for (const { x, z } of mangroveSites(scene, terrain).slice(0, Math.round(scene.mangroves))) trunks.push({ x, z, near: .4 })
-  known.set(terrain, { scene, trunks })
+  known.set(ground, { scene, trunks })
   return trunks
 }

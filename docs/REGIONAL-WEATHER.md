@@ -2,19 +2,29 @@
 
 Open **Apps → Local Forecast** and choose a **Weather preset**. The change is immediate. Use the same waterfall to compare fine rain on the pool, wind pushing through leaves, low mist around stone and snow moving past the lens.
 
-[![Local Forecast with a ten-minute storm curve and the current waterfall](reviews/studio-26/forecast.png)](reviews/FACEPLATES-26.md)
+![Squall line at its peak in Local Forecast. The Clouds reading is 98% and the Storm clouds control is set to 100%.](reviews/weather/forecast.png)
 
 ## Make a front pass through
 
-**Passing shower** repeats every 45 seconds. **Overnight snow** stretches to two hours. Pick one of the eight **Weather cycles** or turn on **Repeat storm** for your own weather. Build, Peak, Clear and Dry interval set the lengths of each stage. Drag across the time graph to set the cycle offset. The arrow keys also adjust it. The forecast runs on simulation time.
+**Passing shower** repeats every 45 seconds. **Overnight snow** stretches to two hours. Pick one of the ten **Weather cycles** or turn on **Repeat storm** for your own weather. Choosing a cycle starts its shower right away, even in a long-running scene. Build, Peak, Clear and Dry interval set the lengths of each stage. Drag across the time graph or use the arrow keys to change the cycle offset. The forecast runs on simulation time.
 
-Set cold air and **Settled snow** above zero to grow a layer over the static snow already in a scene. Warming the air leaves moisture that can outlast the flakes. For measurement details see [weather over the whole valley](reviews/FACEPLATES-26.md).
+Compare **Sunshower** and **Squall line** from the same viewpoint. Watch the light on the waterfall and the cloud reflections in the pool. **Storm clouds** sets the strength of the moving cloud layer. **Clouds** below the graph shows its current strength as precipitation builds and clears. Drag **Storm clouds** to zero to keep the original sky and light while rain falls.
+
+| Sunshower | Squall line |
+| --- | --- |
+| ![Warm light reaches the moss through fine rain at Hidden Sanctuary](reviews/weather/sunshower.webp) | ![Dark clouds over Hidden Sanctuary with rain blowing across the falls](reviews/weather/squall-line.webp) |
+
+Look down at a quiet stretch of water during **Miamist · Cloudburst**. A drop makes a small ring and can throw a few beads into the air. Switch **Weather** to **Hail** for a harder impact or **Drizzle** for finer ripples. The rings fade as ice takes over the pool.
+
+![Small rings and splash beads spreading across the pool in Rain in Stillness during a cloudburst](reviews/weather/pool.webp)
+
+Choose **Lake effect**, set **Air temp.** below freezing and raise **Settled snow** to grow a layer over the snow already in the scene. Warm the air to 2 °C to turn new flakes into water. Moisture can outlast the snow. For measurement details see [weather over the whole valley](reviews/FACEPLATES-26.md).
 
 ## Try regional conditions
 
 - Compare **Miamist · Sea breeze** with **Miamist · Cloudburst**. Drag **Crosswind** through zero and watch the measured wind change sign. **Side drift** angles the rain independently of the plants.
 - Choose **Sapporoa · Snow squall** for blowing snow. Adjust **Snow fluffiness** and **Particle size**. Change **Weather** to **Clear** to stop precipitation and keep the wind.
-- The strip below the graph shows wind, gust, mist, wetness and the rate of impacts on the pool. Pausing the scene stops the clock.
+- The strip shows wind, gusts, cloud strength and the rate of pool impacts. The other two readings show drift and fall speed during precipitation, then mist and wetness when dry. Pausing the scene stops the clock.
 - Each preset begins with lightning off. **Lightning** sets strike intensity here. **Explorer → World → Lightning** sets the pattern, timing, position and afterglow.
 
 [![Blowing snow between pines](reviews/studio-26/323-whiteout.png)](reviews/studio-26/323-whiteout.png)
@@ -36,6 +46,4 @@ The names are fictional. Each snapshot interprets a regional pattern using the s
 | Mumbayou | Slanting monsoon rain, spray and saturated stone | [Municipal Corporation of Greater Mumbai, City Profile](https://dm.mcgm.gov.in/assets/pdf/city_profile.pdf#page=5) |
 | Yellowknell | Clear cold air or sparse windblown grains | [Northwest Territories, Yellowknife winter conditions](https://www.gov.nt.ca/en/newsroom/wally-schumann-cold-weather-testing-yellowknife-airport) |
 
-Every preset sets precipitation type, intensity, slant, fall speed, particle size, fluffiness, wind, gust strength and period, sway speed, mist drift, mist, ground haze, atmosphere and wetness. The weather leaves the camera, liquid, temperature, ice accumulation, terrain, palette, audio controls and sky imagery as authored. Wind and raindrops can still drive sound through scene signals.
-
-The [1.5 plan](release/ROADMAP.md#15) extends these snapshots into evolving weather fronts.
+Regional presets start steady, even during a dry interval. Turn **Repeat storm** back on to use the previous timing. Each place sets precipitation, storm clouds, wind, gusts, sway, mist, ground haze, atmosphere and wetness. The camera, liquid, temperature, ice settings, terrain, palette, audio controls and selected backdrop stay as authored. Wind and raindrops can still drive sound through scene signals.

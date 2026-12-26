@@ -65,9 +65,10 @@ export function shuffle(deer: Deer, { steps, haste }: Mind, time: number, live: 
     sway[1] += (hind ? .012 : -.014) * withers * free
     if (hind) hips -= .05 * sign * free
     else shoulders -= .045 * sign * free
-    if (since > 0 && since < lasts) return swinging(from, to, since / lasts, hind, .7 * live, strideOf(deer) * (hind ? .06 : .085), slope)
+    const toe = .35 * .7 * live, load = .5 - .3 * free
+    if (since > 0 && since < lasts) return swinging(from, to, since / lasts, hind, .7 * live, strideOf(deer) * (hind ? .06 : .085), slope, toe, load)
     const { x, y, z } = since > 0 ? to : from
-    return { x, y, z, tip: slope({ x, z }) + (since > 0 ? 0 : .35 * .7 * live * smooth(-.14, 0, since)), fold: 0, load: .5 - .3 * free }
+    return { x, y, z, tip: slope({ x, z }) + (since > 0 ? 0 : toe * smooth(-.14, 0, since)), fold: 0, load }
   }) as unknown as DeerPose['feet']
   const sine = sin(deer.heading), cosine = cos(deer.heading), x = deer.x + body.ahead * sine + body.left * cosine, z = deer.z + body.ahead * cosine - body.left * sine
   const { y, pitch, roll } = settleOver(heights, tall)
@@ -79,7 +80,7 @@ export function shuffle(deer: Deer, { steps, haste }: Mind, time: number, live: 
     foot.z = z + grown * (foot.z - z)
     foot.y = ground(foot.x, foot.z) + grown * up
   }
-  return { x, y, z, heading: deer.heading + body.turned, feet, pitch, roll, rise: strideOf(deer) / size * -.013, bend: 0, sway, hips, shoulders, nod: 0 }
+  return { x, y, z, heading: deer.heading + body.turned, feet, pitch, roll, rise: withers * 1.04 * -.013, bend: 0, sway, hips, shoulders, nod: 0 }
 }
 /** A part of a way that a deer goes without a stop. */
 interface Run { path: Path; from: number; to: number; at: number; until: number; pace: number; starts: number; stops: number }

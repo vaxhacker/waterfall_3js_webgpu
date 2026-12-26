@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkPhilter(page) {
@@ -65,7 +66,7 @@ export async function checkPhilter(page) {
     await button('Pin Filter').click()
     await button('Pin Pixel block').click()
     await button('LFO A · Filter strength').click()
-    await button('Sidechain · Pixel block').click()
+    await toggleSidechain(button('Sidechain · Pixel block'))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'filter'],
       ['pin-setting', 'pixel'],

@@ -1,3 +1,4 @@
+import { landedShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { envelope, type CascadeTransit } from './cascade'
@@ -18,7 +19,7 @@ export type DyeLanding = Float32Array<ArrayBuffer>
 /** Invert landing() at the center of pressure and apply the designer's
  * folds from sculptFall(). Use the wave solver's delayed discharge,
  * curved lip, helical axis, pleats and width. */
-export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
+export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, { foamDrift, foamFilm }: Pick<Settings, 'foamDrift' | 'foamFilm'> = s) {
   const shape = designerUniforms(s)
   const [half, arc, broad, step, ax, az, depth, reach] = landingShape(s, shape)
   const q = riverFlow(s)
@@ -29,11 +30,20 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
   const z = -3.14 + (1 - step) * reach * (1.48 + .75 * speed) + 3.02 * step
   const span = Math.max(.19, half * (1 + .87 * (speed - 1) * thaw) + .48 * broad + .41 * arc + .11)
   const bend = (u: number) => .62 * arc * (1 - Math.cos(1.365 * signed(u))) + .13 * broad * Math.sin(6 * u)
-  const film = s.foamFilm
   const whirl = whirlField(s)
-  const roll = Math.sqrt(flow * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
-  const scale = s.foamDrift * thaw / syrupDrag(s)
-  const { foamCurl, current } = s
+  // The original discharge sets the throw. Only the surviving liquid
+  // drives the roller, independently of any current or whirlpool.
+  const roll = Math.sqrt(flow * landedShare(s) * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
+  const scale = foamDrift * thaw / syrupDrag(s)
+  const { foamCurl, current, whirlX, whirlZ, whirlRadius } = s
+  // The same two shoulder rolls as foam-state.wgsl. Compute their
+  // centers and radii once per step for all the landed pigment.
+  const shoulder = (side: number) => {
+    const surge = Math.sin(1.73 * time + side * 1.94)
+    const radius = Math.max(.14, Math.min(.39 * span, .72 * depth)) * (1 + .13 * surge)
+    return { a: side * (.84 + .08 * surge), b: 1.02 + .26 * Math.sin(1.17 * time + side), radius, side }
+  }
+  const shoulders = roll && foamCurl ? [shoulder(-1), shoulder(1)] : []
   const swing = syrupSwing(s, transit.cycles, transit.coilLead(s))
   swing.sway *= s.dyeFoot / 100
   swing.radius *= s.dyeFoot / 100
@@ -62,15 +72,21 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
       const a = (dx * ax + dz * az) / span
       const b = (-dx * az + dz * ax - bend(a)) / depth
       const strength = roll / (1 + .43 * (a * a + b * b))
-      const e = 6.3 * a + 1.15 * time + b, f = 3.24 * b - 1.1 * time
-      const along = strength * (.87 * signed(a) + .84 * foamCurl * Math.sin(e) * Math.cos(f))
-      const forward = strength * (1.51 * Math.max(-.48, Math.min(1, 4 * b + .54)) -
-        .84 * foamCurl * Math.cos(e) * Math.sin(f)) + current
+      let along = strength * .87 * signed(a)
+      let forward = strength * 1.51 * Math.max(-.48, Math.min(1, 4 * b + .54)) + current
+      if (Math.abs(a) < 3 && Math.abs(b) < 5) {
+        for (const core of shoulders) {
+          const rx = (a - core.a) * span / core.radius, rz = (b - core.b) * depth / core.radius
+          const spin = roll * foamCurl * 1.16 * core.side * Math.exp(.5 * (1 - rx * rx - rz * rz))
+          along += spin * rz
+          forward -= spin * rx
+        }
+      }
       let vx = ax * along - az * forward
       let vz = az * along + ax * forward
       if (whirl.speed) {
-        const rx = (px - s.whirlX) / s.whirlRadius, rz = (pz - s.whirlZ) / s.whirlRadius
-        const force = film * Math.exp(.5 * (1 - rx * rx - rz * rz))
+        const rx = (px - whirlX) / whirlRadius, rz = (pz - whirlZ) / whirlRadius
+        const force = foamFilm * Math.exp(.5 * (1 - rx * rx - rz * rz))
         vx -= force * (whirl.speed * rz + whirl.draw * rx)
         vz += force * (whirl.speed * rx - whirl.draw * rz)
       }
@@ -94,6 +110,15 @@ export function dyeTravel(landing: DyeLanding) {
     return Math.hypot(x - ax - t * lx, z - az - t * lz)
   }
   return {
+    width: Math.hypot(lx, lz),
+    pitch,
+    swingWidth: 2.2 * radius + .23 * sway,
+    /** Interpolate the recorded landing, including the swing of a
+     * viscous cord. Only use this chord near a known contact. */
+    contact(u: number, cord = u) {
+      const offset = syrupFoot(swing, cord)
+      return { x: ax + (u + .5) * lx + offset.x, z: az + (u + .5) * lz + offset.z }
+    },
     /** Straight out from the landing. */
     ahead: { x: -lz / Math.sqrt(line), z: lx / Math.sqrt(line) },
     distance({ x, z }: { x: number; z: number }) {

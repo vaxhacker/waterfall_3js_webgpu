@@ -1,0 +1,18 @@
+:host {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 6% 58% at 78% 28%, #b6e4cd21, transparent 95%),
+    radial-gradient(ellipse 25% 48% at 75% 39%, #47b9c753, transparent),
+    radial-gradient(ellipse 78% 57% at 50% 70%, #85e5dfcc, #27758399 36%, transparent 80%),
+    linear-gradient(116deg, #0c1722 4%, #142d38 28%, #194554 41%, #102731 51%, #112934 71%, #071721);
+}
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+:host::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0003, transparent 5% 95%, #0003),
+    radial-gradient(ellipse 76% 57% at 50% 44%, transparent 52%, #020f2338 96%);
+}

@@ -1,4 +1,5 @@
 export const photoEdges = [0, 1920, 3840, 7680, 11520, 15360] as const
+export const photoBounces = [1, 2, 3, 4, 6] as const
 export const photoSamples = [1, 2, 4, 8, 16, 32, 64, 128] as const
 
 export const shutterCurves = ['Even', 'Soft edges', 'Front sync', 'Rear sync', 'Strobe'] as const
@@ -28,6 +29,8 @@ export type PhotoOptions = {
   edge: (typeof photoEdges)[number]
   samples: (typeof photoSamples)[number]
   budget: keyof typeof photoBudgets
+  pathTracing?: boolean
+  bounces?: (typeof photoBounces)[number]
   shutter?: keyof typeof photoShutters
   curve?: ShutterCurve
 }
@@ -40,6 +43,8 @@ export interface PhotoPlan {
   readonly samples: number
   readonly stride: number
   readonly exposures: number
+  readonly pathTracing?: boolean
+  readonly bounces?: number
   readonly duration?: number
   readonly curve?: ShutterCurve
 }
@@ -56,21 +61,23 @@ export function photoPlan(
 ): PhotoPlan {
   if (
     ![sourceWidth, sourceHeight].every((x) => Number.isSafeInteger(x) && x > 0 && x <= 32768) ||
+    (options.pathTracing !== undefined && typeof options.pathTracing !== 'boolean') ||
     !photoEdges.includes(options.edge) ||
+    (options.bounces !== undefined && !photoBounces.includes(options.bounces)) ||
     !photoSamples.includes(options.samples) ||
     !Object.hasOwn(photoBudgets, options.budget) ||
     (options.shutter !== undefined && !Object.hasOwn(photoShutters, options.shutter)) ||
     (options.curve !== undefined && !shutterCurves.includes(options.curve))
   )
     throw Error('Invalid photo settings')
-  const duration = photoShutters[options.shutter ?? 'Frozen']
+  const duration = options.pathTracing ? 0 : photoShutters[options.shutter ?? 'Frozen']
   // Integrate at least 32 instants per simulated second, and never
   // exceed the fixed-step budget in one submission. Ray counts stay
   // powers of two so the subpixel permutation remains uniform.
   const curve = options.curve ?? 'Even'
   const minimum = curve === 'Strobe' ? 16 : curve === 'Even' ? 2 : 4
   const samples = photoSamples.find(
-    (n) => n >= options.samples && (!duration || n >= Math.max(minimum, duration * 32)),
+    (n) => n >= (options.pathTracing ? Math.max(8, options.samples) : options.samples) && (!duration || n >= Math.max(minimum, duration * 32)),
   )!
   const longest = Math.max(sourceWidth, sourceHeight)
   const scale = (options.edge || Math.min(15360, longest)) / longest
@@ -99,6 +106,7 @@ export function photoPlan(
     passHeight: Math.ceil(height / stride),
     samples,
     exposures: samples * stride * stride,
+    ...(options.pathTracing && { pathTracing: true, bounces: options.bounces ?? 3 }),
     ...(duration && { duration, curve }),
   }
 }
@@ -125,6 +133,7 @@ export function shutterWeight(p: PhotoPlan, sample: number) {
 export type FilmOffset = {
   x: number
   y: number
+  pathSample?: number
   batch?: symbol
   motion?: { first: boolean; elapsed: number }
 }
@@ -147,6 +156,7 @@ export function photoSample(p: PhotoPlan, layer: number, sample: number): FilmOf
   const sx = (sample + 0.5) / n
   const sy = (((sample * step + Math.floor(n / 4)) % n) + 0.5) / n
   return {
+    ...(p.pathTracing && { pathSample: sample }),
     x: (layer % p.stride) + sx - 0.5 * p.stride,
     y: Math.floor(layer / p.stride) + sy - 0.5 * p.stride,
     // Repeat exactly the same temporal strata for every spatial layer.
@@ -166,6 +176,17 @@ export function photoProjection(p: PhotoPlan, offset: FilmOffset) {
     translateX: (p.width - w - 2 * offset.x) / w,
     translateY: (h - p.height + 2 * offset.y) / h,
   }
+}
+
+/** The same map for a pass over a finished picture: scale and shift from the
+ * uv of one tile to that of the whole photo. On screen both are the same. */
+export function photoWindow(film?: { plan: PhotoPlan; offset: FilmOffset }) {
+  if (!film) return [1, 1, 0, 0]
+  const { plan: p, offset } = film
+  return [
+    (p.passWidth * p.stride) / p.width, (p.passHeight * p.stride) / p.height,
+    offset.x / p.width, offset.y / p.height,
+  ]
 }
 
 export type PhotoProgress = {

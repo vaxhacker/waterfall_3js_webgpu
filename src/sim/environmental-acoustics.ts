@@ -1,3 +1,7 @@
+import { followsScene } from './field-mic-design'
+import { sceneBase } from './scene-base'
+import { sceneFrame } from './scene-frame'
+import { poolAxis, poolHead, resortPlan } from './resort'
 import { sheetWind } from './decompression'
 import { echoKeys } from './environmental-design'
 import { riverFlow } from './discharge'
@@ -47,6 +51,13 @@ function survey(ground: Ground) {
 // rescan, and dropping the scene also releases the survey.
 const banks = new WeakMap<Ground, ReturnType<typeof survey>>()
 function geometry(s: Settings, ground?: Ground) {
+  if (sceneBase(s) === 'pool') {
+    const { half, end } = resortPlan(s)
+    return {
+      left: poolAxis - half, right: poolAxis + half, back: poolHead, front: end,
+      height: 6.48, cover: 0, coverage: [0.14, 0.14, 0.84 * s.resortWeir / 6.35, 0.14],
+    }
+  }
   let scan = ground && banks.get(ground)
   if (ground && !scan) {
     scan = survey(ground)
@@ -90,7 +101,7 @@ function geometry(s: Settings, ground?: Ground) {
 // Approximate broadband energy loss per encounter. These are voicing
 // choices for the rendered materials, not measured acoustic coefficients.
 function materialLoss(s: Settings) {
-  if ((!s.hallBypass && s.hallBays) || s.cityWorks) return 0.074
+  if (sceneBase(s) === 'pool' || (!s.hallBypass && s.hallBays) || s.cityWorks) return 0.074
   switch (s.bed) {
     case 'Sand':
     case 'Clay':
@@ -106,12 +117,17 @@ function materialLoss(s: Settings) {
 
 export const surfaces = ['Left bank', 'Right bank', 'Spillway', 'Far bank', 'Roof', 'Pool'] as const
 type Room = ReverbSettings & { audioTempo: number }
-export type AreaResponse = ReturnType<typeof reflections> & { forReverb(room: Room): AreaResponse }
+export type AreaResponse = ReturnType<typeof reflections> & {
+  forReverb(room: Room): AreaResponse
+  atMic(x: number, depth: number, height: number): ReturnType<typeof reflections>['taps']
+}
 
 // Look only at explicit strips. Legacy scenes never need to poll every
 // possible insert to decide whether to survey the terrain.
 export function needsArea(s: Settings, includeMaster = true) {
   if (s.audioArea > 0) return true
+  if (s.audioFieldRigEnable >= .5 && followsScene(s.audioFieldRigSpace) &&
+      s.audioFieldRigMix > 0) return true
   for (const name in s.effectChains) {
     const id = name as TrackId
     if (id === 'Master' && !includeMaster) continue
@@ -123,18 +139,27 @@ export function needsArea(s: Settings, includeMaster = true) {
 // Keep a common view of the world and camera while letting each insert
 // choose its own listener, wall treatment and source. No scene copies.
 export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener) {
+  s = sceneFrame(s)
   function forReverb(room: Room): AreaResponse {
-    return Object.assign(reflections(s, room, ground, camera), { forReverb })
+    const area = reflections(s, room, ground, camera)
+    function atMic(side: number, depth: number, height: number) {
+      // Match the stand map. A listener faces upstream, independent of
+      // camera movement. Keep the bank inside even a short enclosed hall.
+      const [lo, hi] = area.bounds
+      const x = mix(lo[0], hi[0], .08 + .84 * side)
+      const z = Math.min(hi[2] - .05, area.source[2] + .8 + (1 - depth) * Math.min(8.5, Math.max(0, hi[2] - area.source[2] - .85)))
+      return reflections(s, room, ground, { position: { x, y: height, z }, matrixWorld: { elements: [1, 0, 0] } }, 1).taps
+    }
+    return Object.assign(area, { forReverb, atMic })
   }
   return forReverb(s)
 }
 
 /** One finite image-source reflection per face plus a diffuse decay estimate.
  * Sound and the silent detector share these lengths, losses and travel times. */
-function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaListener) {
+function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaListener, listen = room.audioListen / 100) {
   const g = geometry(s, ground)
   const wet = room.audioImmersion / 100
-  const listen = room.audioListen / 100
   const size = room.audioSize / 100
   const surface = (1 - materialLoss(s)) * (1 - (0.82 * room.audioAbsorb) / 100)
   const air = 343 * Math.sqrt((273.15 + s.airTemp) / 293.15)

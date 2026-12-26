@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
@@ -205,7 +206,8 @@ async function checkRouting(host) {
     assert.equal(await button(`Pin Beat ${n} velocity`).count(), 1)
   }
   const name = 'Beat 8 velocity'
-  for (const action of ['Pin ', 'LFO A · ', 'Sidechain · ']) await button(action + name).click()
+  for (const action of ['Pin ', 'LFO A · ']) await button(action + name).click()
+  await toggleSidechain(button('Sidechain · ' + name))
   await button(`LFO B · ${name}`).press('ArrowDown')
   const field = velocity.getByLabel(`LFO B amount · ${name}`, { exact: true })
   await field.press('Home')

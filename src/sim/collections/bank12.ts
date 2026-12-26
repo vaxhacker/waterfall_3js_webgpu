@@ -313,6 +313,7 @@ export const bank12 = {
     audioMixSynthPan: -8,
   },
   'Radio at the Narrows': {
+    sideJets: 0,
     audioSynth: 60,
     audioBreakFall: 368,
     audioCycle: 8.6,
@@ -327,6 +328,7 @@ export const bank12 = {
     fallPleat: 0.19,
   },
   'Two Signals West': {
+    sideJets: 0,
     audioSynth: 55,
     audioBreakHats: 44,
     audioCycle: 8.6,

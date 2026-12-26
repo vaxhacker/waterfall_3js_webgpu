@@ -9,6 +9,9 @@ export const bank04 = {
     skyPower: 0.63,
     moonX: 14.6,
     moonY: 22.6,
+    // Bring the side streams over the ledges so they reach the pool.
+    reach: 1.6,
+    fallGather: 30,
     fallLace: 1.1,
     fallShear: 1.13,
     impactMist: 44,
@@ -40,6 +43,7 @@ export const bank04 = {
     stars: 0.66,
     zonePoolBrightness: -0.8,
     zoneSheetBrightness: -0.14,
+    reach: 1.34,
     whirlFoam: 2,
     whirlRadius: 1.4,
     whirlX: -0.5,

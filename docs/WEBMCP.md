@@ -48,6 +48,10 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 
 `automate_setting` takes one of the four LFOs that nothing else uses. If all are in use, it says what each one moves, and the agent can share one. To follow music, you have to connect a microphone, tab or file in **Input** first. An agent can open the window but not choose for you.
 
+When **Input** is set to **Water**, its four lanes are named `water_input`, `water_crest`, `water_impact` and `water_spray`. These lanes follow the selected input. For an independent scene sensor, use its name and set `hits` to true for a trigger or leave it off for a continuous level.
+
+Searches, `read_events` and the list in `read_history` return ten results by default. Set `limit` to a whole number from 1 to 50. If the response includes `nextOffset`, pass it as `offset` with the same search and sort order to get the next page. Live lists can change between reads.
+
 A saved macro preset belongs to the scene on screen, not to your browser. A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
 
 Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step. A wrong name or value changes nothing, and the answer says what is accepted.

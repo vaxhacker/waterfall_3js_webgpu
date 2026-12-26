@@ -52,6 +52,17 @@ function section(t: number): Section {
   return [sample(0), sample(1), sample(2), sample(3)]
 }
 
+/** The middle and the half axes of the eye socket on one side, before the carving is stretched. */
+export function orbit(s: Settings, side: number) {
+  const scale = orbitScale(s, side)
+  return {
+    x: 0.996 + 0.05 * s.maskOdd * side,
+    y: 2.04 + 0.178 * s.maskOdd * side,
+    rx: 0.743 * scale,
+    ry: 0.668 * scale,
+  }
+}
+
 export function gargoyle(s: Settings, tri: Triangle<Finish>, preview = false) {
   if (!s.maskScale) return
   const odd = s.maskOdd,
@@ -59,17 +70,8 @@ export function gargoyle(s: Settings, tri: Triangle<Finish>, preview = false) {
   const armor = s.maskRegalia > 0 ? 1 : 0
   const count = Math.round(s.maskFangs)
   const point = carving(s)
-  function orbit(side: number) {
-    const scale = orbitScale(s, side)
-    return {
-      x: 0.996 + 0.05 * odd * side,
-      y: 2.04 + 0.178 * odd * side,
-      rx: 0.743 * scale,
-      ry: 0.668 * scale,
-    }
-  }
-  const left = orbit(-1),
-    right = orbit(1)
+  const left = orbit(s, -1),
+    right = orbit(s, 1)
 
   // A pear-shaped aperture cleaves the front below a projecting nasal
   // spine. Each orbit sits inside a broad, keyed shelf of bone. The top

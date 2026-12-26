@@ -47,7 +47,9 @@ export async function checkSkyboxBrowser(page) {
         }
         return {
           picture: strip(bounds.x + 10, bounds.y + 10, bounds.width - 20, bounds.height * 0.78),
-          scene: strip(16, 218, Math.min(180, bounds.x - 60), 380),
+          // The left bank in Hidden Sanctuary is covered by foliage. Sample
+          // the exposed sky above the toolbar, clear of both the app and its shadow.
+          scene: strip(frame.width / 3, 1, frame.width / 3, 18),
         }
       },
       { png: image.toString('base64'), bounds },
@@ -167,9 +169,12 @@ export async function checkSkyboxBrowser(page) {
   await button('Close SKYYB0X1000').click()
   await shell.waitFor({ state: 'detached' })
   assert.deepEqual(await snapshot(), finish)
-  const search = root.getByLabel('Search settings', { exact: true })
+  const explorer = root.locator('studio-window#explorer')
+  if (!await explorer.isVisible()) await root.getByRole('button', { name: 'Explorer', exact: true }).click()
+  if (await explorer.evaluate(el => el.folded)) await explorer.getByRole('button', { name: 'Expand Explorer' }).click()
+  const search = explorer.getByLabel('Search settings', { exact: true })
   await search.fill('stadium sky')
-  await root.getByRole('button', { name: 'Apps › SKYYB0X1000 · Skybox', exact: true }).click()
+  await explorer.getByRole('button', { name: 'Apps › SKYYB0X1000 · Skybox', exact: true }).click()
   await app.locator('flow-select select:focus').waitFor()
   assert.deepEqual(await snapshot(), finish)
   await button('Close SKYYB0X1000').click()

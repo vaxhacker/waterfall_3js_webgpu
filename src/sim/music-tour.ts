@@ -59,13 +59,13 @@ export const musicTour: Tour = {
     }),
     shot('Peacock Boundary', juliaGlass, 15, 34, {
       juliaX: -0.8, juliaY: 0.156, julia: 0.31, orbitTrap: 0.55, orbitBands: 1.74, orbitTurn: 38,
-      exposure: 0.08, orbitLight: 1.02, orbitHold: 0.61, tintWaterAmount: 62, tintWaterHue: 286,
-      frameRadius: 9.8, frameYaw: 18, framePitch: 24, frameY: 2.03, frameZ: 0.2,
+      exposure: 0.6, orbitLight: 1.02, orbitHold: 0.61, tintWaterAmount: 62, tintWaterHue: 286,
+      frameRadius: 12.6, frameYaw: 10, framePitch: 12, frameY: 2.03, frameZ: 0.2,
       tintStoneAmount: 36, tintStoneHue: 281, tintStoneSaturation: 72, tintStoneLightness: 48,
       bloom: 24, glowInk: 0.1, glowInkHue: 278,
     }),
     shot('Glass Harmonica', afterimage, 13, -18, {
-      demoMix: 0.62, julia: 0.24, orbitLight: 1.1, orbitLens: 0.65, shutter: 0.54, trailColor: 0.79,
+      julia: 0.24, orbitLight: 1.1, orbitLens: 0.65, shutter: 0.54, trailColor: 0.79,
       glowInk: 0.14, glowInkHue: 222, glitter: 320, glitterGain: 0.52, glitterHue: 211,
       tintWaterAmount: 75, tintWaterHue: 210, tintWaterSaturation: 86,
       tintStoneAmount: 59, tintStoneHue: 281, tintStoneSaturation: 71,

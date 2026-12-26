@@ -21,7 +21,10 @@ const { outputFiles } = await build({
       export { appNotes } from './src/ui/app-notes'
       export { sceneActivity } from './src/ui/app-activity'
       export { instrumentFor, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
-      export { defaults } from './src/sim/settings'
+      export { controls, defaults } from './src/sim/settings'
+      export { formationKeys } from './src/ui/cliffz-app'
+      export { otherLocations } from './src/ui/setting-locations'
+      export { markers, moved, handles, sectionWidth, sectionHeight } from './src/ui/cliffz-section'
     `,
   },
   plugins: [
@@ -70,6 +73,23 @@ test('its light and its settings lead to it', () => {
   assert.ok(m.instrumentFor('poppies') === 'opium' && m.instrumentFor('palms') === 'frondz')
 })
 
+test('surface tension starts at the drop, while a closed A leads to the mix control', () => {
+  for (const term of ['water surface tension', 'capillary length', 'meniscus', 'wetting', '#tension'])
+    assert.equal(m.findApps(term).ids[0], 'tension')
+  for (const key of ['tension', 'contactAngle', 'capillaryWaves']) assert.equal(m.instrumentFor(key, m.defaults), 'tension')
+  assert.equal(m.instrumentFor('tension', { ...m.defaults, liquidMix: 100 }), 'liquid')
+  assert.equal(m.sceneActivity('tension', m.defaults), '')
+  assert.equal(m.sceneActivity('tension', { ...m.defaults, tension: 39 }), '39 mN/m')
+  assert.equal(m.sceneActivity('tension', { ...m.defaults, contactAngle: 105 }), '105°')
+  assert.equal(m.sceneActivity('tension', { ...m.defaults, capillaryWaves: .8 }), '0.8× ripples')
+})
+
+test('the switcher lives in the editors and picture controls belong to Video effects', () => {
+  assert.ok(!m.findApps().ids.includes('toaster'))
+  assert.equal(m.instrumentFor('vtMosaic', m.defaults), 'videofx')
+  assert.equal(m.sceneActivity('videofx', { ...m.defaults, vtMosaic: 48 }), 'Video effects')
+})
+
 test('every defined app stands in the menu once, and its element is loaded', async () => {
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
@@ -87,4 +107,41 @@ test('every defined app stands in the menu once, and its element is loaded', asy
         files.some((text) => text.includes(`define('${element}'`)),
         `${element} is not in instrument-studios.ts`,
       )
+})
+
+test('a live microphone and the virtual microphones stay searchable in their original groups', () => {
+  const matches = m.findApps('microphone')
+  assert.ok(matches.ids.includes('field') && matches.ids.includes('input'))
+  assert.equal(matches.keyword, 'input')
+  assert.equal(m.findApps('microphones').keyword, 'field')
+  assert.equal(m.findApps('microphone', new Set(['field'])).keyword, undefined)
+  assert.equal(m.findApps('microphone', undefined, 'A–Z').keyword, undefined)
+})
+
+test('CLIFFZ shares nine World controls and BOULDER keeps the stones', () => {
+  assert.equal(m.instrumentFor('rocks', m.defaults), 'boulder')
+  assert.equal(m.formationKeys.length, 9)
+  for (const key of m.formationKeys) {
+    assert.equal(m.instrumentFor(key, m.defaults), 'cliffz', key)
+    assert.deepEqual(m.otherLocations[key], ['Apps › CLIFFZ'])
+  }
+  assert.deepEqual(m.findApps('strata').ids, ['drone'])
+  for (const term of ['cliffz', 'cliffs', 'strata frequency', 'rock height', 'minerals'])
+    assert.ok(m.findApps(term).ids.includes('cliffz'), term)
+})
+
+test('each cliff grip reaches the full slider range and clamps beyond the drawing', () => {
+  for (const key of m.handles) {
+    const [, min, max] = m.controls[key]
+    for (const from of [min, m.defaults[key], max]) {
+      const s = { ...m.defaults, [key]: from }, a = m.markers(s)[key]
+      assert.ok(a.x > 0 && a.x < m.sectionWidth && a.y > 0 && a.y < m.sectionHeight)
+      for (const to of [min, m.defaults[key], max]) {
+        const b = m.markers({ ...s, [key]: to })[key]
+        assert.equal(m.moved(key, s, b.x - a.x, b.y - a.y), to, key)
+      }
+      assert.equal(m.moved(key, s, -20 * a.dx, -20 * a.dy), min)
+      assert.equal(m.moved(key, s, 20 * a.dx, 20 * a.dy), max)
+    }
+  }
 })

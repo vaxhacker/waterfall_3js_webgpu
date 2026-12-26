@@ -209,7 +209,7 @@ export class FlowSlider extends ParameterRoutes {
                   aria-expanded=${!!this.mapping}
                   aria-description=${
                     (mapped ? 'Mapped to ' + mapped + '. ' : '') +
-                    'Choose A–D for an oscillator or the pink dot for audio, scene or rhythm. Hold a source or press ↓ to edit amount and range.'
+                    'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC opens the Sens0R matrix.'
                   }
                   @click=${() => {
                     this.mapping = !this.mapping

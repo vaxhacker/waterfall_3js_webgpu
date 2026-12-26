@@ -4,6 +4,7 @@ import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
 import { keepBlend } from './frames'
 import { initialClock, preset, presets, type Settings } from './settings'
+import { isLayer, readSwitcher, saveSwitcher, switcherDefaults, switchSeconds, type Switcher } from './switcher'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 
@@ -22,6 +23,8 @@ export interface CrossfaderState {
   position: number
   swapped: boolean
   coverage?: Coverage
+  switcher?: Partial<Switcher>
+  holdBaseAudio?: boolean
   mode: MorphMode
   shape: Partial<TransitionShape>
   seconds: number
@@ -62,6 +65,13 @@ export class Crossfader {
   private later: number | undefined
   private rate = 0
   coverage?: Coverage
+  /** The TOASTER takes over from the morph while this is set. */
+  switcher?: Switcher
+  holdBaseAudio = false
+  readBeat?: () => { tick: number; tempo: number }
+  // The mix clock owns the armed move, even with both views closed.
+  private waitSeconds = 0
+  private passTempo = 0
   glideMs = 110
   seconds = 4
   private cycling = false
@@ -75,7 +85,7 @@ export class Crossfader {
     if (value === this.cycling) return
     this.cycling = value
     if (!value) this.stop()
-    else if (this.running) this.restartClock()
+    else if (this.running && !this.waiting) this.restartClock()
   }
   get sweep(): Readonly<Sweep> {
     return this.swapped ? mirrorSweep(this.range) : this.range
@@ -83,10 +93,10 @@ export class Crossfader {
   set sweep(value: Sweep) {
     if (!validSweep(value)) throw invalid()
     this.range = Object.freeze(this.swapped ? mirrorSweep(value) : { ...value })
-    if (this.running && this.loop) this.restartClock()
+    if (this.running && !this.waiting && this.loop) this.restartClock()
   }
   private restartClock() {
-    this.clock = new SweepClock(this.range, this.seconds, this.phase, this.clock?.backward)
+    this.clock = new SweepClock(this.range, this.passTime, this.phase, this.clock?.backward)
     this.phase = this.clock.advance(0)
   }
   mode: MorphMode
@@ -116,26 +126,70 @@ export class Crossfader {
     const p = this.later ?? this.destination ?? this.phase
     return this.swapped ? 1 - p : p
   }
-  private get nearerRight() {
+  /** The second scene lies over or inside the first, which keeps the camera. */
+  get layered() {
+    return !!this.coverage || this.videoLayer
+  }
+  get videoLayer() {
+    return !!this.switcher && isLayer(this.switcher.name)
+  }
+  /** Unswapped fader position in the audio graph. Layers can leave the
+   * first deck's sound alone even at full picture travel. */
+  get audioProgress() {
+    return this.videoLayer && this.holdBaseAudio ? 0 : this.phase
+  }
+  clearSwitcher() {
+    if (this.waiting) this.stop()
+    this.holdBaseAudio = false
+    delete this.switcher
+  }
+  /** Hand the mix to the TOASTER, or change something of it there. */
+  switchTo(patch: Partial<Switcher>) {
+    delete this.coverage
+    const wasLayer = this.videoLayer
+    if (this.waiting && ((patch.beats !== undefined && patch.beats !== this.switcher?.beats) || (patch.name && patch.name !== this.switcher?.name))) this.stop()
+    this.switcher = { ...(this.switcher ?? switcherDefaults), ...patch }
+    if (wasLayer !== this.videoLayer) this.holdBaseAudio = this.videoLayer
+  }
+  private rightIsNear(phase: number) {
     // At exactly 50% a hard Match cut already shows the arriving world.
     // A double-click on the slider lands precisely on this frame.
     return (
-      this.phase > 0.5 ||
-      (this.phase === 0.5 && !this.coverage && this.mode === 'Match' && this.shape.matchBlend === 0)
+      phase > 0.5 ||
+      (phase === 0.5 && !this.coverage && !this.switcher && this.mode === 'Match' && this.shape.matchBlend === 0)
     )
   }
+  private reversedAt(phase: number) {
+    return !this.layered && this.rightIsNear(phase)
+  }
   get near(): Side {
-    return this.nearerRight === this.swapped ? 'A' : 'B'
+    return this.rightIsNear(this.phase) === this.swapped ? 'A' : 'B'
   }
   get reverse() {
     // A material reveal never gives the background camera control.
-    return !this.coverage && this.nearerRight
+    return this.reversedAt(this.phase)
   }
   get side(): Side {
     return this.reverse === this.swapped ? 'A' : 'B'
   }
+  get waiting() {
+    return this.waitSeconds > 0
+  }
   get running() {
-    return this.velocity !== 0
+    return this.velocity !== 0 || this.waiting
+  }
+  get moveTempo() {
+    return this.running ? this.passTempo : this.readBeat?.().tempo ?? 0
+  }
+  get passTime() {
+    return this.switcher ? switchSeconds(this.switcher, this.seconds, this.moveTempo) : this.seconds
+  }
+  get nextAction() {
+    if (!this.videoLayer) return `Take to ${opposite(this.near)}`
+    return this.rightIsNear(this.phase) ? 'Hide layer' : 'Show layer'
+  }
+  take() {
+    this.seek(this.near === 'B' ? 0 : 1)
   }
   get active() {
     return this.reverse ? this.right : this.left
@@ -151,10 +205,11 @@ export class Crossfader {
   }
   /** The picture shows something of this deck. */
   shows(side: Side) {
-    return this.slot(side) === this.active || (this.phase > 0 && (!!this.coverage || this.phase < 1))
+    return this.slot(side) === this.active || (this.phase > 0 && (this.layered || this.phase < 1))
   }
 
   swap() {
+    if (this.waiting) this.stop()
     this.swapped = !this.swapped
   }
 
@@ -225,18 +280,26 @@ export class Crossfader {
     this.phase = end
   }
 
-  /** Go to the fader now, whether the other deck can be shown or not. */
-  private catchUp() {
-    if (this.later === undefined) return false
-    this.phase = this.later
+  // A key seek is held at the end of the fader. A drag only has a
+  // destination. For an ordinary glide, keep saving the displayed frame.
+  private pendingPhase(waitingForPartner: boolean) {
+    return this.later ?? (waitingForPartner ? this.destination : undefined)
+  }
+
+  private catchUp(waitingForPartner = false) {
+    const phase = this.pendingPhase(waitingForPartner)
+    if (phase === undefined) return false
+    this.phase = phase
     this.later = undefined
     return true
   }
 
   /** The mix ends, so nothing waits any longer. Says whether something did. */
-  hurry() {
+  hurry(waitingForPartner = false) {
     const chosen = this.arrive(true).length > 0
-    return this.catchUp() || chosen
+    const moved = this.catchUp(waitingForPartner)
+    this.stop()
+    return moved || chosen
   }
 
   seek(position: number) {
@@ -250,14 +313,14 @@ export class Crossfader {
   follow(position: number) {
     if (!Number.isFinite(position)) return
     const p = Math.min(1, Math.max(0, position))
-    this.velocity = 0
+    this.velocity = this.waitSeconds = 0
     this.later = undefined
     delete this.clock
     this.destination = this.swapped ? 1 - p : p
   }
 
   stop() {
-    this.velocity = this.rate = 0
+    this.waitSeconds = this.velocity = this.rate = 0
     delete this.clock
     this.destination = undefined
   }
@@ -282,27 +345,46 @@ export class Crossfader {
     this.stop()
   }
 
+  /** The tempo is sampled once for an automatic pass. The manual seconds
+   * remain intact when the operator changes back from beats. */
   play() {
     this.stop()
     this.later = undefined
-    this.velocity = this.nearerRight ? -1 : 1
+    const beat = this.switcher?.beats && this.readBeat?.()
+    this.passTempo = beat && Number.isFinite(beat.tempo) && beat.tempo > 0 ? beat.tempo : 0
+    if (beat && this.passTempo && Number.isFinite(beat.tick)) {
+      const sixteenths = (4 - (beat.tick % 4)) % 4
+      this.waitSeconds = sixteenths * 15 / this.passTempo
+    }
+    if (!this.waiting) this.beginPass()
+  }
+  private beginPass() {
+    this.velocity = this.rightIsNear(this.phase) ? -1 : 1
     if (this.loop) this.restartClock()
   }
 
   advance(dt: number) {
     if (!this.moving || !Number.isFinite(dt) || dt <= 0) return false
     if (this.catchUp()) return true
+    if (this.waiting) {
+      const delay = Math.min(this.waitSeconds, dt)
+      this.waitSeconds -= delay
+      if (this.waiting) return false
+      this.beginPass()
+      dt -= delay
+    }
     if (this.destination !== undefined) {
       this.glide(this.destination, dt)
       return true
     }
     if (this.clock) {
-      if (this.seconds !== this.clock.duration) this.clock.retime(this.seconds)
+      if (this.passTime !== this.clock.duration) this.clock.retime(this.passTime)
       this.phase = this.clock.advance(dt)
       return true
     }
-    this.phase += (this.velocity * dt) / this.seconds
-    if (this.phase >= 1 || this.phase <= 0) {
+    this.phase += (this.velocity * dt) / this.passTime
+    // A beat can leave zero travel time, or too little to move off 1 after rounding.
+    if (this.velocity > 0 ? this.phase >= 1 : this.phase <= 0) {
       this.phase = Math.max(0, Math.min(1, this.phase))
       this.stop()
     }
@@ -310,10 +392,21 @@ export class Crossfader {
   }
 
   frame(audition?: Settings): SlideFrame {
-    const from = this.left.before ?? this.left, to = this.right.before ?? this.right
-    const a = audition && !this.reverse ? audition : from.settings
-    const b = audition && this.reverse ? audition : to.settings
-    const { mode, shape, phase } = this, active = this.reverse ? to : from
+    return this.frameAt(this.phase, this.left.before ?? this.left, this.right.before ?? this.right, audition)
+  }
+
+  /** Resolve a waiting move without advancing the picture or clearing the decks' waits. */
+  pendingFrame(waitingForPartner: boolean) {
+    const phase = this.pendingPhase(waitingForPartner)
+    if (phase !== undefined || this.left.before || this.right.before)
+      return this.frameAt(phase ?? this.phase, this.left, this.right)
+  }
+
+  private frameAt(phase: number, from: SceneSlot, to: SceneSlot, audition?: Settings): SlideFrame {
+    const reverse = this.reversedAt(phase)
+    const a = audition && !reverse ? audition : from.settings
+    const b = audition && reverse ? audition : to.settings
+    const { mode, shape } = this, active = reverse ? to : from
     if (this.coverage)
       return {
         coverage: this.coverage,
@@ -330,44 +423,51 @@ export class Crossfader {
       }
     let left = a,
       right = b
-    if (mode !== 'Match') {
+    // A switcher shows two finished pictures, so each scene stays as it is.
+    const { switcher } = this
+    if (mode !== 'Match' && !switcher) {
       if (this.pair?.from !== a || this.pair.to !== b) this.pair = pairedMorph(a, b)
       ;[left, right] = this.pair.at(phase, mode === 'Cascade morph', shape.stagger / 100)
     }
     return {
+      ...(switcher && { switcher }),
       shape,
       mode,
       progress: phase,
-      settings: this.reverse ? right : left,
-      target: this.reverse ? left : right,
+      settings: reverse ? right : left,
+      target: reverse ? left : right,
       index: active.index,
       visibility: 1,
-      incoming: this.reverse,
+      incoming: reverse,
       swap: false,
       complete: false,
     }
   }
 
-  serialize(signalTime?: number): CrossfaderState {
+  serialize(signalTime?: number, pending = this.pendingFrame(false)): CrossfaderState {
+    const active = (pending?.incoming ?? this.reverse) ? this.right : this.left
+    const phase = pending?.progress ?? this.phase
     // Only the active simulation and its time travel with a scene link.
     // Restore its completed feedback tick before the next fader move.
     const save = (side: Side) => {
       const slot = this.slot(side)
-      if (slot !== this.active) {
+      if (slot !== active) {
         const saved = saveSlot(slot)
         if (saved.patch.lfoClock?.time) delete saved.patch.lfoClock
         return saved
       }
       if (signalTime === undefined || slot.before) return saveSlot(slot)
-      const frame = snapshotLfo(this.frame().settings, signalTime)
+      const frame = snapshotLfo((pending ?? this.frame()).settings, signalTime)
       return saveSlot({ index: slot.index, settings: { ...slot.settings, lfoClock: frame.lfoClock } })
     }
     return {
       a: save('A'),
       b: save('B'),
-      position: this.later === undefined ? this.position : this.dial,
+      position: this.swapped ? 1 - phase : phase,
       swapped: this.swapped,
       ...(this.coverage ? { coverage: this.coverage } : {}),
+      ...(this.switcher ? { switcher: saveSwitcher(this.switcher) } : {}),
+      ...(this.videoLayer && this.holdBaseAudio ? { holdBaseAudio: true } : {}),
       mode: this.mode,
       shape: readShape(this.shape),
       seconds: this.seconds,
@@ -379,7 +479,7 @@ export class Crossfader {
 
   static restore(value: unknown) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
-    const { a, b, position, mode, coverage, swapped, seconds, glideMs, loop, sweep, shape } =
+    const { a, b, position, mode, coverage, switcher, holdBaseAudio, swapped, seconds, glideMs, loop, sweep, shape } =
       value as CrossfaderState
     if (
       !Number.isFinite(position) ||
@@ -387,6 +487,7 @@ export class Crossfader {
       position > 1 ||
       (mode !== 'Match' && mode !== 'Soft morph' && mode !== 'Cascade morph') ||
       (coverage !== undefined && coverage !== 'through' && coverage !== 'zones') ||
+      (holdBaseAudio !== undefined && typeof holdBaseAudio !== 'boolean') ||
       typeof swapped !== 'boolean' ||
       typeof loop !== 'boolean' ||
       (sweep !== undefined && !validSweep(sweep)) ||
@@ -406,6 +507,9 @@ export class Crossfader {
     mix.right = right
     mix.mode = mode
     if (coverage) mix.coverage = coverage
+    else if (switcher !== undefined) mix.switcher = readSwitcher(switcher)
+    // Old files have no audio preference. They must still follow the fader.
+    mix.holdBaseAudio = mix.videoLayer && holdBaseAudio === true
     mix.shape = { ...transitionDefaults, ...readShape(shape) }
     mix.swapped = swapped
     mix.loop = loop

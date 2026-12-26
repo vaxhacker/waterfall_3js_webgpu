@@ -146,6 +146,7 @@ input::-moz-range-thumb { width: 0; }
 }
 .clip { top: 0; background: transparent; }
 .clip:hover { background: #77a5e340; }
+.edges { position: absolute; inset: 0 0 var(--lane); pointer-events: none; }
 .clip::before,.exit::before {
   content: '';
   position: absolute;

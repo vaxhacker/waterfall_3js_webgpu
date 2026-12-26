@@ -1,4 +1,6 @@
 import type { Simulation } from '../sim/dynamics'
+import { dripMoment, hangingDrop } from '../sim/drips'
+import { draftFrame } from '../sim/frames'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../sim/suspended'
 import { sphereBank } from './suspended'
@@ -6,7 +8,7 @@ import { sphereBank } from './suspended'
 export const sphereKeys = Object.keys(suspension.controls) as (keyof typeof suspension.controls)[]
 export type SphereKey = (typeof sphereKeys)[number]
 /** Where the drawing reads the moving cluster. It never writes to it. */
-export type SphereFeed = () => Pick<Simulation, 'time' | 'riverTravel' | 'spheres' | 'bodies'>
+export type SphereFeed = () => Pick<Simulation, 'time' | 'riverTravel' | 'spheres' | 'bodies' | 'terrain'>
 
 /** Settings that count whole things get a pair of switches. */
 export const counted: ReadonlySet<string> =
@@ -29,7 +31,7 @@ export function valueText(key: Parameter, value: number) {
 
 /** Everything the drawing depends on. Others may change without a repaint. */
 export const spheresChanged = (now?: Settings, was?: Settings) => now !== was && (!now || !was || now.routes !== was.routes ||
-  now.riverEnabled !== was.riverEnabled || now.density !== was.density || now.tension !== was.tension ||
+  now.gravity !== was.gravity || now.viscosity !== was.viscosity || now.riverEnabled !== was.riverEnabled || now.density !== was.density || now.tension !== was.tension ||
   now.quality !== was.quality || sphereKeys.some(key => now[key] !== was[key]))
 
 export interface Sleeve {
@@ -42,67 +44,63 @@ export interface Sleeve {
   cell: number
 }
 export function sleeve(width: number, height: number): Sleeve {
-  const phone = width < 500, spine = phone ? 50 : 58
-  // Seven rows of controls and the strip fit under the square.
-  const side = phone
-    ? Math.round(Math.min(width - spine - 38, height * .47))
-    : Math.round(Math.max(300, Math.min(width - spine - 74, height - 272)))
+  const phone = width < 570, spine = phone ? 54 : 66
+  // Reserve the controls before sizing the printed square.
+  const side = Math.round(Math.max(124, Math.min(width - spine - (phone ? 28 : 56), height - (phone ? 324 : 276))))
   return { width, height, phone, spine, side, cell: side / 8 }
 }
 
-/** A range on a short line: true to scale near the middle, closer together
- * towards the ends, so a drag is fine where the scenes are. */
-interface Reach { mid: number; end: number; half: number; room: number }
-const reaches: Partial<Record<Parameter, Reach>> = {
-  orbX: { mid: 0, end: 12, half: 3.5, room: 84 },
-  orbY: { mid: 3, end: 9, half: 3, room: -84 },
-  orbAcross: { mid: 0, end: 100, half: 40, room: 84 },
-  orbClear: { mid: 1.9, end: 10.1, half: 3, room: -84 },
-}
-/** Pixels from the middle of the group's field, at a sleeve 480 wide. */
-export function reach(key: Parameter, value: number) {
-  const { mid, end, half, room } = reaches[key]!, d = value - mid
-  return room * d / (Math.abs(d) + half) * (end + half) / end
-}
-export function unreach(key: Parameter, pixels: number) {
-  const { mid, end, half, room } = reaches[key]!, u = pixels / (room * (end + half) / end)
-  return mid + half * u / Math.max(1e-3, 1 - Math.min(.999, Math.abs(u)))
-}
-/** At the lip and in the river the pool position rests, and the group is
- * placed across the channel and over its water instead. */
-export const placeKeys = (s: Settings): readonly [Parameter, Parameter] =>
-  s.orbAnchor >= 1 ? ['orbAcross', 'orbClear'] : ['orbX', 'orbY']
-
 interface Point { x: number; y: number }
-/** `aside` is how far from the middle of the sleeve the group was put. */
+/** Offset within the printed sleeve after fitting the group. */
 export interface Frame extends Point { scale: number; aside: Point }
 interface Bounds { left: number; right: number; top: number; bottom: number }
 const probe = new SuspendedField()
 const middling: Point = { x: 0, y: 0 }
+/** The sleeve suggests the actual placement while leaving room for the entire orbit. */
+function placement(s: Settings, side: number): Point {
+  const unit = side * .14
+  const offset = (v: number) => unit * Math.tanh(v)
+  return s.orbAnchor >= 1 ? { x: offset(s.orbAcross / 60), y: offset(-.7 - s.orbAlong * .05) }
+    : { x: offset((s.orbX + .5) / 3), y: offset((3 - s.orbY) / 2.5) }
+}
 const none: Bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 /** Above this many turns a second the frame takes in the whole orbit. A slower
  * group is followed round. */
 const brisk = .03
 
+/** Frame the drop just before release. Sample the same few events every
+ * time so a growing drop never makes the whole sleeve zoom in and out. */
+function hangingRoom(s: Settings) {
+  if (!s.orbDrip || s.orbCount < .5) return 0
+  const parent = s.orbRadius * (1 + s.orbPulse)
+  let reach = 0
+  for (let event = 1; event <= 8; event++) {
+    const drop = hangingDrop(s, event, dripMoment(s, event), parent)
+    reach = Math.max(reach, drop.reach + 1.12 * drop.radius)
+  }
+  return reach
+}
+
 /** Fit the group to the sleeve, with every orb in full. The frame follows the
  * settings and a slow orbit. Drift, pulse and wobble move the orbs inside it,
- * so the picture holds still around them. A group put aside stays there, and
- * stops at the edges of the sleeve. */
-export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Point = middling): Frame {
+ * so the picture holds still around them. */
+export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Point = placement(s, at.side)): Frame {
   const { spine, side, width, phone } = at, inset = phone ? 10 : 16
-  const area = { left: spine + inset, right: width - inset, top: side * .14, bottom: side * .95 }
+  const area = { left: spine + inset, right: width - inset, top: Math.max(28, side * .12), bottom: side - (phone ? 27 : 36) }
   const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }
   const orbs = { ...none }, all = { ...none }
   // Read the rest through the scene's own settings. A copy of thousands would cost more than the frame.
-  const still = Object.assign(Object.create(s) as Settings, { orbElastic: 0, orbPulse: 0, orbMerge: 0, orbDrift: 0, orbRate: 0 })
+  const still = Object.assign(draftFrame(s), { orbElastic: 0, orbPulse: 0, orbMerge: 0, orbDrift: 0, orbRate: 0 })
   const a = sphereAnchor(s, travel), lead = Math.round(s.orbCount), whole = Math.abs(s.orbOrbit) > brisk
+  const swell = 1 + s.orbPulse, stretch = Math.exp(.42 * s.orbElastic / Math.sqrt(.74 + .26 * s.orbTension))
+  const across = swell * Math.sqrt(stretch), tall = swell * stretch
   for (let turn = 0; turn < (whole ? 12 : 1); turn++) {
     if (whole) still.orbPhase = s.orbPhase + turn * 30
     probe.update(still, whole ? 0 : time, true, undefined, travel)
     for (let n = 0; n < probe.count; n++) {
       const k = headerLength + n * sphereStride, d = probe.data, x = d[k]! - a.x, y = a.y - d[k + 1]!
-      const swell = 1 + s.orbPulse, r = d[k + 3]! * swell + s.orbDrift, h = d[k + 4]! * swell + s.orbDrift
+      const r = d[k + 3]! * across + s.orbDrift, h = d[k + 4]! * tall + s.orbDrift
       for (const box of n < lead ? [orbs, all] : [all]) {
         box.left = Math.min(box.left, x - r)
         box.right = Math.max(box.right, x + r)
@@ -116,24 +114,15 @@ export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Poin
   // Beads may leave the sleeve when room for them would make the orbs small.
   const t = Math.min(1, Math.max(0, (room(all) / room(orbs) - .6) / .2))
   const box: Bounds = { left: mix(orbs.left, all.left, t), right: mix(orbs.right, all.right, t), top: mix(orbs.top, all.top, t), bottom: mix(orbs.bottom, all.bottom, t) }
+  box.bottom = Math.max(box.bottom, orbs.bottom + hangingRoom(s))
   const largest = 196 * side / 480 * (s.orbRadius / 3.6) ** .33 / s.orbRadius, scale = Math.min(largest, room(box))
   const wide = scale * (box.right - box.left) / 2, high = scale * (box.bottom - box.top) / 2
   const within = (by: number, low: number, high: number) => Math.max(Math.min(0, low), Math.min(Math.max(0, high), by))
   const aside = {
-    x: within(put.x, spine + wide - middle.x, width - wide - middle.x),
-    y: within(put.y, high - middle.y, side - high - middle.y),
+    x: within(put.x, area.left + wide - middle.x, area.right - wide - middle.x),
+    y: within(put.y, area.top + high - middle.y, area.bottom - high - middle.y),
   }
   return { x: middle.x + aside.x - scale * (box.left + box.right) / 2, y: middle.y + aside.y - scale * (box.top + box.bottom) / 2, scale, aside }
-}
-const places: readonly string[] = ['orbX', 'orbY', 'orbAcross', 'orbClear']
-/** Where a new position moves the group on the sleeve. Several other changes
- * at once are a new scene or preset, and its group belongs in the middle. */
-export function nudge(frame: Frame, was: Settings, now: Settings, at: Sleeve): Frame {
-  if (sphereKeys.filter(key => now[key] !== was[key] && !places.includes(key)).length > 1) return { ...frame, aside: middling }
-  const keys = placeKeys(now), unit = at.side / 480
-  if (placeKeys(was)[0] !== keys[0]) return frame
-  const [x = 0, y = 0] = keys.map(key => unit * (reach(key, now[key]) - reach(key, was[key])))
-  return { ...frame, x: frame.x + x, y: frame.y + y, aside: { x: frame.aside.x + x, y: frame.aside.y + y } }
 }
 /** One look closer to the target. The last fraction of a pixel is a step, so
  * a picture that has arrived is still. */

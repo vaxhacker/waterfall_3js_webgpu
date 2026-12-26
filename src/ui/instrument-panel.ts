@@ -1,4 +1,5 @@
 import { html, type PropertyDeclarations } from 'lit'
+import { arrive, type Source } from '../sim/arrival'
 import { macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -48,13 +49,20 @@ export abstract class InstrumentPanel extends SettingsPanel {
     silenced.add(key)
     return { [key]: 0, [mute]: 1 }
   }
-  /** What brings a volume of zero back: the one its switch turned off, or the
-   * usual one if a drag did. A zero that an LFO lifts is a volume too, and stays. */
-  protected bringBack(key: Parameter, mute: Parameter, usual: number): Partial<Settings> {
+  /** What brings a volume of zero back: the one its switch turned off, or one
+   * for this sound that fits what plays if a drag did. An instrument that has
+   * not been measured gives its usual volume instead of a sound. A zero that an
+   * LFO lifts is a volume too, and stays. */
+  protected bringBack(key: Source, mute: Parameter, sound: string | number): Partial<Settings> {
     const { own, settings: s } = this
-    if (own[key] || (mapped(own, key) && !s[mute] && s[key])) return {}
+    const fitting = (wake: boolean): Partial<Settings> =>
+      typeof sound === 'string' ? arrive(own, key, sound, {}, wake) : wake ? { [key]: sound } : {}
+    if (own[key]) return fitting(false)
+    if (mapped(own, key) && !s[mute] && s[key]) return {}
     if (mapped(own, key) && s[mute] && left[key] === 0) return { [mute]: 0 }
-    return { [key]: left[key] || usual }
+    const kept = left[key]
+    if (!kept) return fitting(true)
+    return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false) : { [key]: kept }
   }
   /** Raising the volume here turns it on again, whichever control does it.
    * The scene itself tells after Redo or a reload, `silenced` once the LFO is gone. */

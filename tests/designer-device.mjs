@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** The dedicated Designer has one map strip for the selected destination.
@@ -102,14 +103,18 @@ export async function checkDesigner(page) {
         // Hold a real completed animation frame until after a drag. The
         // new camera must respond immediately and reject the stale bitmap.
         await host.evaluate(el => {
-          const worker = el.shadowRoot.querySelector('designer-screen').raster.worker
+          const raster = el.shadowRoot.querySelector('designer-screen').raster
+          const worker = raster.worker
           const show = worker.onmessage
           worker.onmessage = function (event) {
+            // The worker has finished. Do not time the test's deliberate hold
+            // as a worker stall. The real handler still clears the pending job.
+            window.clearTimeout(raster.timeout)
             this.onmessage = show
             el.deliver = () => {
               show.call(this, event)
               delete el.deliver
-              return event.data.width
+              return event.data.image.width
             }
           }
           el.transit.advance(el.settings, 0.15, 11, 1)
@@ -126,6 +131,22 @@ export async function checkDesigner(page) {
       await page.mouse.move(1, 1)
       await settle()
       assert.equal(await host.evaluate(el => el.transfers), 1, 'no repeat transfers for a held strip')
+      // Narrow windows still animate off the main thread. A resize itself
+      // paints immediately. The following transit tick belongs to the worker.
+      const width = await host.evaluate(el => {
+        const before = el.style.width
+        el.style.width = '368px'
+        return before
+      })
+      await settle()
+      assert.ok((await canvas.boundingBox()).width < 460)
+      await host.evaluate(el => el.transit.advance(el.settings, 0.12, 11, 1))
+      await page.waitForFunction(() => {
+        const app = document.getElementById('designer-test')
+        return app.transfers > 1 && !app.shadowRoot.querySelector('designer-screen').raster.present
+      })
+      await host.evaluate((el, value) => { el.style.width = value }, width)
+      await settle()
       await host.evaluate(el => { el.style.display = 'none' })
       await page.waitForFunction(() =>
         !document.getElementById('designer-test').shadowRoot.querySelector('designer-screen').raster.worker,
@@ -234,6 +255,7 @@ export async function checkDesigner(page) {
         tab.click()
         await el.updateComplete
         for (const dial of el.shadowRoot.querySelectorAll('designer-dial')) {
+          if (!dial.checkVisibility({ visibilityProperty: true })) continue
           const key = dial.param
           if (!(await el.reveal(key))) throw Error(`Missing control ${key}`)
           const input = dial.shadowRoot.querySelector('input')
@@ -250,10 +272,13 @@ export async function checkDesigner(page) {
           keys.add(key)
         }
       }
+      if (!(await el.reveal('lipPlan'))) throw Error('Missing lip editor')
+      if (el.shadowRoot.activeElement?.ariaLabel !== 'Left shelf') throw Error('Layout focus')
       if (!(await el.reveal('waterfallShape'))) throw Error('Missing profile')
+      if (el.shadowRoot.activeElement?.dataset.setting !== 'waterfallShape') throw Error('Profile focus')
       return keys.size
     })
-    assert.equal(all, 52)
+    assert.equal(all, 54)
     assert.equal(await writes(), 0, 'search and navigation only')
     assert.deepEqual(await dial('flow').boundingBox(), initial)
 
@@ -292,18 +317,19 @@ export async function checkDesigner(page) {
     await preset('Waterfall').selectOption({ label: 'Natural' })
     await control('tab', 'Shape').click()
     await control('tab', 'Shape').press('ArrowRight')
+    const rapids = control('tab', 'Rapids')
+    assert.equal(await rapids.getAttribute('aria-selected'), 'true')
+    assert.ok(await rapids.evaluate(b => b.matches(':focus')))
+    await page.keyboard.press('ArrowRight')
     assert.equal(await control('tab', 'Ribbons').getAttribute('aria-selected'), 'true')
     await control('tab', 'Ribbons').press('Home')
     await dial('lip').press('ArrowRight')
     assert.equal(await read('lip'), 1.06)
     const sidechain = control('button', 'Sidechain · Lip width')
     await sidechain.press('ArrowDown')
-    const popover = control('group', 'Sidechain mapping · Lip width')
-    await popover.waitFor({ state: 'visible' })
-    const box = await popover.boundingBox()
-    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'SC editor fits the viewport')
-    await page.keyboard.press('Escape')
-    await sidechain.click()
+    assert.equal(await control('group', 'Sidechain mapping · Lip width').count(), 0)
+    assert.deepEqual(await host.evaluate(el => el.maps.at(-1)), { key: 'lip', bit: 16 })
+    await toggleSidechain(sidechain)
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
     // Rock under the falls is cut to their width, so modulation rests there.
     const maps = () => host.evaluate((el) => el.maps.length)
@@ -318,9 +344,10 @@ export async function checkDesigner(page) {
     await free.press('ArrowDown')
     assert.equal(await maps(), mapping, 'nothing connects')
     assert.equal(await control('group', 'LFO A mapping · Lip width').count(), 0)
-    assert.match(await mapped.getAttribute('aria-description'), /rests here.*Click to disconnect\.$/)
+    assert.match(await mapped.getAttribute('aria-description'), /rests here/)
     assert.equal(await mapped.getAttribute('aria-disabled'), null)
     await mapped.click()
+    await control('button', 'Disconnect').click()
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 2 })
     // The rock leads the water, so the dials that shape a free fall rest and say so.
     const rests = (key) => host.evaluate((el, key) => el.shadowRoot.querySelector('designer-screen').parentElement.parentElement
@@ -373,6 +400,72 @@ export async function checkDesigner(page) {
     await handle.press('ArrowDown')
     assert.equal(await read('fallFocus'), 46)
 
+    const open = await writes()
+    const unchanged = async () => host.evaluate(el => {
+      const scene = { ...el.settings }
+      for (const key of ['lipRocks', 'lipPlan', 'lipFoam']) delete scene[key]
+      return JSON.stringify(scene)
+    })
+    const original = await unchanged()
+    await rapids.click()
+    const rock = control('button', 'Rock 3')
+    await rock.click()
+    assert.equal(await writes(), open, 'the plan is a preview until edited')
+    const smart = control('button', 'Smart placement')
+    await smart.click()
+    const fitted = await read('lipPlan')
+    assert.ok(fitted)
+    assert.equal(await read('lipRocks'), 92)
+    assert.equal(await smart.getAttribute('aria-pressed'), 'true')
+    await smart.click()
+    assert.equal(await writes(), open + 1, 'one edit places and raises the rocks')
+    await dial('lipRocks').press('ArrowLeft')
+    await control('button', 'Scattered stones').click()
+    const scattered = await read('lipPlan')
+    assert.notEqual(scattered, fitted)
+    await host.evaluate(el => el.reveal('lipPlan'))
+    assert.ok(await control('button', 'Scattered stones').evaluate(b => b.matches(':focus')))
+    await control('button', 'Split chute').click()
+    const split = await read('lipPlan')
+    assert.ok(split)
+    assert.notEqual(split, scattered)
+    assert.equal(await read('lipRocks'), 91, 'keep the chosen exposure')
+    await rock.press('ArrowUp')
+    const moved = await read('lipPlan')
+    assert.notEqual(moved, split)
+    assert.equal(await host.locator('.layouts button[aria-pressed=true]').count(), 0, 'custom layout')
+    const [rx, ry] = await center(rock)
+    await page.mouse.move(rx, ry)
+    await page.mouse.down()
+    await page.mouse.move(rx + 58, ry - 16, { steps: 4 })
+    assert.notEqual(await read('lipPlan'), moved)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('lipPlan'), moved, 'cancel just the drag')
+    for (const key of ['Width', 'Height', 'Turn']) {
+      const before = await read('lipPlan')
+      await control('slider', key).press('ArrowLeft')
+      assert.notEqual(await read('lipPlan'), before)
+    }
+    await dial('lipFoam').press('ArrowLeft')
+    assert.equal(await read('lipFoam'), 99)
+    await control('button', 'Done').click()
+    assert.ok(await canvas.isVisible())
+    assert.ok(await control('tab', 'Shape').evaluate(b => b.matches(':focus')))
+    await rapids.click()
+    await control('button', 'Left shelf').click()
+    assert.equal(await read('lipFoam'), 99, 'keep the chosen whitewater')
+    assert.equal(await read('lipPlan'), '')
+    await control('button', 'Reset lip').click()
+    await control('button', 'Raise rocks').click()
+    assert.equal(await read('lipRocks'), 92)
+    await control('button', 'Reset lip').click()
+    await rock.press('Escape')
+    assert.equal(await read('lipPlan'), '')
+    assert.equal(await read('lipRocks'), 0)
+    assert.equal(await read('lipFoam'), 100)
+    assert.equal(await unchanged(), original, 'keep flow, camera, mappings and Boulder intact')
+
     for (const [width, height] of [
       [1160, 560],
       [658, 720],
@@ -400,7 +493,7 @@ export async function checkDesigner(page) {
       const sizes = await host.evaluate(async (el) => {
         const sizes = [], tabs = [...el.shadowRoot.querySelectorAll('[role=tab]')]
         const rows = new Set(tabs.map((tab) => tab.offsetTop)).size
-        if (rows !== (el.clientWidth < 282 ? 2 : 1)) throw Error(`${rows} rows of tabs at ${innerWidth}`)
+        if (rows !== (el.clientWidth < 505 ? 2 : 1)) throw Error(`${rows} rows of tabs at ${innerWidth}`)
         for (const tab of tabs) {
           const text = document.createRange()
           text.selectNodeContents(tab)
@@ -410,11 +503,31 @@ export async function checkDesigner(page) {
           const chrome = el.shadowRoot.querySelector('designer-screen').getBoundingClientRect()
           const bank = el.shadowRoot.querySelector('#bank').getBoundingClientRect()
           if (el.scrollWidth > el.clientWidth + 1) throw Error(`horizontal overflow at ${innerWidth}`)
+          if (tab.id === 'bank-Rapids') {
+            for (const tile of el.shadowRoot.querySelectorAll('.layouts button')) {
+              if (tile.scrollWidth > tile.clientWidth + 1 || tile.scrollHeight > tile.clientHeight + 1 ||
+                  tile.querySelector('svg').getBoundingClientRect().height < 15)
+                throw Error(`${tile.ariaLabel} is clipped at ${innerWidth}`)
+            }
+            if (el.clientWidth < 610) {
+              if (bank.top >= sizes[0][3]) throw Error('No extra room for the waterfall')
+              continue
+            }
+          }
           sizes.push([chrome.width, chrome.height, chrome.top, bank.top])
         }
         return sizes
       })
       for (const size of sizes) assert.deepEqual(size, sizes[0], `stable glass at ${width}`)
+      await rapids.click()
+      await settle()
+      const fits = await host.locator('lip-designer').evaluate(el => {
+        const section = el.shadowRoot.querySelector('section')
+        const box = el.shadowRoot.querySelector('.plot').getBoundingClientRect()
+        return section.scrollWidth <= el.clientWidth + 1 && section.scrollHeight <= el.clientHeight + 1 && box.height >= 80
+      })
+      assert.ok(fits, `lip plan fits at ${width}`)
+      await control('button', 'Done').click()
     }
   } finally {
     await host.evaluate((el) => el.remove())

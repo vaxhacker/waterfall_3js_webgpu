@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       'sim/slide-levels',
       'lab',
       'sim/placed-rocks',
+      'sim/rock-shapes',
       'sim/rock-slide',
       'sim/slide-drag',
       'sim/photo',
@@ -19,6 +20,9 @@ const { outputFiles } = await build({
       'sim/png',
       'gpu/reconstruction',
       'sim/device-budget',
+      'sim/geometry-detail',
+      'gpu/scan-detail',
+      'gpu/placed-rocks',
       'sim/scene-size',
       'sim/auto-fit',
       'sim/texture-budget',
@@ -39,6 +43,7 @@ const { outputFiles } = await build({
       'gpu/solid-instances',
       'gpu/cache',
       'gpu/bank-visibility',
+      'gpu/bank-lightmap',
       'gpu/field',
       'gpu/altar',
       'sim/altar',
@@ -55,7 +60,6 @@ const { outputFiles } = await build({
       'sim/sequencer',
       'sim/sidechain',
       'gpu/props',
-      'gpu/wizard-hat',
       'gpu/palace',
       'sim/palace',
       'ui/palace',
@@ -78,6 +82,7 @@ const { outputFiles } = await build({
       'sim/macros',
       'sim/macro-presets',
       'gpu/renderer',
+      'gpu/light-grid',
       'gpu/vertex-layouts',
       'gpu/pipelines',
       'gpu/shader-source',
@@ -136,6 +141,8 @@ const { outputFiles } = await build({
       'sim/paint-strip',
       'sim/print-curve',
       'sim/designer',
+      'sim/lip-plan',
+      'gpu/lip-rapids',
       'sim/paint-studies',
       'sim/liminal',
       'ui/lighting',
@@ -146,6 +153,7 @@ const { outputFiles } = await build({
       'gpu/color-scope',
       'ui/stability',
       'sim/liquid-forms',
+      'sim/drips',
       'gpu/local-reflection',
       'gpu/relief',
       'sim/suspended',
@@ -160,6 +168,8 @@ const { outputFiles } = await build({
       'ui/suspended',
       'sim/whitewater',
       'sim/thermal',
+      'sim/tension',
+      'ui/tension-model',
       'sim/lens',
       'sim/close-focus',
       'sim/share',
@@ -224,7 +234,7 @@ function resource(spec) {
   }
   return object
 }
-export function deviceForAudit() {
+export function deviceForAudit(onDraw) {
   const log = { draws: [], uniforms: [], samples: [], dispatches: [], waveCopies: [], copies: [], live: 0, peak: 0 }
   const pipeline = (spec) => ({
     ...spec,
@@ -232,8 +242,10 @@ export function deviceForAudit() {
   })
   const pass = () => {
     let current
-    const draw = (...args) =>
+    const draw = (...args) => {
+      onDraw?.(current, ...args)
       log.draws.push([current.vertex.entryPoint, current.fragment?.entryPoint, ...args])
+    }
     return {
       setPipeline(p) {
         current = p

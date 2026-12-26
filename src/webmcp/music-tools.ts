@@ -1,11 +1,11 @@
 import { availableEffects, effectOrder, type RackEffect } from '../sim/effect-chains'
 import { channelIds, trackName, type TrackId } from '../sim/insert-design'
 import { scriptureCuts, scriptureLandings } from '../sim/scripture-design'
-import { markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
+import { landingIndex, markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
 import { routeKeys } from '../ui/input-routing'
 import { groups, resolve, ResponseState, responses, scopes } from '../ui/music-choices'
 import type { AgentHost, AgentTool, Args } from './host'
-import { limit, named, object, oneOf, page, query, reads, text } from './input'
+import { pagination, named, object, oneOf, page, query, reads, text } from './input'
 
 const tracks: readonly TrackId[] = ['Master', ...channelIds]
 const trackNames = tracks.map(trackName)
@@ -18,17 +18,16 @@ const searchResponses = (words: string) => responses.filter(({ name, description
 
 const verses = scriptureCuts.map(({ title, book, verse }, index) => ({ name: title, place: `${book} ${verse}`, index }))
 function readVerse(host: AgentHost, args: Args) {
-  if (args.verse === undefined) return verses[host.settings.audioScriptureCut]!
+  if (args.verse === undefined) return verses[Math.round(host.settings.audioScriptureCut)]!
   const name = text(args, 'verse')
   const found = verses.find((verse) => verse.name.toLowerCase() === name.trim().toLowerCase())
   if (!found) throw Error(`There is no reading called “${name}”. They are: ${verses.map((verse) => verse.name).join(', ')}.`)
   return found
 }
 function describeVerse(host: AgentHost, { name, place, index }: (typeof verses)[number]) {
-  const { words, subject } = scriptureLine(index), { states, land } = wordMarks(host.settings.scriptureWords, index)
-  const landing = scriptureLandings[host.settings.audioScriptureLand]
-  const landingWord = landing === 'First word' ? 1 : landing === 'Last word' ? words.length : (land ?? subject[0] ?? 0) + 1
-  return { verse: name, place, words: words.map((word, i) => ({ number: i + 1, word, plays: wordStates[states[i] ?? 0] })), landingWord }
+  const line = scriptureLine(index), marks = wordMarks(host.settings.scriptureWords, index)
+  const landingWord = landingIndex(line, marks, host.settings.audioScriptureLand) + 1
+  return { verse: name, place, words: line.words.map((word, i) => ({ number: i + 1, word, plays: wordStates[marks.states[i] ?? 0] })), landingWord }
 }
 const verse = { type: 'string', description: 'The title of a reading. Leave it out for the one in audioScriptureCut.' }
 
@@ -37,7 +36,7 @@ export const musicTools: readonly AgentTool[] = [
     name: 'find_music_responses',
     title: 'Search music responses',
     description: 'Search the ready-made ways for a scene to follow music, a voice or its own water, for respond_to_music.',
-    inputSchema: object({ query: query(`Words such as “bass” or “voice”, or a group: ${groups.join(', ')}.`), limit }),
+    inputSchema: object({ query: query(`Words such as “bass” or “voice”, or a group: ${groups.join(', ')}.`), ...pagination }),
     annotations: reads,
     run: (_host, args) => page(searchResponses(text(args, 'query').trim()), args, ({ name, group, description, scope, suggestions }) =>
       ({ name, group, description, parts: scope, moves: Object.keys(suggestions) })),

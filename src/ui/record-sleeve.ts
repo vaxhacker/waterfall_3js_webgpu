@@ -2,7 +2,7 @@ import { html, LitElement, type PropertyValues } from 'lit'
 import type { Settings } from '../sim/settings'
 import { SuspendedField } from '../sim/suspended'
 import { SleevePainter } from './sleeve-painter'
-import { ease, type Frame, frameOf, nudge, type Sleeve, type SphereFeed, type Spot, spotOf } from './spheres-layout'
+import { ease, type Frame, frameOf, type Sleeve, type SphereFeed, type Spot, spotOf } from './spheres-layout'
 import styles from './styles/record-sleeve.css'
 import { VisibleMeter } from './visible-meter'
 
@@ -51,22 +51,23 @@ export class RecordSleeve extends LitElement {
     this.painter?.close()
     this.painter = undefined
     this.renderRoot.querySelector('canvas')?.remove()
+    this.removeAttribute('painted')
   }
   override connectedCallback() {
     super.connectedCallback()
     if (this.hasUpdated) this.requestUpdate()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('layout')) this.frame = undefined
-    const was = changed.get('settings')
-    if (this.frame && was && this.settings) this.frame = nudge(this.frame, was, this.settings, this.layout)
+    if (changed.has('layout') || (changed.has('settings') && (changed.get('settings')?.orbCount ?? 0) < .5)) this.frame = undefined
   }
   /** Fit the group to the sleeve after a change, in about a second. */
   private follow(time: number, travel: number, calm: boolean) {
     const now = performance.now(), gap = Math.min(.1, (now - this.seen) / 1000)
     this.seen = now
     if (this.frame && this.busy?.()) return this.frame
-    const target = frameOf(this.settings, this.layout, time, travel, this.frame?.aside)
+    // A route can turn an empty authored scene into a full cluster.
+    const scene = this.settings.orbCount < .5 && this.live ? this.live : this.settings
+    const target = frameOf(scene, this.layout, time, travel)
     this.frame = this.frame && !calm ? ease(this.frame, target, -Math.expm1(-gap / .28)) : target
     return this.frame
   }
@@ -91,6 +92,7 @@ export class RecordSleeve extends LitElement {
           event.preventDefault()
           this.painter = undefined
           canvas.remove()
+          this.removeAttribute('painted')
         }
       })
       this.renderRoot.append(canvas)
@@ -113,11 +115,12 @@ export class RecordSleeve extends LitElement {
     else this.held = undefined
     const time = this.held ?? sim?.time ?? 0, travel = sim?.riverTravel ?? 0, frame = this.follow(time, travel, calm)
     field.update(s, time, false, calm ? undefined : sim?.spheres.responses, travel)
-    const flying = field.appendBeads(s, calm ? 0 : sim?.spheres.dripPhase ?? 0, calm ? [] : sim?.bodies ?? [], 0)
+    field.appendBeads(s, calm ? 0 : sim?.spheres.dripPhase ?? 0, calm ? [] : sim?.bodies ?? [], 0)
     const density = this.preview ? 1 : Math.min(2, Math.max(1.5, devicePixelRatio))
     const painter = this.open()
-    if (painter?.paint(field, flying, s, time, travel, frame, layout, density, getComputedStyle(this).fontFamily) && painter.frames === 1) {
+    if (painter?.paint(field, s, time, travel, frame, layout, density, getComputedStyle(this).fontFamily) && painter.frames === 1) {
       this.renderRoot.querySelector('canvas')?.removeAttribute('hidden')
+      this.toggleAttribute('painted', true)
       // A preview can stop looking now.
       if (this.preview) this.requestUpdate()
     }

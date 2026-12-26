@@ -1,0 +1,5 @@
+/* Where there is no picture yet, the glass has the color of the mud. */
+:host { background: #35211a; }
+.hand { position: absolute; inset: 0; }
+.hand[data-vent] { cursor: grab; }
+.hand[data-vent]:active { cursor: grabbing; }

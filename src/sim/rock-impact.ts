@@ -1,3 +1,4 @@
+import { liquidShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { riverFlow } from './discharge'
 import { sheetWind } from './decompression'
@@ -19,6 +20,15 @@ const upper = [
 ] as const
 const lanes = 5
 const knots = 6
+// Prefer an open shoulder. If the bank blocks it, turn more of the
+// flow forward, then try the narrow channels before dropping into a gap.
+const routes = [
+  { spread: 1, forward: false, sink: false },
+  { spread: .46, forward: true, sink: false },
+  { spread: 0, forward: false, sink: false },
+  { spread: 0, forward: true, sink: false },
+  { spread: 0, forward: false, sink: true },
+] as const
 const step = 1 / 32 // in units of fallTime, so acceleration is 2 * LIP
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
@@ -73,7 +83,7 @@ export class RockImpact {
       const a = Math.floor(cell)
       const q = a > 15 ? transit.runoff[a - 16]! : transit.profile[a]!
       const r = a > 14 ? transit.runoff[Math.min(a - 15, 15)]! : transit.profile[a + 1]!
-      return mix(riverFlow(s), mix(q, r, cell - a), transportWeight(s))
+      return mix(riverFlow(s), mix(q, r, cell - a), transportWeight(s)) * liquidShare(s, t)
     }
 
     for (let jet = 0; jet < upper.length; jet++) {
@@ -142,15 +152,8 @@ export class RockImpact {
         const cover = hit ? fraction * smooth(.005, .077, this.depths[lane]!)
           * smooth(.46, .85, y) * (1 - smooth(3.65, 4, y)) : 0
         if (!cover) continue
-        const hx = this.hits[m]!, hz = this.hits[m + 2]!
-        const lateral = lane / (lanes - 1) - .5
         const speed = Math.sqrt(discharge(hit) * mean / 10.5)
-        // A wide shoulder can arrest a slow streamline before it reaches
-        // the pool. Try shedding momentum across the downstream edge
-        // before letting it sink between the rocks. Keep the searches bounded.
-        const delay = this.drain(face, hx, y, hz, hit, lateral, speed, i, false, false)
-          || this.drain(face, hx, y, hz, hit, lateral, speed, i, true, false)
-          || this.drain(face, hx, y, hz, hit, lateral, speed, i, false, true)
+        const delay = this.drain(terrain, face, lane, speed, i)
         if (!delay) continue
         this.trace[i + 7] = cover
         // Adjacent paths can land on opposite sides of a projecting facet.
@@ -207,19 +210,50 @@ export class RockImpact {
     if (best === Infinity) this.land[i + 3] = 0
   }
 
-  private drain(face: Float32Array, x: number, y: number, z: number, hit: number,
-    lane: number, speed: number, i: number, forward: boolean, sinks: boolean) {
+  private drain(terrain: Terrain, face: Float32Array, lane: number, speed: number, i: number) {
+    const m = 4 * lane
+    const x = this.hits[m]!, y = this.hits[m + 1]!, z = this.hits[m + 2]!, hit = this.hits[m + 3]!
     // For F = y - face(x,z-y), grad F = (-fx,1+fd,-fd).
     const d = z - y
     const nx = (faceHeight(face, x - .05, d) - faceHeight(face, x + .05, d)) * 10
     const nz = (faceHeight(face, x, d - .05) - faceHeight(face, x, d + .05)) * 10
     const ny = 1 - nz
     const impulse = Math.max(0, 2 * LIP * hit * ny - 1.7 * nz) / (nx * nx + ny * ny + nz * nz)
-    // Lose the normal component on impact. Spread some of its momentum
-    // across the crown and keep the downhill component on steep faces.
-    let vy = clamp(impulse * ny - 2 * LIP * hit, -5, 0)
-    const vx = (.49 * lane + clamp(impulse * nx * .1, -.145, .145)) * (forward ? .5 : 1)
-    let vz = clamp(1.55 + .47 * speed + .31 * impulse * nz, forward ? 3 : 1.35, 3.5)
+    // A trickle clings to the rock. At higher flow, redirect some of the
+    // arrested fall across the crown, keeping the thick centre together.
+    const side = lane / (lanes - 1) - .5
+    const turn = .49 * side + clamp(impulse * nx * .1, -.145, .145)
+    const push = side * (.5 + Math.abs(side)) * .23 * clamp(impulse * ny, 3, 9)
+    const fan = smooth(.2, .84, speed)
+    const vy = clamp(impulse * ny - 2 * LIP * hit, -5, 0)
+    const vz = clamp(1.55 + .47 * speed + .31 * impulse * nz, 1.35, 3.5)
+    for (const { spread, forward, sink } of routes) {
+      if (!fan && spread) continue
+      const across = spread * fan
+      const vx = turn * (forward ? .5 : 1) + push * across
+      const duration = this.follow(face, m, vx, vy, forward ? Math.max(3, vz) : vz, across, sink)
+      if (!duration) continue
+      if (across && terrain.onBank(this.at(duration, 0), this.at(duration, 2))) continue
+      for (let j = 0; j < knots; j++) {
+        const p = duration * j / (knots - 1)
+        for (let k = 0; k < 3; k++) this.trace[i + j * 4 + k] = this.at(p, k)
+      }
+      const delay = clamp(hit + step * duration - 1, .001, 16 / 15)
+      this.trace[i + 3] = hit
+      this.trace[i + 11] = delay
+      return delay
+    }
+    return 0
+  }
+
+  private at(time: number, axis: number) {
+    const a = Math.max(0, Math.ceil(time) - 1)
+    const i = 3 * a + axis
+    return mix(this.trail[i]!, this.trail[i + 3]!, time - a)
+  }
+
+  private follow(face: Float32Array, m: number, side: number, vy: number, vz: number, fan: number, sinks: boolean) {
+    let x = this.hits[m]!, y = this.hits[m + 1]!, z = this.hits[m + 2]!, vx = side
     const trail = this.trail
     let n = 0, low = y, sunk = false
     while (true) {
@@ -240,6 +274,12 @@ export class RockImpact {
         sunk = true
         vz = 0
       } else if (rise > 0) {
+        // Follow the cross-slope while in contact. Once airborne each
+        // strand keeps its momentum instead of tracking the next face.
+        if (fan) {
+          const across = faceHeight(face, x - .12, z - y) - faceHeight(face, x + .12, z - y)
+          vx += .16 * (side + fan * .6 * clamp(across / .24, -1, 1) - vx)
+        }
         y += rise
         z += rise
         vy = Math.min(.24, vy + rise / step)
@@ -248,16 +288,6 @@ export class RockImpact {
       n++
     }
     const last = trail[3 * n - 2]!
-    const duration = n - 1 + last / (last - y)
-    for (let j = 0; j < knots; j++) {
-      const p = duration * j / (knots - 1)
-      const a = Math.min(n - 1, Math.floor(p))
-      for (let k = 0; k < 3; k++)
-        this.trace[i + j * 4 + k] = mix(trail[3 * a + k]!, trail[3 * a + 3 + k]!, p - a)
-    }
-    const delay = clamp(hit + step * duration - 1, .001, 16 / 15)
-    this.trace[i + 3] = hit
-    this.trace[i + 11] = delay
-    return delay
+    return n - 1 + last / (last - y)
   }
 }

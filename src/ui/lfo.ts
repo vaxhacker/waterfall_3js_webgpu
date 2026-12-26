@@ -11,6 +11,7 @@ import './lfo-patch'
 import { revealSetting } from './reveal'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/lfo.css'
+import screens from './styles/lfo-scope.css'
 
 const stages = ['attack', 'decay', 'sustain', 'hold', 'release'] as const
 
@@ -24,7 +25,7 @@ export class LfoRack extends SettingsPanel {
     live: { attribute: false },
     channel: { state: true },
   }
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, screens, styles]
   declare time?: number
   declare running?: boolean
   declare readTime?: () => number
@@ -171,7 +172,7 @@ export class LfoRack extends SettingsPanel {
     const time = this.now
     return html`<div class="chassis">
       <div class="bank-row">${channels.map(id => this.voice(id, time))}</div>
-      <lfo-patch .settings=${this.settings} .live=${this.live ?? this.settings}>
+      <lfo-patch .settings=${this.settings}>
         <section class="clock" aria-label="LFO clock">${this.knob('tempo')}</section>
         ${this.envelope(time)}
       </lfo-patch>

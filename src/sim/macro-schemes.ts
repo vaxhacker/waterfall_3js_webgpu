@@ -95,7 +95,7 @@ const collections: Readonly<Record<string, Place>> = {
   'Other Frequencies': 'studio', 'Last Call at the Pier': 'studio',
   'Lost Property': 'river',
   Cinema: 'film', 'In the Light': 'film', 'Inside the Drop': 'film', 'The Rain Camera': 'film', 'Between Two Seconds': 'film',
-  Nightfall: 'chapel', Briarfall: 'chapel', Moonfall: 'chapel', 'The Last Starwood': 'chapel', 'A Wizard’s Palace': 'chapel',
+  Nightfall: 'chapel', Briarfall: 'chapel', Moonfall: 'chapel', 'The Last Starwood': 'chapel',
   'Paper Current': 'print', Colourfast: 'print', 'Light in Transit': 'print', 'The Orchard Above the Storm': 'print',
   'The Quiet Brush': 'brush', 'The Black Index': 'brush',
   'Glitch lab': 'screen', Demoscene: 'screen', 'Game worlds': 'screen', Screensavers: 'screen', 'Disk Two': 'screen',

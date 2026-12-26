@@ -1,3 +1,4 @@
+import { boilAmount, boilSpan } from './boil-away'
 import { CascadeTransit } from './cascade'
 import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
 import { riverFlow, riverVelocity } from './discharge'
@@ -207,6 +208,9 @@ export class DyeFlow {
     const water = dyeCurrent(s, transit, time)
     this.landing = s.dyeCurls ? water.landing() : undefined
     const rate = s.fallDirection / airTime(s)
+    // Dye goes up with the threads that boil away, the same ones in each row.
+    const boiling = boilAmount(s), [, gone] = boilSpan(s)
+    const boiledOff = (x: number) => boiling > 0 && (97.31 * (x + 1)) % 1 < boiling
     const speed = riverVelocity(s)
     this.travel = (this.travel + dt * speed) % 512
     this.flight = (this.flight + dt * rate * LIP) % 512
@@ -240,7 +244,8 @@ export class DyeFlow {
           if (p.stage === 0 && p.z >= 0 && left > 0) {
             if (p.z === 0 && (!feed || (rate < 0 && speed >= 0))) left = 0
             const next = p.z + left * rate
-            if (next >= 1 && rate > 0) {
+            if (next >= gone && boiledOff(p.x)) p.stage = 2
+            else if (next >= 1 && rate > 0) {
               left = (next - 1) / rate
               const foot = water.touch(p.x)
               p.x = f(foot.x)

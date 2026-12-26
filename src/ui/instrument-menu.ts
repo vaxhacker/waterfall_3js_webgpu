@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
 import './app-preview'
+import { warmPreview } from './preview-picture'
 import { launcherFinish } from './waterfall-orb'
 import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
 import { toggleTag } from '../sim/library-search'
@@ -154,6 +155,7 @@ export class InstrumentMenu extends LitElement {
       return
     }
     if (this.shown === id) return
+    warmPreview(id)
     this.next = id
     // The mouse is heard once in a frame. When frames are slow it can be
     // somewhere else by now, and the next frame says so first.
@@ -326,10 +328,12 @@ export class InstrumentMenu extends LitElement {
     this.focus({ preventScroll: true })
   }
   private choose(id: AppId) {
+    const color = id === 'sensor' && /\b(?:syna?esth|syneth|hue\b|chroma\b|warmth\b|brightness\b|colors?\b)/i.test(this.query)
     this.dismiss()
     // An app that was open already only comes forward, and counts too.
     this.opened(id)
-    emit(this, 'open-instrument', id)
+    if (color) emit(this, 'open-input', { picture: null })
+    else emit(this, 'open-instrument', id)
   }
   private focusSearch(event?: MouseEvent | CustomEvent<string>) {
     // Tapping the orb or a star must not summon the phone keyboard.
@@ -410,12 +414,13 @@ export class InstrumentMenu extends LitElement {
     this.query = value
     this.results = this.find()
     this.current = -1
-    const first = this.step(1)
+    const { keyword, ids } = this.results
+    const first = keyword && this.lit(keyword) ? ids.indexOf(keyword) : this.step(1)
     if (value.trim()) this.current = first
     const id = this.results.ids[first]
     this.peek(id)
     this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
-    if (id && this.family) void this.updateComplete.then(() => this.bringUp(id))
+    if (id && (this.family || keyword)) void this.updateComplete.then(() => this.bringUp(id))
   }
   private key(e: KeyboardEvent) {
     e.stopPropagation()

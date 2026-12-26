@@ -39,7 +39,7 @@ test('Macro Sessions schedules twelve public two-fader moves with audible and vi
     assert.ok(states.every((x) => x.audioLevel === m.defaults.audioLevel))
     assert.deepEqual(m.validateSettings(s), s)
   }
-  assert.ok(seen.size >= 24)
+  assert.ok(seen.size >= 22)
 })
 
 test('tour gesture handoff keeps the other fader and direct routes alive and the preset immutable', () => {

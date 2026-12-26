@@ -2,6 +2,77 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.14.2 · Steadier map controls and a clear orbit
+
+- Drag a deer in HUSH or a tree in TINSEL without a second touch moving another one. Escape cancels the drag. Delete and Backspace can still remove the one you’re holding.
+- See the full ring of chrome spheres pass the rebuilt pavilion in Nine Hours per Frame. Earlier edited scenes and tour stops keep their camera and pavilion settings.
+
+## 1.14.1 · Restore the waterfall in Firefox
+
+- Fixed a water shader that could stop Firefox at startup with a Rock spray error, even when dye was off. Saved scenes and water settings stay the same.
+
+## 1.14.0 · Follow the Water from a hotel pool to an industrial basin
+
+- Open WATERWAY in Apps to choose an upstream channel, a waterfall entrance and a destination. Lock one part and shuffle the others, or save a favorite combination on this device.
+- Play Follow the Water in Tours. Six scenes follow a tiled canal from the hotel terrace through the old baths, past a steel floodgate and into a settling tank.
+- Match destination keeps the original river when a pool or gallery fits the banks. Ribbon Candy, Still Warm keeps its natural shelves.
+- Try High water ray tracing for steadier reflections. At Ultra, light can reach the pool from rocks and structures outside the camera view. Shadows from spray change with the mist.
+- In Photo, choose Water lighting and Path tracing to freeze a shot. Set Indirect bounces to control how far light travels around corners. More samples reduce grain and take longer to render.
+- Choose a wipe, move or layer in TOASTER and use the A/B fader to play it live. In Tour Editor, drag the preview to see a continuous transition before applying it to the cue.
+- Reopen a step in History and use Reset to return to the original settings for that step.
+- New seeds start with 1.14- and draw from all 588 scenes. Older seeds keep the same choices they had before Follow the Water.
+- ON AIR hides pending update notices while connecting, live or retrying. When the stream stops or fails to start, you get a fresh 15 seconds before a pending update can reload the page.
+- If a scene needs a library picture, the app prepares the small preview without loading shaders for a full-size view.
+
+## 1.13.0 · Shape cliffs, place a herd and tune in to Night Glass FM
+
+- Open CLIFFZ from Apps or BOULDER. Drag the banks to change their height, width and tilt. Raise Efflorescence to move the mineral line. Release to apply the change or press Escape to cancel.
+- Victoria Falls, Gullfoss and Shoshone Falls clear the banks. Rock layers, moss and leaves have more detail. Edited links keep their old view of Straight Down the Green Wall, and herds keep their footing.
+- In Ultra photorealistic mode at High or Ultra quality, look for sunlight along the spray, broken foam, deeper folds in the falling water and reflections on wet stone.
+- HUSH and TINSEL mark blocked ground while you drag. SHROOMZ and SPHERES have placement maps. HUSH shows free spots sooner and keeps the antler sliders beside the portrait on wide screens.
+- New Riveria pools and galleries can replace the landscape. Turn off Replace landscape to fit a pool to the banks, or set Gallery landscape to 1 to clear just the room. Older saves keep their original surroundings.
+- Play Night Glass FM in Tours for seven stops with three new recordings. In Field Recorder, choose Microphones and Scene IR to hear reflections change as the stands move. Switching mics at 48 kHz no longer risks silencing the room.
+- In Hydrodynamics, drag the funnel to set its depth. WHITEWATER opens with the artwork and controls together. SHROOMZ keeps Swap, Vary and saved looks and removes the Blend slider.
+- Bamboo Downpour reuses plants and their shadows during small gusts. Scene cuts can prepare water effects and recordings ahead of time.
+- Paused tour jumps return to the right point in a transition after the next scene loads. In WebMCP, mix_scenes waits for the fader before another edit can change a deck.
+
+## 1.12.1 · Keep instruments on the right scene and water clear of the rocks
+
+- In A/B mix, Turn on and Slow ford restart PAN•FORD on the side you are editing. The sound follows the same scene if you swap A and B while audio starts.
+- In A School of Lanterns, the waterfall clears the grotto shelves. In The Pier Keeps Time, the lighthouse and its beams stand clear of the falling water. Saved edits keep the original framing.
+- Turn on reduced motion and the notes on Brïn Éo stand still. Spectrascope refreshes four times per second. Both readouts follow your preference even if the browser misses the change.
+
+## 1.12.0 · Place microphones, grow a grove and mix a tour
+
+- In Field recorder, open Microphones to place up to eight virtual mics. Try Garden at dawn with the four stands in Warsaw garden. Solo one stand or compare the mix with the original take.
+- TOASTER now sits in Tour Editor and A/B mix. Preview a wipe on the way out of a cue, then apply it. In A/B mix the vertical T-bar goes live. Save and Apply keep your fader choice while the second scene loads. For a single scene, open Video effects.
+- In SHROOMZ, choose Honeycomb to grow morels. Turn a mushroom over in Inspect, try Black light and save a favorite. The same cap and stem shapes grow along the bank.
+- In DRYFT, drag a tube to set the amount of fog, mist or glitter. Drag the handles in the glass to place it. In PELT, use Place to choose where moss and lichen grow.
+- Turn the PUREMOODS disc to move existing voices into one of eight scales. Choose Off to hear the original pitches. SCRIPTURE has eight new programs, including Two banks.
+- HUSH opens on the map. Place a deer, drag it to move it or turn it by the nose. Look for WF-33 in a compact rack and find the boiling controls under Mr. BOILS.
+- Use Matrix in Sens0R to connect one signal to several controls. Drag a lit LFO letter on a control to change its amount, or click the letter to set a range.
+- Dye and foam curl together where the waterfall hits the pool. Try Ribbon Candy. SunO))) can shade rocks and foliage where the banks block the sky.
+- In Performance, try Virtualized Geometry for finer plants and boulders up close. Auto water ray tracing follows your frame target. In Photo, choose Path tracing to sample reflections and indirect light in a frozen pool view.
+- History remembers its window size. Automatic updates preserve unfinished tour JSON. A move queued for the beat keeps going when a frame lands exactly on that beat.
+- The gold spheres in Water Supply, Oxygen, One Gold Visor no longer cast a grid of bright spots. Radio at the Narrows and Two Signals West lose a stray side stream while older edits keep their original flow. At Niagara, the outer streams clear the rock shelves. On Jupiter, the Milky Way fades in as it loads.
+
+## 1.11.1 · Smooth the crest of the falls
+
+- In Hidden Sanctuary and other scenes, the water keeps its color as it rolls over the ledge. The abrupt band across the top of the falling water is gone.
+
+## 1.11.0 · Shape the falls, mix two views and play the light
+
+- Explore 582 scenes and 90 tours. Try The Wrong Side of the Railing for close passes by the water, or Eight Ways to Say No for eight stones with different sounds.
+- Open Rapids in Waterfall Designer and use Smart placement to fit six editable rocks to the channel. Water and lava divide around ledges, passing storms shade the falls, and rain makes ripples in the pool.
+- Open Hydrodynamics for a whirlpool or TENSION for tiny waves and wet banks. Water that boils away no longer fills the basin. FATHOMZ, OPEN WIDE, Mr. MUDD and TOXIC add new ways to change a scene.
+- Try new framing and lighting in thirteen scenes, including Maple After Rain and Havasu Falls. In Spheres, choose Auto place or a landmark, then change the motion or drips without changing the finish.
+- Deer in HUSH turn, graze and plant their feet more naturally. The HUSH and TINSEL maps keep a drag inside the scene and help find room between neighbors.
+- The docked Explorer leaves room for the A/B crossfader, even on a phone. Open Mix settings above Explorer and press Escape to return to the mix.
+- Mix two views in TOASTER or choose a transition for each stop in Tour Editor. ON AIR has separate speaker and stream levels and can recover from a graphics interruption.
+- Choose Vapor, Chimes or Engine in WATERFALL-33 and drag the stick to blend four tones. Take the five-scene Synesthesia tour to hear how Sens0R uses the picture to move a control.
+- WaterfallLISP functions can return a mixer strip or a set of controls. Editing a function keeps its channel selection. Undo now treats a command that combines an immediate change with a gradual one as a single edit.
+- The opening scene sends less shader code to the graphics driver. Undo and Redo in Input stay in step with the toolbar. A full disk leaves older session histories intact, and shared links keep more of their original lighting.
+
 ## 1.10.2 · Water follows the shape of each boulder
 
 - Turn a Wedge to send water left or right. A Tooth splits the stream, a Dome spreads it and a Block makes a curtain. Boulder shows which rocks are dry or under water.
@@ -283,7 +354,7 @@
 
 - Flood memory raises and drains the pool. Watch damp lines fade at different speeds on exposed stone and in the cracks.
 - The Sunken Meridian adds three scenes with an ibis gate, water gauges and a hillside city. Follow the tide up all fourteen marks.
-- A Wizard’s Palace adds three scenes above the falls. Move the observatory, trace the rings and float an embroidered hat on the pond.
+- Build a stone observatory above the falls. Change the height of the towers, curve the roofs and light the windows.
 
 ## 1.4.0-preview.21 · Light the fall and bend the picture
 

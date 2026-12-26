@@ -21,3 +21,13 @@ export const metalDials = defineDials({
     'Multiply the shared Root pitch to tune the triangle wave that shifts the noise up and down in pitch.',
   ],
 })
+
+/** The sounds of Metal. */
+export const metalTones = {
+  'Cold steel': metalDials.defaults,
+  'Lathe': { audioMetalDepth: 220, audioMetalRate: 1.66, audioMetalFocus: 8.2, audioMetalRatio: 3.5 },
+  'Sheet brass': { audioMetalDepth: 720, audioMetalRate: .17, audioMetalFocus: 1.4, audioMetalRatio: 7.2 },
+  'Saw teeth': { audioMetalDepth: 1200, audioMetalRate: 1.2, audioMetalFocus: 5.5, audioMetalRatio: 9.5 },
+  'Wire whistle': { audioMetalDepth: 1060, audioMetalRate: .11, audioMetalFocus: 11, audioMetalRatio: 2.1 },
+  'Steady hiss': { audioMetalDepth: 0, audioMetalRate: .41, audioMetalFocus: 1.8, audioMetalRatio: 6 },
+} satisfies Record<string, typeof metalDials.defaults>

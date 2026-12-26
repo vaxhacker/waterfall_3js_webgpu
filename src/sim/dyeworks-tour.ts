@@ -490,6 +490,8 @@ export const scenes = [
       exposure: 0,
       // A bath-house painted one tangerine, so only the candy has other colours.
       hallBays: 3,
+      // Keep the upstream channel that supplies the three dye nozzles.
+      hallCut: 1,
       hallWidth: 3.6,
       hallHeight: 8,
       hallArch: 1,
@@ -526,7 +528,10 @@ export const scenes = [
       syrupGloss: 1.4,
       syrupAir: 0,
       flow: 12,
-      lip: 0.62,
+      // Keep the side cords inside the dye throughout the sweep.
+      // Compensate for the narrower lip at the landing.
+      lip: 0.52,
+      fallSpread: 0.32,
       foam: 0,
       shoreFoam: 0,
       spray: 10,
@@ -540,10 +545,14 @@ export const scenes = [
       dyeLead: 8,
       dyePaper: 62,
       dyeOpacity: 100,
-      dyeWidth: 1.45,
+      // Feed each cord at the lip. A wide upstream sweep can send
+      // successive colours down the same cord as the current overtakes
+      // a bend. Keep the moving outlets inside their own colour bands.
+      dyeStation: 0,
+      dyeWidth: 1.6,
       dyeDose: 2.1,
-      dyeSplit: 92,
-      dyeVeins: 40,
+      dyeSplit: 100,
+      dyeVeins: 14,
       dyeStir: 6,
       dyeCurls: 90,
       dyeSplash: 90,
@@ -552,10 +561,10 @@ export const scenes = [
       dyeSplashReach: 2.6,
       dyePairs: 70,
       dyeFoot: 70,
-      dyeCrisp: 80,
+      dyeCrisp: 65,
       dyeMix: 5,
       dyeDecay: 24,
-      dyeSweep: 22,
+      dyeSweep: 4,
       dyePeriod: 1.2,
       ...pigments([330, 90, 50], [0, 0, 100], [222, 90, 46]),
       frameX: -0.72,
@@ -609,7 +618,7 @@ export const scenes = [
       audioPulse: 46,
       audioMixDrumsPan: 30,
       routes: { dyeSweep: 1, audioSteelBloom: 4 },
-      routeAmounts: { dyeSweep: { 1: 0.5 }, audioSteelBloom: { 4: 0.7 } },
+      routeAmounts: { dyeSweep: { 1: 0.1 }, audioSteelBloom: { 4: 0.7 } },
     },
     dissolve(bars(7), bars(1)),
     ['pulled candy', 'syrup', 'steel pan', 'tile'],

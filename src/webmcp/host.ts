@@ -37,6 +37,8 @@ export interface AgentHost {
   readonly scene: string
   /** The last picture is standing still until the next scene is ready. */
   readonly loading: boolean
+  /** A requested fader position is waiting for the other landscape. */
+  readonly waitingForMix: boolean
   readonly paused: boolean
   readonly sound: string
   readonly tour: { name: string; scene: number; scenes: number; held: boolean } | undefined
@@ -60,7 +62,9 @@ export interface AgentHost {
   readonly unrecorded: boolean
   /** Oldest first. */
   readonly events: readonly LoggedEvent[]
-  view: View
+  /** Rounded for display. Camera edits must preserve omitted fields at native precision. */
+  readonly view: View
+  moveCamera(change: Partial<View>): void
   change(patch: Partial<Settings>): void
   /** Move settings slowly, and change others now as part of the same step. */
   glide(glides: Glides, now?: Partial<Settings>): void
@@ -94,7 +98,7 @@ export interface AgentHost {
   /** Without options it closes. The point is a part of the picture, from 0 to 1. */
   setLoupe(options: Partial<LoupeSettings> | undefined, x?: number, y?: number): Promise<void> | void
   /** What is at this part of the picture. Nothing if the scene changed meanwhile. */
-  look(x: number, y: number): Promise<Reading | undefined>
+  look(x: number, y: number, signal?: AbortSignal): Promise<Reading | undefined>
   readonly clock: { time: number; signalTime: number; particles: number; skips: number; audioTick?: number | undefined; targetDistance?: number | undefined }
   /** Open the A/B mix with this scene on the other side. */
   startMix(index: number): void
@@ -115,5 +119,5 @@ export interface AgentTool {
   description: string
   inputSchema: { type: 'object'; properties: Record<string, object>; required?: readonly string[]; additionalProperties: false }
   annotations: { readOnlyHint?: boolean; untrustedContentHint?: boolean }
-  run(host: AgentHost, args: Args): unknown
+  run(host: AgentHost, args: Args, signal?: AbortSignal): unknown
 }

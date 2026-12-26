@@ -8,6 +8,7 @@ import { build } from 'esbuild'
 const stubs = {
   'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
   'sound-morph': `export class SoundMixer {
+    levels = { route() {} }
     constructor(ctx) { this.ctx = ctx; this.output = { context: ctx, connect() {}, disconnect() {} } }
     schedule() {} settleBlend() {} retire() {} silence() {} update() {} cancelTransition() {} close() {}
   }`,

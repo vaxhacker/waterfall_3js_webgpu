@@ -180,16 +180,16 @@ test('one tree holds the branches and every folder, down to each setting', () =>
   const model = new m.ExplorerTree()
   const base = { ...defaults }
   const nodes = model.nodes(explore(base, {
-    scene: ['flow', 'whirlSpeed'], changed: ['whirlSpeed'], favorites: ['bloom', 'whirlSpeed'],
-    tags: [{ name: 'Night › shoot #1', keys: ['whirlSpeed', 'wind'] }, { name: 'night', keys: ['flow'] }],
+    scene: ['flow', 'bankStart'], changed: ['bankStart'], favorites: ['bloom', 'bankStart'],
+    tags: [{ name: 'Night › shoot #1', keys: ['bankStart', 'wind'] }, { name: 'night', keys: ['flow'] }],
   }))
   assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', ...places, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   assert.deepEqual(nodes.slice(0, 4).map((node) => node.count), [2, 1, 2, 2])
-  const held = new m.ExplorerTree().nodes(explore(base, { changed: ['whirlSpeed', 'flow'], restored: new Set(['whirlSpeed']) }))[1]
+  const held = new m.ExplorerTree().nodes(explore(base, { changed: ['bankStart', 'flow'], restored: new Set(['bankStart']) }))[1]
   assert.deepEqual([held.count, m.fieldsIn(held).length], [1, 2], 'a row that waits to go is not counted')
   const all = every(nodes)
   assert.equal(new Set(all.map((node) => node.id)).size, all.length, 'two rows share an id')
-  assert.equal(all.filter((node) => node.field === 'whirlSpeed').length, 5, 'one row in each branch and one in its folder')
+  assert.equal(all.filter((node) => node.field === 'bankStart').length, 5, 'one row in each branch and one in its folder')
   for (const node of all) {
     const trail = m.trailTo(nodes, node.id)
     assert.equal(trail.at(-1), node, node.id)
@@ -198,18 +198,16 @@ test('one tree holds the branches and every folder, down to each setting', () =>
   const named = new Set(all.map((node) => node.field))
   const hidden = settings.filter((key) => !named.has(key) && !m.missingInsert(base, key) && !m.macroKeys.includes(key))
   assert.deepEqual(hidden, [], 'settings without a row')
-  assert.deepEqual(m.trailTo(nodes, 'Fluid › Whirlpool › Gone').map(({ id }) => id), ['Fluid', 'Fluid › Whirlpool'], 'what is gone ends at the folder above')
-  assert.deepEqual(m.fieldsIn(nodes[3]), ['whirlSpeed', 'wind', 'flow'])
-  assert.deepEqual(m.foldersIn(nodes[1]), ['~changed', '~changed › Fluid', '~changed › Fluid › Whirlpool'])
+  assert.deepEqual(m.trailTo(nodes, 'Fluid › Pool & shoreline › Gone').map(({ id }) => id), ['Fluid', 'Fluid › Pool & shoreline'], 'what is gone ends at the folder above')
+  assert.deepEqual(m.fieldsIn(nodes[3]), ['bankStart', 'wind', 'flow'])
+  assert.deepEqual(m.foldersIn(nodes[1]), ['~changed', '~changed › Fluid', '~changed › Fluid › Pool & shoreline'])
 })
 
-test('a jump to Turbulence goes to the folder that has its slider', () => {
+test('a jump to Turbulence goes to the app that owns it', () => {
   const model = new m.ExplorerTree()
-  for (const [riverEnabled, riverLinked, folder] of [
-    [false, true, 'Hydrodynamics'], [false, false, 'Hydrodynamics'], [true, false, 'Hydrodynamics'], [true, true, 'Upstream river'],
-  ]) {
+  for (const riverEnabled of [false, true]) for (const riverLinked of [false, true]) {
     const s = { ...defaults, riverEnabled, riverLinked }, home = model.home(s, 'turbulence')
-    assert.equal(home.id, `Fluid › ${folder}`)
+    assert.equal(home.id, 'Apps › Hydrodynamics')
     assert.ok(home.named.includes('turbulence'))
     // The path that a row prints names the same folder.
     assert.equal(m.inspectorPath('turbulence', riverLinked, riverEnabled), home.id)
@@ -223,7 +221,7 @@ test('a branch keeps its rows until its settings change', () => {
   assert.equal(model.nodes(explore({ ...defaults, flow: 12 }, { changed: ['flow'] })), before)
   const after = model.nodes(explore({ ...defaults, flow: 12 }, { changed: ['flow', 'wind'] }))
   assert.deepEqual(after.flatMap((node, i) => node === before[i] ? [] : [node.id]), ['~changed'])
-  assert.equal(model.inside(defaults, ['whirlSpeed', 'whirlRadius', 'bloom']).get('Fluid'), 2)
+  assert.equal(model.inside(defaults, ['bankStart', 'opening', 'bloom']).get('Fluid'), 2)
 })
 
 test('one column offers the tools of a folder that are no setting', () => {
@@ -234,8 +232,8 @@ test('one column offers the tools of a folder that are no setting', () => {
 })
 
 test('a search leaves the folders that hold matches, with their numbers', () => {
-  const nodes = new m.ExplorerTree().nodes(explore({ ...defaults }, { favorites: ['whirlSpeed'] }))
-  const found = m.pruned(nodes, new Set(['whirlSpeed', 'whirlRadius', 'audioFxFallsReverbMix']), defaults)
+  const nodes = new m.ExplorerTree().nodes(explore({ ...defaults }, { favorites: ['bankStart'] }))
+  const found = m.pruned(nodes, new Set(['bankStart', 'opening', 'audioFxFallsReverbMix']), defaults)
   assert.deepEqual(found.map(({ label, count }) => [label, count]), [['Favorites', 1], ['Fluid', 2], ['Mixer', 1]])
   assert.equal(every(found).at(-1).label, 'Reverb insert', 'an insert that is not in use stands for its settings')
   assert.deepEqual(m.pruned(nodes, new Set(), defaults), [])

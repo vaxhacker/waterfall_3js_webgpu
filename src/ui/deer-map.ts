@@ -51,7 +51,7 @@ export class DeerMap extends BankMap<Deer> {
   protected override room() { return { body: 46, reach: 46 } }
   private readonly follow = () => { this.toggleAttribute('drawn', true) }
   protected override picture() {
-    return html`<deer-glass quiet outlined level="2" rate="12" .watchVideo=${this.watchVideo} .herd=${this.herd} .camera=${this.above} .follow=${this.follow} label="The deer from above"></deer-glass>`
+    return html`<deer-glass quiet outlined level="2" rate="24" .watchVideo=${this.watchVideo} .herd=${this.herd} .camera=${this.above} .follow=${this.follow} label="The deer from above"></deer-glass>`
   }
   protected override mark(heading: number) { return hoofGrip(90 - heading) }
   protected override handle(heading: number) { return hoofGrip(90 - heading) }

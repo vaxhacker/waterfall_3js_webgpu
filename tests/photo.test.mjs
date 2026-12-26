@@ -645,3 +645,49 @@ test('motion integrates a disposable private trajectory for each layer and both 
   }
   assert.equal(device.log.live,0)
 })
+
+test('pool paths freeze the shutter, repeat strata across tiles and leave live rays off after capture', () => {
+  const plan = m.photoPlan(127, 121, { ...settings, shutter: '2 s', pathTracing: true }, small)
+  assert.equal(plan.samples, 8)
+  assert.equal(plan.duration, undefined)
+  assert.equal(plan.bounces, 3)
+  assert.equal(m.photoPlan(64, 64, { ...settings, pathTracing: true, bounces: 6 }).bounces, 6)
+  assert.equal(m.photoPlan(64, 64, { ...settings, bounces: 6 }).bounces, undefined)
+  assert.throws(() => m.photoPlan(64, 64, { ...settings, pathTracing: true, bounces: 7 }))
+  assert.throws(() => m.photoPlan(64, 64, { ...settings, pathTracing: 'false' }))
+  const { s, device, sim, rig, output, maps, renderer } = setup({ quality: 'High', trace: true })
+  const budget = new m.DeviceBudget()
+  budget.rays.mode = 'Off'
+  const stage = new m.Stage(budget)
+  stage.sim = sim
+  stage.camera = rig
+  stage.attach(renderer)
+  const image = device.createTexture({ size: [plan.passWidth, plan.passHeight], format: 'rgba16float' })
+  const draw = (film) => {
+    device.log.uniforms.length = 0
+    stage.draw(film ? image : output, s, 0, 0, 0, 1, undefined, film)
+    const frame = device.log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
+    assert.deepEqual(readGlobal(frame, 'paths'), film ? [0, 1, 192, 3] : [0, 1, 0, 1])
+    return readGlobal(frame, 'fx')[3]
+  }
+  try {
+    assert.equal(draw(), 0)
+    const time = sim.time
+    for (let i = 0; i < plan.samples; i++) {
+      const offset = m.photoSample(plan, 0, i)
+      assert.equal(offset.motion, undefined)
+      assert.equal(m.photoSample(plan, 1, i).pathSample, i)
+      assert.equal(draw({ plan, offset, detail: 'Current' }), 4 + i)
+    }
+    stage.releasePhoto()
+    assert.equal(draw(), 0)
+    assert.equal(sim.time, time)
+    assert.equal(s.trace, true)
+  } finally {
+    stage.destroy()
+    output.destroy()
+    image.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})

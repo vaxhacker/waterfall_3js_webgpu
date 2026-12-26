@@ -54,6 +54,13 @@ export class PatternPickup {
     this.silence()
   }
 
+  copy(from: PatternPickup) {
+    this.revision = from.revision
+    this.coverage = from.coverage
+    this.occupied = from.occupied
+    this.strike = from.strike
+  }
+
   silence() {
     this.coverage = this.occupied = this.strike = 0
   }

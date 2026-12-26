@@ -72,6 +72,7 @@ export function fit(surface: Surface, width: number, height: number, camera: Cam
       }
     }
   }
+  for (const stone of surface.stones) for (const line of stone) line.forEach(add)
   if (surface.spraying || showCone) {
     const { trace, duration } = surface.cone()
     for (let i = 0; i < 12; i++) {

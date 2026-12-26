@@ -8,8 +8,8 @@ const SPRAY_PLUME=16.;
 // Small bubbles are drawn in groups below their resolvable diameter.
 fn entrainedAir(id:u32,i:u32,a:vec4f,b:vec3f)->SprayParticle{
   let feed=max(0.,arrivalFlow(1.)*flowPulse(-g.fallPace.z));
-  let flow=sqrt(feed/10.5);
-  let power=plungePower(flow)*sqrt(max(0.,g.hydraulic.y));
+  let flow=landingSpeed();
+  let power=plungePower(sqrt(feed/10.5))*sqrt(max(0.,g.hydraulic.y));
   let axis=g.impactAxis;
   let stream=vec2f(-axis.y,axis.x);
   let radius=landingRadius(flow,g.ice.x,g.impactSpan);

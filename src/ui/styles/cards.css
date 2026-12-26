@@ -51,7 +51,7 @@ footer .mix {
 }
 .actions button:is(:hover, :focus-visible) {
   background: var(--aqua);
-  color: #091e21;
+  color: var(--desk-inverse, #091e21);
 }
 .card {
   position: relative;

@@ -123,4 +123,10 @@ const changelog = 'docs/release/CHANGES.md'
 if (process.argv.includes('--check')) {
   assert.equal(await readFile(changelog, 'utf8'), notes, 'Refresh Changes with npm run catalog')
 } else await writeFile(changelog, notes)
+// The front page says how many scenes there are.
+const front = await readFile('README.md', 'utf8')
+const counted = front.replace(/Browse \d+ scenes/, `Browse ${sceneCatalog.length} scenes`)
+if (process.argv.includes('--check')) {
+  assert.ok(front === counted, 'Refresh the front page with npm run catalog')
+} else await writeFile('README.md', counted)
 console.log(`${sceneCatalog.length} scenes · ${tours.length} tours · ${links.size} unique links`)

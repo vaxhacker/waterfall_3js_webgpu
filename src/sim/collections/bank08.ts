@@ -674,6 +674,9 @@ export const bank08 = {
     audioWidth: 129,
   },
   'Porcelain Thread': {
+    laminar: 100,
+    laminarReach: 100,
+    ao: false,
     frameX: -0.72,
     frameY: 1.23,
     fallThickness: 0.12,

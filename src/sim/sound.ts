@@ -18,12 +18,17 @@ import type { AreaResponse } from './environmental-acoustics'
 import { SoundMixer, type Listen } from './sound-morph'
 import type { Settings } from './settings'
 import type { SlideFrame } from './slides'
-import type { Crossfader } from './crossfader'
+import type { Crossfader, SceneSlot } from './crossfader'
 export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
-  constructor(private readonly sample?: Listen, private readonly key?: KeyReader, private readonly edge?: EdgeReader) {}
+  constructor(
+    private readonly sample?: Listen,
+    private readonly key?: KeyReader,
+    private readonly edge?: EdgeReader,
+    private readonly editing?: () => SceneSlot | undefined,
+  ) {}
   private revision = 0
   private starting = false
   private stopWatching: (() => void) | undefined
@@ -45,9 +50,12 @@ export class FallsAudio {
     if (this.state === 'running') this.studio?.playVoice(id, note, velocity)
   }
   /** Start a voice from its first note, now or as soon as sound runs. */
-  readonly beginVoice = (id: VoiceId) => this.studio?.beginVoice(id)
+  readonly beginVoice = (id: VoiceId, slot = this.editing?.()) => this.studio?.beginVoice(id, slot)
   readonly holdGrain = (pitch: number) => this.state === 'running' ? this.studio?.holdGrain(pitch) : undefined
   readonly grainMeter = () => this.state === 'running' ? this.studio?.grainMeter() : undefined
+  prepareField(s: Settings) {
+    if (this.state === 'running') this.studio?.prepareField(s.audioField ? Math.round(s.audioFieldTake) : 0)
+  }
   readonly clearTail = (end?: 'from' | 'to') => this.studio?.clearTail(end)
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
@@ -142,6 +150,7 @@ export class FallsAudio {
       }
     }
     const studio = this.studio
+    if (!this.enabled) studio.levels.route(undefined, false)
     this.starting = true
     try {
       await startOutput(studio.ctx)
@@ -203,20 +212,37 @@ export class FallsAudio {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
   }
 
-  capture() {
+  routeStream(level: number | undefined, muted: boolean) {
+    this.studio?.levels.route(level, muted, !this.enabled)
+  }
+  capture(stream = false) {
     if (!this.studio || !this.enabled) return
-    const { ctx, output } = this.studio
+    const { ctx } = this.studio
+    const output = stream ? this.studio.levels.stream : this.studio.output
     if (!ctx.createMediaStreamDestination) return
     const bus = ctx.createMediaStreamDestination()
     const [track] = bus.stream.getAudioTracks()
     if (!track) return
-    output.connect(bus)
+    try {
+      output.connect(bus)
+    } catch (error) {
+      track.stop()
+      throw error
+    }
+    let reader: ReturnType<typeof this.studio.streamMeter> | undefined
+    if (stream) {
+      // Failure to measure should never discard a working audio track.
+      try { reader = this.studio.streamMeter() } catch { /* No analysers available. */ }
+    }
     let attached = true
     return {
       track,
+      peak: reader?.peak,
       detach: () => {
-        if (attached && output === this.output) output.disconnect(bus)
+        if (!attached) return
         attached = false
+        reader?.disconnect()
+        if (this.studio?.ctx === ctx) output.disconnect(bus)
       },
     }
   }

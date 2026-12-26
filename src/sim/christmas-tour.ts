@@ -53,34 +53,35 @@ export const scenes = [
     {
       ...sanctuary,
       theme: 'Polar',
-      // One of the few banks with room for a track.
-      region: 'Mud flats',
-      terrainSeed: 150,
+      // One of the few banks with room for a track that goes out around the boughs.
+      region: 'Open highlands',
+      terrainSeed: 445,
+      sky: 'Moonlight',
       frost: 75,
       weather: 'Snow',
       rain: 10,
       flakes: 0.9,
-      elevation: 20,
-      exposure: -0.9,
-      xmasTrees: writeTrees([tree(6.6, 6.2, 2.6)]),
-      xmasKind: 'Norway spruce',
+      elevation: 30,
+      exposure: -0.2,
+      xmasTrees: writeTrees([tree(6.5, 7, 4.2)]),
       xmasFull: 0.9,
       xmasSnow: 0.4,
       xmasLightColor: 'Classic colors',
       xmasLightShow: 'Steady',
-      xmasBulb: 1.9,
-      xmasGlow: 1.7,
-      xmasTheme: 'Jewels',
+      xmasBulb: 1.5,
+      xmasGlow: 1.5,
+      // A white cloth, so that the red train stands out from it.
+      xmasTheme: 'Nordic',
       xmasGarland: 'Tinsel',
       xmasGifts: 18,
       xmasTrain: 0.4,
-      // Down on the floor, where the presents are.
-      frameX: 6.35,
-      frameY: 2.4,
-      frameZ: 6,
-      frameYaw: 27,
-      framePitch: 12,
-      frameRadius: 4.8,
+      // Down by the track, with the whole loop in the picture and the falls behind it.
+      frameX: 6.85,
+      frameY: 2.8,
+      frameZ: 6.55,
+      frameYaw: 52,
+      framePitch: 20,
+      frameRadius: 5.6,
       fov: 50,
       audioField: 10,
       audioRoar: 24,
@@ -275,7 +276,8 @@ const move = (change: Partial<ShotMove>): ShotMove => ({
 })
 const shots: Readonly<Record<string, ShotMove>> = {
   'The Lights Stay On Tonight': move({ push: 8, yaw: -3 }),
-  'The Train Is on Time': move({ push: -10, yaw: 6 }),
+  // From the train back to the whole tree and its star.
+  'The Train Is on Time': move({ push: -54, yaw: -5, tilt: -6 }),
   'Candles for the Ice': move({ push: 9, yaw: -4 }),
   'Nobody Lives Out Here': move({ push: -8, yaw: 4 }),
 }

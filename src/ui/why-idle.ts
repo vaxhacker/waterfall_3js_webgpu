@@ -28,7 +28,7 @@ const entry = (find: typeof settingEntry): Reason => (key, s) => {
 }
 const none = (why: string | undefined) => why && `No effect yet. ${why}`
 const ice = Object.keys(iceCone.defaults) as (keyof typeof iceCone.defaults)[]
-const falls = designerKeys.filter((key): key is DesignerDial => key !== 'waterfallShape')
+const falls = designerKeys.filter((key): key is DesignerDial => key !== 'waterfallShape' && key !== 'lipPlan')
 
 /** These say enough only beside the dial. */
 const farFromDial: Readonly<Record<string, string>> = {

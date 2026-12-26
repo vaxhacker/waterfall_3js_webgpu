@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
+    contents: ['mood-design', 'wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
       .map(name => `export * from './src/sim/${name}'`).concat("export { paintWf2080 } from './src/ui/wf2080-pages'").join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true, loader: { '.wgsl': 'text' },
@@ -172,6 +172,32 @@ test('a sound that is let go never swells', () => {
       }
     }
   }
+})
+
+test('the mood dial retunes a held chord and Off restores it without an octave jump', async t => {
+  const c = context(t), deck = c.deck()
+  const written = { ...m.defaults, ...base, audioWf2080Sound: 1, audioRoot: 90, audioMood: 0 }
+  const sound = m.soundOf(written)
+  deck.update(written)
+  await deck.ready
+  c.play(0.1)
+  const { kernel } = [...c.live][0].decks[0], { update } = kernel
+  const changes = []
+  kernel.update = (frame, notes) => { changes.push({ frame, notes }); update(frame, notes) }
+  // Warm and Calm share the original root. Bright crosses a register boundary.
+  for (const audioMood of [2, 3, 1, 0]) {
+    const s = m.inMood({ ...written, audioMood })
+    deck.update(s)
+    assert.equal(changes.length, 1)
+    const { frame, notes } = changes.pop()
+    assert.equal(frame.fold, m.wfFold(written.audioRoot))
+    assert.equal(frame.root, s.audioRoot)
+    assert.deepEqual(notes, m.wfSteps(sound, s, 0))
+    if (!audioMood) assert.deepEqual(notes, m.wfSteps(sound, written, 0))
+    deck.update(s)
+    assert.equal(changes.length, 0)
+  }
+  deck.close()
 })
 
 test('a dial that moves leaves the chords and their timing alone', async t => {

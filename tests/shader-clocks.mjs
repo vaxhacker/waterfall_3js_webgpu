@@ -23,6 +23,9 @@ const parted = (text) => {
 }
 const word = /[\w.]/
 
+/** A shader without its comments, and without spaces and line breaks around its signs. What follows reads products in this form only. */
+export const packed = (text) => text.replace(/\/\/[^\n]*/g, '').replace(/\s*([-+*/=,:<>?|&(]|(?<![;{}])\))\s*/g, '$1')
+
 /** The factor that ends right before this place, and the one that starts here. */
 const factorBefore = (text, end) => {
   let at = end
@@ -112,7 +115,7 @@ export const settingsInClocks = (text, handed = clocksHanded([text])) => functio
       return given ? `(${grown(given[1], deep + 1)})` : name
     })
     for (const [, setting] of grown(factor).matchAll(/\bg\.(\w+(?:\.\w+)?)/g))
-      if (setting !== 'eye.w') found.push({ line: line + before.split('\n').length, clock, setting })
+      if (!setting.startsWith('eye.')) found.push({ line: line + before.split('\n').length, clock, setting })
   }
   const names = [...asNamed(code), ...handed[parameters(code)?.[1]] ?? []].map((name) => `(?<![.\\w])${name}\\b(?!:)`)
   for (const { 0: read, index } of code.matchAll(new RegExp(['\\bg\\.eye\\.w\\b', ...names].join('|'), 'g')))

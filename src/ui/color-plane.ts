@@ -27,6 +27,7 @@ export class ColorPlane extends LitElement {
     saturation: { type: Number },
     lightness: { type: Number },
     hueOnly: { type: Boolean, reflect: true, attribute: 'hue-only' },
+    folded: { type: Boolean, reflect: true },
     notice: { state: true },
   }
   declare subject: string
@@ -34,6 +35,8 @@ export class ColorPlane extends LitElement {
   declare saturation: number
   declare lightness: number
   declare hueOnly?: boolean
+  /** Only the swatch, which opens the system picker, and its HEX field. */
+  declare folded?: boolean
   declare private notice: string | undefined
   private point: OKLCH = { l: 0, c: 0, h: 0 }
   private ratio = 0
@@ -174,7 +177,7 @@ export class ColorPlane extends LitElement {
     </div>`
   }
   protected override render() {
-    if (this.hueOnly) return html`${this.swatch()}${this.notice ? html`<small role="status">${this.notice}</small>` : nothing}`
+    if (this.hueOnly || this.folded) return html`${this.swatch()}${this.notice ? html`<small role="status">${this.notice}</small>` : nothing}`
     const { l, c, h } = this.point
     const cap = hueSlice(h).extent(l)
     return html`<div class="picker" role="group" aria-label=${this.subject + ' perceptual color'}>

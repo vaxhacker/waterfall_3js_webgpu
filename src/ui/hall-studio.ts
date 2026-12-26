@@ -116,11 +116,12 @@ export class HallStudio extends InstrumentPanel {
     const s = this.live ?? this.settings
     if (key === 'hallBays')
       return s.hallBays ? `${(s.hallLength * s.hallBays).toFixed(1)} m long` : `Power adds ${entryBays}`
+    if (key === 'hallCut') return ['Share banks', 'Fit to banks', 'Replace'][s.hallCut]
     if (key === 'hallWidth') return `${(s.hallWidth * 2).toFixed(2)} m wide`
     if (key === 'hallSlats' && s.hallCeiling === 1) return 'Open roof'
     if (key === 'hallStep' && !s.hallStairs) return 'Add stairs'
     if (key === 'exitGlow' && !s.hallSigns) return 'Add signs'
-    if (key === 'hallBack' && s.riverEnabled) return 'River on'
+    if (key === 'hallBack' && s.hallCut < 2 && s.riverEnabled) return 'River on'
     if ((key === 'tubeHue' && !s.tubeTint) || (key === 'tileHue' && !s.tileTint)) return 'Raise tint'
     if (key === 'tubeRate' && !s.tubeFlicker) return 'Add drift'
     return nothing

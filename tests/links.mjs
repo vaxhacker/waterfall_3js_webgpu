@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { launcher } from './app-launcher.mjs'
 
 // A fresh, isolated browser provides real ClipboardItem encoders. Intercept the
 // system handoff so the test never reads or overwrites the user's clipboard.
-export async function linksTest(page) {
+export async function linksTest(page, showExplorer) {
   const app = page.locator('cascade-lab')
   const button = (name) => page.getByRole('button', { name, exact: true })
   await page.evaluate(() => {
@@ -62,9 +63,20 @@ export async function linksTest(page) {
   assert.equal(png.toString('ascii', 37, 41), 'eXIf')
   assert.equal(JSON.parse(png.toString('utf8', 67, 40 + png.readUInt32BE(33))).preset, 'A Fire in the Snow')
   console.log('Preset URL, clean PNG copy and restorable original passed', snap.width, snap.height)
-  await button('Fluid').click()
-  await button('Upstream river').click()
-  await button('Alpine run').click()
+  const explorer = await showExplorer()
+  await explorer.open('Fluid › Upstream river')
+  const controls = explorer.el.locator('river-controls')
+  const profile = () => app.evaluate(({ lab: { settings: s } }) =>
+    [s.riverEnabled, s.riverLinked, s.riverLength, s.riverWidth, s.flow, s.path])
+  const before = await profile()
+  await controls.getByLabel('River preset', { exact: true }).selectOption({ label: 'Alpine run' })
+  assert.deepEqual(await profile(), before)
+  await explorer.button('Apply River preset').click()
+  assert.deepEqual(await profile(), [true, true, 18, 4.4, 12.3, before[5]])
+  // River recipes change the water. The camera path is a separate choice.
+  await launcher(app).choose('grip')
+  await page.getByLabel('Camera path', { exact: true }).selectOption('Upstream')
+  await button('Close GR1PH4ND').click()
   const river = () =>
     app.evaluate(({ lab }) => [lab.settings.frameRadius, lab.settings.path, lab.camera.target.z])
   const [radius, path, z] = await river()
@@ -84,6 +96,7 @@ export async function linksTest(page) {
   })
   await button('River view').click()
   assert.ok((await river()).every((value, i) => value === framed[i] || Math.abs(value - framed[i]) < .05))
+  await button('Close Explorer').press('Enter')
   console.log('River profile camera and reset passed')
   await button('Choose a tour').click()
   await page.getByRole('option', { name: 'Sugar House', exact: true }).click()

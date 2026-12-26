@@ -55,6 +55,7 @@ const written = (write: IDBTransaction) => new Promise<void>((resolve, reject) =
   write.oncomplete = () => resolve()
   write.onabort = () => reject(write.error)
 })
+const quota = (error: unknown) => (error as DOMException | null)?.name === 'QuotaExceededError'
 const all = (id: string) => IDBKeyRange.bound([id, 0], [id, Infinity])
 
 async function connect() {
@@ -102,8 +103,9 @@ const sound = ({ steps, scenes, last, bytes }: SessionSummary) =>
 export class HistoryStore {
   /** The steps that are stored, by their ids. */
   private readonly notes = new Map<number, Note>()
-  /** What went to make room, since the last save that worked. */
-  private freed = 0
+  /** Only the controller's full retry may trade a closed session for an edit. */
+  private retry = false
+  private revision = 0
 
   private constructor(private readonly db: IDBDatabase, readonly id: string, private readonly release?: () => void) {
     // Another tab may need a newer version of the database.
@@ -132,27 +134,52 @@ export class HistoryStore {
     const id = crypto.randomUUID()
     const store = new HistoryStore(this.db, id, await claim(id))
     sessionStorage.setItem(key, id)
+    this.revision++
     this.release?.()
     return store
   }
 
   /** Save what is new. `whole` replaces everything there was. */
   async save(session: Omit<Session, 'id' | 'used' | 'summary'>, put: readonly StoredStep[], drop: readonly number[], whole = false) {
+    const revision = ++this.revision
     const { id, notes } = this
     if (whole) notes.clear()
     for (const step of drop) notes.delete(step)
     for (const step of put) notes.set(step.id, note(step))
+    const row = { ...session, id, used: Date.now(), summary: summarize(session, notes.values()) } satisfies Session
+    const save = (sessions: IDBObjectStore, steps: IDBObjectStore) => {
+      if (whole) steps.delete(all(id))
+      for (const step of drop) steps.delete([id, step])
+      for (const step of put) steps.put({ ...step, session: id } satisfies Row)
+      sessions.put(row)
+    }
+    // Space may already have come back by the time we retry.
     const write = this.db.transaction(['sessions', 'steps'], 'readwrite')
     const stored = written(write)
-    const steps = write.objectStore('steps')
-    if (whole) steps.delete(all(id))
-    for (const step of drop) steps.delete([id, step])
-    for (const step of put) steps.put({ ...step, session: id } satisfies Row)
-    write.objectStore('sessions').put({ ...session, id, used: Date.now(), summary: summarize(session, notes.values()) } satisfies Session)
-    // The page may be on its way out.
+    save(write.objectStore('sessions'), write.objectStore('steps'))
     write.commit()
-    await stored
-    this.freed = 0
+    try {
+      await stored
+    } catch (error) {
+      if (!whole || !put.length || !this.retry || !quota(error)) throw error
+      // Replace at most one closed session. If this write does not fit, the
+      // transaction rolls back the deletion too, even for pre-summary records.
+      for (const old of (await this.others()).reverse()) {
+        if (revision !== this.revision) throw error
+        const replaced = await this.whileClosed(old.id, ({ sessions, steps }) => {
+          if (revision !== this.revision) return
+          sessions.delete(old.id)
+          steps.delete(all(old.id))
+          save(sessions, steps)
+        }, old.used)
+        if (replaced && revision === this.revision) {
+          this.retry = false
+          return
+        }
+      }
+      throw error
+    }
+    if (revision === this.revision) this.retry = false
   }
 
   /** Every other session that has steps, the newest first. */
@@ -179,18 +206,11 @@ export class HistoryStore {
       steps.delete(all(id))
     }, used)
   }
-  /** After an error: whether the disk was full, and an old session has made room.
-   * Once twice as much has gone as this session takes, something else fills it. */
+  /** Request one full retry for real edits. Merely opening a tab costs no history. */
   async makeRoom(error: unknown) {
-    if ((error as DOMException | null)?.name !== 'QuotaExceededError') return false
-    const own = [...this.notes.values()].reduce((sum, { bytes }) => sum + bytes, 0)
-    if (this.freed > 2 * own) return false
-    for (const { id, used, summary } of (await this.others()).reverse()) {
-      if (!await this.remove(id, used)) continue
-      this.freed += summary?.bytes ?? own
-      return true
-    }
-    return false
+    if (!quota(error) || !this.notes.size || this.retry) return false
+    this.retry = true
+    return true
   }
 
   /** Every session but this one, the one that was open last first. */

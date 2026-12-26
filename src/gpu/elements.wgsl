@@ -382,14 +382,17 @@ fn stormSeed(i:u32)->vec4f{
   v=(v^(v>>vec4u(15u)))*0x846ca68bu;
   return vec4f(v>>vec4u(8u))*(1./16777216.);
 }
+fn weatherImmersion()->f32{
+  // A high flood can also reach a manually positioned lens.
+  if(g.dive.x==0. && g.eye.y<poolStage()+.045 && floatingWet(g.eye.xz)){
+    return smoothstep(-.045,.045,poolStage()-g.eye.y);
+  }
+  return g.dive.w;
+}
 @vertex fn weatherVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
   if(i<860u){return driftingLeaf(id,i);}
   let empty=Particle(vec4f(2.,2.,2.,1.),vec3f(0.),vec2f(0.),vec3f(0.),0.);
-  var immersion=g.dive.w;
-  // A high flood can also reach a manually positioned lens.
-  if(g.dive.x==0. && g.eye.y<poolStage()+.045 && floatingWet(g.eye.xz)){
-    immersion=smoothstep(-.045,.045,poolStage()-g.eye.y);
-  }
+  let immersion=weatherImmersion();
   if(immersion>=1.){return empty;}
   let mode=g.storm.x;
   let hail=mode==4.;
@@ -436,7 +439,7 @@ fn stormSeed(i:u32)->vec4f{
   let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
   let omega=2.*PI*g.breeze.x*g.cycle.x/g.breeze.w;
   let k=1.978/g.flex.y;
-  let phase=omega*g.eye.w-dot(p.xz,axis)*k;
+  let phase=2.*PI*paceCome(g.breeze.x*g.cycle.x/g.breeze.w,PACE_GUSTS)-dot(p.xz,axis)*k;
   let rateAtDrop=omega-dot(velocity.xz,axis)*k;
   let gust=vec3f(axis.x,0.,axis.y)*(drift*g.physics.y*g.breeze.z);
   let excursion=min(.075*g.flex.y,.53/(1.+abs(omega)));
@@ -475,6 +478,19 @@ fn stormSeed(i:u32)->vec4f{
   let frame=2.*pos.w/max(.01,proj);
   let px=frame/g.screen.y;
   a*=smoothstep(.62,1.95,pos.w);
+  // The transparent field leaves the background depth intact. Spread
+  // nearby drops over their own blur disc and conserve their energy.
+  var blur=0.;
+  if(g.lens.y>0. && g.style.x>=2. && pos.w<g.lens.x){
+    blur=frame*min(.011,.74*focusRadius(pos.w,.5-.5*pos.y/pos.w));
+  }
+  // Patches of rain and snow cross the gorge with the wind. Use world
+  // positions so turning the camera never sweeps a band over the lens.
+  let across=p.x-wind;
+  let eddy=sin(.43*across+.77*p.z+.18*p.y);
+  let band=.5+.5*sin(.91*across-.34*p.z+.16*p.y+eddy);
+  a*=mix(1.,.48+.96*band,sqrt(g.storm.y));
+  a*=exp(-max(0.,pos.w-7.)*airDensity(0.)*g.air.w);
   var size=vec2f(0.);
   // Project velocity in the actual camera, including roll. A crosswind
   // viewed end-on has no apparent slant, and rain foreshortens overhead.
@@ -487,19 +503,26 @@ fn stormSeed(i:u32)->vec4f{
     // display. Convolve subpixel flakes with the sample footprint and
     // preserve their total opacity through the transition.
     let oblique=sqrt(min(2.,distance(world,g.eye.xyz)/pos.w));
-    let physical=select(.027,.018,snow)*radius*oblique;
-    let ratio=physical/(frame*select(.012,.009+.002*s.y,snow));
+    let physical=select(.0195,.017,snow)*radius*oblique*(.58+.72*s.w);
+    let ratio=physical/(frame*select(.007,.007+.004*s.y,snow));
     let width=physical*inverseSqrt(1.+ratio*ratio);
     var axes=vec2f(width);
     var streak=0.;
     if(snow){
       let tumble=(1.-smoothstep(2.,5.,projected))*smoothstep(.03,.53,projected);
       spin+=tumble*(1.45*sin(.73*turn)+4.*s.y);
-      axes.y*=1.-.29*tumble*cos(turn)*cos(turn);
+      axes.y*=1.-.46*tumble*cos(turn)*cos(turn);
       streak=min(.011*frame,.0019*max(0.,projected-2.));
-      a*=.61+.33*s.y;
-    }else{a*=.94;}
-    size=sqrt(axes*axes+vec2f(0.,streak*streak)+px*px*select(1.08*g.stability.x,1.52,snow));
+      a*=(.48+.46*s.y)*(.88+.12*cos(turn));
+    }else{
+      // The moving bead blurs in flight but rounds out at the bounce.
+      streak=min(.008*frame,.00125*projected);
+      a*=.73+.24*s.y;
+    }
+    // Subpixel crystals need a soft footprint before edge antialiasing.
+    // Otherwise one bright sample can sprout four diagonal streaks.
+    let footprint=select(1.52,3.8,g.post.x>0.);
+    size=sqrt(axes*axes+vec2f(0.,streak*streak)+blur*blur+px*px*select(footprint*g.stability.x,footprint,snow));
     a*=axes.x*axes.y/max(1e-12,size.x*size.y);
     if(snow && g.smoke.w>0.){
       // Snow entrained at the edge of a hot plume melts on the way in.
@@ -512,10 +535,15 @@ fn stormSeed(i:u32)->vec4f{
       a*=1.-warm*g.smoke.w*(1.-smoothstep(zone*.36,zone*1.39,reach));
     }
   }else{
-    let width=min(.003*radius,.003*frame);
-    let extent=min(.048*frame,projected*min(.012*radius,clearance/speed));
-    size=vec2f(max(width,.82*px),max(max(width,.92*px),extent));
-    a*=select(.29,.115,mode==1.)*width/size.x;
+    // A bigger drop is wider and travels faster. Giving it a longer
+    // shutter time as well made nearby showers look like parallel rods.
+    let width=min(.0028*radius,.0021*frame);
+    let exposure=select(.0068,.0054,mode==1.)*(.64+.64*s.z);
+    let extent=min(.034*frame,projected*min(exposure,clearance/speed));
+    let line=vec2f(max(width,1.16*px),max(max(width,1.16*px),extent));
+    let spread=min(blur,select(3.,1.3,mode==1.)*line.x);
+    size=sqrt(line*line+spread*spread);
+    a*=.34*(.66+.64*s.w)*width*line.y/(size.x*size.y);
   }
   var particle=billboard(id,world,size,mode,a,spin);
   particle.speed=length(velocity);
@@ -536,6 +564,8 @@ fn stormSeed(i:u32)->vec4f{
     let cut=max(0.,r*r*r-arm*arm)/(.08+r*r);
     alpha=pow(sat(1.-r-detail*cut),.52+g.weather.y*1.72);
     c=vec3f(.8,.89,1.)*mix(.71,1.38,sat(.49*g.sun.y+.52));
+    c=mix(c,.78*skyTint()+lightColor()*.052,.51*g.stormSky.x);
+    c+=boltTint()*(.28*g.flash.x);
     if(g.fire.x>0.){
       let gas=warp(g.pit.xyz+vec3f(0.,g.fire.y*.54,0.));
       let d=v.world-gas;
@@ -553,12 +583,24 @@ fn stormSeed(i:u32)->vec4f{
     alpha=1.-smoothstep(-aa,.07+aa,abs(d)+v.uv.y*v.uv.y*.66-.65-serration);
     c*=.78+.21*abs(d)+.29*exp(-abs(d)*30.)+.14*keep*cos(v.uv.y*25.-abs(d)*14.);
   }
-  if(mode<3.5){alpha=(1.-smoothstep(.12,1.,r))*(.87-.13*v.uv.y);}
-  if(mode<3.5&&g.bowOne.w>0.){
+  if(mode<3.5){
     let view=normalize(scenePoint(g.eye.xyz)-v.world);
-    c+=spraySpectrum(view,sprayLight(v.world));
+    let through=pow(sat(dot(-view,g.sun.xyz)),6.);
+    let tip=1.-smoothstep(.05,.49,abs(v.uv.y+.41));
+    alpha=(1.-smoothstep(.07,1.,r))*(.83-.17*v.uv.y);
+    c=skyTint()*1.13+lightColor()*(.027+.112*through)*(.7+.76*tip);
+    if(g.bowOne.w>0.){c+=spraySpectrum(view,sprayLight(v.world));}
   }
-  if(abs(mode-4.)<0.5){c*=0.55+pow(sat(1.-r),5.);}
-  return gradeSample(vec4f(c,alpha*v.attrs.y),
+  if(abs(mode-4.)<0.5){
+    // Round, translucent grains with a bright edge and a displaced glint.
+    let normal=vec3f(v.uv,sqrt(sat(1.-r)));
+    let sun=(g.vp*vec4f(g.sun.xyz,0.)).xy;
+    let angle=v.attrs.z-radians(g.flags.y)-g.lens.w*PI;
+    let axis=vec2f(cos(angle),sin(angle));
+    let local=vec2f(dot(sun,axis),dot(sun,vec2f(-axis.y,axis.x)));
+    let glint=pow(sat(dot(normal,normalize(vec3f(local,.92)))),24.);
+    c=skyTint()*(.72+.46*r)+lightColor()*(.052+.34*glint);
+  }
+  return gradeSample(vec4f(c,sat(alpha*v.attrs.y)),
     select(Z_SPRAY,Z_PLANTS,mode>6.5),v.world.y,select(1.,0.,mode>6.5),v.speed,v.pos.xy);
 }

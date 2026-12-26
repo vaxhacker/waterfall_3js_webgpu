@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { Vector3 } from 'three'
+import { Frustum, Matrix4, Vector3 } from 'three'
 
 const { outputFiles } = await build({
   stdin: {
@@ -11,6 +11,8 @@ const { outputFiles } = await build({
    export * from './src/sim/growth'
    export {identify} from './src/gpu/probe'
    export {creepers,hasVines} from './src/gpu/creepers'
+   export {VineParts} from './src/gpu/vine-parts'
+   export {pieceWords} from './src/gpu/vine-layouts'
    export {fieldKey} from './src/gpu/field'
    export * from './src/sim/whitewater'
    export * from './src/sim/airjet'
@@ -410,9 +412,39 @@ test('the upper channel receives checker impacts locally, and ripple zero mutes 
   }
 })
 
+test('After the Test Card keeps the entire checkerball in a portrait frame for a full sideways cycle', () => {
+  const s = preset(m.sceneIndex('After the Test Card'))
+  const rig = new CameraRig(), sim = new Simulation(), keys = new Set()
+  const clip = new Matrix4(), frustum = new Frustum(), center = new Vector3()
+  const dt = 1 / 30
+  sim.terrain = m.prepare(s).terrain
+  rig.frame(s)
+  const ball = sim.syncChecker(s)
+  assert.ok(ball && s.checkerRate > 0)
+  const frames = Math.ceil(1 / (s.checkerRate * dt))
+  for (let frame = 1; frame <= frames; frame++) {
+    rig.advance(dt, s, keys)
+    m.advanceLive(sim, dt, s)
+    rig.update(390 / 844, s.fov, 0, s, sim.terrain, sim)
+    const { projectionMatrix, matrixWorldInverse, coordinateSystem } = rig.camera
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(projectionMatrix, matrixWorldInverse), coordinateSystem)
+    // checker.wgsl spreads the ball sideways as it compresses against the floor.
+    const data = m.checkerUniforms(s, ball, sim.remainder)
+    center.fromArray(data)
+    const squash = data[8], spread = 1 / Math.sqrt(squash)
+    for (const plane of frustum.planes) {
+      const { x, y, z } = plane.normal
+      const extent = ball.radius * Math.hypot(x * spread, y * squash, z * spread)
+      assert.ok(plane.distanceToPoint(center) >= extent, `checkerball cropped at frame ${frame}`)
+    }
+  }
+})
+
 test('the Amiga shot keeps one body across thirty seconds, pause, edits and a mid-contact file or link', async () => {
   const index = m.sceneIndex('After the Test Card')
-  const s = preset(index),
+  // The published ball bounces slowly. This is the quick one it had before, with Earth gravity and a high launch.
+  const quick = { gravity: 9.81, checkerHeight: 2.37, checkerX: 1.2, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3 }
+  const s = { ...preset(index), ...quick },
     sim = new Simulation(),
     rig = new CameraRig()
   sim.terrain = m.prepare(s).terrain
@@ -610,7 +642,8 @@ test('same-name edited tours carry their own cues and damaged local entries rema
   const link = new URL(await m.tourURL(copy))
   assert.match(link.hash, /^#tour=1\.[\w-]+$/)
   assert.deepEqual(await m.readTour(link.hash), m.parseTour(JSON.stringify(copy)))
-  const legacy = { ...copy, cues: [{ ...original, scene: 'Lost in time' }] }
+  // As the browser saved it: without fields that are undefined.
+  const legacy = JSON.parse(JSON.stringify({ ...copy, cues: [{ ...original, scene: 'Lost in time' }] }))
   const shelf = m.tourShelf(JSON.stringify([legacy, copy, null]))
   assert.deepEqual(shelf.tours, [m.parseTour(JSON.stringify(copy))])
   assert.deepEqual(shelf.unavailable, [legacy, null])
@@ -741,6 +774,28 @@ test('growth moves from dormant through full extension and back independently of
 
 test('vines anchor to the correct supports, leave lit windows clear and identify all three probe layers', () => {
   const s = { ...preset(0), ...m.growthRecipes.Reclaim, region: 'Power station' }
+  /** The foot and the code of every stem, leaf and flower. */
+  function pieces(mesh, preview = false) {
+    const parts = new m.VineParts(), strands = m.creepers(mesh, s, preview, parts)
+    const { data, spans, bounds, clumps } = parts.finish(strands), words = new Float32Array(data), codes = new Uint32Array(data)
+    assert.equal(bounds.length, 4 * clumps.length)
+    assert.deepEqual(clumps.flatMap(({ priorities }) => priorities).sort(), strands.map(({ priority }) => priority).sort())
+    for (const [k, { first, prop, hang, priorities }] of clumps.entries()) {
+      const [x, y, z, r] = bounds.subarray(4 * k)
+      for (const [j, priority] of priorities.entries()) {
+        assert.ok(!j || priority >= priorities[j - 1], 'the strands that go first lie last')
+        for (const key of ['wood', 'leaf', 'bloom']) for (let i = spans[key][first + j]; i < spans[key][first + j + 1]; i++) {
+          const at = i * m.pieceWords, code = codes[at + 12]
+          assert.deepEqual([!!(code & 256), !!(code & 512)], [prop, hang])
+          assert.ok(Math.hypot(words[at] - x, words[at + 1] - y, words[at + 2] - z) <= r + 1e-4)
+        }
+      }
+    }
+    return ['wood', 'leaf', 'bloom'].map((key) => Array.from({ length: spans[key].at(-1) - spans[key][0] }, (_, i) => {
+      const at = (spans[key][0] + i) * m.pieceWords
+      return { foot: [...words.subarray(at, at + 3)], to: [...words.subarray(at + 4, at + 7)], code: codes[at + 12] }
+    }))
+  }
   function grow(material, shade, x, preview = false) {
     const points = [
       [x, 0.25, 0],
@@ -748,19 +803,21 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
       [x + 2, 5, 0],
     ]
     const mesh = new Float32Array(points.flatMap((p) => [...p, 0, 0, 1, material, shade]))
-    const counts = [0, 0, 0]
-    m.creepers(mesh, s, preview, (a, b, c, kind, age, join) => {
-      for (const pt of [a, b, c, join]) assert.ok(pt.every(Number.isFinite))
-      assert.ok(join[1] >= 0 && join[2] >= 0.014 && join[2] < 0.17)
-      assert.ok(age % 1 > 0 && age % 1 < 0.96)
-      assert.equal(!!(Math.floor(age) & 2), material !== 0)
-      const tag = Math.floor(kind) + 10
-      const item = m.identify(tag, s)
-      assert.equal(item.target, 'Plants')
-      assert.equal(item.label, ['Vine', 'Ivy leaf', 'Creeper flower'][tag - 23])
-      counts[tag - 23]++
-    })
-    return counts
+    const lists = pieces(mesh, preview)
+    for (const { foot, to, code } of lists.flat()) {
+      assert.ok([...foot, ...to].every(Number.isFinite))
+      assert.ok(foot[1] >= 0 && foot[2] >= 0.014 && foot[2] < 0.17)
+      const along = (code & 255) / 255
+      assert.ok(along > 0 && along < 0.96)
+      assert.equal(!!(code & 256), material !== 0)
+      assert.equal(code >>> 31, 1)
+    }
+    return lists.map((list) => list.length)
+  }
+  for (const [i, label] of ['Vine', 'Ivy leaf', 'Creeper flower'].entries()) {
+    const item = m.identify(23 + i, s)
+    assert.equal(item.target, 'Plants')
+    assert.equal(item.label, label)
   }
   for (const mat of [0, 4, 6]) {
     const full = grow(mat, 1, 3)
@@ -775,9 +832,8 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
   // The wall behind the falls is one quad that reaches past both gate piers.
   const corners = [[-4.8, 0.25, -3.3], [3.36, 0.25, -3.3], [3.36, 6.39, -3.3], [-4.8, 6.39, -3.3]]
   const wall = new Float32Array([0, 1, 2, 0, 2, 3].flatMap((i) => [...corners[i], 0, 0, 1, 4, 2]))
-  m.creepers(wall, s, false, (a, b, c, kind, age, join) => {
-    assert.ok(Math.abs(join[0] + 0.72) > 3.2 || join[1] > 5.9, `a vine behind the falls at ${join}`)
-  })
+  for (const { foot } of pieces(wall).flat())
+    assert.ok(Math.abs(foot[0] + 0.72) > 3.2 || foot[1] > 5.9, `a vine behind the falls at ${foot}`)
 })
 
 test('sidechain feedback exports the completed phase even before the first 30-second checkpoint', async () => {

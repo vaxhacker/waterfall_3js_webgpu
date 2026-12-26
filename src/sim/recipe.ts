@@ -2,7 +2,7 @@ import { audioDefaults } from './audio-design'
 import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'
 import { editMasters } from './macros'
-import { draftFrame } from './frames'
+import { copyValues, draftFrame } from './frames'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.
@@ -45,7 +45,7 @@ export function finitePatch<T extends object>(patch: T): T {
 }
 
 export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
-  return { ...s, ...patchView(s, patch) }
+  return Object.assign(copyValues(s), patchView(s, patch))
 }
 
 export type EditableKey = {
@@ -79,10 +79,12 @@ function startingPoint(s: Settings) {
 export function sceneRecipe(s: Settings): EditableKey[] {
   const { chosen, baseline } = startingPoint(s)
   const fields = [...chosen]
+  // Few settings have a route, and looking thousands of times for one that is not there is slow.
+  const routed = new Set<string>((Object.keys(s.routes) as Parameter[]).filter((key) => s.routes[key]))
   for (const key of editable) {
     // A route can move an untouched macro. Writing its factory center
     // manually would bake a bank before the other dials are in place.
-    if (s[key] !== baseline[key] || (s.routes[key as Parameter] && !isMacro(key) && Object.hasOwn(controls, key)))
+    if (s[key] !== baseline[key] || (routed.has(key) && !isMacro(key) && Object.hasOwn(controls, key)))
       fields.push(key)
   }
   return fields

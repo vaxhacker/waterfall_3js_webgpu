@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function renderCity(page) {
@@ -138,7 +139,7 @@ export async function checkCity(page) {
     assert.equal(await host.evaluate(el => el.changes.length), 0)
     assert.equal(await device.locator('.status').textContent(), 'Audio off or paused')
     await preset.selectOption('Pink underpass')
-    assert.equal(await value('audioCity'), 0)
+    assert.ok(await value('audioCity') > 0, 'a chosen sound can be heard')
     assert.equal(await value('audioCityTraffic'), 24)
     assert.equal(await value('audioPad'), 22)
     const street = device.locator('.street')
@@ -156,7 +157,7 @@ export async function checkCity(page) {
     assert.equal(await value('audioCityTraffic'), 0)
     assert.equal(await value('audioCityChords'), 83)
     await button('LFO B · Traffic').click()
-    await button('Sidechain · Spray').click()
+    await toggleSidechain(button('Sidechain · Spray'))
     assert.deepEqual(await host.evaluate(el => el.events), [
       ['map-lfo', { key: 'audioCityTraffic', bit: 2 }],
       ['map-lfo', { key: 'audioCitySpray', bit: 16 }],

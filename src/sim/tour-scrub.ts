@@ -4,7 +4,7 @@ import type { Simulation } from './dynamics'
 import type { Settings } from './settings'
 import type { ShotPath } from './shot'
 import { isBlend, SlideTrack, type SlideFrame } from './slides'
-import { cueSettings, sceneIndex, type Cue, type Tour } from './tours'
+import { cueSettings, sceneIndex, tourBlackout, type Cue, type Tour } from './tours'
 
 export interface TourPosition {
   tour: Tour
@@ -76,6 +76,6 @@ export class TourCursor {
     const frame = next && offset >= cue.hold
       ? this.track.advance(offset, sceneIndex(cue.scene), base, cue, sceneIndex(next.scene), this.settings(next))
       : undefined
-    return { cue, base, offset, frame }
+    return { cue, base, offset, frame, blackout: tourBlackout(tour, index, offset) }
   }
 }

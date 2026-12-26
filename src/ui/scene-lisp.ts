@@ -1,10 +1,10 @@
 import { readTourPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
 import { sources, type LoggedEvent } from '../sim/event-log'
-import { isList, isName, Lisp, Name, placeAt, read, show, steps, TakenName, UnknownName, words, type Spend, type Value } from '../sim/lisp'
+import { isEmpty, isList, isName, Lisp, Name, placeAt, Presented, read, show, steps, TakenName, UnknownName, words, type Spend, type Value } from '../sim/lisp'
 import { applyPatch } from '../sim/recipe'
-import { sceneCatalog, sceneFilter } from '../sim/scene-search'
-import { controls, preset, type Parameter, type Settings } from '../sim/settings'
+import { sceneCatalog, sceneFilter, type Scene } from '../sim/scene-search'
+import { controls, preset, presets, type Parameter, type Settings } from '../sim/settings'
 import { appDirectory, findApps, type AppId } from './app-directory'
 import { choices, isChoice, searchSettings, settingLabel } from './catalog'
 import type { Line } from './command-log'
@@ -14,8 +14,8 @@ import { clockTime, findEvents } from './event-words'
 import type { Field } from './fields'
 import { describeMade, yours } from './lisp-describe'
 import { hint } from './lisp-hints'
-import { accepts, allFields, fieldNamed, isNumber, isOn, isToggle, lispName, reading, usable, valueWords } from './lisp-names'
-import { completeThing, hintThing, things, useThing, type Alias, type Bench } from './lisp-things'
+import { accepts, allFields, asValue, fieldNamed, isNumber, isToggle, lispName, reading, settingCall, usable, valueWords } from './lisp-names'
+import { completeThing, hintThing, shownThing, things, useThing, valueInPart, type Alias, type Bench } from './lisp-things'
 import { pathFor } from './paths'
 import type { Glide } from './setting-glides'
 import { sheetRows } from './sheet-rows'
@@ -46,6 +46,10 @@ export interface AppView {
   /** What is changing the scene by itself. */
   readonly moving?: EditedScene['moving']
 }
+
+/** A direct read can supply a control, a command can supply a listing, and
+ * a part such as (lfo 'a :moves) explicitly returns plain data. */
+type View = { field: Field } | { lines: readonly Line[] } | 'data'
 
 let spelled: readonly string[] | undefined
 /** Every name the prompt can finish, except the ones people made. */
@@ -97,6 +101,14 @@ function called<T>(all: readonly T[], title: (item: T) => string, wanted: string
   return whole.length ? whole : all.filter((item) => title(item).toLowerCase().includes(name))
 }
 const titleOf = (id: AppId) => appDirectory[id].title
+const sceneLine = ({ index, name, description }: Pick<Scene, 'index' | 'name' | 'description'>): Line =>
+  ({ text: name, note: description, fill: `(scene ${show(name)})`, shown: { kind: 'scene', index } })
+/** For the exact name of a scene, as (scenes) returns it. */
+function sceneCalled(name: Value): Line | undefined {
+  const index = typeof name === 'string' ? presets.findIndex((scene) => scene.name === name) : -1
+  const scene = presets[index]
+  return scene && sceneLine({ ...scene, index })
+}
 /** Remembers a map, and puts it back when called. */
 function snapshot(map: Map<string, unknown>) {
   const was = [...map]
@@ -108,6 +120,7 @@ function snapshot(map: Map<string, unknown>) {
 /** Loading, looking up and changing cost more than adding two numbers. One line
  * can do a thousand of them. */
 const costly = steps / 1000
+const nameText = (value: Value) => isName(value) ? value.text : typeof value === 'string' ? value : ''
 /** Each event or step of the history that a line looks through. */
 const row = 5
 const identical = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
@@ -139,24 +152,33 @@ export class SceneLisp {
   private program: readonly Value[] = []
   private saved: ReadonlyMap<string, string> = new Map()
   private app: AppView = {}
-  private readonly lisp = new Lisp((name) => {
-    if (Object.hasOwn(commands, name)) return (args, spend) => this.command(name, args, spend)
-    if (Object.hasOwn(things, name)) return (args, spend) => this.thing(name, args, spend)
-    const key = fieldNamed(name)
-    return key && ((args, spend) => this.setting(key, args, spend))
+  private readonly lisp = new Lisp<View>((name) => {
+    const command = Object.hasOwn(commands, name)
+    if (command || Object.hasOwn(things, name)) return (args, spend) => {
+      this.listing = []
+      const value = command ? this.command(name, args, spend) : this.thing(name, args, spend)
+      return new Presented(value, command || this.listing.length ? { lines: this.listing } : 'data')
+    }
+    const field = fieldNamed(name)
+    if (field) return (args, spend) => new Presented(this.setting(field, args, spend), args.length ? 'data' : { field })
   }, (name) => !!fieldNamed(name) || (Object.hasOwn(things, name) && !things[name]?.use), (name) => !!fieldNamed(name))
+
+  /** Called while the submission can still be rolled back. */
+  constructor(private readonly persist?: (before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, written: ReadonlySet<string>) => void) {}
 
   /** Functions and globals people made, as text that makes them again. */
   get sources() {
     return this.saved
   }
-  /** What they are. Text can change without that, with a variable it holds. */
-  get owned() {
-    return this.lisp.owned
-  }
   restore(sources: Iterable<string>) {
     // Before there was (defvar), what people made with (setq) was global.
-    for (const source of sources) try { this.lisp.restore(read(source.replace(/^\(setq /, '(defvar '))) } catch { /* It may not be Lisp. */ }
+    for (const source of sources) {
+      // A damaged entry may fail after making one of several definitions.
+      // Keep the earlier entries intact, then continue with the next one.
+      const undo = this.lisp.state.map(snapshot)
+      try { this.lisp.restore(read(source.replace(/^\(setq /, '(defvar '))) }
+      catch { for (const putBack of undo) putBack() }
+    }
     this.saved = this.lisp.sources
   }
   /** What can't be written down, or not be made again from that, fails the line. */
@@ -166,6 +188,7 @@ export class SceneLisp {
       if (this.saved.get(name) === source) continue
       try { new Lisp(() => undefined).restore(read(source)) } catch { throw Error(`${name.replace(/^\w+ /, '')} got too big to save.`) }
     }
+    this.persist?.(this.saved, sources, this.lisp.written)
     this.saved = sources
   }
   /** Another scene is on the screen, so the names of the last one go. */
@@ -185,16 +208,19 @@ export class SceneLisp {
     this.leaving = false
     const undo = this.lisp.state.map(snapshot)
     try {
-      let result: string | undefined
+      let result: Line | undefined, panel: readonly Line[] | undefined
       let { changes } = this
       this.program = this.bare(read(text)).map((form) => this.named(form))
-      this.lisp.run(this.program, (form, value) => {
-        const [head] = isList(form) ? form : []
-        const told = isName(head) && !this.lisp.runs(head.text) &&
-          (Object.hasOwn(commands, head.text) || (Object.hasOwn(things, head.text) && !!this.listing.length))
-        if (told) this.lines.push(...this.listing)
-        result = told || changes !== this.changes ? undefined : this.answer(form, value)
-        this.listing = []
+      this.lisp.run(this.program, (_, value, view) => {
+        result = undefined
+        // A function can edit the scene and still return a panel.
+        panel = view === undefined ? this.panel(value) : undefined
+        if (view && view !== 'data') {
+          if ('lines' in view) this.lines.push(...view.lines)
+          else result = this.reading(view.field)
+        } else if (!panel && changes === this.changes) {
+          result = { text: isName(value) ? value.text.toUpperCase() : show(value) }
+        }
         changes = this.changes
       })
       const { glides, visit, windows, travel, leaving } = this
@@ -210,9 +236,12 @@ export class SceneLisp {
         return { text: alias ? `${alias.name} ${alias.words(now)}` : reading(key, now), ...(note && { note }) }
       }))
       if (changed.length > most) this.lines.push({ text: `and ${changed.length - most} more` })
-      if (result !== undefined && !leaving && !this.lines.some(({ text: line }) => line === result)) this.lines.push({ text: result })
+      // One line need not say it again. A panel shows all of its controls.
+      if (!leaving && panel) this.lines.push(...panel)
+      if (!leaving && result && !this.lines.some(({ text: line }) => line === result?.text)) this.lines.push(result)
+      const patch = this.patch()
       this.save()
-      return { lines: this.lines, patch: this.patch(), glides, visit, windows, travel, bye: leaving }
+      return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving }
     } catch (error) {
       for (const putBack of undo) putBack()
       return { lines: this.complaint(error), patch: {}, glides: new Map(), visit: undefined, windows: new Map(), travel: undefined, bye: false }
@@ -253,11 +282,37 @@ export class SceneLisp {
     const [head, what, ...more] = isList(form) ? form : []
     return isName(head) && head.text === 'describe' && isName(what) && !more.length && !this.lisp.runs('describe') ? [head, [new Name('quote'), what]] : form
   }
-  private answer(form: Value | undefined, value: Value) {
-    const [head, ...args] = form && isList(form) ? form : []
-    const key = isName(head) && !args.length && !this.lisp.functions.has(head.text) ? fieldNamed(head.text) : undefined
-    if (key) return reading(key, this.now(key))
-    return isName(value) ? value.text.toUpperCase() : show(value)
+  private reading(key: Field): Line {
+    return { text: reading(key, this.now(key)), shown: { kind: 'setting', field: key } }
+  }
+  /** A list of nothing but settings, scenes, LFOs and channels shows what it
+   * names, so a function can return a small panel: '(flow mist (lfo a)). */
+  private panel(value: Value): readonly Line[] | undefined {
+    const scene = sceneCalled(value)
+    if (scene) return [scene]
+    if (!isList(value) || !value.length) return undefined
+    const lines: Line[] = []
+    // A mixed list is data even if its first twelve entries look like controls.
+    for (const item of value) {
+      const line = this.line(item)
+      if (!line) return undefined
+      if (lines.length < most) lines.push(line)
+    }
+    return value.length > most ? [...lines, { text: `and ${value.length - most} more` }] : lines
+  }
+  private line(item: Value): Line | undefined {
+    if (isList(item) && item.length > 2) return undefined
+    const [kind = null, who] = isList(item) ? item : [item]
+    const scene = isList(item) ? undefined : sceneCalled(kind)
+    if (scene) return scene
+    const key = who === undefined && nameText(kind) ? fieldNamed(nameText(kind)) : undefined
+    // (find) writes names as they stand here. "Rain" is what (weather) says, and no name.
+    if (key && (isName(kind) || kind === lispName(key))) return this.reading(key)
+    // In a list that is quoted already, (lfo 'a) has a quote of its own.
+    if (who === undefined) return undefined
+    const one = isList(who) && who.length === 2 && isName(who[0]) && who[0].text === 'quote' ? who[1] ?? null : who
+    const shown = shownThing(nameText(kind), nameText(one))
+    return shown && { text: show(item), shown }
   }
   private complaint(error: unknown): Line[] {
     if (error instanceof Choice) return [...error.lines]
@@ -287,13 +342,7 @@ export class SceneLisp {
       spend(costly)
       this.set(key, value, typeof seconds === 'number' ? seconds : 0)
     }
-    return this.value(key)
-  }
-  /** What a setting is, as Lisp says it. 0 would be true there. */
-  private value(key: Field): Value {
-    const now = this.now(key)
-    if (isToggle(key)) return isOn(now) || null
-    return typeof now === 'number' || typeof now === 'string' ? now : null
+    return asValue(key, this.now(key))
   }
   private set(key: Field, value: Value, seconds: number, alias?: Alias) {
     const name = alias?.name ?? lispName(key)
@@ -301,7 +350,7 @@ export class SceneLisp {
     let next: unknown
     if (isToggle(key)) {
       const on = value === true || value === 1
-      if (!on && value !== null && value !== 0) throw wrong()
+      if (!on && !isEmpty(value) && value !== 0) throw wrong()
       next = isNumber(key) ? Number(on) : on
     } else if (isNumber(key)) {
       const [, low, high] = controls[key]
@@ -338,14 +387,10 @@ export class SceneLisp {
 
   private thing(kind: string, args: readonly Value[], spend: Spend): Value {
     spend(costly)
-    this.listing = []
     const bench: Bench = {
       spend,
       scene: () => this.work,
-      read: (key) => {
-        const now = this.now(key)
-        return typeof now === 'number' ? now : this.value(key)
-      },
+      read: (key) => valueInPart(key, this.now(key)),
       write: (key, value, seconds, alias) => {
         spend(costly)
         this.set(key, value, seconds, alias)
@@ -363,6 +408,8 @@ export class SceneLisp {
 
   private command(name: string, args: readonly Value[], spend: Spend): Value {
     const [first] = args
+    const limit = ['help', 'bye', 'undo', 'redo'].includes(name) ? 0 : 1
+    if (args.length > limit) throw Error(`(${name}) takes ${limit ? 'one value' : 'no values'}. Try ${commands[name]}.`)
     spend(costly)
     const words = () => {
       if (typeof first === 'string' && first.trim()) return first
@@ -385,12 +432,12 @@ export class SceneLisp {
         return null
       case 'find': {
         const found = searchSettings(words(), this.base).filter(usable)
-        this.list(found.map((key) => () => this.about(key)), 'settings')
+        this.list(found.map((key) => () => ({ ...this.about(key), shown: { kind: 'setting', field: key } })), 'settings')
         return found.map(lispName)
       }
       case 'scenes': {
         const found = first === undefined ? sceneCatalog() : sceneCatalog().filter(sceneFilter(words()))
-        this.list(found.map(({ name: title, description }) => () => ({ text: title, note: description, fill: `(scene ${show(title)})` })), 'scenes')
+        this.list(found.map((scene) => () => sceneLine(scene)), 'scenes')
         return found.map((scene) => scene.name)
       }
       case 'scene': return this.scene(first === undefined ? undefined : words())
@@ -409,11 +456,12 @@ export class SceneLisp {
   /** Everything a name stands for. What people made is first. */
   private describe(name: string): Line[] {
     const made = describeMade(this.lisp, name)
-    if (this.lisp.functions.has(name)) return made
+    if (this.lisp.runs(name)) return made
     const key = fieldNamed(name)
     if (key) {
+      const now = this.now(key)
       const all = isChoice(key) && choices[key][1].length <= most ? choices[key][1].map(show).join(', ') : accepts(key)
-      return [...made, { text: reading(key, this.now(key)), note: settingLabel(key), fill: `(${lispName(key)} ${show(this.value(key))})` }, { text: `Takes ${all}`, note: pathFor(key, this.work) }]
+      return [...made, { text: reading(key, now), note: settingLabel(key), fill: settingCall(key, now) }, { text: `Takes ${all}`, note: pathFor(key, this.work) }]
     }
     if (Object.hasOwn(commands, name)) return [...made, { text: commands[name] ?? name, note: 'A command', fill: commands[name] ?? name }]
     const thing = Object.hasOwn(things, name) ? things[name] : undefined
@@ -435,8 +483,13 @@ export class SceneLisp {
     throw new Choice(this.listing)
   }
   private window(name: 'open' | 'close', wanted: string | undefined): Value {
-    const { openApps } = this.app
-    const all = name === 'close' ? [...openApps ?? []] : findApps().ids
+    const openApps = new Set(this.app.openApps)
+    for (const [id, open] of this.windows) {
+      if (open) openApps.add(id)
+      else openApps.delete(id)
+    }
+    if (this.leaving) openApps.delete('lisp')
+    const all = name === 'close' ? [...openApps] : findApps().ids
     const line = (id: AppId): Line => ({ text: titleOf(id), note: appDirectory[id].group, fill: `(${name} ${show(titleOf(id))})` })
     if (wanted === undefined) {
       this.list(all.map((id) => () => line(id)), 'apps')
@@ -448,7 +501,8 @@ export class SceneLisp {
     const only = this.one(found.length ? found : findApps(wanted).ids.filter((id) => all.includes(id)), wanted, 'apps', line)
     if (!only) throw Error(name === 'open' ? `No app is called ${show(wanted)}. (open) lists them.` : `No open window is called ${show(wanted)}. (close) lists them.`)
     // Closing the window with the prompt is the same as leaving it.
-    if (only === 'lisp' && name === 'close') this.leaving = true
+    if (only === 'lisp') this.leaving = name === 'close'
+    if (name === 'close' && (only === 'lisp' || !this.app.openApps?.has(only))) this.windows.delete(only)
     else this.windows.set(only, name === 'open')
     this.changes++
     this.lines.push({ text: titleOf(only), note: name === 'open' ? 'opens' : 'closes' })
@@ -502,8 +556,7 @@ export class SceneLisp {
   }
   private scene(wanted: string | undefined): Value {
     if (wanted === undefined) throw Error(`Name a scene: ${commands.scene}`)
-    const only = this.one(called(sceneCatalog(), (scene) => scene.name, wanted), wanted, 'scenes',
-      ({ name: title, description }) => ({ text: title, note: description, fill: `(scene ${show(title)})` }))
+    const only = this.one(called(sceneCatalog(), (scene) => scene.name, wanted), wanted, 'scenes', sceneLine)
     if (!only) throw Error(`No scene is called ${show(wanted)}. Try (scenes ${show(wanted)}).`)
     this.visit = only.index
     this.base = this.work = preset(only.index, this.base)
@@ -523,16 +576,17 @@ export class SceneLisp {
     const [head, ...args] = quoted ? [] : place.before
     const space = /^[\s)]/.test(line.slice(to)) ? '' : ' '
     const close = text === 'closed' ? '' : '"'
-    const next = this.lisp.runs(head ?? '') ? undefined : completeThing(place, settings, space)
+    const own = this.lisp.runs(head ?? '')
+    const next = own ? undefined : completeThing(place, settings, space)
     if (next) return next
     const described = head === 'describe' && !args.length
     if (!text && (!head || marked || described)) {
       const names = head === 'forget' ? this.own() : [...this.own(nested && !described), ...this.names(settings)]
       return completion(place, names, '', space)
     }
-    const key = fieldNamed(head ?? '')
+    const key = own ? undefined : fieldNamed(head ?? '')
     if (!text && args.length === 1 && key && isNumber(key) && !isToggle(key) && ':over'.startsWith(typed)) return completion(place, [{ text: ':over', note: () => 'then a time in seconds' }], '', space)
-    const texts = args.length ? [] : this.texts(head ?? '', key, app)
+    const texts = args.length || own ? [] : this.texts(head ?? '', key, app)
     const found = completion(place, texts, text ? '' : '"', close)
     // A variable can stand anywhere, but only once someone starts to type it.
     return text || found.options.length || !typed ? found : completion(place, this.own().filter(({ text }) => this.lisp.holds(text)), '', space)
@@ -542,11 +596,11 @@ export class SceneLisp {
     const { functions, globalNames, localNames } = this.lisp
     return [
       ...[...functions.keys()].map((text) => ({ text, note: () => 'yours' })),
-      ...functionsOnly ? [] : [...localNames, ...globalNames].map((text) => ({ text, note: () => 'yours' })),
+      ...[...localNames, ...globalNames].filter((name) => !functions.has(name) && (!functionsOnly || this.lisp.runs(name))).map((text) => ({ text, note: () => 'yours' })),
     ]
   }
   private names(settings: Settings): Candidate[] {
-    return fixedNames().filter((text) => !this.lisp.functions.has(text)).map((text) => {
+    return fixedNames().filter((text) => !this.lisp.runs(text)).map((text) => {
       const key = fieldNamed(text)
       return key ? { text, note: () => valueWords(key, settings[key]), words: settingLabel(key) } : { text, note: () => commands[text] ?? things[text]?.example ?? '' }
     })
@@ -565,8 +619,9 @@ export class SceneLisp {
     const place = placeAt(line, line.length)
     if (!place || place.typed || place.text) return ''
     const [head = '', ...args] = place.quoted ? [] : place.before
+    if (this.lisp.runs(head)) return ''
     const key = args.length ? undefined : fieldNamed(head)
     if (key) return `${valueWords(key, settings[key])} now, takes ${accepts(key)}`
-    return this.lisp.functions.has(head) ? '' : hintThing(place, settings)
+    return hintThing(place, settings)
   }
 }

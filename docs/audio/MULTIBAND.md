@@ -11,7 +11,7 @@ The selected input and the seven scene sensors run independently. Scene sensors 
 
 ## Edit a connection
 
-Open the waveform beside any assignable slider. Tap the pink dot to connect it. Hold the dot or focus it and press **↓** to edit **Source**, amount, range, scale and curve. The route list offers the same source menu. A negative amount reverses one destination. Other mappings, including LFOs, stay connected. Remove a route with **×**.
+Open the waveform beside any assignable slider. Open **SC** to edit **Source**, amount, range, scale and curve. Select **Connect** to apply a new mapping. Closing its preview discards those choices. Existing mappings update as you edit. A negative amount reverses one destination. Other mappings, including LFOs, stay connected. Choose **Disconnect** in SC to remove that connection.
 
 | Selected input | Combined | First lane | Second lane | Third lane |
 | --- | --- | --- | --- | --- |

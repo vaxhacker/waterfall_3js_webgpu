@@ -1,6 +1,6 @@
-import { landKey, landOf } from '../gpu/deer-sites'
+import { siteKey, landOf } from '../gpu/deer-sites'
 import type { ChristmasTree } from '../gpu/christmas/shape'
-import { growTree, shapeKeys, treesOf, treeSpot } from '../gpu/christmas/sites'
+import { growTree, shapeKeys, treesOf, treeSpot, treeClearance } from '../gpu/christmas/sites'
 import { readTrees, writeTrees, type PlacedTree, type PlacedTrees } from '../sim/placed-trees'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -16,8 +16,10 @@ export class Planting extends Placing<PlacedTree, ChristmasTree> {
   // Seen from above, a tree turns clockwise.
   protected override headingOf({ turn }: PlacedTree) { return (360 - turn) % 360 }
   protected override turned(tree: PlacedTree, heading: number) { return { ...tree, turn: (360 - heading) % 360 } }
+  protected override saved(wish: PlacedTree) { return readTrees(writeTrees([wish]))[0]! }
+  protected override get floor() { return this.water + treeClearance }
   protected override stand(wish: PlacedTree, slot: number, others: readonly ChristmasTree[], reach: number) {
-    const spot = treeSpot(this.land, wish, others, reach)
+    const spot = treeSpot(this.land, wish, others, reach, this.floor)
     if (!spot) return
     const { ground } = this.land, y = ground(spot.x, spot.z)
     return growTree(this.s, slot, wish, spot.x, y, spot.z, (dx, dz) => ground(spot.x + dx, spot.z + dz) - y)
@@ -31,7 +33,7 @@ const groundKeys = [...shapeKeys, 'opening'] as const satisfies readonly (keyof 
 let last: { key: string, terrain: Terrain, planting: Planting } | undefined
 /** The map and the window around it both ask for the same one. */
 export function plantingOf(s: Settings, terrain: Terrain) {
-  const key = [landKey(s, terrain), ...groundKeys.map((key) => s[key])].join()
+  const key = [siteKey(s, terrain), ...groundKeys.map((key) => s[key])].join()
   if (last?.key !== key || last.terrain !== terrain) last = { key, terrain, planting: new Planting(s, terrain) }
   return last.planting
 }

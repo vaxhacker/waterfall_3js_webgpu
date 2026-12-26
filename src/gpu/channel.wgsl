@@ -95,6 +95,85 @@ fn channelHead(u:f32)->vec3f {
   let dry=1.-smoothstep(0.,.35,g.fluid.x);
   return vec3f(x,BRINK.y-.22*dry,sillZ(x,0.))+siteCrest(u,0.);
 }
+// Falls without a river have a short run of their own. It comes over a low
+// hump between the stones of the rim. channel.x holds its length in metres,
+// below zero. Where a dam, a lake cliff or a rock slide has an edge of its
+// own it is zero. Here d is measured upstream too.
+fn runRise(d:f32)->f32 {
+  let back=max(0.,d-2.3);
+  return select(0.,.1*d+.095*d*d-.9*back*back,g.channel.x<0.);
+}
+// The middle of the run, half its width and the height of the water.
+fn runSection(d:f32)->vec3f {
+  let u=select(0.,min(1.,-d/min(-.1,g.channel.x)),g.channel.x<0.);
+  let half=1.95*g.cascade.y;
+  return vec3f(BRINK.x-1.2*u*u,half-min(.7*half,1.7)*smoothstep(0.,1.,u),BRINK.y+runRise(d));
+}
+// The side streams are arms of the run that part from it behind a stone.
+// The middle of such an arm and its share of the width at the lip.
+fn runArm(x:f32,d:f32)->vec2f {
+  if(g.channel.x>=0.){return vec2f(x,1.);}
+  return vec2f(mix(x,runSection(d).x,.94*smoothstep(.15,2.4,d)),1.-.6*smoothstep(.2,2.2,d));
+}
+// Where a row of the sheet lies on it. Rows stand closer towards the bend.
+fn runBack(t:f32)->f32 {let u=sat(-t/.34);return -g.channel.x*u*mix(.3,1.,u);}
+// Lay the bed of the run into the stones of the rim and stand their crowns
+// beside the water.
+fn rimStone(p:vec3f)->vec3f {
+  // Without water there is no notch.
+  let cap=smoothstep(5.72,6.3,p.y)*smoothstep(0.,.1,g.fluid.x);
+  if(cap<=0.||g.channel.x>=0.){return p;}
+  let d=max(0.,BRINK.z-p.z);
+  let out=max(0.,p.z-BRINK.z);
+  let water=runSection(d);
+  // Metres from the water. The stone reaches into it, so no gap can show.
+  var way=p.x-water.x;
+  var wide=water.y+siteCrest(.5,d).x-.26;
+  let main=abs(way)-wide;
+  var off=main;
+  if(g.plunging.z==0.&&g.entrain.w>0.){
+    // A crack closes as its stream fades.
+    let gather=g.fallShape.x*g.fallPath.w;
+    let closed=.6*(1.-smoothstep(0.,.25,g.entrain.w)*(1.-smoothstep(.32,.87,gather)))
+      // The last of a side stream closes its crack for good, or the crowns would hop as it goes.
+      +.8*(1.-smoothstep(0.,.07,g.entrain.w));
+    for(var i=1u;i<4u;i++){
+      let jet=freeOutlet(i);
+      let arm=runArm(mix(jet.x,BRINK.x,gather),d);
+      let half=.5*jet.y*g.cascade.y*arm.y-.02-closed;
+      let side=abs(p.x-arm.x)-half;
+      if(side<off){way=p.x-arm.x;wide=half;}
+      // No splinter of stone stays where two of them nearly touch.
+      let near=max(0.,1.-abs(off-side)/.45);
+      off=min(off,side)-.11*near*near;
+    }
+  }
+  let hump=BRINK.y+runRise(min(d,2.5));
+  let lump=.5+.5*sin(2.37*p.x+.9*p.z)*cos(1.71*p.z-1.13*p.x);
+  let crown=hump+(.2+.42*lump)*smoothstep(0.,.85,off)*(1.-.45*smoothstep(.8,2.4,off));
+  // None of them may stand up through a frozen fall.
+  let bank=mix(p.y,max(p.y,crown),(1.-smoothstep(1.3,3.1,off))*(1.-g.ice.x));
+  // Behind the hump the bed closes over the end of the water.
+  let bed=min(p.y,mix(water.z-.24-.07*lump-1.5*out*out,hump-.1,smoothstep(2.6,3.1,d)));
+  let beside=smoothstep(-.12,.22,off);
+  let y=mix(mix(bed,bank,beside),p.y,smoothstep(3.1,3.7,d));
+  // Stones at the edge lean out, and the water comes from between them.
+  // The rock below it draws back, so no shelf shows through a thin stream.
+  // Where it hangs frozen they stay behind the ice.
+  let lean=.34*smoothstep(.2,.55,off)*(1.-smoothstep(.3,1.,main))*(1.-smoothstep(0.,.8,d))*(1.-g.ice.x);
+  // Corners just below the water move up to its edge. Otherwise each stone
+  // would meet the water at another place, in a row of sharp teeth.
+  let under=max(0.,-off);
+  wide=min(1.2,wide);
+  var slip=0.;
+  if(under<wide){slip=sign(way)*(under-under*under*under/(wide*wide))*(1.-smoothstep(3.1,3.7,d));}
+  return vec3f(p.x+cap*slip,mix(p.y,y,cap),p.z+cap*(lean-(1.-beside)*out));
+}
+// Plants on the rim stand on its stones. Those in the way of the water sink.
+fn rimRoot(root:vec3f)->vec3f {
+  let moved=rimStone(root)-root;
+  return moved+vec3f(0.,6.*min(0.,moved.y),0.);
+}
 fn bankRift(x:f32,z:f32)->f32 {
   return sin(z*2.13+x)*.06+.065*sin(x*1.74-z*.7);
 }
@@ -110,13 +189,13 @@ fn channelDraft(d:f32)->f32 {
 fn riverBank(p:vec3f)->vec3f {
   // Without an upstream reach, bend the existing cap and abutment
   // together. Pin the foundations at the pool and the outside banks.
-  if(g.channel.x==0.){
+  if(g.channel.x<=0.){
     // Water that runs down rock has a bed of its own, see rock-slide.ts. The
     // stones of the free lip stay below it. A reach of 0 marks such a slide.
     let own=select(0.,1.-smoothstep(.9,1.7,abs(p.x-BRINK.x)-1.95*g.cascade.y),g.impactAxis.w==0.);
     if(own>0.){return p-vec3f(0.,own*max(0.,p.y-6.1),0.);}
     let edge=smoothstep(5.53,6.35,p.y)*smoothstep(-4.67,-3.49,p.z);
-    let rock=p+edge*vec3f(0.,.041,.115)*sillGroove(p.x);
+    let rock=rimStone(p+edge*vec3f(0.,.041,.115)*sillGroove(p.x));
     if(g.fallShape.x==0. || (g.fallSite.x==0. && g.fallSite.y==0.)){return rock;}
     let halfWidth=1.95*g.cascade.y+siteCrest(.5,0.).x;
     let shoulder=1.-smoothstep(.0,1.38,abs(p.x-BRINK.x)-halfWidth);

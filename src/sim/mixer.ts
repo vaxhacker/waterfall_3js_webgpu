@@ -74,7 +74,7 @@ type MixerFrame = (MixerSettings | (MixerSettings & TapeDesign)) & { effectChain
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
 /** Return B where a strip starts apart from the usual −6 dB. WF-2080 is written
  * for a hall. PAN•FORD brings its own echo and stays out until asked for. */
-const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3, PanFord: -60 }
+const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3, PanFord: -60, Wf33: 0 }
 export const mixerDefaults = {} as MixerSettings
 export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
 export const mixerOwners = new Map<string, Bus>()

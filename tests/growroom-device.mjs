@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkGrowroom(page) {
@@ -122,7 +123,7 @@ export async function checkGrowroom(page) {
     await button('Unpin Hemp appearance').click()
     await button('Map LFO · Hemp tint').click()
     await button('LFO A · Hemp tint').click()
-    await button('Sidechain · Hemp tint').click()
+    await toggleSidechain(button('Sidechain · Hemp tint'))
     await button('Map LFO · Hemp tint').click()
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'hempForm'], ['pin-setting', 'hempForm'],

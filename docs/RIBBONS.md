@@ -15,7 +15,7 @@ The pictures use the same camera, seed, lighting, liquid and flow. The three sha
 
 ## Make it respond
 
-Set **Ribbon count** to at least two. If the gaps stay shut, lift **Shape mix** and **Gap adjustment**. Raise **Uneven spacing**. Assign a slow triangle LFO to **Notch pattern** to make the splits wander. Try sending bass to **Thread flow** from the pink dot on its slider. For a more immediate response, reduce the signal follower’s release.
+Set **Ribbon count** to at least two. If the gaps stay shut, lift **Shape mix** and **Gap adjustment**. Raise **Uneven spacing**. Assign a slow triangle LFO to **Notch pattern** to make the splits wander. Open **SC** on **Thread flow**, choose **Bass** and select **Connect**. For a more immediate response, reduce the signal follower’s release.
 
 ## What reaches the pool
 

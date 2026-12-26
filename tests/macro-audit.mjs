@@ -238,7 +238,7 @@ export function macroAudit(m) {
     }
     // Only people's own scenes and their saved banks still have these. Name them
     // here, so that no other gesture can lose its last scene unnoticed.
-    const saved = ['edgespin', 'heavydrops', 'silverdust', 'stretchorb']
+    const saved = ['edgespin', 'heavydrops', 'lancets', 'silverdust', 'stretchorb']
     for (const id of saved) {
       const links = m.gestures[id].slice(1)
       assert.ok(links.length >= 2, id)

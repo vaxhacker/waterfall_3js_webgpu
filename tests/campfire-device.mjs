@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkCampfire(page) {
@@ -53,9 +54,10 @@ export async function checkCampfire(page) {
     await field.click()
     await button('Pin Burn radius').click()
     assert.equal(await button('Unpin Burn radius').getAttribute('aria-pressed'), 'true')
-    for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D', 'Sidechain']) {
+    for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D']) {
       await button(`${source} · Burn radius`).click()
     }
+    await toggleSidechain(button('Sidechain · Burn radius'))
     assert.deepEqual(await app.evaluate(el => el.maps), [1, 2, 4, 8, 16].map(bit => ({ key: 'flameRadius', bit })))
     assert.deepEqual(await edits(), [])
 

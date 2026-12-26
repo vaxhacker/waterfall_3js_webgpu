@@ -9,6 +9,7 @@ import { worksRunning } from '../sim/headworks-design'
 import { shareOf } from '../sim/liquid-mix'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
+import { HeldSettings } from './held-value'
 import { color } from './pour-light'
 import labStyles from './styles/pour-beaker.css'
 import { mapleGrade, pourModel, releaseChanged, shareSetting, type PourModel } from './pour-model'
@@ -18,7 +19,7 @@ import { liquidKeys, walkerKeys } from './liquid-programs'
 import styles from './styles/pour-scope.css'
 
 const pourFields = [
-  ...liquidKeys, ...walkerKeys, 'magmaViscosity', 'metalTension',
+  ...liquidKeys, ...walkerKeys, 'tension', 'magmaViscosity', 'metalTension',
   'flow', 'temperature', 'gravity', 'freeze', 'iceGrowth', 'iceHours',
   'fallDirection', 'riverEnabled', 'riverLinked', 'riverWidth', 'riverDepth', 'riverSpeed',
   'reach', 'lip', 'fallStrength', 'waterfallShape', 'jetLaunch', 'jetAir', 'gasPressure', 'airTemp',
@@ -35,7 +36,7 @@ export function pourChanged(before: Settings, after: Settings) {
 const percent = (w: number) => w > 0 && w < .001 ? '<0.1%' : w > .999 && w < 1 ? '>99.9%' : `${(100 * w).toFixed(1)}%`
 const sampleHint = 'No syrup in this scene. The preview shows a maple sample. Choosing a syrup preset replaces the blend.'
 const directions = 'Drag across to split the 100 mL base after bias. Drag up for more marbling, or hold Shift and use ↑ or ↓.'
-const ropes = 'Drag across the lip to change the number of syrup ropes.'
+const ropesHint = 'Drag across the lip to change the number of syrup ropes.'
 const reading = (name: string, value: string) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`
 
 // Separate the printed scale from the live needles. Flight drag spans
@@ -70,6 +71,7 @@ export class PourScope extends LitElement {
   declare authored?: Settings
   declare private axis: 'share' | 'marbling' | undefined
   private grab?: { id: number; x: number; y: number; share: number; pattern: number; held: boolean }
+  private readonly held = new HeldSettings(this)
   declare readTime?: () => number
   declare running?: boolean
   declare walker?: boolean
@@ -253,12 +255,13 @@ export class PourScope extends LitElement {
 
   private strands(e: Event) {
     const syrupWidth = (e.currentTarget as HTMLInputElement).valueAsNumber
+    this.held.move('syrupWidth', syrupWidth)
     if (syrupWidth !== (this.authored ?? this.source).syrupWidth) emit(this, 'tune', { syrupWidth })
   }
 
   private dose(letter: 'C' | 'D') {
     const key = `mixDose${letter}` as const
-    const value = this.source[key]
+    const value = this.held.value(key, this.source[key])
     const tint = color(letter === 'C' ? this.model.c : this.model.d, 1.7)
     const hint = `Drag up to add ${this.source[`liquid${letter}`]} from inlet ${letter}. The base stays at 100 mL.`
     return html`<label class=${'dose ' + letter} data-tip=${hint} style=${`--level:${value / 2}%;--fluid:${tint}`}>
@@ -268,8 +271,10 @@ export class PourScope extends LitElement {
         <input type="range" min="0" max="200" step=".1" aria-orientation="vertical"
           aria-label=${'Beaker dose ' + letter} aria-description=${hint} aria-valuetext=${value.toFixed(1) + ' mL'}
           .value=${live(String(value))}
+          @pointerdown=${(event: PointerEvent) => this.held.press(event, key, value)} @keydown=${(event: KeyboardEvent) => this.held.key(event, key, value)}
           @input=${(event: Event) => {
             const next = (event.currentTarget as HTMLInputElement).valueAsNumber
+            this.held.move(key, next)
             if (next !== (this.authored ?? this.source)[key]) emit(this, 'tune', { [key]: next })
           }}>
       </span>
@@ -279,6 +284,7 @@ export class PourScope extends LitElement {
 
   protected override render() {
     const { s, w, flight, sticky, radius, drag, reference, turns, maple, volume } = this.model
+    const ropes = this.held.value('syrupWidth', s.syrupWidth)
     const status = reference ? 'Maple sample' : !this.flows ? 'Still sample' : ''
     const ratio = volume === 100 ? percent(w) : `${percent(w)} of the base, ${percent(this.model.shares[1])} of the batch`
     const syrup = maple > 0 ? mapleGrade(s.syrupTransmission) + ' maple'
@@ -295,12 +301,14 @@ export class PourScope extends LitElement {
       <div class="glass">
         <canvas aria-hidden="true"></canvas>
         ${this.walker ? html`
-          <div class="reed" aria-hidden="true" style=${`--ropes:${(s.syrupWidth - 1) / 11 * 100}%`}>
-            <span>${s.syrupWidth.toFixed(1)}</span>
+          <div class="reed" aria-hidden="true" style=${`--ropes:${(ropes - 1) / 11 * 100}%`}>
+            <span>${ropes.toFixed(1)}</span>
           </div>
-          <input type="range" min="1" max="12" step=".1" .value=${live(String(s.syrupWidth))}
-            aria-label="Ropes in sight glass" aria-valuetext=${s.syrupWidth.toFixed(1) + ' ropes'}
-            data-tip=${ropes} aria-description=${ropes} @input=${this.strands}>` : html`
+          <input type="range" min="1" max="12" step=".1" .value=${live(String(ropes))}
+            aria-label="Ropes in sight glass" aria-valuetext=${ropes.toFixed(1) + ' ropes'}
+            data-tip=${ropesHint} aria-description=${ropesHint}
+            @pointerdown=${(e: PointerEvent) => this.held.press(e, 'syrupWidth', ropes)} @keydown=${(e: KeyboardEvent) => this.held.key(e, 'syrupWidth', ropes)}
+            @input=${this.strands}>` : html`
           <div aria-hidden="true" class="balance" data-axis=${this.axis ?? nothing} ?data-mixing=${this.blended}
             style=${`--share:${w * 100}%;--pattern:${100 - 100 * s.mixPattern}%`}>
             <i></i><span></span>

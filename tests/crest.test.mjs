@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 test('both projecting cap stones are rooted in the moving sill at preview and full resolution', () => {
@@ -27,6 +27,33 @@ test('both projecting cap stones are rooted in the moving sill at preview and fu
       assert.ok(stone.front > -3.26 && stone.top < 6.75, 'the head can wash over the nose')
     }
   }
+})
+
+test('hiding the first lip stone preserves every other cut, scan phase and wake', () => {
+  const device = deviceForAudit()
+  const stones = new m.LipStones(device)
+  const s = { ...m.preset(0), riverEnabled: false, lipRocks: 92, lipPlan: '' }
+  const uploads = []
+  const write = device.queue.writeBuffer
+  device.queue.writeBuffer = (buffer, offset, data) => {
+    write(buffer, offset, data)
+    uploads.push(data.slice())
+  }
+  try {
+    stones.update(s)
+    const wake = stones.footprints.slice(8)
+    stones.update({ ...s, lipPlan: m.adjustLip(m.readLipPlan(''), 0, { height: 0 }) })
+    assert.equal(stones.any, 5)
+    assert.deepEqual(uploads[1], uploads[0].slice(16))
+    assert.deepEqual(stones.footprints.slice(0, 40), wake)
+    assert.ok(stones.footprints.slice(40).every(value => value === 0))
+    stones.update({ ...s, lipRocks: 0 })
+    assert.equal(stones.any, 0)
+    assert.ok(stones.footprints.every(value => value === 0))
+  } finally {
+    stones.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })
 
 // Run against an existing native WebGPU module without adding a runtime
@@ -70,6 +97,7 @@ if (process.env.CASCADE_DAWN) {
           let foam=corePath(t,chord,section.y,.65*t,.83*t,1.);
           let deeper=corePath(t,2.*chord,section.y,.65*t,.83*t,0.);
           points[(n+1u)*4u+id.x]=vec4f(clear,foam.y,deeper.y);
+          points[(n+1u)*5u+id.x]=lipRapids(t-.5,0.,0.);
           points[id.x*4u]=vec4f(outer.world,outer.coords.z);
           points[id.x*4u+1u]=vec4f(back.world,length(depthOffset(0.,x,10.5,false,2.)));
           points[id.x*4u+2u]=vec4f(free.world,free.coords.z);
@@ -116,7 +144,7 @@ if (process.env.CASCADE_DAWN) {
           entryPoint: 'checkCrest',
         },
       })
-      const bytes = 16 * 5 * 153
+      const bytes = 16 * 6 * 153
       const globalsBuffer = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
       const outputBuffer = device.createBuffer({ size: bytes, usage: B.STORAGE | B.COPY_SRC })
       const readback = device.createBuffer({ size: bytes, usage: B.MAP_READ | B.COPY_DST })
@@ -133,23 +161,35 @@ if (process.env.CASCADE_DAWN) {
           { binding: 13, resource: { buffer: device.createBuffer({ size: 16, usage: B.STORAGE }) } },
         ],
       })
-      for (const [riverEnabled, waterfallShape, quality, n, fallDirection, freeze = 0, iceDrip = 1] of [
+      for (const [riverEnabled, waterfallShape, quality, n, fallDirection, freeze = 0, iceDrip = 1, lipRocks = 0] of [
         [true, 'Natural', 'Low', 44, 1],
+        [true, 'Natural', 'High', 88, 1, 0, 1, 92],
+        [false, 'Natural', 'High', 88, 1, 0, 1, 92],
         [true, 'Horseshoe', 'Ultra', 152, -1],
-        [true, 'Horseshoe', 'Ultra', 152, 0, 100],
+        [true, 'Horseshoe', 'Ultra', 152, 0, 100, 1, 92],
         [true, 'Curtain', 'High', 88, 1, 62, 0],
         [true, 'Curtain', 'High', 88, 1, 62, 1],
         [true, 'Victoria', 'High', 88, 0],
         [false, 'Natural', 'Ultra', 152, 1],
         [false, 'Curtain', 'Ultra', 152, 1, 52, 0],
-        [false, 'Corkscrew', 'High', 88, -1],
+        [false, 'Corkscrew', 'High', 88, -1, 0, 1, 92],
       ]) {
-        const state = { ...s, riverEnabled, waterfallShape, quality, fallDirection, freeze, iceDrip, jetBulk: 2.4 }
+        const state = { ...s, riverEnabled, waterfallShape, quality, fallDirection, freeze, iceDrip, lipRocks, jetBulk: 2.4 }
+        const custom = lipRocks && riverEnabled && !freeze
+        if (custom) {
+          state.lipPlan = m.adjustLip(m.lipLayouts['Split chute'], 5, { height: 0 })
+          state.lipFoam = 0
+        }
         if (riverEnabled && fallDirection === 1) Object.assign(state, { riverLinked: false, riverVelocity: 5 })
         if (freeze && !riverEnabled) Object.assign(state, { icicles: 1.95, iceRidge: 2.04 })
         audit.log.uniforms.length = 0
         renderer.render(output, rig, sim, state, 0)
-        device.queue.writeBuffer(globalsBuffer, 0, audit.log.uniforms.find((u) => u.length === globalsLength))
+        const packed = audit.log.uniforms.find((u) => u.length === globalsLength)
+        const [, count, current, localFoam] = readGlobal(packed, 'lipFlow')
+        assert.equal(count, !lipRocks ? 0 : custom ? 5 : 6)
+        if (lipRocks && !freeze) assert.equal(Math.sign(current), Math.sign(fallDirection))
+        assert.equal(localFoam, state.lipFoam / 100)
+        device.queue.writeBuffer(globalsBuffer, 0, packed)
         const cmd = device.createCommandEncoder()
         const pass = cmd.beginComputePass()
         pass.setPipeline(pipeline)
@@ -160,6 +200,13 @@ if (process.env.CASCADE_DAWN) {
         device.queue.submit([cmd.finish()])
         await readback.mapAsync(MapMode.READ)
         const out = new Float32Array(readback.getMappedRange())
+        const rapid = out.subarray(20 * (n + 1), 24 * (n + 1))
+        assert.ok(rapid.every(Number.isFinite))
+        if (lipRocks && !freeze) {
+          assert.ok(rapid.some((v, j) => j % 4 === 0 && Math.abs(v) > .001), 'the rocks still deflect the water with foam turned off')
+          assert.ok(rapid.some((v, j) => j % 4 === 2 && v > 0), 'the current breaks at the lip')
+          assert.ok(rapid.every((v, j) => j % 4 < 2 || (v >= 0 && v <= 1)))
+        } else assert.ok(rapid.every(v => v === 0), 'fully frozen or empty lip')
         if (riverEnabled && !freeze) {
           const [spacing, crossing, travel] = out.subarray(12, 15)
           assert.ok(spacing >= 1 && spacing <= 3)

@@ -122,7 +122,7 @@ test('no flames hang where the falls were when the lava runs down a rock slope',
 })
 
 // Scenes that were made to burn. The fire stays out in every other one.
-const burning = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
+const burning = new Set(['Do Not Look Up', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {}))])
 
 test('no other scene, random scene or Caldera program lights the fire', () => {
   for (const [i, p] of m.presets.entries())

@@ -47,8 +47,11 @@ export async function checkAnalogRender(page, source) {
       mixer.update({
         ...defaults, [k.Model]:model, [k.Bypass]:+bypass, [k.Low]:low, [k.Mid]:mid, [k.Hz]:center, [k.High]:high,
         [`audioMix${entry}Solo`]:1, [`audioMix${entry}Dry`]:aux?-60:0,
-        [`audioMix${entry}TapeA`]:id==='TapeA'?0:-60, [`audioMix${entry}TapeB`]:id==='TapeA'?-60:-6,
-        audioTapeALevel:0, audioTapeBLevel:0, audioReturnEchoBypass:1,audioReturnReverbBypass:1,
+        // Feed the same binary-exact impulse into every EQ. At 96 kHz the
+        // 100 Hz bell is sensitive to rounding an attenuated impulse. Put
+        // the 6 dB cut after that filter, on the return or the strip send.
+        [`audioMix${entry}TapeA`]:id==='TapeA'?0:-60, [`audioMix${entry}TapeB`]:id==='TapeA'?-60:aux?0:-6,
+        audioTapeALevel:0, audioTapeBLevel:id==='TapeB'?-6:0, audioReturnEchoBypass:1,audioReturnReverbBypass:1,
       })
       voice.start()
       const out=await ctx.startRendering()

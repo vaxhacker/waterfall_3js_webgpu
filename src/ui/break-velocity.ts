@@ -147,7 +147,12 @@ class BreakVelocity extends SettingsPanel {
         aria-label=${label} data-tip=${tip} aria-description=${`${drumDials.advice[key]} ${tip}`}
         @focus=${() => { this.selected = index }}
         @keydown=${(e: KeyboardEvent) => this.keys(e, index)}
-        @input=${(e: Event) => this.commit({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}
+        @input=${(e: Event) => {
+          const input = e.currentTarget as HTMLInputElement
+          // Chrome also moves a native range to wherever a finger lands.
+          if (this.stroke) input.valueAsNumber = value
+          else this.commit({ [key]: input.valueAsNumber })
+        }}
         @pointerdown=${(e: PointerEvent) => this.down(e, index)}
         @pointermove=${this.move}
         @pointerup=${(e: PointerEvent) => { if (this.stroke?.id === e.pointerId) this.finish(false) }}

@@ -120,7 +120,7 @@ export class TourSequence extends LitElement {
     const time = item.start + offset
     const text = timecode(time)
     const exit = item.duration > 0 && offset >= item.cue.hold
-    const name = exit ? item.cue.mode : item.cue.scene
+    const name = exit ? item.cue.video?.name ?? item.cue.mode : item.cue.scene
     const previous = this.time
     if (previous !== time) this.ruler.valueAsNumber = time
     const description = `${text} · ${item.cue.scene}${exit ? ' · ' + name : ''}`
@@ -301,6 +301,12 @@ export class TourSequence extends LitElement {
   }
   private tile(item: Interval) {
     const { cue, index, start, duration, next, end } = item
+    const { fades } = item
+    const edge = fades ? [
+      fades.start ? 'From black ' + seconds(fades.start) : '',
+      fades.end ? 'To black ' + seconds(fades.end) : '',
+    ].filter(Boolean).join(' · ') : ''
+    const style = cue.video?.name ?? cue.mode
     const active = this.active === index
     const join = active && duration > 0 && this.offset >= cue.hold
     const w = cue.hold * this.pixels / this.length
@@ -321,24 +327,28 @@ export class TourSequence extends LitElement {
         style=${`left:${x};width:${percent(cue.hold / this.length)}`}
         ?data-zero=${!cue.hold} aria-current=${active ? 'step' : 'false'}
         ?data-join=${join} aria-label=${`Edit scene ${name}`}
-        data-tip=${`${name} · ${seconds(cue.hold)}${cue.wait ? ' + wait' : ''}. Drag the dots to move, the right edge to trim.`}
+        aria-description=${edge || nothing}
+        data-tip=${`${name} · ${seconds(cue.hold)}${cue.wait ? ' + wait' : ''}${edge && ' · ' + edge}. Drag the dots to move, the right edge to trim.`}
         @click=${() => this.select(index)}>
-        ${w >= 23 ? thumbnail : nothing}${label}${grip('move')}${grip('trim')}
+        ${w >= 23 ? thumbnail : nothing}
+        ${fades ? html`<span class="edges" aria-hidden="true"
+          style=${`background:linear-gradient(to right,black,transparent ${percent(fades.start / cue.hold)},transparent ${percent(1 - fades.end / cue.hold)},black)`}></span>` : nothing}
+        ${label}${grip('move')}${grip('trim')}
         <span class="camera">${shot ? html`<span style=${`left:${shot.start}%;right:${100-shot.finish}%`}>
           ${shot.target}</span>` : nothing}</span>
       </button>
       ${next === undefined || !duration
-        ? html`<span class="tail" style=${span}>${next === undefined ? 'End' : cue.mode}</span>` : html`
+        ? html`<span class="tail" style=${span}>${next === undefined ? fades?.end ? 'Fade to black · ' + seconds(fades.end) : 'End' : style}</span>` : html`
         <button type="button" class="join" ?data-continuous=${continuous} tabindex=${active ? 0 : -1} aria-pressed=${join}
-          aria-label=${`Edit ${cue.mode} after scene ${index+1}`}
-          data-tip=${`${cue.mode} · ${seconds(duration)} to ${this.timing.intervals[next]?.cue.scene}`}
+          aria-label=${`Edit ${style} after scene ${index+1}`}
+          data-tip=${`${style} · ${seconds(duration)} to ${this.timing.intervals[next]?.cue.scene}`}
           style=${span}
           @click=${() => this.select(index, cue.hold + duration / 2)}>
           <span class="exit" style=${`width:${percent(duration / (cue.hold + duration))}`}>
             ${continuous ? html`${thumbnail}${label}${grip('move')}${grip('trim')}` : nothing}
             ${cue.mode === 'Cut' ? nothing : html`<i style=${`left:${percent(cue.out / duration)}`}></i>`}
           </span>
-          <strong>${cue.mode} <small>${seconds(duration)}</small></strong>
+          <strong>${style} <small>${seconds(duration)}</small></strong>
           <svg class="mini" viewBox="0 0 24 14" aria-hidden="true" preserveAspectRatio="none">
             <path d="M1 2H5L19 12H23M1 12H5L19 2H23"/>
           </svg>

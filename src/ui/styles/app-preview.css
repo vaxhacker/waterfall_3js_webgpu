@@ -6,6 +6,9 @@
   contain: strict;
 }
 
+/* Size the full panel while its illustrations decode. */
+:host([drawing]) :is(.device, .hit) { visibility: hidden; }
+
 .screen {
   position: absolute;
   inset: 0;
@@ -52,7 +55,8 @@ color-console {
 }
 /* Below 1180px PAN•FORD stacks its five groups in a scrolling column. */
 :host([opens]) .device[data-face='panford'] { inline-size: 1280px; }
-/* The WHITEWATER drawing and the Spheres sleeve fit a 640px window. */
+/* These faceplates fit a 640px window, including the full RiPPLEZ slab. */
+:host([opens]) .device[data-face='ripplez'],
 :host([opens]) .device[data-face='whitewater'],
 :host([opens]) .device[data-face='spheres'] { inline-size: 640px; }
 

@@ -68,28 +68,36 @@ fn paddleDrop(v:vec3f, point:bool)->vec3f {
   return vec3f(xz.x,height+offset.y*(1.+.31*abs(lift-g.physics.x*age)),xz.y);
 }
 fn waterfrontMotion(v:vec3f, part:f32, point:bool)->vec3f {
-  if(part==5.9375){return skiffMotion(v,point);}
-  if(part==5.90625){
-    // The lantern hangs plumb from its hook while the boat rolls under it.
-    let live=min(1.,g.waves.x)*(1.-g.ice.x);
-    let sway=live*(vec2f(.05,.034)*sin(g.eye.w*vec2f(2.3,1.7))+.013*sin(g.eye.w*6.9));
-    let hook=skiffHook();
-    let q=select(v,v-hook,point);
-    let hung=vec3f(q.x-sway.x*q.y,q.y+dot(sway,q.xz),q.z-sway.y*q.y);
-    let xz=isleTurn(hung.xz,g.isleSkiff.w);
-    let world=vec3f(xz.x,hung.y,xz.y);
-    return select(world,skiffMotion(hook,true)+g.isleSkiff.z*world,point);
-  }
-  if(part==5.28125){
-    // Hold the dock end of the line still. Only the far end follows the
-    // stem of the skiff, through both roll and heave.
+  let lamp=part==5.90625;
+  let line=part==5.28125;
+  if(part==5.9375||lamp||line){
+    // One call site for the four samples that orient the boat. The hull,
+    // the lantern hook and the mooring all ride the same moving plane.
     let site=g.isleSkiff;
-    let xz=isleTurn(v.xz,site.w);
-    let rest=vec3f(xz.x,v.y,xz.y);
-    if(!point){return rest;}
-    let across=(v.x+.28)*site.z/(.31+.44*site.z);
-    let dock=vec3f(site.x,0.,site.y)+site.z*rest;
-    return mix(dock,skiffMotion(v,true),smoothstep(-.95,-.05,across));
+    let hook=skiffHook();
+    var offset=vec3f(0.);
+    if(lamp){
+      // The lantern hangs plumb from its hook while the boat rolls under it.
+      let live=min(1.,g.waves.x)*(1.-g.ice.x);
+      let sway=live*(vec2f(.05,.034)*sin(g.eye.w*vec2f(2.3,1.7))+.013*sin(g.eye.w*6.9));
+      let q=select(v,v-hook,point);
+      let hung=vec3f(q.x-sway.x*q.y,q.y+dot(sway,q.xz),q.z-sway.y*q.y);
+      let xz=isleTurn(hung.xz,site.w);
+      offset=vec3f(xz.x,hung.y,xz.y);
+    }else if(line){
+      let xz=isleTurn(v.xz,site.w);
+      offset=vec3f(xz.x,v.y,xz.y);
+    }
+    if(!point&&(lamp||line)){return offset;}
+    let boat=skiffMotion(select(v,hook,lamp),point);
+    if(lamp){return boat+site.z*offset;}
+    if(line){
+      // Hold the dock end still. Only the far end follows the stem.
+      let across=(v.x+.28)*site.z/(.31+.44*site.z);
+      let dock=vec3f(site.x,0.,site.y)+site.z*offset;
+      return mix(dock,boat,smoothstep(-.95,-.05,across));
+    }
+    return boat;
   }
   if(part==5.265625){return paddleDrop(v,point);}
   let hub=g.wheelHub;
@@ -155,6 +163,34 @@ fn clearGlass(p:vec3f,normal:vec3f,px:f32)->bool {
   return !glint&&abs(dot(n,view))>mix(.34,1.1,smoothstep(.0035,.008,px));
 }
 
+// The lighthouse. `shade` is .03 for dressed stone, .07 to .17 for the rough
+// stones of the pier, and runs from .2 at the foot of the wall to .45 under the gallery.
+fn towerStone(local:vec3f,n:vec3f,shade:f32,mottling:f32,fine:f32,detail:f32)->vec3f {
+  let level=local.y+.12*(mottling-.5);
+  let damp=1.-smoothstep(.15,.6,level);
+  let weed=.85*(1.-smoothstep(.04,.24,level));
+  if(shade<.19){
+    let rock=mix(vec3f(.085,.08,.073),vec3f(.34,.315,.27),sat(.55*mottling+.3*fine*detail+3.6*(shade-.12)+.1));
+    let dressed=mix(vec3f(.25,.215,.17),vec3f(.5,.44,.35),mottling);
+    return mix(select(dressed,rock,shade>.05)*(1.-.45*damp),vec3f(.045,.062,.018)*(.6+.8*fine),weed);
+  }
+  // Limewash over courses of cut stone. The angle around the tower counts the
+  // stones, so they narrow with the wall.
+  let up=sat((shade-.2)/.25);
+  let way=atan2(n.x,n.z+.00001);
+  let units=vec2f(way*20./(2.*PI),local.y/.3)+.02*(fine-.5);
+  let grid=units+vec2f(.5*floor(units.y),0.);
+  let edge=abs(fract(grid)-.5);
+  let block=hash(dot(floor(grid),vec2f(37.4,67.2)));
+  let bare=smoothstep(.56,.72,.6*mottling+.22*block+.2*fine*detail+.16*(1.-up));
+  var color=mix(vec3f(.7,.66,.575)*(.8+.32*mottling),mix(vec3f(.27,.225,.17),vec3f(.48,.42,.33),block),bare);
+  color*=1.-mix(.16,.4,bare)*smoothstep(.45,.5,max(edge.x,edge.y))*detail;
+  // Rain carries rust and soot down from the gallery.
+  let run=noise(vec2f(way*13.,.35*local.y+3.))*.65+.35*noise(vec2f(way*37.,.8*local.y));
+  color=mix(color,vec3f(.21,.115,.055),.72*smoothstep(.42,.72,run)*smoothstep(.3,1.,up));
+  return mix(color*(1.-.4*damp),vec3f(.05,.068,.02),weed);
+}
+
 fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,shade:f32,wet:f32,px:f32)->WaterfrontSurface {
   // Grain stays attached to the paddles as they turn.
   let uv=local.xy+vec2f(.73,.57)*local.z;
@@ -212,6 +248,7 @@ fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,shade:f32,wet
     color*=1.-.61*joint;
     rough=.72;
     metal=0.;
+    if(abs(shade)>.01){color=towerStone(local,n,shade,mottling,fine,detail);}
   }else if(finish==11||finish==12){
     let gilt=finish==11;
     let tarnish=smoothstep(.52,.77,mottling+.14*fine+.46*patina-select(.22,.48,gilt))*patina;
@@ -338,7 +375,11 @@ fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,shade:f32,wet
     metal=.12;
     let glass=1.2+.42*mottling+.26*detail*sin(116.*local.y);
     glow=lamp*glass*(.54+1.33*facing*facing);
+    // The lens gathers the lamp into its belt and sends it out level.
+    if(shade>.1){glow=lamp*(1.6+2.9*pow(facing,3.));}
   }
+  // The lighthouse's metal carries its share of the lamp in the fraction.
+  if(finish>=11&&finish<=15&&shade>.002){glow+=color*lamp*shade*9.;}
   if((finish>=17&&finish<=23)||finish==31){
     let afloat=finish==19||finish==20||finish==22||finish==23||(shade>.2&&(finish==18||finish==31));
     glow+=color*lamp*lampLight(local,n,afloat);

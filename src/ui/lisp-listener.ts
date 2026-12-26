@@ -1,54 +1,72 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
 import { outline } from '../sim/lisp'
 import { closers, pairAt } from '../sim/lisp-parens'
-import { controls, type Settings } from '../sim/settings'
+import type { MeterReader } from '../sim/mixer'
+import type { Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import './ascii-picture'
 import './command-log'
-import type { Entry } from './command-log'
+import type { Entry, Line } from './command-log'
 import './command-prompt'
 import type { CommandPrompt } from './command-prompt'
 import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
+import type { Field } from './fields'
 import { waterfall } from './falls-text'
 import { SceneLisp, type Answer, type AppView } from './scene-lisp'
 import { KeepInView } from './keep-in-view'
-import type { Glides } from './setting-glides'
+import { allFields } from './lisp-names'
+import { AnswerFeed, type LispAnswer } from './lisp-answer'
+import type { GlideEdit } from './setting-glides'
 import './size-grip'
 import styles from './styles/lisp-listener.css'
 
 const storageKey = 'waterfallsim.lisp.v1'
 const prompt = 'WaterfallLISP>'
 const kept = 200
+const settingsCount = allFields().length.toLocaleString('en')
 
 /** What people made, as text by name. */
-function stored(): Map<string, string> {
+function stored(): Map<string, string> | undefined {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
-    return new Map(Object.entries(saved ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
-  } catch { return new Map() }
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return undefined
+    return new Map(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+  } catch { return undefined }
 }
 function save(all: ReadonlyMap<string, string>) {
-  try { localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(all))) } catch { /* Keep them until the page closes. */ }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(all)))
+    return true
+  } catch { return false }
 }
 /** Whether the disk still has what this page knows, but for what its variables hold. */
 function agrees(known: string, there: string | undefined) {
   try { return there === known || (there !== undefined && outline(there) === outline(known)) } catch { return false }
 }
+/** Before the first successful save, some definitions may still be in the
+ * older format. Only migrate the copies that have not changed in another tab. */
+const pending = new Map<string, string>()
 /** Only this line's changes, because another tab may have saved its own. A line
  * that changes a variable changes the text of all that share it. Those it didn't
  * make itself stay as they are where another tab forgot or replaced them. */
-function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, isNew: (name: string) => boolean) {
+function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, written: ReadonlySet<string>) {
   const gone = [...before.keys()].filter((name) => !after.has(name))
-  const changed = [...after].filter(([name, source]) => isNew(name) || before.get(name) !== source)
+  const changed = [...after].filter(([name, source]) => written.has(name) || before.get(name) !== source)
   if (!gone.length && !changed.length) return
   const all = stored()
+  if (!all) throw Error('I couldn’t read your saved definitions. Nothing changed.')
+  for (const [name, original] of pending) {
+    const migrated = before.get(name)
+    if (migrated !== undefined && all.get(name) === original) all.set(name, migrated)
+  }
   for (const name of gone) all.delete(name)
-  for (const [name, source] of changed) if (isNew(name) || agrees(before.get(name) ?? '', all.get(name))) all.set(name, source)
-  save(all)
+  for (const [name, source] of changed) if (written.has(name) || agrees(before.get(name) ?? '', all.get(name))) all.set(name, source)
+  if (!save(all)) throw Error('I couldn’t save your definitions in this browser. Nothing changed. Press ↑ to try again.')
+  pending.clear()
 }
 
 /** One conversation for the page. Closing or hiding the window keeps it. */
@@ -59,20 +77,31 @@ let typed: readonly string[] = []
 let opened: object | undefined
 function language() {
   if (lisp) return lisp
-  lisp = new SceneLisp()
-  const all = stored()
+  lisp = new SceneLisp(store)
+  const all = stored() ?? new Map<string, string>()
   lisp.restore(all.values())
   // An older version wrote everything from one (let) into the text of each. Those
   // would bring each other back, so each gets a text of its own right away.
-  const anew = [...lisp.sources].filter(([name, source]) => all.has(name) && all.get(name) !== source)
-  for (const [name, source] of anew) all.set(name, source)
-  if (anew.length) save(all)
+  for (const [name, source] of lisp.sources) {
+    const original = all.get(name)
+    if (original === undefined || original === source) continue
+    pending.set(name, original)
+    all.set(name, source)
+  }
+  if (pending.size && save(all)) pending.clear()
   return lisp
+}
+
+/** Only answers show these. They look for themselves what is new, so the prompt
+ * is not drawn again with every picture of the scene. */
+const followed = {
+  live: { attribute: false }, pins: { attribute: false }, sceneName: { attribute: false }, running: { type: Boolean },
+  readTime: { attribute: false }, meters: { attribute: false }, sampleRate: { attribute: false },
 }
 
 /** WaterfallLISP: joins the prompt, the answers and the Lisp to the running scene.
  *
- * @fires glide-settings settings to move over time, and where to
+ * @fires glide-settings settings to move over time, with any immediate changes in the same edit
  * @fires stop-glides the settings to leave where they are, or all of them
  * @fires open-app the app to open
  * @fires close-app the app to close
@@ -80,10 +109,19 @@ function language() {
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    ...followed, settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true }, answers: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
+  /** The scene as it is right now, with everything that moves it. */
+  declare live: Settings | undefined
+  declare pins: readonly Field[]
+  declare sceneName: string | undefined
+  declare running: boolean
+  declare readTime: (() => number) | undefined
+  /** Set while there is sound. */
+  declare meters: MeterReader | undefined
+  declare sampleRate: number | undefined
   /** Stands for the scene or tour that was opened last. */
   declare readOpened: (() => object) | undefined
   declare history: EditHistory | undefined
@@ -93,12 +131,16 @@ class LispListener extends LitElement {
   declare noHdr: string | undefined
   declare preview: boolean
   private declare text: string
+  private declare answers: readonly Entry[]
   private readonly sight = new KeepInView(this, '.screen', 'command-prompt')
+  private readonly feed = new AnswerFeed()
 
   constructor() {
     super()
-    this.preview = false
+    this.preview = this.running = false
+    this.pins = []
     this.text = ''
+    this.answers = entries
   }
   private get app(): AppView {
     const { noHdr, history, moving } = this
@@ -120,6 +162,25 @@ class LispListener extends LitElement {
     })
   }
 
+  override connectedCallback() {
+    super.connectedCallback()
+    document.addEventListener('copy', this.tell, true)
+  }
+  override disconnectedCallback() {
+    document.removeEventListener('copy', this.tell, true)
+    super.disconnectedCallback()
+  }
+  /** What someone copies is what they see, not what an answer once was. */
+  private readonly tell = () => {
+    const log = this.renderRoot.querySelector('command-log')?.shadowRoot
+    for (const answer of log?.querySelectorAll<LispAnswer>('lisp-answer') ?? []) answer.say(this.settings)
+  }
+
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    const { settings: base, live: settings = base, pins, sceneName, running, readTime, meters, sampleRate } = this
+    this.feed.publish({ base, settings, pins, sceneName, running, readTime, meters, sampleRate })
+    return [...changed.keys()].some((key) => !(key in followed))
+  }
   protected override willUpdate() {
     this.catchUp()
   }
@@ -136,16 +197,13 @@ class LispListener extends LitElement {
     this.catchUp()
     if (typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
-    const { sources, owned } = running
     const answer = running.run(input, this.settings, this.app)
     entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
-    const now = running.owned
-    store(sources, running.sources, (name) => owned.get(name) !== now.get(name))
-    this.requestUpdate()
+    this.answers = entries
     this.carryOut(answer)
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
-    this.sight.show()
+    this.sight.follow()
   }
   private carryOut({ visit, patch, glides, windows, travel, bye }: Answer) {
     if (visit !== undefined) {
@@ -154,11 +212,11 @@ class LispListener extends LitElement {
       opened = this.readOpened?.()
     }
     const keys = Object.keys(patch)
-    if (keys.length) {
+    if (glides.size) emit<GlideEdit>(this, 'glide-settings', { glides, ...(keys.length && { now: patch }) })
+    else if (keys.length) {
       emit(this, 'stop-glides', keys)
       emit(this, 'tune', patch)
     }
-    if (glides.size) emit<Glides>(this, 'glide-settings', glides)
     if (travel) emit(this, travel.event, travel.detail)
     for (const [id, open] of windows) emit<AppId>(this, open ? 'open-app' : 'close-app', id)
     if (bye) emit(this, 'dismiss', null)
@@ -166,16 +224,30 @@ class LispListener extends LitElement {
   private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
-    const pressed = event.composedPath().some((node) => node instanceof HTMLButtonElement)
+    const pressed = event.composedPath().some((node) => node instanceof HTMLElement && node.matches('button, input, select, label'))
     // A selection inside a shadow root counts as collapsed, but has its text.
     if (!pressed && !document.getSelection()?.toString()) this.prompt?.focus({ preventScroll: true })
   }
 
+  /** After turning a control one can simply type on. Its arrows and a space that
+   * presses it stay its own, and so does a field for text. */
+  private readonly typeOn = (event: KeyboardEvent) => {
+    const { key, ctrlKey, metaKey, altKey } = event, [on] = event.composedPath()
+    const own = on instanceof HTMLInputElement ? on.type !== 'range' : !(on instanceof HTMLButtonElement)
+    if (own || key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey || event.isComposing) return
+    // Nor is it a shortcut of the page.
+    event.stopPropagation()
+    this.prompt?.focus({ preventScroll: true })
+    this.sight.show()
+  }
+  private readonly draw = (lines: readonly Line[], last: boolean) =>
+    html`<lisp-answer .lines=${lines} .feed=${this.feed} .fresh=${last}></lisp-answer>`
+
   protected override render() {
-    return html`<div class="screen" @click=${this.aim}>
+    return html`<div class="screen" @click=${this.aim} @keydown=${this.typeOn}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
-      <p>WaterfallLISP ${releases[0]?.version}. ${Object.keys(controls).length.toLocaleString('en')} settings.<br>Type (help) for help, (bye) to quit.</p>
-      <command-log .entries=${this.preview ? [] : entries} .prompt=${prompt} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
+      <p>WaterfallLISP ${releases[0]?.version}. ${settingsCount} settings.<br>Type (help) for help, (bye) to quit.</p>
+      <command-log .entries=${this.preview ? [] : this.answers} .prompt=${prompt} .draw=${this.draw} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
       <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .closers=${closers} .pair=${pairAt} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}

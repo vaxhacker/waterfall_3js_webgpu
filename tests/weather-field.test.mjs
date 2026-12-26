@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { globalsLength, globalSpan, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, globalSpan, m, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 function close({ renderer, output, maps, device }) {
@@ -9,6 +9,92 @@ function close({ renderer, output, maps, device }) {
   maps.destroy()
   assert.equal(device.log.live, 0)
 }
+
+function rainUploads(device) {
+  const rows = []
+  const write = device.queue.writeBuffer
+  device.queue.writeBuffer = (buffer, offset, data, start, count) => {
+    if (buffer.label === 'Rain on the pool') rows.push(data.slice(start, start + count))
+    write(buffer, offset, data, start, count)
+  }
+  return rows
+}
+
+test('rain crests use the same strikes as the water solver, pause in place and leave object wakes alone', () => {
+  const state = setup({
+    quality: 'High', weather: 'Rain', rain: 88, flakes: 1.3, stormClouds: 0,
+    flow: 0, riverEnabled: false, timeScale: 1, freeze: 0, liquid: 'Water', routes: {},
+  })
+  const { renderer, output, rig, sim, device, s } = state
+  const rows = rainUploads(device)
+  const draw = (settings, steps = 0) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, settings, steps)
+    return device.log.draws.filter(([vs]) => vs === 'rainContactVS').map(call => call.slice(2))
+  }
+  try {
+    assert.deepEqual(draw(s), [])
+    const rings = sim.rings.slice()
+    const steps = m.advanceLive(sim, .05, s)
+    const strikes = sim.impacts.filter(hit => hit.weather === 'Rain').reverse()
+    assert.ok(strikes.length > 4)
+    sim.impacts.push({ x: 0, z: 3, radius: .3, strength: 3, time: sim.time })
+    assert.deepEqual(draw(s, steps), [[42, strikes.length]])
+    assert.equal(sim.impacts.length, 0)
+    assert.deepEqual(sim.rings, rings)
+    assert.equal(renderer.p.rainContacts.depthStencil.depthWriteEnabled, false)
+    assert.deepEqual(rows[0], new Float32Array(strikes.flatMap(hit => [
+      hit.x, hit.z, (sim.time + sim.remainder - hit.time) / .56, hit.radius,
+    ])))
+    sim.paused = true
+    assert.deepEqual(draw(s, m.advanceLive(sim, .1, s)), [[42, strikes.length]])
+    assert.deepEqual(rows[1], rows[0])
+    for (const edit of [
+      { rain: 0 }, { weather: 'Clear' }, { weather: 'Snow' }, { weather: 'Blizzard' },
+      { ripple: 0, spray: 0 }, { rippleSize: 0, spray: 0 }, { freeze: 94 }, { liquid: 'Oil', liquidMix: 0 },
+    ]) assert.deepEqual(draw({ ...s, ...edit }), [], JSON.stringify(edit))
+    assert.equal(rows.length, 2)
+    renderer.clear()
+    assert.deepEqual(draw(s), [])
+  } finally {
+    close(state)
+  }
+})
+
+test('capillary history is bounded and isolated between long exposures, with distinct hail and drizzle', () => {
+  const device = deviceForAudit()
+  const rows = rainUploads(device)
+  const bed = device.createBuffer({ size: 4096, usage: GPUBufferUsage.STORAGE })
+  const live = new m.WaveGrid(device, 32, bed)
+  const photo = new m.WaveGrid(device, 32, bed)
+  const cmd = device.createCommandEncoder()
+  const week = 604800
+  const strike = { weather: 'Rain', time: week, radius: .1, strength: .3, x: 2, z: 3 }
+  try {
+    live.rain.record([{}, { ...strike, weather: undefined }, { ...strike, weather: 'Snow' }, { ...strike, weather: 'Blizzard' }])
+    assert.equal(live.rain.prepare(device, week), 0)
+    live.rain.record(Array.from({ length: 180 }, (_, x) => ({ ...strike, x, time: week + x / 1000 })))
+    assert.equal(live.rain.prepare(device, week + .18), 128)
+    assert.equal(rows[0][0], 179)
+    assert.equal(rows[0].at(-4), 52)
+    assert.ok(Math.abs(rows[0][2] - .001 / .56) < 1e-8)
+    photo.rewind(cmd, live)
+    live.clear(cmd)
+    assert.equal(live.rain.prepare(device, week + .18), 0)
+    assert.equal(photo.rain.prepare(device, week + .18), 128)
+    assert.deepEqual(rows[1], rows[0])
+    assert.equal(photo.rain.prepare(device, week - 1), 0)
+    assert.equal(photo.rain.prepare(device, week + 1), 0)
+    live.rain.record([{ ...strike, weather: 'Hail' }, { ...strike, weather: 'Drizzle' }])
+    assert.equal(live.rain.prepare(device, week), 2)
+    assert.deepEqual(rows[2], new Float32Array([2, 3, 0, .066, 2, 3, 0, -.1]))
+  } finally {
+    live.destroy()
+    photo.destroy()
+    bed.destroy()
+    assert.equal(device.log.live, 0)
+  }
+})
 
 test('the same precipitation budget and canopy range reach every quality setting', () => {
   const state = setup({ foliage: true, leafFall: 42 })
@@ -42,7 +128,7 @@ test('the same precipitation budget and canopy range reach every quality setting
 // On a local Dawn device reuse the real vertex function as a compute
 // kernel. Measure the actual projected positions without including the
 // occlusion, depth of field or tone curve of any one gallery landscape.
-async function probe(shader, count, check) {
+async function probe(shader, count, check, contacts = false) {
   const { gpu, globals } = nativeGpu()
   const device = await (await gpu.requestAdapter()).requestDevice()
   const { GPUBufferUsage: B, GPUMapMode: M } = globals
@@ -54,7 +140,10 @@ async function probe(shader, count, check) {
   }
   try {
     device.pushErrorScope('validation')
-    const drop = shader.replace(
+    const drop = contacts ? shader.replace(
+      /@vertex fn rainContactVS[^(]*\(.*?\)->Particle/,
+      'fn sampleContact(id:u32,hit:vec4f)->Particle',
+    ) : shader.replace(
       /@vertex fn weatherVS[^(]*\(.*?\)->Particle/,
       'fn sampleDrop(id:u32,i:u32)->Particle',
     )
@@ -63,7 +152,7 @@ async function probe(shader, count, check) {
       @compute @workgroup_size(64) fn inspect(@builtin(global_invocation_id) index:vec3u){
         let i=index.x;
         if(i>=arrayLength(&samples)/2u){return;}
-        let v=sampleDrop(0u,860u+i);
+        let v=${contacts ? 'sampleContact(i,vec4f(0.,3.,.18,.095))' : 'sampleDrop(0u,860u+i)'};
         let center=clip(v.world);
         let radius=.5*length((v.pos.xy-center.xy)*g.screen.xy)/max(.01,center.w);
         samples[2u*i]=vec4f(v.world,v.attrs.y);
@@ -113,6 +202,40 @@ async function probe(shader, count, check) {
     device.destroy()
   }
 }
+
+if (process.env.CASCADE_DAWN)
+  test('GPU rain contacts ride a rising waterline, separate the beads and disappear underwater', async () => {
+    const state = setup({
+      weather: 'Rain', rain: 75, freeze: 0, ripple: 100, spray: 100, swell: 0, flow: 0, liquid: 'Water',
+      floodEnabled: true, floodPulse: 0, floodBase: 1, gravity: 9.81,
+    })
+    const { renderer, output, rig, sim, device, s } = state
+    try {
+      renderer.render(output, rig, sim, s, 0)
+      const frame = device.log.uniforms.find(u => u.length === globalsLength)
+      const hidden = rows => rows.every((value, i) => i % 8 !== 3 || !value)
+      await probe(renderer.p.rainContacts.vertex.module.code, 42, async run => {
+        const flat = await run(frame)
+        const raised = await run(frame, .35)
+        for (let i = 0; i < 42; i++) {
+          const y = 8 * i + 1
+          assert.ok(flat[y + 2] > 0)
+          assert.ok(Math.abs(raised[y] - flat[y] - .35) < .0001)
+          if (i < 24) assert.ok(Math.abs(flat[y] - 1.006) < .001)
+          else assert.ok(flat[y] > 1.01)
+        }
+        globalSpan(frame, 'fx')[2] = 0
+        assert.ok(hidden((await run(frame)).subarray(24 * 8)))
+        globalSpan(frame, 'ice')[0] = 1
+        assert.ok(hidden(await run(frame)))
+        globalSpan(frame, 'ice')[0] = 0
+        globalSpan(frame, 'dive')[3] = 1
+        assert.ok(hidden(await run(frame)))
+      }, true)
+    } finally {
+      close(state)
+    }
+  })
 
 function visible(rows, inspect) {
   for (let i = 0; i < rows.length; i += 8) {
@@ -185,6 +308,19 @@ if (process.env.CASCADE_DAWN)
           held++
         })
         assert.ok(held > 250)
+        // A nearby flake has its own circle of confusion. It should grow
+        // softer, keeping its centre and integrated area as the iris opens.
+        const lens = { focus: 24, followFocus: false, tiltFocus: 0, fStop: 2.8 }
+        const sharp = await run(frame({ ...lens, aperture: 0 }))
+        const soft = await run(frame({ ...lens, aperture: 42 }))
+        let softened = 0
+        visible(sharp, i => {
+          if (soft[i + 7] <= 1.05 * sharp[i + 7]) return
+          assert.deepEqual(soft.subarray(i, i + 3), sharp.subarray(i, i + 3))
+          assert.ok(soft[i + 3] < sharp[i + 3])
+          softened++
+        })
+        assert.ok(softened > 30)
         const water = frame({
           frameRadius: 8,
           framePitch: 0,

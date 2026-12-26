@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the real voice and scheduler API without a speaker or a live
@@ -268,7 +269,7 @@ export async function checkSteelPan(page) {
     assert.equal(await read('audioSteelRing'), 1.67)
     await button('Pin Level').click()
     await button('LFO B · Mallet').click()
-    await button('Sidechain · Bloom').click()
+    await toggleSidechain(button('Sidechain · Bloom'))
     await host.evaluate(e => {
       e.settings = { ...e.settings, audioRoot: 220, audioMixSteelMute: 1 }
       e.beatClock = () => 26
