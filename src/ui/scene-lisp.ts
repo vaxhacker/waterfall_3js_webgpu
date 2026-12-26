@@ -10,7 +10,7 @@ import { isEmpty, isList, isName, Lisp, Name, Presented, read, show, steps, Take
 import { applyPatch } from '../sim/recipe'
 import { sceneCatalog, sceneFilter, type Scene } from '../sim/scene-search'
 import { controls, preset, presets, type Parameter, type Settings } from '../sim/settings'
-import { appDirectory, findApps, type AppId } from './app-directory'
+import { appDirectory, findApps, canEmbed, type AppId } from './app-directory'
 import { choices, isChoice, searchSettings, settingLabel } from './catalog'
 import type { Line } from './command-log'
 import { completion, nothingNext, type Candidate, type Completion } from './completion'
@@ -39,7 +39,7 @@ export interface Answer {
   /** A step of the history to go to, as the History window asks for it. */
   readonly travel: { readonly event: 'history-go' | 'history-move'; readonly detail: number } | undefined
   readonly playback?: Playback | undefined
-  readonly panelAction?: { action: string; id: number } | undefined
+  readonly focusPanel?: number | undefined
   readonly bye: boolean
 }
 /** What a line can read of the app, besides the settings. */
@@ -132,7 +132,7 @@ export class SceneLisp {
   private windows = new Map<AppId, boolean>()
   private readonly library = new Map<string, Value>()
   private playback: Answer['playback']
-  private panelAction: Answer['panelAction']
+  private focusPanel: Answer['focusPanel']
   nextCue() { this.lisp.nextCue() }
   endTour() { this.lisp.endTour() }
   private travel: Answer['travel']
@@ -206,7 +206,7 @@ export class SceneLisp {
     this.base = this.work = settings
     this.app = app
     this.lisp.context(app.instance, !!app.clock?.tour)
-    this.playback = this.panelAction = undefined
+    this.playback = this.focusPanel = undefined
     const rollbackLibrary = snapshot(this.library)
     this.startAfresh()
     this.glides = new Map()
@@ -252,7 +252,7 @@ export class SceneLisp {
       if (!leaving && result && !this.lines.some(({ text: line }) => line === result?.text)) this.lines.push(result)
       const patch = this.patch()
       this.save()
-      return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving, playback: this.playback, panelAction: this.panelAction }
+      return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving, playback: this.playback, focusPanel: this.focusPanel }
     } catch (error) {
       for (const putBack of undo) putBack()
       rollbackLibrary()
@@ -491,11 +491,11 @@ export class SceneLisp {
         }
         return sources
       }
-      case 'instances': case 'focus-app': case 'detach': {
+      case 'instances': case 'focus-app': {
         const all = this.app.instances ?? new Map<number, string>()
         if (name !== 'instances') {
           if (typeof first !== 'number' || !all.has(first)) throw Error('Choose a panel number from (instances).')
-          this.panelAction = { id: first, action: name }
+          this.focusPanel = first
         }
         for (const [id, title] of all) this.listing.push({ text: id + ' · ' + title, fill: '(focus-app ' + id + ')' })
         if (!all.size) this.listing.push({ text: 'No mounted panels.' })
@@ -505,7 +505,7 @@ export class SceneLisp {
         const query = first === undefined && name === 'apps' ? '' : words()
         const ids = name === 'apps' ? findApps(query).ids : this.library.has('defapp ' + query.toLowerCase()) ? [] : [nativeApp(query)!]
         const lines = ids.map(id => () => {
-          const action = id === 'lisp' || id === 'widget' ? 'open' : 'embed'
+          const action = canEmbed(id) ? 'embed' : 'open'
           return { text: titleOf(id), note: appNotes[id].use, fill: '(' + action + ' ' + show(titleOf(id)) + ')' }
         })
         const custom = this.definitions('defapp ', query)
@@ -514,7 +514,7 @@ export class SceneLisp {
       }
       case 'embed': {
         const value = first && isList(first) ? first : [new Name('embed'), words()]
-        return this.displayPanel(value, false)
+        return this.displayPanel(value)
       }
       case 'tours': {
         const filter = first === undefined ? '' : words().toLowerCase()
@@ -544,7 +544,7 @@ export class SceneLisp {
       case 'scene': return this.scene(first === undefined ? undefined : words())
       case 'open': case 'close':
         if (name === 'open' && first !== undefined && this.library.has('defapp ' + words().toLowerCase()))
-          return this.displayPanel([new Name('embed'), words()], true)
+          throw Error('Use (embed ' + show(words()) + ') for a saved layout.')
         return this.window(name, first === undefined ? undefined : words())
       case 'events': return this.events(first === undefined ? '' : words(), spend)
       case 'history': return typeof first === 'number' ? this.go(first) : this.steps(first === undefined ? '' : words(), spend)
@@ -590,9 +590,9 @@ export class SceneLisp {
   private definitions(prefix: string, query: string) {
     return [...this.library.keys()].filter(n => n.startsWith(prefix)).map(n => n.slice(prefix.length)).filter(n => n.includes(query.toLowerCase()))
   }
-  private displayPanel(value: Value, floating: boolean) {
+  private displayPanel(value: Value) {
     const panel = makePanel(value, name => this.library.get('defapp ' + name))
-    this.listing.push({ text: panel.title, shown: { kind: 'panel', panel, floating, state: new Map() } })
+    this.listing.push({ text: panel.title, shown: { kind: 'panel', panel, state: new Map() } })
     return value
   }
   private window(name: 'open' | 'close', wanted: string | undefined): Value {
@@ -725,11 +725,10 @@ export class SceneLisp {
     if (head === 'help') return [...topics, ...allFields().map(lispName)].map(text => ({ text }))
     if (head === 'tour' || head === 'play' || head === 'edit-tour') return [...this.definitions('deftour ', ''), ...(tours?.() ?? []).map(t => t.name)].map(text => ({ text }))
     if (head === 'source') return [...this.definitions('defapp ', ''), ...this.definitions('deftour ', '')].map(text => ({ text }))
-    if (head === 'embed' || head === 'describe-app') return [...this.definitions('defapp ', ''), ...findApps().ids.filter(id => id !== 'lisp' && id !== 'widget').map(titleOf)].map(text => ({ text }))
+    if (head === 'embed' || head === 'describe-app') return [...this.definitions('defapp ', ''), ...findApps().ids.filter(canEmbed).map(titleOf)].map(text => ({ text }))
     if (head === 'open' || head === 'close') {
       const ids = head === 'close' ? [...openApps ?? []] : findApps().ids
-      return [...(head === 'open' ? this.definitions('defapp ', '').map(text => ({ text })) : []),
-        ...ids.map(id => ({ text: titleOf(id), note: () => appDirectory[id].group, words: `${id} ${appDirectory[id].group}` }))]
+      return ids.map(id => ({ text: titleOf(id), note: () => appDirectory[id].group, words: `${id} ${appDirectory[id].group}` }))
     }
     if (head !== 'scene') return []
     return sceneCatalog().map(({ name, description }) => ({ text: show(name).slice(1, -1), note: () => description, words: description }))

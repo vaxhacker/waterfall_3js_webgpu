@@ -12,4 +12,4 @@ export type Shown =
   | { readonly kind: 'lfo'; readonly id: Channel }
   | { readonly kind: 'channel'; readonly id: TrackId }
   | { readonly kind: 'scene'; readonly index: number }
-  | { readonly kind: 'panel'; panel: Panel; floating: boolean; state: Map<string, Value> }
+  | { readonly kind: 'panel'; panel: Panel; state: Map<string, Value> }

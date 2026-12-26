@@ -1,7 +1,7 @@
 import { isList, isName, Name, show, sourceText, type Value } from '../sim/lisp'
 import { sceneCatalog } from '../sim/scene-search'
 import type { Tour, Cue } from '../sim/tours'
-import { appDirectory, findApps, type AppId } from './app-directory'
+import { appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from './app-directory'
 import { isChoice } from './catalog'
 import type { Field } from './fields'
 import { fieldNamed, isNumber, isToggle } from './lisp-names'
@@ -9,7 +9,7 @@ import type { Shown } from './lisp-shown'
 import { shownThing } from './lisp-things'
 
 export type Panel =
-  | { kind: 'native'; id: AppId; title: string }
+  | { kind: 'native'; id: EmbeddedApp; title: string }
   | { kind: 'control'; shown: Shown; title: string }
   | { kind: 'meter' | 'plot'; field: Field; title: string }
   | { kind: 'label'; title: string }
@@ -76,7 +76,7 @@ export function makePanel(root: Value, custom: (name: string) => Value | undefin
       const own = custom(title.toLowerCase())
       if (own !== undefined) return { kind: 'layout', layout: 'column', children: [build(own, depth + 1)], title }
       const id = nativeApp(title)
-      if (!id || id === 'lisp' || id === 'widget') throw Error(`Use (open ${show(title)}) for that app.`)
+      if (!id || !canEmbed(id)) throw Error(`Use (open ${show(title)}) for that app.`)
       return { kind: 'native', id, title: appDirectory[id].title }
     }
     if (containers.includes(op) && args.length && (op !== 'split-view' || args.length === 2))
@@ -129,7 +129,7 @@ export function compileTour(name: string, value: Value): Tour {
 }
 
 export interface StudioHost {
-  render: (id: AppId) => unknown
+  render: (id: EmbeddedApp) => unknown
   clock: () => Clock
   tours: () => Tour[]
   playback: (request: Playback) => void
