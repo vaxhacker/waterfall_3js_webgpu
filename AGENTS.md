@@ -1,0 +1,27 @@
+# Repository Guidelines
+
+## Project structure
+
+WaterfallSim uses TypeScript, Lit, Three.js and WebGPU. Read [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
+
+- `src/main.ts` connects the app shell to `src/lab.ts`. Look in `src/ui/` for Lit components and their styles.
+- `src/sim/` owns simulation state, settings, scene collections and tours. `src/gpu/` contains the renderer and WGSL shaders.
+- `build.mjs` builds the site and the standalone page. Helpers live in `build/`, browser assets in `public/` and tests in `tests/`. Keep generated output in `dist/` and local evidence in `.cache/`.
+
+## Local development
+
+Use Node.js 20 or newer. Run `npm ci --ignore-scripts` from the root, then `npm run play` for the development server on port 5173. Run `npm run build` to type-check and create both editions. Open `dist/offline.html` directly to check standalone behavior.
+
+Match the surrounding code. Use two spaces, single quotes and strict TypeScript. Keep the simulation independent of the UI and renderer. Preserve setting names and saved scene keys. When changing a preset, check old edited links as well as the current factory scene.
+
+## Verification
+
+Start with the affected test, for example `node tests/documentation.test.mjs`. Register new unit tests in the appropriate suite so `npm test` runs them.
+
+- Run `npm run check`, `npm run lint` and `npm test`. Use `npm run test:browser` with locally installed Chrome for browser coverage.
+- For rendering changes, use `npm run test:gpu` with `CASCADE_DAWN` pointing to a local Dawn binding. Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox. See [Verification](docs/GUIDE.md#verification) for setup and focused commands.
+- After scene or tour changes, run `npm run catalog`. Refresh affected renders with `npm run pictures` and review the diff. Edit release notes in `src/releases.json` and regenerate them with `npm run catalog`. Verify generated text with `npm run catalog -- --check`.
+
+## Commits and pull requests
+
+Use focused branches and short imperative commit subjects. Use `gh` for GitHub work. Explain the user-visible change, tests, reruns and remaining limits. Include before and after screenshots at matching sizes for visual changes. Check both desktop and narrow layouts. Coordinate with the owner before changing a draft.

@@ -111,6 +111,47 @@ test('a session that is open in a tab is never removed', async () => {
   assert.deepEqual([names(disk).includes(a.id), stepsOf(disk, a.id)], [false, []])
 })
 
+test('a slow browser still protects a new session and its replacement from Clear in another tab', async () => {
+  const disk = new Disk(), other = await start(disk), tab = disk.tab()
+  const { locks } = tab.navigator, request = locks.request.bind(locks)
+  locks.request = async (name, options, work) => {
+    if (!options.ifAvailable) {
+      // Deliver the grant after the grace period for a previous page to let go.
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      options.signal?.throwIfAborted()
+    }
+    return request(name, options, work)
+  }
+  const { store } = await load(tab.navigator, tab.sessionStorage, tab.indexedDB, tab.IDBKeyRange).open()
+  const protectedWhileOpen = async (session) => {
+    await session.save(about(1), [edit(1)], [])
+    assert.equal((await other.store.list()).find(({ id }) => id === session.id).open, true)
+    assert.equal(await other.store.remove(session.id), false)
+    assert.deepEqual(stepsOf(disk, session.id), [1])
+  }
+  await protectedWhileOpen(store)
+  const next = await store.renew()
+  await protectedWhileOpen(next)
+  assert.equal(await other.store.remove(store.id), true)
+  tab.close()
+  assert.equal(await other.store.remove(next.id), true)
+})
+
+test('a failed lock request never leaves a new session open without a lock', async () => {
+  const disk = new Disk(), tab = disk.tab()
+  const fail = async () => { throw Error('Lock service unavailable') }
+  tab.navigator.locks.request = fail
+  const model = load(tab.navigator, tab.sessionStorage, tab.indexedDB, tab.IDBKeyRange)
+  await assert.rejects(model.open(), /Lock service unavailable/)
+  assert.equal(tab.memory.size, 0)
+  const other = await start(disk)
+  other.navigator.locks.request = fail
+  await assert.rejects(other.store.renew(), /Lock service unavailable/)
+  assert.equal(other.sessionStorage.getItem('waterfall:history'), other.id)
+  assert.equal(disk.locks.size, 1)
+  other.close()
+})
+
 test('a list learns when another tab closes', async () => {
   const disk = new Disk(), a = await start(disk), b = await start(disk), c = await start(disk)
   await a.store.save(about(1), [edit(1)], [])

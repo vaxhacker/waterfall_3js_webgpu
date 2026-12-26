@@ -9,6 +9,9 @@ export async function checkStudioControls(page) {
     const settings = {
       ...preset(0), audioArea: 20, audioGlueMix: 32, audioTapeBypass: 0,
       audioMixFallsTapeA: -16, audioMixFieldTapeB: -16, audioGrainLive: 40,
+      // Every bus is sounding, even during +18 dB Master EQ boosts. Use
+      // Peak guard so the limiter controls are live during their own sweep.
+      audioLimiterBypass: 0, audioLimiterGain: 0, audioLimiterCeiling: -6, audioLimiterRelease: 90,
     }
     for (const { sources } of mixerBuses)
       if (!sources.some((key) => settings[key])) settings[sources[0]] = 18
@@ -41,6 +44,9 @@ export async function checkStudioControls(page) {
       mixer.update(13.6, 10, current, i / 25, area)
       mixer.schedule(i / 25)
       await window.checkStudio(mixer, processors)
+      if (!current.audioLimiterBypass && mixer.limiter?.state !== 'active')
+        throw Error('Master limiter did not start')
+      if (current.audioLimiterBypass && mixer.limiter) throw Error('Master limiter did not bypass')
       if (mixer.output !== output) throw Error('Capture output changed during an edit')
     }
     try {

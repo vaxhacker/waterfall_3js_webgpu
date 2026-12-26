@@ -400,7 +400,7 @@ export class InstrumentView extends AudioPanel {
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}
-      .meterLevels=${this.audio?.meterLevels} .base=${this.base ?? this.settings}
+      .meterLevels=${this.audio?.meterLevels} .base=${this.base ?? this.settings} .scene=${this.owner}
       .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`
   }
 }

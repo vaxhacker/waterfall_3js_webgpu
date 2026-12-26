@@ -193,6 +193,10 @@ small {
 @media (width <= 1490px) {
   :host(.instrument[tool]) { --readouts: calc(var(--edge, 26px) + 175px); }
 }
+/* The Loupe can stack its dials when Explorer needs the other side. */
+:host(#loupe[beside]) {
+  --window-width: clamp(320px, var(--beside-room), 656px);
+}
 /* A low screen has more room beside a long tool than below it. Next to
    Explorer the tool keeps its ordinary width. */
 @media (width >= 1220px) and (height < 900px) {

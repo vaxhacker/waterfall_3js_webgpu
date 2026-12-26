@@ -12,10 +12,12 @@ import styles from './styles/rainmaker.css'
 const [, min, max, step] = rainmaker.controls.audioRainmakerTilt
 const tip = 'Drag either end up or down, tap a side or use ← and →. Double-click or press Enter to center.'
 type RainReading = VoiceReading & Partial<Pick<RainBed, 'moving' | 'lights'>>
-type Grip = { id: number; start: number; own: number; x: number; y: number; side: number; axis?: 'x' | 'y' }
+type Grip = { id: number; start: number; own: number; x: number; y: number; side: number; axis?: 'x' | 'y'; cancelled?: boolean }
 
 export class RainmakerStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
+  static override properties = { scene: { attribute: false } }
+  declare scene?: object
   private grip: Grip | undefined
   private readonly held = new HeldSettings(this)
   private readonly glass = new RainGlass()
@@ -62,6 +64,10 @@ export class RainmakerStudio extends InstrumentPanel {
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene') && this.grip) {
+      this.grip.cancelled = true
+      this.held.end('audioRainmakerTilt')
+    }
     const before = changed.get('settings')
     if (this.live || this.reduced.matches) this.previewStarted = 0
     if (before && this.settings.audioRainmakerTilt !== before.audioRainmakerTilt) {
@@ -127,7 +133,7 @@ export class RainmakerStudio extends InstrumentPanel {
   }
   private move(event: PointerEvent) {
     const grip = this.grip
-    if (event.pointerId !== grip?.id) return
+    if (event.pointerId !== grip?.id || grip.cancelled) return
     const el = event.currentTarget as HTMLInputElement
     const box = el.getBoundingClientRect()
     if (!box.width || !box.height) return
@@ -153,6 +159,7 @@ export class RainmakerStudio extends InstrumentPanel {
       this.tilt(0)
     } else if (event.key === 'Escape' && this.grip) {
       event.stopPropagation()
+      if (this.grip.cancelled) return
       // Not the value an LFO had it at.
       const { own } = this.grip
       this.grip = undefined

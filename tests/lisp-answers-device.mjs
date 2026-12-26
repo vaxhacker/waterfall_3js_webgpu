@@ -398,6 +398,13 @@ export async function checkLispAnswersScene(page) {
     await say(`(embed "${title}")`)
     await answer.locator(tag).waitFor()
     assert.ok((await answer.locator(tag).boundingBox()).height > 0)
+    if (tag === 'color-console') {
+      const ticks = await answer.locator('color-plot .ruler').evaluate(el => {
+        const top = el.getBoundingClientRect().top
+        return [...el.children].filter(tick => tick.getBoundingClientRect().top >= top).map(tick => tick.textContent)
+      })
+      assert.deepEqual(ticks, ['0°', '60°', '120°', '180°', '240°', '300°', '360°'], 'the hue labels stay below the graph')
+    }
   }
   assert.equal(await answer.locator('lisp-panel').evaluate(el => el.shadowRoot.querySelectorAll('button').length), 0)
   const before = await scene()
