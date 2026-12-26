@@ -230,11 +230,25 @@ export async function checkRack(page) {
     const trigger = picker.getByRole('combobox', { name: 'Add effect to Falls' })
     await checkEffectPreviews(page, picker, trigger)
     await trigger.click()
+    const menuList = picker.locator('#list')
+    const beforeScroll = await mixer.locator('.editor').evaluate(el => el.scrollTop)
+    await menuList.evaluate(el => { el.scrollTop = 0 })
+    await picker.locator('#picker').dispatchEvent('wheel', { deltaY: 180, cancelable: true })
+    assert.ok(await menuList.evaluate(el => el.scrollTop > 0))
+    assert.equal(await mixer.locator('.editor').evaluate(el => el.scrollTop), beforeScroll)
+    await trigger.press('Escape')
+    await trigger.click()
     for (const [id, face] of [
       ['Glue', 'master-compressor'],
       ['EQ', 'eq-studio'],
       ['Tape', 'tape-studio'],
       ['Reverb', 'reverb-device'],
+      ['FUMAR0LE', 'fumarole-device'],
+      ['AUDIOWARMER', 'audiowarmer-device'],
+      ['Gate', 'gate-device'],
+      ['Converter', 'converter-device'],
+      ['TURBULENCE', 'color-device'],
+      ['Spectrum', 'color-device'],
       ['BLKH0LE', 'blkhole-device'],
     ]) {
       await picker.locator(`[role="option"][data-id="${id}"]`).hover()
@@ -277,7 +291,18 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb'])
     await add('BLKH0LE')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE'])
-    assert.equal(await mixer.locator('rack-add face-picker').count(), 0)
+    await add('FUMAR0LE')
+    assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE'])
+    await add('AUDIOWARMER')
+    assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER'])
+    await add('Gate')
+    assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate'])
+    await add('Converter')
+    assert.ok((await order()).includes('Converter'))
+    await mixer.getByRole('button', { name: 'Remove Bitcrusher', exact: true }).click()
+    await mixer.getByRole('button', { name: 'Remove Gate', exact: true }).click()
+    await mixer.getByRole('button', { name: 'Remove AUDIOWARMER', exact: true }).click()
+    await mixer.getByRole('button', { name: 'Remove FUMAR0LE', exact: true }).click()
     await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await mixer.getByRole('button', { name: 'Remove Reverb' }).click()
     await mixer.getByLabel('Position of Tape').press('Home')
@@ -319,7 +344,7 @@ export async function checkRack(page) {
     await strip('Master').locator('.owner').click()
     assert.ok(await mixer.evaluate((el) => el.reveal('audioFxMasterHolePre')))
     await picker.locator('app-preview blkhole-device').waitFor()
-    assert.deepEqual(await order(), ['Sound','Limiter'])
+    assert.deepEqual(await order(), ['Dry','Limiter'])
     await picker.getByRole('combobox').press('Escape')
     await add('BLKH0LE')
     await mixer.locator('blkhole-device').getByRole('slider', { name: 'Predelay', exact: true }).press('End')
@@ -330,11 +355,11 @@ export async function checkRack(page) {
     await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await add('EQ')
     await add('Converter')
-    assert.deepEqual(await order(), ['Sound', 'EQ', 'Converter', 'Limiter'])
+    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Limiter'])
     await checkRoom('Master')
-    assert.deepEqual(await order(), ['Sound', 'EQ', 'Converter', 'Reverb', 'Limiter'])
+    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Reverb', 'Limiter'])
     await mixer.getByLabel('Position of Reverb insert').press('Home')
-    assert.deepEqual(await order(), ['Sound', 'Reverb', 'EQ', 'Converter', 'Limiter'])
+    assert.deepEqual(await order(), ['Dry', 'Reverb', 'EQ', 'Converter', 'Limiter'])
     await mixer.getByRole('button', { name: 'Remove Reverb insert', exact: true }).click()
     await strip('TapeA').locator('.owner').click()
     await add('Tape')

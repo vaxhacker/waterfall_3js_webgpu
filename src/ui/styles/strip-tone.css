@@ -179,3 +179,8 @@ face-picker::part(trigger) {
   .dial i { forced-color-adjust:none; }
   button[aria-pressed=true] { outline:2px solid Highlight; }
 }
+
+.plate[data-model=Program] { --paint:#27587a; --cap:#efdbac }
+.plate[data-model=Broadcast] { --paint:#756b56; --cap:#f2cb70 }
+.plate[data-model=Cinema] { --paint:#51665d; --cap:#f6e1bb }
+.plate[data-model="Air Coil"] { --paint:#5a6382; --cap:#b2f6ef }

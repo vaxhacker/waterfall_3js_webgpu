@@ -1,3 +1,4 @@
+import { waterTone } from './water-response'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 
@@ -52,7 +53,7 @@ export function whitewater(
   function update(s: AudioDesign, intensity: number, landing = 1) {
     low(s.audioRoar > 0 && landing > 0)
     high(s.audioSpray > 0 && landing > 0)
-    const energy = 0.65 + (intensity - 0.65) * (s.audioResponse / 100)
+    const energy = 0.65 + (intensity - 0.65) * waterTone(s)
     set(bottom.frequency, 370 + 290 * energy, 0.21)
     set(hiss.frequency, 2450 + 1620 * energy, 0.21)
     set(ripples.frequency, 0.67 + 0.87 * energy, 0.28)

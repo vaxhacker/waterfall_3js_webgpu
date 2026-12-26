@@ -500,6 +500,8 @@ The original Flowing water loop stays available. River falls, Mühlgraben, Shore
 
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
+To make water, drums or a drone breathe, choose **Add effect → [FUMAR0LE](audio/FUMAR0LE.md)**. Pick one of its five sounds, then drag the two numbered vents. For more body on any instrument, choose **Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md)** and turn up **Heat**. To silence the noise between the notes, choose **Add effect → [Gate](audio/GATE.md)** and drag its line.
+
 ### Play slow bass notes
 
 **Apps → PAN•FORD → Turn on** plays soft, low notes by itself with uneven gaps between them. Press **Solo** to hear only the bass. Choose **Long wait** for fewer, **Standing water** for a sustained drone or **Far bank** for one note with a long tail. **Length of loop** and **Notes per loop** set how often a note comes. The glass shows the loop over the running falls.
