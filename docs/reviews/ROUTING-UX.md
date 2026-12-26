@@ -21,6 +21,7 @@ npm run test:delivery -- --strict --compare
 npm run test:delivery -- --strict --compare --reverse --background
 npm run build
 node tests/night-glass.mjs
+node tests/field-desk-live.mjs
 ```
 
 The delivery check compares a test oscillator, a stationary microphone and a moving microphone. It uses a 48 kHz context and requests the short and recovery buffers from the app’s latency policy. Read the actual latency in the report. Each case measures ten seconds after startup. The mic plays Midnight spillway solo through Scene IR. The app mixer feeds the browser destination. Chrome runs muted.
@@ -30,6 +31,8 @@ Add `--compare` to include Original playback through the mixer and a mic moving 
 The sampled peak tells you whether the mixer produced signal at the polling instants. The browser’s underrun count and lost milliseconds tell you whether delivery fell behind. Strict mode requires counters and zero underruns. A normal run reports delivery issues even when the signal check passes. The background flag reduces priority and limits logical CPUs. Neither pass proves what physical speakers or Bluetooth hardware emitted.
 
 The separate Night Glass check uses an audio-thread probe while changing takes, then renders the full tour offline. Rendering offline cannot expose missed real-time deadlines.
+
+The live desk check connects the actual microphone panel to the mixer in muted Chrome. It verifies that the selected stand moves on drag and the displayed dB value keeps changing after a drag, an Original and Mics comparison, and a quad to stereo to quad switch with Scene IR active.
 
 ## Broader checks
 
