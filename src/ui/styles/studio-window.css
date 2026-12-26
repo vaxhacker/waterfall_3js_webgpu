@@ -659,6 +659,7 @@ small {
    the viewer could flip between its wide and narrow layouts. */
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
 /* The standalone synth fits the faceplates. The mixer supplies the rack. */
+:host(#field) { --window-width: 918px; }
 :host(#wf2080) {
   --window-width: 640px;
   --rack-top: clamp(8px, 100dvh - 818px, 72px);

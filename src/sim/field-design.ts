@@ -3,7 +3,7 @@ import extra from './field-recordings.json'
 
 // Stored indexes are stable. The original WAV remains the Grains source.
 export const fieldRecordings = [
-  { file: 'water', name: 'Flowing water', credit: 'Fg2 · Aug 2008',
+  { file: 'water', name: 'Flowing water', channels: 2, format: 'wav', credit: 'Fg2 · Aug 2008',
     note: 'The original water recording, shared with Grains.',
     source: 'https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg' },
   ...extra,
@@ -11,7 +11,7 @@ export const fieldRecordings = [
 
 export const fieldDials = defineDials({
   audioFieldTake: [0, 'Water recording', 0, fieldRecordings.length - 1, 1, '',
-    'Choose a stereo recording. New water fades in on the Recording strip. Grains keeps its original sample.'],
+    'Choose a stereo take or Glass rain in four channels. Grains keeps its original sample.'],
   audioFieldIn: [0, 'Water loop in', 0, 99, 1, '%',
     'Start the loop here in the full recording. Drag the left marker below the waveform.'],
   audioFieldOut: [100, 'Water loop out', 1, 100, 1, '%',

@@ -1,7 +1,9 @@
 import { afterFade } from './audio-timing'
 import { fieldRegion, type FieldDesign } from './field-design'
-import { createFieldMonitor, type FieldClip, type FieldReading } from './field-monitor'
+import { createFieldMonitor, type FieldClip, type FieldReading, type FieldSource } from './field-monitor'
 import type { FieldLibrary } from './field-library'
+import { createFieldRoom } from './field-room'
+import type { FieldArea, FieldMix } from './field-mic-design'
 import type { VoiceNodes } from './voice'
 
 interface Feed {
@@ -10,13 +12,14 @@ interface Feed {
   player: ReturnType<FieldLibrary['listen']>
 }
 
-type Selection = FieldDesign & { audioField: number }
+type Selection = FieldDesign & FieldMix & { audioField: number }
 
 // Each deck retains its own fader, tide, mixer and FX. Only immutable PCM
 // and the audio transport of identical loops are shared with its peer.
 export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field: GainNode, substitute: GainNode) {
   const { ctx, gain, set } = nodes
   const monitor = createFieldMonitor(ctx)
+  const room = createFieldRoom(nodes, field)
   const retiring = new Map<Feed, () => void>()
   let feed: Feed | undefined
   let request: ReturnType<FieldLibrary['request']> | undefined
@@ -28,13 +31,21 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
   let closed = false
   let settings: Selection
 
+  function fadeOut(previous: Feed) {
+    set(previous.gate.gain, 0, .016)
+    retiring.set(previous, afterFade(ctx, 0.16, () => {
+      retiring.delete(previous)
+      previous.player.disconnect()
+    }))
+  }
+
   function connect(index: number, clip: FieldClip) {
     const region = fieldRegion(settings)
     const key = (((index * 100 + region.start) * 101 + region.end) * 51 + region.attack) * 51 + region.release
     if (feed?.player.key === key) return
     const previous = feed
     const gate = gain(0)
-    gate.connect(field)
+    gate.connect(room.input(clip.buffer.numberOfChannels))
     const player = shelf.listen(key, clip, region, gate, previous?.player)
     feed = { take: index, player, gate }
     monitor.loaded(player.clip, player.started, player.duration)
@@ -42,11 +53,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
       // Matched exponential ramps keep live trims and quick take changes
       // continuous. Retire even if the editor is hidden or the cue ends.
       set(gate.gain, 1, .016)
-      set(previous.gate.gain, 0, .016)
-      retiring.set(previous, afterFade(ctx, 0.16, () => {
-        retiring.delete(previous)
-        previous.player.disconnect()
-      }))
+      fadeOut(previous)
     } else if (player.references > 1) {
       // The incoming deck already fades at the scene crossfader.
       gate.gain.value = 1
@@ -71,13 +78,24 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
       }
       request = undefined
       if (clip) connect(failed ? 0 : index, clip)
-      else if (!feed) monitor.loaded(undefined)
+      else if (!feed) {
+        set(substitute.gain, 1, .016)
+        monitor.loaded(undefined)
+      }
     })
   }
 
-  function update(s: Selection) {
+  const source: FieldSource = {
+    levels: room.levels,
+    get channels() { return feed?.player.clip.buffer.numberOfChannels },
+    get room() { return room.state() },
+    get area() { return room.area },
+  }
+
+  function update(s: Selection, area?: FieldArea) {
     if (closed) return
     settings = s
+    room.update(s, area)
     const index = Math.round(s.audioFieldTake)
     if (take !== index) {
       request?.release()
@@ -102,11 +120,13 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
 
   return {
     update,
-    get ready() { return ready },
+    schedule(s: Selection) { update(s, room.area) },
+    get ready() { return room.ready ? Promise.all([ready, room.ready]).then(() => undefined) : ready },
     read(): FieldReading | undefined {
       if (take > 0 && !settings.audioField && feed?.take !== take) return
-      if (feed && feed.take !== take && !failed) return { state: 'loading' }
+      if ((!feed && request) || (feed && feed.take !== take && !failed)) return { state: 'loading', source }
       const view = monitor.read()
+      view.source = source
       if (view.state === 'loop' && feed) {
         view.take = feed.take
         view.unavailable = failed
@@ -125,6 +145,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
       retiring.clear()
       feed?.player.disconnect()
       feed = undefined
+      room.close()
     },
   }
 }
