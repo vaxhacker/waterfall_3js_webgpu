@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
@@ -190,7 +191,7 @@ test('hemp and bamboo close to the camera stand in the same places on an iPhone 
   }
   for (const scene of ['Northern Lights in Bloom', 'Hemp Garden', 'Canopy over Basalt', 'Sativa at Sundown',
     'Cedar Bank Hemp', 'Indica in the Mist', 'Silver Meadow', 'Wind Through Reeds']) {
-    const s = m.preset(m.sceneIndex(scene)), rig = new m.CameraRig()
+    const s = regressionScene(m, scene), rig = new m.CameraRig()
     rig.frame(s)
     rig.update(16 / 9, s.fov, 0, s)
     const eye = rig.camera.position, ahead = rig.target.clone().sub(eye).normalize()

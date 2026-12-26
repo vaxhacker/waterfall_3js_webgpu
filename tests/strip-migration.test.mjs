@@ -119,10 +119,10 @@ test('every historical mix, analog and insert dial migrates, with explicit child
 })
 
 test('the legacy balance comes from the named preset even if its fader was absent from the patch', () => {
-  const i = m.presetIndex('Event Horizon')
-  const base = m.preset(i)
+  const name = 'Event Horizon', i = m.presetIndex(name)
+  const base = { ...m.preset(i), ...m.formerScene(name) }
   assert.notEqual(base.audioMixDronePan, m.defaults.audioMixDronePan)
-  const old = m.restorePatch(i, { audioBrin: 23 }, assert.fail)
+  const old = m.restorePatch(i, { audioBrin: 23 }, assert.fail, name)
   assert.equal(old.audioMixBrinPan, base.audioMixDronePan)
   const current = { ...base, audioBrin: 23, audioMixDronePan: 40 }
   assert.deepEqual(m.restorePatch(i, m.presetPatch(i, current), assert.fail), current)

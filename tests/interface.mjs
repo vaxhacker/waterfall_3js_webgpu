@@ -1747,7 +1747,7 @@ const equations = bench(async (page) => {
     ['Takato Yamamoto', ['The Lacquer Garden']],
     ['H. R. Giger', ['The Singing Spine']],
     ['VRML', ['Annex D', 'Temple of the Glowing Orb']],
-    ['PlayStation', ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade']],
+    ['PlayStation', ['Memory Card Sea', 'The Drowned Arcade']],
     [
       'Elden Ring',
       [

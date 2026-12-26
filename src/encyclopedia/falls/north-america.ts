@@ -1470,7 +1470,7 @@ const willamette: Fall = {
     {
       title: 'On the set',
       text: [
-        'Start from [Quiet Current](scene:Quiet Current) and widen the [river](app:river), or open [Headworks](app:headworks) and be the mill. There is no paper mill to put beside it.',
+        'Start from [Before the Plunge](scene:Before the Plunge) and widen the [river](app:river), or open [Headworks](app:headworks) and be the mill. There is no paper mill to put beside it.',
       ],
     },
   ],

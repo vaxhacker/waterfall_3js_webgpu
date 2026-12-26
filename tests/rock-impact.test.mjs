@@ -97,14 +97,8 @@ test('rock diversion obeys the water and magma share, direction, type of fall an
   }
 })
 
-const blackTransit = m.presetIndex('Black Transit')
-const lastLight = m.presetIndex('Last Light')
-const windThroughReeds = m.presetIndex('Wind Through Reeds')
-const emeraldFalls = m.presetIndex('Emerald Falls')
-
 test('Black Transit routes both molten curtains down the bank into the pool, including blended lava', () => {
-  assert.notEqual(blackTransit, -1)
-  const ctx = setup(m.preset(blackTransit))
+  const ctx = setup(regressionScene(m, 'Black Transit'))
   const { s, renderer } = ctx
   try {
     assert.equal(s.liquid, 'Magma')
@@ -144,7 +138,7 @@ test('Black Transit routes both molten curtains down the bank into the pool, inc
 
 test('water divides around a shoulder without folding the inner strands over the outer ones', () => {
   for (const name of ['Emerald Falls', 'Last Light', 'Wind Through Reeds', 'Runway beneath the Tide']) {
-    const ctx = setup(m.preset(m.presets.findIndex(scene => scene.name === name)))
+    const ctx = setup(regressionScene(m, name))
     try {
       const { trace } = draw(ctx, ctx.s)
       for (const bank of [0, 1]) {
@@ -282,7 +276,7 @@ test('after cutoff the last diverted parcel outlives the main jet, survives save
 })
 
 test('Last Light follows the projecting ridge between two wet lanes without extending a dry lane', () => {
-  const ctx = setup({ ...m.preset(lastLight), quality: 'High' })
+  const ctx = setup({ ...regressionScene(m, 'Last Light'), quality: 'High' })
   try {
     const { trace } = draw(ctx, ctx.s)
     const face = ctx.renderer.terrain.face
@@ -315,8 +309,10 @@ test('Last Light follows the projecting ridge between two wet lanes without exte
 // Follow the real tessellation at the point of contact. The stored path alone
 // cannot detect a sheet that cuts into the stone between two wet paths.
 async function checkContactMotion(measure) {
-  for (const [index, side] of [[lastLight, 0], [windThroughReeds, 0], [emeraldFalls, 0], [blackTransit, 0], [blackTransit, 1]]) {
-    const ctx = setup({ ...m.preset(index), quality: 'High' })
+  for (const [title, side] of [
+    ['Last Light', 0], ['Wind Through Reeds', 0], ['Emerald Falls', 0], ['Black Transit', 0], ['Black Transit', 1],
+  ]) {
+    const ctx = setup({ ...regressionScene(m, title), quality: 'High' })
     const { s, renderer, sim, rig } = ctx
     const detector = new m.Sidechain(() => undefined)
     const keys = new Set()
@@ -354,7 +350,7 @@ async function checkContactMotion(measure) {
           samples++
           // Measure just inside the two fading edges of the actual sheet.
           // A wide CPU trace alone cannot catch a GPU that falls straight down.
-          if (index === blackTransit && (k === margin || k === span - 1 - margin)) {
+          if (title === 'Black Transit' && (k === margin || k === span - 1 - margin)) {
             while (b < 4 * span ** 2 && water[b + 3] < 1) b += 4 * span
             assert.ok(b < 4 * span ** 2)
             spread += (k === margin ? -1 : 1) * (water[b] - x)
@@ -366,7 +362,7 @@ async function checkContactMotion(measure) {
         const values = c.map(p => p[key])
         return Math.max(...values) - Math.min(...values)
       }))
-      const name = m.presets[index].name + (side ? ' right' : ' left')
+      const name = title + (side ? ' right' : ' left')
       // Check actual stone triangles as well as the collision field.
       // Pulling the ribbon away from the stone also fails this test.
       const exact = ledgeDistances(m, s, contacts)
@@ -374,7 +370,7 @@ async function checkContactMotion(measure) {
       assert.equal(exact.buried, 0, name)
       assert.ok(exact.nearestMax < .10, `${name} separated by ${exact.nearestMax} m`)
       assert.equal(samples, span * 14, name)
-      if (index === blackTransit) assert.ok(spread / contacts[margin].length > .4, `${name} split too little`)
+      if (title === 'Black Transit') assert.ok(spread / contacts[margin].length > .4, `${name} split too little`)
       assert.equal(buried, 0, `${name} buried ${buried} of ${samples} contacts`)
       assert.ok(drift('x') < .04 && drift('y') < .014 && drift('z') < .07, `${name} slips on the rock`)
     } finally {
@@ -542,8 +538,8 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
 })
 
 test('pulsing flow changes pressure without crossing rock lanes in Last Light and Wind Through Reeds', () => {
-  for (const index of [lastLight, windThroughReeds]) {
-    const ctx = setup({ ...m.preset(index), quality: 'High' })
+  for (const title of ['Last Light', 'Wind Through Reeds']) {
+    const ctx = setup({ ...regressionScene(m, title), quality: 'High' })
     const { s, renderer, sim } = ctx
     try {
       draw(ctx, s)

@@ -1,6 +1,6 @@
 # Twenty-five scenes leaving the gallery
 
-[Current scene index](../CATALOG.md#scenes) · [All 25 original thumbnails](scene-cuts/cuts.webp)
+[Current scene index](../CATALOG.md#scenes) · [All 25 original thumbnails](scene-cuts/cuts.webp) · [Next 25 comparisons](SCENE-CUTS-2.md)
 
 All 25 were standalone scenes. Each has a close relative that gives the subject more room, makes the motion easier to see or uses the same effect with a clearer purpose. The comparisons use the gallery pictures from the review build. A still captures one instant of each effect.
 

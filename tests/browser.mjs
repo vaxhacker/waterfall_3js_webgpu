@@ -613,7 +613,7 @@ export async function smokeTest(url) {
       await button('Pause').click()
       const apps = (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab'))
       for (const [title, look] of [
-        ['Kiln Run', 'PlayStation'],
+        ['The Drowned Arcade', 'PlayStation'],
         ['Tithe of Gold', 'Elden Ring'],
       ]) {
         await page.locator('.scene').press('Enter')

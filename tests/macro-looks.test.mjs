@@ -252,7 +252,7 @@ for (const mode of ['Soft morph', 'Cascade morph']) test(`${mode} changes the lo
 })
 
 test('lettering that follows the scene changes with the rest of the window', () => {
-  const lettered = m.presets.findIndex(({ name }) => name === 'Bonus Lagoon')
+  const lettered = m.presets.findIndex(({ name }) => name === 'Memory Card Sea')
   assert.equal(preset(lettered).look, 'PlayStation')
   for (const [a, b] of [[0, lettered], [lettered, 0]]) {
     const { frames, to, changes, middle } = fade('Soft morph', a, b)

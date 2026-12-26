@@ -32,16 +32,6 @@ export const bank09 = {
     audioGrainBurst: 65, audioGrainStride: 8, audioGrainRise: 78, audioDensity: 7,
     audioResonance: 72, audioGrainQ: 33, audioCycle: 16.4, audioDetune: 12, audioOrbit: 44,
   },
-  // Three glass notes, a fifth and an octave above the first, in a six-beat rotation.
-  'Three Lanterns': {
-    keyHue: 24, keyZ: 1.3, keyColor: 1, keyCone: 42, keyPower: 44, fillPower: 6, fillHue: 181,
-    rimHue: 298, rimPower: 43, lampMist: 0.39, mist: 33, fallGap: 4, fallFray: 18,
-    audioRoar: 46, audioField: 27, audioSpray: 19, audioBells: 31, audioCrickets: 25,
-    audioEuclid: 68, audioRing1Voice: 7, audioRing1Pulses: 1, audioRing1Steps: 24, audioRing1Pitch: -12,
-    audioRing2Voice: 7, audioRing2Pulses: 1, audioRing2Steps: 24, audioRing2Rotation: 8, audioRing2Pitch: -5,
-    audioRing3Voice: 7, audioRing3Pulses: 1, audioRing3Steps: 24, audioRing3Rotation: 16,
-    audioRhythmDecay: 1.9, audioPanMotion: 81, audioMixRingsDry: 3, audioSwell: 34, audioCycle: 5.8,
-  },
   'Firefly Garden': {
     frameX: -0.56,
     frameY: 1.83,

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { savedControls } from './fixtures/scene.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -301,6 +302,31 @@ test('links and saved tours with a scene that was taken out open the one that to
     ['Palette Thief', '1rp6uh4', 'Mode 13h'],
     ['Bad Registration', '1w1eta1', 'Postcard, Second Printing'],
     ['Four Shades of Moss', '1naodr4', 'Low Battery, High Water'],
+    ['Lantern Hollow', '10ej55y', 'Moth Light'],
+    ['Last Light', '2iin7p', 'Golden Hour'],
+    ['Amber Thread', '1gb7sb4', 'Heather Honey'],
+    ['Lunar Tide', '1shf3tl', 'Lunar Falls'],
+    ['Mercury Loop', 'r7tqns', 'Black on Chrome'],
+    ['Event Horizon', '1q1rxg0', 'The Red Sacrament'],
+    ['Quiet Current', '1jn0ju', 'Firefly Garden'],
+    ['Wind Through Reeds', '1j1o20z', 'Silver Meadow'],
+    ['Rain in Stillness', 'nx3esz', 'Bamboo Downpour'],
+    ['π = 4', '1e7obv0', 'Liquid Mandala'],
+    ['Negative Time', '1vv827b', 'Gravity Rose'],
+    ['Strange Attractor', 'b5kkqj', 'Helical Spring'],
+    ['Hot Springs', 't36ela', 'Yellowstone · Sky Vent'],
+    ['Thunderhead', '1moruxr', 'Storm Organ'],
+    ['River Glass', 'jj999l', 'Havasu Falls'],
+    ['The Ninth Bath', 'cxmjq6', 'Autumn Takes the Floor'],
+    ['Black Transit', 'gbtav7', 'Caldera'],
+    ['Terminal Velocity', '1aexw38', 'The Sysop Breaks In'],
+    ['Bonus Lagoon', 'uonaxg', 'Macaw Crossing'],
+    ['Kiln Run', '1wjq46', 'Bass Fissure'],
+    ['Under the Ice Shelf', '17wqvvt', 'The Melt Line'],
+    ['Sandstone Oasis', '18m1fz9', 'Palm Spring'],
+    ['Camp at Blue Hour', '1yq8lif', 'Ember Grotto'],
+    ['Time Is a River', '1fyrpz5', 'Before the Plunge'],
+    ['Three Lanterns', 'sdaua8', 'Ice Cathedral'],
   ]
   const saved = await readTour(wire('tour', {
     name: 'Local test', loop: false, cues: gone.map(([scene]) => ({ scene, hold: 6, mode: 'Cut', in: 0, out: 0 })),
@@ -311,6 +337,7 @@ test('links and saved tours with a scene that was taken out open the one that to
     assert.equal(JSON.parse(await readShare('#p=' + code)).preset, instead, old)
     assert.equal(saved.cues[i].scene, instead, old)
   }
+  assert.deepEqual(gone.map(([name]) => name).sort(), Object.keys(formerSettings).sort())
   // Its ratings were for its own picture, so no other scene gets them.
   assert.ok(gone.every(([old]) => previousTitles.has(old) && !renamedScenes.has(old)))
 })
@@ -382,6 +409,22 @@ test('a title from before leads straight to a scene, and one that was taken out 
   }
 })
 
+// Some scenes were revised before leaving the browser. A 1.14 link
+// included the changes, but a much older edit could leave them all out.
+const revised = {
+  'Lunar Tide': { was: { reach: 1, fallGather: 0 }, edit: { reach: .93 }, dial: 'Moonrise' },
+  'Event Horizon': { was: { reach: 1 }, edit: { fallGather: 35 }, dial: 'Fold space' },
+  'River Glass': {
+    was: { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 },
+    edit: { contactShade: 20 }, dial: 'Still pool',
+  },
+  'Bonus Lagoon': { was: { sun: 8 }, edit: { sun: 19 }, dial: 'Snap to grid' },
+  'Camp at Blue Hour': {
+    was: { frameYaw: 18.4, frameX: -1.39, lensMm: 27, backdrop: 'Violet dusk', skyPower: .48 },
+    edit: { frameX: -1.8 }, dial: 'Stoke',
+  },
+}
+
 // Until 1.13 the banks continued around every pool and the room cleared
 // only its own floor. These are the values a historical patch omitted.
 const fitted = { hallCut: 1, resortReplace: 0 }
@@ -389,7 +432,7 @@ const fitted = { hallCut: 1, resortReplace: 0 }
 test('an edited copy of a scene that was taken out looks as it did', async () => {
   const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
   for (const [old, former] of Object.entries(formerSettings)) {
-    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...fitted, ...former, flow: 7.25 })
+    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...fitted, ...former, ...revised[old]?.was, flow: 7.25 })
     const side = { preset: old, patch }
     const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
     const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
@@ -406,6 +449,32 @@ test('an edited copy of a scene that was taken out looks as it did', async () =>
   assert.deepEqual(macros(dial).slice(0, 3).map(({ label }) => label), ['Draw wire', 'Broken ledge', 'Stretch the light'])
   assert.equal(macroPresets(dial)[0].name, 'Ring of hours')
   assert.equal(formerScene('The Last Chord').macroLook.wallpaper, 'Neon')
+})
+
+test('retired scenes keep edits from either side of a revision through another save', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const site = 'https://example.com/'
+  const open = json => restoreScene(json, new CameraRig(), new Simulation()).settings
+  for (const [name, { was, edit, dial }] of Object.entries(revised)) {
+    const latest = savedControls(name)
+    for (const changes of [{}, edit, latest, { ...latest, ...edit }]) {
+      const patch = { $mix: 1, bloom: 41, ...changes }
+      const expected = { ...defaults, ...fitted, ...formerSettings[name], ...was, bloom: 41, ...changes }
+      const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+      const tour = await readTour(wire('tour', { name: 'Earlier', loop: false, cues: [stop] }))
+      const side = { preset: name, patch }
+      const mix = { a: side, b: side, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+      const json = await readShare(wire('scene', [name, patch, camera, 7, 6, 12, true, mix]))
+      const sent = await readShare(new URL(await shareURL(json, site)).hash)
+      for (const file of [json, sent]) {
+        assert.deepEqual(open(file), expected, name)
+        assert.deepEqual(Crossfader.restore(JSON.parse(file).crossfader).slot('B').settings, expected, name)
+      }
+      assert.deepEqual(tour.cues[0].settings, expected, name)
+      assert.deepEqual(tourShelf(saveTour(null, tour)).tours[0].cues[0].settings, expected, name)
+      assert.equal(macros(open(sent))[0].label, dial, name)
+    }
+  }
 })
 
 test('scene files keep the original macro panel when their scene was retired', () => {
@@ -519,31 +588,30 @@ test('side streams keep their old paths in saved edits and tours and use the new
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
   const site = 'https://example.com/'
-  for (const name of ['Lunar Tide', 'Event Horizon', 'The Spores Have Clocks']) {
-    const index = presets.findIndex(p => p.name === name)
-    const now = preset(index)
-    assert.ok(now.reach > 1 && now.sideJets > 0, name)
-    assert.deepEqual(await open(new URL(presetURL(index, site)).hash), now, name)
-    for (const edits of [{}, { reach: 0.93 }, { fallGather: 35 }]) {
-      const patch = { $mix: 1, bloom: 41, ...edits }
-      const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
-      const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
-      const tour = await readTour(wire('tour', { name: 'Older', loop: false, cues: [stop] }))
-      for (const saved of [old, tour.cues[0].settings])
-        assert.deepEqual([saved.reach, saved.fallGather, saved.bloom], [edits.reach ?? 1, edits.fallGather ?? 0, 41], name)
-      const current = { ...now, ...edits }
-      const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
-      assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current, name)
-    }
+  const name = 'The Spores Have Clocks'
+  const index = presets.findIndex(p => p.name === name)
+  const now = preset(index)
+  assert.ok(now.reach > 1 && now.sideJets > 0, name)
+  assert.deepEqual(await open(new URL(presetURL(index, site)).hash), now, name)
+  for (const edits of [{}, { reach: 0.93 }, { fallGather: 35 }]) {
+    const patch = { $mix: 1, bloom: 41, ...edits }
+    const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+    const tour = await readTour(wire('tour', { name: 'Older', loop: false, cues: [stop] }))
+    for (const saved of [old, tour.cues[0].settings])
+      assert.deepEqual([saved.reach, saved.fallGather, saved.bloom], [edits.reach ?? 1, edits.fallGather ?? 0, 41], name)
+    const current = { ...now, ...edits }
+    const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current, name)
   }
 })
 
-test('three scenes open without the depth and glow of 1.8 in what was made before it', async () => {
+test('older edits of live scenes open without the depth and glow of 1.8', async () => {
   const flat = { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 }, site = 'https://example.com/'
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const open = json => restoreScene(json, new CameraRig(), new Simulation()).settings
   const sent = url => JSON.parse(inflateSync(Buffer.from(url.split('=1.')[1], 'base64url')))
-  for (const name of ['The Sunken Forum', 'River Glass', 'The Only Warm Thing']) {
+  for (const name of ['The Sunken Forum', 'The Only Warm Thing']) {
     const index = presets.findIndex(p => p.name === name), scene = preset(index)
     for (const key of Object.keys(flat)) assert.ok(scene[key] > 0, `${name} has ${key} itself`)
     // One slider moved, as 1.7 wrote it.
@@ -629,7 +697,6 @@ test('old edits keep omitted scene values and new shares retain the current fram
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
   const omitted = {
-    'Camp at Blue Hour': { frameYaw: 18.4, frameX: -1.39, lensMm: 27, backdrop: 'Violet dusk', skyPower: 0.48 },
     'The Drowned Arcade': { sideJets: 1 },
     'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
     'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
@@ -746,8 +813,7 @@ test('three wide falls keep the original water paths in edited links, A/B and to
   }
 })
 
-test('edited Bonus Lagoon and Executive Aquarium keep their original light and mist', async () => {
-  await checkEarlierScene('Bonus Lagoon', { sun: 8 }, { sun: 19 })
+test('edited Executive Aquarium keeps its original mist', async () => {
   await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
 })
 

@@ -403,8 +403,8 @@ Preview 33 includes 513 scenes and 76 named tours. The [change log](CHANGES.md) 
 
 ### Playtest follow-up
 
-- [ ] Check Orrery on all 459 scenes, including the Earth in Lunar Falls, The Dreaming Reef, both suns in Two Dawns at Longdendale, and the methane bow in Amber Downpour.
-- [ ] Compare moving frames at the left rock contact in Last Light and Wind Through Reeds. Check Amber Thread focus at rest and on arrival.
+- [ ] Check Orrery across the gallery, including the Earth in Lunar Falls, The Dreaming Reef, both suns in Two Dawns at Longdendale, and the methane bow in Amber Downpour.
+- [ ] Use the [archived setups](../../tests/fixtures/scene.mjs) for the [left bank contact tests](../../tests/rock-impact.test.mjs) in Last Light and Wind Through Reeds. Check Heather Honey focus at rest and on arrival.
 - [ ] Improve hemp silhouettes, translucency, veins and flowers with a source scan. Compare the six scenes up close and at distance.
 - [ ] Dedicated frog review. Check anatomy, eyes, skin, landing pose and contact with pads and water.
 

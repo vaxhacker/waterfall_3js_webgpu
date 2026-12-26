@@ -172,6 +172,8 @@ Select **Filters** beside Quick Tags. Within **Material** select **Mercury** and
 
 Use the star on a card to save a favorite. The star beside Filters shows your favorites. Favorites are bookmarks. To rate a scene, point at its card and give it one to five stars in the details at the right, for the whole scene and for its picture, water, camera, sound and originality. On a card that has the keyboard, 1 to 5 rate the whole scene and 0 takes that away. Click a star again to remove it. **Rated** lists your ratings, best first, and **Export ratings** copies them all as JSON, together with the stars of your apps. Favorites and ratings survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
 
+If an old preset link opens a different scene, find the original beside its replacement in the [first gallery review](reviews/SCENE-CUTS.md) or the [second gallery review](reviews/SCENE-CUTS-2.md). Edited copies keep their settings. Favorites and ratings do not transfer to the replacement.
+
 ### Drop a rubber duck
 
 Select **Drop** on the bottom bar and choose **Rubber duck**. Click the water to let it fall. Drag to throw. Increase **Object radius** for a close shot or try a shallow eddy on the river. The duck shares gravity, current and collision impulses with the other objects. Its hollow hull rocks at impact, then rights itself as buoyancy pushes it back up. Vary **Buoyancy** or try a denser liquid to see the waterline move.
@@ -370,16 +372,16 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | Before the Plunge | Look down the river feeding the falls. Double the feed velocity and check the discharge in Live math. |
 | Four Stacks | An original four-chimney power station inspired by Battersea at dusk. Try the ink version in **Shift Change**. |
 | The Great Red Spot | A mapped Jupiter rises over a methane waterfall. Switch to **Valles Marineris** for Mars. |
-| Three Lanterns | Watch colored reflections move over wet stone. Change one lamp’s aim while the other two stay put. |
+| Firefly Garden | Follow the blue light over the mushroom caps. Move the key light while the fill and rim stay put. |
 | Mycelium Engine | Glowing mushrooms and spores repeat in a moving kaleidoscope. |
 | Through the Ferns | Move the focus from a near frond to the falling water. |
 | Macaw Crossing | Follow the bright feathers across the cascade. Try increasing flock size under World. |
 | The Sunken Forum | Fly between the weathered columns and over the arch. |
-| Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare Hot Springs with the same gravity. |
+| Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare the mineral vents in Yellowstone · Sky Vent. |
 | [Lunar Falls](reviews/LUNAR-FLIGHT.md) | Throw a ball under lunar gravity. Change **Fluid → Pressure & flight** to cool the spray. **Apps → Orrery** moves the lights independently. |
 | Saffron Moon | Look for the rings of the parent planet above the methane falls. |
 | Near and Far | Open LFO and follow the focus as it moves from the falls to leaves near the camera. |
-| Kiln Run | Follow the beat of the glowing lava in the PlayStation look. |
+| Bass Fissure | Watch the cracks in the lava flare on the downbeat. Switch to the PlayStation look for a pixelated version. |
 | Memory Card Sea | Find a ringed planet above the violet water. |
 | Tithe of Gold | Watch the sun pick out the weathered stone in the ruined arch. |
 | Beat Frequency | Watch two slightly different flow cycles reinforce and cancel every 20 seconds. |
@@ -813,7 +815,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → TINSEL | Press a picture under the map for a whole group, or **Put up this tree** for the first one. The stars on the map are the good places of the scene: press one to send the chosen tree there. Drag a tree to move it a little or to another place, pull the round handle to turn it, and press × to take it away. **Height of this tree** goes from 1.2 to 9 meters. The sliders and pictures dress all trees alike: kind, lights, baubles, garland, topper, presents and a toy train. The arrows under the picture go through six ready-made looks. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
-| World → Space | Try **Infinite Fold**, **Negative Time** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
+| World → Space | Try **Infinite Fold**, **Gravity Rose** and **Beat Frequency**. Change curvature and use Live math to tune the spatial modulation. |
 | Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
 | Apps → GR1PH4ND | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
 | Apps → LENS | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |

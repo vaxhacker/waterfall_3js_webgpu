@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 
 // Check automatically selected Music parts and the original Return B
 // gesture. User-authored assignments have their own contract.
 export function musicMacroChecks(m) {
-  function scene(name) {
-    const i = m.presets.findIndex(p => p.name === name)
-    assert.notEqual(i, -1, name)
-    return m.preset(i)
-  }
+  const scene = name => regressionScene(m, name)
   const keys = s => new Set(m.macros(s).slice(m.primaryMacroCount)
     .flatMap(slot => slot.targets.map(t => t.key)))
 
