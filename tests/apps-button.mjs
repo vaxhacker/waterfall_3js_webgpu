@@ -1,8 +1,38 @@
 import assert from 'node:assert/strict'
 
+async function checkUnlock(fixture, page) {
+  const notice = () => fixture.evaluate(el => {
+    const menu = el.shadowRoot.querySelector('.utilities instrument-menu')
+    const key = menu.shadowRoot.querySelector('.trigger')
+    const orb = key.querySelector('waterfall-orb')
+    const progress = el.achievements.progress
+    progress.startOver()
+    const bounds = JSON.stringify(key.getBoundingClientRect())
+    progress.did('splash')
+    const pulses = () => orb.getAnimations().filter(a => a.id === 'achievement')
+    const [pulse] = pulses()
+    if (!pulse) return null
+    pulse.pause()
+    pulse.currentTime = pulse.effect.getComputedTiming().endTime / 4
+    const scale = Number(getComputedStyle(orb).scale)
+    progress.did('picture')
+    const single = pulses().length === 1 && pulses()[0] === pulse
+    const fixed = bounds === JSON.stringify(key.getBoundingClientRect())
+    pulse.finish()
+    progress.did('splash')
+    return { single, fixed, gentle: scale > 1 && scale < 1.1, quiet: pulses().length === 0 }
+  })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  assert.deepEqual(await notice(), { single: true, fixed: true, gentle: true, quiet: true })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await notice(), null)
+  await page.emulateMedia({ reducedMotion: null })
+}
+
 /** A folded window leaves the Apps button free at every size, and goes back
  * to its place when it opens. Tall faces open below the bar on a phone. */
 export async function checkAppsButton(fixture, page) {
+  await checkUnlock(fixture, page)
   const viewport = page.viewportSize()
   const button = fixture.locator('.utilities instrument-menu')
   const box = locator => locator.evaluate(async el => {

@@ -16,6 +16,11 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
+  // Edited links and tour stops omitted the original pavilion and camera settings.
+  'Nine Hours per Frame': {
+    bankStart: 1.8, frameX: 0, frameRadius: 17, panArc: 9, tiltArc: 2.4,
+    vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
+  },
   // Preserve the original paths of the side streams in saved edits.
   'Radio at the Narrows': { sideJets: 0.12 },
   'Two Signals West': { sideJets: 0.12 },

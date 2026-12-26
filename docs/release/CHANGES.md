@@ -2,6 +2,15 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.14.3 · A gentle pulse for new achievements
+
+- When you earn an achievement, the Apps orb glows twice. The button stays in place. If you prefer reduced motion, it stays still.
+
+## 1.14.2 · Steadier map controls and a clear orbit
+
+- Drag a deer in HUSH or a tree in TINSEL without a second touch moving another one. Escape cancels the drag. Delete and Backspace can still remove the one you’re holding.
+- See the full ring of chrome spheres pass the rebuilt pavilion in Nine Hours per Frame. Earlier edited scenes and tour stops keep their camera and pavilion settings.
+
 ## 1.14.1 · Restore the waterfall in Firefox
 
 - Fixed a water shader that could stop Firefox at startup with a Rock spray error, even when dye was off. Saved scenes and water settings stay the same.

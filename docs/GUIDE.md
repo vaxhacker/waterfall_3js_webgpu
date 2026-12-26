@@ -1049,6 +1049,8 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 
 [Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
 
+Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to check the generated shaders with its WebGPU compiler. The file is self-contained. A failed shader lists its name, line and column when available. After a water shader change, also open Jade Monsoon and Miners Falls and check that the water moves.
+
 Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
 
 ```sh
