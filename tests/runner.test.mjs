@@ -9,7 +9,7 @@ import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-pl
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
-  'dive-coverage', 'fader-study', 'field-delivery', 'frame-cpu', 'gallery-native', 'loupe-gpu',
+  'audio-layout', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'routing-matrix', 'scene-clipping', 'scene-performance', 'sphere-motion',
   'strip-isolation', 'studio-levels', 'studio-score', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
