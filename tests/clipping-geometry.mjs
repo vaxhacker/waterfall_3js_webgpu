@@ -114,9 +114,24 @@ export function lens(camera) {
   }
 }
 
+// Same material interval as displace in scene.wgsl.
+const onWaterfront = part => part >= 5.25 && part < 6
+
+// The skiff, its lantern and line, and the mill wheel have local vertices.
+// Pack position and part in the same triangle order that geometry reads.
+export function waterfrontPoints({ vertices, solidCount }) {
+  const points = []
+  for (let i = 0; i < solidCount * 8; i += 24) {
+    const part = vertices[i + 6]
+    if (onWaterfront(part)) for (let j = i; j < i + 24; j += 8)
+      points.push(vertices[j], vertices[j + 1], vertices[j + 2], part)
+  }
+  return new Float32Array(points)
+}
+
 // Visit the same meshes that are drawn, including indexed scans in their
 // instance transforms. The collision height field omits airborne boulders.
-export function geometry(m, land, renderer, camera, waterSamples) {
+export function geometry(m, land, renderer, camera, waterSamples, moving) {
   const eye = lens(camera)
   const { position: p, range: r } = eye
   const stone = waterSamples && new Stone(waterSamples.data)
@@ -136,10 +151,15 @@ export function geometry(m, land, renderer, camera, waterSamples) {
       stone.add(ax, ay, az, bx, by, bz, cx, cy, cz, kind)
   }
   const { vertices, solidCount, field } = land
+  let offset = 0
   for (let i = 0; i < solidCount * 8; i += 24) {
     const material = vertices[i + 6]
-    add(vertices, i, i + 8, i + 16, material === 0 || material === 4 ? 'bank' : 'structure')
+    if (moving && onWaterfront(material)) {
+      add(moving, offset, offset + 4, offset + 8, 'structure')
+      offset += 12
+    } else add(vertices, i, i + 8, i + 16, material === 0 || material === 4 ? 'bank' : 'structure')
   }
+  if (moving && offset !== moving.length) throw Error('Unexpected number of waterfront vertices')
   function instance(mesh, base, count, start, length, values, offset, kind) {
     const coords = new Float32Array(count * 3)
     const { vertices, indices } = mesh

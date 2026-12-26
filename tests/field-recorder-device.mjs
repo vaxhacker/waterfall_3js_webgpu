@@ -344,9 +344,22 @@ export async function checkFieldRecorder(page) {
     await host.evaluate(el => { el.reading = { state: 'fallback' } })
     await host.getByText('Recording unavailable').waitFor()
     assert.equal(await host.locator('.trace').count(), 0)
-    await host.evaluate(el => { el.style.display = 'none' })
-    await page.waitForTimeout(120)
-    const polls = await host.evaluate(el => el.polls)
+    // A busy frame can take longer than 120 ms. Start counting when Chrome
+    // reports the hidden screen, in the same delivery as its meter observer.
+    const polls = await host.evaluate(el => new Promise((resolve, reject) => {
+      const hidden = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) return
+        hidden.disconnect()
+        clearTimeout(limit)
+        resolve(el.polls)
+      })
+      const limit = setTimeout(() => {
+        hidden.disconnect()
+        reject(new Error('The Field Recorder screen did not leave the viewport'))
+      }, 3000)
+      hidden.observe(el.shadowRoot.querySelector('field-screen'))
+      el.style.display = 'none'
+    }))
     await page.waitForTimeout(150)
     assert.equal(await host.evaluate(el => el.polls), polls)
     const problems = await host.evaluate(async el => {

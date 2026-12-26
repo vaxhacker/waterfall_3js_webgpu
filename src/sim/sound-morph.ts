@@ -16,7 +16,7 @@ import { audioDefaults } from './audio-design'
 import { masterLimiter } from './limiter'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
-import type { Crossfader } from './crossfader'
+import type { Crossfader, SceneSlot } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
@@ -285,15 +285,32 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
-  private beginning: { id: VoiceId; until: number } | undefined
+  private beginning: { id: VoiceId; slot: SceneSlot | undefined; until: number } | undefined
   /** Start a voice from its first note. A voice that was silent until now is
    * built by the next update, and starts there. */
-  readonly beginVoice = (id: VoiceId) => {
-    this.beginning = { id, until: this.ctx.currentTime + 2 }
+  readonly beginVoice = (id: VoiceId, slot?: SceneSlot) => {
+    this.beginning = { id, slot, until: this.ctx.currentTime + 2 }
   }
-  private begins() {
-    const { beginning: waiting, lead } = this
-    if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
+  private begins(mix?: Crossfader) {
+    const waiting = this.beginning
+    if (!waiting) return
+    const { slot, until } = waiting
+    if (this.ctx.currentTime > until || (slot && slot !== mix?.slot('A') && slot !== mix?.slot('B'))) {
+      this.beginning = undefined
+      return
+    }
+    let deck = this.lead
+    if (mix) {
+      // Begin belongs to the instrument being edited. The louder voice can
+      // be on the other side of a hard cut or a layered picture.
+      const target = slot ?? mix.active
+      if (target.before) return
+      if (this.passage?.kind === 'ab') {
+        const right = mix.slot(mix.flipped ? 'A' : 'B')
+        deck = this.voices[target === right ? this.other : this.active]
+      } else if (target !== mix.active) return
+    }
+    if (deck?.beginVoice(waiting.id)) this.beginning = undefined
   }
   prepareField(index: number) {
     this.library.fields.prefetch(index)
@@ -493,7 +510,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const timing = retiring && mixTiming(design, retiring.timing)
       if (timing) retiring?.align(timing)
       active.update(flow, distance, design, time, area, impact, timing)
-      this.begins()
+      this.begins(mix)
       this.view.refresh()
       return
     }
@@ -516,7 +533,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
-    this.begins()
+    this.begins(mix)
     this.view.refresh()
   }
   private render(

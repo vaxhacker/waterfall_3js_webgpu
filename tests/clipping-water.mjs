@@ -3,6 +3,7 @@
 // part of a stream we want to find. Never read back a frame during play.
 import assert from 'node:assert/strict'
 import { globalsLength, m, readGlobal } from './gpu-commands.mjs'
+import { waterfrontPoints } from './clipping-geometry.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 function edit(code, expression, replacement) {
@@ -98,7 +99,52 @@ export async function waterProbe() {
     pipelines.set(key, result)
     return result
   }
+  let motion
   return {
+    async waterfront(land, frame, source) {
+      const input = waterfrontPoints(land)
+      if (!input.length) return input
+      // Use the same displacement as the drawn triangles before the warp.
+      // A local hull at the origin would cut any curtain landing there.
+      if (!motion) {
+        assert.ok(source?.includes('fn waterfrontMotion('), 'Missing waterfront vertex shader')
+        const module = device.createShaderModule({ code: `${source}
+@group(0) @binding(14) var<storage,read_write> auditPoints:array<vec4f>;
+@compute @workgroup_size(64) fn placeWaterfront(@builtin(global_invocation_id) id:vec3u) {
+  if(id.x>=arrayLength(&auditPoints)){return;}
+  let p=auditPoints[id.x];
+  auditPoints[id.x]=vec4f(waterfrontMotion(p.xyz,p.w,true),p.w);
+}` })
+        motion = await device.createComputePipelineAsync({
+          layout: 'auto', compute: { module, entryPoint: 'placeWaterfront' },
+        })
+      }
+      const points = buffer(input.byteLength, B.STORAGE | B.COPY_SRC)
+      const read = buffer(input.byteLength, B.MAP_READ)
+      try {
+        device.queue.writeBuffer(uniform, 0, frame)
+        device.queue.writeBuffer(points, 0, input)
+        const encoder = device.createCommandEncoder()
+        const pass = encoder.beginComputePass()
+        pass.setPipeline(motion)
+        pass.setBindGroup(0, device.createBindGroup({ layout: motion.getBindGroupLayout(0), entries: [
+          { binding: 0, resource: { buffer: uniform } }, { binding: 14, resource: { buffer: points } },
+        ] }))
+        pass.dispatchWorkgroups(Math.ceil(input.length / (4 * 64)))
+        pass.end()
+        encoder.copyBufferToBuffer(points, 0, read, 0, input.byteLength)
+        device.queue.submit([encoder.finish()])
+        await read.mapAsync(GPUMapMode.READ)
+        assert.deepEqual(errors, [])
+        const placed = new Float32Array(read.getMappedRange()).slice()
+        read.unmap()
+        assert.ok(placed.every(Number.isFinite), 'Non-finite waterfront geometry')
+        return placed
+      } finally {
+        points.destroy()
+        read.destroy()
+      }
+    },
     async read({ spec, indexCount }, frame, rock) {
       const slide = spec.vertex.entryPoint === 'slideVS'
       const { pipeline, group } = await compile(spec, slide)

@@ -18,12 +18,17 @@ import type { AreaResponse } from './environmental-acoustics'
 import { SoundMixer, type Listen } from './sound-morph'
 import type { Settings } from './settings'
 import type { SlideFrame } from './slides'
-import type { Crossfader } from './crossfader'
+import type { Crossfader, SceneSlot } from './crossfader'
 export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
-  constructor(private readonly sample?: Listen, private readonly key?: KeyReader, private readonly edge?: EdgeReader) {}
+  constructor(
+    private readonly sample?: Listen,
+    private readonly key?: KeyReader,
+    private readonly edge?: EdgeReader,
+    private readonly editing?: () => SceneSlot | undefined,
+  ) {}
   private revision = 0
   private starting = false
   private stopWatching: (() => void) | undefined
@@ -45,7 +50,7 @@ export class FallsAudio {
     if (this.state === 'running') this.studio?.playVoice(id, note, velocity)
   }
   /** Start a voice from its first note, now or as soon as sound runs. */
-  readonly beginVoice = (id: VoiceId) => this.studio?.beginVoice(id)
+  readonly beginVoice = (id: VoiceId, slot = this.editing?.()) => this.studio?.beginVoice(id, slot)
   readonly holdGrain = (pitch: number) => this.state === 'running' ? this.studio?.holdGrain(pitch) : undefined
   readonly grainMeter = () => this.state === 'running' ? this.studio?.grainMeter() : undefined
   prepareField(s: Settings) {

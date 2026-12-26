@@ -2,6 +2,12 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.12.1 · Keep instruments on the right scene and water clear of the rocks
+
+- In A/B mix, Turn on and Slow ford restart PAN•FORD on the side you are editing. The sound follows the same scene if you swap A and B while audio starts.
+- In A School of Lanterns, the waterfall clears the grotto shelves. In The Pier Keeps Time, the lighthouse and its beams stand clear of the falling water. Saved edits keep the original framing.
+- Turn on reduced motion and the notes on Brïn Éo stand still. Spectrascope refreshes four times per second. Both readouts follow your preference even if the browser misses the change.
+
 ## 1.12.0 · Place microphones, grow a grove and mix a tour
 
 - In Field recorder, open Microphones to place up to eight virtual mics. Try Garden at dawn with the four stands in Warsaw garden. Solo one stand or compare the mix with the original take.

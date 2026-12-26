@@ -6,6 +6,9 @@ import { nativeGpu } from './native-gpu.mjs'
 import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
+  // A monitor in this process can remove its temporary WebGPU flags
+  // between loading the bundle and drawing. Keep this device's flags local.
+  define: { GPUBufferUsage: JSON.stringify({ MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }) },
   stdin: {
     contents: `export * from './src/sim/ice-cone'
       export * from './src/sim/ice-shape'
@@ -32,7 +35,6 @@ const path = m.waterPath(cold, 0)
 /** All of the icicles but how far each drop has come. That goes on from where it was. */
 const hung = (icicles) => icicles.filter((_, i) => i % 16 < 15)
 /** The ice as the graphics card gets it. */
-globalThis.GPUBufferUsage ??= { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }
 function drawn(land = {}) {
   const now = { frame: [], icicles: [], built: 0 }
   const device = {
