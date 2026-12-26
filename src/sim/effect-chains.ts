@@ -8,7 +8,7 @@ export const channelEffects = ['Tape', 'EQ', 'Glue'] as const
 // These only join a chain when someone adds them.
 const extras = ['Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate'] as const
 const masterChoices = [...masterEffects, ...extras] as const
-const channelChoices = [...channelEffects, ...extras] as const
+const channelChoices = [...channelEffects, 'Converter', ...extras] as const
 
 // Fixed instruments, the two return generators and the safety limiter
 // are outside the reorderable part of a chain. An absent entry preserves

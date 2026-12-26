@@ -32,7 +32,7 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 // cleared only the room. New edits save their chosen landscape.
 export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Effects that came after scenes were being shared, on every strip. */
-const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate']
+const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', 'Converter']
 const effects = Object.fromEntries(Object.entries(insertDefaults)
   .filter(([key]) => laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 

@@ -1,4 +1,5 @@
 import { html, LitElement, svg } from 'lit'
+import type { TrackId } from '../sim/insert-design'
 import type { FallsAudio } from '../sim/sound'
 import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
@@ -35,10 +36,14 @@ function line(bins: Float32Array) {
 
 class ConverterScope extends LitElement {
   static override properties = {
-    audio: { attribute: false }, enabled: { type: Boolean }, dry: { type: Boolean },
+    track: {}, audio: { attribute: false }, enabled: { type: Boolean }, dry: { type: Boolean },
     rate: { type: Number }, bits: { type: Number }, quantizer: { type: Number },
   }
   static override styles = [...foundation, styles]
+  declare track?: TrackId
+  private get readingSource() {
+    return !this.track || this.track === 'Master' ? this.audio?.converter : this.audio?.insert(this.track)?.converter
+  }
   declare audio?: FallsAudio
   declare enabled: boolean
   declare dry: boolean
@@ -50,14 +55,14 @@ class ConverterScope extends LitElement {
   private measured = false
   private readonly interval = matchMedia('(prefers-reduced-motion: reduce)').matches ? 220 : 60
   private readonly meter = new VisibleMeter(this, this.interval, () => this.enabled && !this.dry && !!this.audio, () => {
-    this.measured = !!this.audio?.converter?.spectrum?.(this.input, this.output)
+    this.measured = !!this.readingSource?.spectrum?.(this.input, this.output)
     this.requestUpdate()
   })
 
   private reading(label: string, value = 0) {
     const db = Math.max(-72, Math.min(18, 20 * Math.log10(value)))
     const text = db <= -72 ? '−∞' : db.toFixed(1)
-    return html`<div class="level" role="meter" aria-label=${'Converter ' + label}
+    return html`<div class="level" role="meter" aria-label=${'Bitcrusher ' + label}
       aria-valuemin="-72" aria-valuemax="18" aria-valuenow=${db.toFixed(1)}
       aria-valuetext=${text + ' dBFS'}>
       <span>${label}</span><i style=${'--peak:' + (db + 72) * 100 / 90 + '%'}></i>
@@ -72,7 +77,7 @@ class ConverterScope extends LitElement {
       ${x < 480 ? svg`<path class="edge" d=${'M' + x + ' 0v100'}/>` : ''}`
   }
   protected override render() {
-    const meter = this.enabled && !this.dry ? this.audio?.converter : undefined
+    const meter = this.enabled && !this.dry ? this.readingSource : undefined
     const live = meter?.state === 'active' && this.measured && this.meter.shown
     const clip = !!meter && meter.overload > 0.15
     const state = !this.enabled ? 'Bypassed' : this.dry ? 'Mix at zero' : !meter ? 'Playback stopped'

@@ -81,8 +81,8 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
         if (!isReturn(id) && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
         break
       case 'Converter':
-        patch.audioConverterBypass = 0
-        if (!s.audioConverterMix) patch.audioConverterMix = 100
+        patch[keys.audioConverterBypass] = 0
+        if (!s[keys.audioConverterMix]) patch[keys.audioConverterMix] = 100
         break
     }
   } else if ('remove' in edit) {

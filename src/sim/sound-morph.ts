@@ -523,7 +523,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       // A cut keeps the old cue audible for the remainder of its fade.
       // Release the common delay floor only once its port is silent.
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
-      const timing = retiring && mixTiming(design, retiring.timing)
+      const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate)
       if (timing) retiring?.align(timing)
       active.update(flow, distance, design, time, area, impact, timing)
       this.begins(mix)
@@ -537,8 +537,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const first = live ? this.sample?.(p.from, p.entered, true) : undefined
     const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered, p.kind === 'ab')
     this.fade.dive.update(first && second ? blendDive(first.listener, second.listener, p.progress) : listener)
-    const floor = live ? mixTiming(first?.settings ?? p.from) : active.timing
-    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor)
+    const floor = live ? mixTiming(first?.settings ?? p.from, undefined, this.ctx.sampleRate) : active.timing
+    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor, this.ctx.sampleRate)
     if (!live) active.align(timing)
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
@@ -600,7 +600,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const active = this.open(this.active), base = late ? p.to : p.from
     const stage = this.sample?.(base, late !== p.entered, !late)
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
-    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing)
+    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing, this.ctx.sampleRate)
     if (timing) retiring.align(timing)
     this.fade.dive.update(stage ? stage.listener : listener)
     this.render(active, base, stage, distance, time, timing)

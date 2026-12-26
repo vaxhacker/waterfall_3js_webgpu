@@ -163,7 +163,7 @@ export function insertPath(
   const readTape = deck && (aux
     ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
     : reader(deckFields, tape.defaults, keys))
-  const readConverter = sampler && reader(converterKeys, converter.defaults)
+  const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
@@ -186,7 +186,7 @@ export function insertPath(
   }
 
   function processing() {
-    return !!hole?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
+    return sampler?.meter?.state === 'active' || !!hole?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
@@ -210,7 +210,10 @@ export function insertPath(
       else set(bypass.gain, value, 0.012)
     }
   }
+  // Only the matching strip pays the sampler delay inside the device.
+  const remainder = (seconds: number) => Math.max(0, seconds - (sampler?.seconds ?? 0))
   function align(wait: number) {
+    wait = remainder(wait)
     alignment?.move(ctx.audioWorklet ? wait : 0)
     compressor?.align(wait)
   }
@@ -220,6 +223,15 @@ export function insertPath(
   ) {
     let release = false
     parallel = feed
+    if (sampler && readConverter) {
+      const wasOn = !!sampler.meter
+      const values = readConverter(s)
+      if (!open) values.audioConverterBypass = 1
+      sampler.update(values)
+      if (wasOn && !sampler.meter) release = true
+      if (wait !== undefined) wait = remainder(wait)
+      if (direct && !wasOn && sampler.ready) void sampler.ready.then(route)
+    }
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
     tone?.update(s)
     if (eq && readEQ && needsEQ) {
@@ -278,11 +290,6 @@ export function insertPath(
         if (bypass && !tapeOn && wet) void deck.ready?.then(route)
         tapeOn = wet > 0
       }
-    }
-    if (sampler && readConverter) {
-      const wasOn = !!sampler.meter
-      sampler.update(readConverter(s))
-      if (wasOn && !sampler.meter) release = true
     }
     if (release) {
       cancelRelease?.()

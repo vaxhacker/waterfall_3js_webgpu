@@ -91,7 +91,7 @@ export class EffectRack {
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
-          ${sourceIcon(track, 16)}${name} · Channel
+          ${sourceIcon(track, 16)}${name} · Channel · Fixed
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"
@@ -124,7 +124,7 @@ export class EffectRack {
     const folded = enabled !== 'preview' && this.folded.has(track + device)
     const s = folded ? base : settings
     const keys = deviceKeys(track)
-    const dials = device === 'Converter' ? converterKeys : fields[device].map(key => keys[key])
+    const dials = (device === 'Converter' ? converterKeys : fields[device]).map(key => keys[key])
     // Converter binds its controls to the authored settings and shows
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
@@ -173,7 +173,7 @@ export class EffectRack {
         return html`<reverb-device .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
       case 'Converter':
-        return html`<converter-device .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
+        return html`<converter-device .track=${track} .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
     }
   }
   render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false, reader?: MeterReader) {

@@ -14,8 +14,8 @@ export interface MixerAddress {
 }
 export function editors(id:TrackId):readonly Editor[] {
   if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate','Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate']
-  return ['Source','Tape','EQ','Glue','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate']
+  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate']
+  return ['Source','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','FUMAR0LE','AUDIOWARMER','Gate']
 }
 
 const otherSources:readonly [RegExp,Bus][]=[
@@ -60,6 +60,6 @@ export function mixerPath(key:string){
   if (!item) return
   const title = item.device === 'Sound' ? 'Master sound'
     : item.device === 'ReturnReverb' ? 'Reverb'
-    : item.device === 'Reverb' ? 'Reverb insert' : item.device
+    : item.device === 'Reverb' ? 'Reverb insert' : item.device === 'Converter' ? 'Bitcrusher' : item.device
   return ['Mixer', trackName(item.track), title].filter(Boolean).join(' › ')
 }

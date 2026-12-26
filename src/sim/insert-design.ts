@@ -3,6 +3,7 @@ import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { defineDials } from './dials'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
+import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import { gate, gateFields, type GateKey } from './gate-design'
 import { glue, type GlueDesign } from './glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
@@ -12,10 +13,10 @@ import type { ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate'
+export type Processor = 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
-type MasterKey = OutputKey | keyof GlueDesign | DeckKey
+type MasterKey = keyof ConverterDesign | OutputKey | keyof GlueDesign | DeckKey
 
 // The original unprefixed room controls belong exclusively to Return B.
 // Give even Master its own local copy, with a mix and a power switch.
@@ -42,7 +43,7 @@ const historic = {
 } as const satisfies Partial<Record<OutputKey, ToneField>>
 type LocalName<K extends DeviceKey> = K extends `audio${infer Part}` ? Part : never
 export type InsertKey =
-  | `audioFx${ChannelId}${LocalName<Exclude<OutputKey, keyof typeof historic> | keyof GlueDesign>}`
+  | `audioFx${ChannelId}${LocalName<Exclude<OutputKey, keyof typeof historic> | keyof ConverterDesign | keyof GlueDesign>}`
   | `audioFx${Bus}${LocalName<DeckKey>}`
   | `audioFx${TrackId}${LocalName<LocalKey>}`
 export type InsertState = Record<InsertKey, number>
@@ -71,7 +72,7 @@ const create = (id: TrackId) => {
   const keys = {} as Record<DeviceKey, Binding>
   const label = trackName(id)
   function bind(key: DeviceKey, device: Processor, value: number, range: Range, help: string) {
-    if ((id === 'Master' && (device === 'EQ' || device === 'Glue' || device === 'Tape')) || (isReturn(id) && device === 'Tape')) {
+    if ((id === 'Master' && (device === 'Converter' || device === 'EQ' || device === 'Glue' || device === 'Tape')) || (isReturn(id) && device === 'Tape')) {
       keys[key] = key as MasterKey
       return
     }
@@ -86,7 +87,7 @@ const create = (id: TrackId) => {
     const [name, min, max, step, unit] = range
     const title = name.replace(/^(Output EQ|Master tape) · /,'').replace(/^Bus glue /,'')
     insertDefaults[local] = value
-    insertControls[local] = [label+' · '+device+' · '+title,min,max,step,unit]
+    insertControls[local] = [label+' · '+(device === 'Converter' ? 'Bitcrusher' : device)+' · '+title,min,max,step,unit]
     insertAdvice[local] = label+' · '+device+'. '+help.replace(' Affects playback and recording.','').replace('full mix','channel').replace('stereo bus','channel')
     keys[key] = local
     insertOwners.set(local, {id,device,key})
@@ -98,6 +99,11 @@ const create = (id: TrackId) => {
   for (const key of holeFields) bind(key, 'BLKH0LE', blkhole.defaults[key], blkhole.controls[key], blkhole.advice[key])
   for (const key of ventFields) bind(key, 'FUMAR0LE', fumarole.defaults[key], fumarole.controls[key], fumarole.advice[key])
   for (const key of warmFields) bind(key, 'AUDIOWARMER', audiowarmer.defaults[key], audiowarmer.controls[key], audiowarmer.advice[key])
+  for (const key of converterKeys) {
+    const [, min, max, step, unit] = converter.controls[key]
+    const name = converter.controls[key][0].replace('Master · Converter ', '')
+    bind(key, 'Converter', converter.defaults[key], [name, min, max, step, unit], converter.advice[key])
+  }
   for (const key of gateFields) bind(key, 'Gate', gate.defaults[key], gate.controls[key], gate.advice[key])
   return keys
 }

@@ -15,7 +15,7 @@ export const effectNames: Record<RackEffect, string> = {
   FUMAR0LE: 'FUMAR0LE',
   AUDIOWARMER: 'AUDIOWARMER',
   Gate: 'Gate',
-  Converter: 'Converter',
+  Converter: 'Bitcrusher',
 }
 
 class RackAdd extends LitElement {

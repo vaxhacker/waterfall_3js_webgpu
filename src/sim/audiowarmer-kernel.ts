@@ -194,7 +194,8 @@ export function warmKernel(
     for (let start = 0; start < frames; start += span) {
       const some = Math.min(span, frames - start), many = times * some
       // The volume in front of Master is taken off ahead of the heat and put back behind it.
-      const outputWas = levels.output * now.match * levels.volume, raiseWas = 1 / levels.volume
+      const raiseWas = 1 / levels.volume
+      let outputWas = levels.output * now.match * levels.volume
       was.push = levels.push
       was.mix = levels.mix
       was.three = levels.three
@@ -274,7 +275,11 @@ export function warmKernel(
       const guess = 1 / gain[levels.three > .5 ? 1 : 3]!
       const wanted = now.wet > 1e-12 ? Math.sqrt(now.dry / now.wet) : guess
       if (now.dry > 0) now.match += (Math.min(4, Math.max(.01, wanted)) - now.match) * matchEase
-      else now.match = guess
+      else {
+        now.match = guess
+        // Start both ends of the first ramp with compensated gain.
+        outputWas = levels.output * guess * levels.volume
+      }
       const outputNow = levels.output * now.match * levels.volume
 
       let bent = 0, straight = 0, wetSum = 0
