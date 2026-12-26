@@ -2452,7 +2452,7 @@ export class Renderer {
         s.depth,
         s.foreground,
         s.shoreFoam * (boil ? lapShare(s, discharge, riverVelocity(s)) : 1),
-        s.clearWater,
+        floor?.clarity(s.clearWater) ?? s.clearWater,
         s.swell,
         s.glass,
         s.current,
