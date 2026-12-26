@@ -73,13 +73,11 @@ async function find(db: IDBDatabase, id: string): Promise<Kept | undefined> {
   ])
   return session && { session, steps }
 }
-/** Hold a session for as long as this page is open, or until the function it
- * returns is called. Nothing if another page has it. One that is just going
- * away, as on a reload, gets a moment to let go of it. */
-function claim(id: string) {
-  return new Promise<(() => void) | undefined>((resolve) => {
-    navigator.locks.request(lockName(id), { signal: AbortSignal.timeout(500) }, () =>
-      new Promise<void>((release) => resolve(release))).catch(() => resolve(undefined))
+/** Hold a session until the tab closes or calls the returned function. */
+function claim(id: string, options: LockOptions = {}) {
+  return new Promise<() => void>((resolve, reject) => {
+    navigator.locks.request(lockName(id), options, () =>
+      new Promise<void>((release) => resolve(release))).catch(reject)
   })
 }
 const note = (step: SavedStep): Note => ({ at: step.at, scene: step.visit?.scene, bytes: JSON.stringify(step).length })
@@ -107,7 +105,7 @@ export class HistoryStore {
   private retry = false
   private revision = 0
 
-  private constructor(private readonly db: IDBDatabase, readonly id: string, private readonly release?: () => void) {
+  private constructor(private readonly db: IDBDatabase, readonly id: string, private readonly release: () => void) {
     // Another tab may need a newer version of the database.
     db.onversionchange = () => db.close()
   }
@@ -119,7 +117,10 @@ export class HistoryStore {
     const last = sessionStorage.getItem(key)
     // A duplicated tab starts with a copy of the other one's session. Read it
     // once it is held, as another tab could be removing it.
-    const mine = last ? await claim(last) : undefined
+    // A reloading tab gets a moment to let go of the old name. A new
+    // name has no competing owner. Even on a slow start it needs its lock
+    // before another tab can see the session and offer to clear it.
+    const mine = last ? await claim(last, { signal: AbortSignal.timeout(500) }).catch(() => undefined) : undefined
     const kept = last ? await find(db, last) : undefined
     const id = mine && last ? last : crypto.randomUUID()
     const store = new HistoryStore(db, id, mine ?? (await claim(id)))
@@ -135,7 +136,7 @@ export class HistoryStore {
     const store = new HistoryStore(this.db, id, await claim(id))
     sessionStorage.setItem(key, id)
     this.revision++
-    this.release?.()
+    this.release()
     return store
   }
 
