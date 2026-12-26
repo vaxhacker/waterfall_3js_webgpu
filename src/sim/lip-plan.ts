@@ -33,16 +33,39 @@ const original = lipLayouts['Left shelf']
 export const lipStoneCount = original.length
 export const maxBack = 170
 
-/** Keep a continuous opening through the last 60 cm. Include the full
- * footprint even when the master dial has lowered the waterline cut. */
-export function lipGap(plan: readonly LipRock[]) {
-  let edge = -500, gap = 0
-  const front = plan.filter(r => r.back <= 60 && r.height).sort((a, b) => a.across - a.width - (b.across - b.width))
+export const brinkDepth = 60
+const bank = 495, minGap = 110
+
+/** Open spans in the last 60 cm. Include the full footprint even when
+ * the master dial has lowered the waterline cut. */
+function* openings(plan: readonly LipRock[], except = -1) {
+  let edge = -500
+  const front = plan.filter((r, i) => i !== except && r.back <= brinkDepth && r.height)
+    .sort((a, b) => a.across - a.width - (b.across - b.width))
   for (const r of front) {
-    gap = Math.max(gap, r.across - r.width - edge)
+    if (r.across - r.width > edge) yield [edge, r.across - r.width] as const
     edge = Math.max(edge, r.across + r.width)
   }
-  return Math.max(gap, 500 - edge)
+  if (edge < 500) yield [edge, 500] as const
+}
+
+export function lipGap(plan: readonly LipRock[]) {
+  let gap = 0
+  for (const [left, right] of openings(plan)) gap = Math.max(gap, right - left)
+  return gap
+}
+
+/** Bank limits for this centre and the inclusive range that would close
+ * every remaining chute. Each gap survives if either side keeps minGap. */
+export function lipPlacement(plan: readonly LipRock[], i: number) {
+  const { width, height } = plan[i]!, limit = bank - width
+  let first = -limit, last = limit
+  for (const [left, right] of openings(plan, i)) {
+    if (right - left < minGap) continue
+    first = Math.max(first, right - minGap - width + 1)
+    last = Math.min(last, left + minGap + width - 1)
+  }
+  return { limit, blocked: height && first <= last ? { first, last } : undefined }
 }
 
 function encode(plan: readonly LipRock[]) {
@@ -64,11 +87,11 @@ export function adjustLip(plan: readonly LipRock[], i: number, patch: Partial<Li
   next.width = Math.max(20, Math.min(160, Math.round(next.width)))
   next.height = Math.max(0, Math.min(120, Math.round(next.height)))
   next.yaw = Math.max(0, Math.min(359, Math.round(next.yaw)))
-  const limit = 495 - next.width
+  const limit = bank - next.width
   next.across = Math.max(-limit, Math.min(limit, Math.round(next.across)))
   next.back = Math.max(0, Math.min(maxBack, Math.round(next.back)))
   const changed = plan.map((rock, index) => index === i ? next : rock)
-  return lipGap(changed) >= 110 ? writeLipPlan(changed) : undefined
+  return lipGap(changed) >= minGap ? writeLipPlan(changed) : undefined
 }
 
 /** Links, files and the editor share one canonical, bounded representation. */
@@ -78,12 +101,12 @@ export function readLipPlan(text: unknown): readonly LipRock[] {
   const plan = original.map((_, i) => {
     const get = (offset: number) => readLetters(text, 1 + i * 10 + offset)
     const across = get(0) - 500, back = get(2), height = get(4), width = get(6), yaw = get(8)
-    if (width < 20 || width > 160 || Math.abs(across) + width > 495 ||
+    if (width < 20 || width > 160 || Math.abs(across) + width > bank ||
         back < 0 || back > maxBack || height < 0 || height > 120 || yaw < 0 || yaw > 359)
       throw Error('Invalid lip rock')
     return { across, back, height, width, yaw }
   })
-  if (writeLipPlan(plan) !== text || lipGap(plan) < 110) throw Error('Invalid lip layout')
+  if (writeLipPlan(plan) !== text || lipGap(plan) < minGap) throw Error('Invalid lip layout')
   return plan
 }
 

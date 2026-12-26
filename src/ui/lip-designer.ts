@@ -2,7 +2,7 @@ import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { lipCut } from '../sim/lip-cut'
 import { smartLipPlan } from '../sim/lip-placement'
-import { adjustLip, lipName, lipPresets, readLipPlan, type LipRock } from '../sim/lip-plan'
+import { adjustLip, brinkDepth, lipName, lipPlacement, lipPresets, maxBack, readLipPlan, type LipRock } from '../sim/lip-plan'
 import { lipBlocked, lipSite } from '../sim/lip-rapids'
 import type { Settings } from '../sim/settings'
 import { lipStream } from './designer-programs'
@@ -15,6 +15,22 @@ const x = (rock: LipRock) => 500 + .9 * rock.across
 const y = (rock: LipRock) => 210 - rock.back
 const help = 'Drag or use arrow keys. Hold Shift for a larger step. Escape cancels a drag.'
 type Drag = { id: number; x: number; y: number; sx: number; sy: number; rock: LipRock; start: string }
+
+/** Show the travel of the pin, not the irregular outline of its rock. */
+function guide(plan: readonly LipRock[], index: number) {
+  const { limit, blocked } = lipPlacement(plan, index)
+  const left = 500 - .9 * limit, right = 500 + .9 * limit
+  const lane = `M${left} ${210 - maxBack}H${right}V210H${left}Z`
+  // The edit rounds to the nearest thousandth of channel width and cm.
+  const notch = blocked ? `M${Math.max(left, 500 + .9 * (blocked.first - .5))} 210V${210 - brinkDepth - .5}H${Math.min(right, 500 + .9 * (blocked.last + .5))}V210Z` : ''
+  return svg`<defs><pattern id="hatch" width="16" height="16" patternUnits="userSpaceOnUse">
+    <path stroke="#ffc59e" stroke-opacity=".46" d="M0 16 16 0"/>
+  </pattern></defs>
+  <path class="allowed" fill-rule="evenodd" fill="#35f3c526" stroke="#75e8d3" d=${lane + notch}/>
+  <path fill="#06121d99" fill-rule="evenodd" d=${'M0 0H1000V250H0Z' + lane}/>
+  ${blocked ? svg`<path fill="#b63f2966" stroke="#ffb585" d=${notch}/>` : nothing}
+  <path fill="url(#hatch)" fill-rule="evenodd" d=${'M0 0H1000V250H0Z' + lane + notch}/>`
+}
 
 const raised = 92
 const smart = 'Smart placement'
@@ -162,7 +178,7 @@ class LipDesigner extends LitElement {
               d=${`M${side * .52} -.8Q${side * 1.8} .3 ${side * .28 - lean} ${3 + side * lean}`}/>`)}
           </g>`
         }) : nothing}
-        <path fill="#71ffe112" d="M50 210H950V250H50Z"/>
+        ${guide(plan, this.selected)}
         <path stroke="var(--trim)" stroke-dasharray="9 4" d="M50 210H950"/>
         ${slots.map(({ cx, cy, w, h, site, rim, peak, i }) => svg`<g transform=${`translate(${cx} ${cy}) scale(${w} ${h})`}
           class=${i === this.selected ? 'cut selected' : 'cut'} ?data-wash=${site.top <= 0}>
@@ -172,7 +188,7 @@ class LipDesigner extends LitElement {
       </svg>`}
       ${slots.map(({ r, i, cx, cy }) => html`<button type="button" class="pin"
         style=${`left:${cx / 10}%;top:${cy / 2.5}%`} aria-label=${`Rock ${i + 1}`} aria-pressed=${i === this.selected}
-        aria-description=${`${(r.across + 500) / 10}% from left, ${r.back} cm upstream. ${help}`}
+        aria-description=${`${(r.across + 500) / 10}% from left, ${r.back} cm upstream. Keep the center inside the outline and leave 11% of the brink clear. ${help}`}
         @focus=${() => { this.selected = i; this.limited = false }}
         @click=${() => { this.selected = i }}
         @pointerdown=${(e: PointerEvent) => this.begin(e, i, r)} @pointermove=${this.move}
@@ -212,8 +228,9 @@ class LipDesigner extends LitElement {
       <div class="status" role="status">
         ${this.limited ? 'Keep 11% of the brink clear' : blocked || (!s.lipRocks
           ? html`<button type="button" aria-description="Set Lip rocks to 92% to show the layout in the water." @click=${() => this.tune({ lipRocks: raised })}>Raise rocks</button>`
-          : html`<span>Brink</span>`)}
-        ${this.limited ? nothing : html`<span>${(rock.across + 500) / 10}% from left · ${rock.back} cm up</span>`}
+          : nothing)}
+        ${this.limited ? nothing : html`<span class="position">${(rock.across + 500) / 10}% from left · ${rock.back} cm up</span>`}
+        <span class="legend"><b>Allowed</b><b>Blocked</b></span>
         <small>Drag or use arrow keys</small>
       </div>
       <footer>
