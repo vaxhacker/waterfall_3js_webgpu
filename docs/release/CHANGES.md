@@ -2,6 +2,10 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.14.3 · A gentle pulse for new achievements
+
+- When you earn an achievement, the Apps orb glows twice. The button stays in place. If you prefer reduced motion, it stays still.
+
 ## 1.14.2 · Steadier map controls and a clear orbit
 
 - Drag a deer in HUSH or a tree in TINSEL without a second touch moving another one. Escape cancels the drag. Delete and Backspace can still remove the one you’re holding.

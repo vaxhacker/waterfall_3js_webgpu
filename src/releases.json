@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.14.3",
+    "title": "A gentle pulse for new achievements",
+    "changes": [
+      "When you earn an achievement, the Apps orb glows twice. The button stays in place. If you prefer reduced motion, it stays still."
+    ]
+  },
+  {
     "version": "1.14.2",
     "title": "Steadier map controls and a clear orbit",
     "changes": [

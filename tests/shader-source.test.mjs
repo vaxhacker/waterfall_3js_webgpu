@@ -1,4 +1,4 @@
-// CASCADE_DAWN=... also reads every trimmed module with the browser's own compiler.
+// CASCADE_DAWN also checks the generated shaders with Dawn.
 import assert from 'node:assert/strict'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -6,21 +6,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
-import { build } from 'esbuild'
-import { deviceForAudit } from './gpu-commands.mjs'
+import { deviceForAudit, m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
-
-const { outputFiles } = await build({
-  stdin: {
-    contents: `export { ShaderSource, withPart } from './src/gpu/shader-source'
-      export { pipelinePlan } from './src/gpu/pipelines'
-      export { sceneProps } from './src/gpu/props'`,
-    resolveDir: process.cwd(),
-  },
-  bundle: true, write: false, format: 'esm', platform: 'node',
-  loader: { '.wgsl': 'text', '.bin': 'binary', '.webp': 'dataurl' },
-})
-const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+import { everyModule } from './shader-modules.mjs'
 
 const device = { createShaderModule: (spec) => spec }
 
@@ -95,45 +83,6 @@ test('clean water gets no line that only a stain needs', () => {
   assert.equal(m.withPart(full, 'stain'), full)
 })
 
-/** Every module of every pipeline the renderer can ask for. */
-function everyModule(opening = false) {
-  globalThis.GPUShaderStage ??= { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 }
-  const modules = new Map()
-  const audit = deviceForAudit()
-  audit.createShaderModule = (spec) => {
-    modules.set(spec.code, spec)
-    return spec
-  }
-  const made = new Set(), create = audit.createRenderPipeline
-  audit.createRenderPipeline = (spec) => {
-    made.add(spec)
-    return create.call(audit, spec)
-  }
-  const library = m.pipelinePlan(audit, 'bgra8unorm').now()
-  let pipelines = 0
-  for (const key of Object.keys(library)) if (library[key]?.vertex || library[key]?.compute) pipelines++
-  for (const prop of m.sceneProps) library.prop(prop)
-  for (const rock of ['clear', 'struck', 'parted'])
-    for (const step of ['bake', 'place', 'settle', 'fit', 'march']) library.mist(rock).step(step)
-  for (const stain of [false, true]) {
-    library.slideSheet(stain)
-    library.slideOver(stain)
-    for (const lake of [false, true]) library.poolWater(lake, stain)
-  }
-  for (const own of [[], ['lake'], ['objects'], ['lake', 'objects']])
-    for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, own)
-  for (const plant of ['moss', 'lichen']) for (const support of ['Bank', 'Scan', 'Root', 'Slide', 'Beside']) library.coat(plant, support)
-  for (const step of ['mossMeasure', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)
-  library.drawingOutput('bgra8unorm')
-  if (opening) {
-    const first = m.pipelinePlan(audit, 'bgra8unorm', true).now()
-    first.falls('Glisten', 'clear', '')
-    for (const look of ['Real', 'Surge', 'Kinds']) for (const part of ['Curtain', 'Glisten'])
-      for (const stain of [false, true]) first.falls(part, 'clear', look, stain)
-  }
-  return { modules: [...modules.values()], pipelines, made }
-}
-
 test('explicit pass layouts reserve four of the sixteen fragment texture slots', () => {
   const { made } = everyModule(true)
   for (const { label, layout } of made) {
@@ -186,13 +135,25 @@ test('the opening omits unused shaders and restores the direct-link programs on 
   ]) assert.ok(code(material(first)) === code(material(full)))
 })
 
-test('Rock spray keeps dye vector writes portable to Firefox', () => {
+test('the struck rock sheet includes the dye path in Rock spray', () => {
   const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
   const { code, label } = p.falls('Curtain', 'struck', 'Real', true).fragment.module
   assert.equal(label, 'Rock spray')
   assert.match(code, /fn dyeStain\(/)
-  // Naga rejects assignment to multiple components even when Dawn accepts it.
-  assert.doesNotMatch(code, /\.(?:[xyzw]{2,4}|[rgba]{2,4})\s*[-+*/%&|^]?=(?!=)/)
+  assert.ok(everyModule(true).modules.some(spec => spec.code === code))
+})
+
+test('opening and optional water shaders avoid multi-component writes rejected by Firefox', () => {
+  const { modules } = everyModule(true)
+  assert.ok(modules.some(({ label }) => label === 'Boiling fog'))
+  assert.ok(modules.some(({ label }) => label === 'Boiling falls'))
+  // Give the shader name and line instead of printing an entire module.
+  const writes = []
+  for (const { label, code } of modules) {
+    const write = /\.\s*(?:[xyzw]{2,4}|[rgba]{2,4})\s*(?:[-+*/%&|^]|<<|>>)?=(?!=)/.exec(code)
+    if (write) writes.push(`${label}:${code.slice(0, write.index).split('\n').length} ${write[0]}`)
+  }
+  assert.deepEqual(writes, [])
 })
 
 test('fixed pipeline switches also remove the functions behind them', () => {
