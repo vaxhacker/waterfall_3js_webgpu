@@ -1,4 +1,5 @@
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
+import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvice, spaceControls, type SpaceKey, type SpaceEffect } from './space-design'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { defineDials } from './dials'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
@@ -14,7 +15,7 @@ import type { ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = ColorEffect | 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
+export type Processor = ColorEffect | 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | SpaceEffect | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
 type MasterKey = keyof ConverterDesign | OutputKey | keyof GlueDesign | DeckKey
@@ -32,7 +33,7 @@ const roomControls = { ...reverbControls, ...blend.controls }
 const roomAdvice = { ...reverbAdvice, ...blend.advice }
 export type ReverbKey = keyof typeof insertReverbDefaults
 /** Effects with settings of their own on every track, Master and both returns. */
-type LocalKey = ColorKey | ReverbKey | HoleKey | VentKey | WarmKey | GateKey
+type LocalKey = ColorKey | ReverbKey | HoleKey | SpaceKey | VentKey | WarmKey | GateKey
 export type DeviceKey = MasterKey | LocalKey
 
 // An old three-filter strip is the first shelf, third bell and sixth shelf
@@ -87,7 +88,7 @@ const create = (id: TrackId) => {
     const local = (`audioFx${id}${key.slice(5)}`) as InsertKey
     const [name, min, max, step, unit] = range
     const title = name.replace(/^(Output EQ|Master tape) · /,'').replace(/^Bus glue /,'')
-    const display = device === 'Converter' ? 'Bitcrusher' : isColor(device) ? colorLabels[device] : device
+    const display = device === 'Converter' ? 'Bitcrusher' : isColor(device) ? colorLabels[device] : isSpace(device) ? spaceLabels[device] : device
     insertDefaults[local] = value
     insertControls[local] = [label+' · '+display+' · '+title,min,max,step,unit]
     insertAdvice[local] = label+' · '+display+'. '+help.replace(' Affects playback and recording.','').replace('full mix','channel').replace('stereo bus','channel')
@@ -99,6 +100,9 @@ const create = (id: TrackId) => {
   for (const key of deckFields) bind(key,'Tape',tape.defaults[key],tape.controls[key],tape.advice[key])
   for (const key of reverbFields) bind(key, 'Reverb', insertReverbDefaults[key], roomControls[key], roomAdvice[key])
   for (const key of holeFields) bind(key, 'BLKH0LE', blkhole.defaults[key], blkhole.controls[key], blkhole.advice[key])
+  for (const name of spaceNames) {
+    for (const key of spaceFields[name]) bind(key, name, spaceDefaults[key], spaceControls[key], spaceAdvice[key])
+  }
   for (const key of ventFields) bind(key, 'FUMAR0LE', fumarole.defaults[key], fumarole.controls[key], fumarole.advice[key])
   for (const key of warmFields) bind(key, 'AUDIOWARMER', audiowarmer.defaults[key], audiowarmer.controls[key], audiowarmer.advice[key])
   for (const key of converterKeys) {

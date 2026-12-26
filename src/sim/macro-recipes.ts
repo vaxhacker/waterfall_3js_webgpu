@@ -279,6 +279,8 @@ function returnPasses(s: Settings, id: TapeReturn) {
       case 'Tape': return s[`audio${id}HeadBypass`] < .5
       case 'Glue': return s[port.audioGlueBypass] < .5 && s[port.audioGlueMix] > 0
       case 'BLKH0LE': return s[port.audioHoleBypass] < .5 && s[port.audioHoleMix] > 0
+      case 'Comb': return s[port.audioCombBypass] < .5 && s[port.audioCombMix] > 0
+      case 'SPACEDUB': return s[port.audioDubBypass] < .5 && s[port.audioDubMix] > 0
       case 'FUMAR0LE': return s[port.audioVentBypass] < .5 && s[port.audioVentMix] > 0
       case 'AUDIOWARMER': return s[port.audioWarmBypass] < .5 && s[port.audioWarmMix] > 0
       case 'Gate': return gateWorks(s[port.audioGateBypass], s[port.audioGateFloor])

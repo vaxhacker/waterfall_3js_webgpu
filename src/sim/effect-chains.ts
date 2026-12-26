@@ -7,7 +7,7 @@ export const emptyChains: EffectChains = Object.freeze({})
 export const masterEffects = ['Tape', 'EQ', 'Glue', 'Converter'] as const
 export const channelEffects = ['Tape', 'EQ', 'Glue'] as const
 // These only join a chain when someone adds them.
-const extras = ['Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames] as const
+const extras = ['Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'SPACEDUB', 'Comb'] as const
 const masterChoices = [...masterEffects, ...extras] as const
 const channelChoices = [...channelEffects, 'Converter', ...extras] as const
 

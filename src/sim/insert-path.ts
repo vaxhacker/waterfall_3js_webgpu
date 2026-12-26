@@ -9,6 +9,8 @@ import { masterConverter } from './converter'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import type { EffectChains, RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
+import { dubInsert, combInsert } from './space-insert'
+import { dub as roomDub, echo, comb, spaceFields, type SpaceKey } from './space-design'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { fumaroleInsert } from './fumarole'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
@@ -29,7 +31,7 @@ import { tapeStage } from './tape-stage'
 
 export type InsertStage = 'Source' | 'Channel' | RackEffect
 
-type Port = Binding | HoleKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
+type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
 export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains }
 
@@ -114,6 +116,8 @@ export function insertPath(
   let sampler: ReturnType<typeof masterConverter> | undefined
   let hole: ReturnType<typeof blkholeInsert> | undefined
   let reverb: ReturnType<typeof reverbInsert> | undefined
+  let resonator: ReturnType<typeof combInsert> | undefined
+  let dub: ReturnType<typeof dubInsert> | undefined
   let vent: ReturnType<typeof fumaroleInsert> | undefined
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
   const colors: ReturnType<typeof colorInsert>[] = []
@@ -142,6 +146,12 @@ export function insertPath(
     } else if (name === 'Reverb') {
       reverb = room?.attach(next) ?? reverbInsert(next, library)
       connect(end, reverb.input)
+    } else if (name === 'Comb') {
+      resonator = combInsert(next)
+      connect(end, resonator.input)
+    } else if (name === 'SPACEDUB') {
+      dub = dubInsert(next)
+      connect(end, dub.input)
     } else if (name === 'FUMAR0LE') {
       vent = fumaroleInsert(next)
       connect(end, vent.input)
@@ -172,6 +182,8 @@ export function insertPath(
     : reader(deckFields, tape.defaults, keys))
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
+  const readComb = resonator && reader(spaceFields.Comb, comb.defaults, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, audioTempo: 96 }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)
@@ -193,7 +205,7 @@ export function insertPath(
   }
 
   function processing() {
-    return colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
+    return colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!resonator?.processing || !!dub?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
@@ -201,6 +213,8 @@ export function insertPath(
     // Its input and wet branch both take a moment to fade out.
     reverb?.route(!parallel || processing())
     hole?.route(!parallel || processing())
+    resonator?.route(!parallel || processing())
+    dub?.route(!parallel || processing())
     vent?.route(!parallel || processing())
     warmth?.route(!parallel || processing())
     for (const { unit } of colors) unit.route(!parallel || processing())
@@ -262,6 +276,17 @@ export function insertPath(
       const level = s.audioLevel ?? 55
       hole.update(readHole(s), open && level > 0, id === 'Master' ? Math.min(1, level / 55) : 1)
       if (direct && !before && hole.ready) void hole.ready.then(route)
+    }
+    if (resonator && readComb) {
+      const before = resonator.ready
+      resonator.update(readComb(s), open)
+      if (direct && !before && resonator.ready) void resonator.ready.then(route)
+    }
+    if (dub && readDub) {
+      const before = dub.ready, frame = readDub(s)
+      frame.audioTempo = s.audioTempo ?? 96
+      dub.update(frame, open)
+      if (direct && !before && dub.ready) void dub.ready.then(route)
     }
     if (vent && readVent) {
       const before = vent.ready, frame = readVent(s)
@@ -340,6 +365,8 @@ export function insertPath(
     deck?.close()
     reverb?.close()
     hole?.close()
+    resonator?.close()
+    dub?.close()
     vent?.close()
     warmth?.close()
     for (const { unit } of colors) unit.close()
@@ -351,7 +378,7 @@ export function insertPath(
     output.disconnect()
   }
   return {
-    order, tap, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole, vent, warmth, gate: door, colors,
+    order, tap, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,
   }
 }

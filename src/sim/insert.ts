@@ -240,18 +240,22 @@ export function createInsert(
     get tape() { return active?.deck?.meter },
     get tapeStage() { return expand(true)?.deck },
     get hole() { return active?.hole },
+    get resonator() { return active?.resonator },
+    get dub() { return active?.dub },
     get vent() { return active?.vent },
     get warmth() { return active?.warmth },
     get gate() { return active?.gate },
     get converter() { return active?.sampler?.meter },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {
-      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
+      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },
     pause() {
       active?.sampler?.unwatch()
       active?.reverb?.silence()
       active?.hole?.silence()
+      active?.resonator?.silence()
+      active?.dub?.silence()
       active?.vent?.silence()
       active?.warmth?.silence()
       active?.gate?.silence()
@@ -259,6 +263,8 @@ export function createInsert(
       for (const fade of fading) {
         fade.path.reverb?.silence()
         fade.path.hole?.silence()
+        fade.path.resonator?.silence()
+        fade.path.dub?.silence()
         fade.path.vent?.silence()
         fade.path.warmth?.silence()
         fade.path.gate?.silence()

@@ -72,6 +72,14 @@ export class FallsAudio {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.hole : this.studio?.insert(id)?.hole
   }
+  resonator(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.resonator : this.studio?.insert(id)?.resonator
+  }
+  dub(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.dub : this.studio?.insert(id)?.dub
+  }
   vent(id: TrackId) {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.vent : this.studio?.insert(id)?.vent

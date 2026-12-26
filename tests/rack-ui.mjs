@@ -243,6 +243,8 @@ export async function checkRack(page) {
       ['EQ', 'eq-studio'],
       ['Tape', 'tape-studio'],
       ['Reverb', 'reverb-device'],
+      ['SPACEDUB', 'space-device'],
+      ['Comb', 'space-device'],
       ['FUMAR0LE', 'fumarole-device'],
       ['AUDIOWARMER', 'audiowarmer-device'],
       ['Gate', 'gate-device'],
@@ -286,6 +288,11 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb'])
     await add('BLKH0LE')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE'])
+    await add('SPACEDUB')
+    await add('Comb')
+    assert.deepEqual((await order()).slice(-2), ['SPACEDUB', 'Comb'])
+    await mixer.getByRole('button', { name: 'Remove Comb filter', exact: true }).click()
+    await mixer.getByRole('button', { name: 'Remove SPACEDUB', exact: true }).click()
     await add('FUMAR0LE')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE'])
     await add('AUDIOWARMER')

@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { runInNewContext } from 'node:vm'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: ['space-design', 'space-insert', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
+      'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
+  },
+  bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const initial = { ...m.spaceDefaults, audioTempo: 120, audioDubMix: 100, audioEchoClock: 0,
+  audioEchoTime: 100, audioEchoAge: 0, audioEchoFeedback: 0, audioEchoDuck: 0 }
+
+test('SPACEDUB is opt-in on every strip and survives old files, links, reordering and A/B', async () => {
+  const legacy = m.preset(0), keys = new Set()
+  for (const id of [...m.channelIds, 'Master']) {
+    assert.ok(m.availableEffects(id).includes('SPACEDUB'))
+    assert.ok(!m.effectOrder(legacy, id).includes('SPACEDUB'))
+    for (const device of m.spaceNames) for (const key of m.spaceFields[device]) {
+      const port = m.deviceKeys(id)[key]
+      assert.ok(!keys.has(port) && m.assignable(port))
+      keys.add(port)
+      assert.deepEqual(m.insertOwners.get(port), { id, key, device })
+      delete legacy[port]
+    }
+  }
+  const s = m.validateSettings(legacy)
+  for (const key of keys) assert.equal(s[key], m.defaults[key])
+  const patch = m.spacePresets.Comb.Drainpipe
+  Object.assign(s, m.localPatch('TapeB', patch), { effectChains: { TapeB: ['Comb'] } })
+  Object.assign(s, m.editRack(s, 'TapeB', { add: 'SPACEDUB' }))
+  assert.equal(m.editRack(s, 'TapeB', { add: 'SPACEDUB' }), undefined)
+  Object.assign(s, m.editRack(s, 'TapeB', { move: 'SPACEDUB', to: 0 }))
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON(s, camera, sim, 0)
+  const url = await m.shareURL(saved, 'https://example.org/')
+  const slots = new m.Crossfader({ index: 0, settings: s })
+  for (const copy of [m.restoreScene(await m.readShare(new URL(url).hash), camera, sim).settings,
+    m.Crossfader.restore(slots.serialize()).slot('A').settings]) {
+    assert.deepEqual(m.effectOrder(copy, 'TapeB'), ['SPACEDUB', 'Comb'])
+    assert.equal(copy.audioFxTapeBCombRing, -97)
+    assert.equal(copy.audioFxMasterCombRing, 92)
+  }
+  assert.throws(() => m.validateSettings({ ...s, audioFxMasterCombRing: 100 }))
+})
+
+function render(patch, seconds, rate = 32000) {
+  const frame = { ...initial, ...patch }
+  const unit = patch.comb ? m.combKernel(rate, { ...frame, audioCombMix: 100, audioCombDamp: 0, audioCombSpread: 0 }, m.combChords)
+    : m.echoKernel(rate, frame, m.echoTime, m.echoMasks)
+  const l = new Float32Array(Math.ceil(rate * seconds)), r = new Float32Array(l.length)
+  const impulse = new Float32Array(128)
+  impulse[0] = .25
+  for (let i = 0; i < l.length; i += 128) {
+    unit.process(i / rate, i ? undefined : impulse, undefined, l.subarray(i, i + 128), r.subarray(i, i + 128))
+  }
+  return l
+}
+
+test('All eleven echo modes read the expected heads and the spring has an independent path', () => {
+  const masks = [1, 2, 4, 6, 1, 2, 4, 3, 6, 5, 7, 0]
+  for (const [audioEchoMode, mask] of masks.entries()) {
+    const a = render({ audioEchoMode, audioEchoSpring: 0 }, .4)
+    const heads = [1, 2, 3].filter(n => mask & (1 << (n - 1)))
+    assert.deepEqual(Array.from(a.keys()).filter(i => a[i] !== 0), heads.map(n => 3200 * n))
+    const b = render({ audioEchoMode, audioEchoSpring: 80 }, .4)
+    assert.equal(b.some((x, i) => x !== a[i]), audioEchoMode >= 4)
+  }
+  const slow = render({ audioEchoClock: 5, audioTempo: 40, audioEchoMode: 2 }, 4.6, 44100)
+  assert.equal(slow.findIndex(x => x !== 0), 44100 * 4.5)
+  const sync = render({ audioEchoClock: 4, audioEchoMode: 0 }, .4, 48000)
+  assert.equal(sync.findIndex(x => x !== 0), 18000)
+})
+
+test('Isolated comb repeats at the tuned period, with either polarity and no tape', () => {
+  for (const audioCombRing of [-90, 90]) {
+    const a = render({ comb: true, audioCombRing, audioCombPitch: 69 }, .1, 44000)
+    assert.equal(a.findIndex(x => x !== 0), 100)
+    assert.equal(Math.sign(a[200]), Math.sign(audioCombRing))
+    assert.ok(Math.abs(a[300]) < Math.abs(a[200]))
+  }
+  const chords = m.combVoices.map((_, audioCombVoice) => render({ comb: true, audioCombVoice, audioCombPitch: 57 }, .1))
+  const arrivals = chords.map(line => line.findIndex(x => x !== 0))
+  assert.equal(new Set(arrivals).size, 4)
+  assert.ok(!render({ audioDubCut: 1 }, .6).some(Boolean))
+})
+
+function worklet(source, patch) {
+  let Processor
+  runInNewContext(source(), {
+    AudioWorkletProcessor: class { port = {} }, sampleRate: 48000, currentTime: 0,
+    registerProcessor: (_, implementation) => { Processor = implementation },
+  })
+  return new Processor({ processorOptions: { ...initial, ...patch } })
+}
+
+test('Each emulation has a distinct impulse response and a silent unexcited input', () => {
+  const prints = m.dubModels.map((_, audioDubModel) => {
+    const unit = worklet(m.dubSource, { audioDubModel })
+    const l = new Float32Array(128), r = new Float32Array(128)
+    const x = new Float32Array(128)
+    for (let i = 0; i < 240; i++) {
+      unit.process([[x]], [[l, r]])
+      assert.ok(!l.some(Boolean) && !r.some(Boolean))
+    }
+    const result = []
+    for (let i = 0; i < 480; i++) {
+      x.fill(i < 25 ? .3 : 0)
+      unit.process([[x]], [[l, r]])
+      result.push(l.reduce((a, b) => a + b * b, 0))
+    }
+    assert.ok(result.every(Number.isFinite) && result.some(v => v > .0001))
+    return result
+  })
+  for (const [i, a] of prints.entries()) for (const b of prints.slice(i + 1)) assert.notDeepEqual(a, b)
+})
+
+test('Separate bundled worklets accept every preset, speed sweeps, hot feedback and input cuts', () => {
+  for (const [effect, source] of [['SPACEDUB', m.dubSource], ['Comb', m.combSource]]) {
+    const unit = worklet(source, { audioCombMix: 100 })
+    const l = new Float32Array(128), r = new Float32Array(128)
+    const hot = new Float32Array(128).fill(5)
+    for (const preset of Object.values(m.spacePresets[effect])) {
+      for (const key of [m.spaceMix[effect], m.spacePower[effect], 'audioDubCut']) assert.ok(!(key in preset))
+      for (const [key, value] of Object.entries(preset)) {
+        assert.ok(m.spaceFields[effect].includes(key))
+        const [, min, max] = m.spaceControls[key]
+        assert.ok(value >= min && value <= max, key)
+      }
+      for (let i = 0; i < 170; i++) {
+        if (i % 30 === 0) unit.port.onmessage({ data: { ...initial, ...preset, audioCombMix: 100,
+          audioEchoFeedback: 108, audioEchoAge: 100, audioEchoTime: i % 60 ? 25 : 750, audioDubCut: +(i >= 90) } })
+        assert.ok(unit.process([[hot, hot]], [[l, r]]))
+        for (let j = 0; j < l.length; j++) assert.ok(Math.max(Math.abs(l[j]), Math.abs(r[j])) <= 1)
+      }
+    }
+  }
+})
