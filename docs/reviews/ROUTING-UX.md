@@ -59,3 +59,46 @@ node tests/environmental-balance.mjs --sound-tours
 - With a send open, turn Dry down completely. The dry meter can legitimately go dark while the return still sounds. Check the send, return mute, return level, processor bypass and Master before diagnosing a freeze. A source mute should also silence the sends. Clear solos and check both local and stream levels.
 - On a phone, check that the selected mic, its level, the room amount and the dry/mic blend can be identified without losing sight of the drag. In the current layout these controls can be separated by a scroll.
 - In HUSH, try dragging, changing scenes mid-drag and cancelling a placement. In Hydrodynamics, test starting a whirlpool, changing depth at different window heights, freezing and resuming.
+
+## Review of 1.14.1 on 26 December 2026
+
+The local Chrome run used revision `7e625dd27` with these test fixtures. This is a snapshot of one shared Linux workstation. Use the commands above to compare another system.
+
+### What the listener sees
+
+- Field Recorder works best wide. At 390 px the mic desk alone was 968 px tall inside a 748 px window. Put the selected mic level and the Original / Mics comparison next to the map. Label Room mix and Mic blend separately. Pick one horizontal scale so the same point no longer reads as both 55% across and 10% right. Keep the illustration label because the reflection model cannot reproduce a measured site.
+- The rack kept Master visible on the phone, with only two source strips alongside it. A small send activity indicator would explain why the listener still hears a return when Dry reads zero. The rapid cut test reproduced the expected meter changes at all three rates. It cannot rule out a stalled display during a busy frame.
+- HUSH separates individual deer, placement and herd settings on desktop. On the phone the title and portrait space push actions below the map. Shorten that header and group Add and Undo with placement. The headless graphics capture was unreliable, so animation fluidity still needs a live review.
+- Hydrodynamics makes the relationship between the magenta handles and the flow lines easy to see. Reduce the wordmark over the lower chart. Keep the selected value in view while dragging on short screens.
+
+### What the audio tests found
+
+The 912 routing configurations passed 333,843,072 sample comparisons. All 37 sources reached their strip and Master with no detected leakage. The separate mic motion test cycled through three takes with no silent analysis windows. All 588 scene openings completed, with the highest sample peak at −8.41 dBFS.
+
+The control sweep finished all 18,792 edits on one mixer. All 6,264 restorations had signal, the quietest at −26.70 dBFS RMS. One edit failed the headroom assertion. Master EQ B at 260 Hz and +18 dB hit the 0.70 guard (−3.10 dBFS), above the 0.68 test target. Resetting that gain to zero brought the peak back to 0.332. The catalog renders stayed below the guard.
+
+The handoff and recovery suite passed. Talk-over reduced level by 6.02 dB. The original comparison shared one recording player, so only the first track faded in. Separate players gave both tracks the same start and kept the original limits intact.
+
+The normal scheduler passed all ten delivery cases at normal priority. Under lower priority with eight logical CPUs, the tone stayed clean and even Original missed deadlines. Below are Chrome's reported milliseconds lost in roughly ten seconds per case. Test order was reversed for the reduced run. A larger buffer did not reliably solve it. The host was busy, so avoid attributing differences between consecutive cases to a single effect.
+
+| Reduced run | Tone | Original | Stationary IR | Moving Scene | Moving IR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 24 ms | 0 | 888 | 5,304 | 4,344 | 3,648 |
+| 80 ms | 0 | 6,960 | 4,800 | 2,160 | 2,720 |
+
+The 75-second Into K-Space check skipped no scheduled pulses but lost 528 ms at normal priority and 15,768 ms at reduced priority. Separate reduced runs exceeded the silence threshold after pause and after muting a soloed channel. Both assertions passed on the normal rerun. Preserve these as open stress failures until reproduced or ruled out on the target device.
+
+### Transitions to audition
+
+All 92 tours rendered at their written pace with automatic advancement. All 671 exits completed. The highest sample peak was −7.56 dBFS. Fractal Fever had no stable listening windows around its six exits. Eight of the other 665 transitions differed by more than 6 dB. These are energy differences between nearby holds, not instantaneous jumps or a recommendation to normalize intentional dynamics.
+
+| Tour | From | To | Change (dB) |
+| --- | --- | --- | ---: |
+| Sound into Light | Hot Master | Signal Check | −10.01 |
+| The Water Does Impressions | Zebra, Very Close | Cream, No Sugar | +8.26 |
+| The Long Way to Grand Marais | Munising Falls · Winter | Miners Falls | +8.01 |
+| The Water Does Impressions | The River Practices Its Loops | The Leopard Is Asleep | +6.87 |
+| The Deer Were Here First | The Second Arch | The Last Warm Light | −6.70 |
+| Between Two Seconds | The Only Warm Thing | One Thousandth of a Second | −6.48 |
+| Opening night | The Sunken Sun | The Dreaming Reef | +6.45 |
+| In the Light | The Two Operators | Sundog Passage | +6.42 |
