@@ -28,26 +28,33 @@ export class TapeJog extends LitElement {
     super()
     this.position = empty
   }
-  private observe() {
-    const next = this.shown && !this.muted && !this.paused ? this.jog : undefined
-    if (next === this.watched) return
-    this.cancel()
-    this.watched?.watch()
-    this.position = empty
-    this.rewound = this.replayed = false
-    this.watched = next
-    next?.watch(position => {
-      this.track -= (position.behind - this.position.behind) * 24
-      if (position.speed < 0) this.rewound = true
-      // A tap engages the brake on pointerdown. Remember the settled
-      // playback before the tap, while the head was still at normal speed.
-      if (this.rewound && position.behind >= 3 && position.speed === 1) this.replayed = true
-      if (position.behind === 0) this.rewound = this.replayed = false
-      this.position = position
-    })
+  private follow = (position: TapePosition) => {
+    // Let the last turn settle when the panel closes. The button keeps
+    // its tape indicator without polling during steady playback.
+    if (!this.shown && position !== empty && position.speed === 1) this.watched?.watch()
+    const replay = position.behind >= .05
+    if (replay !== (this.position.behind >= .05)) emit(this, 'tape-delay', replay)
+    this.track -= (position.behind - this.position.behind) * 24
+    if (position.speed < 0) this.rewound = true
+    // A tap engages the brake on pointerdown. Remember the settled
+    // playback before the tap, while the head was still at normal speed.
+    if (this.rewound && position.behind >= 3 && position.speed === 1) this.replayed = true
+    if (position.behind === 0) this.rewound = this.replayed = false
+    this.position = position
   }
-  protected override willUpdate(_changed: PropertyValues) {
-    this.observe()
+  private observe(shownChanged = false) {
+    const next = !this.muted && !this.paused ? this.jog : undefined
+    if (next === this.watched && !shownChanged) return
+    this.cancel()
+    if (this.watched !== next) {
+      this.watched?.watch()
+      this.watched = next
+      this.follow(empty)
+    }
+    if (this.shown) next?.watch(this.follow)
+  }
+  protected override willUpdate(changed: PropertyValues) {
+    this.observe(changed.has('shown'))
   }
   override connectedCallback() {
     super.connectedCallback()
