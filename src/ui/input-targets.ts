@@ -2,7 +2,6 @@ import { ownerIcon } from './app-activity'
 import { instrumentFor, instruments } from './instrument-catalog'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { assignable } from '../sim/modulation'
 import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { scoreSource, isPictureLane, pictureTarget, sensorIndex, isTrigger } from '../sim/scene-signals'
@@ -10,7 +9,8 @@ import { controls, type ChainLane, type Parameter, type Settings } from '../sim/
 import type { Sidechain } from '../sim/sidechain'
 import { emit, SettingsPanel } from './fields'
 import { sensorRoute, quietReason } from './sensor-layout'
-import { searchSettings } from './catalog'
+import { routeReading, routeSearch } from './route-fields'
+import { signalMeter, signalPercent } from './signal-meter'
 import './control-path'
 import type { SidechainFields, SidechainValue } from './sidechain-fields'
 import './sidechain-fields'
@@ -126,9 +126,10 @@ export class InputTargets extends SettingsPanel {
   }
   private commit(name: string, patch: Partial<Settings>) { emit(this, 'input-edit', { name, patch }) }
   private edit(change: Partial<Selection>) {
-    const key = this.selection!.key
+    if (!this.selection) return
+    const { key } = this.selection
     const active = this.connected(key)
-    const current = active ? this.connection(key) : this.selection!
+    const current = active ? this.connection(key) : this.selection
     if ((Object.keys(change) as (keyof Selection)[]).every(field => current[field] === change[field])) return
     const updated = { ...current, ...change }
     this.selection = updated
@@ -189,10 +190,10 @@ export class InputTargets extends SettingsPanel {
         <button class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
           aria-description=${tip} @click=${() => this.open(key)}>
           <span class="source">${signalName(lane, this.chain?.mode)}
-            ${value === undefined ? nothing : html`<meter min="0" max="1" .value=${value} aria-label="Signal level"></meter>`}
+            ${value === undefined ? nothing : signalMeter('Signal level', value)}
           </span>
           <span><b>${ownerIcon(key)}${label}</b>
-            <small>${display(key,this.base[key])} → ${display(key,this.settings[key])}
+            <small>${routeReading(key, this.base, this.settings, true)}
               ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small></span>
         </button>
         <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
@@ -212,7 +213,7 @@ export class InputTargets extends SettingsPanel {
       const fresh = age !== undefined && age < .38
       const owner = app ? instruments[app].title : ''
       const source = signalName(lane)
-      const measured = value === undefined || this.paused ? '—' : Math.round(value * 100) + '%'
+      const measured = value === undefined || this.paused ? '—' : signalPercent(value)
       return html`<div class="route sensor-route" ?data-trigger=${trigger} ?data-fresh=${fresh}
         ?data-selected=${this.origin === lane}>
         <button type="button" class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
@@ -222,7 +223,7 @@ export class InputTargets extends SettingsPanel {
             <strong>${measured}</strong><em class="lcd">${percent(amount)}</em>
           </span>
           <b>${ownerIcon(key)}${owner && !label.startsWith(owner) ? owner + ' · ' : ''}${label}</b>
-          <small>${display(key, this.base[key])} → ${display(key, this.settings[key])}
+          <small>${routeReading(key, this.base, this.settings, true)}
             ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small>
         </button>
         <div class="action">
@@ -235,7 +236,7 @@ export class InputTargets extends SettingsPanel {
       <button type="button" class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
         data-tip=${tip} aria-description=${tip} @click=${() => this.open(key)}>
         <span><b>${ownerIcon(key)}${label}</b> · ${signalName(lane, this.chain?.mode)} ${percent(amount)}</span>
-        <small>${display(key, this.base[key])} → ${display(key, this.settings[key])}
+        <small>${routeReading(key, this.base, this.settings, true)}
           ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small>
       </button>
       <button class="route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>Remove</button>
@@ -292,13 +293,11 @@ export class InputTargets extends SettingsPanel {
       : this.results === quick ? pictureQuick : this.results.filter(pictureTarget)
     return html`<div class="field-pair route-picker">
       <label>Find a control
-        <input type="search" placeholder="Search settings" .value=${this.search}
-          @input=${(e: Event) => {
-            this.search = (e.currentTarget as HTMLInputElement).value
-            this.results = this.search.trim() ? searchSettings(this.search, this.base)
-              .filter((k): k is Parameter => Object.hasOwn(controls, k) && assignable(k as Parameter)) : quick
-            this.choose()
-          }}>
+        ${routeSearch('Find a control', 'Search settings', this.search, this.base, (query, matches) => {
+          this.search = query
+          this.results = query.trim() ? matches : quick
+          this.choose()
+        })}
       </label>
       <label>Target
         <select id="target" aria-label="Target" @change=${(e: Event) => this.choose((e.currentTarget as HTMLSelectElement).value as Parameter)}>

@@ -1,5 +1,5 @@
 import { html, nothing, svg } from 'lit'
-import { sourceLabel } from '../controls/devices'
+import { sourceLabel } from '../controls/input-names'
 import { shell } from './gamepad-shell'
 
 export interface Mirror {
@@ -13,7 +13,7 @@ export interface Mirror {
 function keycap(m: Mirror, id: string, style = '', text = '') {
   const name = sourceLabel(id)
   const up = () => m.up(id)
-  return html`<button class=${text ? 'keycap' : 'pad-hit'} style=${style} title=${name}
+  return html`<button type="button" class=${text ? 'keycap' : 'pad-hit'} style=${style} title=${name}
     data-input=${id} aria-label=${name} aria-pressed=${m.selected === id} ?data-live=${!!m.level(id)}
     @pointerdown=${(e: PointerEvent) => {
       if (!e.isPrimary || e.button !== 0) return

@@ -2,7 +2,15 @@
 
 Open **Apps → System → KEYBINDINGZZZZZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
 
+## Connect in Chrome
+
+Connect the controller to **the computer running Chrome** by USB or Bluetooth. Open the simulator in a foreground tab, click the scene, then press and release a button. Leave the sticks centered before pressing **Start**. Chrome exposes compatible devices through the [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API). The controller needs no extension. A browser running on a different computer needs that system to see the device too.
+
+If a gamepad is missing, check **Enable gamepads** and try the simulator directly in a secure tab. A frame can have gamepad access disabled. When the display says **Release to arm**, let go of the indicated control. A button already down at connection or refocus cannot trigger a command until released and pressed again.
+
 ## Try the mirror
+
+The green LCD strip shows the selected input’s name, percentage and travel. The rows beside it belong to that input. Selecting **A** shows the pause threshold. Selecting **R3** brings back three independent slider routes. Selecting a different input leaves the routes you just viewed intact.
 
 Choose **Test**. Push a stick, squeeze a trigger or click a control on the drawing. The bright caps follow your hands. A gold ring marks the input being edited. **Follow** selects the last control used on the current layout. Selecting one yourself keeps its outputs in view while you play the others.
 
@@ -82,8 +90,21 @@ Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** fo
 
 Bindings work with the app closed. The layout and dead zone stay in this browser, separately from scenes and recordings. Earlier single-output layouts load automatically. Existing slider bindings retain full-speed Adjust. No controller name is saved. If storage is unavailable, the editor reports session-only changes. If gamepad access is unavailable, try opening the simulator directly over HTTPS or localhost. Keyboard controls keep working.
 
+## Reusing the controls
+
+The window [owns selection and Test](../src/ui/bindings-studio.ts). The drawing, rows and editor are independent Lit elements. None polls a device or writes to storage.
+
+| Element | Pass in | Listen for |
+| --- | --- | --- |
+| [`input-mirror`](../src/ui/input-mirror.ts) | `layout` (gamepad or keyboard), `selected`, a fresh `levels` map of source ID to 0–1 | `mirror-input` with a source and phase of press, release or select |
+| [`binding-outputs`](../src/ui/binding-outputs.ts) | A group of `rows` with a link, envelope and output signal, the input level, optional saved and live settings | `edit-output` with the row index |
+| [`binding-editor`](../src/ui/binding-editor.ts) | Routes, index (−1 for a new output), input level, saved and live settings | `save-binding`, `remove-binding` or `cancel-binding` |
+| [`signal-plot`](../src/ui/signal-plot.ts) | A response function from 0–1 to 0–1, label and optional live input and output | Read-only |
+
+Sens0R uses the same graph under **Map range → Exact values, scale and curve**. It plots the destination’s travel from quiet to peak, including the selected scale, curve and signed amount. The graph uses the instrument’s LCD colors. The [meter](../src/ui/signal-meter.ts), [slider search and value readout](../src/ui/route-fields.ts) use native controls and Lit templates. Sidechain shows the route amount and the saved → live value for each destination.
+
 ## Adding an adapter
 
 The [router](../src/controls/bindings.ts) takes a source ID and a level from zero to one. Send zero on release. Split a signed axis into two channels and release the previous direction when it crosses the center. Each connection has its own threshold or envelope. Motion, Hold and Adjust advance on display time, including while paused. The [temporary frame](../src/controls/control-frame.ts) applies Hold before scene modulation and keeps it out of saved settings.
 
-The [adapters](../src/controls/devices.ts) own device reads, source names, learning and validation of saved sources. A future MIDI adapter can use its own namespace, normalize note velocity and continuous controller values, and release only its own channels on disconnect. This version requests no MIDI access.
+The [adapters](../src/controls/devices.ts) own device reads and learning. [Channel names](../src/controls/input-names.ts) provide labels and validate saved IDs. A future MIDI adapter can use its own namespace, normalize note velocity and continuous controller values, and release only its own channels on disconnect. This version requests no MIDI access.

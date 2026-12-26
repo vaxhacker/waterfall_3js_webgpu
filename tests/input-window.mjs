@@ -1,3 +1,4 @@
+import { checkRouteDisplay } from './route-display.mjs'
 import { launcher } from './app-launcher.mjs'
 import { addEffect } from './rack-ui.mjs'
 import { strict as assert } from 'node:assert'
@@ -62,6 +63,23 @@ export async function checkInputWindow(app, page) {
   assert.equal(await input.locator('input-targets').count(),0)
   await button(sensor,'Add target').click()
   await sensor.getByLabel('Target',{exact:true}).selectOption('spray')
+  const preview = sensor.locator('section.route-panel')
+  const mapped = preview.getByRole('checkbox', { name:/Map range/ })
+  await mapped.check()
+  await preview.locator('summary').click()
+  await checkRouteDisplay(preview, '+40%')
+  const fields = await preview.locator('route-range .fields').boundingBox()
+  const graph = await preview.locator('figure.lcd').boundingBox()
+  assert.ok(graph.x >= fields.x + fields.width && Math.abs(graph.y - fields.y) < 1,
+    'Sens0R keeps its curve beside the exact values at desktop width')
+  const trace = preview.locator('signal-plot .trace')
+  const straight = await trace.getAttribute('d')
+  const curve = preview.getByRole('spinbutton',{name:'Curve'})
+  await curve.fill('2.5')
+  await curve.press('Enter')
+  assert.notEqual(await trace.getAttribute('d'),straight)
+  assert.deepEqual(await state(),original)
+  await mapped.uncheck()
   await button(sensor,'Add Spray connection').click()
   const linked = await state()
   assert.equal(linked.routes.spray & 16,16)
@@ -75,6 +93,8 @@ export async function checkInputWindow(app, page) {
   await sensor.getByLabel('Sidechain amount · Spray',{exact:true}).waitFor()
   assert.equal(await sensor.getByRole('tab',{name:'Matrix'}).getAttribute('aria-selected'),'true')
   await button(sensor,'Close Sens0R').click()
+  const target = input.locator('.link.target').filter({hasText:'Spray'})
+  assert.match(await target.innerText(), /\+40%.*→/)
   assert.deepEqual(await state(),linked)
   await button(input,'Close Input').click()
   await input.waitFor({state:'detached'})

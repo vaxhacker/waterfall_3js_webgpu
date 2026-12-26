@@ -1,0 +1,91 @@
+:host { display:flex; min-height:100px; flex:1; }
+.outputs {
+  overflow:auto;
+  flex:1;
+  min-height:100px;
+  padding-left:19px;
+  scrollbar-width:thin;
+  scrollbar-color:#506d74 transparent;
+  overscroll-behavior:contain;
+}
+.transfer { margin:17px 0 0; background:#0e1a20; padding:13px 15px; border-radius:7px; }
+.transfer signal-plot {
+  margin:8px auto;
+  color:var(--mint);
+  --plot-marker:var(--amber);
+  --plot-ground:var(--ink);
+}
+.transfer figcaption { display:flex; justify-content:space-between; font:600 13px ui-monospace,monospace; color:var(--amber); }
+.transfer b { color:var(--mint); }
+.output {
+  display:grid;
+  position:relative;
+  grid-template-columns:56px minmax(0,1fr) auto;
+  gap:8px 12px;
+  width:100%;
+  padding:12px 12px 10px;
+  align-items:center;
+  text-align:left;
+  margin:2px 0 10px;
+  background:var(--slate);
+  border-radius:9px;
+}
+.output .cable {
+  width:14px;
+  height:calc(100% + 12px);
+  position:absolute;
+  left:-14px;
+  top:-6px;
+  border-left:2px solid #43626a;
+}
+.output:first-child .cable { top:50%; height:calc(50% + 6px); }
+.output:last-of-type .cable { height:calc(50% + 6px); }
+.output:only-of-type .cable { height:0; }
+.cable::after {
+  content:"";
+  position:absolute;
+  top:calc(50% - 1px);
+  left:0;
+  width:12px;
+  height:2px;
+  background:#43626a;
+}
+.output:first-child .cable::after { top:-1px; }
+.output::before {
+  content:"";
+  position:absolute;
+  left:-19px;
+  top:calc(50% - 5px);
+  width:10px;
+  height:10px;
+  background:#57717b;
+  border:2px solid #132128;
+  border-radius:50%;
+  z-index:1;
+}
+.output[data-live]::before, .output[data-live] .cable::after { background:var(--mint); }
+.output:last-of-type:not(:only-of-type) .cable::after { top:calc(100% - 1px); }
+.output[data-live] { border-color:#479585; background:#193834; }
+.graph { display:grid; gap:5px; justify-items:center; color:var(--mint); font-size:11px; }
+.details, .amount { display:grid; gap:3px; color:var(--muted); font-size:12px; }
+.details b { font-size:15px; color:var(--paper); line-height:1.25; }
+.amount { text-align:right; }
+.amount b { font-size:17px; color:var(--amber); }
+.output[data-live] .amount small { color:var(--mint); }
+.output meter { grid-column:1/-1; height:3px; }
+.output:focus-visible { background:#405f70; color:white; }
+@container (width < 780px) {
+  :host { max-height:355px; flex:auto; }
+  .output { margin-bottom:7px; }
+  .transfer { margin-top:10px; padding:10px; }
+  .transfer signal-plot { --plot-height:105px; }
+}
+@container (width < 545px) {
+  .output { grid-template-columns:46px minmax(0,1fr) auto; padding:9px; gap:6px 8px; }
+  .graph span { font-size:10px; white-space:nowrap; }
+  .details b, .amount b { font-size:14px; }
+  .output .reading { font-size:11px; }
+}
+@container (width < 340px) {
+  .output { grid-template-columns:43px minmax(0,1fr) auto; }
+}

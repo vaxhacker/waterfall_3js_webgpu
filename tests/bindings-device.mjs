@@ -35,8 +35,8 @@ export async function checkBindings(app, page) {
     field.dispatchEvent(new Event('input', {bubbles:true}))
     field.dispatchEvent(new Event('change', {bubbles:true}))
   }, value)
-  const fits = () => ui.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('article, .rack, .editor, .face, .keyboard, .matrix')]
-    .every(node => node.scrollWidth <= node.clientWidth + 1))
+  const fits = () => ui.locator('article, .rack, .editor, input-mirror, .pad, .keyboard, .matrix, .outputs, .output, .display')
+    .evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1))
   await ui.getByText('Standard gamepad · test').waitFor()
   const hits = ui.locator('.pad-hit')
   assert.equal(await hits.count(), 25)
@@ -45,6 +45,38 @@ export async function checkBindings(app, page) {
     return cap.getRootNode().elementFromPoint(x+width/2,y+height/2) !== cap
   }).map(cap => cap.dataset.input)), [], 'all 25 contacts have distinct, reachable hit areas')
   assert.equal(await ui.locator('.output').count(), 3)
+  // Render a second, entirely disconnected panel. A live update must keep
+  // the contact that owns pointer capture and the rows that still exist.
+  assert.deepEqual(await ui.locator('binding-outputs').evaluate(async rack => {
+    const mirror = document.createElement('input-mirror')
+    const outputs = document.createElement('binding-outputs')
+    const events = []
+    mirror.addEventListener('mirror-input', e => events.push(e.detail.phase))
+    outputs.rows = rack.rows
+    document.body.append(mirror, outputs)
+    try {
+      await Promise.all([mirror.updateComplete, outputs.updateComplete])
+      const button = mirror.shadowRoot.querySelector('[data-input="pad:b0"]')
+      const row = outputs.shadowRoot.querySelectorAll('.output')[1]
+      mirror.levels = new Map([['pad:b0', 1]])
+      outputs.rows = rack.rows.slice(1)
+      await Promise.all([mirror.updateComplete, outputs.updateComplete])
+      const held = button.isConnected && button.hasAttribute('data-live')
+      button.dispatchEvent(new KeyboardEvent('keydown', {key:' '}))
+      button.dispatchEvent(new KeyboardEvent('keyup', {key:' '}))
+      button.dispatchEvent(new Event('lostpointercapture'))
+      button.click()
+      button.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'}))
+      mirror.layout = 'keyboard'
+      mirror.levels = new Map([['key:w', 1]])
+      await mirror.updateComplete
+      return [held, row === outputs.shadowRoot.querySelector('.output'), events,
+        mirror.shadowRoot.querySelector('[data-live]')?.dataset.input]
+    } finally {
+      mirror.remove()
+      outputs.remove()
+    }
+  }), [true, true, ['press','release','select','press','release'], 'key:w'])
   assert.ok(await fits())
   await click('All routes')
   const filter = ui.getByRole('searchbox', {name:'Filter bindings'})
@@ -54,6 +86,8 @@ export async function checkBindings(app, page) {
   await click('Back to outputs')
 
   await click('Test')
+  await click('Edit Increase Spray')
+  await range('Amount', 64)
   // A listener can embed the same editor. Both views report the same
   // signals and changes. Only hiding the view that began Test ends it.
   await app.evaluate(el => el.openInstrument('lisp'))
@@ -66,6 +100,11 @@ export async function checkBindings(app, page) {
   await embedded.getByRole('button', {name:'Edit Increase Spray', exact:true}).click()
   await embedded.getByRole('button', {name:'Unbind', exact:true}).click()
   await listener.getByRole('button', {name:/^Close /}).first().click()
+  await ui.getByRole('alert').filter({hasText:/changed in another view/}).waitFor()
+  assert.equal(await ui.getByRole('slider', {name:'Amount', exact:true}).inputValue(), '64')
+  assert.ok(await button('Save').isDisabled())
+  assert.ok(await button('Unbind').isDisabled())
+  await click('Cancel')
   await ui.getByText('2 outputs', {exact:true}).waitFor()
   assert.equal(await app.evaluate(el => el.devices.testing), true)
   await click('Reset')
@@ -105,7 +144,9 @@ export async function checkBindings(app, page) {
   assert.equal(await ui.evaluate(el => el.devices.level('pad:b11')), 0)
   await range('Test level', 60)
   assert.deepEqual(await sample({},[],7), initial)
-  await ui.getByText('60%', {exact:true}).waitFor()
+  await ui.locator('.digits').getByText('60%', {exact:true}).waitFor()
+  assert.equal(await ui.locator('.display meter').getAttribute('aria-valuetext'), '60%')
+  assert.equal(await ui.locator('.digits svg path').count(), 2)
   await click('Release')
   await sample({},[],32)
   await sample({0:1},[.91])
@@ -131,6 +172,10 @@ export async function checkBindings(app, page) {
   await sample()
   await click('+ Add output')
   await ui.getByRole('searchbox').fill('spray')
+  await sample({}, [.5], 2)
+  await sample()
+  assert.equal(await ui.getByRole('searchbox').inputValue(), 'spray')
+  assert.ok(await ui.getByRole('searchbox').evaluate(el => el.matches(':focus')))
   await destination.selectOption('+spray')
   await click('Late')
   await range('Amount', 40)
@@ -208,6 +253,15 @@ export async function checkBindings(app, page) {
   assert.equal((await sample()).paused, initial.paused)
   assert.ok(await fits())
   await click('Cancel')
+  await click('Change input')
+  await page.keyboard.press('x')
+  await ui.getByRole('button',{ name:'Replace', exact:true }).waitFor()
+  await app.evaluate(el => el.devices.bind('key:x', []))
+  await ui.getByText('An input changed in another view.', { exact:true }).waitFor()
+  assert.equal(await button('Replace').count(), 0)
+  assert.equal(await app.evaluate(el => el.devices.shortcut('left')), 'A')
+  await click('Cancel')
+  await source('key:a').click()
   await click('Change input')
   await page.keyboard.press('j')
   assert.match(await ui.locator('.prompt').innerText(), /replaces Scene JSON/)
