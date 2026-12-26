@@ -57,7 +57,7 @@ spring-pool {
 /* The pool paints its own Heat indicator. Removing the unused rotating
    pointer keeps its invisible corners out of the scrollable area. */
 .pool flow-slider::part(wheel)::after { content: none; }
-.side { grid-area: side; display: grid; gap: var(--gap); min-width: 0; }
+.side { grid-area: side; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); min-width: 0; }
 header { grid-area: head; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 strong {
   display: var(--rack-context, block);
@@ -80,6 +80,11 @@ strong b { color: #c5531f; }
 .level::before { background: #fff6df; }
 .back::before { background: #ffb52e; }
 em { display: var(--rack-context, inline); font-style: normal; font-weight: 700; color: #97380f; }
+.circuit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.caption { display: flex; gap: 2px 10px; flex-wrap: wrap; justify-content: space-between; font-size: 14px; }
+.caption span:first-child { font-weight: 700; }
+.caption span:last-child { color: #684425; }
+face-picker::part(trigger) { min-height: 40px; font: 700 16px/1.2 var(--desk-font); }
 .stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
 .bands { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
 picture-choice {

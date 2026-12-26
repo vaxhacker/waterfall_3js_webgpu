@@ -15,7 +15,7 @@ export function diodePair() {
   if (pair) return pair
   const size = 1024
   pair = Float64Array.from({ length: size + 1 }, (_, i) => {
-    const x = Math.min(64, 2 * i / (size - i))
+    const x = i === size ? 64 : Math.min(64, 2 * i / (size - i))
     let lo = 0, hi = x
     for (let j = 0; j < 32; j++) {
       const v = (lo + hi) * .5
