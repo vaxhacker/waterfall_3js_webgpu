@@ -1146,16 +1146,14 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   }
   let run=wetRun()&&r.source.x<3.5;
   var neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x>0.);
-  let early=run&&r.feed>-.7;
-  var visibility=1.;
   if(run){
     // The smooth tongue reaches further down where the water is deep.
     // Between two pulses there is none, and it must not cover ice.
     neck=1.-smoothstep(.0,.2,-r.feed-.07-.17*smoothstep(.3,.7,noise(vec2f(1.7*r.source.y,3.))+.3*(front-.5)));
-    // In sunlight the deep water stays closed longer, or its gaps flicker.
-    if(early){
-      visibility=shadow(p);
-      neck=max(neck,.7*visibility*(1.-smoothstep(.35,.7,t))*(1.-smoothstep(.3,.44,abs(r.coords.x))));
+    // Keep the deep water closed at the turn. A passing shadow should
+    // change the light, never cut an opening in the sheet.
+    if(r.feed>-.7){
+      neck=max(neck,.7*(1.-smoothstep(.35,.7,t))*(1.-smoothstep(.3,.44,abs(r.coords.x))));
     }
     neck*=smoothstep(0.,.25,pulse)*(1.-smoothstep(.4,.9,g.ice.x));
   }
@@ -1253,11 +1251,9 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   }
   let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),photoWater||treacle>0.||metal>0.||resin>0.);
   let v=normalize(eye-p);
-  if(!early){
-    visibility=shadow(p);
-    // For the same reason the veils in front of it, whose feed is -1, are thinner there.
-    if(run){alpha*=1.-.55*visibility*(1.-smoothstep(.35,.7,t));}
-  }
+  let visibility=shadow(p);
+  // Thin the front veils by the same amount in sun and shade.
+  if(run&&r.feed<-.7){alpha*=1.-.55*(1.-smoothstep(.35,.7,t));}
   var s=visibility;
   if(photoWater){
     s=sheetIrradiance(p,visibility,thickness,entrained,clump);
@@ -1557,9 +1553,12 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     }
   }
   color+=fireLight(p,n,v,color,0.15);
+  // Coverage holds the layers together in sunlight. Only blend the river
+  // surface into the very start of the turn, before the sheet falls free.
+  let surface=neck*(1.-smoothstep(0.,.12,t));
   return FallsBody(color,
     sat(alpha)*mix(select(0.96,0.73,r.layer>0.),1.,max(neck,whiteSolid)),
-    neck,t<.15 && photoWater,select(0.,max(.69*air*(1.-neck),whiteAir),photoWater),
+    surface,t<.15 && photoWater,select(0.,max(.69*air*(1.-surface),whiteAir),photoWater),
     visibility,speed,mix(1.,g.sand.y,finishShare(12.)));
 }
 

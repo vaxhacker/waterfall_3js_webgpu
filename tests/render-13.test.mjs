@@ -147,8 +147,28 @@ test('a paused change to the falls redraws the shadows of the plants it moves', 
   }
 })
 
-test('bare rim stones cast new shadows as side streams narrow, freeze or stop', () => {
+test('only an edited rocky lip adds a raised run to falls without a river', () => {
   const state = setup({ ...m.preset(0), quality: 'High', shadows: true, foliage: false, riverEnabled: false })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (change) => {
+    device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, { ...s, ...change }, 0)
+    const block = device.log.uniforms.find(u => u.length === globalsLength)
+    return readGlobal(block, 'channel')[0]
+  }
+  try {
+    assert.equal(Math.abs(draw({})), 0)
+    assert.ok(draw({ lipRocks: 92 }) < -3)
+    assert.equal(Math.abs(draw({ lipRocks: 0 })), 0)
+    assert.equal(draw({ riverEnabled: true, riverLength: 16 }), 16)
+    assert.equal(draw({ riverEnabled: true, riverLength: 16, lipRocks: 92 }), 16)
+  } finally {
+    close(state)
+  }
+})
+
+test('the short run and its rim stones cast new shadows as side streams narrow, freeze or stop', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, foliage: false, riverEnabled: false, lipRocks: 92 })
   const { s, output, rig, sim, device, renderer } = state
   const draw = (change) => {
     device.log.draws.length = 0
