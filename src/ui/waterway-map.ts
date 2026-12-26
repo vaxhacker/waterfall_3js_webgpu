@@ -4,7 +4,7 @@ import { match, type Route } from '../sim/waterway'
 // The section runs in the same order as the three controls below it.
 // Draw the resolved choices, including old scenes that follow their basin.
 const trees = (x: number, y: number, scale = 1) => svg`<g transform="translate(${x} ${y}) scale(${scale})">
-  ${[0, 16, 35, 53, 70, 88].map((at, i) => svg`<use href="#fir" x=${at} y=${i % 2 * 9}
+  ${[0, 16, 35, 53, 70, 88].map((at, i) => svg`<use href="#fir" transform=${`translate(${at} ${i % 2 * 6}) scale(${[.87,.62,.96,.71,.84,.55][i]})`}
     fill=${['#296059','#1c4947','#50826a'][i % 3]!}/>`)}
 </g>`
 const rail = (x: number, y: number) => svg`<g transform="translate(${x} ${y})" stroke="#db9840" stroke-width="3">
@@ -30,7 +30,7 @@ function river(source: ReturnType<typeof match>['source']) {
 function portal(entry: ReturnType<typeof match>['entry']) {
   switch (entry) {
     case 'Rock ledge': return svg`<path fill="#807856" d="M314 84l19 -9 24 3 21 14 -16 10 -38 -4Z"/>`
-    case 'Roman arch': return svg`<path d="M316 89V55a50 46 0 0 1 100 0V90" stroke="#775a3e" stroke-width="17" fill="none"/>
+    case 'Roman arch': return svg`<path fill="#42605a" d="M397 132l5 -43h26l16 41Z"/><path d="M316 89V55a50 46 0 0 1 100 0V90" stroke="#775a3e" stroke-width="17" fill="none"/>
       <path d="M316 89V55a50 46 0 0 1 100 0V90" stroke="#dcb577" stroke-dasharray="14 2" stroke-width="13" fill="none"/>
       <path d="M303 85h26M403 85h26M303 54h26M403 54h26" stroke="#efd3a1" stroke-width="6"/>`
     case 'Round tunnel': return svg`<circle cx="362" cy="48" r="41" fill="#284449" stroke="#758a86" stroke-width="11"/>

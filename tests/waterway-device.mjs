@@ -42,7 +42,7 @@ export async function checkWaterway(page) {
     }
     assert.equal(await host.locator('waterway-studio input').count(), 0)
     assert.equal(await button(/Shuffle|Lock |Save combination/).count(), 0)
-    for (const name of ['No river', 'Roman arch', 'Gorge']) assert.ok(await button(name).isVisible())
+    for (const name of ['No river', 'Roman arch', 'Gorge']) await button(name).waitFor({ state: 'visible' })
     await click('Roman arch')
     assert.deepEqual(await host.evaluate(el => el.edits), [{ waterwayEntry: 'Roman arch' }])
     assert.equal(await read('riverEnabled'), false)

@@ -107,7 +107,7 @@ class WaterwayStudio extends SettingsPanel {
         return html`<section role="group" aria-label=${labels[part]}>
           <h2>${labels[part]}</h2>
           <strong>${summary[i]}</strong>
-          ${list.map(name => html`<button class="choice" aria-pressed=${name === value}
+          ${list.map(name => html`<button class="choice" aria-label=${title(name)} aria-pressed=${name === value}
             data-setting=${name === list[0] ? fields[part] ?? nothing : nothing}
             ?data-preview=${plan && summary[i] === title(name) && value !== name}
             @click=${() => {
