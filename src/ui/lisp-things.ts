@@ -2,7 +2,8 @@ import { analogKeys, analogModels } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
 import { isEmpty, isList, isName, Name, show, sourceText, UnknownName, type Place, type Spend, type Value } from '../sim/lisp'
 import { mixerBuses, mixKey } from '../sim/mixer'
-import { assignable, channels, editMapping, fittingScale, type Channel, type Wiring } from '../sim/modulation'
+import { assignable, channels, fittingScale, type Channel, type Wiring } from '../sim/modulation'
+import { editRoute } from '../sim/routing'
 import { once } from '../sim/once'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
@@ -215,7 +216,7 @@ function plug(bench: Bench, { title, bit }: Source, links: ReadonlyMap<Parameter
     if (sameLink(link, linkOf(bit, wiring, key))) continue
     // The app's own edit copies all connections.
     bench.spend(size)
-    wiring = { ...wiring, ...editMapping(wiring, { key, bit, amount: share(link.amount), range: link.range }) }
+    wiring = { ...wiring, ...editRoute(wiring, { key, bit, amount: share(link.amount), range: link.range }) }
   }
   bench.alter(wiring)
   bench.tell(title, (last) => {

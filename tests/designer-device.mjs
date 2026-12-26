@@ -307,11 +307,8 @@ export async function checkDesigner(page) {
     assert.equal(await read('lip'), 1.06)
     const sidechain = control('button', 'Sidechain · Lip width')
     await sidechain.press('ArrowDown')
-    const popover = control('group', 'Sidechain mapping · Lip width')
-    await popover.waitFor({ state: 'visible' })
-    const box = await popover.boundingBox()
-    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'SC editor fits the viewport')
-    await page.keyboard.press('Escape')
+    assert.equal(await control('group', 'Sidechain mapping · Lip width').count(), 0)
+    assert.deepEqual(await host.evaluate(el => el.maps.at(-1)), { key: 'lip', bit: 16 })
     await toggleSidechain(sidechain)
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
     // Rock under the falls is cut to their width, so modulation rests there.
@@ -327,9 +324,10 @@ export async function checkDesigner(page) {
     await free.press('ArrowDown')
     assert.equal(await maps(), mapping, 'nothing connects')
     assert.equal(await control('group', 'LFO A mapping · Lip width').count(), 0)
-    assert.match(await mapped.getAttribute('aria-description'), /rests here.*Click to disconnect\.$/)
+    assert.match(await mapped.getAttribute('aria-description'), /rests here/)
     assert.equal(await mapped.getAttribute('aria-disabled'), null)
     await mapped.click()
+    await control('button', 'Disconnect').click()
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 2 })
     // The rock leads the water, so the dials that shape a free fall rest and say so.
     const rests = (key) => host.evaluate((el, key) => el.shadowRoot.querySelector('designer-screen').parentElement.parentElement

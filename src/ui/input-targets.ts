@@ -2,7 +2,8 @@ import { ownerIcon } from './app-activity'
 import { instrumentFor, instruments } from './instrument-catalog'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { assignable, editMapping } from '../sim/modulation'
+import { assignable } from '../sim/modulation'
+import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { scoreSource, isPictureLane, pictureTarget, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
@@ -31,10 +32,11 @@ type Selection = SidechainValue & { key: Parameter }
 export class InputTargets extends SettingsPanel {
   static override properties = {
     chain: { attribute: false }, version: { type: Number }, base: { attribute: false }, paused: { type: Boolean },
-    sensor: { type: Boolean }, origin: { type: Number },
+    matrix: { type: Boolean, reflect: true }, sensor: { type: Boolean }, origin: { type: Number },
     playing: { type: Boolean }, picking: { state: true }, selection: { state: true }, search: { state: true },
   }
   static override styles = [...super.styles, styles, routes]
+  declare matrix: boolean
   declare sensor: boolean
   declare origin?: ChainLane | 0
   declare chain: Sidechain
@@ -50,7 +52,7 @@ export class InputTargets extends SettingsPanel {
   private returning: Parameter | undefined
 
   protected override willUpdate(changes: Map<PropertyKey,unknown>) {
-    if (!changes.has('origin') || !this.editing) return
+    if (this.matrix || !changes.has('origin') || !this.editing) return
     // A preview belongs to the bank in which it was opened. Switching
     // banks should never repurpose a target or expose a linked instrument.
     if (isPictureLane(Number(changes.get('origin'))) !== this.picture) {
@@ -62,11 +64,10 @@ export class InputTargets extends SettingsPanel {
     }
   }
   private connection(key: Parameter): Selection {
-    const s = this.base
-    return { key, amount: s.routeAmounts[key]?.[16] ?? 1, lane: s.chainLanes[key] ?? 0, range: s.routeRanges[key]?.[16] }
+    return sidechainConnection(this.base, key)
   }
-  private owns(lane: number) { return !!this.sensor === sensorRoute(lane, this.chain?.mode === 'Water') }
-  private get picture() { return isPictureLane(this.origin ?? 0) }
+  private owns(lane: number) { return this.matrix || sensorRoute(lane, this.chain?.mode === 'Water') }
+  private get picture() { return !this.matrix && isPictureLane(this.origin ?? 0) }
   private keys() {
     return routeKeys(this.base).filter(key => {
       const lane = this.base.chainLanes[key] ?? 0
@@ -99,7 +100,10 @@ export class InputTargets extends SettingsPanel {
     if (!key) { this.selection = undefined; return }
     const [, low, high] = controls[key]
     const upper = this.base[key] > low + 0.77 * (high - low)
-    const lane = this.origin ?? 0
+    const suggested = this.origin ?? 0
+    const lane = this.matrix && !this.picking
+      ? this.base.chainLanes[key] ?? (isPictureLane(suggested) && !pictureTarget(key) ? 0 : suggested)
+      : suggested
     const amount = upper !== (depthFor(this.base, lane) < 0) ? -0.4 : 0.4
     this.selection = this.connected(key) ? this.connection(key) : { key, lane, amount, range: undefined }
   }
@@ -129,23 +133,20 @@ export class InputTargets extends SettingsPanel {
   }
   private write({ key, amount, range, lane }: Selection) {
     const active = this.connected(key)
-    const patch = editMapping(this.base, { key, bit: 16, amount, lane, range: range ?? null })
+    const patch = editRoute(this.base, { key, bit: 16, amount, lane, range: range ?? null })
     this.commit((active ? 'Edit ' : 'Add ') + targetLabel(this.base, key), patch)
-    if (!active) void this.back(key)
+    if (!active) {
+      if (this.matrix) this.origin = lane
+      void this.back(key)
+    }
   }
   private reconnect(key: Parameter) {
-    this.commit('Reconnect ' + targetLabel(this.base, key), {
-      routes: { ...this.base.routes, [key]: (this.base.routes[key] ?? 0) | 16 },
-    })
+    this.commit('Reconnect ' + targetLabel(this.base, key), setConnection(this.base, key, 16, true))
     void this.back(key)
   }
   private unmap(key: Parameter) {
     const keys = this.keys(), i = keys.indexOf(key)
-    const routes = { ...this.base.routes }
-    const mask = (routes[key] ?? 0) & ~16
-    if (mask) routes[key] = mask
-    else delete routes[key]
-    this.commit('Remove ' + targetLabel(this.base, key), { routes })
+    this.commit('Remove ' + targetLabel(this.base, key), setConnection(this.base, key, 16, false))
     void this.back(keys[i + 1] ?? keys[i - 1])
   }
   private status(key: Parameter) {
@@ -177,6 +178,27 @@ export class InputTargets extends SettingsPanel {
     const label = targetLabel(this.base, key)
     const status = this.status(key)
     const tip = 'Saved value → live value with all automation. Edit the ' + signalName(lane, this.chain?.mode) + ' connection.'
+    if (this.matrix) {
+      const index = sensorIndex(lane)
+      const meter = index >= 0 ? this.chain?.sensorReading(index) : undefined
+      const value = meter && !this.paused ? isTrigger(lane) ? meter.trigger : meter.level : undefined
+      return html`<div class="connection" ?data-trigger=${isTrigger(lane)}>
+        <button class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
+          aria-description=${tip} @click=${() => this.open(key)}>
+          <span class="source">${signalName(lane, this.chain?.mode)}
+            ${value === undefined ? nothing : html`<meter min="0" max="1" .value=${value} aria-label="Signal level"></meter>`}
+          </span>
+          <span><b>${ownerIcon(key)}${label}</b>
+            <small>${display(key,this.base[key])} → ${display(key,this.settings[key])}
+              ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small></span>
+        </button>
+        <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
+          @edit-amount=${(e: CustomEvent<number>) => {
+            if (this.connected(key)) this.write({ ...this.connection(key), amount: e.detail })
+          }}></route-amount>
+        <button class="remove" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>×</button>
+      </div>`
+    }
     const detector = sensorIndex(lane)
     if (this.sensor && detector >= 0) {
       const app = instrumentFor(key, this.base)
@@ -218,6 +240,21 @@ export class InputTargets extends SettingsPanel {
   }
   private list() {
     const keys = this.keys()
+    if (this.matrix) {
+      const lane = (key: Parameter) => this.base.chainLanes[key] ?? 0
+      keys.sort((a,b) => lane(a) - lane(b))
+      return html`<div class="matrix-head">
+        <chain-lane choosing .lane=${this.origin ?? 0}
+          @lane-change=${(e: CustomEvent<ChainLane | 0>) => { this.origin = e.detail }}></chain-lane>
+        <button id="add" class="primary" @click=${() => this.open()}>Add target</button>
+      </div>
+      ${keys.length ? html`<div class="headings" aria-hidden="true">
+          <span>Source</span><span>Destination · ${keys.length}</span><span>Amount</span></div>
+        <div class="connections" role="group" aria-label="Sidechain mappings">
+          ${repeat(keys, key => key, key => this.row(key))}</div>
+        <small>Select a row for the source and range. Drag an amount or click its value to type.</small>`
+        : html`<small>Choose a source and add a target. Use a level for continuous movement or a trigger for a pulse.</small>`}`
+    }
     if (this.sensor) keys.sort((a, b) => Number(b.startsWith('audio')) - Number(a.startsWith('audio')))
     const moving = this.picture ? [] : keys.filter(key => !this.status(key) && Math.abs(this.settings[key] - this.base[key]) > 1e-6)
     const name = this.sensor ? signalName(this.origin ?? 0, this.chain?.mode) : ''
@@ -248,7 +285,7 @@ export class InputTargets extends SettingsPanel {
     </div>`
   }
   private picker() {
-    const targets = !this.picture ? this.results
+    const targets = !isPictureLane(this.origin ?? 0) ? this.results
       : this.results === quick ? pictureQuick : this.results.filter(pictureTarget)
     return html`<div class="field-pair">
       <label>Find a control
@@ -264,8 +301,8 @@ export class InputTargets extends SettingsPanel {
         <select id="target" aria-label="Target" @change=${(e: Event) => this.choose((e.currentTarget as HTMLSelectElement).value as Parameter)}>
           <option value="" .selected=${!this.selection} disabled>${targets.length ? 'Choose target…' : 'No matching controls'}</option>
           ${targets.map(key => html`<option value=${key} .selected=${this.selection?.key === key}
-            ?disabled=${this.picture && this.connected(key) && !isPictureLane(this.base.chainLanes[key] ?? 0)}
-            >${targetLabel(this.base, key)}${this.connected(key) ? ' · Linked' : ''}</option>`)}
+            ?disabled=${this.connected(key)}
+            >${targetLabel(this.base, key)}${this.connected(key) ? ' · Linked to ' + signalName(this.base.chainLanes[key] ?? 0, this.chain?.mode) : ''}</option>`)}
         </select>
       </label>
     </div>`
@@ -274,8 +311,9 @@ export class InputTargets extends SettingsPanel {
     const { key } = selection
     const active = this.connected(key)
     const saved = this.connection(key)
+    if (active && this.picking) return html`<small role="status">Already linked. Return to the list to edit this connection.</small>`
     if (active && (!this.owns(saved.lane) || (this.picture && !isPictureLane(saved.lane)))) {
-      const owner = sensorRoute(saved.lane, this.chain?.mode === 'Water') ? 'Sens0R' : 'Input'
+      const owner = 'Sens0R matrix'
       return html`<section class="line"><span>${targetLabel(this.base, key)} · ${signalName(saved.lane, this.chain?.mode)}</span>
         <button class="link" @click=${() => emit(this, 'open-input', {target: key})}>${owner} ↗</button></section>`
     }
@@ -303,7 +341,7 @@ export class InputTargets extends SettingsPanel {
       <sidechain-fields .label=${label} .base=${this.base} .param=${key} .picturesOnly=${this.picture}
         .value=${active ? saved : selection} @sc-edit=${(e: CustomEvent<SidechainValue>) => this.edit(e.detail)}></sidechain-fields>
       ${!scoreSource(lane) && sensorIndex(lane) < 0 && !mode ? html`<small>Waiting for input.</small>` : nothing}
-      ${!this.owns(lane) ? html`<small>${this.sensor ? 'Input' : 'Sens0R'} will list this connection.</small>` : nothing}
+      ${!this.owns(lane) ? html`<small>The Sens0R matrix will list this connection.</small>` : nothing}
       ${active ? html`<button @click=${() => this.unmap(key)}>Remove ${label} connection</button>` : nothing}
     </section>`
   }

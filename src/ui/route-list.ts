@@ -1,9 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { channels, destination, selectLane } from '../sim/modulation'
+import { channels, destination } from '../sim/modulation'
 import { isMacro, macroKeys } from '../sim/macro-dials'
-import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
-import './chain-lane'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { emit, lfoColors } from './fields'
 import { foundation } from './foundation'
 import routeStyles from './styles/route-list.css'
@@ -17,14 +16,12 @@ export class RouteList extends LitElement {
     routes: { attribute: false },
     macroMap: { attribute: false },
     amounts: { attribute: false },
-    lanes: { attribute: false },
     sidechain: { type: Boolean },
     live: { attribute: false },
   }
   declare routes: Settings['routes']
   declare macroMap?: Settings['macroMap']
   declare amounts?: Settings['routeAmounts']
-  declare lanes?: Settings['chainLanes']
   declare sidechain: boolean
   declare live?: Settings
   static override styles = [...foundation, routeStyles]
@@ -47,18 +44,18 @@ export class RouteList extends LitElement {
         ({ name, key, bit, color }) => {
           const slot = isMacro(key) && this.macroMap?.[macroKeys.indexOf(key)]
           const label = slot ? destination(key) + ' · ' + slot.label : destination(key)
-          const remove = (this.sidechain ? 'Remove sidechain from ' : 'Unmap ' + name + ' from ') + label
+          const action = (this.sidechain ? 'Open Sens0R for ' : 'Unmap ' + name + ' from ') + label
           const percent = Math.round((this.amounts?.[key]?.[bit] ?? 1) * 100)
           const amount = (percent > 0 ? '+' : '') + percent + '%'
           const [, , , step, unit] = controls[key]
           const digits = Math.max(0, Math.min(3, String(step).split('.')[1]?.length ?? 0))
-          const button = html`<button
+          return html`<button
             type="button"
             class=${this.live ? 'active' : ''}
             style=${'--signal:' + color}
-            aria-label=${remove}
-            aria-description=${'Amount ' + amount + '. Activate to disconnect. To adjust, ' +
-              (this.sidechain ? 'open SC' : 'hold ' + name) + ' beside the slider or press ↓ on it.'}
+            aria-label=${action}
+            aria-description=${'Amount ' + amount + '. ' + (this.sidechain ? 'Edit in the Sens0R matrix.'
+              : 'Activate to disconnect. Drag ' + name + ' beside the slider to adjust its amount.')}
             @click=${() => emit(this, 'map-lfo', { key, bit })}
           >
             ${this.sidechain ? label : name + ' → ' + label}
@@ -68,16 +65,8 @@ export class RouteList extends LitElement {
                 : this.amounts
                   ? html`<span>${amount}</span>`
                   : nothing
-            } ×
+            } ${this.sidechain ? '↗' : '×'}
           </button>`
-          if (!this.sidechain) return button
-          return html`<div class="connection">
-            <chain-lane compact .label=${label} .lane=${this.lanes?.[key]}
-              @lane-change=${(e: CustomEvent<ChainLane | 0>) =>
-                emit(this, 'tune', selectLane(this.lanes ?? {}, key, e.detail))}
-            ></chain-lane>
-            ${button}
-          </div>`
         },
       )}
     </div>`
