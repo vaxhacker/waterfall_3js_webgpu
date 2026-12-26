@@ -52,7 +52,7 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
 function render(patch, seconds, rate = 32000) {
   const frame = { ...initial, ...patch }
   const unit = patch.comb ? m.combKernel(rate, { ...frame, audioCombMix: 100, audioCombDamp: 0, audioCombSpread: 0 }, m.combChords)
-    : m.echoKernel(rate, frame, m.echoTime, m.echoMasks)
+    : m.echoKernel(rate, frame, m.echoTime, m.transport)
   const l = new Float32Array(Math.ceil(rate * seconds)), r = new Float32Array(l.length)
   const impulse = new Float32Array(128)
   impulse[0] = .25
@@ -118,6 +118,34 @@ function worklet(source, patch) {
   })
   return new Processor({ processorOptions: { ...initial, ...patch } })
 }
+
+test('The three deck profiles drive the same delays in the worklet and on the bench', () => {
+  assert.equal(m.transport.decks.length, m.echoModels.length)
+  const prints = m.echoModels.map((_, audioEchoModel) => {
+    const frame = { ...initial, audioDubModel: 2, audioEchoModel, audioEchoMode: 0, audioEchoTime: 25,
+      audioEchoFeedback: 72, audioEchoCross: 0, audioEchoAge: 80 }
+    const direct = m.echoKernel(48000, frame, m.echoTime, m.transport)
+    const unit = worklet(m.dubSource, frame)
+    const x = new Float32Array(128), zero = new Float32Array(128)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    const left = new Float32Array(128), right = new Float32Array(128)
+    let peak = 0
+    const energy = []
+    for (let i = 0; i < 72; i++) {
+      x[0] = i ? 0 : .75
+      direct.process(i * 128 / 48000, x, zero, left, right)
+      unit.process([[x, zero]], [[l, r]])
+      assert.deepEqual(l, left)
+      assert.deepEqual(r, right)
+      peak = Math.max(peak, ...r)
+      energy.push(l.reduce((sum, n) => sum + n * n, 0))
+    }
+    assert.equal(peak > 0, audioEchoModel === 2, 'only the worn mono deck folds the input')
+    assert.ok(energy.some(e => e > .01))
+    return energy
+  })
+  for (const [i, a] of prints.entries()) for (const b of prints.slice(i + 1)) assert.notDeepEqual(a, b)
+})
 
 test('Each emulation has a distinct impulse response and a silent unexcited input', () => {
   const prints = m.dubModels.map((_, audioDubModel) => {

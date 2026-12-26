@@ -1,10 +1,8 @@
 /** AUDIOWARMER in the mixer: one big pool to heat, and a few stones around it. */
 import { html, nothing } from 'lit'
-import { warmModel, warmModels, type WarmModel } from '../sim/audiowarmer-color'
+import { warmModel, type WarmModel } from '../sim/audiowarmer-color'
 import { audiowarmer, warmPresets, type WarmKey } from '../sim/audiowarmer-design'
 import { warmthChoices, warmthFace, warmthKind } from './audiowarmer-face'
-import { emit } from './events'
-import './face-picker'
 import { MeteredInsert } from './insert-status'
 import './maker-mark'
 import { choicePath, type PictureOption } from './picture-choice'
@@ -25,11 +23,9 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
   protected get unit() { return this.audio?.warmth?.(this.track) }
   protected override get mix() { return this.settings[this.keys.audioWarmMix] }
 
-  private readonly preview = (id: WarmModel) => warmthFace(id, this.settings[this.keys.audioWarmDrive])
-  private choose(event: CustomEvent<WarmModel>) {
-    event.stopPropagation()
-    const model = warmModels.indexOf(event.detail)
-    if (model >= 0) this.pick('audioWarmModel', model)
+  private readonly circuits = {
+    options: warmthChoices,
+    preview: (id: WarmModel) => warmthFace(id, this.settings[this.keys.audioWarmDrive]),
   }
   private readonly tell = (level: number, squeeze: number) => {
     const [into, back] = this.renderRoot.querySelectorAll('.read b')
@@ -63,10 +59,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
               <span>Vintage model</span>
               <span>${warmthKind(model)}</span>
             </div>
-            <face-picker label="AUDIOWARMER model" .setting=${k.audioWarmModel}
-              .hint=${audiowarmer.advice.audioWarmModel} .value=${model} .options=${warmthChoices}
-              .preview=${this.preview} @focusin=${() => emit(this, 'focus-mix', k.audioWarmModel)}
-              @choose=${this.choose}></face-picker>
+            ${this.modelPicker('audioWarmModel', this.circuits, 'AUDIOWARMER model')}
             ${this.routing(k.audioWarmModel, 'Vintage model')}
           </div>
           <div class="stones">${this.knobs('audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed')}</div>

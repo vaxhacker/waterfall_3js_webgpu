@@ -156,6 +156,33 @@ export async function checkSpaceInserts(mixer) {
   await power.click()
   await cut.click()
   assert.deepEqual(await settings(), [0, 0, 2, 8, 0, 45, 0, 57])
+
+  // Browsing a model only draws it. Enter commits to this one control.
+  const preview = async (device, label, name, field, index) => {
+    const trigger = device.getByRole('combobox', { name: label, exact: true })
+    assert.equal(await trigger.getAttribute('data-setting'), field)
+    const read = () => device.evaluate((el, key) => el.settings[key], field)
+    const previous = await read()
+    await trigger.click()
+    await trigger.press('End')
+    const face = device.locator('face-picker app-preview .screen[inert]')
+    await face.getByText(name, { exact: true }).waitFor({ state: 'attached' })
+    assert.equal(await face.locator('canvas').count(), 1)
+    assert.equal(await read(), previous)
+    await trigger.press('Escape')
+    assert.equal(await read(), previous)
+    await trigger.press('End')
+    await trigger.press('Enter')
+    assert.equal(await read(), index)
+  }
+  await preview(dub, 'Vintage emulation', 'Worn tape · Mono', 'audioFxFallsEchoModel', 2)
+  await preview(dub, 'Playback heads', 'Spring only', 'audioFxFallsEchoMode', 11)
+  await preview(comb, 'Voicing', 'Steel cluster', 'audioFxFallsCombVoice', 3)
+  await dub.getByRole('combobox', { name: 'SPACEDUB preset' }).selectOption({ label: 'Deep space · 1968' })
+  await preview(dub, 'Emulation', 'ME-201 · Space Echo', 'audioFxFallsDubModel', 2)
+  await dub.getByRole('combobox', { name: 'SPACEDUB preset' }).selectOption({ label: '201 · Sound system' })
+  await comb.getByRole('combobox', { name: 'Comb filter preset' }).selectOption({ label: 'Minor rain' })
+  assert.deepEqual(await settings(), [0, 0, 2, 8, 0, 45, 0, 57])
 }
 
 export async function checkRack(page) {

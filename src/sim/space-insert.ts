@@ -1,4 +1,4 @@
-import { combChords, echoMasks, echoTime, type SpaceFrame } from './space-design'
+import { combChords, echoTime, echoTransport, type SpaceFrame } from './space-design'
 import { combKernel } from './comb-filter'
 import { cloudKernel } from './spacedub'
 import { echoKernel } from './space-echo'
@@ -8,8 +8,8 @@ import { stripProcessor, stripWorklet } from './strip-worklet'
  * engine outside the transition. Reset its history without clearing a tape
  * several seconds long in the middle of an audio quantum. */
 export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloudKernel, echo: typeof echoKernel,
-  clock: typeof echoTime, masks: readonly number[]) {
-  const room = cloud(rate, initial), tape = echo(rate, initial, clock, masks)
+  clock: typeof echoTime, transport: ReturnType<typeof echoTransport>) {
+  const room = cloud(rate, initial), tape = echo(rate, initial, clock, transport)
   const altL = new Float32Array(128), altR = new Float32Array(128), meter = new Float32Array(1)
   let target = +(Math.round(initial.audioDubModel) === 2), blend = target
   const smooth = 1 - Math.exp(-1 / (.012 * rate))
@@ -50,7 +50,7 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
 }
 const dubName = 'cascade-spacedub', combName = 'cascade-comb'
 export const dubSource = () => stripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,
-  ${cloudKernel.toString()},${echoKernel.toString()},${echoTime.toString()},${JSON.stringify(echoMasks)})`)
+  ${cloudKernel.toString()},${echoKernel.toString()},${echoTime.toString()},(${echoTransport.toString()})())`)
 export const combSource = () => stripProcessor(combName, `(r,s)=>(${combKernel.toString()})(r,s,${JSON.stringify(combChords)})`)
 export const dubInsert = stripWorklet<SpaceFrame>({
   processor: dubName, source: dubSource, readings: 1,

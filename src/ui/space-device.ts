@@ -1,10 +1,11 @@
 import { html, nothing } from 'lit'
 import { insertOwners } from '../sim/insert-design'
-import { combVoices, dubModels, echoClocks, echoHeads, echoModels, echoModes, echoTime,
+import { combVoices, dubModels, echoClocks, echoHeads, echoTime,
   spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '../sim/space-design'
 import type { Field } from './fields'
 import { MeteredInsert } from './insert-status'
 import { noteHz } from './space-display'
+import { chordMenu, deckMenu, dubMenu, headMenu } from './space-menu'
 import './space-pad'
 import style from './styles/space-device.css'
 
@@ -57,10 +58,10 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
       ${both ? html`<button class="inspect" @click=${() => { this.inspectBoth = false }}>
         Editing both banks · Show active only</button>` : nothing}
       <div class="selectors" ?data-tape=${tape || both}>
-        ${comb ? this.choice('audioCombVoice', combVoices) : this.choice('audioDubModel', dubModels)}
+        ${comb ? this.model('audioCombVoice', chordMenu) : this.model('audioDubModel', dubMenu)}
         ${tape || both ? html`
-          ${this.choice('audioEchoModel', echoModels)}
-          ${this.choice('audioEchoMode', echoModes)}
+          ${this.model('audioEchoModel', deckMenu)}
+          ${this.model('audioEchoMode', headMenu)}
           ${this.choice('audioEchoClock', echoClocks)}` : nothing}
       </div>
       <space-pad .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
