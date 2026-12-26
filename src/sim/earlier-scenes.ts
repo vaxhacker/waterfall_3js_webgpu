@@ -46,6 +46,10 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     longitude: 26, latitude: 19.1, planet: 9.7,
   },
   'Havasu Falls': { zoneSheetSaturation: 0, efflorescence: 0.94, mineralHeight: 1.18, frameX: 0.61, frameYaw: -18 },
+  'A School of Lanterns': {
+    shelter: 'Landscape', bankStart: 1.8, reach: 1, fallFlare: 1.16,
+    frameX: -0.72, frameYaw: -5, fov: 52,
+  },
   // Until 1.11.0 these lighthouses stood in the cliff. Whoever moved one along a
   // single axis still finds it there.
   'Escape Key Observatory': { signalTower: 0.88, towerX: -5.21, towerZ: -4.33 },
@@ -53,6 +57,7 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'A Place for the Mist': { signalTower: 0.96, towerX: -5.21, towerZ: -4.33 },
   'Tide at Daybreak': { signalTower: 0.98, towerX: -5.21, towerZ: -4.33 },
   'The Pier Keeps Time': {
+    frameX: -1.6, frameRadius: 16,
     signalTower: 1, towerX: -6.2, towerZ: -1,
     keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
   },
