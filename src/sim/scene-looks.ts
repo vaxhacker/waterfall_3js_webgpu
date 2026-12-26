@@ -58,9 +58,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // The sky, from the ground and from a window
   'Escape Key Observatory': 'Crimson',
   'The Threadbare Sky': 'Crimson',
-  'A Wizard’s Palace': 'Crimson',
-  'The Missing Astronomer': 'Crimson',
-  'Winter Orrery': 'Crimson',
   'Runway beneath the Tide': 'Crimson',
 
   // Film, print and paper
@@ -262,4 +259,11 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Soft Landing': 'Crimson',
   'Do Not Look Up': 'Lava',
   'Step Back, Please': 'Ice',
+
+  // Synesthesia
+  'The Beacon Holds Its Breath': 'Space',
+  'A Sliver of Cyan': 'Ice',
+  'Bellows Below the Falls': 'Lava',
+  'Through the Spokes': 'Champagne',
+  'The Red Comes Back': 'Crimson',
 }

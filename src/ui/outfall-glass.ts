@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { type OutfallLiquid, OutfallMonitor, type OutfallShot } from '../gpu/outfall-monitor'
-import { type OutfallView, outfallView, pipe, PulseCount, shownAt, waterAt } from '../gpu/outfall-view'
+import { type OutfallView, outfallView, pipe, shownAt, waterAt } from '../gpu/outfall-view'
 import { controls } from '../sim/settings'
 import { DrawingDrag } from './drawing-drag'
 import { emit } from './events'
@@ -56,12 +56,10 @@ export function floatSets(view: OutfallView, x: number, y: number): { flocSize: 
 export class OutfallGlass extends SceneGlass {
   static override styles = [super.styles, styles]
   static override properties = {
-    liquid: { attribute: false }, pulses: { attribute: false }, clump: { type: Number }, travel: { type: Number }, idle: {}, sees: { state: true },
+    liquid: { attribute: false }, clump: { type: Number }, travel: { type: Number }, idle: {}, sees: { state: true },
   }
   /** What the picture shows, with automation. */
   declare liquid: OutfallLiquid
-  /** Counts the pulses, for the picture and for whatever stands beside it. */
-  declare pulses: PulseCount
   /** The values that a drag starts from. */
   declare clump: number
   declare travel: number
@@ -73,8 +71,7 @@ export class OutfallGlass extends SceneGlass {
 
   constructor() {
     super()
-    this.liquid = { sewage: 1, toxic: 1, scum: 0, clump: 1, sludge: 0, glow: 0, flecks: 0, pulse: 0, rate: 1, travel: 0 }
-    this.pulses = new PulseCount()
+    this.liquid = { sewage: 1, toxic: 1, scum: 0, clump: 1, sludge: 0, glow: 0, flecks: 0, pulse: 0, travel: 0 }
     this.clump = 1
     this.travel = 0
     this.sees = outfallView(1.8)
@@ -85,7 +82,6 @@ export class OutfallGlass extends SceneGlass {
       outfall: 'example',
       size: () => this.size,
       liquid: () => this.liquid,
-      pulses: () => this.pulses,
       drift: { x: 0, z: 0 },
       failed: () => { this.failed = true },
       open: (canvas) => new OutfallMonitor(canvas, shot),

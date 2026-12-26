@@ -3,15 +3,24 @@ import type { LandPart } from '../sim/land-parts'
 interface Declaration {
   text: string
   name?: string | undefined
+  fn: boolean
   uses: ReadonlySet<string>
+  calls: ReadonlySet<string>
 }
 
 const comments = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g
-const heading = /^\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:fn|struct|const|override|alias|var(?:<[^>]*>)?)\s+(\w+)/
+const heading = /^\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:(fn)|struct|const|override|alias|var(?:<[^>]*>)?)\s+(\w+)/
 const parsed = new Map<string, readonly Declaration[]>()
 
 function declaration(text: string): Declaration {
-  return { text, name: heading.exec(text)?.[1], uses: new Set(text.match(/[A-Za-z_]\w*/g)) }
+  const head = heading.exec(text)
+  // WGSL functions can only be called. A local named "finish" in bloom,
+  // for example, must not bring in the whole final color pass.
+  return {
+    text, name: head?.[2], fn: !!head?.[1],
+    uses: new Set(text.match(/(?<![\w.])[A-Za-z_]\w*/g)),
+    calls: new Set(text.match(/\b[A-Za-z_]\w*(?=\s*\()/g)),
+  }
 }
 
 /** Split a shader file at the end of each top-level function, struct or value. */
@@ -34,49 +43,99 @@ function declarations(file: string) {
   return result
 }
 
-/** What some water or some land needs, and the rest is compiled without. */
-export type Part = 'stain' | 'slide' | LandPart
+/** Features omitted from a shader when the pass cannot use them. */
+export type Part = 'stain' | 'slide' | LandPart | 'flooding' | 'drawing' | 'realSheet' | 'surges'
+  | 'sky' | 'lighting' | 'water' | 'spray'
+
+/** Keep the definition in the original position, including when another
+ * declaration still calls it from outside the guarded blocks. */
+function replacements(...bodies: string[]) {
+  const values = new Map<string, Declaration>()
+  for (const body of bodies) {
+    const item = declaration(`\n${body}`)
+    if (!item.name) throw Error('Unnamed shader replacement')
+    values.set(item.name, item)
+  }
+  return values
+}
 
 /** Where a shader asks for each part, always as `if(…){…}`, and what the
  * question becomes without it. Fixed there, so that no pipeline has to set a
  * switch that its shader may not reach any more. */
-const parts: Record<Part, { asks: RegExp; name: string; never: Declaration }> = {
-  stain: { asks: /\bif\((?=stained\w*\(\)\)\{)/, name: 'stainedWater', never: declaration('\nconst stainedWater=false;') },
-  lake: { asks: /\bif\((?=atLake\(\)(?:&&|\)\{))/, name: 'atLake', never: declaration('\nfn atLake()->bool{return false;}') },
-  objects: { asks: /\bif\((?=hasObjects\(\)(?:&&|\)\{))/, name: 'hasObjects', never: declaration('\nfn hasObjects()->bool{return false;}') },
-  slide: { asks: /\bif\((?=bySlide\(\)\)\{)/, name: 'bySlide', never: declaration('\nfn bySlide()->bool{return false;}') },
+const parts: Record<Part, { asks: RegExp; replace?: ReadonlyMap<string, Declaration> }> = {
+  stain: { asks: /\bif\((?=stained\w*\(\)\)\{)/, replace: replacements('const stainedWater=false;') },
+  lake: { asks: /\bif\((?=atLake\(\)(?:&&|\)\{))/, replace: replacements('fn atLake()->bool{return false;}') },
+  objects: { asks: /\bif\((?=hasObjects\(\)(?:&&|\)\{))/, replace: replacements('fn hasObjects()->bool{return false;}') },
+  slide: { asks: /\bif\((?=bySlide\(\)\)\{)/, replace: replacements('fn bySlide()->bool{return false;}') },
+  // Fixed by the pipeline descriptor. Keep overrides that expressions
+  // outside the guarded blocks still use.
+  flooding: { asks: /\bif\((?=flooding&&)/ },
+  drawing: { asks: /\bif\((?=drawing(?:&&|\)\{))/ },
+  realSheet: { asks: /\bif\((?=realFalls&&)/ },
+  surges: { asks: /\bif\((?=surges&&)/ },
+  // See openingDetails in renderer.ts for the matching scene conditions.
+  sky: { asks: /\bif\((?=otherSkies\(\)\)\{)/ },
+  spray: { asks: /\bif\((?=otherSpray\(\)(?:&&|\)\{))/ },
+  lighting: {
+    asks: /\bif\((?=otherLights\(\)\)\{|g\.style\.x==N64&&id<10\)\{)/,
+    replace: replacements('fn warp(source:vec3f)->vec3f{return source;}'),
+  },
+  // The unblended first inlet is water. There is exactly one optical
+  // layer with its original tint. The solver still supplies every wet pixel.
+  water: {
+    asks: /\bif\((?=(?:otherLiquids|poolExtras)\(\)(?:&&|\)\{))/,
+    replace: replacements(
+      'fn dyeCoat(base:vec3f,track:vec2f,span:f32,pool:bool)->vec4f{return vec4f(base,1.);}',
+      'fn dosed()->bool{return false;}',
+      'fn stirred(st:vec2f)->Phases{return Phases(vec4f(1.,0.,0.,0.),0.);}',
+      'fn phaseCount(w:vec4f)->i32{return 1;}',
+      'fn phaseMaterial(i:i32)->vec4f{return vec4f(g.tint.rgb,0.);}',
+      'fn phaseShare(id:f32,w:vec4f)->f32{return select(0.,1.,id==0.);}',
+      'fn syrupWeight(w:vec4f)->f32{return 0.;}',
+    ),
+  },
 }
-const lighter: Record<Part, WeakMap<Declaration, Declaration>> = { stain: new WeakMap(), lake: new WeakMap(), objects: new WeakMap(), slide: new WeakMap() }
+const lighter = new WeakMap<Declaration, Partial<Record<Part, Declaration>>>()
 
 /** The place behind the bracket that closes the one before `at`. */
 function closing(text: string, at: number) {
-  for (let depth = 1; depth; at++) depth += Number('({['.includes(text[at]!)) - Number(')}]'.includes(text[at]!))
-  return at
+  let depth = 1
+  for (; at < text.length; at++) {
+    const mark = text.charAt(at)
+    if ('({['.includes(mark)) depth++
+    else if (')}]'.includes(mark) && --depth === 0) return at + 1
+  }
+  throw Error('Unclosed shader block')
 }
 
 /** The text without a part. Code that a constant turns off can still change
  * how a driver rounds the rest, and it takes as long to compile. */
 function without(part: Part, item: Declaration) {
-  const { asks, name, never } = parts[part]
-  if (item.name === name) return never
+  const { asks, replace } = parts[part]
+  const substitute = item.name && replace?.get(item.name)
+  if (substitute) return substitute
   if (!asks.test(item.text)) return item
-  let plain = lighter[part].get(item)
-  if (plain) return plain
+  const known = lighter.get(item) ?? {}
+  if (known[part]) return known[part]
   let { text } = item
   for (let found = asks.exec(text); found; found = asks.exec(text)) {
-    const end = closing(text, closing(text, found.index + found[0].length) + 1)
+    let body = closing(text, found.index + found[0].length)
+    while (/\s/.test(text.charAt(body))) body++
+    if (text[body] !== '{') throw Error(`Expected a block for ${part} in ${item.name}`)
+    const end = closing(text, body + 1)
     const before = text.slice(0, found.index), after = text.slice(end), other = /^\s*else\b/.exec(after)
     // What an else held on either side stays, without its else.
     text = other ? before + after.slice(other[0].length) : before.replace(/\belse\s*$/, '') + after
   }
-  plain = declaration(text)
-  lighter[part].set(item, plain)
+  const plain = declaration(text)
+  known[part] = plain
+  lighter.set(item, known)
   return plain
 }
 
-const twins = new WeakMap<GPUShaderModule, (part: Part) => GPUShaderModule>()
+const twins = new WeakMap<GPUShaderModule, (...parts: Part[]) => GPUShaderModule>()
 /** The same shaders with a part that they were made without. */
-export const withPart = (module: GPUShaderModule, part: Part) => twins.get(module)?.(part) ?? module
+export const withPart = (module: GPUShaderModule, ...parts: Part[]) => twins.get(module)?.(...parts) ?? module
 
 /** One family of shaders that share their files. The browser reads a whole
  * module again for every pipeline, so each pipeline gets a module with only
@@ -84,6 +143,7 @@ export const withPart = (module: GPUShaderModule, part: Part) => twins.get(modul
 export class ShaderSource {
   private readonly modules = new Map<string, GPUShaderModule>()
   private readonly files: readonly string[]
+  private index?: { all: Declaration[]; named: Map<string | undefined, Declaration> }
   constructor(
     private readonly device: GPUDevice,
     private readonly label: string,
@@ -99,28 +159,37 @@ export class ShaderSource {
     const key = [entries.join(), ...left].join(' without ')
     let module = this.modules.get(key)
     if (!module) {
-      const all = this.files.flatMap(declarations)
-      const text = this.reach(entries, left.reduce((items, part) => items.map((item) => without(part, item)), all))
+      const text = this.reach(entries, left)
       module = this.device.createShaderModule({ label: this.label, code: text })
       this.modules.set(key, module)
-      if (left.length) twins.set(module, (part) => this.without(left.filter((other) => other !== part), ...entries))
+      if (left.length) twins.set(module, (...parts) => this.without(left.filter((other) => !parts.includes(other)), ...entries))
     }
     return module
   }
-  private reach(entries: string[], all: readonly Declaration[]) {
-    const named = new Map(all.map((item) => [item.name, item]))
-    // An unnamed declaration is a directive or an assertion. It always applies.
-    const kept = new Set<Declaration>()
+  private reach(entries: string[], left: readonly Part[]) {
+    // Index a family only on its first use. Later files can replace earlier
+    // definitions. Strip disabled parts only as we reach each declaration.
+    if (!this.index) {
+      const all = this.files.flatMap(declarations)
+      this.index = { all, named: new Map(all.map((item) => [item.name, item])) }
+    }
+    const { all, named } = this.index
+    const kept = new Map<Declaration, string>()
     const keep = (item: Declaration | undefined) => {
       if (!item || kept.has(item)) return
-      kept.add(item)
-      for (const name of item.uses) keep(named.get(name))
+      const active = left.reduce((value, part) => without(part, value), item)
+      kept.set(item, active.text)
+      for (const name of active.uses) {
+        const next = named.get(name)
+        if (next && (!next.fn || active.calls.has(name))) keep(next)
+      }
     }
     for (const entry of entries) {
       if (!named.has(entry)) throw Error(`${this.label} has no ${entry}`)
       keep(named.get(entry))
     }
+    // Directives and assertions have no name and always apply.
     for (const item of all) if (!item.name) keep(item)
-    return all.filter((item) => kept.has(item)).map(({ text }) => text).join('')
+    return all.map((item) => kept.get(item)).join('')
   }
 }

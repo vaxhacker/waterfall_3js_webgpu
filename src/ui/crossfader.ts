@@ -77,6 +77,7 @@ export class SceneCrossfader extends MixPart {
   }
   private async toggleOptions(event: MouseEvent) {
     if (this.closeOptions()) return
+    lift(this)
     this.expanded = true
     if (event.detail === 0) {
       await this.updateComplete
@@ -87,26 +88,28 @@ export class SceneCrossfader extends MixPart {
   protected reads(mix: Crossfader) {
     return [mix.coverage, mix.coverage && mix.active.settings, mix.switcher, mix.side, mix.slot(mix.side)]
   }
+  private optionsKey(event: KeyboardEvent) {
+    if (!this.expanded || event.key !== 'Escape' || event.defaultPrevented) return
+    const control = event.composedPath()[0]
+    if (control instanceof HTMLSelectElement && control.matches(':open')) return
+    // Escape belongs to the focused mix controls before the window behind them.
+    if (control instanceof HTMLInputElement && !['range', 'checkbox'].includes(control.type)) return
+    event.stopPropagation()
+    this.closeOptions()
+  }
   private choosing() {
     this.expanded = false
   }
   private options() {
     const mix = this.mix
-    return html`<aside class="glass" aria-label="Mix settings">
+    return html`<aside class="glass" aria-label="Mix settings" @keydown=${this.optionsKey}>
       <header>
         <h2>${icon('sliders', 17)}Mix settings</h2>
         <button class="square" aria-label="Close mix settings" @click=${this.closeOptions}>
           ${icon('close', 16)}
         </button>
       </header>
-      <mix-blend .mix=${mix} @capture-side=${this.closeOptions}
-        @keydown=${(event: KeyboardEvent) => {
-          const { choice } = this.blend ?? {}
-          if (event.key === 'Escape' && choice && event.composedPath()[0] === choice && !choice.matches(':open')) {
-            event.stopPropagation()
-            this.closeOptions()
-          }
-        }}></mix-blend>
+      <mix-blend .mix=${mix} @capture-side=${this.closeOptions}></mix-blend>
       ${mix.coverage
         ? html`<zone-sends .settings=${this.live ?? mix.active.settings} .mode=${mix.coverage}></zone-sends>`
         : html`<button
@@ -132,6 +135,7 @@ export class SceneCrossfader extends MixPart {
           aria-expanded=${!!this.expanded}
           title="Shape the morph, adjust timing or capture the current settings."
           @click=${this.toggleOptions}
+          @keydown=${this.optionsKey}
         >
           Settings${icon(this.expanded ? 'down' : 'up', 13)}
         </button>

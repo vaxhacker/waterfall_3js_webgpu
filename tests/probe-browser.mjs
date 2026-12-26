@@ -454,7 +454,8 @@ export async function checkLiveProbe(page) {
   await page.mouse.move(675, 341)
   await probe.locator('.moving').waitFor()
   assert.doesNotMatch(await app.locator('.dock').innerText(), /Drag to orbit/)
-  await page.mouse.move(1240, 203)
+  // Leaving the canvas for a control hides the probe even with Explorer closed.
+  await button(app, 'Explorer').hover()
   await probe.locator('.moving').waitFor({ state: 'hidden' })
   assert.equal(await app.evaluate(({ lab }) => !!lab.probe), false)
   await page.mouse.move(675, 341)

@@ -1,6 +1,6 @@
 import { logger } from '../sim/event-log'
 import common from './common.wgsl'
-import { type OutfallView, outfallView, pipe, type PulseCount } from './outfall-view'
+import { type OutfallView, outfallView, pipe } from './outfall-view'
 import code from './outfall.wgsl'
 
 /** What the liquid of the example is like. The numbers are those of the settings. */
@@ -12,11 +12,10 @@ export interface OutfallLiquid {
   readonly scum: number
   readonly clump: number
   readonly sludge: number
-  /** Glow, flecks, pulse depth and pulses in a second. */
+  /** Glow, flecks and pulse depth. */
   readonly glow: number
   readonly flecks: number
   readonly pulse: number
-  readonly rate: number
   /** Scum travel. */
   readonly travel: number
 }
@@ -35,8 +34,6 @@ export interface OutfallShot {
   /** The canvas in device pixels. Nothing is drawn without a size. */
   size(): { across: number, down: number }
   liquid(): OutfallLiquid
-  /** The count that the meters of the window read too. */
-  pulses(): PulseCount
   drift: OutfallDrift
   failed(): void
   /** Makes the picture. The window brings this code along, so the start of the page never loads it. */
@@ -126,8 +123,8 @@ export class OutfallMonitor {
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly shot: OutfallShot) {}
 
-  /** `time` is the clock of the scene, so both pulse together. */
-  paint(device: GPUDevice, force: boolean, paused: boolean, time: number) {
+  /** `time` is the clock of the scene, and `turn` how far its waste is in the pulse, from 0 to 1. So both pulse together. */
+  paint(device: GPUDevice, force: boolean, paused: boolean, time: number, turn: number) {
     if (this.stopped) return
     const now = performance.now()
     this.deferred = !force && now - this.last < 1000 / fastest
@@ -138,12 +135,11 @@ export class OutfallMonitor {
       const scale = Math.min(1, longest / Math.max(across, down))
       const kit = this.ready(device), width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       const cmd = device.createCommandEncoder({ label: 'Outfall' })
-      const { sewage, toxic, scum, clump, sludge, glow, flecks, pulse, rate, travel } = this.shot.liquid()
+      const { sewage, toxic, scum, clump, sludge, glow, flecks, pulse, travel } = this.shot.liquid()
       // A window that was away goes on where it stopped.
       this.carry(paused ? 0 : Math.min(.1, Math.max(0, (now - this.last) / 1000)) * travel, clump)
       const { drift } = this.shot, near = paused ? 1 : 1 - Math.exp(-(now - this.last) / 1000 / ease)
       this.light = [glow, flecks, pulse].map((value, i) => value + ((this.light[i] ?? value) - value) * (1 - near))
-      const turn = this.shot.pulses().at(time, rate, now)
       const view = this.still && this.canvas.width === width && this.canvas.height === height ? this.still.view : outfallView(width / height)
       this.numbers.set([
         0, 0, 0, time, scum, clump, travel, sludge, ...this.light, time > 0 ? turn / time : 0,

@@ -326,10 +326,12 @@ export class InstrumentMenu extends LitElement {
     this.focus({ preventScroll: true })
   }
   private choose(id: AppId) {
+    const color = id === 'sensor' && /\b(?:syna?esth|syneth|hue\b|chroma\b|warmth\b|brightness\b|colors?\b)/i.test(this.query)
     this.dismiss()
     // An app that was open already only comes forward, and counts too.
     this.opened(id)
-    emit(this, 'open-instrument', id)
+    if (color) emit(this, 'open-input', { picture: null })
+    else emit(this, 'open-instrument', id)
   }
   private focusSearch(event?: MouseEvent | CustomEvent<string>) {
     // Tapping the orb or a star must not summon the phone keyboard.

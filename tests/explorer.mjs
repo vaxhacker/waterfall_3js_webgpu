@@ -1489,7 +1489,14 @@ async function heldSliders(browser, code, errors) {
       await touch('touchStart')
       await touch('touchMove', 20)
       assert.equal((await places()).length, 1, `a ${kind} stays under a finger`)
+      // Chrome can acknowledge the touch before the page receives its
+      // pointer event. Check the slider after that event reaches the page.
+      await page.evaluate(type => {
+        window.pointerEnded = false
+        addEventListener(type, () => { window.pointerEnded = true }, { capture: true, once: true })
+      }, over === 'touchEnd' ? 'pointerup' : 'pointercancel')
       await touch(over)
+      await page.waitForFunction(() => window.pointerEnded)
       await free(over)
     }
 

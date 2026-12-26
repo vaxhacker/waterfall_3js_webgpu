@@ -66,7 +66,9 @@ test('documentation images, internal anchors and short links point to the curren
   }
   const checked = new Set()
   for (const doc of files) {
-    for (const link of links(await read(doc))) {
+    const text = await read(doc)
+    assert.doesNotMatch(text, /^(?:<{7}|>{7})(?: |$)/m, doc)
+    for (const link of links(text)) {
       if (/^https?:/.test(link)) {
         if (link.startsWith(brand.homepage) && /^#(?:p|t)=/.test(link.slice(brand.homepage.length)) && !direct.has(link))
           missing.push(`${doc} → ${link}`)

@@ -68,13 +68,15 @@ export async function checkWf2080(page) {
     const [strings] = await tuned()
     assert.equal(strings.audioWf2080Sound, 1)
     assert.ok(strings.audioWf2080 > 0)
-    // Playwright's own double click is quick enough on a busy computer too.
     await button('Drone').dblclick()
     const [drone, ...more] = await tuned()
     assert.deepEqual([drone.audioWf2080Sound, more], [0, []], 'a double click does not stop what it started')
     assert.ok(drone.audioWf2080 > 0, 'nobody has set the volume yet, so each sound comes in at its own')
     assert.equal(await button('Drone').getAttribute('aria-pressed'), 'true')
     await page.waitForTimeout(650)
+    // The browser can deliver the second click after a long paint.
+    await button('Drone').dispatchEvent('click', { detail: 2 })
+    assert.deepEqual(await tuned(), [], 'a delayed second click still belongs to the first press')
     await button('Drone').click()
     assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }])
     const put = volume => page.locator('#wf-test').evaluate(async (el, audioWf2080) => {
@@ -178,6 +180,7 @@ export async function checkWf2080(page) {
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
     await checkLayout(page.locator('#wf-test'), rack, false)
+    assert.equal(await rack.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
   } finally {
     await page.evaluate(() => document.getElementById('wf-test')?.remove())
   }
@@ -210,7 +213,7 @@ async function checkMixerRack(page) {
 }
 
 async function checkLayout(host, rack, inMixer) {
-  const widths = inMixer ? [1100, 924, 784, 700, 640, 590, 420, 360, 288, 1100] : [374, 565, 600, 617, 618, 627, 640]
+  const widths = inMixer ? [1100, 924, 784, 700, 640, 590, 420, 360, 288, 1100] : [302, 320, 342, 356, 370, 374, 565, 600, 617, 618, 627, 640]
   for (const width of widths) {
     await host.evaluate(async (el, width) => {
       el.style.width = `${width}px`
@@ -219,7 +222,7 @@ async function checkLayout(host, rack, inMixer) {
     const layout = await rack.evaluate(el => {
       const box = css => [...el.shadowRoot.querySelectorAll(css)].map(item => item.getBoundingClientRect()).filter(item => item.width)
       const [face] = box('.main'), [screen] = box('.glass')
-      const ears = box('.ear'), controls = box('.pad, .value .knob')
+      const ears = box('.ear'), controls = box('header > *, .pad, .value .knob')
       return {
         phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
         width: el.clientWidth,
@@ -236,7 +239,7 @@ async function checkLayout(host, rack, inMixer) {
     })
     const { phone, width: panelWidth, out, over, left, right, clipped, marks, screws } = layout
     const label = `${inMixer ? 'Mixer' : 'App'} ${width}px, panel ${panelWidth}px`
-    if (inMixer) assert.equal(layout.overflow, false, label)
+    assert.equal(layout.overflow, false, label)
     assert.equal(phone, panelWidth < 618, label)
     assert.deepEqual({ out, over, clipped }, { out: false, over: false, clipped: false }, label)
     assert.deepEqual([left, right, marks, screws], inMixer ? [2, 2, 2, 8] : [0, 0, 0, 0], label)

@@ -105,7 +105,9 @@ async function groupsOfSkip(app, page) {
   const groups = () => shell.locator('settings-details').evaluateAll((all) => all.map((el) => (el.shadowRoot.querySelector('details').open ? 1 : 0)).join(''))
   const at = async (width, height, wanted) => {
     await page.setViewportSize({ width, height })
-    await page.waitForTimeout(150)
+    // Layout reacts to the resize on the next frame. Wait through its
+    // ResizeObserver and the resulting component update before reading.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     assert.equal(await groups(), wanted, `the open groups of Skip at ${width} × ${height}`)
   }
   await page.setViewportSize({ width: 1440, height: 900 })

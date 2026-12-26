@@ -84,7 +84,7 @@ maker-mark {
 .quantity button:disabled { color: #978aaa; }
 .quantity output { font: 700 31px/1 var(--desk-font); letter-spacing: -.05em; }
 .quantity small { color: var(--lavender); font: 700 10px/1.4 var(--desk-font); letter-spacing: .16em; text-transform: uppercase; }
-.spine button:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+.spine button:enabled:focus-visible { color: var(--ink); background: var(--lemon); }
 
 /* Three columns on the same sheet as the index. */
 .quick {
@@ -118,7 +118,12 @@ maker-mark {
 .quick button:enabled:hover, .coordinate:enabled:hover { color: var(--ink); background: var(--lavender); }
 .auto[aria-pressed=true]:enabled, .choices button[aria-pressed=true]:enabled { color: var(--lemon); background: var(--ink); }
 .choices [aria-pressed=true] svg { color: #ff6593; }
-.quick button:focus-visible, .coordinate:focus-visible { outline: 3px solid #c60046; outline-offset: -3px; }
+.quick button:enabled:focus-visible, .coordinate:enabled:focus-visible {
+  color: white;
+  background: #8d0738;
+  text-decoration: underline;
+}
+.choices button[aria-pressed=true]:focus-visible svg, .coordinate:focus-visible b { color: var(--lemon); }
 .quick p { align-self: center; margin: 0; font-size: 13px; }
 .quick[data-tight] { grid-template-rows: 42px minmax(0, 1fr) 42px; }
 .status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -179,6 +184,7 @@ section .count::part(track) { grid-row: 1; grid-column: 2; margin: 0; opacity: 0
 .sw button + button:enabled:hover { background: #453765; }
 .sw button:disabled::before, .sw button:disabled::after { opacity: .4; }
 @media (forced-colors: active) {
+  .spine button:focus-visible, .quick button:focus-visible, .coordinate:focus-visible { outline: 2px solid Highlight; outline-offset: -3px; }
   .count:focus-within .sw { outline: 2px solid var(--pink); outline-offset: 3px; }
 }
 .count:not(:focus-within) .sw { outline: none; }

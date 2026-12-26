@@ -325,6 +325,7 @@ type SceneInfo = Pick<(typeof presets)[number], 'name' | 'description' | 'tags'>
 
 // Common spelling variants should find the work without becoming visible labels.
 const aliases: Record<string, string[]> = {
+  Synesthesia: ['Synethesia', 'Synaesthesia', 'color sidechain', 'colour sidechain', 'ducking'],
   'The Seven Fields of Aphelion': ['Seven Fields of Aphelion', 'TSFOA', 'Maureen Boyle', 'Maux Boyle'],
   'Black Moth Super Rainbow': ['BMSR', 'Tobacco', 'Tom Fec'],
   Biosphere: ['Geir Jenssen'],

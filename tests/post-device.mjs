@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkPost(page) {
@@ -72,7 +73,7 @@ export async function checkPost(page) {
     await button((state ? 'Unpin ' : 'Pin ') + title).click()
     await button((state ? 'Pin ' : 'Unpin ') + title).click()
     await button(orbit ? 'LFO C · Real' : 'LFO A · Phase speed').click()
-    await button(orbit ? 'Sidechain · Orbit light' : 'Sidechain · Radial folds').click()
+    await toggleSidechain(button(orbit ? 'Sidechain · Orbit light' : 'Sidechain · Radial folds'))
     const maps = await host.evaluate(el => el.maps.slice(-2))
     assert.deepEqual(maps, orbit
       ? [{ key: 'juliaX', bit: 4 }, { key: 'orbitLight', bit: 16 }]

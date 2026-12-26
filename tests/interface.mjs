@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
 import { strict as assert } from 'node:assert'
@@ -97,6 +98,8 @@ const { outputFiles } = await build({
    import {SettingGlides} from './src/ui/setting-glides'
    Object.assign(window.model, {SettingGlides,orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
+   import {arrival} from './src/sim/arrival'
+   window.model.arrival = arrival
    import {oscillator,frequency,retune} from './src/sim/modulation'
    import './src/ui/drawer-button'
    import './src/ui/fact-list'
@@ -287,7 +290,7 @@ const panel = bench(async (page, browser) => {
   await explorer.evaluate((panel) =>
     panel.addEventListener('map-lfo', ({ detail }) => (window.route = detail)),
   )
-  await button('Sidechain · Flow rate').click()
+  await toggleSidechain(button('Sidechain · Flow rate'))
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
   await explorer.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
@@ -445,9 +448,16 @@ const tapes = bench(async (page) => {
   await (await import('./apollo-device.mjs')).checkApollo(page)
 })
 
+async function tension(browser) {
+  const { checkTension, checkTensionScene } = await import('./tension-device.mjs')
+  await bench(checkTension)(browser)
+  await checkTensionScene(browser)
+}
+
 const city = bench(async (page, browser) => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
+  await (await import('./wf33-device.mjs')).checkWf33(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
@@ -987,7 +997,7 @@ const settings = bench(async (page) => {
       }
       if (app === 'sensor') {
         const sensor = view.shadowRoot.querySelector('sensor-studio')
-        for (const field of ['senseFalls', 'senseDrops']) {
+        for (const field of ['senseFalls', 'senseDrops', 'pictureHue']) {
           if (!await sensor.reveal(field)) issues.push('Sens0R jump to ' + field)
           await collect(sensor.shadowRoot)
         }
@@ -1993,12 +2003,20 @@ const equations = bench(async (page) => {
 })
 
 const measuring = process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag))
-await runParts({
+if (process.argv.includes('--tension')) {
+  async function navigation(browser) {
+    const keys = ['tension', 'contactAngle', 'capillaryWaves']
+    await jumps.checkSettingJumps(browser, keys)
+    await jumps.checkJumpCases(browser, jumps.cases.filter(row => keys.includes(row.key)))
+  }
+  await runParts({ alone: { tension, navigation } })
+  result = { tension: true }
+} else await runParts({
   // These listen to sound as it plays or measure time.
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
     boulder, explorer, achievements, titles, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
-    ...jumpCases, settings, equations, settingJumps,
+    ...jumpCases, settings, equations, settingJumps, tension,
   },
 })
 const { locations } = result

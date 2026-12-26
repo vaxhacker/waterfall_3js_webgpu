@@ -213,7 +213,7 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -235,6 +235,7 @@ function colorTerms(key: string) {
 }
 const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(liquidKeys.map(key => [key, 'fluid liquid mixer'])),
+  tension: 'fluid liquid mixer liquid love water surface tension cohesion pendant drop capillary length',
   ...Object.fromEntries(filmKeys.map(key => [key, 'fluid liquid mixer oil rainbow film iridescence slick'])),
   ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
   rocks: 'boulder bouncer stone stones obstacle drop place under falls splash',
@@ -322,8 +323,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
   ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
   signalTower: 'waterfront lighthouse beacon',
-  ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, key.startsWith('wizardHat')
-    ? 'wizard floating hat felt brim palace magic' : 'wizard palace towers gates castle observatory stone spire'])),
+  ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, 'palace towers gates castle observatory stone spire'])),
   tideWheel: 'waterfront waterwheel water wheel mill',
   skiff: 'waterfront boat rowboat dinghy ferry',
   ...Object.fromEntries(
@@ -407,6 +407,7 @@ const synonyms: Partial<Record<Field, string>> = {
 // A section search should lead with a useful starting control. Exact labels
 // and full paths still take precedence, including scene-specific macro names.
 const startingControls: Partial<Record<Field, string[]>> = {
+  tension: ['tension', 'water tension', 'water surface tension', 'cohesion', 'capillary length'],
   altar: ['altar', 'alt4r', 'shrine', 'stone altar', 'altar and bats', 'altar bats'],
   altarMark: ['sigil', 'pentagram', 'upright star', 'altar engraving'],
   demo: ['scene exe', 'demoscene', 'demo effect', 'tunnel', 'kaleidoscope', 'copper bars', 'liquid glass'],
@@ -415,8 +416,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   orbitPlane: ['mandelbrot'],
   orbitFold: ['burning ship'],
 
-  palaceHeight: ['a wizard’s palace', 'wizard palace', 'palace', 'castle', 'wizard towers'],
-  wizardHat: ['wizard hat', 'wizard’s hat', 'floating hat', 'felt hat'],
+  palaceHeight: ['observatory', 'palace', 'castle', 'towers'],
   relicGate: ['flooded city', 'sunken meridian', 'ibis gate', 'archaeology'],
   relicGauge: ['flood gauges', 'flood gauge', 'waterline ruler'],
   look: ['textures', 'texture', 'material finish', 'drawing style'],

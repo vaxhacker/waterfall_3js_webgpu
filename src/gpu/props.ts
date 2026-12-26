@@ -10,7 +10,6 @@ import { toaster, bread } from './breakfast'
 import { mill, pavilion, saucer, tower, study } from './web-worlds'
 import { macaw } from './macaw'
 import { frog } from './frog'
-import { wizardHat } from './wizard-hat'
 import { padGrid, blossomGrid, pondDetail } from './pond'
 
 // A grid can derive positions from the vertex index alone. Generated
@@ -145,14 +144,6 @@ const propCatalog: readonly SceneProp[] = [
     instances: (s) => s.hardFloor ? 0 : Math.round(s.lilyBlooms),
     meshLevel: pondDetail,
     geometry: { indices: blossomGrid },
-  },
-  {
-    id: 'wizard-hat',
-    module: 'pond',
-    vertex: 'wizardHatVS',
-    fragment: 'wizardHatFS',
-    instances: (s) => !s.hardFloor && s.wizardHat > 0 ? 1 : 0,
-    geometry: { generate: wizardHat },
   },
   {
     id: 'frogs',

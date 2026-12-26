@@ -8,7 +8,7 @@ import type { Simulation } from './dynamics'
 import type { ChainLane, Parameter, Settings } from './settings'
 import { AccentMeter } from './music-accent'
 import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from './scene-signals'
-import { SceneSensors } from './scene-sensors'
+import { SceneSensors, pictureMask } from './scene-sensors'
 import type { ChainDetector } from './modulation'
 export * from './sidechain-design'
 
@@ -46,19 +46,23 @@ export class Sidechain extends EventTarget implements WaterInput {
   scene: SceneSensors | undefined
   private sceneWater = false
   private observers = 0
+  private pictureObservers = 0
   private monitor?: { bank: SceneSensors; area?: AreaResponse; pickup?: WaterfallPickup }
 
   /** Preview only unassigned sensors. Keep their followers and return
    * history out of lane(), Glue and note triggers, including on first route. */
-  watchScene() {
+  watchScene(pictures = false) {
     this.observers++
+    if (pictures) this.pictureObservers++
     return () => {
+      if (pictures) this.pictureObservers--
       if (!--this.observers) delete this.monitor
     }
   }
   sensorReading(index: number) {
     return this.scene?.channels[index] ?? this.monitor?.bank.channels[index]
   }
+  get previewPicture() { return this.monitor?.bank.picture }
   get monitoredWater() { return this.pickup ?? this.monitor?.pickup }
 
   /** Only build the split bank when a destination or visible meter needs it. */
@@ -141,7 +145,8 @@ export class Sidechain extends EventTarget implements WaterInput {
       this.sceneWater = !!(mask & 7)
       if (this.observers) {
         this.monitor ??= { bank: new SceneSensors() }
-        this.monitor.bank.arm(((1 << sceneSensors.length) - 1) & ~mask)
+        const visible = ((1 << sceneSensors.length) - 1) & (this.pictureObservers ? -1 : ~pictureMask)
+        this.monitor.bank.arm(visible & ~mask)
       }
     } else if (this.waterSim || sim.waterInput === this) {
       this.resetWater()

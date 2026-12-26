@@ -70,6 +70,17 @@ test('its light and its settings lead to it', () => {
   assert.ok(m.instrumentFor('poppies') === 'opium' && m.instrumentFor('palms') === 'frondz')
 })
 
+test('surface tension starts at the drop, while a closed A leads to the mix control', () => {
+  for (const term of ['water surface tension', 'capillary length', 'meniscus', 'wetting', '#tension'])
+    assert.equal(m.findApps(term).ids[0], 'tension')
+  for (const key of ['tension', 'contactAngle', 'capillaryWaves']) assert.equal(m.instrumentFor(key, m.defaults), 'tension')
+  assert.equal(m.instrumentFor('tension', { ...m.defaults, liquidMix: 100 }), 'liquid')
+  assert.equal(m.sceneActivity('tension', m.defaults), '')
+  assert.equal(m.sceneActivity('tension', { ...m.defaults, tension: 39 }), '39 mN/m')
+  assert.equal(m.sceneActivity('tension', { ...m.defaults, contactAngle: 105 }), '105°')
+  assert.equal(m.sceneActivity('tension', { ...m.defaults, capillaryWaves: .8 }), '0.8× ripples')
+})
+
 test('every defined app stands in the menu once, and its element is loaded', async () => {
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)

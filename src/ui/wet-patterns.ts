@@ -88,7 +88,7 @@ class WetControls extends SettingsPanel {
               if (patch) this.tune(patch)
             }}>Undo study</button>` : nothing}
         </div>
-        <small>Hold a slider’s pink dot or press ↓ on it to choose Pattern level or Pattern trigger.
+        <small>Open SC on a slider to choose Pattern level or Pattern trigger.
           Map your selected input to Seed pulse for live accents.</small>
       </settings-details>
       ${listening && this.chain

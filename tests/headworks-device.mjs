@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Run the actual simulation through the same .base and .settings split as
@@ -85,8 +86,9 @@ export async function checkHeadworks(page) {
     await preset.selectOption({label:'Rijn · flow divider'})
     assert.equal(await base('worksDivider'),true)
     await control('button', 'Map LFO · Gate opening').click()
-    for (const name of ['LFO A', 'LFO B', 'LFO C', 'LFO D', 'Sidechain'])
+    for (const name of ['LFO A', 'LFO B', 'LFO C', 'LFO D'])
       await control('button', `${name} · Gate opening`).click()
+    await toggleSidechain(control('button', 'Sidechain · Gate opening'))
     assert.deepEqual(await view.evaluate(el => el.maps), [1, 2, 4, 8, 16].map(bit => ({ key: 'worksGate', bit })))
     await control('button', 'Map LFO · Gate opening').click()
     assert.equal(await base('worksEnabled'), true)

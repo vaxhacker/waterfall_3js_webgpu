@@ -34,6 +34,10 @@ async function mount(page) {
     updateWindowStyle(stage.style, { ...state.settings, theme: 'Lagoon', ...palette('Lagoon') })
     const step = () => {
       c.syncWater(sim,state.settings)
+      if (state.frame) {
+        c.previewPicture?.receive(state.frame, state.settings)
+        c.scene?.picture?.receive(state.frame, state.settings)
+      }
       if (stage.playing) sim.advance(.08,state.settings)
       refresh()
     }
@@ -48,6 +52,86 @@ async function mount(page) {
 const device = page => page.locator('#sensor-test sensor-studio')
 const button = (page, name) => device(page).getByRole('button', {name, exact:true})
 const remove = page => page.locator('#sensor-test').evaluate(el => { clearInterval(window.survey.timer); el.remove() })
+
+// Put gray, green and blue under known cells. The panel should pick from its
+// displayed image, even if a new picture arrives before the click.
+async function feedPicture(page) {
+  await page.evaluate(() => {
+    const bytes = new Uint8Array(64*36*4)
+    for (let i = 0; i < 64*36; i++) {
+      const x = i % 64
+      bytes.set(x < 16 ? [70,70,70,255] : x < 32 ? [0,255,0,255] : [0,0,255,255], i*4)
+    }
+    window.survey.frame = bytes
+  })
+}
+
+async function checkSampling(page) {
+  const ui = device(page)
+  const pick = button(page, 'Pick hue')
+  const image = button(page, 'Sample area')
+  const position = () => page.evaluate(() => {
+    const s = window.survey.settings
+    return [s.pictureX, s.pictureY, s.pictureSize, s.pictureHue]
+  })
+  await feedPicture(page)
+  await ui.locator('picture-sampler canvas').waitFor()
+  assert.equal(await button(page, 'Connect Water').count(), 0)
+  const box = await image.boundingBox()
+  const cell = x => ({ x: Math.round(x * box.width), y: Math.round(.5 * box.height) })
+  await image.click({ position: cell(.37) })
+  const green = await position()
+  assert.ok(Math.abs(green[0] - 37) < 1 && green[2] === 25)
+  await pick.click()
+  await image.click({ position: cell(.1) })
+  await ui.getByText('Gray has no hue. Pick a color.').waitFor()
+  assert.deepEqual(await position(), green)
+  await page.evaluate(() => window.survey.frame.fill(0))
+  await page.waitForFunction(() => window.survey.chain.previewPicture.image[3] === 0)
+  await image.click({ position: cell(.37) })
+  assert.deepEqual(await position(), [...green.slice(0, 3), 120])
+  assert.equal(await button(page, 'Hue').getAttribute('aria-pressed'), 'true')
+  await feedPicture(page)
+  const canvas = await ui.locator('picture-sampler canvas').elementHandle()
+  await page.waitForFunction(el => el.getContext('2d').getImageData(60, 5, 1, 1).data[2] === 255, canvas)
+  await pick.press('Enter')
+  await image.press('Escape')
+  assert.equal(await pick.getAttribute('aria-pressed'), 'false')
+  await pick.press('Enter')
+  await image.press('Enter')
+  assert.equal((await position())[3], 120)
+  await button(page, 'Full frame').click()
+  assert.deepEqual(await position(), [50, 50, 100, 120])
+  await image.press('ArrowLeft')
+  assert.ok((await position())[0] < 50)
+  const start = await position()
+  const rect = await image.boundingBox()
+  await page.mouse.move(rect.x + .55 * rect.width, rect.y + .5 * rect.height)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + .8 * rect.width, rect.y + .3 * rect.height, { steps: 5 })
+  await page.mouse.up()
+  assert.ok((await position())[0] > 78)
+  await image.press('Control+z')
+  assert.deepEqual(await position(), start)
+  await button(page, 'Light').click()
+  await button(page, 'Level').click()
+  await button(page, 'Preview Duck low roar').click()
+  const amount = ui.getByLabel('Sidechain amount · Low roar', { exact: true })
+  assert.equal(await amount.inputValue(), '-40')
+  assert.equal(await page.evaluate(() => window.survey.settings.routes.audioRoar), undefined)
+  await amount.press('Escape')
+  await button(page, 'Preview Raise dotted echo').click()
+  await button(page, 'Add Dotted echo connection').click()
+  await page.waitForFunction(() => {
+    const {settings, chain} = window.survey
+    return settings.chainLanes.audioEcho === 33 && window.model.modulate(settings, 0, chain).audioEcho > settings.audioEcho
+  })
+  await button(page, 'Remove Dotted echo connection').click()
+  assert.deepEqual(await page.evaluate(() => {
+    const {settings:s, attempts, chain} = window.survey
+    return [s.routes.audioEcho, attempts, chain.mode, s.audioSynth, s.audioTempo]
+  }), [undefined, 0, undefined, ...await page.evaluate(() => [window.model.defaults.audioSynth,window.model.defaults.audioTempo])])
+}
 async function measure(page, name) {
   const panel = device(page)
   await panel.screenshot({path:'.cache/sensor-' + name + '.png'})
@@ -114,6 +198,15 @@ export async function checkSensor(page, browser, source) {
     await hit('Edit Spray connection')
     await hit('Wind')
     assert.equal(await lane.inputValue(),'14')
+    await tab('Synesthesia')
+    assert.equal(await lane.count(), 0)
+    assert.equal(await ui.locator('[data-edit="spray"]').count(), 0)
+    await hit('Map Light level')
+    assert.ok(await selector.locator('option[value=spray]').isDisabled())
+    assert.deepEqual(await route(), [17,14,{1:-0.12,16:0.4}])
+    await tab('Signals')
+    assert.equal(await selector.count(), 0)
+    await hit('Edit Spray connection')
     const amount = ui.getByLabel('Sidechain amount · Spray',{exact:true})
     await amount.press('ArrowRight')
     assert.deepEqual(await route(),[17,14,{1:-0.12,16:0.41}])
@@ -147,6 +240,35 @@ export async function checkSensor(page, browser, source) {
     }
     assert.deepEqual(await page.evaluate(() => [window.survey.attempts, window.survey.chain.mode]),[0,undefined])
     await panel.evaluate(el => { el.style.width = '890px' })
+    const original = await route()
+    await tab('Synesthesia')
+    assert.equal(await matrix.locator('.channel').count(), 5)
+    assert.equal(await matrix.locator('[role=meter]').count(), 10)
+    await checkSampling(page)
+    await hit('Hue')
+    await hit('Trigger')
+    await hit('Map Hue trigger')
+    const destinations = await selector.locator('option').evaluateAll(options => options.map(option => option.value))
+    assert.ok(destinations.includes('audioEcho') && destinations.includes('spray'))
+    assert.ok(!destinations.includes('audioSynth') && !destinations.includes('macro1'))
+    await selector.selectOption('spray')
+    assert.equal(await lane.inputValue(), '43')
+    assert.equal(await lane.locator('option').count(), 10)
+    assert.equal(await lane.locator('optgroup[label^="Synesthesia"] option').count(), 10)
+    await amount.press('End')
+    assert.deepEqual(await route(), original)
+    await hit('Add Spray connection')
+    assert.deepEqual(await route(), [17, 43, { 1: -0.12, 16: 1 }])
+    await hit('Edit Spray connection')
+    await lane.selectOption({ label: 'Light level' })
+    assert.deepEqual(await route(), [17, 33, { 1: -0.12, 16: 1 }])
+    sizes.colors = await measure(page, 'synesthesia')
+    await hit('Undo Edit Spray')
+    await hit('Undo Add Spray')
+    assert.deepEqual(await route(), original)
+    await tab('Signals')
+    assert.equal(await matrix.locator('.channel').count(), 10)
+    assert.equal(await page.evaluate(() => window.survey.attempts), 0)
     const threshold = matrix.getByRole('slider', { name: 'Graph trigger threshold' })
     await threshold.press('ArrowUp')
     assert.equal(await page.evaluate(() => window.survey.settings.sceneThreshold), -9.9)
@@ -172,6 +294,13 @@ export async function checkSensor(page, browser, source) {
         return (scope.shadowRoot.querySelector('path.out')?.getAttribute('d')?.split('L').length ?? 0) >= 10
       })
       sizes[prefix] = await measure(page, prefix)
+      await cell.press('Enter')
+      await ui.evaluate(el => el.openPicture(43))
+      assert.equal(await cell.count(), 0)
+      assert.equal(await ui.locator('sidechain-fields').count(), 0)
+      await button(page, 'Map Hue trigger').waitFor()
+      await tab('Signals')
+      await button(page, 'Map ' + source).waitFor()
     }
     await page.evaluate(() => { window.survey.settings = window.survey.beforeScore })
   } finally {
@@ -183,7 +312,7 @@ export async function checkSensor(page, browser, source) {
   assert.equal(await page.evaluate(() => !!window.survey.sim.waterInput),false)
   const phone = await browser.newPage({ viewport:{width:375,height:680}, deviceScaleFactor:2, hasTouch:true, reducedMotion:'reduce' })
   const errors = []
-  phone.setDefaultTimeout(5000)
+  phone.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 5000)
   phone.on('pageerror', error => errors.push(error.message))
   try {
     await phone.setContent('')
@@ -198,6 +327,22 @@ export async function checkSensor(page, browser, source) {
     await device(phone).getByLabel('Target',{exact:true}).selectOption('flow')
     await button(phone,'Add Flow rate connection').tap()
     assert.equal(await phone.evaluate(() => window.survey.settings.chainLanes.flow),12)
+    await device(phone).getByRole('tab', { name: 'Synesthesia' }).tap()
+    await feedPicture(phone)
+    await device(phone).locator('picture-sampler').scrollIntoViewIfNeeded()
+    await device(phone).locator('picture-sampler canvas').waitFor()
+    await button(phone,'Pick hue').tap()
+    const image = button(phone, 'Sample area')
+    const box = await image.boundingBox()
+    await image.tap({ position: { x: box.width * .75, y: box.height * .5 } })
+    assert.equal(await phone.evaluate(() => window.survey.settings.pictureHue), 240)
+    await button(phone, 'Change').tap()
+    await button(phone, 'Level').tap()
+    await button(phone, 'Map Change level').tap()
+    await device(phone).getByLabel('Target', { exact:true }).selectOption('spray')
+    sizes.pictureTouch = await measure(phone, 'synesthesia-phone')
+    await button(phone, 'Add Spray connection').tap()
+    assert.deepEqual(await phone.evaluate(() => window.survey.settings.chainLanes), { flow: 12, spray: 41 })
     assert.deepEqual(errors,[])
   } finally {
     await phone.close()

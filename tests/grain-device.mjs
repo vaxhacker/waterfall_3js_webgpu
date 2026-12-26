@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
@@ -173,7 +174,7 @@ export async function checkGrainDevice(page, pictures = false) {
     }
     await button('Pin Burst figure').click()
     await button('LFO B · Grain attack').click()
-    await button('Sidechain · Freeze capture').click()
+    await toggleSidechain(button('Sidechain · Freeze capture'))
     await button('LFO B · Grain attack').press('ArrowDown')
     const amount = host.getByLabel('LFO B amount · Grain attack')
     await amount.press('Home')

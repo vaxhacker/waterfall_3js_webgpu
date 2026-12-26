@@ -7,8 +7,6 @@ export type Phrase = readonly [strength: number, left: Direction, right: Directi
 
 export const phrases: Readonly<Record<GestureId, Phrase>> = {
   lancets: [36, ['Copper dusk', 'dim the lamps and bring out the copper'], ['Pale walls', 'light the windows and brighten the limestone']],
-  hat: [34, ['Still brim', 'shorten the drift and turn the clasp left'], ['Broad eddy', 'turn the clasp right and widen the drift']],
-  brooch: [39, ['Blue felt', 'cool the cloth and dim the clasp'], ['Bright clasp', 'warm the dye and light the moonstone']],
   burnish: [38, ['Green salt', 'let the bronze turn green'], ['Gold rims', 'polish the raised edges of the bronze']],
   inlay: [36, ['Dark glass', 'dim the lenses beneath the arch'], ['Signal fires', 'light the amber and turquoise inlays']],
   head: [39, ['Short fall', 'draw the stream towards the rock'], ['Heavy arc', 'throw a heavier sheet out from the lip']],
@@ -274,8 +272,8 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   sails: [38, ['Slow sails', 'turn the sails towards a slower sweep'], ['Quick sails', 'carry the windmill into a faster turn']],
   towers: [34, ['Narrow street', 'bring the two rows of towers closer'], ['Broad street', 'open the gap between the towers']],
   ships: [38, ['Low pass', 'lower the ships into a tight formation'], ['Wide pass', 'spread the ships into a higher orbit']],
-  bounce: [40, ['Low bounce', 'shorten the arc of the ball'], ['High bounce', 'lift the ball into a wider bounce']],
-  checker: [36, ['Broad checks', 'slow the spin over broad checks'], ['Fine checks', 'spin a tighter check pattern']],
+  bounce: [40, ['Low bounce', 'shorten the arc of the ball'], ['High bounce', 'lift the ball into a slower bounce']],
+  checker: [36, ['Fine checks', 'slow the spin over fine checks'], ['Broad checks', 'spin a broader check pattern']],
   floor: [36, ['Reverse floor', 'slide the floor back through the turn'], ['Turning floor', 'slide the floor through a forward turn']],
 
   // Desktop subjects

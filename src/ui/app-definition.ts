@@ -15,6 +15,7 @@ export type AppNeed =
   | 'readTime'
   | 'readTransit'
   | 'readTerrain'
+  | 'readWasteTurn'
   | 'rig'
   | 'scene'
   | 'sceneName'
@@ -41,6 +42,7 @@ export interface AppDefinition extends InstrumentSpec {
   use: string
   /** A line from the world of the Waterfall Co. */
   lore: string
+  /** For any group but Sound. A sound app always gets the transport and the meters. */
   needs: readonly AppNeed[]
   /** What it does in this scene, for the light in the menu. Empty is off. */
   active?: (s: Settings) => string

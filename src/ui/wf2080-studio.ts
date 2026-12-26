@@ -141,11 +141,13 @@ export class Wf2080Studio extends InstrumentPanel {
   }
   /** Play this sound now, whatever kept it from being heard, over the sounds
    * already there. Press the lit one again to switch it off. */
-  private press(index: number) {
+  private press(index: number, clicks: number) {
+    // The browser can recognize a double click even if a long paint delayed its delivery.
+    if (clicks > 1) return
     const s = this.settings, on = !this.blocked && s.audioWf2080 > 0
     this.mapped = 'audioWf2080Sound'
     if (on && Math.round(s.audioWf2080Sound) === index) {
-      // The second half of a double click must not stop what the first began.
+      // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt > 600) {
         this.tune({ ...this.switchOff('audioWf2080', 'audioMixWf2080Mute'), audioMixWf2080Solo: 0 })
       }
@@ -200,7 +202,7 @@ export class Wf2080Studio extends InstrumentPanel {
     const playing = s.audioWf2080 && !this.blocked ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), strip = sliderLabel(mapped), touched = short[chosen]!
     const part = (dots: number, of: number) => `${(100 * dots / of).toFixed(2)}%`
     const sounds = html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf2080Sound">${wfSounds.map(({ name, hint }, i) => html`<button type="button" class="sound"
-          aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${() => this.press(i)}>${name}</button>`)}</div>`
+          aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}</div>`
     return html`<article aria-label="WF-2080" ?data-phone=${phone} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
       ${ear('left', html`<maker-mark class="sticker stripes"></maker-mark>`)}
       <section class="unit main">

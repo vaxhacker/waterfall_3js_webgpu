@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import { strict as assert } from 'node:assert'
 
 // Shared interface fixture. Use an offline context so the live instrument
@@ -179,9 +180,9 @@ export async function checkScripture(page) {
     await cue.press('ArrowRight')
     assert.equal(await host.evaluate(el=>el.settings.audioScriptureCue),1)
     const mapCue = panel.getByRole('button',{name:'Sidechain · Cue ↑ 50%'})
-    await mapCue.click()
+    await toggleSidechain(mapCue)
     assert.equal(await mapCue.getAttribute('aria-pressed'),'true')
-    await mapCue.click()
+    await toggleSidechain(mapCue)
     await collection.selectOption('3')
     assert.ok(await panel.locator('.cut').count()>=2)
     await panel.getByRole('radio',{name:/All the rivers/}).check()
@@ -231,9 +232,9 @@ export async function checkScripture(page) {
     await panel.getByLabel('Echo width · left').press('End')
     assert.equal(await panel.getByLabel('Echo width · right').inputValue(),'160')
     const route = panel.getByRole('button',{name:'Sidechain · Starting phrase'})
-    await route.click()
+    await toggleSidechain(route)
     assert.equal(await route.getAttribute('aria-pressed'),'true')
-    await route.click()
+    await toggleSidechain(route)
     assert.equal(await route.getAttribute('aria-pressed'),'false')
     const pin = panel.getByRole('button',{name:/pin Starting phrase/i})
     const initial = await pin.getAttribute('aria-pressed')

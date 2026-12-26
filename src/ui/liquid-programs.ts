@@ -42,7 +42,8 @@ export function liquidGate(key: string, s: Settings) {
 }
 export const liquidKeys = [
   'liquid', ...Object.keys(mixtureDefaults),
-  ...physical, 'fluidity',
+  // The same dial is still here on inlet A. Explorer opens it in TENSION.
+  ...physical.filter(key => key !== 'tension'), 'fluidity',
   ...filmKeys,
 ] as const
 export const walkerKeys = Object.keys(syrup.defaults)

@@ -56,6 +56,9 @@ function draw(group: Diagram, s: Settings) {
     })
   }
   let accent = sections[0] ?? ''
+  if (group === 'Waterfall') {
+    for (const rock of surface.stones) accent += 'M' + rock[0]!.map(coord).join('L')
+  }
   if (s.jetSpray) {
     const cone = surface.cone()
     for (let i = 0; i < 9; i++) {

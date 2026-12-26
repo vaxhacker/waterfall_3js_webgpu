@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the optical instrument itself, including a pixel check at the
@@ -175,7 +176,7 @@ export async function checkGallium(page) {
     assert.equal(await read('metalNeck'), .55)
     await button('Pin Beading').click()
     await button('LFO A · Beading').click()
-    await button('Sidechain · Length').click()
+    await toggleSidechain(button('Sidechain · Length'))
     const frame = () => device.evaluate(el => {
       const r = el.shadowRoot
       return [el.offsetHeight, r.querySelector('gallium-drop').offsetHeight,

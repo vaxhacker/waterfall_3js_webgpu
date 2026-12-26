@@ -1,3 +1,4 @@
+import { lipName } from '../sim/lip-plan'
 import { readDeer } from '../sim/placed-deer'
 import { readTrees } from '../sim/placed-trees'
 import { readRocks } from '../sim/placed-rocks'
@@ -31,7 +32,7 @@ const groupNotes: Record<string, string> = {
   World: 'Set the landscape, sky, plants, animals and lights. Find Wet patterns and branching vines here.',
   Motion: 'Set the simulation rate, air currents, foliage motion and wave patterns.',
   Render: 'Adjust print effects, lens flare and quality.',
-  'A Wizard’s Palace': 'Build a palace over the falls or float a wizard’s hat in any open pool. Each can be switched off independently.',
+  Observatory: 'Build an observatory over the falls. Shape its towers and arches, then adjust the stone, copper and window light.',
   'Scene recipe': 'See the settings changed from defaults, with their saved values before animation.',
   'Waterfall designer': 'Choose a shape, reverse the flow or adjust the width and twist of the falling sheet.',
   'Dye & flow prints': 'Follow three pigments through the river, over the lip and into the pool. Hold a print for Photo or send the ramp to Color.',
@@ -60,7 +61,6 @@ const groupNotes: Record<string, string> = {
   'Glitch & bash': 'Distort the displayed image with tears, blocks and color shifts.',
 }
 const detailNotes: Record<string, string> = {
-  'Floating hat': 'Set the brim diameter, cloth and clasp. Position the hat over water to see its reflection and wake.',
   'Pond placement': 'Move and spread the clusters. A different seed changes the leaf shapes, frog markings and jump times.',
   'Leaves & water beads': 'Raise Lily pads to see the blades. Move close to see individual droplets along the veins.',
   'Lily flowers': 'Raise Water lilies to add blooms. Lower Petal opening for buds or Petal blush for ivory petals.',
@@ -156,6 +156,7 @@ function treeCount(text: unknown) {
 
 export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
+  if (key === 'lipPlan') return lipName(value)
   if (key === 'rocks') return rockCount(value)
   if (key === 'surgePattern') return pushCount(value)
   if (key === 'scriptureWords') return wordCount(value)

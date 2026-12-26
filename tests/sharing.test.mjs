@@ -7,10 +7,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { adjustLip, lipLayouts, lipName, readLipPlan } from './src/sim/lip-plan'
+      export { smartLipPlan } from './src/sim/lip-placement'
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { formerScene, previousTitles, renamedScenes, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
@@ -36,10 +38,50 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
+  adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
+  smartLipPlan,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+test('custom lip layouts survive scene and link round trips while old scenes keep an open lip', async () => {
+  const original = preset(0)
+  const legacy = { ...original }
+  for (const key of ['lipPlan', 'lipFoam', 'lipRocks']) delete legacy[key]
+  const restored = validateSettings(legacy)
+  assert.equal(restored.lipPlan, '')
+  assert.equal(restored.lipRocks, 0)
+  assert.equal(restored.lipFoam, 100)
+  const moved = adjustLip(lipLayouts['Split chute'], 2, { across: 61, back: 95, width: 71, yaw: 317, height: 97 })
+  const lipPlan = adjustLip(readLipPlan(moved), 5, { height: 0 })
+  assert.equal(lipName(lipPlan), 'Custom')
+  const settings = { ...original, lipPlan, lipFoam: 47, lipRocks: 85 }
+  const text = sceneJSON(settings, new CameraRig(), new Simulation(), 0)
+  const hash = new URL(await shareURL(text, 'https://example.org/')).hash
+  for (const value of [text, await readShare(hash)]) {
+    const saved = restoreScene(value, new CameraRig(), new Simulation()).settings
+    for (const key of ['lipPlan', 'lipFoam', 'lipRocks', 'rocks']) assert.equal(saved[key], settings[key])
+    const rocks = readLipPlan(saved.lipPlan)
+    assert.deepEqual(rocks[2], { across: 61, back: 95, width: 71, yaw: 317, height: 97 })
+    assert.equal(rocks[5].height, 0)
+  }
+  assert.throws(() => validateSettings({ ...original, lipPlan: 'broken' }))
+})
+
+test('Smart placement saves editable positions even when the channel changes before sharing', async () => {
+  const channel = { ...preset(0), riverEnabled: true, lip: 1, lipRocks: 92 }
+  const lipPlan = smartLipPlan(channel)
+  const changed = { ...channel, lip: 1.5, lipPlan }
+  assert.notEqual(smartLipPlan(changed), lipPlan)
+  const text = sceneJSON(changed, new CameraRig(), new Simulation(), 0)
+  const hash = new URL(await shareURL(text, 'https://example.org/')).hash
+  for (const value of [text, await readShare(hash)]) {
+    const saved = restoreScene(value, new CameraRig(), new Simulation()).settings
+    assert.equal(saved.lipPlan, lipPlan)
+    assert.equal(saved.lip, 1.5)
+    assert.ok(adjustLip(readLipPlan(saved.lipPlan), 0, { height: 75 }))
+  }
+})
 
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
 // No current serializer or generated settings table supplies the input.
@@ -211,6 +253,9 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
 
 test('links and saved tours with a scene that was taken out open the one that took its place', async () => {
   const gone = [
+    ['A Wizard’s Palace', '1g421vt', 'The Ibis Gate'],
+    ['The Missing Astronomer', 'jch3mc', 'The Fourteenth Mark'],
+    ['Winter Orrery', 'xtq3c9', 'Ice Cathedral'],
     ['The Bronze Meridian', '1j2p5bf', 'The Fourteenth Mark'],
     ['The Orchard Is Weightless', 'e86c46', 'Catchment'],
     ['Two Bodies, One Shadow', 'ul9tef', 'Nickel Orchard'],
@@ -239,6 +284,37 @@ test('links and saved tours with a scene that was taken out open the one that to
   }
   // Its ratings were for its own picture, so no other scene gets them.
   assert.ok(gone.every(([old]) => previousTitles.has(old) && !renamedScenes.has(old)))
+})
+
+test('old observatory saves drop the prop and its routes without losing edits or live targets', async () => {
+  assert.equal((await readTour('#t=1g421vt')).name, 'The Sunken Meridian')
+  const old = 'The Missing Astronomer'
+  const target = key => ({ key, low: 0, high: 2, home: 1, at: 50, curve: 1 })
+  const patch = {
+    $mix: 1, flow: 8.25, palaceLight: 2,
+    wizardHat: 2.49, wizardHatX: .11, wizardHatZ: 3.32, wizardHatYaw: -12,
+    wizardHatDrift: .16, wizardHatHue: 238, wizardHatGem: .49,
+    routes: { wizardHatDrift: 1, flow: 2 }, chainLanes: { wizardHatGem: 1 },
+    routeRanges: { wizardHatYaw: { 1: { min: -10, max: 10, scale: 20, curve: 1 } } },
+    routeAmounts: { wizardHatDrift: { 1: .5 } },
+    macroMap: Array.from({ length: 8 }, (_, i) => ({
+      label: 'Slot ' + i, targets: i ? [] : [target('wizardHat'), target('flow')],
+    })),
+  }
+  const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
+  const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, false])))
+  assert.equal(linked.preset, 'The Fourteenth Mark')
+  const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
+  const tour = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] })).tours[0]
+  for (const settings of [linked.settings, tour.cues[0].settings, validateSettings({ ...defaults, ...formerSettings[old], ...patch })]) {
+    assert.doesNotMatch(JSON.stringify(settings), /wizardHat/)
+    assert.equal(settings.flow, 8.25)
+    assert.equal(settings.palaceLight, 2)
+    assert.equal(settings.frameRadius, 8.4)
+    assert.deepEqual(settings.routes, { flow: 2 })
+    assert.deepEqual(settings.macroMap[0].targets, [target('flow')])
+  }
+  await assert.rejects(readShare(wire('scene', [old, { ...patch, wizardHatTypo: 1 }, camera, 0, 0, 0, false])))
 })
 
 test('a title from before leads straight to a scene, and one that was taken out kept its settings', () => {
@@ -292,6 +368,20 @@ test('a long tour of scenes that were taken out opens without a wait', () => {
   for (const title of previousTitles.keys()) assert.ok(Object.keys(formerScene(title) ?? {}).length < 400, title)
   assert.equal(formerScene('The Bronze Meridian'), formerScene('The Bronze Meridian'))
   assert.equal(formerScene('The Fourteenth Mark'), undefined)
+})
+
+test('compact stops leave unused instrument strips on the preset and keep explicit edits', () => {
+  const name = 'Ribbon Candy, Still Warm'
+  const base = preset(presets.findIndex(p => p.name === name))
+  const edits = { audioWf33X: 45, audioMixWf33TapeA: -15, audioWf33: 42, audioWf33Sound: 0 }
+  const patch = readTourPatch({ $mix: 1, ...edits }, name)
+  // Keep the old dye, but don't expand the defaults of the new instrument
+  // into every stop. A file can still explicitly select a factory value.
+  assert.equal(patch.dyeCurls, laterDefaults.dyeCurls)
+  assert.ok(!Object.hasOwn(patch, 'audioWf33Bright'))
+  for (const [key, value] of Object.entries(edits)) assert.equal(patch[key], value)
+  assert.deepEqual({ ...base, ...patch }, { ...base, ...laterDefaults, ...edits })
+  assert.throws(() => readTourPatch({ $mix: 1, audioWf33X: -101 }, name), /invalid number/)
 })
 
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
@@ -451,6 +541,53 @@ test('a lighthouse that somebody moved stands where they put it, in links from b
       assert.deepEqual(place(restoreScene(json, new CameraRig(), new Simulation()).settings), place(s), name)
     }
     assert.deepEqual(place(await open(new URL(presetURL(index, site)).hash)), place(now), name)
+  }
+})
+
+test('old edits keep omitted scene values and new shares retain the current framing and light', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const omitted = {
+    'Camp at Blue Hour': { frameYaw: 18.4, frameX: -1.39, lensMm: 27, backdrop: 'Violet dusk', skyPower: 0.48 },
+    'The Drowned Arcade': { sideJets: 1 },
+    'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
+    'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
+    'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
+    'After the Test Card': {
+      frameRadius: 8.65, frameYaw: 8, framePitch: 14.8, frameX: -0.45, frameY: 2.36,
+      checkerX: 1.2, checkerHeight: 2.37, checkerReach: 2.06, checkerRate: 0.15, checkerSpin: 0.3, gravity: 9.81,
+    },
+    'Maple After Rain': { skyYaw: 0 },
+    'Tithe of Gold': { frameYaw: 30, frameX: -0.93, sun: -42 },
+    'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
+    'Black Mass': { frameYaw: 7.4, framePitch: -5.2 },
+    'Moth Light': { frameRadius: 7.3, frameYaw: 23, frameX: -1.87, skyContrast: 1, sunHalo: 1, skyPower: 0.49 },
+    'Customs on Europa': {
+      frameRadius: 15.5, frameX: -1.77, fov: 56, panArc: 3.2,
+      longitude: 26, latitude: 19.1, planet: 9.7,
+    },
+    'Havasu Falls': { zoneSheetSaturation: 0, efflorescence: 0.94, mineralHeight: 1.18, frameX: 0.61, frameYaw: -18 },
+  }
+  for (const [name, values] of Object.entries(omitted)) {
+    const index = presets.findIndex(p => p.name === name)
+    const current = { ...preset(index), bloom: 41 }
+    const patch = { $mix: 1, bloom: 41, ...(current.hardFloor && { hardFloor: true }) }
+    const expected = { ...current, ...values }
+    const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+    assert.deepEqual(old, expected, name)
+    // Edited saves override the old defaults, including an edit back to today's value.
+    const key = Object.keys(values)[0]
+    const override = { ...patch, [key]: current[key] }
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch: override }
+    const tour = tourShelf(JSON.stringify([{ name: 'Older', loop: false, format: 2, shots: [stop] }]))
+    assert.deepEqual(tour.tours[0].cues[0].settings, { ...expected, [key]: current[key] }, name)
+    const mix = { a: { preset: name, patch }, b: { preset: name, patch: override },
+      position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+    const slots = Crossfader.restore(mix)
+    assert.deepEqual(slots.slot('A').settings, expected, name)
+    assert.deepEqual(slots.slot('B').settings, { ...expected, [key]: current[key] }, name)
+    const json = sceneJSON(current, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), current, name)
   }
 })
 

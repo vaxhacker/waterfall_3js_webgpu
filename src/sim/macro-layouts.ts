@@ -291,7 +291,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { console: 'pluck', lava: 'fire', crust: 'scatter', ash: 'drone' },
   ),
   'Memory Card Sea': cast(
-    ['console', 'planet', 'rings', 'plasma', 'pattern', 'spillway', 'wave', 'chroma'],
+    ['console', 'planet', 'rings', 'twist', 'pattern', 'spillway', 'wave', 'chroma'],
     'orbit', { console: 'snare', planet: 'keys', rings: 'scatter', pattern: 'sweep' },
   ),
   'The Drowned Arcade': cast(
@@ -1824,19 +1824,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { second: 'keys', sunlight2: 'choir', sunrim: 'trails', separation: 'snare', airfall: 'surge', hazeair: 'weave', longlight: 'focus' },
   ),
 
-  // A Wizard’s Palace
-  'A Wizard’s Palace': cast(
-    ['lancets', 'hat', 'brooch', 'chute', 'key', 'mist', 'longlight', 'glow'],
-    'nocturne', { lancets: 'choir', hat: 'bells', brooch: 'focus', chute: 'surge', mist: 'weave', longlight: 'distance' },
-  ),
-  'The Missing Astronomer': cast(
-    ['hat', 'brooch', 'lancets', 'rim', 'mist', 'longlight', 'fog', 'glow'],
-    'duet', { hat: 'bells', brooch: 'drone', lancets: 'hall', mist: 'bubbles', longlight: 'ebb' },
-  ),
-  'Winter Orrery': cast(
-    ['ice', 'snow', 'lancets', 'moon', 'lacefall', 'key', 'shade', 'glow'],
-    'breath', { ice: 'choir', snow: 'scatter', lancets: 'bells', moon: 'focus', lacefall: 'surge', shade: 'hall' },
-  ),
   'The Ibis Gate': cast(
     ['head', 'channels', 'spray', 'pool', 'wind', 'burnish', 'inlay', 'sun'],
     'breath', { head: 'surge', wind: 'answers', burnish: 'choir', inlay: 'bells' },
@@ -1850,6 +1837,18 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
   // Scenes that were taken out, for the edited copies people made.
+  'A Wizard’s Palace': cast(
+    ['lancets', 'stars', 'rim', 'chute', 'key', 'mist', 'longlight', 'glow'],
+    'nocturne', { lancets: 'choir', stars: 'bells', rim: 'focus', chute: 'surge', mist: 'weave', longlight: 'distance' },
+  ),
+  'The Missing Astronomer': cast(
+    ['chute', 'key', 'lancets', 'rim', 'mist', 'longlight', 'fog', 'glow'],
+    'duet', { chute: 'bells', key: 'drone', lancets: 'hall', mist: 'bubbles', longlight: 'ebb' },
+  ),
+  'Winter Orrery': cast(
+    ['ice', 'snow', 'lancets', 'moon', 'lacefall', 'key', 'shade', 'glow'],
+    'breath', { ice: 'choir', snow: 'scatter', lancets: 'bells', moon: 'focus', lacefall: 'surge', shade: 'hall' },
+  ),
   'Two Bodies, One Shadow': cast(
     ['join', 'orbsize', 'lift', 'stretchorb', 'breathorb', 'prismorb', 'glassorb', 'gloworb'],
     'duet', { lift: 'rings', stretchorb: 'sweep', breathorb: 'scatter', prismorb: 'bells' },
@@ -2469,5 +2468,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'The Swifts Sleep Behind It': cast(
     ['swifts', 'taller', 'rootbeer', 'riverrise', 'mist', 'lowsun', 'stripes', 'glow'],
     'orbit', { swifts: 'birds', taller: 'distance', riverrise: 'surge', mist: 'bubbles' },
+  ),
+  // Synesthesia
+  'The Beacon Holds Its Breath': cast(
+    ['signal', 'moon', 'flow', 'night', 'glitter', 'mist', 'longlight', 'glow'],
+    'nocturne', { signal: 'balance', flow: 'surge', mist: 'distance' },
+  ),
+  'A Sliver of Cyan': cast(
+    ['colour', 'key', 'ice', 'flow', 'glitter', 'snow', 'threads', 'glow'],
+    'orbit', { colour: 'hall', flow: 'ebb', snow: 'balance' },
+  ),
+  'Bellows Below the Falls': cast(
+    ['bellows', 'casting', 'hammer', 'headrace', 'ash', 'flow', 'fog', 'glow'],
+    'duet', { bellows: 'balance', headrace: 'surge', fog: 'hall' },
+  ),
+  'Through the Spokes': cast(
+    ['wheel', 'veil', 'flow', 'sun', 'wind', 'backwash', 'spray', 'glow'],
+    'syncopation', { wheel: 'surge', sun: 'distance', spray: 'balance' },
+  ),
+  'The Red Comes Back': cast(
+    ['mono', 'poppyBloom', 'poppyBreeze', 'vines', 'flow', 'sunhour', 'grade', 'glow'],
+    'negative', { mono: 'distance', flow: 'surge', sunhour: 'balance' },
   ),
 }

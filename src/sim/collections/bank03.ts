@@ -161,6 +161,8 @@ export const bank03 = {
   'Maple After Rain': {
     audioGrainRise: 71, audioGrainHold: 21, audioResonance: 13, audioGrainQ: 21, audioGrainSize: 241,
     audioCycle: 6.8, audioOrbit: 14, audioDrops: 29, audioField: 16, audioGrains: 28,
+    // The syrup mirrors tree trunks and broken sky, not one white gap.
+    skyYaw: -35,
   },
   // Three glass taps and a sonar reply per 4.86 s landing turn.
   'Heather Honey': {

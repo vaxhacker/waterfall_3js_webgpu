@@ -2494,6 +2494,21 @@ test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own
   key()
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'and then the newest change elsewhere')
 })
+test('a stale sidechain undo keeps the newer connection without undoing another edit', (t) => {
+  elements(t)
+  const { made, own, key } = inputWindow()
+  const { lab } = made
+  const flow = (lab.settings.routes.flow ?? 0) | 16
+  own({ routes: { ...lab.settings.routes, flow }, chainLanes: { ...lab.settings.chainLanes, flow: 5 } })
+  made.tune({ chainLanes: { ...lab.settings.chainLanes, flow: 6 } })
+  made.tune({ mist: 77 })
+  for (const shiftKey of [false, true]) {
+    key({ shiftKey })
+    assert.equal(lab.settings.mist, 77)
+    assert.equal(lab.settings.chainLanes.flow, 6)
+    assert.equal(lab.settings.routes.flow, flow)
+  }
+})
 test('Ctrl+Z in the Input window is not used up by an edit that is gone already', (t) => {
   elements(t)
   const start = m.preset(20)

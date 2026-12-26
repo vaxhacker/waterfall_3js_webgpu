@@ -31,7 +31,11 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   // The elements are only read for their numbers, so they need no page.
-  banner: { js: `globalThis.HTMLElement ??= class extends EventTarget {}; globalThis.customElements ??= { define() {}, get() {} }; globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.document ??= { createTreeWalker: () => ({}), createComment: () => ({}), createElement: () => ({}) }; globalThis.window ??= globalThis` },
+  banner: {
+    js: `const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }
+      const matchMedia = () => ({ matches: false, addEventListener() {} }), window = globalThis
+      const document = { createTreeWalker: () => ({}), createComment: () => ({}), createElement: () => ({}) }`,
+  },
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)

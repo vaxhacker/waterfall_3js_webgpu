@@ -177,7 +177,7 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Flooded city', body: (p) => p.bank(relicBank) },
       { title: 'Neon Runoff', body: (p) => p.bank(foundryBank) },
       { title: 'Machine garden', body: (p) => p.bank(machineBank) },
-      { title: 'A Wizard’s Palace', body: (p) => p.bank(palaceBank) },
+      { title: 'Observatory', body: (p) => p.bank(palaceBank) },
       { title: 'Spillway mask', body: (p) => p.bank(maskBank) },
       { title: 'VRML worlds', body: (p) => p.bank(webBank) },
       { title: 'Waterfront', body: (p) => p.bank(waterfrontBank) },

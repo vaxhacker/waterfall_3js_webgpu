@@ -213,9 +213,23 @@ small {
     --window-height: calc(100dvh - 91px);
   }
 }
+/* Dock above the transport. The shorter Rapids tab leaves the falls in view. */
+@media (width < 636px) and (orientation: portrait) {
+  :host(#designer:not([floating], [folded])) {
+    --window-height: calc(100dvh - 82px);
+    top: auto;
+    bottom: 72px;
+    height: fit-content;
+  }
+}
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#tension) {
+  --window-width: 778px;
+  top: clamp(8px, 100dvh - 635px, 88px);
+}
+:host(#tension.instrument) #content { padding: 0; overflow-x: hidden; }
 /* A long panel scrolls below the toolbar instead of climbing over it. */
 :host(#macros) {
   --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);
@@ -401,21 +415,20 @@ small {
     left: 8px;
   }
 }
-/* The falls stay in view beside the drawing, or above it on a phone. Only
-   there do the sliders under the boulders scroll. */
+/* Boulder keeps its controls inside the window. On a phone the cliffs
+   unfold below the shelf and scroll with the picture. */
 :host(#boulder) {
-  --window-width: clamp(640px, 40vw, 760px);
+  --window-width: 640px;
   --boulder-top: clamp(6px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--boulder-top) - 6px);
   left: clamp(8px, 1vw, 14px);
   top: var(--boulder-top);
 }
 :host(#boulder) #content { padding: 0; }
-@media (width >= 720px) and (height >= 1184px) { :host(#boulder) { --window-width: 640px; } }
 @media (width < 720px) {
   :host(#boulder) {
     --window-width: min(100vw - 12px, 440px);
-    --window-height: min(100dvh - 12px, var(--window-width) * .984 + 218px);
+    --window-height: min(100dvh - 12px, var(--window-width) * .984 + 238px);
     left: max(6px, 50vw - 220px);
   }
   :host(#boulder:not([floating])) { top: auto; bottom: 8px; height: fit-content; }
@@ -664,6 +677,9 @@ small {
   padding: 0;
   border-top: 0;
 }
+/* The synthesizer reaches the frame on every side. */
+:host(#wf33) { --window-width: 820px; }
+:host(#wf33.instrument) #content { padding: 0; border-top: 0; }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
@@ -764,7 +780,8 @@ small {
    and the views stay in reach. */
 :host(#explorer) {
   --window-width: 368px;
-  top: 93px;
+  --explorer-top: 93px;
+  top: var(--explorer-top);
   left: var(--edge, 26px);
 }
 :host(#explorer) section:has(#content:not([hidden])) {
@@ -789,11 +806,11 @@ small {
   :host(#explorer) { --window-width: 940px; }
 }
 @media (width <= 810px), (height <= 550px) {
-  :host(#explorer) { top: 58px; left: 8px; }
+  :host(#explorer) { --explorer-top: 58px; left: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }
 }
 @media (height < 380px) {
-  :host(#explorer) { top: 8px; }
+  :host(#explorer) { --explorer-top: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 16px); }
 }
 

@@ -30,20 +30,6 @@ export function outfallView(shape: number): OutfallView {
   const high = Math.max(.31, least / shape)
   return { eye, right: [1, 0, 0], up, ahead, wide: high * shape, high }
 }
-/** Counts the pulses of the glow. They are summed up, so a frequency that an LFO or a
- * hand moves never leaps through them, and there are never more than three in a
- * second, also when the scene runs at double speed. Any number of readers may ask. */
-export class PulseCount {
-  private turns = 0
-  private before: { time: number, at: number } | undefined
-  /** How far the glow is in its pulse, from 0 to 1. `time` is the clock of the scene. */
-  at(time: number, rate: number, now = performance.now()) {
-    const { before } = this
-    this.turns = before && time >= before.time ? this.turns + Math.min((time - before.time) * rate, 2.9 * (now - before.at) / 1000) : time * rate
-    this.before = { time, at: now }
-    return this.turns - Math.floor(this.turns)
-  }
-}
 const dot = (a: Place, b: Place) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 /** Where a place shows in the picture, right and down, each from 0 to 1. */

@@ -19,6 +19,7 @@ Closing the window leaves the connection working. Remove a route from its target
 | Goal | Use | What changes |
 | --- | --- | --- |
 | Follow one part of the simulation | **Sens0R → Signals** | Choose Crest, Impact, Spray, Rain, Lightning, Wind, Fire, Pattern, Branching or Pigment. Each offers a level and a trigger. |
+| Duck the roar or raise the echo when a color appears | **Sens0R → [Synesthesia](SYNESTHESIA.md)** | Tap a region in the picture and follow Light, Chroma, Warmth, Change or Hue. The same sources can key Glue in the mixer. |
 | Blend the current, fall and pool | **Sens0R → Water pickup** | Change the weights of the continuous water signals and their reflections. See the readings before the blend. |
 | React to objects hitting one area | **Sens0R → Contacts** | Adjust impact sensitivities and pickup radius. The Impact preset also sets shared detector timing, ADSR and depth. |
 | Feed the combined Water signal to existing Input connections | **Connect Water** in Sens0R | Replace the current shared source. If a device or tab is active the replacement names it and shows how many shared connections change. |
@@ -26,7 +27,7 @@ Closing the window leaves the connection working. Remove a route from its target
 
 ![Water pickup showing the contribution of each part of the waterfall](../studio/sensor-water-19.webp)
 
-Water uses the same four lanes as the main input. It changes their meaning to Combined, Crest, Impact and Spray. Replacing a tab or mic releases its capture. Reconnecting it can require browser permission again. The ten scene signals are independent of that switch.
+Water uses the same four lanes as the main input. It changes their meaning to Combined, Crest, Impact and Spray. Replacing a tab or mic releases its capture. Reconnecting it can require browser permission again. The ten physical signals and five picture signals are independent of that switch.
 
 ## When the trace is flat
 
@@ -36,6 +37,6 @@ Check the selected signal name above the graph. **Clear sky** means there are no
 
 The [device tests](../../tests/sensor-device.mjs) cover a Rain trigger routed to Spray alongside an existing oscillator, an Impact trigger controlling Flow rate by touch, editing, keyboard use and undo. The [environment tests](../../tests/environmental-browser.mjs) check contact settings with an external input. Opening the app alone neither creates audio nor asks for permissions.
 
-The 890 px layout measured 647 px tall on Signals, 756 on Water pickup and 682 on Contacts. The narrow route test used a 375 × 680 viewport at double density. On this test host, the median extra processing time for two 120 Hz ticks was about 0.018 ms with no prior routes, or 0.001 ms with an existing Impact route. The detector measurements exclude painting and GPU readback. Folding, covering or closing the panel releases the temporary meters. Any signals still in use remain active.
+The picture checks exercise touch and keyboard selection, hue sampling, signed previews and undo. The narrow route test uses a 375 × 680 viewport at double density. Folding, covering or closing the panel releases the temporary meters. Any signals still in use remain active.
 
 [Input](INPUT.md) · [Mixer](MIXES.md) · [Studio map](../STUDIO-MAP.md)
