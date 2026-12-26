@@ -135,7 +135,10 @@ function verify(item, previous) {
   }
   assert.ok(peak < -7 && peak > -60 && Number.isFinite(master.rms), `${title} peak or master`)
   for (const [id, level] of Object.entries(levels)) {
-    if (id !== 'TapeA') assert.ok(level > -70, `${title} missing ${id}`)
+    // PAN•FORD has a private echo. Its send to the shared room starts off.
+    if (id === 'TapeB' && mode === 'voice' && 'PanFord' in levels)
+      assert.equal(level, -140, `${title} unexpectedly opened the shared room`)
+    else if (id !== 'TapeA') assert.ok(level > -70, `${title} missing ${id}`)
   }
   if (mode === 'voice') {
     if (name === 'Synth / Tape chords' || name === 'Synth / Hollow keys')
