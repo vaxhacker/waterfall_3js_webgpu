@@ -1,6 +1,6 @@
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
-import { audioNodes } from './audio-nodes'
+import { audioNodes } from '../audio/core/audio-nodes'
 import { blkholeInsert } from './blkhole'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { afterFade, delayBank } from './audio-timing'

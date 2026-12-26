@@ -1,6 +1,6 @@
-import { audioModule } from './audio-module'
-import type { audioNodes } from './audio-nodes'
-import { grainKernel, type GrainMeter, type LiveGrain } from './grain-kernel'
+import { audioModule } from '../audio/core/audio-module'
+import type { audioNodes } from '../audio/core/audio-nodes'
+import { grainKernel, type GrainMeter, type LiveGrain } from '../audio/instruments/grain-kernel'
 import type { GrainScore } from './grain-score'
 
 // Serialize a self-contained processor for both the site and the local

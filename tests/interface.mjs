@@ -70,7 +70,7 @@ const { outputFiles } = await build({
    import {createStudio} from './src/sim/sound-studio'
    import {createSequencer,synthPresets} from './src/sim/sequencer'
     import {createChant} from './src/sim/chant'
-    import {audioNodes} from './src/sim/audio-nodes'
+    import {audioNodes} from './src/audio/core/audio-nodes'
    import {createMixer,mixerBuses} from './src/sim/mixer'
    import {tapeRack} from './src/sim/tape'
    import {createEqualizer} from './src/sim/equalizer'

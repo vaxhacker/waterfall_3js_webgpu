@@ -8,11 +8,11 @@ import { chromium } from 'playwright-core'
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     import { mixerBuses, createMixer } from './src/sim/mixer'
-    import { audioNodes } from './src/sim/audio-nodes'
+    import { audioNodes } from './src/audio/core/audio-nodes'
     import { returnStage } from './src/sim/return-stage'
     import { tapeRack } from './src/sim/tape'
     import { defaults } from './src/sim/settings'
-    import { OutputLevels } from './src/sim/output-levels'
+    import { OutputLevels } from './src/audio/mixer/output-levels'
     window.graph = { mixerBuses, createMixer, audioNodes, tapeRack, returnStage, defaults, OutputLevels }
   ` },
   write: false, bundle: true, target: 'es2022', minify: true,

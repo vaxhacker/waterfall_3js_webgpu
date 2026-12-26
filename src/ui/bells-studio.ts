@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { busAudible, noSignal, type MeterReader } from '../sim/mixer-design'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { forge, glass, hallmark, paints, rose } from './belfry'

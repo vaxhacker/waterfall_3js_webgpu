@@ -89,7 +89,7 @@ The last column measures simulated time since the latest accepted event, rounded
 
 ### A check at the audio samples
 
-I passed the real Rain follower through **Sample position**, [grainShape](../../src/sim/grain-player.ts) and the production [live grain kernel](../../src/sim/grain-kernel.ts). Patch 2 settings, one grain per trial, gain before the strip, no resonator or jitter. I substituted a half-scale sine for water, changing frequency in three equal sections of a second. After 120 sensor ticks I scheduled the grain exactly at one second. The kernel processed 128-frame blocks. I scanned 330–770 Hz in 1 Hz bins for the strongest frequency in the 180 ms output. Left and right matched.
+I passed the real Rain follower through **Sample position**, [grainShape](../../src/sim/grain-player.ts) and the production [live grain kernel](../../src/audio/instruments/grain-kernel.ts). Patch 2 settings, one grain per trial, gain before the strip, no resonator or jitter. I substituted a half-scale sine for water, changing frequency in three equal sections of a second. After 120 sensor ticks I scheduled the grain exactly at one second. The kernel processed 128-frame blocks. I scanned 330–770 Hz in 1 Hz bins for the strongest frequency in the 180 ms output. Left and right matched.
 
 | Fixture | Rain 0% | Rain 50% | Rain 100% |
 | --- | ---: | ---: | ---: |
@@ -214,7 +214,7 @@ For scale, see the [Nintendo developers’ GDC session](https://www.youtube.com/
 
 ## Timing, cost and repeatability
 
-**What “now” means.** Physics runs at 120 Hz of simulated time. A display frame may advance several ticks. [The sequencer](../../src/sim/sequencer.ts) starts a scene note at audio current time plus 5 ms after it observes a qualifying hit. The forge schedules at +4 ms. [The studio](../../src/sim/sound-studio.ts) refreshes the score every 40 ms in real time, looking 140 ms ahead from an 8 ms offset. Many [AudioParam targets](../../src/sim/audio-nodes.ts) approach a value with a 35 ms time constant. None of these numbers is an end-to-end latency. Simulation slowdown stretches physical events while audio tempo stays independent. Pause silences the studio.
+**What “now” means.** Physics runs at 120 Hz of simulated time. A display frame may advance several ticks. [The sequencer](../../src/sim/sequencer.ts) starts a scene note at audio current time plus 5 ms after it observes a qualifying hit. The forge schedules at +4 ms. [The studio](../../src/sim/sound-studio.ts) refreshes the score every 40 ms in real time, looking 140 ms ahead from an 8 ms offset. Many [AudioParam targets](../../src/audio/core/audio-nodes.ts) approach a value with a 35 ms time constant. None of these numbers is an end-to-end latency. Simulation slowdown stretches physical events while audio tempo stays independent. Pause silences the studio.
 
 **Proposed measurement.** Log input time, physics tick, accepted ordinal, first display observation, scheduled context time and the first nonzero isolated output sample. Compare 60, 30 and 15 Hz with a deliberate stall. Report median, 95th percentile, misses and duplicate counts separately. Use [Web Audio output timestamps](https://www.w3.org/TR/webaudio-1.0/#dom-audiocontext-getoutputtimestamp) when available and loopback for a physical latency claim. Keep the audio clock responsible for onset and the display responsible for inspection. [Chris Wilson’s scheduling analysis](https://web.dev/articles/audio-scheduling) explains the tradeoff between lookahead and last-moment changes.
 

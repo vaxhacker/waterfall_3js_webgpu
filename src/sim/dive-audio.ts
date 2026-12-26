@@ -1,4 +1,4 @@
-import { afterFade, audioNodes } from './audio-nodes'
+import { afterFade, audioNodes } from '../audio/core/audio-nodes'
 import type { DiveTrack } from './dive'
 import type { Settings } from './settings'
 

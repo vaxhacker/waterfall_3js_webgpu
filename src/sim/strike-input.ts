@@ -1,4 +1,4 @@
-import { busAudible } from './mixer'
+import { busAudible } from './mixer-design'
 import { isPictureLane, isTrigger } from './scene-detectors'
 import type { EdgeReader } from './scene-sensors'
 import type { Settings } from './settings'

@@ -1,6 +1,6 @@
 import { recordingShelf } from './recording-shelf'
 import { inTime, scripture, scriptureCuts, scripturePool, timedEchoes, type ScriptureDesign, type ScriptureScene } from './scripture-design'
-import { fadeOut } from './audio-nodes'
+import { fadeOut } from '../audio/core/audio-nodes'
 import { scriptureDelay } from './scripture-delay'
 import { nextPhrase, phrase, phraseGap, phrasePan, startingPhrase, type Phrase } from './scripture-phrase'
 import { timedReader, type ScriptureScore, type TimedStart } from './scripture-timing'

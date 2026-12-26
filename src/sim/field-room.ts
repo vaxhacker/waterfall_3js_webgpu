@@ -1,5 +1,5 @@
-import { audioModule, sceneFailure } from './audio-module'
-import { afterFade } from './audio-nodes'
+import { audioModule, sceneFailure } from '../audio/core/audio-module'
+import { afterFade } from '../audio/core/audio-nodes'
 import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from './field-mic-design'
 import { fieldRoomProcessor, fieldRoomSource } from '../audio/field/room-processor'
 import type { VoiceNodes } from './voice'

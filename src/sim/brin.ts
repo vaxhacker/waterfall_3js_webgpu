@@ -1,4 +1,4 @@
-import { BarEntry } from './bar-entry'
+import { BarEntry } from '../audio/transport/bar-entry'
 import { atAudioTime } from './audio-timing'
 import { brinParts, type BrinPart } from './brin-design'
 import { moodOf } from './mood-design'

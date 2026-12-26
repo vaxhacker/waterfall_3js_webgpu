@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { analogKeys } from '../sim/analog-design'
 import { arrive } from '../sim/arrival'
-import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
+import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer-design'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 import type { Parameter, Settings } from '../sim/settings'

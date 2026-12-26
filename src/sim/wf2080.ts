@@ -1,6 +1,6 @@
 import { moodOf, writtenRoot } from './mood-design'
-import { audioModule } from './audio-module'
-import type { PulseClock } from './pulse-clock'
+import { audioModule } from '../audio/core/audio-module'
+import type { PulseClock } from '../audio/transport/pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
 import { barsOf, soundOf, wf2080, wfSounds, type Wf2080Key, type Wf2080Settings, type WfSound } from './wf2080-design'
 import { waveOf, wfFrame, wfProcessor, wfSource, type WfMessage } from './wf2080-processor'

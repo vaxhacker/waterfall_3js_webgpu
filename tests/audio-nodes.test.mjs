@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/audio-nodes'
-      export { BarEntry } from './src/sim/bar-entry'
+    contents: `export * from './src/audio/core/audio-nodes'
+      export { BarEntry } from './src/audio/transport/bar-entry'
       export { audioDefaults } from './src/sim/audio-design'
       export { createChant } from './src/sim/chant'
       export { createDidgeridoo } from './src/sim/didgeridoo'

@@ -1,6 +1,6 @@
 import { moodStep, writtenRoot } from './mood-design'
 import type { AudioDesign } from './audio-design'
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '../audio/core/audio-nodes'
 import { createHum } from './pan-ford-hum'
 import { createNotes } from './pan-ford-notes'
 import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from './pan-ford-score'

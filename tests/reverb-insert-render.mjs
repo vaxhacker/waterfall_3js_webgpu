@@ -9,7 +9,7 @@ export async function checkReverbInsert(page) {
       resolveDir: process.cwd(),
       contents: `
         import { defaults } from './src/sim/settings'
-        import { audioNodes } from './src/sim/audio-nodes'
+        import { audioNodes } from './src/audio/core/audio-nodes'
         import { areaResponse } from './src/sim/environmental-acoustics'
         import { areaPresets } from './src/sim/environmental-design'
         import { createInsert } from './src/sim/insert'

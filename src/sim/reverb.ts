@@ -1,5 +1,5 @@
-import type { audioNodes } from './audio-nodes'
-import { sceneFailure } from './audio-module'
+import type { audioNodes } from '../audio/core/audio-nodes'
+import { sceneFailure } from '../audio/core/audio-module'
 import { afterFade } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'

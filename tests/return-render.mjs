@@ -7,7 +7,7 @@ export async function checkReturnRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioNodes } from './src/sim/audio-nodes'
+        import { audioNodes } from './src/audio/core/audio-nodes'
         import { createMixer } from './src/sim/mixer'
         import { tapeRack } from './src/sim/tape'
         import { audioDefaults as defaults } from './src/sim/audio-design'

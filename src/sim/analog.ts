@@ -1,5 +1,5 @@
 import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '../audio/core/audio-nodes'
 import { afterFade } from './audio-timing'
 import type { TrackId } from './insert-design'
 

@@ -9,7 +9,7 @@ export async function checkGrainRender(page) {
     stdin: {
       contents: `
         import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { audioNodes } from './src/sim/audio-nodes'
+        import { audioNodes } from './src/audio/core/audio-nodes'
         import { noteOutputs } from './src/sim/note-output'
         import { createGrains } from './src/sim/grain-player'
         import { grainStudies } from './src/sim/grain-studies'

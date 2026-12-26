@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['aviary', 'wildlife', 'recipe', 'settings', 'modulation', 'strip-catalog']
+    contents: ['aviary', 'wildlife', 'recipe', 'settings', 'modulation', '../audio/mixer/strip-catalog']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },

@@ -1,4 +1,4 @@
-import { busAudible, mixKey, type Bus } from '../sim/mixer'
+import { busAudible, mixKey, type Bus } from '../sim/mixer-design'
 import type { Settings } from '../sim/settings'
 
 /** Playback status shared by the spoken recording panels. */

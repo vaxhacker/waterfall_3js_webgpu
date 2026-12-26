@@ -11,7 +11,25 @@ test('the reusable audio code builds without the simulation, UI or renderer', as
     entryPoints: files, bundle: true, write: false, metafile: true,
     format: 'esm', target: 'es2022', outdir: 'out',
   })
-  for (const name of Object.keys(metafile.inputs)) {
-    if (name.startsWith('src/')) assert.ok(name.startsWith('src/audio/'), `Audio imports ${name}`)
+  for (const [name, input] of Object.entries(metafile.inputs)) {
+    assert.ok(name.startsWith('src/audio/'), `Audio imports ${name}`)
+    const layer = name.split('/')[2]
+    const allowed = new Set([layer, 'core'])
+    if (layer === 'mixer') allowed.add('instruments')
+    for (const dependency of input.imports) {
+      assert.ok(allowed.has(dependency.path.split('/')[2]), `${name} imports ${dependency.path}`)
+    }
+  }
+})
+
+test('registering audio settings never builds the mixer or installs effects', async () => {
+  const { metafile } = await build({
+    entryPoints: ['src/sim/audio-design.ts'], bundle: true, write: false, metafile: true,
+    format: 'esm', target: 'es2022',
+  })
+  const inputs = Object.keys(metafile.inputs)
+  assert.ok(inputs.includes('src/sim/mixer-design.ts'))
+  for (const name of ['mixer', 'insert', 'insert-path', 'sound-studio', 'voice-rack']) {
+    assert.ok(!inputs.includes(`src/sim/${name}.ts`), `Audio settings import ${name}`)
   }
 })

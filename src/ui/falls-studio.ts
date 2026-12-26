@@ -1,6 +1,6 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { busAudible, noSignal, type MeterReader } from '../sim/mixer-design'
 import { controls, defaults } from '../sim/settings'
 import { advice } from './advice'
 import { HeldSettings } from './held-value'

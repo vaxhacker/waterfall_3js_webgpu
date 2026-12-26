@@ -17,7 +17,7 @@ const sources = [
   'echo',
   'environmental-design',
   'environmental-water',
-  'audio-nodes',
+  '../audio/core/audio-nodes',
   'audio-design',
   'reverb',
   'modulation',

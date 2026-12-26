@@ -1,8 +1,8 @@
 import { analogKeys } from './analog-design'
 import { deviceKeys } from './insert-design'
 import { maxMacroTargets } from './macros'
-import { resetStrip } from './mixer'
-import { mixerBuses, splitStrips } from './strip-catalog'
+import { resetStrip } from './mixer-design'
+import { mixerBuses, splitStrips } from '../audio/mixer/strip-catalog'
 
 type Saved = Record<string, unknown>
 const record = (x: unknown): x is Saved => !!x && typeof x === 'object' && !Array.isArray(x)

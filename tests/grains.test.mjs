@@ -5,8 +5,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
-      'note-output', 'audio-nodes', 'wildlife', 'soundscape',
+      'audio-design', '../audio/transport/pulse-clock', '../audio/instruments/grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
+      'note-output', '../audio/core/audio-nodes', 'wildlife', 'soundscape',
       'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),

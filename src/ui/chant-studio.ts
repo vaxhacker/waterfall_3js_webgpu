@@ -1,7 +1,7 @@
 import { html, type PropertyValues } from 'lit'
 import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import { chantPreview } from './chant-preview'

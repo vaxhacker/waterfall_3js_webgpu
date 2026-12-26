@@ -1,4 +1,4 @@
-import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
+import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer-design'
 import type { Settings } from '../sim/settings'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 

@@ -1,6 +1,6 @@
 import { emit } from './events'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { mixKey, type Strip } from '../sim/mixer'
+import { mixKey, type Strip } from '../sim/mixer-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 import { controls, defaults } from '../sim/settings'
 import './precise-value'

@@ -1,6 +1,6 @@
 import { html, type LitElement } from 'lit'
-import { peakReader } from '../sim/audio-nodes'
-import { anySolo, type MeterId } from '../sim/mixer'
+import { peakReader } from '../audio/core/audio-nodes'
+import { anySolo, type MeterId } from '../sim/mixer-design'
 import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import { sourceStatus } from './app-activity'

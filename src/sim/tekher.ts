@@ -1,5 +1,5 @@
 import type { AudioDesign } from './audio-design'
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '../audio/core/audio-nodes'
 import { returnLimit } from './tekher-design'
 import { tekherStep, tekherTone, writeBurst } from './tekher-pattern'
 import type { VoiceBuilder } from './voice'

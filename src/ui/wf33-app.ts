@@ -1,15 +1,13 @@
 /** WF-33 in the Apps menu. Its window is in wf33-studio.ts. */
+import { voiceSpec } from './voice-spec'
 import { wf33 } from '../sim/wf33-design'
 import { defineApp } from './app-definition'
 
 export const wf33App = defineApp({
   id: 'wf33',
-  title: 'WF-33',
-  group: 'Sound',
+  ...voiceSpec('Wf33'),
   heading: 'Voices & drones',
   element: 'wf33-studio',
-  bus: 'Wf33',
-  voice: 'Wf33',
   keys: Object.keys(wf33.controls),
   opaque: true,
   console: true,

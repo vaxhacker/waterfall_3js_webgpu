@@ -1,6 +1,6 @@
-import { fadeOut } from './audio-nodes'
+import { fadeOut } from '../audio/core/audio-nodes'
 import { playableAt } from './note-output'
-import type { PulseClock } from './pulse-clock'
+import type { PulseClock } from '../audio/transport/pulse-clock'
 import type { recordingShelf } from './recording-shelf'
 import { composeLine, type Part, type Score } from './scripture-cadence'
 import type { ScriptureScene } from './scripture-design'

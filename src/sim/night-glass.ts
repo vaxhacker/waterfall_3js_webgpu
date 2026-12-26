@@ -1,4 +1,4 @@
-import { sceneFailure } from './audio-module'
+import { sceneFailure } from '../audio/core/audio-module'
 import { noteOutputs, playableAt } from './note-output'
 import type { VoiceNodes } from './voice'
 

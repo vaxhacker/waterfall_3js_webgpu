@@ -3,7 +3,7 @@ import { GateEnvelope } from './sidechain-envelope'
 import { createEqualizer } from './equalizer'
 import { MusicContrast, MusicWindow } from './music-follow'
 import type { AccentMeter } from './music-accent'
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '../audio/core/audio-nodes'
 import type { ChainDesign, ChainSettings } from './sidechain-design'
 
 function target(s: ChainDesign, input: number) {

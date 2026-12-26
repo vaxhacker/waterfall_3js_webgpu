@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       import { scriptureVoice } from './src/sim/scripture'
       import { scriptureCuts } from './src/sim/scripture-design'
       import { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
-      import { audioNodes } from './src/sim/audio-nodes'
+      import { audioNodes } from './src/audio/core/audio-nodes'
       import { defaults } from './src/sim/settings'
       import { createStudio } from './src/sim/sound-studio'
       window.speech = { scriptureVoice, scriptureCuts, createVoiceRack, voiceBuilders, audioNodes, defaults, createStudio }

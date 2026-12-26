@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { mushikagoPresets } from '../sim/mushikago'
 import { cricketPhrase, wildlife } from '../sim/wildlife'
 import { HeldSettings } from './held-value'

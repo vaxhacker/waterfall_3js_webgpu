@@ -8,10 +8,10 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
       export { watchPlayback } from './src/sim/audio-lifecycle'
-      export { atAudioTime } from './src/sim/audio-nodes'
+      export { atAudioTime } from './src/audio/core/audio-nodes'
       export { createAcidBass } from './src/sim/synth-tone'
       export { scheduleAhead } from './src/sim/audio-playback'
-      export { PulseClock } from './src/sim/pulse-clock'
+      export { PulseClock } from './src/audio/transport/pulse-clock'
     `,
   },
   bundle: true, write: false, format: 'iife', globalName: 'playback', target: 'es2022',

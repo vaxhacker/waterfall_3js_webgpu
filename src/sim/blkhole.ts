@@ -1,5 +1,5 @@
-import { audioModule, sceneFailure } from './audio-module'
-import { audioNodes } from './audio-nodes'
+import { audioModule, sceneFailure } from '../audio/core/audio-module'
+import { audioNodes } from '../audio/core/audio-nodes'
 import { afterFade } from './audio-timing'
 import { holeFields, type HoleFrame } from './blkhole-design'
 import { holeProcessor, holeSource } from './blkhole-processor'

@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: [
       'scripture-design', 'scripture', 'scripture-delay', 'recording-shelf',
-      'settings', 'config', 'modulation', 'strip-catalog',
+      'settings', 'config', 'modulation', '../audio/mixer/strip-catalog',
     ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/scripture-code'",
   },
   platform: 'node', format: 'esm', bundle: true, write: false, minify: true, target: 'es2022',

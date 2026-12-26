@@ -1,10 +1,10 @@
-import { audioModule, sceneFailure } from './audio-module'
-import { glideLead } from './audio-nodes'
+import { audioModule, sceneFailure } from '../audio/core/audio-module'
+import { glideLead } from '../audio/core/audio-nodes'
 import { logger } from './event-log'
 import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
 import type { TapeFrame, TapeMeter } from './tape-kernel'
 import { tapeProcessor, tapeSource } from './tape-processor'
-import { watchMeter } from './worklet-meter'
+import { watchMeter } from '../audio/analysis/worklet-meter'
 
 export type TapeReading = TapeMeter & { state: 'loading' | 'active' | 'unavailable' }
 

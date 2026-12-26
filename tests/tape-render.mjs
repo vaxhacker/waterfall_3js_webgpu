@@ -7,7 +7,7 @@ export async function checkTapeRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioNodes } from './src/sim/audio-nodes'
+        import { audioNodes } from './src/audio/core/audio-nodes'
         import { createMixer } from './src/sim/mixer'
         import { tapePatch } from './src/sim/tape-design'
         import { tapeRack } from './src/sim/tape'

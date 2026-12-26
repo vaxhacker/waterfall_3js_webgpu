@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { drumDials, drumLooks, drumScores, drumVelocityKeys } from '../sim/break-score'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import type { Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import './break-roll'

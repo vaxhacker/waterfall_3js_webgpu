@@ -56,7 +56,7 @@ Version 5’s Mutator used a filtered group of sounds to guide a variation. A 20
 
 ## Seven WaterfallSim windows should each teach one gesture
 
-The local [Apps registry](../src/ui/instrument-catalog.ts) reviewed on 20 December 2026 lists **Droplets, Steel pan and Didgeridoo**. The [mixer catalog](../src/sim/strip-catalog.ts) includes the existing Carrier among **17 sources**. Rainmaker, Tekher and Spirit have reserved [voice names](../src/sim/voice.ts). At review time the [voice rack](../src/sim/voice-rack.ts) registered builders for Steel and Didgeridoo. The following designs extend that local work. They are proposals for the [seven requested windows](../docs/release/STUDIO-CHECKLIST.md#instrument-windows-requested-for-14), with no assumption about which features have shipped.
+The local [Apps registry](../src/ui/instrument-catalog.ts) reviewed on 20 December 2026 lists **Droplets, Steel pan and Didgeridoo**. The [mixer catalog](../src/audio/mixer/strip-catalog.ts) includes the existing Carrier among **17 sources**. Rainmaker, Tekher and Spirit have reserved [voice names](../src/sim/voice.ts). At review time the [voice rack](../src/sim/voice-rack.ts) registered builders for Steel and Didgeridoo. The following designs extend that local work. They are proposals for the [seven requested windows](../docs/release/STUDIO-CHECKLIST.md#instrument-windows-requested-for-14), with no assumption about which features have shipped.
 
 ### Shape, strike and breath already have working surfaces
 
@@ -84,7 +84,7 @@ For a first build, limit routing edits to the accent destination and return dept
 
 ### Keep the same directness in the mixer
 
-The adjacent devices can use one selected editor. A selector such as **Chant / Tube** identifies the strip and processor. Keep Master visible. Put source sends on their own strips and return levels on their returns. Use the current names for Falls, Recording, Birds, Crickets, Drone, Choir, Bells, Metal and Fire. Their local levels belong with the source, and their channel controls can use the same mixer as the featured instruments ([source catalog](../src/sim/strip-catalog.ts), [insert addresses](../src/sim/insert-design.ts), [Lush 2](https://d16.pl/lush2), [layer selector, p. 9](https://d16.pl/pub/manuals/Lush%202-manual-gb.pdf#page=9)).
+The adjacent devices can use one selected editor. A selector such as **Chant / Tube** identifies the strip and processor. Keep Master visible. Put source sends on their own strips and return levels on their returns. Use the current names for Falls, Recording, Birds, Crickets, Drone, Choir, Bells, Metal and Fire. Their local levels belong with the source, and their channel controls can use the same mixer as the featured instruments ([source catalog](../src/audio/mixer/strip-catalog.ts), [insert addresses](../src/sim/insert-design.ts), [Lush 2](https://d16.pl/lush2), [layer selector, p. 9](https://d16.pl/pub/manuals/Lush%202-manual-gb.pdf#page=9)).
 
 | Device | Proposed main surface | A useful first comparison |
 | --- | --- | --- |

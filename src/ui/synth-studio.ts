@@ -1,6 +1,6 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
+import { busAudible } from '../sim/mixer-design'
 import { synthPatterns, synthPresets, synthReader, synthTrigger } from '../sim/sequencer'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'

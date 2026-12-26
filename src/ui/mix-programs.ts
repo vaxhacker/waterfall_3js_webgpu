@@ -1,7 +1,7 @@
 import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPresets, studioPresets, type AudioDesign } from '../sim/audio-design'
 import { analog, resetAnalog } from '../sim/analog-design'
 import { insertDefaults, channelIds } from '../sim/insert-design'
-import { mixerDefaults, mixerKeys, mixerPresets } from '../sim/mixer'
+import { mixerDefaults, mixerKeys, mixerPresets } from '../sim/mixer-design'
 import { resetTape, tapeKeys } from '../sim/tape-design'
 import { converterKeys } from '../sim/converter-design'
 import { limiter } from '../sim/limiter-design'
