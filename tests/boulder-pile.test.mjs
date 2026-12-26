@@ -421,7 +421,7 @@ both('an off-target release cancels a drag, even after a replacement was preview
   for (const screen of ['phone', 'side', 'desktop']) {
     const t = open(kit, full, { screen, touch: screen !== 'desktop', calm: true })
     const { bench, layout } = t
-    if (screen === 'desktop') bench.fit(kit.boulderLayout(...screens.desktop, true))
+    if (screen === 'desktop') bench.fit(kit.boulderLayout(488, 1024, 720))
     const prior = bench.standing[3].boulder
     bench.choose(prior)
     const bottoms = { x: bench.view.across, y: layout.h - 5 }

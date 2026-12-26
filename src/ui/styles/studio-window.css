@@ -420,8 +420,13 @@ small {
     left: 8px;
   }
 }
-/* Boulder keeps its controls inside the window. On a phone the cliffs
-   unfold below the shelf and scroll with the picture. */
+/* The cliff section and boulder shelf both meet the window edges. */
+:host(#cliffz) {
+  --window-width: 700px;
+  --window-height: min(820px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 760px) / 2, 72px);
+}
+:host(#cliffz) #content { padding: 0; }
 :host(#boulder) {
   --window-width: 640px;
   --boulder-top: clamp(6px, 100dvh - 818px, 72px);

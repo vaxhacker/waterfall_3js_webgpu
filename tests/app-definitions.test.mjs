@@ -21,7 +21,10 @@ const { outputFiles } = await build({
       export { appNotes } from './src/ui/app-notes'
       export { sceneActivity } from './src/ui/app-activity'
       export { instrumentFor, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
-      export { defaults } from './src/sim/settings'
+      export { controls, defaults } from './src/sim/settings'
+      export { formationKeys } from './src/ui/cliffz-app'
+      export { otherLocations } from './src/ui/setting-locations'
+      export { markers, moved, handles, sectionWidth, sectionHeight } from './src/ui/cliffz-section'
     `,
   },
   plugins: [
@@ -113,4 +116,32 @@ test('a live microphone and the virtual microphones stay searchable in their ori
   assert.equal(m.findApps('microphones').keyword, 'field')
   assert.equal(m.findApps('microphone', new Set(['field'])).keyword, undefined)
   assert.equal(m.findApps('microphone', undefined, 'A–Z').keyword, undefined)
+})
+
+test('CLIFFZ shares nine World controls and BOULDER keeps the stones', () => {
+  assert.equal(m.instrumentFor('rocks', m.defaults), 'boulder')
+  assert.equal(m.formationKeys.length, 9)
+  for (const key of m.formationKeys) {
+    assert.equal(m.instrumentFor(key, m.defaults), 'cliffz', key)
+    assert.deepEqual(m.otherLocations[key], ['Apps › CLIFFZ'])
+  }
+  assert.deepEqual(m.findApps('strata').ids, ['drone'])
+  for (const term of ['cliffz', 'cliffs', 'strata frequency', 'rock height', 'minerals'])
+    assert.ok(m.findApps(term).ids.includes('cliffz'), term)
+})
+
+test('each cliff grip reaches the full slider range and clamps beyond the drawing', () => {
+  for (const key of m.handles) {
+    const [, min, max] = m.controls[key]
+    for (const from of [min, m.defaults[key], max]) {
+      const s = { ...m.defaults, [key]: from }, a = m.markers(s)[key]
+      assert.ok(a.x > 0 && a.x < m.sectionWidth && a.y > 0 && a.y < m.sectionHeight)
+      for (const to of [min, m.defaults[key], max]) {
+        const b = m.markers({ ...s, [key]: to })[key]
+        assert.equal(m.moved(key, s, b.x - a.x, b.y - a.y), to, key)
+      }
+      assert.equal(m.moved(key, s, -20 * a.dx, -20 * a.dy), min)
+      assert.equal(m.moved(key, s, 20 * a.dx, 20 * a.dy), max)
+    }
+  }
 })
