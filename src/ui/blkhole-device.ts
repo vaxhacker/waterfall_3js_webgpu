@@ -30,7 +30,7 @@ export class BlkholeDevice extends OutputDevice {
   private reduction: HTMLElement | null = null
   private wet: HTMLElement | null = null
   private status = ''
-  private lift?: () => void
+  private lift: (() => void) | undefined
   private readonly release = () => {
     if (!this.lift) return
     this.lift()
@@ -149,13 +149,7 @@ export class BlkholeDevice extends OutputDevice {
         </div>
       </device-strip>
       <div class="vintage">
-        <label>Vintage emulation
-          <select aria-label="BLKH0LE vintage emulation" data-setting=${k.audioHoleModel}
-            data-tip=${blkhole.advice.audioHoleModel}
-            @change=${(e: Event) => this.tune({ [k.audioHoleModel]: +(e.target as HTMLSelectElement).value })}>
-            ${holeModels.map((model, i) => html`<option value=${i} .selected=${i === Math.round(s[k.audioHoleModel])}>${model}</option>`)}
-          </select>
-        </label>
+        ${this.indexed(k.audioHoleModel, 'Vintage emulation', holeModels)}
         <div class="hold"><button type="button" aria-label="Hold" aria-pressed=${!!this.lift}
           ?disabled=${!this.active || this.status !== 'active'}
           data-tip="Freeze while pressed. Release to return to the latched Freeze and Infinite settings."
