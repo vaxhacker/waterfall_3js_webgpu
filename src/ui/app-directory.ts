@@ -406,7 +406,7 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppO
     // Keep every prefix match, in place. A unique whole keyword can lead
     // the preview even if an earlier group contains a longer word.
     const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(' ' + words + ' ')) : []
-    return { groups, ids, keyword: whole.length === 1 ? whole[0] : undefined }
+    return whole.length === 1 ? { groups, ids, keyword: whole[0] } : { groups, ids }
   }
   const found = new Set(ids)
   const first = order === 'Recent first' ? recent : new Set<AppId>()
