@@ -42,6 +42,9 @@ export function jogKernel(rate: number, seconds = 120) {
         break
       case 'turn':
         if (!awake || !writer) return
+        // Forward travel is spent at the live edge. A later reverse
+        // gesture can leave it immediately, even during the crossfade.
+        if (mode === 'live' && move.seconds >= 0) return
         if (mode === 'live' && !blend) head = writer
         if (mode !== 'turn') pending = 0
         // Distribute each pointer delta over audio frames, keeping slow
@@ -120,9 +123,9 @@ export function jogKernel(rate: number, seconds = 120) {
         speed = mode === 'turn' || mode === 'brake' ? 0 : 1
       } else if (head > writer) {
         head = writer
-        pending = Math.min(0, pending)
+        pending = 0
         speed = 1
-        if (mode !== 'turn') mode = 'live'
+        mode = 'live'
       }
       const base = Math.floor(head), t = head - base
       const j = base % size, k = (j + 1) % size
