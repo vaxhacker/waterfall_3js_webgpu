@@ -40,7 +40,7 @@ The brass registers identify the chapter and verse. Each passage is set into a g
 
 The words stand under the bars below the verse, a bar or two to a row. Each is where it is felt, and the rule under it lasts as long as it sounds. Choose a word there or in the verse, then set it to **Play**, **Repeat** or **Rest**, or press **Land on the bar**. Choosing the same word again steps through the three. The arrow keys move between words. In Continuous the bars move on with each reading, so set **Playback** to **Once** to work on one line. Every reading keeps its own words, and they are saved with the scene and in its links.
 
-Four programs read in time. Put one over a scene with drums and set **Level** to about 80%. Loud drums cover the words: a speech recogniser caught 21 of 26 words of Procession over The All-Night Substation and 5 of 26 over Thunder on Three.
+Twelve programs read in time. The picker keeps your reading, word edits, playback mode and level. Try a program over a scene with drums and set **Level** to about 80%. Loud drums cover the words: a speech recogniser caught 21 of 26 words of Procession over The All-Night Substation and 5 of 26 over Thunder on Three.
 
 | Program | Try it on | What to listen for |
 | --- | --- | --- |
@@ -52,6 +52,23 @@ Four programs read in time. Put one over a scene with drums and set **Level** to
 A reading waits for the next bar that has room for the words before its landing word, so **Play selected** and a cue can take a bar or two to answer. A new tempo or pitch moves the words that are still to come, and when they no longer fit, the rest of the line lands a bar later. A word that can’t be on time after a pause waits for the same place in the next bar. In a hidden tab the browser may wake the page only once a second, and then most words are left out until you come back. The changes come from the seed of each reading, so a scene, a second deck and an exported file all play the same thing.
 
 **Lectern** strips out the delay. **Night watch** separates left and right repeats. **Cathedral** ducks the delay while the reader speaks, then lets the echoes bloom. The 12-second listening example is a stereo Chrome render of that preset at 64% Level. The MP3 has 10 dB added for listening. The source recording has its own credits below.
+
+## Eight readings
+
+Save the [tour JSON](scripture-tour.json) and open it in **Tours → Edit tour → JSON → Open JSON**. Enable sound. Each stop pairs a SCRIPTURE program with a single passage, a two-bar drum pattern, synth bass and an altar. The tour keeps your master volume.
+
+| Program | Reading | BPM | Listen for |
+| --- | --- | ---: | --- |
+| First light | Let there be light | 104 | “Light” lands on the kick. A short echo answers in each ear. |
+| Dust to dust | Dust of the ground | 84 | A low, dry voice doubles “dust” against the half-time snare. |
+| Rain in threes | Forty nights | 126 | “Forty” repeats in a triplet rhythm before “nights” lands. |
+| Two banks | Deep calls to deep | 96 | The voice changes sides halfway through the reading. |
+| Break the seal | Behold | 144 | “Behold” opens the bar. The short cuts change on each pass. |
+| Winepress | Sweet wine | 112 | “Sweet” repeats before “wine” lands on the bar. |
+| Night crossing | Seven stars and Orion | 92 | The reply repeats “stars” and lands on “Orion”. |
+| Under the deep | Face of the deep | 76 | The last word opens four bars of space for the echoes. |
+
+The **Kick** sidechain raises **Altar glow**. **Snare** raises **Edge light**. Both follow the written drum pattern, even when the drum strip is muted. The reading and drums share the same clock. Change the landing word in SCRIPTURE to hear a different word meet the kick. Use **Apps → RIVET → Accent release** to change how fast the light dies away.
 
 ## Word times
 
