@@ -343,7 +343,10 @@ export class TourSequence extends LitElement {
           aria-label=${`Edit ${style} after scene ${index+1}`}
           data-tip=${`${style} · ${seconds(duration)} to ${this.timing.intervals[next]?.cue.scene}`}
           style=${span}
-          @click=${() => this.select(index, cue.hold + duration / 2)}>
+          @click=${(event: Event) => {
+            this.select(index, cue.hold + duration / 2)
+            if (cue.video) emit(this, 'edit-video', event.currentTarget)
+          }}>
           <span class="exit" style=${`width:${percent(duration / (cue.hold + duration))}`}>
             ${continuous ? html`${thumbnail}${label}${grip('move')}${grip('trim')}` : nothing}
             ${cue.mode === 'Cut' ? nothing : html`<i style=${`left:${percent(cue.out / duration)}`}></i>`}

@@ -813,7 +813,7 @@ export class TourEditor extends LitElement {
       <section class="shape">
         ${this.toaster && after && next !== undefined ? html`<video-transition .recipe=${item.video} .live=${this.liveSwitch}
           .label=${`Cue ${i + 1} → ${next + 1}`} .action=${`Apply to cue ${i + 1}`}
-          .previewVideo=${this.previewVideo} @close-toaster=${this.closeToaster}
+          .previewTiming=${item} .previewVideo=${this.previewVideo} @close-toaster=${this.closeToaster}
           @video-change=${({ detail }: CustomEvent<VideoTransition>) => {
             if (this.active !== item || this.interval.next !== next || this.draft.cues[next] !== after) return
             this.closeToaster()
@@ -904,6 +904,12 @@ export class TourEditor extends LitElement {
           .player=${this.linkedPlayer} .inspecting=${this.inspecting}
           @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}
           @edit-cue=${({detail}: CustomEvent<SelectCue>) => this.select(detail)}
+          @edit-video=${async ({detail}: CustomEvent<HTMLElement>) => {
+            // Let selection retire the previous cue's draft first.
+            const cue = this.active
+            await this.updateComplete
+            if (this.active === cue && !this.toaster && detail.isConnected) this.chooseVideo(detail)
+          }}
           @move-cue=${({detail}: CustomEvent<MoveCue>) => {
             this.select({index:detail.from, offset:0})
             this.move(detail.from, detail.to)

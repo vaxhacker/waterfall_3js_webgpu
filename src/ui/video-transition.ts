@@ -6,6 +6,7 @@ import {
   videoMoves, videoWipes, videoLayers, type Switch, type Switcher, type VideoTransition,
 } from '../sim/switcher'
 import { emit, focusWindow } from './events'
+import { transitionClock } from '../sim/transition'
 import { MixPart } from './mix-part'
 import { switchMark } from './switcher-marks'
 import { videoDiagram } from './video-diagram'
@@ -23,10 +24,13 @@ const bankOf = (name: Switch): Bank => isLayer(name) ? 'Layers' : videoMoves.som
 export class VideoTransitionPicker extends MixPart {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
+    previewTiming: { attribute: false }, audition: { state: true },
     recipe: { attribute: false }, live: { attribute: false }, label: {}, action: {},
     watchVideo: { attribute: false }, black: { type: Boolean },
     draft: { state: true }, bank: { state: true }, position: { state: true }, warning: { state: true },
   }
+  declare previewTiming?: { out: number, in: number }
+  declare private audition: number | undefined
   declare previewVideo?: (sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement }) => void
   declare recipe?: VideoTransition | undefined
   declare live?: () => Switcher | undefined
@@ -61,6 +65,7 @@ export class VideoTransitionPicker extends MixPart {
     this.requestUpdate()
   }
   override disconnectedCallback() {
+    this.stopAudition()
     this.endPreview()
     this.release?.()
     this.release = this.feed = undefined
@@ -74,6 +79,7 @@ export class VideoTransitionPicker extends MixPart {
     this.release = canvas ? this.feed?.(canvas) : undefined
   }
   private set(patch: Partial<Switcher>) {
+    this.stopAudition()
     if (this.mix) {
       this.mix.switchTo(patch)
       this.changed()
@@ -110,9 +116,28 @@ export class VideoTransitionPicker extends MixPart {
     e.stopPropagation()
     tiles[goal]?.focus()
   }
+  private stopAudition() {
+    if (this.audition === undefined) return
+    cancelAnimationFrame(this.audition)
+    this.audition = undefined
+    this.previewVideo?.()
+  }
+  private auditionOnce() {
+    if (this.audition !== undefined) return this.stopAudition()
+    if (!this.previewTiming || this.pointer !== undefined) return
+    const { out, in: arrival } = this.previewTiming
+    const start = performance.now()
+    const tick = (now: number) => {
+      const clock = transitionClock({mode: 'Video transition', out, in: arrival}, Math.max(0, now - start) / 1000)
+      this.move(clock.progress)
+      if (clock.complete) this.stopAudition()
+      else this.audition = requestAnimationFrame(tick)
+    }
+    this.audition = requestAnimationFrame(tick)
+  }
   private move(value: number) {
     this.position = value
-    if (this.pointer === undefined || this.mix) return
+    if ((this.pointer === undefined && this.audition === undefined) || this.mix) return
     const video = copyVideoTransition(this.draft)
     const screen = this.renderRoot.querySelector('canvas')
     if (video && screen) this.previewVideo?.({ video, position: value, screen })
@@ -138,6 +163,7 @@ export class VideoTransitionPicker extends MixPart {
         }}
         @pointerdown=${(e: PointerEvent) => {
           if (!e.isPrimary || e.button !== 0) return
+          this.stopAudition()
           this.pointer = e.pointerId
           this.move(this.position)
         }}
@@ -158,7 +184,12 @@ export class VideoTransitionPicker extends MixPart {
     return html`<article aria-label="TOASTER" @keydown=${this.key}>
       <header>
         <h3><i></i>TOASTER</h3>
-        <span class="lamp" ?data-live=${!!mix}>${mix ? 'Live' : 'Preview'}</span>
+        ${!mix && this.previewTiming ? html`<button class="audition"
+          ?disabled=${!(this.previewTiming.out + this.previewTiming.in)}
+          @click=${this.auditionOnce} @blur=${this.stopAudition}
+          aria-label=${this.audition === undefined ? 'Preview transition' : 'Stop preview'}>
+          ${this.audition === undefined ? '▶ Preview' : '■ Stop'}</button>` :
+          html`<span class="lamp" ?data-live=${!!mix}>${mix ? 'Live' : 'Preview'}</span>` }
         <button class="close" aria-label="Close TOASTER" @click=${() => emit(this, 'close-toaster', null)}>×</button>
       </header>
       <div class="console">
