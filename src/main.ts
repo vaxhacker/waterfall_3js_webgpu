@@ -3105,8 +3105,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const path = e.composedPath()
     const [field] = path
     if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
-      // Enter finishes a name, and its field may then close.
-      this.typing = e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
+      // Enter finishes a name. In a note it just starts another line.
+      this.typing = field instanceof HTMLInputElement && e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
     } else if (this.typing && !this.typing.field.isConnected && e.timeStamp - this.typing.at < 1000 && e.key.length === 1) {
       // A tour that moved on took the field away in the middle of a word.
       // The rest of the word is not a row of shortcuts.
