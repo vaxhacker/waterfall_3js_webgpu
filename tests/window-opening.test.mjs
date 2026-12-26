@@ -244,7 +244,7 @@ test('The moon in Moonbeamz is drawn in many small steps, and only shows once it
 
 /** Run the warm-up as this browser would, and list what its worker asks for. */
 async function warmed(userAgent) {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const saved = ['navigator', 'window', 'Worker'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)])
   const urls = [], workers = [], asked = []
   const { createObjectURL, revokeObjectURL } = URL, { setTimeout } = globalThis
   URL.createObjectURL = blob => urls.push(blob) && 'blob:' + urls.length
@@ -266,8 +266,11 @@ async function warmed(userAgent) {
   } finally {
     Object.assign(URL, { createObjectURL, revokeObjectURL })
     globalThis.setTimeout = setTimeout
-    for (const name of ['navigator', 'window', 'Worker']) delete globalThis[name]
-    if (saved) Object.defineProperty(globalThis, 'navigator', saved)
+    // A pad test in this process may already have set up a browser window.
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete globalThis[name]
+    }
   }
 }
 
