@@ -162,6 +162,8 @@ const { outputFiles } = await build({
       'ui/suspended',
       'sim/whitewater',
       'sim/thermal',
+      'sim/tension',
+      'ui/tension-model',
       'sim/lens',
       'sim/close-focus',
       'sim/share',

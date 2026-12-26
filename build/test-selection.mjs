@@ -39,6 +39,7 @@ export function checkTestSelection(args) {
   }
   if (has('--background')) allow('--two-cores')
   if (runUI) allow(...ui)
+  if (suite === '--interface' && !ui.some(has)) allow('--tension')
   if (runSmoke) {
     allow('--compact')
     if (journey === '--capture') allow('--pin')

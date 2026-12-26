@@ -37,6 +37,7 @@ export const apps = {
   opium: 'opium-studio',
   frondz: 'frondz-studio',
   hydro: 'hydro-studio',
+  tension: 'tension-studio',
   openwide: 'open-wide-studio',
   shroomz: 'shroomz-studio',
   fathomz: 'fathomz-studio',

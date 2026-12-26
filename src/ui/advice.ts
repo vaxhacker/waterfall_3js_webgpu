@@ -590,7 +590,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   textureScale: 'Change the repetition of surface details.',
   flow: 'Set the base volume passing over the lip each second.',
   viscosity: 'Thicker liquid resists motion and damps ripples faster.',
-  tension: 'Raise the pressure in small bubbles, round their caps, hold foam films together and narrow the spread of a pour. Density, gravity and viscosity also shape each bubble.',
+  tension: 'Set the surface tension of liquid A. Higher values hold larger drops, narrow the spray and spread fine ripples farther apart. Water starts at 72 mN/m.',
   ripple: 'Strengthen small surface undulations.',
   travel: 'Move wave fronts across the pool faster.',
   vibrance: 'Make muted colors more vivid.',

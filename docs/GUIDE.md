@@ -771,6 +771,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
+| Apps → [TENSION](#surface-tension) | Pull the hanging drop down to raise surface tension. Tap it to release it, then switch to **Ripples** to compare wave spacing. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
@@ -846,6 +847,28 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows what is inside before anything changes, with the title and maker if the sender gave them. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. The button stays until you use or close it. If you change a scene or make an A/B blend and then open something else, it leads back to that. Scenes and tours you only looked at don’t count. With sound on, a scene or tour from someone else keeps your volume: its mappings can lower it but never raise it above your slider. This also goes for a file you pick in the Scene JSON window or the Tour Editor, until you edit the scene’s text or save the tour. Your own scenes and tours and the built-in ones have no such limit.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
+
+## Surface tension
+
+Open **Apps → Water → TENSION**. Pick **Water 72**, then **Low 32**. The buttons change only the tension of inlet A, in mN/m. The drop gets smaller and the waterline flattens. Hold Shift for a fine drag or press Escape to undo a pull. The ruler follows the magnification. [Compare the four settings, drop sequence and phone layouts in pictures.](TENSION.md)
+
+| Water at 72 mN/m | Ripples 140 ms after impact |
+| --- | --- |
+| ![A hanging drop above water climbing the glass](media/tension-water.webp) | ![Concentric waves and the spacing and speed readouts in TENSION](media/tension-ripples.webp) |
+
+**Liquid Love** shares the same dial. In a blend, the large number is the tension of the mixed liquid. The slider still edits A. Lower the B share in Liquid Love if A is closed.
+
+- **Release drop** plays the sample in slow motion. **Ripples** looks down on a wider tray. Tap anywhere to move the impact. The view holds at 140 ms so you can compare liquids. **Capillary ripples** controls the strength of the fine waves.
+- **Contact angle** controls wetting. Below 90° water climbs the bank. At 90° it meets the bank flat. Above 90° it dips. The sample follows the [static meniscus at a vertical wall](https://www.cmu.edu/biolphys/deserno/pdf/meniscus.pdf) near each edge.
+- **Test splash** hits the scene’s pool. Look close to open water with ripple strength and ring height turned up. You can also see fine waves where a flowing sheet lands. The bank curve and short waves bend reflections and refraction. They fade with distance and ice and leave the simulated pool volume unchanged.
+
+Compare the same splash 140 ms after impact. Look at the bright reflection near the middle of the pool. Fine waves split it into narrow bands.
+
+| Capillary ripples off | Capillary ripples at 1× |
+| --- | --- |
+| ![The reflection stays smooth across the splash](media/tension-macro-off.webp) | ![Several narrow glints appear along the ripple crests](media/tension-macro-on.webp) |
+
+**Live Equations → Waves** shows the capillary length, wall rise, wavelength and speed. The sample shows the [ideal drop weight](https://www.sciencedirect.com/science/article/pii/S0927775708006018) at a tube of radius 0.75 mm. Some liquid stays on a real tube. The ripple model follows one [gravity–capillary wavelength](https://farside.ph.utexas.edu/teaching/315/Waves/node87.html) where surface tension and gravity contribute equally.
 
 ## Catch the splash
 
@@ -985,6 +1008,8 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 ## Verification
 
 [Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
+
+Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
 
 ```sh
 npm run check
