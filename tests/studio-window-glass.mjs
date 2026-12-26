@@ -207,13 +207,21 @@ export async function checkStudioGlass(source) {
       for (const win of el.shadowRoot.querySelectorAll('studio-window')) win.folded = true
     })
     await expectFeed(0, false)
+    assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'folded windows need no backdrop')
     await app.evaluate(async el => {
       el.explorerOpen = true
       el.requestUpdate()
       await el.updateComplete
       await new Promise(requestAnimationFrame)
     })
-    assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'folded windows cannot start a pass for Explorer alone')
+    // Explorer is a full studio window. With the others folded it has a
+    // backdrop of its own and no reason to resume the covered video.
+    await expectFeed(0)
+    assert.equal(await glass.evaluate(el => el.hasAttribute('layered')), false)
+    assert.match(await glass.evaluate(el => el.style.clipPath), /^inset\(/)
+    await app.evaluate(el => { el.explorerOpen = false; el.requestUpdate() })
+    await expectFeed(0, false)
+    assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'closing the last open window releases the backdrop')
     await app.evaluate(el => {
       el.apps = new Set()
       el.mixerOpen = false
