@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   define: { GPUBufferUsage: JSON.stringify({ MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }) },
   stdin: {
     contents: `export * from './src/simulation/water/ice/ice-front'
-      export { frontPasses, IceFrontDraw, wallIndices } from './src/renderer/water/ice/ice-front'
+      export { IceFrontDraw, wallIndices } from './src/renderer/water/ice/ice-front'
       export { foothills, hillRows } from './src/renderer/land/terrain/foothills'
       export { fieldKey } from './src/renderer/land/terrain/field'
       export { defaults, preset, presets } from './src/simulation/settings/settings'

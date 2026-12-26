@@ -122,7 +122,7 @@ if (balanceTest) {
   // Store each recording separately. The hosted page has no recording
   // preloads, and offline playback unwraps only a requested recording.
   async function recordings(folder, catalog) {
-    const entries = JSON.parse(await readFile('src/sim/' + catalog, 'utf8'))
+    const entries = JSON.parse(await readFile(catalog, 'utf8'))
     return Promise.all(entries.map(async ({ file, format = 'mp3' }) => {
       const path = `audio/${folder}/${file}.${format}`
       const recording = await readFile('public/' + path)
@@ -130,9 +130,9 @@ if (balanceTest) {
     }))
   }
   const archive = (await Promise.all([
-    recordings('apollo', 'apollo-tapes.json'),
-    recordings('field', 'field-recordings.json'),
-    recordings('scripture', 'scripture-cuts.json'),
+    recordings('apollo', 'src/simulation/instruments/apollo/apollo-tapes.json'),
+    recordings('field', 'src/simulation/instruments/field/field-recordings.json'),
+    recordings('scripture', 'src/simulation/instruments/scripture/scripture-cuts.json'),
   ])).flat()
   const museum = Object.fromEntries(
     await Promise.all((await readdir('public/museum')).sort().map(async (name) => {

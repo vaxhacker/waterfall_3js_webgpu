@@ -1,7 +1,15 @@
+// Demonstrate how different audio inputs drive a scene in the Sound into Light tour.
 import type { ReelScene } from '../reels'
 import { cascade, dissolve, shoot } from '../shoot'
 import { addChainRoutes, type ChainPreset } from '../../modulation/sidechain/sidechain-presets'
-import { mastered, quietVoice, signalCheck, slowly, subTest, topTest } from '../../modulation/music/visualizer'
+import {
+  mastered,
+  quietVoice,
+  signalCheck,
+  slowly,
+  subTest,
+  topTest,
+} from '../../modulation/music/visualizer'
 
 const record = shoot(
   {

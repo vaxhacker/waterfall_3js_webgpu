@@ -1,3 +1,7 @@
+/**
+ * Everything that moves a setting by itself: the waveforms of the LFOs, envelopes,
+ * the paths from a source to a setting, and feedback between them.
+ */
 import { bindWorks } from '../water/headworks/headworks'
 import { worksRunning } from '../water/headworks/headworks-design'
 import { slideHolds } from '../land/rock-slide/rock-slide'

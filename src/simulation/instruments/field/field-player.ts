@@ -1,10 +1,14 @@
+/**
+ * The recorded water on the Recording strip. It loads a take when it is chosen and
+ * fades from one to the next.
+ */
 import { afterFade } from '../../sound/audio-timing'
 import { fieldRegion, type FieldDesign } from './field-design'
 import { createFieldMonitor, type FieldClip, type FieldReading, type FieldSource } from './field-monitor'
 import type { FieldLibrary } from './field-library'
 import { createFieldRoom } from './field-room'
 import type { FieldArea, FieldMix } from './field-mic-design'
-import type { VoiceNodes } from '../../sound/voice'
+import type { SceneSound, VoiceNodes } from '../../sound/voice'
 
 interface Feed {
   take: number
@@ -14,10 +18,14 @@ interface Feed {
 
 type Selection = FieldDesign & FieldMix & { audioField: number }
 
-// Each deck retains its own fader, tide, mixer and FX. Only immutable PCM
-// and the audio transport of identical loops are shared with its peer.
-export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field: GainNode, substitute: GainNode) {
+/** Each deck retains its own fader, tide, mixer and FX. Only immutable PCM
+ * and the audio transport of identical loops are shared with its peer.
+ * `substitute` plays until a recording has loaded. */
+export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, output: AudioNode, substitute: GainNode) {
   const { ctx, gain, set } = nodes
+  const field = gain(0)
+  substitute.connect(field)
+  field.connect(output)
   const monitor = createFieldMonitor(ctx)
   const room = createFieldRoom(nodes, field)
   const retiring = new Map<Feed, () => void>()
@@ -120,10 +128,13 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
   }
 
   return {
-    update,
+    update(s: Selection, _: number, scene: SceneSound) { update(s, scene.area) },
     schedule(s: Selection) { update(s, room.area) },
     get ready() { return room.ready ? Promise.all([ready, room.ready]).then(() => undefined) : ready },
-    read(): FieldReading | undefined {
+    fader(s: Selection, scene: SceneSound) {
+      set(field.gain, s.audioField * 0.01 * scene.landing)
+    },
+    view(): FieldReading | undefined {
       if (take > 0 && !settings.audioField && feed?.take !== take) return
       if ((!feed && request) || (feed && feed.take !== take && !failed)) return { state: 'loading', source }
       const view = monitor.read()

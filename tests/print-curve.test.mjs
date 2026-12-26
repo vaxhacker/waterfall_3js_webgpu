@@ -113,7 +113,7 @@ if (process.env.CASCADE_DAWN)
      let sdr=developPrint(vec3f(peak),1.,shape,dye);
      let hdr=developPrint(vec3f(peak)*vec3f(1.,.35,.02),4.,shape,dye);
      samples[id.y*${count}u+id.x]=vec4f(sdr.base.r+abs(sdr.specular.r),hdr.base.y,hdr.base.z,hdr.base.r+hdr.specular.r);
-   }`, 'post')
+   }`, '../src/renderer/core/post.wgsl')
       const module = device.createShaderModule({ code: shader })
       assert.deepEqual(
         (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error'),

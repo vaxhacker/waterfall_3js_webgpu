@@ -3,7 +3,7 @@
  * puremoods-studio.ts, the moods are in simulation/instruments/moods/mood-design.ts.
  */
 import { mood, moodOf } from '../../../simulation/instruments/moods/mood-design'
-import { defineApp } from '../../apps/app-definition'
+import { defineApp, soundNeeds } from '../../apps/app-definition'
 
 export const puremoodsApp = defineApp({
   id: 'puremoods',
@@ -14,7 +14,7 @@ export const puremoodsApp = defineApp({
   keys: Object.keys(mood.controls),
   opaque: true,
   console: true,
-  needs: ['live', 'running'],
+  needs: soundNeeds,
   active: (s) => moodOf(s)?.name ?? '',
   words:
     'pure moods mood dial key scale harmony tuning major minor pentatonic feeling calm warm bright dreamy sacred sad dark tense chord in tune synth drone',

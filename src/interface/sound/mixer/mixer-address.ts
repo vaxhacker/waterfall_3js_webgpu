@@ -1,11 +1,13 @@
+/** Where in the Mixer a setting can be found: which strip, which effect. */
 import { analog } from '../../../simulation/effects/analog-design'
 import { type Bus, mixerOwners } from '../../../simulation/sound/mixer/mixer'
 import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../../../simulation/sound/mixer/insert-design'
-import { instruments, instrumentFor, type InstrumentSpec } from '../../apps/instrument-catalog'
+import { instruments, instrumentFor } from '../../apps/instrument-catalog'
 import type { Field } from '../../settings/fields'
 import { reverbDefaults } from '../../../simulation/effects/reverb/reverb-design'
 import { areaReverb } from '../../../simulation/modulation/sensors/environmental-design'
 import { tapeLane } from '../../../simulation/effects/tape/tape-design'
+import { availableEffects } from '../../../simulation/sound/mixer/effect-chains'
 
 export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Sound'
 export interface MixerAddress {
@@ -13,9 +15,10 @@ export interface MixerAddress {
   device?:Editor
 }
 export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb','BLKH0LE']
-  return ['Source','Tape','EQ','Glue','Reverb','BLKH0LE']
+  const effects = availableEffects(id)
+  if(id==='Master') return ['Sound',...effects,'Limiter']
+  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb',...effects]
+  return ['Source',...effects]
 }
 
 const otherSources:readonly [RegExp,Bus][]=[
@@ -47,7 +50,7 @@ export function mixerAddress(key:string):MixerAddress | undefined {
     return{track:'TapeB',device:'ReturnReverb'}
   const app=instrumentFor(key as Field)
   if(app){
-    const spec:InstrumentSpec=instruments[app]
+    const spec=instruments[app]
     if(spec.bus)return{track:spec.bus,device:'Source'}
   }
   const bus=otherSources.find(([pattern])=>pattern.test(key))?.[1]

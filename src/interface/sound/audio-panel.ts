@@ -1,7 +1,9 @@
+/** A panel of sound settings, which doesn't draw again for settings that belong
+ * to another instrument. */
 import type { PropertyValues } from 'lit'
 import { SettingsPanel } from '../settings/fields'
 import { copyParkedLevels } from './mixer/mix-strip'
-import { instruments, type InstrumentSpec } from '../apps/instrument-catalog'
+import { instruments } from '../apps/instrument-catalog'
 import { analogKeys } from '../../simulation/effects/analog-design'
 import { mixerOwners } from '../../simulation/sound/mixer/mixer'
 import { channelIds, deviceKeys, insertOwners, type TrackId } from '../../simulation/sound/mixer/insert-design'
@@ -31,7 +33,7 @@ for (const key of Object.values(deviceKeys('Master'))) local.set(key, 'Master')
 for (const track of [...channelIds, 'Master'] as const) {
   for (const key of Object.values(analogKeys(track))) local.set(key, track)
 }
-for (const { bus, keys } of Object.values<InstrumentSpec>(instruments)) {
+for (const { bus, keys } of Object.values(instruments)) {
   if (!bus) continue
   // Rivet owns the older Beat, Pulse and Break names. Strata owns Pad
   // and PadEnter, while Choir also displays its Drift and Detune.

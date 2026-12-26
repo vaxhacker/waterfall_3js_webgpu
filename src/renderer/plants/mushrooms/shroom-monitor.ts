@@ -1,8 +1,12 @@
+/**
+ * The example mushrooms in the window of SHROOMZ, drawn with the scene's own
+ * shaders. window-stage.ts has the light and the ground around them.
+ */
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import { InstrumentDisplay } from '../../windows/instrument-display'
 import { type ShroomGrid, shroomIndices } from './shroom-grid'
 import { hash } from '../tree-roots/tree-roots'
-import { frameRoom } from '../../core/vertex-layouts'
+import { at, globalsRoom } from '../../core/globals'
 import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from '../../windows/window-stage'
 
 export interface ShroomOrbit {
@@ -39,11 +43,7 @@ const shader = `${samplePrint}
   return vec4f(sum*.25,1.);
 }
 `
-/** Where common.wgsl keeps the numbers that the example sets for itself.
- * tests/shroomz.test.mjs compares them with the shader. */
-export const shroomNumbers = {
-  flash: 280, alien: 512, ambient: 572, bounce: 576, roots: 648, plantGrade: 920, mycelium: 948, veilSky: 1256, season: 1284, fanSource: 2232, orrery: 3432,
-} as const
+export const shroomNumbers = at
 /** The scene keeps 32 places for plants. Mushrooms stand on the last 16. */
 const firstRoot = 16
 const widest = 4096
@@ -162,7 +162,7 @@ export class ShroomMonitor {
     this.gpu = undefined
   }
 
-  private readonly numbers = new Float32Array(frameRoom)
+  private readonly numbers = new Float32Array(globalsRoom)
   /** Puts roots under the example and steps back until all of it is in the picture. */
   private plant({ globals, s }: WindowFrame, aspect: number, tendrils: readonly Spot[], orbit?: ShroomOrbit) {
     const { camera, numbers } = this, { alien, roots, plantGrade, season, fanSource } = shroomNumbers
@@ -243,7 +243,7 @@ export class ShroomMonitor {
 
   /** Night, without the moons, the fill light, lightning or a colored veil of the scene. */
   private darken() {
-    const { numbers } = this, { ambient, bounce, flash, orrery, veilSky } = shroomNumbers
+    const { numbers } = this, { ambient, bounce, flash, orrery, veilSky } = at
     numbers[ambient + 3] = numbers[bounce] = numbers[bounce + 1] = numbers[flash] = numbers[veilSky] = 0
     // The sky of a real day, with the sun down.
     numbers[orrery] = 1

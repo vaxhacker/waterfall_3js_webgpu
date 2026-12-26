@@ -1,3 +1,7 @@
+/**
+ * The ways to go from one scene to the next: the list of transitions, how long
+ * each part takes, and what a blend carries along.
+ */
 import { switcherFor, type VideoTransition } from '../../picture/switcher/switcher'
 import { appearanceKeys } from '../../windows/appearance'
 import { works } from '../../water/headworks/headworks-design'

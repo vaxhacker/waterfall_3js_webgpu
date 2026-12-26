@@ -168,10 +168,10 @@ export async function checkExplorerWindow(page) {
   // scene from before the mix together with its changes.
   await edit({ flow: 8.25 })
   await changed(1)
-  await app.evaluate((el) => el.openMix(el.lab.index + 1))
+  await app.evaluate((el) => el.mix.open(el.lab.index + 1))
   await w.getByText('Editing A').waitFor()
   await changed(1)
-  await app.evaluate((el) => { el.lab.crossfader.seek(1); el.syncMix() })
+  await app.evaluate((el) => { el.lab.crossfader.seek(1); el.mix.sync() })
   await w.getByText('Editing B').waitFor()
   await changed(0)
   await edit({ wind: 3.5 })
@@ -183,13 +183,13 @@ export async function checkExplorerWindow(page) {
     const saved = []
     for (const side of [1, 0]) {
       el.lab.crossfader.seek(side)
-      el.syncMix()
+      el.mix.sync()
       await el.updateComplete
       saved.push(el.shadowRoot.querySelector('release-notice').snapshot())
     }
     return saved
   })
-  await app.evaluate((el) => el.finishMix('cancel'))
+  await app.evaluate((el) => el.mix.finish('cancel'))
   await page.waitForFunction(() => {
     const el = document.querySelector('cascade-lab').shadowRoot.querySelector('settings-explorer')
     return [...el.changes.keys()].join() === 'flow'
@@ -199,21 +199,21 @@ export async function checkExplorerWindow(page) {
     await w.getByText(i ? 'Editing A' : 'Editing B').waitFor()
     const changes = () => x.evaluate((el) => [...el.changes.keys()])
     assert.deepEqual(await changes(), i ? ['flow'] : ['wind'])
-    await app.evaluate((el, side) => { el.lab.crossfader.seek(side); el.syncMix() }, i)
+    await app.evaluate((el, side) => { el.lab.crossfader.seek(side); el.mix.sync() }, i)
     await w.getByText(i ? 'Editing B' : 'Editing A').waitFor()
     assert.deepEqual(await changes(), i ? ['wind'] : ['flow'], 'the restored inactive side keeps its preset')
     await x.getByRole('button', { name: 'Reset all' }).click()
     await changed(0)
-    await app.evaluate((el) => el.finishMix('cancel'))
+    await app.evaluate((el) => el.mix.finish('cancel'))
     await changed(1)
     assert.deepEqual(await changes(), ['flow'], 'Cancel restores the original edit and reset point')
   }
   // A performance score sets a mix aside and brings it back as new sides.
-  await app.evaluate((el) => { el.openMix(10); el.requestUpdate() })
+  await app.evaluate((el) => { el.mix.open(10); el.requestUpdate() })
   await edit({ wind: 3.5 })
   const sides = () => app.evaluate((el) => ['A', 'B'].map((side) => {
     const slot = el.lab.crossfader.slot(side)
-    const { flow, wind } = el.loadedScenes.of(slot, slot.settings)
+    const { flow, wind } = el.owners.loaded.of(slot, slot.settings)
     return [flow, wind]
   }))
   const reference = await sides()
@@ -229,7 +229,7 @@ export async function checkExplorerWindow(page) {
     await el.updateComplete
   })
   assert.deepEqual(await sides(), reference, 'both sides keep the values they started from')
-  await app.evaluate((el) => el.finishMix('cancel'))
+  await app.evaluate((el) => el.mix.finish('cancel'))
   await app.evaluate((el) => el.load(el.lab.index + 1))
   await changed(0)
 

@@ -167,7 +167,7 @@ test('fast Start edits keep one future hit per cut and leave sounding tails alon
   }
   assert.equal(heard, 800)
   assert.equal(buffers, 32)
-  deck.stop()
+  deck.silence()
   const count = sources
   for (let i = 0; i < 120; i++) {
     deck.update({ ...s, audioInfinity: 0, audioInfinityStart: i % 32 })

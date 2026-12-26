@@ -1,3 +1,7 @@
+/**
+ * The river above the lip: its bends, its bed and its speed at every place, and
+ * the rings of what falls into it.
+ */
 import { Vector3, type Ray } from 'three'
 import { riverFlow, riverVelocity } from '../discharge'
 import { backwater } from '../headworks/headworks'
@@ -9,6 +13,7 @@ import { acrossAt, center, crestReach, riverSection as section, shaped, shift, u
 import { sceneBase } from '../../core/scene-base'
 import { slides } from '../../land/rock-slide/rock-slide'
 import type { Settings } from '../../settings/settings'
+import type { StatePart } from '../../core/state-part'
 
 // Keep the mean surface registered to channel.wgsl and falls.wgsl. Geometry
 // upstream is deformed in the vertex stage, after terrain rasterization.
@@ -266,7 +271,7 @@ export type RiverContact = NonNullable<ReturnType<typeof riverAt>>
 
 /** Impacts on the upper river are independent from the pool wave grid.
  * Pool a short jet's many tiny droplets into a single travelling crest. */
-export class RiverWakes {
+export class RiverWakes implements StatePart {
   readonly data = new Float32Array(8 * 4)
   // Retain double precision station and lane coordinates between fixed
   // ticks. The packed GPU rows and acoustic pickup share one moving centre.

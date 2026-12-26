@@ -15,7 +15,7 @@ struct Surge {
 }
 // Places in the list of kinds. Tongues, the first, need no name.
 const ROCKETS=1.; const BILLOWS=2.; const ROLLS=3.; const TEARS=4.; const SMOKE=5.; const BEADS=6.;
-// The numbers of a kind, see surge-kinds.ts and the end of Globals.
+// The numbers of a kind, see surge-kinds.ts and the end of globals.ts.
 struct SurgeLook {
   kind:vec4f, small:vec4f, large:vec4f, front:vec4f, tail:vec4f, life:vec4f, need:vec4f,
 }

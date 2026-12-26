@@ -1,7 +1,12 @@
+// Edit the range, response curve and scale for one slider assigned to a macro.
 import { ownerIcon } from '../../apps/app-activity'
 import { LitElement, html } from 'lit'
 import { controls } from '../../../simulation/settings/settings'
-import { macroScales, type MacroScale, type MacroTarget } from '../../../simulation/modulation/macros/macro-dials'
+import {
+  macroScales,
+  type MacroScale,
+  type MacroTarget,
+} from '../../../simulation/modulation/macros/macro-dials'
 import { sliderLabel } from '../../settings/catalog'
 import { icon } from '../../controls/icons'
 import { numberField } from '../../controls/number-field'

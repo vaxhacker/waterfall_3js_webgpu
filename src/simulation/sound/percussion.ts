@@ -1,3 +1,6 @@
+/**
+ * Rings: three rings of percussion, each with a rhythm of its own.
+ */
 import type { NightGlass } from '../instruments/night-glass/night-glass'
 import { chordPitch } from '../instruments/moods/mood-design'
 import type { AudioDesign } from './audio-design'
@@ -131,6 +134,7 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
   }
 
   function pulse(s: AudioDesign, step: number, time: number) {
+    if (!s.audioEuclid) return
     for (const id of lanes) {
       const part = laneSettings(s, id)
       if (part.level && euclideanHit(step, part)) play(s, part, step, time)

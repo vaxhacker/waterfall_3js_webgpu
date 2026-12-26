@@ -1,5 +1,10 @@
+/**
+ * The water of the falls: a deep roar, and spray in short bursts, both cut from one
+ * noise.
+ */
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
+import type { SceneSound } from './voice'
 
 // Leave space between short spray bursts. The three phases never reset at
 // a scene boundary. A larger discharge brings more of the turbulent layer
@@ -49,7 +54,7 @@ export function whitewater(
 
   const low = layer([roar, water]), high = layer([spray, water])
   /** `landing` is 1 where all of the water lands and 0 where none does. */
-  function update(s: AudioDesign, intensity: number, landing = 1) {
+  function update(s: AudioDesign, _: number, { intensity, landing }: SceneSound) {
     low(s.audioRoar > 0 && landing > 0)
     high(s.audioSpray > 0 && landing > 0)
     const energy = 0.65 + (intensity - 0.65) * (s.audioResponse / 100)

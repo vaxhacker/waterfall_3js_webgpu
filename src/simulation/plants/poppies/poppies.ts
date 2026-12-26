@@ -1,5 +1,11 @@
+/**
+ * The settings of the poppies on the banks, and what follows from them alone.
+ * Where each stem stands is in renderer/plants/poppies/poppy-bed.ts.
+ */
+import { plantsSway } from '../../air/airjet'
 import { defineDials } from '../../settings/dials'
 import { settingGroup } from '../../settings/setting-group'
+import type { Settings } from '../../settings/settings'
 
 export const poppyKinds = [
   'Lilac', 'Scarlet fringe', 'Corn poppy', 'Iceland poppy', 'Himalayan blue', 'Oriental poppy', 'Peony form', 'Danish flag',
@@ -66,3 +72,6 @@ export const poppySettings = settingGroup({
 })
 /** Which poppies grow. At a share of zero the second kind stays out. */
 export const poppyChoices = poppySettings.starts
+
+/** Whether their shadows move over the ground. */
+export const poppiesMove = (s: Settings) => s.poppies > 0 && (plantsSway(s) || s.poppyNod > 0)

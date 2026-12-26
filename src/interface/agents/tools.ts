@@ -1,10 +1,11 @@
+/** What an agent in the browser can do here: the tools, their input and what
+ * each answers. */
 import { sceneCatalog } from '../../simulation/scenes/scene-search'
 import { maxDocument, tooLarge } from '../../simulation/scenes/sharing/shared-document'
 import { controls, type Parameter, type Settings } from '../../simulation/settings/settings'
 import { searchTours } from '../../simulation/tours/tour-search'
 import { tourDuration, tours } from '../../simulation/tours/tours'
 import { appDirectory, findApps, type AppId } from '../apps/app-directory'
-import { appNotes } from '../apps/app-notes'
 import { searchSettings } from '../settings/catalog'
 import type { Glide } from '../settings/setting-glides'
 import { hears } from './automation'
@@ -203,7 +204,7 @@ export const agentTools: readonly AgentTool[] = [
     inputSchema: object({ query: query('A name, a subject such as “fire” or “synth”, or a #tag. Leave it out to list from the start.'), ...pagination }),
     annotations: reads,
     run: (host, args) => page(findApps(text(args, 'query')).ids, args, (id) =>
-      ({ id, title: appDirectory[id].title, use: appNotes[id].use, open: host.apps.has(id) })),
+      ({ id, title: appDirectory[id].title, use: appDirectory[id].use, open: host.apps.has(id) })),
   },
   {
     name: 'set_app',

@@ -1,10 +1,14 @@
+/**
+ * Lets a signal of the scene strike a voice: one note as it rises, not a stream
+ * while it stays up.
+ */
 import { busAudible } from './mixer/mixer'
 import { isPictureLane, isTrigger } from '../modulation/sensors/scene-detectors'
 import type { EdgeReader } from '../modulation/sensors/scene-sensors'
 import type { Settings } from '../settings/settings'
 import type { SoundScene } from './soundscape'
 import { strikeHigh, strikeLow } from './strike-design'
-import type { InstrumentVoice, VoiceId } from './voice'
+import type { SoundPart, VoiceId } from './voice'
 
 // A held level is never a timer. A long Input release can keep the bed
 // above the normal reset point between beats, so require a substantial
@@ -87,7 +91,7 @@ export function strikeListener(id: VoiceId, edge?: EdgeReader) {
   const strike = strikeReader(`audio${id}Strike`, edge)
   let next = 0
 
-  return (s: Frame, voice: InstrumentVoice | undefined, now: number, restart: boolean) => {
+  return (s: Frame, voice: SoundPart | undefined, now: number, restart: boolean) => {
     const signal = strike(s, restart)
     if (signal === undefined) return
 

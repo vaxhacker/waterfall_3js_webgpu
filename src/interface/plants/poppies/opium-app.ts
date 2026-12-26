@@ -9,10 +9,12 @@ export const opiumApp = defineApp({
   title: 'OPIUM',
   group: 'World',
   heading: 'Scene',
+
   element: 'opium-studio',
   keys: opiumKeys,
-  needs: ['live', 'running', 'watchVideo'],
+  needs: ['settings', 'live', 'pins', 'running', 'watchVideo'],
   active: (s) => (s.poppies ? 'Poppies' : ''),
+
   words:
     'opium poppy poppies papaver flowers blossom bloom petals buds seed pods capsules meconopsis garden bank plants',
   glyph:

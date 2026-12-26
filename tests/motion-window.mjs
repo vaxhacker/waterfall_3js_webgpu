@@ -20,8 +20,8 @@ export async function checkMotionWindow(app, page) {
   await page.setViewportSize({ width:1420, height:810 })
   await app.evaluate(el => {
     el.canvas = el.shadowRoot.querySelector('canvas')
-    el.previousMotion = { settings:el.lab.settings, paused:el.lab.sim.paused, explorer:el.explorerOpen }
-    el.explorerOpen = true
+    el.previousMotion = { settings:el.lab.settings, paused:el.lab.sim.paused, explorer:el.windows.isOpen('explorer') }
+    el.windows.set('explorer', true)
     el.popup = null
     el.lab.sim.paused = true
     el.lab.settings = {...el.lab.settings, lensMm:48, dyeMask:19}
@@ -119,7 +119,7 @@ export async function checkMotionWindow(app, page) {
     el.lab.sim.dye.clear()
     el.lab.settings = el.previousMotion.settings
     el.lab.sim.paused = el.previousMotion.paused
-    el.explorerOpen = el.previousMotion.explorer
+    el.windows.set('explorer', el.previousMotion.explorer)
     el.lab.camera.frame(el.lab.settings)
     delete el.previousMotion
     el.requestUpdate()

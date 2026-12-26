@@ -1,3 +1,7 @@
+/**
+ * Choir, birds, macaws and the hollow wood, on the strips they belong to. And the
+ * trails behind the whole mix.
+ */
 import type { NightGlass } from '../instruments/night-glass/night-glass'
 import { chordOf, chordPitch, type Mood, moodOf } from '../instruments/moods/mood-design'
 import { noteOutputs, playableAt } from './note-output'
@@ -244,7 +248,7 @@ export function createSoundscape(
   // Let the modulation die well before the pitched body of the strike.
   const pulseOutput = noteOutputs(nodes)
   function pulse(s: AudioDesign, step: number, time: number) {
-    const hit = woodPulse(step)
+    const hit = s.audioPulse ? woodPulse(step) : undefined
     if (!hit) return
     const [ratio, velocity] = hit
     const f = chordPitch(s, s.audioRoot * ratio)

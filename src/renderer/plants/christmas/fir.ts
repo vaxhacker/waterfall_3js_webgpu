@@ -1,3 +1,7 @@
+/**
+ * The tree itself: trunk, limbs, twigs with their needles, and the snow on them.
+ * Drawn by fir.wgsl.
+ */
 import type { XmasKind } from '../../../simulation/plants/christmas/christmas'
 import type { Settings } from '../../../simulation/settings/settings'
 import type { XmasPart } from './parts'

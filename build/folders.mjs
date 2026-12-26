@@ -41,7 +41,10 @@ export const topics = {
     ],
     waterway: ['WATERWAY and its channel', 'waterway'],
     tension: ['Tension and surface waves', 'tension'],
-    designer: ['Waterfall Designer, and the shapes it makes', 'designer lip-cut lip-placement lip-plan lip-designer'],
+    designer: [
+      'Waterfall Designer, and the shapes it makes',
+      'designer lip-cut lip-placement lip-plan lip-designer',
+    ],
     whitewater: [
       'WHITEWATER: how the curtain tears',
       'cobalt curtain-section page-rocker water-fader whitewater',
@@ -196,7 +199,10 @@ export const topics = {
     ],
   },
   light: {
-    '.': ['Lamps and light in the air', 'light-grid illumination light-desk light-show neon practicals'],
+    '.': [
+      'Lamps and light in the air',
+      'light-grid illumination light-desk light-show neon practicals',
+    ],
     beams: [
       'Beamz: lamps you place',
       'ballast beam beamz color-temperature light-edit light-placement lighting',
@@ -239,7 +245,10 @@ export const topics = {
       'Darkroom and PHiLTER: film and old displays',
       'darkroom film-palette philter video-filters video-test-card',
     ],
-    switcher: ['Video effects and transitions', 'program-fade switcher video-effects video-transition video-transport video-fields video-diagram'],
+    switcher: [
+      'Video effects and transitions',
+      'program-fade switcher video-effects video-transition video-transport video-fields video-diagram',
+    ],
     demo: [
       'SCENE.EXE and JUL1A FRACTER',
       'demo julia orbit-display orbit-programs orbit-raster orbits post scene-exe',
@@ -345,7 +354,10 @@ export const topics = {
       'Settings that move by themselves',
       'routing destinations drivers mapping-row modulation parameter-routes route scene-signals',
     ],
-    synesthesia: ['Synesthesia and picture sampling', 'picture-signals picture-reader picture-sampler'],
+    synesthesia: [
+      'Synesthesia and picture sampling',
+      'picture-signals picture-reader picture-sampler',
+    ],
     lfo: ['LFO Studio', 'lfo waveform-choices'],
     macros: [
       'Macros: a few knobs that move many settings',

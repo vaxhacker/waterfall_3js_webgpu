@@ -1,3 +1,4 @@
+// TENSION connects the liquid presets to contact angle and capillary waves.
 import { liquids } from '../../../simulation/water/liquids/liquids'
 import { tensionKeys, tensionSettings } from '../../../simulation/water/tension/tension'
 import { defineApp } from '../../apps/app-definition'
@@ -11,7 +12,8 @@ export const tensionApp = defineApp({
   element: 'tension-studio',
   keys: tensionKeys,
   opaque: true,
-  needs: ['live', 'scene'],
+  unmixed: 'always',
+  needs: ['settings', 'pins', 'live', { scene: 'sceneToken' }],
   active: s => s.tension !== liquids[s.liquid].tension ? `${+s.tension.toFixed(1)} mN/m`
     : s.contactAngle !== contactAngle ? `${Math.round(s.contactAngle)}°`
       : s.capillaryWaves !== capillaryWaves ? `${+s.capillaryWaves.toFixed(2)}× ripples` : '',

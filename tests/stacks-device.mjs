@@ -284,7 +284,7 @@ export async function checkStacks(page) {
     const before = await view.evaluate(el => el.base)
     await role('button', 'Surprise me').click()
     await view.evaluate(async el => {
-      el.owner = {}
+      el.sceneToken = {}
       await el.updateComplete
     })
     await edits()

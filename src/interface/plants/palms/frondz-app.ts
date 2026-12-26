@@ -9,10 +9,13 @@ export const frondzApp = defineApp({
   title: 'FRONDZ',
   group: 'World',
   heading: 'Scene',
+
   element: 'frondz-studio',
   keys: frondzKeys,
-  needs: ['live', 'running', 'watchVideo', 'scene', 'origin'],
+  needs: ['settings', 'live', 'pins', 'running', 'watchVideo'],
+  windowNeeds: [{ scene: 'sceneToken' }, 'origin'],
   active: (s) => (s.palms ? 'Palms' : ''),
+
   words:
     'palm palms palm trees coconut coconuts royal fan date jungle fronds leaves tropical beach island grove hurricane',
   glyph:

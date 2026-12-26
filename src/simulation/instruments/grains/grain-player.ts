@@ -1,3 +1,7 @@
+/**
+ * Grains: short pieces cut from a recording on the shared pulse, and the live river
+ * of grains.
+ */
 import { chordPitch, moodPitch } from '../moods/mood-design'
 import { noteOutputs, playableAt } from '../../sound/note-output'
 import type { AudioDesign } from '../../sound/audio-design'
@@ -162,7 +166,7 @@ export function createGrains(
     },
     get ready() { return river?.ready },
     meter: () => river?.read(),
-    pause() {
+    silence() {
       release()
       river?.pause()
     },

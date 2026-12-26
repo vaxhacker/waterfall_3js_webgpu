@@ -24,7 +24,7 @@ export async function checkLfoStudio(page) {
     const view = document.createElement('instrument-view')
     Object.assign(view, {
       standalone: true, app: 'lfo', seconds: 1.625,
-      readTime: () => view.seconds, playing: false, audible: false, edits: [],
+      readSignalTime: () => view.seconds, playing: false, audible: false, edits: [],
     })
     view.renderAt = (time, base = view.base) => {
       view.seconds = time

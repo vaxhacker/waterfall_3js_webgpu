@@ -1,3 +1,4 @@
+// CLIFFZ exposes the same rock controls as World in a dedicated app.
 import type { Parameter } from '../../../simulation/settings/settings'
 import { defineApp } from '../../apps/app-definition'
 
@@ -12,7 +13,7 @@ export const cliffzApp = defineApp({
   heading: 'Scene',
   element: 'cliffz-studio',
   keys: formationKeys,
-  needs: ['live', 'scene', 'preview'],
+  needs: ['settings', 'pins', 'live', { scene: 'sceneToken' }, 'preview'],
   words: 'cliffs rock formation height width bank banks walls fault tilt strata frequency geology terrain seed stone layers minerals crystals scale tide line glint efflorescence deposits',
   glyph: 'M2 21V7l4-3 4 1-2 7 2 2-1 7H2Zm20 0V3l-5 1-2 6 2 4-3 7h8ZM2 10l7-2m-7 8 7-2m7-6 6-2m-6 10 6-2',
   tags: ['rocks', 'terrain', 'minerals'],

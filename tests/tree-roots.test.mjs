@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -261,9 +261,10 @@ test('a scene opens with the trees it had when rocks were placed or its slope wa
   for (const [before, after, moves] of [[{}, { rocks }, false], [slope, { slideRun: 6 }, true]]) {
     const start = { mangroves: 6, foliage: false, ...before }
     const trees = (scene, s) => {
+      const roots = () => standing(scene.renderer, 'tree roots')
       do scene.renderer.render(scene.output, scene.rig, scene.sim, s, 0)
-      while (scene.renderer.growing && scene.renderer.treeRoots.growing)
-      const { vertices, indices } = scene.renderer.treeRoots.mesh
+      while (scene.renderer.growing && roots().growing)
+      const { vertices, indices } = roots().mesh
       return [vertices.size, indices.size]
     }
     const live = setup(start), opened = setup({ ...start, ...after })

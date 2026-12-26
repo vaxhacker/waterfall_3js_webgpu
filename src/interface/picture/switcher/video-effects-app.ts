@@ -1,3 +1,4 @@
+// Video effects groups the switcher filters and reports when any are active.
 import { videoEffectKeys, videoEffectsActive } from '../../../simulation/picture/switcher/video-effects'
 import { defineApp } from '../../apps/app-definition'
 
@@ -8,7 +9,7 @@ export const videoEffectsApp = defineApp({
   heading: 'Video',
   element: 'video-effects-studio',
   keys: videoEffectKeys,
-  needs: ['live', 'watchVideo', 'black', 'sceneName', 'preview'],
+  needs: ['settings', 'pins', 'live', 'watchVideo', 'black', 'sceneName', 'preview'],
   active: (s) => (videoEffectsActive(s) ? 'Video effects' : ''),
   words:
     'video effects fade to black blackout strobe mosaic paint posterize feedback howlround proc amp tbc vintage broadcast amiga vj',

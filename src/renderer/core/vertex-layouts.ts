@@ -1,7 +1,9 @@
+/**
+ * The formats of the picture and its depth, and how vertices and instances lie
+ * in their buffers.
+ */
 export const FLOAT: GPUTextureFormat = 'rgba16float'
 export const DEPTH: GPUTextureFormat = 'depth32float'
-/** Room for the numbers of one frame, the `Globals` of common.wgsl. */
-export const frameRoom = 8192
 
 export const geo: GPUVertexBufferLayout = {
   arrayStride: 32,

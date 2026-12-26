@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -12,6 +11,7 @@ const { outputFiles } = await build({
       export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/interface/plants/mushrooms/shroomz-play'
       export { shroomDrawings } from './src/interface/plants/mushrooms/shroom-shapes'
       export { shroomGrids, shroomIndices } from './src/renderer/plants/mushrooms/shroom-grid'
+      export { globalsCode } from './src/renderer/core/globals'
       export { ShroomMonitor, shroomNumbers } from './src/renderer/plants/mushrooms/shroom-monitor'
       export { rootedPatches } from './src/renderer/plants/planting'
       export { cliffGround } from './src/renderer/land/lake-cliff/lake-cliff'
@@ -26,7 +26,7 @@ const { outputFiles } = await build({
 })
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
-  ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
+  globalsCode, ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
   shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -179,7 +179,7 @@ test('the picker draws each kind in ink while preserving the scene species numbe
 })
 
 test('the example changes the numbers of the shader that it means to', async () => {
-  const code = await readFile('src/renderer/core/common.wgsl', 'utf8'), start = code.indexOf('struct Globals {')
+  const code = globalsCode, start = code.indexOf('struct Globals {')
   const fields = code.slice(start, code.indexOf('\n}', start)).replace(/\/\/.*$/gm, '')
   const places = {}
   let at = 0

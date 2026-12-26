@@ -1,21 +1,7 @@
-import { deerStride, skins, type Mesh } from './deer-form'
+/** Places hair roots across the furred triangles of a deer mesh. */
+import { skins, type Mesh } from './deer-form'
+import { deerStride, furStride } from './deer-layouts'
 
-/** One hair of the body: root; normal and bend; lie and length; four joints;
- * their shares; and shade in creases, dark and white markings, and how far
- * down from the spine it stands. */
-export const furStride = 32
-export const furLayout: GPUVertexBufferLayout = {
-  arrayStride: furStride,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'snorm8x4' },
-    { shaderLocation: 2, offset: 16, format: 'snorm8x4' },
-    { shaderLocation: 3, offset: 20, format: 'uint8x4' },
-    { shaderLocation: 4, offset: 24, format: 'unorm8x4' },
-    { shaderLocation: 5, offset: 28, format: 'unorm8x4' },
-  ],
-}
 
 /** Spreads `count` hairs evenly over the skin of a body, wherever it is furred.
  * They stand on the same points every time, so a coat never changes. */

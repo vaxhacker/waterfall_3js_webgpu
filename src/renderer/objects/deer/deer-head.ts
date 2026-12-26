@@ -1,3 +1,4 @@
+/** Builds the deer head mesh and assigns a joint and a material to each vertex. */
 import { Vector3 } from 'three'
 import { curve, type Coat, type HeadForm, type Point } from './deer-head-forms'
 
@@ -5,30 +6,6 @@ import { curve, type Coat, type HeadForm, type Point } from './deer-head-forms'
 export const part = { skull: 0, ear: 1, upperLid: 2, lowerLid: 3, jaw: 4, nostril: 5, eye: 6 } as const
 export const stuff = { fur: 0, leather: 1, rim: 2, ear: 3, eye: 4, dark: 5, mouth: 6 } as const
 
-export const skinLayout: GPUVertexBufferLayout = {
-  arrayStride: 48,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' }, // metres
-    { shaderLocation: 1, offset: 12, format: 'snorm16x4' }, // normal, open sky
-    { shaderLocation: 2, offset: 20, format: 'snorm16x4' }, // direction of the fur, how much there is
-    { shaderLocation: 3, offset: 28, format: 'uint8x4' }, // part, stuff, share of the joint
-    { shaderLocation: 4, offset: 32, format: 'float32x2' }, // millimetres along and across the fur
-    { shaderLocation: 5, offset: 40, format: 'unorm8x4' }, // summer coat
-    { shaderLocation: 6, offset: 44, format: 'unorm8x4' }, // winter coat
-  ],
-}
-export const hairLayout: GPUVertexBufferLayout = {
-  arrayStride: 32,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' }, // root in metres
-    { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, // normal, curl
-    { shaderLocation: 2, offset: 16, format: 'snorm8x4' }, // direction, lift
-    { shaderLocation: 3, offset: 20, format: 'uint8x4' }, // part, share of the joint, open sky, chance
-    { shaderLocation: 4, offset: 24, format: 'unorm8x4' }, // summer coat, root of length / 100 mm
-    { shaderLocation: 5, offset: 28, format: 'unorm8x4' }, // winter coat, width / 1 mm
-  ],
-}
 
 /** The left ear as a rolled leaf. `shell` gives a point at a height from 0 to 1
  * and a bearing from -1 to 1 around it, so many millimetres inside the skin. */

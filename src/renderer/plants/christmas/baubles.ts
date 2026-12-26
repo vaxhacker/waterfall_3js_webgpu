@@ -1,3 +1,7 @@
+/**
+ * The baubles of a Christmas tree: colors of each theme, glass and small figures,
+ * and where on the boughs they hang. Drawn by baubles.wgsl.
+ */
 import type { XmasTheme } from '../../../simulation/plants/christmas/christmas'
 import type { Settings } from '../../../simulation/settings/settings'
 import type { Mesh, XmasPart } from './parts'

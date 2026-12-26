@@ -1,8 +1,10 @@
+/** The window of PAN•FORD: the falls with the loop over them, five groups of
+ * knobs, and a line for what moves the setting in hand. */
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets } from '../../../simulation/instruments/pan-ford/pan-ford-design'
+import type { CameraRig } from '../../../simulation/camera/camera'
 import type { PanFordReading } from '../../../simulation/instruments/pan-ford/pan-ford'
 import { busAudible, type MeterReader } from '../../../simulation/sound/mixer/mixer'
-import type { PictureCamera } from '../../../simulation/camera/scene-crop'
 import { defaults, type Parameter, type Settings } from '../../../simulation/settings/settings'
 import type { VideoFeed } from '../../../renderer/windows/video-monitor'
 import { advice } from '../../settings/advice'
@@ -41,12 +43,12 @@ const pulse = html`<svg aria-hidden="true" viewBox="0 0 55 25" fill="none" strok
 export class PanFordStudio extends InstrumentPanel {
   static override styles = [focus, styles]
   static override properties: PropertyDeclarations = {
-    base: { attribute: false }, watchVideo: { attribute: false }, camera: { attribute: false },
+    base: { attribute: false }, watchVideo: { attribute: false }, rig: { attribute: false },
     meterLevels: { attribute: false }, picked: { state: true },
   }
   declare base?: Settings
   declare watchVideo?: VideoFeed
-  declare camera?: PictureCamera
+  declare rig?: CameraRig
   declare meterLevels?: MeterReader
   /** The setting in hand. The line below shows what moves it. */
   declare private picked: Parameter
@@ -171,7 +173,7 @@ export class PanFordStudio extends InstrumentPanel {
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
       <div class="rim"><phrase-glass .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
-        .watchVideo=${this.watchVideo} .camera=${this.camera} .status=${status} .picked=${this.picked}></phrase-glass></div>
+        .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .status=${status} .picked=${this.picked}></phrase-glass></div>
       <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>
       <div class="line">${this.line()}</div>
