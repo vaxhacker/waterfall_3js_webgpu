@@ -17,6 +17,8 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
   // Preserve the original paths of the side streams in saved edits.
+  'Radio at the Narrows': { sideJets: 0.12 },
+  'Two Signals West': { sideJets: 0.12 },
   'Lunar Tide': { reach: 1, fallGather: 0 },
   'Event Horizon': { reach: 1 },
   'The Spores Have Clocks': { reach: 1, fallGather: 0 },

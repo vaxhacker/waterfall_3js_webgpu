@@ -632,6 +632,14 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   await checkEarlierScene('Hemp Garden', far)
 })
 
+test('the radio presets keep their side streams only in earlier edits', async () => {
+  for (const name of ['Radio at the Narrows', 'Two Signals West']) {
+    const index = presets.findIndex(p => p.name === name)
+    assert.equal(preset(index).sideJets, 0, name)
+    await checkEarlierScene(name, { sideJets: 0.12 }, { sideJets: 0.37 })
+  }
+})
+
 test('edited Bonus Lagoon and Executive Aquarium keep their original light and mist', async () => {
   await checkEarlierScene('Bonus Lagoon', { sun: 8 }, { sun: 19 })
   await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
