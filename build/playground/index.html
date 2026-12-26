@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio playground · WaterfallSim</title>
+<style>
+  * { box-sizing: border-box }
+  body { color-scheme: dark; margin: auto; max-width: 1320px; padding: clamp(8px, 2vw, 24px); background: #10191e; color: #f1f7f8; font: 15px system-ui }
+  header, nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+  header { justify-content: space-between; border-bottom: 1px solid #405257; padding-bottom: 12px }
+  h1 { font-size: 20px; margin: 0 }
+  output { color: #90e8da }
+  nav { align-items: end; margin-block: 16px }
+  label { display: grid; gap: 5px; flex: 1 1 200px; min-width: 0; font-size: 13px; color: #abbdc3 }
+  button, select { min-width: 0; max-width: 100%; min-height: 42px; border-radius: 5px; padding: 6px 12px; border: 1px solid #4a6066; background: #1d3036; color: white; font: 15px system-ui }
+  button { cursor: pointer }
+  #power { background: #98efdb; color: #0c2e2a; font-weight: bold; min-width: 88px }
+  main { padding: 8px; border-radius: 6px; background: #242931 }
+  sound-mixer { height: max(680px, calc(100dvh - 225px)) }
+  p { color: #b1c3ca; font-size: 13px; line-height: 1.5 }
+</style>
+<header><h1>Audio playground</h1><output id="status">Loading editors…</output></header>
+<nav aria-label="Audition a source">
+  <label>Isolate a source<select id="source"></select></label>
+  <label>Starting sound<select id="sound"></select></label>
+  <button type="button" id="reset">Reset sound</button>
+  <button type="button" id="power" disabled>Play</button>
+</nav>
+<main></main>
+<p>Changing source or starting sound resets the mix and keeps the master volume. Use the Mixer to layer sounds and edit effects. Signal check shows the selected strip. This session uses a fixed scene without live inputs or graphics. Nothing is saved.</p>
+<script defer src="/client.js"></script>
+</html>
