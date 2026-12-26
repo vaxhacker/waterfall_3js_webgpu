@@ -119,8 +119,9 @@ export class ReleaseNotice extends LitElement {
   ]
   constructor() {
     super()
-    // Take the card off the shared tab as soon as Go live is pressed.
-    new BroadcastWatch(this, () => this.next ? this.broadcast : undefined)
+    // A failed audio device can start and end a connection in a single
+    // turn. Reset the clock on the event, before Lit batches those changes.
+    new BroadcastWatch(this, () => this.next ? this.broadcast : undefined, () => this.rest())
   }
   override connectedCallback() {
     super.connectedCallback()
