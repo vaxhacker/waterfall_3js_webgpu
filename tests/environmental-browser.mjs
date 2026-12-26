@@ -109,9 +109,10 @@ async function checkInputs(page) {
     await button(presets,name).click()
     await button(side,'Apply response').click()
   }
+  assert.equal(await button(side, 'Connect Water').count(), 0)
+  await tab('Water pickup')
   await button(side, 'Connect Water').press('Enter')
   assert.equal(await read('senseFalls'), 0)
-  await tab('Water pickup')
   await button(side,'Continuous waterfall').press('Enter')
   assert.equal(await page.evaluate(() => window.input.chain.mode), 'Water')
   assert.equal(await read('senseFalls'), 100)

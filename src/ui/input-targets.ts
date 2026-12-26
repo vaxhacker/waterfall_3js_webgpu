@@ -19,9 +19,13 @@ import routes from './styles/input-targets.css'
 export class InputTargets extends SettingsPanel {
   static override properties = {
     chain: { attribute: false }, version: { type: Number }, base: { attribute: false }, paused: { type: Boolean },
+    savedOnly: { type:Boolean }, choosing: { state:true }, inputOnly: { type:Boolean, attribute:'input-only' },
     origin: { type: Number }, initial: { type: Number }, playing: { type: Boolean }, selected: { state: true }, expanded: { state: true },
   }
   static override styles = [...super.styles, styles, panel, routes]
+  declare private choosing?: boolean
+  declare inputOnly: boolean
+  declare savedOnly: boolean
   declare initial?: ChainLane | 0
   declare origin?: ChainLane | 0
   declare chain: Sidechain
@@ -34,7 +38,12 @@ export class InputTargets extends SettingsPanel {
 
   private connection(key: Parameter) { return sidechainConnection(this.base, key) }
   private connected(key: Parameter) { return !!((this.base.routes[key] ?? 0) & 16) }
-  private get lane() { return this.origin ?? this.selected ?? this.initial ?? 0 }
+  private get lane() {
+    const lane = this.origin ?? this.selected ?? this.initial ?? 0
+    // The external input can disappear while Sens0R is open. Only the
+    // pending choice falls back. Stored connections retain their source.
+    return !this.inputOnly && !this.chain?.mode && lane < 4 ? this.initial ?? 4 : lane
+  }
   get editing() { return !!this.expanded }
   private focusRow(key?: Parameter) {
     const el = this.renderRoot.querySelector<HTMLElement>(key && this.connected(key) ? '[data-edit="' + key + '"]' : '#add')
@@ -58,10 +67,18 @@ export class InputTargets extends SettingsPanel {
     const patch = editRoute(this.base,{ key, bit:16, amount, lane, range:range ?? null })
     this.commit((this.connected(key) ? 'Edit ' : 'Add ') + targetLabel(this.base,key),patch)
   }
+  private inputGuard() {
+    const mode = this.chain.mode
+    const source = this.chain.identity
+    return () => this.chain.mode === mode && this.chain.identity === source
+  }
   private arm() {
     const lane = this.lane
+    if (lane < 4 && !this.chain?.mode) return
+    this.choosing = false
     emit(this,'map-sidechain',{
       lane, name:signalName(lane,this.chain?.mode),
+      valid: lane < 4 ? this.inputGuard() : undefined,
       connect:(key:Parameter) => {
         this.write(key,newConnection(this.base,key,lane))
         this.expanded = key
@@ -79,7 +96,7 @@ export class InputTargets extends SettingsPanel {
     if (this.paused) return 'Paused'
     if (slideHolds(key, this.base)) return 'Width held by the rock'
     if (slideIdles(key, this.base)) return 'The rock leads the water'
-    if (!score && !scene && !this.chain?.mode) return range ? 'Waiting · range can hold endpoint' : 'Waiting for input'
+    if (!score && !scene && !this.chain?.mode) return range ? 'Waiting for input · range can hold a limit' : 'Input disconnected'
     if (!amount) return 'Amount zero'
     if (!depthFor(this.settings, lane)) return 'Depth zero'
     if (!scene && !score && this.chain?.suspended) return 'Input suspended'
@@ -107,21 +124,29 @@ export class InputTargets extends SettingsPanel {
     const open = this.expanded === key
     const { input, level } = reading(this.chain,lane,this.base)
     const trigger = isTrigger(lane)
-    const read = scoreSource(lane) ? 'Pattern' : measured(input) + ' → ' + (trigger ? 'Pulse' : 'Env')
+    const showOwner = owner && !label.startsWith(owner)
+    const read = scoreSource(lane) ? 'Pattern' : measured(input) + ' → ' + (trigger ? 'Pulse' : 'Envelope')
+    const base = display(key,this.base[key]), live = display(key,this.settings[key])
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>
-        <small>${read} ${measured(level)}</small>
+        <small>${lane < 4 && !this.chain?.mode ? 'No input' : read + ' ' + measured(level)}</small>
         ${level === undefined ? nothing : html`<meter min="0" max="1" .value=${level} aria-label="Envelope level"></meter>`}
       </div>
       <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
         @edit-amount=${(e: CustomEvent<number>) => this.write(key,{ ...this.connection(key), amount:e.detail })}></route-amount>
       <button class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
-        aria-expanded=${open} aria-description="Show source, envelope and range here."
+        aria-expanded=${open} aria-description=${'Base ' + base + '. Live ' + live + '. Show source, envelope and range here.'}
         @click=${() => open ? this.back() : this.open(key)}>
-        <b>${ownerIcon(key)}${owner && !label.startsWith(owner) ? owner + ' · ' : ''}${label} ${open ? '▴' : '▾'}</b>
-        <small>${display(key,this.base[key])} → ${display(key,this.settings[key])}
-          ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small>
+        <span class="dial">
+          <b>${label}</b>
+          ${showOwner ? html`<small class="owner">${ownerIcon(key)}${owner}</small>` : nothing}
+        </span>
+        <span class="values"><span><span class="compact-label">Base </span>${base}</span> →
+          <strong><span class="compact-label">Live </span>${live}</strong></span>
+        <span class="arrow" aria-hidden="true">${open ? '▴' : '▾'}</span>
+        ${range || status ? html`<small class="status">${range ? 'Range ' + range.min + '–' + range.max : ''}
+          ${range && status ? ' · ' : ''}${status}</small>` : nothing}
       </button>
       <button class="remove route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>×</button>
       ${open ? html`<div class="edit">
@@ -135,24 +160,34 @@ export class InputTargets extends SettingsPanel {
     const keys = routeKeys(this.base)
     const name = signalName(this.lane,this.chain?.mode)
     const { level } = reading(this.chain,this.lane,this.base)
-    const waiting = !this.chain?.mode && this.lane < 4
+    const canMap = !this.savedOnly && (!this.inputOnly || !!this.chain?.mode)
+    const canChoose = this.origin === undefined && !this.inputOnly
+    const choosing = canChoose && (this.choosing ?? !keys.length)
+    if (!canMap && !keys.length) return nothing
     return html`<div class="route-panel matrix-case">
-      ${this.origin === undefined ? html`<route-sources .lane=${this.lane} .mode=${this.chain?.mode}
-        @lane-change=${(e:CustomEvent<ChainLane | 0>) => {
-          this.selected = e.detail
-          emit(this,'select-signal',e.detail)
-        }}></route-sources>` : nothing}
-      <div class="matrix-head">
-        <strong>${name}</strong>
-        <small>${waiting ? 'Waiting for input' : measured(level)}</small>
-        <button id="add" class="primary route-key" aria-label=${'Map ' + name}
-          aria-description="Then click a dial or slider in any app. Escape cancels." @click=${this.arm}>Map</button>
-      </div>
-      ${keys.length ? html`<div class="headings" aria-hidden="true">
-        <span>Source → Env</span><span>Amount</span><span>Dial · Base → Live</span></div>
-        <div class="connections" role="group" aria-label="Sidechain mappings">
-          ${repeat(keys, key => key, key => this.row(key))}
-        </div>` : html`<small>No mappings. Press Map, then click a dial or slider in any app.</small>`}
+      ${canMap ? html`
+        ${this.inputOnly || choosing ? html`<route-sources .inputOnly=${this.inputOnly} .lane=${this.lane} .mode=${this.chain?.mode}
+          @lane-change=${(e:CustomEvent<ChainLane | 0>) => {
+            this.selected = e.detail
+            emit(this,'select-signal',e.detail)
+          }}></route-sources>` : nothing}
+        <div class="matrix-head">
+          <div class="current">
+            <strong>${name}</strong> <span>${measured(level)}</span>
+          </div>
+          ${canChoose ? html`<button class="choose route-key" aria-expanded=${choosing}
+            @click=${() => { this.choosing = !choosing }}>${choosing ? 'Hide choices' : 'Choose reading'}</button>` : nothing}
+          <button id="add" class="primary route-key" aria-label=${'Map ' + name}
+            aria-description="Then click a dial or slider in any app. Escape cancels." @click=${this.arm}>Map ${name}</button>
+        </div>
+      ` : nothing}
+      ${keys.length ? html`<div class="connections" role="group" aria-label="Sidechain mappings">
+        <div class="headings" aria-hidden="true">
+          <span>Source → Envelope</span><span>Amount</span>
+          <span class="dial-head">Dial<span class="values"><span>Base</span> → <span>Live</span></span></span>
+        </div>
+        ${repeat(keys, key => key, key => this.row(key))}
+      </div>` : html`<small>Press Map, then click the dial or slider you want to move.</small>`}
     </div>`
   }
 }
