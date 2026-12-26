@@ -17,7 +17,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.webp': 'empty' },
 })
 const { observeSize, videoPreview, tabIndexFor, channelStatus, defaults } =
-  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function windowHost() {
   return {
@@ -41,8 +41,8 @@ function windowHost() {
 test('a preview follows its canvas and feed, including cache detach and reattach without a render', () => {
   const host = windowHost(), log = []
   const feed = id => canvas => {
-    log.push('start ' + id + canvas)
-    return () => log.push('stop ' + id + canvas)
+    log.push(`start ${id}${canvas}`)
+    return () => log.push(`stop ${id}${canvas}`)
   }
   host.watchVideo = feed('A')
   videoPreview(host)

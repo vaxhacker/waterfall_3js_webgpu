@@ -19,7 +19,7 @@ export function sequenceSteps(sequence: Sequence, center: TemplateResult) {
     const back = direction === -1
     const label = back ? 'Previous' : 'Next'
     const title = back ? sequence.previousTitle : sequence.nextTitle
-    return html`<button class=${sequence.buttonClass ?? nothing} aria-label=${label + ' ' + sequence.item}
+    return html`<button class=${sequence.buttonClass ?? nothing} aria-label=${`${label} ${sequence.item}`}
       title=${title ?? nothing} ?disabled=${!(back ? sequence.previous : sequence.next)}
       @click=${() => sequence.step(direction)}>${icon(back ? 'left' : 'right', sequence.size)}</button>`
   }
@@ -27,7 +27,7 @@ export function sequenceSteps(sequence: Sequence, center: TemplateResult) {
 }
 
 export function arrangeItem(item: string, index: number, count: number, move: (to?: number) => void) {
-  const name = item + ' ' + (index + 1)
+  const name = `${item} ${index + 1}`
   return html`
     <button aria-label=${`Move ${name} earlier`} ?disabled=${index === 0}
       @click=${() => move(index - 1)}>${icon('left', 14)}Earlier</button>

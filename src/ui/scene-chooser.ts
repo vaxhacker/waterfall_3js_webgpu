@@ -66,7 +66,7 @@ export function sceneChooser(state: SceneChooser) {
                   aria-expanded=${state.popup === 'presets'}
                   @click=${(e: MouseEvent) => state.menu('presets', e)}
                 >
-                  ${icon('gallery', 16)} <span>${presets[state.index]!.name}</span
+                  ${icon('gallery', 16)} <span>${presets[state.index]?.name}</span
                   ><small>${String(state.index + 1).padStart(2, '0')} / ${presets.length}</small
                   >${icon(state.popup === 'presets' ? 'up' : 'down', 15)}
                 </button>

@@ -112,7 +112,7 @@ export function helpOverlay({ section, read, close, recenter, freeze, options }:
         class="source license"
         target="_blank"
         rel="license noopener noreferrer"
-        href=${brand.repository + '/blob/main/LICENSE'}
+        href=${`${brand.repository}/blob/main/LICENSE`}
         >AGPL v3</a
       >
       <div class="mobile-options">

@@ -23,7 +23,7 @@ interface Grid<C extends Column> {
 export function recordGrid<C extends Column>(grid: Grid<C>, body: TemplateResult) {
   return html`<table role="grid" aria-label=${grid.label} aria-rowcount=${grid.count + 1}>
     <thead><tr>${grid.columns.map(column => html`<th scope="col" data-column=${column.id}
-      part=${'head head-' + column.id} ?data-wide=${column.wide}
+      part=${`head head-${column.id}`} ?data-wide=${column.wide}
       aria-sort=${column.id === grid.sorted ? (grid.down ? 'descending' : 'ascending') : nothing}>
       <button type="button" @click=${() => grid.sort(column)}>${column.name}</button></th>`)}</tr></thead>
     <tbody tabindex="0" aria-label=${grid.bodyLabel ?? grid.label}

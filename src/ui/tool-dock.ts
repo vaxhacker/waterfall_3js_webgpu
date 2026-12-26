@@ -74,7 +74,7 @@ export function toolDock(state: ToolDock) {
       return html`<div class="tool-pair">
         <button
           class="tool"
-          title=${`${t === 'Drop' ? live.ball + ' · ' : ''}${hints[t]} (${i + 1}) · Hold or press ↓ to edit`}
+          title=${`${t === 'Drop' ? `${live.ball} · ` : ''}${hints[t]} (${i + 1}) · Hold or press ↓ to edit`}
           aria-pressed=${!state.magnifying && !state.probing && tool === t}
           data-editor=${editor}
           aria-description=${`Click to use ${t}. Hold or press ↓ to open its editor.`}
