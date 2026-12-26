@@ -8,6 +8,7 @@ import { icon } from './icons'
 import { sheetRows, type SheetRow } from './sheet-rows'
 import './search-field'
 import './session-list'
+import './size-grip'
 import './step-details'
 import './step-sheet'
 import './step-timeline'
@@ -147,7 +148,8 @@ export class HistoryBrowser extends LitElement {
   }
   protected override render() {
     const { history, selected, query, lines, past, earlier } = this
-    if (!history) return html`<p>The history starts with the scene.</p>`
+    const grip = this.preview ? nothing : html`<size-grip></size-grip>`
+    if (!history) return html`<p>The history starts with the scene.</p>${grip}`
     const step = Number(selected), shown = past?.history ?? history, revision = past ? 0 : this.revision
     const elsewhere = earlier.some(({ id, open }) => open && id === past?.id)
     return html`<header>
@@ -167,7 +169,8 @@ export class HistoryBrowser extends LitElement {
       ${this.preview ? nothing : html`<div class="below"><step-details .history=${shown} .step=${shown.step(step) ? step : 0} .revision=${revision} ?past=${!!past}
           @history-go=${this.go} @history-morph=${this.go}></step-details>
         ${earlier.length ? html`<session-list .history=${history} .revision=${this.revision} .sessions=${earlier} .selected=${past?.id ?? ''}
-          @select-row=${(e: CustomEvent<string>) => this.open(e.detail)}></session-list>` : nothing}</div>`}`
+          @select-row=${(e: CustomEvent<string>) => this.open(e.detail)}></session-list>` : nothing}</div>`}
+      ${grip}`
   }
 }
 customElements.define('history-browser', HistoryBrowser)
