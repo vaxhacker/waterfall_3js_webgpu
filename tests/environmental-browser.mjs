@@ -191,6 +191,7 @@ async function checkInputs(page) {
   await tab('Signals')
   assert.equal(await side.locator('sensor-screen [role=meter]').count(), 20)
   assert.equal(await side.locator('sensor-screen [data-linked]').count(), 6)
+  await side.locator('.timing summary').click()
   await side.getByRole('slider', { name: 'Retrigger delay', exact: true }).press('ArrowRight')
   assert.equal(await read('sceneCooldown'), 106)
   assert.equal(await page.evaluate(() => window.input.chain.mode), undefined)
