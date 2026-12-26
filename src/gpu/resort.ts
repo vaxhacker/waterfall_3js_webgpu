@@ -1,3 +1,4 @@
+import { sceneBase } from '../sim/scene-base'
 import { poolAxis as axis, poolHead as head, resortLadders, resortPlan, type ResortPlan } from '../sim/resort'
 import type { Settings } from '../sim/settings'
 import { masonry, type Triangle } from './architecture'
@@ -245,7 +246,9 @@ export function resortPool(s: Settings, tri: Triangle, preview = false) {
   const [a, b, c, d] = slope(0)
   tri(a, b, c, 4, 0.74)
   tri(a, c, d, 4, 0.74)
-  const top = edge - 0.053
+  // Even the lowest coping needs room for the recessed contact cap
+  // above still water and the continuous paving under the deck.
+  const top = sceneBase(s) === 'landscape' ? edge - 0.053 : Math.max(0.04, edge - 0.053)
   const extent = half + deck
   headwall(s, p, tri)
   for (const side of [-1, 1]) {

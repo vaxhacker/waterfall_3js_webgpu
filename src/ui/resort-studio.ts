@@ -17,7 +17,7 @@ const water = ['depth', 'basin', 'clearWater', 'caustics', 'reflection', 'normal
 type Key = ResortKey | (typeof water)[number]
 const main = ['resortWaterHue', 'resortWaterTint', 'resortLampHue', 'resortPower'] as const
 const blocks = [
-  ['Pool shell', ['resortWidth', 'resortLength', 'resortRise', 'resortEdge', 'resortDeck', 'resortWeir', 'resortRadius']],
+  ['Pool shell', ['resortReplace', 'resortWidth', 'resortLength', 'resortRise', 'resortEdge', 'resortDeck', 'resortWeir', 'resortRadius']],
   ['Deck & entry', ['resortSteps', 'resortLadders', 'resortShades', 'resortCoping', 'resortGrate', 'resortRail']],
   ['Tile & finish', ['resortPitch', 'resortGrout', 'resortHue', 'resortTint', 'resortGloss', 'resortConcrete',
     'resortRust', 'resortBand']],
@@ -25,7 +25,7 @@ const blocks = [
   ['Shared water', water],
 ] as const satisfies readonly (readonly [string, readonly Key[]])[]
 
-const liveKeys = [...resortKeys, ...water, 'hardFloor', 'hallBays', 'hallBypass', 'hallWidth', 'hallLength',
+const liveKeys = [...resortKeys, ...water, 'hardFloor', 'hallCut', 'hallBays', 'hallBypass', 'hallWidth', 'hallLength',
   'hallDeck', 'hallRails', 'hallBeam', 'cityBasin', 'outfallCount', 'citySluice', 'cityChannel', 'stoneGateway', 'riverEnabled', 'region',
 ] as const
 
@@ -35,6 +35,8 @@ const metres = (distance: number) => `${Number(distance.toFixed(2))} m`
 
 function constraint(key: Key, s: Settings, p: ResortPlan) {
   switch (key) {
+    case 'resortReplace':
+      return p.indoor ? 'Gallery controls' : s.resortReplace ? 'Replace' : 'Fit to banks'
     case 'resortWidth':
       if (2 * p.half < s.resortWidth) return `Fits ${metres(p.half * 2)}`
       break
@@ -57,7 +59,7 @@ function constraint(key: Key, s: Settings, p: ResortPlan) {
       if (p.radius < s.resortRadius) return `Fits ${metres(p.radius)}`
       break
     case 'resortWeir':
-      if (p.indoor || p.channel || s.riverEnabled || s.region === 'Power station') return 'Existing intake'
+      if (p.indoor || p.channel || (!s.resortReplace && (s.riverEnabled || s.region === 'Power station'))) return 'Existing intake'
       if (s.resortWeir <= p.edge) return 'Flush rim'
       break
     case 'resortLadders': {
@@ -159,7 +161,7 @@ export class ResortStudio extends InstrumentPanel {
     const s = this.live ?? this.settings
     const p = resortPlan(s)
     const camera = s.resortEnabled && !!this.watchVideo
-    const placement = p.indoor ? 'Gallery' : p.channel ? 'Channel' : 'Open air'
+    const placement = p.indoor ? 'Gallery' : s.resortReplace ? 'Pool terrace' : p.channel ? 'Channel' : 'Fitted pool'
     const status = s.hardFloor ? 'Hard floor replaces standing water'
       : s.resortEnabled ? placement : `${placement} plan`
     const poolColor = `hsl(${s.resortWaterHue} 84% 64%)`

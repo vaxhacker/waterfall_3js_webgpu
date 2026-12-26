@@ -149,6 +149,9 @@ const lfoControls = Object.fromEntries(
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
+// Keep the original pool controls at their saved indices.
+const { resortReplace, ...poolDefaults } = resortDefaults
+const { resortReplace: replaceControl, ...poolControls } = resort.controls
 export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
@@ -176,7 +179,7 @@ export const motionDefaults = {
   ...foundry.defaults,
   ...effluent.defaults,
   ...liminal.defaults,
-  ...resortDefaults,
+  ...poolDefaults,
   ...machines.defaults,
   ...suns.defaults,
   ...printmaking.defaults,
@@ -634,7 +637,7 @@ export const controls = {
   ...foundry.controls,
   ...effluent.controls,
   ...liminal.controls,
-  ...resort.controls,
+  ...poolControls,
   ...machines.controls,
   ...suns.controls,
   ...printmaking.controls,
@@ -1062,6 +1065,7 @@ export const controls = {
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...groupControls,
+  resortReplace: replaceControl,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1278,6 +1282,7 @@ export const defaults: Settings = {
   ...repeatDefaults,
   ...groupDefaults,
   // Links and saved work count on the order of settings. New ones go last.
+  resortReplace,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

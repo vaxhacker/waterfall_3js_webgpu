@@ -8,6 +8,9 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export * from './src/sim/resort'
+      export { sceneBase } from './src/sim/scene-base'
+      export { sceneFrame } from './src/sim/scene-frame'
+      export { prepare } from './src/gpu/preparation'
       export * from './src/sim/resort-programs'
       export { Simulation } from './src/sim/dynamics'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -176,7 +179,7 @@ function grounded(s) {
   return { terrain, data, roots, scans, architecture }
 }
 
-test('each overlay can leave the other intact and both switches restore the same banks and scans', () => {
+test('either structure can leave the other intact and both switches restore the same banks and scans', () => {
   const base = scene('Hidden Sanctuary')
   const gallery = { ...base, ...m.hallPrograms['Pool rooms'] }
   const resort = { ...base, ...resortPrograms['Coral cabanas'] }
@@ -198,7 +201,7 @@ test('each overlay can leave the other intact and both switches restore the same
 
 test('Riveria clears the fitted site and preserves the banks beyond the deck', () => {
   const base = scene('Hidden Sanctuary')
-  const s = { ...base, ...resortPrograms['Thermal spring'] }
+  const s = { ...base, ...resortPrograms['Thermal spring'], resortReplace: 0 }
   const site = m.poolSite(s)
   const before = grounded(base)
   const after = grounded(s)
@@ -213,7 +216,7 @@ test('Riveria clears the fitted site and preserves the banks beyond the deck', (
     if (before.terrain.heights[i] === t.heights[i]) untouched++
   }
   assert.ok(compared > 1000 && untouched > 0.97 * compared, `${untouched} / ${compared} dry bank samples`)
-  for (const settings of [s, { ...s, ...m.hallPrograms['Pool rooms'] }]) {
+  for (const settings of [s, { ...s, ...m.hallPrograms['Pool rooms'], hallCut: 1 }]) {
     const bounds = m.poolSite(settings)
     const { data, roots, architecture, scans } = settings === s ? after : grounded(settings)
     const clear = (x, z) => Math.abs(x - poolAxis) >= bounds.width - 0.001 ||
@@ -232,7 +235,7 @@ test('Riveria clears the fitted site and preserves the banks beyond the deck', (
 test('gate feet, station piers and gallery columns leave the sloping swim lane clear', () => {
   for (const title of ['Orchid Gate', 'Flood Control Room', 'A Room for Noon', 'The Other End',
     'The Cobalt Works', 'Cloud Customs', 'Reservoir of Air']) {
-    const s = { ...scene(title), ...resortPrograms['Midnight at the Sands'] }
+    const s = { ...scene(title), ...resortPrograms['Midnight at the Sands'], resortReplace: 0, hallCut: 1 }
     const p = resortPlan(s)
     const { terrain } = grounded(s)
     const stride = terrain.spacing * 2
@@ -289,4 +292,79 @@ test('rounded wall, lamp pitch, gallery shoes and stair clearance follow the sam
   const full = shell(s)
   assert.ok(full.vertices.length / 24 < 8500)
   assert.deepEqual(full.terrain.heights, shell(s, true).terrain.heights)
+})
+
+test('replacement owns the whole landscape, contact bed and scan field, including in previews', () => {
+  const original = scene('Hidden Sanctuary')
+  const gallery = m.hallPrograms['Pool rooms']
+  const resort = resortPrograms['Palm Springs ’86']
+  for (const patch of [gallery, resort, { ...gallery, ...resort }]) {
+    const s = { ...original, ...patch, basin: 48 }
+    const busy = { ...s, region: 'Lake cliff', riverEnabled: true, cityBasin: 1, cityWorks: 1,
+      stoneGateway: 1, rainTemple: 1, machineRibs: 4, altar: true, rockHeight: 3, slideRun: 3,
+      fire: true, jetty: 1, palms: 9, foliage: true, redwoods: 3, terrainSeed: 335 }
+    assert.equal(m.sceneBase(s), patch.hallBays ? 'gallery' : 'pool')
+    assert.equal(m.fieldKey(busy), m.fieldKey(s))
+    assert.notEqual(m.fieldKey(s), m.fieldKey(original))
+    assert.deepEqual(m.resortPlan(busy), m.resortPlan(s))
+    const frame = m.sceneFrame(busy)
+    assert.equal(frame.riverEnabled, false)
+    assert.equal(frame.palms + frame.redwoods + frame.slideRun + frame.machineRibs, 0)
+    assert.equal(frame.flow, busy.flow)
+    assert.equal(busy.riverEnabled, true)
+    assert.equal(busy.palms, 9)
+    const full = m.prepare(busy)
+    const preview = m.prepare(s, true)
+    assert.deepEqual(full.terrain.heights, preview.terrain.heights)
+    assert.equal(full.architecture.start, 0)
+    assert.equal(full.architecture.end, full.solidCount)
+    assert.equal(full.solidCount * 8, full.vertices.length)
+    assert.deepEqual(full.field.draws, [])
+    assert.equal(full.field.values.length, 0)
+    assert.ok(full.terrain.at(poolAxis, 2) < 0)
+    assert.ok(full.terrain.at(poolAxis + 23, 2) > 0)
+    assert.ok(full.terrain.at(poolAxis, -10) > 0)
+    if (s.resortEnabled) assert.ok(full.terrain.at(poolAxis, m.resortPlan(s).end + 6) > 0)
+    for (let i = 6; i < full.vertices.length; i += 8)
+      assert.ok(full.vertices[i] === 4 || full.vertices[i] === 5.125)
+  }
+})
+
+test('gallery controls the site until bypassed, then the pool or the original landscape takes over', () => {
+  const s = { ...defaults, ...resortPrograms['Swim club'], ...m.hallPrograms['Open baths'] }
+  assert.equal(m.sceneBase(s), 'gallery')
+  assert.equal(m.sceneBase({ ...s, resortEnabled: false }), 'gallery')
+  assert.equal(m.sceneBase({ ...s, hallBypass: true }), 'pool')
+  assert.equal(m.sceneBase({ ...s, hallBays: 0 }), 'pool')
+  assert.equal(m.sceneBase({ ...s, hallCut: 1 }), 'landscape')
+  assert.equal(m.sceneBase({ ...s, hallCut: 0 }), 'landscape')
+  assert.equal(m.sceneBase({ ...s, hallBypass: true, resortReplace: 0 }), 'landscape')
+  const off = { ...s, hallBypass: true, resortEnabled: false }
+  assert.equal(m.sceneFrame(off), off)
+  assert.equal(m.fieldKey(off), m.fieldKey(defaults))
+})
+
+test('no second pool, upstream water target or submerged seam beyond the swim lane', () => {
+  const sim = new m.Simulation()
+  for (const patch of [
+    { basin: 24, resortEdge: 0.06 },
+    { basin: 48, resortLength: 17.885, resortWidth: 6.94 },
+    { basin: 60, hallBays: 5, hallWidth: 7, hallDeck: 0.5, resortLength: 9, resortWidth: 4 },
+  ]) {
+    const s = { ...defaults, resortEnabled: true, riverEnabled: true, swell: 0, ...patch }
+    const p = resortPlan(s)
+    const { terrain } = m.prepare(s, true)
+    sim.terrain = terrain
+    const down = new Vector3(0, -1, 0)
+    assert.equal(sim.pickWater(new Ray(new Vector3(poolAxis, 12, -7), down), s), null)
+    assert.ok(sim.pickWater(new Ray(new Vector3(poolAxis, 12, 1), down), s))
+    let wet = 0
+    for (let i = 0; i < terrain.heights.length; i++) {
+      const x = (i % 256 - 128) * terrain.spacing
+      const z = Math.floor(i / 256) * terrain.spacing - 12
+      if (Math.abs(x - poolAxis) <= p.half + 0.01 && z >= poolHead - 0.01 && z <= p.end + 0.01) continue
+      if (terrain.heights[i] <= 0) wet++
+    }
+    assert.equal(wet, 0, JSON.stringify(patch))
+  }
 })

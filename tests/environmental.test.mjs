@@ -586,6 +586,10 @@ test('open sky, a vaulted cave, a tiled gallery and a submerged listener produce
   const gallery = areaResponse({ ...s, hallBays: 5, hallWidth: 3.1, hallHeight: 12, hallBeam: 0.4 })
   close(gallery.width, 6.6)
   close(gallery.height, 12)
+  const pool = { ...s, resortEnabled: true, hallBays: 0 }
+  const outside = areaResponse(pool)
+  assert.deepEqual(outside.taps, areaResponse({ ...pool, region: 'Open highlands', cityWorks: 1 }).taps)
+  assert.notDeepEqual(outside.taps, areaResponse({ ...pool, resortReplace: 0 }).taps)
   const roof = areaResponse({ ...s, caveHeight: 1.45 })
   assert.ok(roof.taps[4].delay > cave.taps[4].delay)
   const larger = areaResponse({ ...s, audioSize: 150 })
