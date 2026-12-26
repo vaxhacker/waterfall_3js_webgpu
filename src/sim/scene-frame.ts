@@ -6,7 +6,7 @@ import type { Settings } from './settings'
 // passes and sources of water. Leave the camera, sky, weather, main fall,
 // water treatment and instruments on the authored scene.
 const cleared = {
-  region: 'Open highlands', shelter: 'Open bank', riverEnabled: false, sideJets: 0, slideRun: 0,
+  region: 'Open highlands', shelter: 'Open bank', sideJets: 0, slideRun: 0,
   frontHeight: 0, mangroves: 0, mossCover: 0, lichen: 0, vineDrop: 0,
   foliage: false, palms: 0, redwoods: 0, poppies: 0, fungi: 0, tendrils: 0, spores: 0,
   rocks: '', deer: '', xmasTrees: '', fire: false, altar: false,

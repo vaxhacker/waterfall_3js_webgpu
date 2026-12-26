@@ -657,4 +657,11 @@ export const scores: Readonly<Record<string, Score>> = {
   'Bellows Below the Falls': ['Draw the iron', 1, 2, -4, 3, 5, 7, -8, 6],
   'Through the Spokes': ['Light between paddles', 1, 3, -5, 7, 2, 6, -4, 8],
   'The Red Comes Back': ['Silver to scarlet', -1, 2, 3, 5, 4, 6, -8, 7],
+  // Follow the Water
+  'Check In at the Weir': ['Coral morning', 1, 2, -3, 5, 4, 7, 6, 8],
+  'Room With an Aqueduct': ['Under the keystone', 5, 2, 1, -3, 7, 6, 4, 8],
+  'The Canal Goes Indoors': ['A longer echo', 2, 1, -5, 4, 3, 6, 8, 7],
+  'Fluorescent Headwaters': ['Follow the tubes', 1, -3, 2, 5, 4, 7, 6, 8],
+  'Night Gate Seven': ['Gatehouse blues', 4, 2, 1, -3, 5, 8, 6, 7],
+  'First Shift at the Baths': ['Lift the roof', 6, 2, 3, -4, 5, 1, 7, 8],
 }
