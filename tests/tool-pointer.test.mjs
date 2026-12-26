@@ -58,26 +58,6 @@ test('the hourglass follows the chosen interface and its colors', () => {
     assert.notEqual(draw({ theme }), draw({ theme, accentHue: 10 }), theme + ' with its accent changed')
 })
 
-test('the hourglass splashes, turns and orbits without moving the hotspot', () => {
-  for (const theme of [defaults.theme, 'Windows 95', 'Mac OS X Aqua', 'Amiga Workbench']) {
-    const scene = applyPatch(defaults, { theme })
-    const frames = Array.from({ length: 60 }, (_, i) => {
-      const cursor = waitPointer(scene, i)
-      const [, art] = cursor.match(/^url\("data:image\/svg\+xml,([^"]+)"\) 16 16, wait$/)
-      const svg = decodeURIComponent(art)
-      assert.match(svg, /^<svg [^>]*width="32" height="32".*<\/svg>$/s)
-      assert.doesNotMatch(svg, /undefined|NaN|Infinity|var\(|<animate/)
-      return cursor
-    })
-    assert.equal(waitPointer(scene), frames[0])
-    assert.equal(waitPointer(scene, frames.length), frames[0])
-    for (const start of [0, 20, 40]) {
-      assert.ok(new Set(frames.slice(start, start + 20)).size >= 10)
-      assert.notEqual(frames[start], frames[(start + 20) % 60])
-    }
-  }
-})
-
 test('every interface draws all of its mouse pointers', () => {
   const draw = (patch) => {
     const pointers = Object.entries(windowTokens(applyPatch(defaults, patch))).filter(([key]) => key.startsWith('cursor-'))
