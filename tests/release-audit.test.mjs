@@ -1317,6 +1317,9 @@ test('Previous takes back a press of Next that has not begun', async (t) => {
   })
 })
 
+/** What a template binds to a name, such as '.value' or '@input'. */
+const bound = ({ strings, values }, name) => values[strings.findIndex((text) => text.endsWith(`${name}=`))]
+
 test('Previous during a transition returns to the scene it is leaving', async (t) => {
   await t.test('while the landscape loads', (t) => {
     const { shell, lab, press } = slowTour(t, { from: 2 })
@@ -1354,8 +1357,8 @@ test('Previous during a transition returns to the scene it is leaving', async (t
       const find = (part) => {
         if (Array.isArray(part)) return part.map(find).find((found) => found !== undefined)
         if (!part?.strings) return
-        const label = part.strings.findIndex((text) => text.includes('aria-label="Previous cue"'))
-        return label < 0 ? find(part.values) : part.values[label]
+        if (bound(part, 'aria-label') === 'Previous cue') return bound(part, '?disabled')
+        return find(part.values)
       }
       return find(shell.render())
     }
@@ -4553,9 +4556,6 @@ test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', 
     assert.deepEqual(silent.state(), [0, 0], `${name}: begun with the sound off`)
   }
 })
-
-/** What a template binds to a name, such as '.value' or '@input'. */
-const bound = ({ strings, values }, name) => values[strings.findIndex((text) => text.endsWith(`${name}=`))]
 
 test('WaterfallLISP and native windows share the editor and scene, with one edit handler per window', () => {
   const { shell } = controller()
