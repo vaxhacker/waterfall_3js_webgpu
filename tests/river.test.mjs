@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { preset, presets, withLiquid } from './src/sim/settings'
       export { Simulation } from './src/sim/dynamics'
       export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, lipRun, stationVelocity } from './src/sim/channel'
+      export { acrossAt, riverSection, shaped } from './src/sim/river-line'
       export { jetSection } from './src/sim/nappe'
       export { riverFlow } from './src/sim/discharge'
       export { whirlField, whirlAt } from './src/sim/whirlpool'
@@ -28,6 +29,9 @@ const { outputFiles } = await build({
 })
 const {
   CameraRig,
+  acrossAt,
+  riverSection,
+  shaped,
   preset,
   presets,
   fieldKey,
@@ -532,12 +536,24 @@ test('linked flow accounts for bank drag, shoals and narrowing from the river to
     const q = riverFlow(s) * (1 - s.freeze / 100) * s.fallDirection
     if (q === 0) continue
     for (const d of [.73 * s.riverLength, Math.min(6, .5 * s.riverLength), 2, 1, 0]) {
+      // The curved lip stops at each end of the crest. The slope there jumps.
+      // A midpoint on one side cannot represent both sides of that corner.
+      // Keep all 1,024 lanes and split only those crossing a crest end.
+      const edges = Array.from({ length: lanes + 1 }, (_, i) => i / lanes - .5)
+      if (shaped(s) && d > 0 && d < Math.min(5, s.riverLength)) {
+        const { x, half } = riverSection(s, d)
+        for (const side of [-.5, .5]) {
+          const u = acrossAt(s, d, riverPoint(s, 0, side).x - x, 2 * half)
+          if (u > -.5 && u < .5 && !edges.includes(u)) edges.push(u)
+        }
+        edges.sort((a, b) => a - b)
+      }
       let prev = riverPoint(s, d, -.5)
       let flux = 0
-      for (let i = 0; i < lanes; i++) {
-        const u = (i + .5) / lanes - .5
+      for (let i = 1; i < edges.length; i++) {
+        const u = (edges[i - 1] + edges[i]) / 2
         const p = riverPoint(s, d, u)
-        const right = riverPoint(s, d, (i + 1) / lanes - .5)
+        const right = riverPoint(s, d, edges[i])
         const sample = riverAt(s, p.x, p.z)
         assert.ok(sample && sample.height > sample.bed, name)
         assert.ok(Math.abs(sample.vz - stationVelocity(s, d, u).vz) < 1e-5, name)
