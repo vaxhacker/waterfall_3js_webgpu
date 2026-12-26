@@ -23,7 +23,6 @@ export type Wf33Message =
   | 'close'
   | 'rest'
   | { table: number; copies: readonly Float32Array[] }
-  | { slot: number; local: readonly Float32Array[] | undefined }
   /** With `beats` the music starts anew: what sounds or waits makes room for them. */
   | { frame: Wf33Frame; beats?: readonly Wf33Beat[] }
   | Wf33Beat
@@ -44,8 +43,7 @@ function register(
         else if (data === 'rest') {
           this.score.length = 0
           this.kernel?.rest(0.1)
-        } else if ('local' in data) this.kernel?.replace(data.slot, data.local)
-        else if ('copies' in data) this.tables[data.table] = data.copies
+        } else if ('copies' in data) this.tables[data.table] = data.copies
         else if ('frame' in data) {
           const { frame, beats } = data
           this.kernel ??= make(sampleRate, shape, rows, frame, this.tables, way, blend)

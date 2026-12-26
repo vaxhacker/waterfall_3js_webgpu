@@ -44,9 +44,7 @@ export type WfFrame = ReturnType<typeof wfFrame>
  * allocates while it plays, except when a chord starts new notes.
  *
  * Self-contained: this function is serialized into the audio thread. */
-export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, waves: (LoopZone[] | undefined)[] = [],
-  card: (LoopZone[] | undefined)[] = [],
-) {
+export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, waves: (LoopZone[] | undefined)[] = []) {
   const chunk = 64
   const step = chunk / rate
   const limit = 48
@@ -114,10 +112,10 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
 
   /** Compare what sounds with what should sound. A note shared by both
    * chords keeps ringing. `quick` shortens the fades after a panel edit. */
-  function arrange(quick: boolean, changing = -1) {
+  function arrange(quick: boolean) {
     for (let tone = 0; tone < 4; tone++) {
       const t = frame.tones[tone]!, wanted = t.level > 0 ? notes[tone]!.map(step => step - 12 * fold) : []
-      const wave = card[tone] ?? waves[t.wave], partner = tone ? undefined : waves[frame.tones[1]!.wave]
+      const wave = waves[t.wave], partner = tone ? undefined : waves[frame.tones[1]!.wave]
       for (const v of voices) {
         if (v.tone !== tone || !v.held || wanted.includes(v.step)) continue
         v.held = false
@@ -127,8 +125,7 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       if (!wave || (!tone && frame.ring > 0 && !partner)) continue
       wanted.forEach((step, order) => {
         if (voices.some(v => v.tone === tone && v.held && v.step === step)) return
-        const attack = tone === changing ? 0.08 : quick ? Math.min(frame.entry, t.attack) : 0
-        voices.push(voice(tone, step, wave, partner, order, attack))
+        voices.push(voice(tone, step, wave, partner, order, quick ? Math.min(frame.entry, t.attack) : 0))
       })
     }
     // Long releases under short chords pile up. Hurry the oldest along so
@@ -360,14 +357,6 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       // Once the ensemble has emptied itself, rest without any work.
       if (quiet > 0.1 && outL.every(v => Math.abs(v) < 1e-5) && outR.every(v => Math.abs(v) < 1e-5)) quiet = Infinity
     },
-    /** Change only the affected layer, including notes held indefinitely. */
-    swap(tone: number) {
-      for (const v of voices) if (v.tone === tone && v.held) {
-        v.held = false
-        v.release = 0.45
-      }
-      arrange(true, tone)
-    },
     /** Start the layers whose loops have arrived since. */
     enter() {
       arrange(true)
@@ -408,7 +397,6 @@ declare class AudioWorkletProcessor {
 export type WfMessage =
   | 'close'
   | 'rest'
-  | { slot: number; local: LoopZone[] | undefined }
   | { wave: number; zones: LoopZone[] }
   | { sound: number; frame: WfFrame; notes: number[][] }
   | { frame: WfFrame }
@@ -422,7 +410,6 @@ function register(kernel: typeof wfKernel, name: string) {
   let arrivals = 0
   class Module extends AudioWorkletProcessor {
     private entered = arrivals
-    private readonly card: (LoopZone[] | undefined)[] = []
     /** The sound that plays, after the one before it. A deck loses `fall` of
      * its gain with every sample. */
     private decks: { kernel: ReturnType<typeof kernel>; gain: number; fall: number }[] = []
@@ -447,9 +434,6 @@ function register(kernel: typeof wfKernel, name: string) {
           this.next = undefined
           this.free = 0
           for (const each of this.decks) each.kernel.rest(0.1)
-        } else if ('slot' in data) {
-          this.card[data.slot] = data.local
-          deck?.swap(data.slot)
         } else if ('zones' in data) {
           waves[data.wave] = data.zones
           arrivals++
@@ -473,7 +457,7 @@ function register(kernel: typeof wfKernel, name: string) {
         for (const each of this.decks) if (each !== old) each.fall = Math.max(each.fall, 1 / (0.01 * sampleRate))
         old?.kernel.rest(2.4)
         if (old && this.hurried) old.fall = 1 / (0.06 * sampleRate)
-        const next = kernel(sampleRate, sourceRate, frame, waves, this.card)
+        const next = kernel(sampleRate, sourceRate, frame, waves)
         next.update(frame, notes)
         this.decks.push({ kernel: next, gain: 1, fall: 0 })
         this.sound = sound

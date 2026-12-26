@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-card', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
+    contents: ['wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
       .map(name => `export * from './src/sim/${name}'`).concat("export { paintWf2080 } from './src/ui/wf2080-pages'").join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true, loader: { '.wgsl': 'text' },
@@ -114,30 +114,6 @@ function context(t) {
 }
 const rms = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
 const bend = x => x.reduce((a, v, i) => (i < 2 ? a : Math.max(a, Math.abs(v - 2 * x[i - 1] + x[i - 2]))), 0)
-
-test('a local loop changes a held note, leaves other generators intact and can be removed', () => {
-  const p = processor()
-  p.set({ ...base, audioWf2080Sound: 0, audioWf2080Layer1: 0, audioWf2080Layer2: 0, audioWf2080Layer4: 0 })
-  const playing = rms(p.play(2).l.subarray(rate))
-  assert.ok(playing > 0.0001)
-  const pcm = new Float32Array(32000 * 10)
-  for (let i = 32000 * 8; i < pcm.length; i++) pcm[i] = Math.sin(i * 2 * Math.PI * 220 / 32000)
-  const zones = m.sampleZones({ pitch: 220, pcm })
-  assert.equal(zones.length, 6)
-  assert.ok(zones[0].data.some(v => v > 1000), 'an attack beyond eight seconds is kept')
-  for (const { data, pitch } of zones) {
-    const n = data.length - 4
-    assert.deepEqual([data[0], data[n + 1], data[n + 2]], [data[n], data[1], data[2]])
-    assert.ok(pitch > 0 && data.length <= 32000 * 8 + 4 && data.every(v => Math.abs(v) < 32767))
-  }
-  // Silence the card to prove that the factory loop actually relinquishes
-  // this sustained layer and resumes when the card comes out.
-  const silence = zones.map(z => ({ ...z, data: new Int16Array(z.data.length) }))
-  p.send({ slot: 2, local: silence })
-  assert.ok(rms(p.play(2).l.subarray(rate * 1.8)) < playing / 100)
-  p.send({ slot: 2, local: undefined })
-  assert.ok(rms(p.play(1).l) > playing / 10)
-})
 
 test('every loop closes without a seam and every wave belongs to a sound', () => {
   for (const [i, zones] of waves.entries()) for (const { data, pitch } of zones) {

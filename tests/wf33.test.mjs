@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'wf33-design', 'wf33-path', 'wf33-score', 'wf33-tables', 'wf33-card', 'wf33-kernel', 'wf33-processor', 'wf33',
+      'wf33-design', 'wf33-path', 'wf33-score', 'wf33-tables', 'wf33-kernel', 'wf33-processor', 'wf33',
       'config', 'settings', 'camera', 'dynamics', 'pulse-clock',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
@@ -133,52 +133,6 @@ function toneOf(x, hz, sampleRate = rate) {
   }
   return (2 * Math.hypot(a, b)) / x.length
 }
-
-test('a recorded spectrum becomes level, periodic, band-limited copies', () => {
-  const pitch = 250
-  const pcm = Float32Array.from({ length: 32000 }, (_, i) => {
-    const a = 2 * Math.PI * pitch * i / 32000
-    return (Math.sin(a) + 0.5 * Math.sin(a * 7)) * (i < 8000 ? 0 : 0.65)
-  })
-  const note = { pcm, pitch }
-  const copies = m.sampleTables(note)
-  assert.equal(copies, m.sampleTables(note), 'analysis is shared by both decks')
-  assert.equal(copies.length, m.tableHarmonics.length)
-  for (const [i, cycle] of copies.entries()) {
-    assert.equal(cycle[0], cycle[m.tableSize])
-    const x = cycle.subarray(0, m.tableSize)
-    assert.ok(Math.abs(rms(x) - 0.5) < 0.001)
-    assert.ok(Math.abs(mean(x)) < 1e-5)
-    const seventh = toneOf(x, 7, m.tableSize) / toneOf(x, 1, m.tableSize)
-    assert.ok(Math.abs(seventh - (m.tableHarmonics[i] >= 7 ? 0.5 : 0)) < 0.005)
-  }
-})
-
-test('the card changes only the corresponding left corner, including a held note', () => {
-  const pcm = Float32Array.from({ length: 32000 }, (_, i) => Math.sin(i * 2 * Math.PI * 220 / 32000))
-  const local = m.sampleTables({ pcm, pitch: 220 })
-  for (const [x, y, slot] of [[-100, 100, 0], [-100, -100, 1], [100, 100, 0], [100, -100, 1]]) {
-    const s = { ...base, audioWf33Sound: 0, audioWf33Path: 0, audioWf33Chorus: 0, audioWf33X: x, audioWf33Y: y }
-    const test = player(), untouched = player()
-    for (const p of [test, untouched]) {
-      p.start(s, [p.beat(s, 0, 0, [[0, 1, 160]])])
-      p.play(s, 0.65, false)
-    }
-    const difference = () => {
-      const ordinary = untouched.play(s, 0.25, false).l
-      return test.play(s, 0.25, false).l.map((v, i) => v - ordinary[i])
-    }
-    test.send({ slot: 1 - slot, local })
-    assert.equal(peak(difference()), 0)
-    test.send({ slot, local })
-    const changed = difference()
-    assert.equal(changed[0], 0)
-    if (x < 0) assert.ok(rms(changed) > 0.001)
-    else assert.equal(peak(changed), 0, 'the FM corners stay sample-identical')
-    test.send({ slot, local: undefined })
-    assert.ok(peak(difference().subarray(8000)) < 0.0001)
-  }
-})
 
 test('a high note has its harmonics and hardly anything between them', () => {
   // Whole numbers of cycles in a second, so that nothing leaks.

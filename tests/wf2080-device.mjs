@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { checkSampleCard } from './sample-card-device.mjs'
 
 /** Run the voice as the deck does and measure what it plays. */
 async function renderWf2080(page) {
@@ -65,7 +64,6 @@ export async function checkWf2080(page) {
     await rack.locator('canvas').waitFor()
     assert.deepEqual(await tuned(), [], 'opening changes nothing')
     assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
-    await checkSampleCard(page, rack, 'Wf2080')
     await button('Strings').click()
     const [strings] = await tuned()
     assert.equal(strings.audioWf2080Sound, 1)
@@ -182,6 +180,7 @@ export async function checkWf2080(page) {
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
     await checkLayout(page.locator('#wf-test'), rack, false)
+    assert.equal(await rack.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
   } finally {
     await page.evaluate(() => document.getElementById('wf-test')?.remove())
   }
