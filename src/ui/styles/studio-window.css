@@ -167,7 +167,13 @@ small {
   }
 }
 
-:host(#bindings) { --window-width: 620px; }
+:host(#bindings) { --window-width: 1000px; }
+@media (width < 805px) {
+  :host(#bindings) { top: 8px; --window-height: calc(100dvh - 16px); }
+}
+@media (width < 360px) {
+  :host(#bindings) header small { display: none; }
+}
 :host(.instrument) {
   --window-width: 918px;
   top: clamp(8px, 100dvh - 670px, 88px);

@@ -1,14 +1,45 @@
 # KEYBINDINGZZZZZ
 
-Open **Apps → System → KEYBINDINGZZZZZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With the waterfall in focus, press and release a button to wake a connected gamepad. Release the sticks too. WaterfallSim waits for neutral before accepting a control held during connection or refocus.
+Open **Apps → System → KEYBINDINGZZZZZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
 
-## Try the controls
+## Try the mirror
 
-Choose **Test** before checking a new controller. Push the left stick right until the meter reads 50%. The **Left stick →** row lights up beside **Strafe right** while the camera stays still. Use **Edit** to change the last input, including an unbound one. **End test** resumes the bindings. Folding or closing the window also ends testing.
+Choose **Test**. Push a stick, squeeze a trigger or click a control on the drawing. The bright caps follow your hands. A gold ring marks the input being edited. **Follow** selects the last control used on the current layout. Selecting one yourself keeps its outputs in view while you play the others.
 
-If a stick drifts, increase **Dead zone** until the camera stays still at rest. A standard stick keeps the direction of a diagonal push and reaches full speed at its outer edge. Clear the **Enable** checkbox to switch off gamepad control and keep using the keyboard.
+Try **R3**, the right stick click. Hold it until the three meters settle, then release. Spray rises fastest and Mist lingers longest. With no controller connected, hold the R3 cap on the drawing or move **Test level** and choose **Release**. Test shows the signal at every output while blocking camera movement, commands and slider changes. **End test**, folding the window or closing it resumes control of the scene.
 
-![A half-strength push on the left stick routes to Strafe right](studio/bindings-gamepad.png)
+![The standard controller with three independent outputs on R3](studio/bindings-gamepad.png)
+
+## Make a trigger do three things
+
+1. Select **RT** on the drawing. Its default output is **Zoom in**. You can also use **+ Learn** and squeeze a trigger, move a stick or press a key. Escape cancels listening.
+2. Choose **+ Add output**. Select **Increase Spray**. Set **Hold**, **55%**, **Early**, **140 ms** attack and **720 ms** release. Choose **Add output**.
+3. Add **Decrease Mist density** at **40%** with **S-curve**, **230 ms** attack and **1270 ms** release. Each output has its own meter. In Test, move the level to 68% and wait for the meters to settle. Zoom receives 68%, Spray receives about 49% and Mist receives about 30% in the opposite direction. In Hidden Sanctuary this takes Mist to its lower limit.
+4. End Test and squeeze RT. The sliders follow the trigger, then return to their current scene values. The **Saved** reading shows the editable value and **Live** shows what the simulation sees. Choose an output and use the location link to open the slider in its own panel.
+
+![A single trigger controlling zoom, spray and mist](studio/bindings-trigger.png)
+
+**Amount** sets the maximum change. For a slider in **Hold**, 25% means one quarter of its travel from the current position, clamped at either end. Logarithmic dials follow the scale on the dial. Opposite Hold signals cancel. Direct routes to the children of a macro add to that macro’s moving position.
+
+**Adjust** keeps the change. At 100% speed and full input, a slider travels its numeric range in three seconds. Adjust uses the same scene or A/B side as a manual edit. The simulator combines simultaneous edits into one update per frame. Motion uses the strongest input for each direction.
+
+**Attack** and **Release** set the time to travel from zero to full input and back. Try a short attack and a long release to soften a digital button. The response curve is applied to that moving signal.
+
+| Curve | Half input | Feel |
+| --- | --- | --- |
+| Linear | 50% | Even travel |
+| Early | 75% | More response near the start |
+| Late | 25% | Precise control near the start |
+| S-curve | 50% | Gentle ends and a fast middle |
+| Gate | 100% | Off below halfway, fully on at halfway |
+
+**Fire at** sets the shaped level that triggers a command. A command fires once, then rearms below 55% of its threshold. For example, a command set to 80% rearms below 44%. Keyboard repeat works for Single step.
+
+![Editing the curve and timing of a slider route](studio/bindings-slider.png)
+
+## Manage routes
+
+Choose **All routes** to filter the current layout by input or destination. Select a row or a control on the drawing to see its outputs. Choose any output to edit it, **Save** to keep a change or **Unbind** to remove only that output. **Change input** moves the whole group. Review the listed conflicts before replacing any existing group. **Reset** asks before restoring both layouts, gamepad enablement and the dead zone.
 
 ## Standard layout
 
@@ -18,7 +49,8 @@ If a stick drifts, increase **Dead zone** until the camera stays still at rest. 
 | Right stick | Orbit the falls |
 | LT / RT | Zoom out / in |
 | LB / RB | Descend / rise |
-| Press left stick | Hold to boost flight speed |
+| L3 | Hold to boost flight speed |
+| R3 | Hold for Spray, Mist and Bloom |
 | A / Cross | Pause or resume |
 | B / Circle | Reset the camera |
 | X / Square | Freeze and orbit |
@@ -26,29 +58,24 @@ If a stick drifts, increase **Dead zone** until the camera stays still at rest. 
 | D-pad left / right | Previous / next scene |
 | Start | Open KEYBINDINGZZZZZ |
 
-The labels follow the browser's standard layout. Pads without a standard layout start with unassigned, numbered buttons and axes. Use **Learn** for those. Connected standard pads share the standard layout. Other pads share a separate numbered layout. Unplugging one releases its inputs while another controller or the keyboard can keep moving.
+With one output, the graph plots the response from zero to full input. The dot follows the actual output through attack and release.
 
-## Make a binding
+A standard stick keeps its angle through the radial **Dead zone**. Increase the dead zone if a stick drifts. A control held while connecting or regaining focus must return to neutral before it takes effect. Clear **Enable gamepads** to use the keyboard alone.
 
-1. Choose **+ Learn** and press a key or gamepad button, or push a stick in one direction. The old assignment appears before anything changes. Escape cancels learning.
-2. Pick **Pause / resume** for a command that fires once per press, or **Fly forward** for continuous movement. For a slider, search for **spray** and choose **Increase Spray**. Review the saved and live readings. The location link opens the slider in its own panel.
-3. Choose **Bind** or **Replace**. Hold the control to raise the spray. Bind the other direction to **Decrease Spray** to bring it back down. A light push makes a slower adjustment. Each edit goes to the active scene or A/B side, like moving the slider there.
-4. Filter by input or destination. Select a row to edit its destination. **Change input** moves the assignment to a new key or button and shows what that would replace. **Unbind** removes one assignment. **Reset** asks before restoring both layouts, gamepad enablement and the dead zone.
-
-![The editor shows the current A button assignment and a proposed increase to Spray, with a link to its panel](studio/bindings-slider.png)
+The picture follows the browser’s standard gamepad layout. Pads without a standard mapping have a separate bank of numbered buttons and axes. Use **+ Learn** for these. Connected standard pads share one layout. Unplugging cuts the held inputs from that pad immediately, even when their release times are long. Other controllers and the keyboard can keep moving.
 
 ## Keyboard
 
-The keyboard layout accepts printable keys, Space, Shift, the arrow keys and the existing Shift+C, Shift+P and Shift+R shortcuts. Bindings use the character produced by the current keyboard layout. Browser commands, typing, Tab, Escape and **?** keep their usual roles. Tour navigation, the Probe and focused controls keep their own keys. Arrow bindings work over the scene. Click the waterfall to return keyboard focus there.
+Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** for keys missing from the drawing. Printable keys, Space, Shift, the arrows and Shift+C, Shift+P and Shift+R are supported. Bindings use the character produced by the current keyboard layout. Browser commands, typing, Tab, Escape and **?** keep their usual roles. Tour navigation, the Probe and focused controls keep their own keys. Click the waterfall to return keyboard focus there.
 
-![Changing the strafe key on a narrow screen](studio/bindings-keyboard.png)
+![Keyboard mirror showing two keys held together](studio/bindings-keyboard.png)
 
 ## Local preferences
 
-Bindings work with the app closed. They are saved locally for this browser and site, separately from scenes, links and recordings. When storage is unavailable the editor reports session-only changes. No gamepad name is saved. If access is unavailable, try the simulator directly in a browser with gamepad support, over HTTPS or localhost. Keyboard controls keep working.
+Bindings work with the app closed. The layout and dead zone stay in this browser, separately from scenes and recordings. Earlier single-output layouts load automatically. Existing slider bindings retain full-speed Adjust. No controller name is saved. If storage is unavailable, the editor reports session-only changes. If gamepad access is unavailable, try opening the simulator directly over HTTPS or localhost. Keyboard controls keep working.
 
-## Adding a device
+## Adding an adapter
 
-[The router](../src/controls/bindings.ts) takes a source ID and a level from zero to one. Send zero on release. Split a signed axis into two channels and release the previous direction when it crosses the center. Commands use a press threshold and a lower release threshold. Motion and slider adjustments use the level on each display frame, independent of simulation speed.
+The [router](../src/controls/bindings.ts) takes a source ID and a level from zero to one. Send zero on release. Split a signed axis into two channels and release the previous direction when it crosses the center. Each connection has its own threshold or envelope. Motion, Hold and Adjust advance on display time, including while paused. The [temporary frame](../src/controls/control-frame.ts) applies Hold before scene modulation and keeps it out of saved settings.
 
-[The adapters](../src/controls/devices.ts) own device reads, channel names, learning and validation of saved sources. A future MIDI adapter can normalize note velocity or controller values into its own channels and release just those channels on disconnect. This version does not request MIDI access.
+The [adapters](../src/controls/devices.ts) own device reads, source names, learning and validation of saved sources. A future MIDI adapter can use its own namespace, normalize note velocity and continuous controller values, and release only its own channels on disconnect. This version requests no MIDI access.

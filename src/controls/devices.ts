@@ -1,8 +1,9 @@
-import { defaults, Router, validTarget, type Routes, type Target } from './bindings'
+import { defaults, isCommand, route, Router, shapes, validTarget, type Route, type Routes, type Target } from './bindings'
 
-const storageKey = 'waterfallsim.bindings.v1'
+const storageKey = 'waterfallsim.bindings.v2'
+const legacyKey = 'waterfallsim.bindings.v1'
 const buttons = ['A / Cross', 'B / Circle', 'X / Square', 'Y / Triangle', 'LB', 'RB', 'LT', 'RT',
-  'Back', 'Start', 'Left click', 'Right click', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'Guide']
+  'Back', 'Start', 'L3 · Left click', 'R3 · Right click', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'Guide']
 const axes = ['Left stick ←→', 'Left stick ↑↓', 'Right stick ←→', 'Right stick ↑↓']
 const validSource = (id: string) => /^(?:(?:pad|raw):(?:b\d+|a\d+[-+])|key:(?:arrow(?:up|down|left|right)|shift|shift\+[rpc]|[^?\p{C}]))$/u.test(id)
 export function sourceLabel(id: string) {
@@ -41,6 +42,39 @@ export function padLevels(pad: Gamepad, deadZone: number) {
   return values
 }
 
+function readRoute(data: unknown): Route | undefined {
+  if (!data || typeof data !== 'object') return
+  const { target, amount, shape, attack, release, mode } = data as Route
+  if (typeof target !== 'string' || !validTarget(target) || !shapes.includes(shape) ||
+      !Number.isInteger(amount) || amount < (isCommand(target) ? 1 : 0) || amount > 100 ||
+      ![attack, release].every(ms => Number.isInteger(ms) && ms >= 0 && ms <= 4000) ||
+      (mode !== 'Hold' && mode !== 'Adjust')) return
+  return { target, amount, shape, attack, release, mode }
+}
+
+function readRoutes(data: unknown, legacy: boolean): Routes | undefined {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return
+  const valid: Routes = {}
+  for (const [id, set] of Object.entries(data)) {
+    if (!validSource(id)) return
+    if (legacy) {
+      if (typeof set !== 'string' || !validTarget(set)) return
+      // v1 only offered permanent slider edits at full rate.
+      valid[id] = [route(set, /^[+-]/.test(set) ? { mode: 'Adjust', amount: 100 } : {})]
+      continue
+    }
+    if (!Array.isArray(set) || !set.length) return
+    const links: Route[] = []
+    for (const item of set) {
+      const link = readRoute(item)
+      if (!link || links.some(current => current.target === link.target)) return
+      links.push(link)
+    }
+    valid[id] = links
+  }
+  return valid
+}
+
 export class Devices extends Router {
   deadZone = .16
   enabled = true
@@ -48,16 +82,20 @@ export class Devices extends Router {
   saved = true
   learn: ((source: string) => void) | undefined
   private readonly down = new Map<string, string>()
-  private readonly seen = new Map<number, { name: string; blocked: Set<string> }>()
+  private readonly seen = new Map<number, { name: string; blocked: Set<string>; held: Map<string,number> }>()
   private padSources = new Set<string>()
+  // Show the actual position even while a held control waits for neutral.
+  readonly physical = new Map<string, number>()
 
   private shortcuts?: Map<Target, string>
   shortcut(target: Target) {
     if (!this.shortcuts) {
       this.shortcuts = new Map()
-      for (const [id, route] of Object.entries(this.routes))
-        if (id.startsWith('key:') && !this.shortcuts.has(route))
-          this.shortcuts.set(route, sourceLabel(id).replace('Shift + ', 'Shift+'))
+      for (const [id, links] of Object.entries(this.routes)) {
+        if (!id.startsWith('key:')) continue
+        for (const { target, amount } of links) if (amount && !this.shortcuts.has(target))
+          this.shortcuts.set(target, sourceLabel(id).replace('Shift + ', 'Shift+'))
+      }
     }
     return this.shortcuts.get(target) ?? ''
   }
@@ -71,15 +109,12 @@ export class Devices extends Router {
   }
   restore() {
     try {
-      const raw = localStorage.getItem(storageKey)
+      const current = localStorage.getItem(storageKey)
+      const raw = current ?? localStorage.getItem(legacyKey)
       if (!raw) return
       const { routes, deadZone, enabled } = JSON.parse(raw)
-      if (!routes || typeof routes !== 'object' || Array.isArray(routes)) return
-      const valid: Routes = {}
-      for (const [id, action] of Object.entries(routes)) {
-        if (!validSource(id) || typeof action !== 'string' || !validTarget(action)) return
-        valid[id] = action
-      }
+      const valid = readRoutes(routes, !current)
+      if (!valid) return
       delete this.shortcuts
       this.routes = valid
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
@@ -95,9 +130,9 @@ export class Devices extends Router {
       this.saved = true
     } catch { this.saved = false }
   }
-  bind(id: string, action?: Target, movedFrom?: string) {
-    if (movedFrom) delete this.routes[movedFrom]
-    if (action) this.routes[id] = action
+  bind(id: string, links: readonly Route[], movedFrom?: string) {
+    if (movedFrom && id !== movedFrom) delete this.routes[movedFrom]
+    if (links.length) this.routes[id] = links.map(link => ({ ...link }))
     else delete this.routes[id]
     this.save()
   }
@@ -112,13 +147,14 @@ export class Devices extends Router {
     this.down.clear()
     this.seen.clear()
     this.padSources.clear()
+    this.physical.clear()
     if (!this.unavailable) this.status = 'Press a button to connect a gamepad'
   }
   press(e: KeyboardEvent) {
     const id = keySource(e)
     if (!id) return false
-    const target = this.routes[id]
-    if (!e.repeat || target === 'step') {
+    const links = this.routes[id]
+    if (!e.repeat) {
       // A fresh down is an edge even if the browser kept the previous up.
       const code = e.code || id
       const previous = this.down.get(code)
@@ -126,7 +162,8 @@ export class Devices extends Router {
       this.down.set(code, id)
       this.sample(id, 1)
     }
-    return !!target && id !== 'key:shift'
+    else if (this.down.get(e.code || id) === id) this.repeatStep(id)
+    return !!links && id !== 'key:shift'
   }
   release(e: KeyboardEvent) {
     const code = e.code || keySource(e)
@@ -156,29 +193,40 @@ export class Devices extends Router {
       this.status = 'Press a button to connect a gamepad'
       return
     }
-    const connected = new Set<number>()
+    this.physical.clear()
+    // Remember which held channels belonged to a lost pad. Another pad
+    // still playing the same channel keeps it alive.
+    const unplugged = new Set<string>()
+    for (const [i, connection] of this.seen) {
+      if (pads.some(pad => pad?.connected && pad.index === i && pad.id === connection.name)) continue
+      this.seen.delete(i)
+      for (const id of connection.held.keys()) unplugged.add(id)
+    }
     const next = new Map<string, number>()
     const names = []
     for (const pad of pads) {
       if (!pad?.connected) continue
-      connected.add(pad.index)
       names.push(pad.id)
       const values = padLevels(pad, this.deadZone)
       let connection = this.seen.get(pad.index)
-      if (connection?.name !== pad.id) {
-        connection = { name: pad.id, blocked: new Set(values.keys()) }
+      if (!connection) {
+        connection = { name: pad.id, blocked: new Set(values.keys()), held: values }
         this.seen.set(pad.index, connection)
       }
+      connection.held = values
       const { blocked } = connection
       for (const id of blocked) if (!values.has(id)) blocked.delete(id)
       for (const [id, level] of values) {
+        this.physical.set(id, Math.max(this.physical.get(id) ?? 0, level))
         if (!blocked.has(id)) next.set(id, Math.max(next.get(id) ?? 0, level))
       }
     }
-    for (const i of this.seen.keys()) if (!connected.has(i)) this.seen.delete(i)
     this.status = names.join(' · ') || 'Press a button to connect a gamepad'
     // Release only this adapter's channels. Other devices can keep playing.
-    for (const id of this.padSources) if (!next.has(id)) this.sample(id, 0)
+    for (const id of this.padSources) if (!next.has(id)) {
+      if (unplugged.has(id)) this.disconnect(id)
+      else this.sample(id, 0)
+    }
     this.padSources = new Set(next.keys())
     if (this.learn) {
       let strongest = ''

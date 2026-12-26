@@ -1,3 +1,4 @@
+import { ControlFrame } from './controls/control-frame'
 import { navigate } from './controls/navigation'
 import { GeometryBudget, loadGeometry, originalScale, saveGeometry, type GeometryOptions } from './sim/geometry-detail'
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
@@ -197,7 +198,7 @@ export class Lab {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = renderSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
+    const settings = renderSettings(other ? base : this.controlFrame.sample(this.rock.view(base)), sim, this.chain, beside ? ownPace : undefined)
     return {
       settings,
       time: sim.time,
@@ -224,13 +225,14 @@ export class Lab {
   private bindWaterInput = () => {
     this.chain.syncWater(this.sim, this.settings)
   }
+  readonly controlFrame = new ControlFrame()
   get live() {
-    return liveSettings(this.rock.view(this.settings), this.sim, this.chain)
+    return materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
   }
   /** The same values for reading only: a view, whose own keys are just its
    * changes. To spread, list, keep or send them, ask for `live`. */
   get glance() {
-    return renderSettings(this.rock.view(this.settings), this.sim, this.chain)
+    return renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -1269,7 +1271,7 @@ export class Lab {
    * comes the same way as an edited one. */
   private keepLand(live: Settings) {
     const renderer = this.renderer!
-    if (this.capture || renderer.matches(live) || !Object.keys(live.routes).length || !renderer.carries(live)) return
+    if (this.capture || renderer.matches(live) || (!this.controlFrame.active && !Object.keys(live.routes).length) || !renderer.carries(live)) return
     if (this.following || landscapes.request(live) || (landscapes.has(live) && !renderer.bring(live))) renderer.keepsLand = true
     // It may have taken the place of the next scene of a tour.
     else this.stage.replan(live)
@@ -1747,7 +1749,7 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        scene = this.settingsToDraw(),
+        scene = this.controlFrame.sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
@@ -1884,7 +1886,7 @@ export class Lab {
         this.gpuIdle = this.pacer.idle(this.governor.target)
         this.lookCompiled ||= renderer.compiling
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
-        if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
+        if ((this.controlFrame.active || Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
           this.onStats()
         }

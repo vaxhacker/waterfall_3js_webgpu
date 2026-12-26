@@ -620,6 +620,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private clearKeys = () => {
     this.devices.clear()
     this.lab.keys.clear()
+    this.syncControls()
+  }
+  private syncControls() {
+    const { controlFrame } = this.lab
+    const active = controlFrame.active
+    if (!controlFrame.update(this.devices.offsets)) return
+    this.lab.invalidate()
+    if (active !== controlFrame.active) this.requestUpdate()
   }
   private lastInput = 0
   private readControls = (now: number) => {
@@ -627,7 +635,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lastInput = now
     const { devices, lab } = this
     const pads = devices.enabled ? devices.gamepads() : undefined
-    if (!devices.levels.size && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
+    if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
     if (!lab.ready || document.hidden || !document.hasFocus() || this.popup || this.photo.busy || this.score.busy ||
         this.dialogOpen || this.replay.reviewing) {
       this.clearKeys()
@@ -635,6 +643,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (pads) devices.poll(pads)
     const detail = devices.advance(dt, this.editable, lab.keys)
+    this.syncControls()
     if (detail) this.change(new CustomEvent('tune', { detail }))
   }
   /** The text field last typed in, and when. */
@@ -3572,7 +3581,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { routes } = this.devices
     const freeze = this.devices.shortcut('bullet')
     const changed = Object.keys({ ...factoryRoutes, ...routes }).filter(id =>
-      id.startsWith('key:') && routes[id] !== factoryRoutes[id])
+      id.startsWith('key:') && JSON.stringify(routes[id]) !== JSON.stringify(factoryRoutes[id]))
     return html`<div class="scrim" @click=${() => this.menu(null)}>
       <section
         class="glass help"
@@ -3602,7 +3611,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         </p>
         <button class="credits-link" @click=${() => { this.menu(null); void this.openInstrument('bindings') }}>Edit keyboard and gamepad bindings</button>
         ${changed.length ? html`<p>Custom keys</p>
-          ${changed.map(id => html`<div>${routes[id] ? targetName(routes[id]) : 'Unbound'}<kbd>${sourceLabel(id)}</kbd></div>`)}
+          ${changed.map(id => html`<div>${routes[id]?.map(link => targetName(link.target)).join(' · ') ?? 'Unbound'}<kbd>${sourceLabel(id)}</kbd></div>`)}
           <p>Factory shortcuts</p>` : nothing}
         ${help.map(([label, key]) => html`<div>${label}<kbd>${key}</kbd></div>`)}
         <footer>
@@ -3987,7 +3996,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @dye-action=${this.dyeAction} @replay=${this.playAgain}
                       @reset-shot=${this.resetShot}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
+                      .settings=${id === 'bindings' ? seen.live : separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${id === 'lisp' ? this.changeByLisp : this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>

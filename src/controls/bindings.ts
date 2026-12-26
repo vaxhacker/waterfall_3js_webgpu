@@ -20,8 +20,7 @@ export const movement = {
 }
 export type Command = keyof typeof commands
 export type Target = Command | keyof typeof movement | `+${Parameter}` | `-${Parameter}`
-export type Routes = Record<string, Target>
-export const defaults: Routes = {
+const singles: Record<string, Target> = {
   'pad:a0-': 'left', 'pad:a0+': 'right', 'pad:a1-': 'forward', 'pad:a1+': 'back',
   'pad:a2-': 'west', 'pad:a2+': 'east', 'pad:a3-': 'north', 'pad:a3+': 'south',
   'pad:b6': 'farther', 'pad:b7': 'closer', 'pad:b4': 'sink', 'pad:b5': 'rise',
@@ -55,61 +54,180 @@ export function label(id: Target) {
   return (id[0] === '+' ? 'Increase ' : 'Decrease ') + controls[id.slice(1) as Parameter][0]
 }
 
-/** Each adapter reports independent channels in [0,1]. A command crosses a
- * threshold once. Continuous destinations take the strongest held source. */
+export const shapes = ['Linear', 'Early', 'Late', 'S-curve', 'Gate'] as const
+export type Shape = typeof shapes[number]
+export interface Route {
+  target: Target
+  /** Percent of travel, or the trigger point for a command. */
+  amount: number
+  shape: Shape
+  /** Full-scale travel times in milliseconds, independent of the simulation clock. */
+  attack: number
+  release: number
+  mode: 'Hold' | 'Adjust'
+}
+export type Routes = Record<string, readonly Route[]>
+export const isCommand = (id: Target): id is Command => Object.hasOwn(commands, id)
+
+export function route(target: Target, options: Partial<Omit<Route, 'target'>> = {}): Route {
+  const amount = isCommand(target) ? 55 : slider(target) ? 25 : 100
+  return { target, amount, shape: 'Linear', attack: 0, release: 0, mode: 'Hold', ...options }
+}
+export const defaults: Routes = Object.fromEntries(Object.entries(singles).map(([id, target]) => [id, [route(target)]]))
+// A reversible three-way patch on an otherwise unused button.
+defaults['pad:b11'] = [
+  route('+spray', { amount: 35, shape: 'Early', attack: 80, release: 420 }),
+  route('+mist', { amount: 20, shape: 'S-curve', attack: 320, release: 1450 }),
+  route('+bloom', { amount: 12, shape: 'Late', attack: 160, release: 770 }),
+]
+
+export function response(shape: Shape, x: number) {
+  switch (shape) {
+    case 'Linear': return x
+    case 'Early': return 1 - (1 - x) ** 2
+    case 'Late': return x ** 2
+    case 'S-curve': return x * x * (3 - 2 * x)
+    case 'Gate': return x >= .5 ? 1 : 0
+  }
+}
+export function output(link: Route, input: number) {
+  const value = response(link.shape, input)
+  return isCommand(link.target) ? Number(value >= link.amount / 100) : value * link.amount / 100
+}
+function slew(previous: number, input: number, milliseconds: number, dt: number) {
+  if (!milliseconds) return input
+  const travel = dt * 1000 / milliseconds
+  return previous + Math.max(-travel, Math.min(travel, input - previous))
+}
+type Signals = Map<Parameter, number>
+
+/** Adapters report channels in [0,1]. Every connection owns its trigger or
+ * envelope, including during release. Editing an input replaces its routes
+ * atomically and clears their state. */
 export class Router {
-  readonly levels = new Map<string, number>()
-  private readonly latched = new Set<string>()
-  private readonly remainder = new Map<Parameter, number>()
   routes = { ...defaults }
+  readonly levels = new Map<string, number>()
+  private readonly latched = new Set<Route>()
+  private readonly envelopes = new Map<Route, number>()
+  private readonly active = new Set<string>()
+  private readonly remainder: Signals = new Map()
+  private audition: { id: string; value: number } | undefined
   last = ''
-  /** Monitoring is local to the visible editor and never saved. */
+  sequence = 0
   testing = false
+  offsets: ReadonlyMap<Parameter, number> = new Map()
 
   constructor(private readonly fire: (action: Command) => void) {}
 
-  sample(source: string, level: number) {
-    if (!(level > 0)) {
-      this.levels.delete(source)
-      this.latched.delete(source)
-      if (!this.levels.size) this.remainder.clear()
-      return
+  get busy() { return this.active.size > 0 }
+  level(source: string) {
+    return Math.max(this.levels.get(source) ?? 0, this.audition?.id === source ? this.audition.value : 0)
+  }
+  /** Test can preview a control on the drawing, even without a device. */
+  tryInput(id: string, value: number) {
+    if (!this.testing) return
+    const previous = this.audition?.id
+    this.audition = id && value > 0 ? { id, value: Math.min(1, value) } : undefined
+    if (previous && previous !== this.audition?.id) this.commands(previous)
+    if (this.audition) {
+      this.last = id
+      this.active.add(id)
+      this.commands(id)
     }
-    if (!this.levels.has(source)) this.last = source
-    this.levels.set(source, Math.min(level, 1))
-    if (level < .3) this.latched.delete(source)
-    if (level < .55 || this.latched.has(source)) return
-    this.latched.add(source)
-    const action = this.routes[source]
-    if (!this.testing && action && Object.hasOwn(commands, action)) this.fire(action as Command)
+  }
+  envelope(link: Route) { return this.envelopes.get(link) ?? 0 }
+  signal(link: Route) {
+    return isCommand(link.target) ? Number(this.latched.has(link)) : output(link, this.envelope(link))
+  }
+  protected repeatStep(id: string) {
+    if (!this.testing && this.routes[id]?.some(link => link.target === 'step')) this.fire('step')
+  }
+  sample(source: string, level: number) {
+    if (level > 0) {
+      if (!this.levels.has(source)) {
+        this.last = source
+        this.sequence++
+      }
+      this.active.add(source)
+      this.levels.set(source, Math.min(level, 1))
+    } else this.levels.delete(source)
+    this.commands(source)
+  }
+  /** A device going away must not leave a held fader writing through a
+   * long release. The next frame still clears its contribution to the mix. */
+  disconnect(source: string) {
+    this.sample(source, 0)
+    if (!this.level(source)) for (const link of this.routes[source] ?? []) this.envelopes.delete(link)
+  }
+  private commands(source: string) {
+    const level = this.level(source)
+    for (const link of this.routes[source] ?? []) {
+      if (!isCommand(link.target)) continue
+      const value = response(link.shape, level)
+      const threshold = link.amount / 100
+      if (value < threshold * .55) this.latched.delete(link)
+      if (value < threshold || this.latched.has(link)) continue
+      this.latched.add(link)
+      if (!this.testing) this.fire(link.target)
+      // Opening a modal can cancel the whole chord.
+      if (!this.active.has(source)) break
+    }
   }
   clear() {
     this.levels.clear()
     this.latched.clear()
+    this.envelopes.clear()
+    this.active.clear()
     this.remainder.clear()
+    this.audition = undefined
+    if (this.offsets.size) this.offsets = new Map()
   }
   test(on: boolean) {
     this.clear()
     this.testing = on
   }
-  /** A full throw traverses a slider in three seconds. Preserve fractional
-   * travel between frames, even for coarse sliders. */
+  /** One displayed frame, including while paused. Hold routes modulate a
+   * throwaway frame. Adjust routes make a single patch for the active scene. */
   advance(dt: number, base: Settings, motion: Map<string, number>) {
     motion.clear()
-    if (this.testing || !this.levels.size) {
-      this.remainder.clear()
-      return
-    }
-    const rates = new Map<Parameter, number>()
-    for (const [source, level] of this.levels) {
-      const id = this.routes[source]
-      if (!id || Object.hasOwn(commands, id)) continue
-      if (Object.hasOwn(movement, id)) motion.set(id, Math.max(motion.get(id) ?? 0, level))
-      else {
-        const key = id.slice(1) as Parameter
-        rates.set(key, (rates.get(key) ?? 0) + (id[0] === '+' ? level : -level))
+    if (!this.busy) return
+    const rates: Signals = new Map()
+    const offsets: Signals = new Map()
+    for (const source of this.active) {
+      const level = this.level(source)
+      let ringing = false
+      for (const link of this.routes[source] ?? []) {
+        const { target } = link
+        if (isCommand(target)) continue
+        const prior = this.envelope(link)
+        const input = slew(prior, level, prior < level ? link.attack : link.release, dt)
+        if (!input) {
+          this.envelopes.delete(link)
+          continue
+        }
+        this.envelopes.set(link, input)
+        ringing = true
+        if (this.testing) continue
+        const strength = output(link, input)
+        if (!strength) continue
+        const key = slider(target)
+        if (!key) motion.set(target, Math.max(motion.get(target) ?? 0, strength))
+        else {
+          const bank = link.mode === 'Hold' ? offsets : rates
+          const sum = (bank.get(key) ?? 0) + (target[0] === '+' ? strength : -strength)
+          if (sum) bank.set(key, sum)
+          else bank.delete(key)
+        }
       }
+      if (!level && !ringing) this.active.delete(source)
     }
+    if (offsets.size || this.offsets.size) this.offsets = offsets
+    return this.adjust(rates, dt, base)
+  }
+
+  /** A full throw traverses a slider in three seconds. Preserve fractional
+   * travel between frames, even for coarse sliders. */
+  private adjust(rates: Signals, dt: number, base: Settings) {
     for (const key of this.remainder.keys()) if (!rates.get(key)) this.remainder.delete(key)
     let patch: Partial<Settings> | undefined
     for (const [key, rate] of rates) {
