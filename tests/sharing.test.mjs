@@ -665,6 +665,32 @@ test('edited Bonus Lagoon and Executive Aquarium keep their original light and m
   await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
 })
 
+test('the grotto keeps its old shelves in edits and opens the banks in new scenes', async () => {
+  const name = 'A School of Lanterns'
+  const now = preset(presets.findIndex(p => p.name === name))
+  assert.equal(now.shelter, 'Open bank')
+  assert.equal(now.bankStart, 0)
+  await checkEarlierScene(name, {
+    shelter: 'Landscape', bankStart: 1.8, reach: 1, fallFlare: 1.16, frameX: -0.72, frameYaw: -5, fov: 52,
+  }, { bankStart: 0.5, reach: 1.32, frameX: 0 })
+})
+
+test('the pier keeps both previous light positions and the new beams follow the tower', async () => {
+  const name = 'The Pier Keeps Time'
+  const now = preset(presets.findIndex(p => p.name === name))
+  assert.equal(now.towerZ, 2.65)
+  assert.equal(now.keyZ, now.towerZ)
+  assert.equal(now.fillZ, now.towerZ)
+  // Since 1.11 the links include the tower and lamps, but still omit the original camera.
+  await checkEarlierScene(name, {
+    frameX: -1.6, frameRadius: 16, signalTower: 1, towerX: -6.2, towerZ: -1,
+    keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
+  }, {
+    signalTower: 0.93, towerX: -4.58, towerZ: 1.27,
+    keyX: -4.58, keyY: 10.83, keyZ: 1.27, fillX: -4.58, fillY: 10.83, fillZ: 1.27,
+  })
+})
+
 async function checkEarlierScene(name, earlier, override) {
   const index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
