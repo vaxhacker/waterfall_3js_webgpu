@@ -10,7 +10,7 @@ const bundle = await build({
       export { watchPlayback } from './src/sim/audio-lifecycle'
       export { atAudioTime } from './src/sim/audio-nodes'
       export { createAcidBass } from './src/sim/synth-tone'
-      export { scheduleAhead } from './src/sim/audio-playback'
+      export { scheduleAhead, watchBlends, refillClock } from './src/sim/audio-playback'
       export { PulseClock } from './src/sim/pulse-clock'
     `,
   },
@@ -296,6 +296,37 @@ test('hidden refill keeps one pending marker and tears down on interruption or d
   hide(true)
   stop()
   assert.equal(markers.size, 0)
+})
+
+test('a frozen clock does no repeated work and a failed deck cannot starve its partner', () => {
+  const timers = new Set(), ctx = Object.assign(new EventTarget(), { state: 'running', currentTime: 1 })
+  const { refillClock } = load({
+    window: { setInterval(fn, ms) { assert.equal(ms, 40); timers.add(fn); return fn } },
+    clearInterval: id => timers.delete(id),
+  })
+  const add = refillClock(ctx), times = []
+  const one = add(() => { throw Error('bad cue') })
+  const two = add(time => times.push(time))
+  const poll = () => { for (const timer of timers) timer() }
+  for (let i = 0; i < 1000; i++) poll()
+  one()
+  ctx.currentTime += .04
+  poll()
+  assert.deepEqual(times, [1, 1.04])
+  two()
+  assert.equal(timers.size, 0)
+})
+
+test('single-scene frames skip browser statistics except when finishing a blend', () => {
+  const { watchBlends } = load({})
+  let reads = 0
+  const ctx = { currentTime: 1, get playbackStats() { reads++; throw Error('statistics unavailable') } }
+  const check = watchBlends(ctx)
+  for (let i = 0; i < 1000; i++) check(false, i)
+  assert.equal(reads, 0)
+  assert.equal(check(true, 1000), false)
+  for (let i = 1001; i < 2000; i++) check(false, i)
+  assert.equal(reads, 2)
 })
 
 test('128 BPM stays on the sixteenth grid overnight and skips elapsed pairs on a long wake', () => {

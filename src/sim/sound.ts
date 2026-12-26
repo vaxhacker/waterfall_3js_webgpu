@@ -29,8 +29,7 @@ export class FallsAudio {
     private readonly edge?: EdgeReader,
     private readonly editing?: () => SceneSlot | undefined,
   ) {}
-  private revision = 0
-  private starting = false
+  private starting: AbortController | undefined
   private stopWatching: (() => void) | undefined
   private cancelRetire: (() => void) | undefined
   enabled = false
@@ -131,7 +130,7 @@ export class FallsAudio {
   }
 
   async resume() {
-    const token = ++this.revision
+    this.cancelStart()
     this.cancelRetire?.()
     this.cancelRetire = undefined
     if (this.studio?.ctx.state === 'closed') {
@@ -151,19 +150,25 @@ export class FallsAudio {
     }
     const studio = this.studio
     if (!this.enabled) studio.levels.route(undefined, false)
-    this.starting = true
+    const start = new AbortController()
+    this.starting = start
     try {
-      await startOutput(studio.ctx)
-      if (token === this.revision && studio === this.studio) this.enabled = true
+      await startOutput(studio.ctx, start.signal)
+      if (!start.signal.aborted) this.enabled = true
     } finally {
-      if (token === this.revision) this.starting = false
+      if (this.starting === start) this.starting = undefined
     }
   }
 
+  private cancelStart() {
+    this.starting?.abort()
+    this.starting = undefined
+  }
+
   mute() {
-    this.revision++
+    this.cancelStart()
     this.stopPlaybackWatch()
-    this.enabled = this.starting = false
+    this.enabled = false
     this.studio?.cancelTransition()
     this.studio?.silence()
     this.cancelRetire?.()
@@ -248,14 +253,13 @@ export class FallsAudio {
   }
 
   close() {
-    this.revision++
+    this.cancelStart()
     this.stopPlaybackWatch()
     this.cancelRetire?.()
     this.cancelRetire = undefined
     this.studio?.close()
     if (this.studio && this.studio.ctx.state !== 'closed') void this.studio.ctx.close()
     this.studio = undefined
-    this.starting = false
     this.enabled = false
   }
 }

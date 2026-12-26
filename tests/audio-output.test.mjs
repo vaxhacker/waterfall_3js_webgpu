@@ -185,3 +185,101 @@ test('the engine runs at the rate of the device, but never above 48 kHz', async 
     assert.equal(w.audio.state, 'running')
   }
 })
+
+test('a delayed device reset cannot resume after pause, mute, page freeze or close', async () => {
+  for (const action of ['pause', 'mute', 'freeze', 'close']) {
+    const w = world()
+    await w.on()
+    await w.lose()
+    const ctx = w.ctx(), before = ctx.counts.resume
+    const reset = Promise.withResolvers()
+    ctx.suspend = () => reset.promise
+    await w.check()
+    w.device.there = true
+    if (action === 'pause') w.frame(true)
+    else if (action === 'freeze') w.doc.dispatchEvent(new Event('freeze'))
+    else w.audio[action]()
+    reset.resolve()
+    await settle()
+    assert.equal(ctx.counts.resume, before, action)
+    if (action === 'freeze') {
+      w.doc.dispatchEvent(new Event('resume'))
+      await w.check()
+      assert.equal(w.audio.state, 'running')
+    }
+  }
+})
+
+test('refused resets retry next check and timed-out resets cannot resume over a newer one', async () => {
+  const w = world()
+  await w.on()
+  await w.lose()
+  const ctx = w.ctx(), before = ctx.counts.resume
+  const old = Promise.withResolvers(), next = Promise.withResolvers()
+  let attempts = 0
+  ctx.suspend = () => {
+    if (++attempts === 1) return Promise.reject(Error('device busy'))
+    return attempts === 2 ? old.promise : next.promise
+  }
+  await w.check(2)
+  assert.equal(attempts, 2)
+  await w.check(4)
+  assert.equal(attempts, 2)
+  await w.check()
+  assert.equal(attempts, 3)
+  old.resolve()
+  await settle()
+  assert.equal(ctx.counts.resume, before)
+  w.device.there = true
+  next.resolve()
+  await settle()
+  assert.equal(ctx.counts.resume, before + 1)
+  assert.equal(w.audio.state, 'running')
+})
+
+test('mute and close settle a pending start even when the browser never answers', async () => {
+  for (const action of ['mute', 'close']) {
+    const w = world()
+    w.device.there = false
+    await w.on()
+    w.audio.mute()
+    const ctx = w.ctx(), before = ctx.counts.resume
+    const reset = Promise.withResolvers()
+    ctx.suspend = () => reset.promise
+    const start = w.audio.resume()
+    assert.equal(w.audio.state, 'starting')
+    w.audio[action]()
+    assert.ok(await Promise.race([start.then(() => true), settle().then(() => false)]), action)
+    reset.resolve()
+    await settle()
+    assert.equal(ctx.counts.resume, before)
+    assert.equal(w.audio.state, 'off')
+  }
+})
+
+test('the latest start owns playback when a pending request is replaced', async () => {
+  const w = world()
+  const first = w.audio.resume()
+  const ctx = w.ctx()
+  ctx.playing = false
+  ctx.resume = () => new Promise(() => {})
+  const second = w.audio.resume()
+  assert.ok(await Promise.race([first.then(() => true), settle().then(() => false)]))
+  assert.equal(w.audio.state, 'starting')
+  ctx.set('running')
+  assert.ok(await Promise.race([second.then(() => true), settle().then(() => false)]))
+  assert.equal(w.audio.state, 'running')
+})
+
+test('a device closed during startup leaves the switch ready for a fresh context', async () => {
+  const w = world()
+  const start = w.audio.resume()
+  const ctx = w.ctx()
+  ctx.playing = false
+  ctx.set('closed')
+  await assert.rejects(start, /closed during startup/)
+  assert.equal(w.audio.state, 'off')
+  await w.on()
+  assert.notEqual(w.ctx(), ctx)
+  assert.equal(w.audio.state, 'running')
+})

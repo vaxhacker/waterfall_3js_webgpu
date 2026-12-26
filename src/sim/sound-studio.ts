@@ -5,7 +5,7 @@ import { analogStage } from './analog'
 import { sceneFailure } from './audio-module'
 import type { MixTiming } from './audio-timing'
 import { BarEntry } from './bar-entry'
-import { scheduleAhead } from './audio-playback'
+import { refillClock, scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
 import { voiceGuard } from './voice-guard'
 import { createVoiceRack, voiceBuilders } from './voice-rack'
@@ -119,7 +119,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, onRefill: refillClock(ctx), glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
 }
 
@@ -246,7 +246,7 @@ export function createStudio(
   let deckOrder: readonly RackEffect[] | undefined
   function setMasterOrder(order: readonly RackEffect[], stagger = false) {
     deckOrder = order
-    if (timer !== undefined) master.updateMaster(design, order, stagger)
+    if (stopRefill !== undefined) master.updateMaster(design, order, stagger)
   }
 
   // Both water strips share one tide, including its phase and brightness.
@@ -447,7 +447,7 @@ export function createStudio(
   // Schedule on the audio clock, independently of GPU frame rate. Skip
   // missing intervals after a background tab wakes instead of playing a burst.
   let nextDrop = 0
-  let timer: number | undefined
+  let stopRefill: (() => void) | undefined
   let silentFrom = 0
   function schedule(clock = ctx.currentTime, origin?: number) {
     const now = clock + 0.008
@@ -460,7 +460,7 @@ export function createStudio(
     parts.run('Fire', () => fire?.schedule(s, now, horizon))
     parts.run('Chant', () => chant?.schedule(s, now, horizon))
     instruments.schedule(s, now, horizon)
-    if (timer === undefined) {
+    if (stopRefill === undefined) {
       // Restore only the voice rack's queued strikes and pending Strata
       // entrance. Other strips keep their scheduled nodes across a pause.
       for (const p of timeline.resume(clock, origin ?? now)) {
@@ -495,10 +495,10 @@ export function createStudio(
 
   function silence() {
     // Stop the notes and close the output before anything that can fail.
-    const playing = timer !== undefined
+    const playing = stopRefill !== undefined
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
-    clearInterval(timer)
-    timer = undefined
+    stopRefill?.()
+    stopRefill = undefined
     set(output.gain, 0, 0.018)
     parts.end('Infinity', infinity.stop)
     parts.end('PanFord', tail.clear)
@@ -529,7 +529,7 @@ export function createStudio(
     const s = harmony(scene, currentBar)
     design = s
     glass.update(s.audioNightGlass)
-    if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
+    if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)
     tone.update(s)
@@ -606,9 +606,9 @@ export function createStudio(
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
     parts.run('Bells', () => hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot))
-    if (timer === undefined) {
+    if (stopRefill === undefined) {
       schedule(ctx.currentTime, origin)
-      timer = 'startRendering' in ctx ? -1 : window.setInterval(schedule, 40)
+      stopRefill = 'startRendering' in ctx ? () => {} : library.onRefill(schedule)
     }
   }
   function close() {
@@ -633,7 +633,7 @@ export function createStudio(
     if (!shared) library.close()
   }
   const meterLevels: MeterReader = (id, stage) => {
-    if (timer === undefined) return noSignal
+    if (stopRefill === undefined) return noSignal
     if (id !== 'Master' || !stage) return mixer.meterLevels(id, stage)
     if (stage === 'Limiter') return noSignal
     // Master tone is upstream of the deck's movable insert path.
@@ -646,10 +646,10 @@ export function createStudio(
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
       if (id === 'Strata') {
         const time = ctx.currentTime
-        return timer !== undefined && padEntry.waiting(time) ? { time, waiting: true } : undefined
+        return stopRefill !== undefined && padEntry.waiting(time) ? { time, waiting: true } : undefined
       }
-      if (id === 'Chant') return timer === undefined ? undefined : chant?.read()
-      if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
+      if (id === 'Chant') return stopRefill === undefined ? undefined : chant?.read()
+      if (id === 'Synth') return stopRefill === undefined ? undefined : sequencer.read()
       return instruments.read(id)
     },
     /** Every new scene asks for this, also one that plays on in this deck. */
@@ -667,17 +667,17 @@ export function createStudio(
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
     tapMeter: tape.a.effect.readTaps,
     grainMeter: grains.meter,
-    readField: () => timer === undefined ? undefined : waterPlayer.read(),
-    holdGrain: (pitch: number) => timer === undefined ? undefined : grains.hold(design, pitch),
+    readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
+    holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,
     update,
     output,
     silence,
     close,
-    breakEntry: (next: SoundScene) => timer === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
-    readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
-    readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
+    breakEntry: (next: SoundScene) => stopRefill === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
+    readStep: () => stopRefill === undefined ? -1 : timeline.stepAt(ctx.currentTime),
+    readTick: () => stopRefill === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,
     eqScope: master.scope,
     spectrum: mixer.spectrum,
