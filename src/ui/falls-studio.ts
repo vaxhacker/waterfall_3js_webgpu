@@ -60,9 +60,10 @@ function tide(swell: number, period: number) {
 /** The picture is an editor for the three independent sources. Only the dry
  * meter and moving glints need readings from the running audio graph. */
 export class FallsStudio extends InstrumentPanel {
-  static override properties: PropertyDeclarations = { meterLevels: { attribute: false } }
+  static override properties: PropertyDeclarations = { meterLevels: { attribute: false }, scene: { attribute: false } }
   static override styles = [...super.styles, styles]
   declare meterLevels?: MeterReader
+  declare scene?: object
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private surface?: HTMLCanvasElement
   private moving = false
@@ -84,6 +85,12 @@ export class FallsStudio extends InstrumentPanel {
     if (curtain) paintCurtain(curtain)
     if (mist) paintMist(mist)
     if (surface) this.surface = surface
+  }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('scene') && this.drag) {
+      this.drag.cancelled = true
+      this.held.end(this.drag.key)
+    }
   }
   protected override updated(changes: PropertyValues<this>) {
     const s = changes.get('settings')

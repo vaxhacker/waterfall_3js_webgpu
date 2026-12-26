@@ -219,6 +219,9 @@ const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(
 /** Whether this chooses something that stays in its scene with all it brings. */
 const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
 
+/** These windows keep state that belongs to the loaded scene, even if the next one has the same name. */
+const sceneWindows = new Set<InstrumentId>(['stacks', 'pelt', 'spheres', 'fire', 'falls', 'rainmaker'])
+
 /** What the scene hands to every open window. */
 interface WindowView {
   live: Settings
@@ -3111,8 +3114,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const path = e.composedPath()
     const [field] = path
     if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
-      // Enter finishes a name, and its field may then close.
-      this.typing = e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
+      // Enter finishes a name. In a note it just starts another line.
+      this.typing = field instanceof HTMLInputElement && e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
     } else if (this.typing && !this.typing.field.isConnected && e.timeStamp - this.typing.at < 1000 && e.key.length === 1) {
       // A tour that moved on took the field away in the middle of a word.
       // The rest of the word is not a row of shortcuts.
@@ -3944,7 +3947,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : id === 'stacks' || id === 'pelt' || id === 'spheres' || definitionOf(id)?.needs.includes('scene') ? sceneToken(seen.owner) : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? seen.owner : sceneWindows.has(id) || definitionOf(id)?.needs.includes('scene') ? sceneToken(seen.owner) : undefined}
                       .origin=${id === 'pelt' || id === 'frondz' || id === 'openwide' || id === 'shroomz' || id === 'fathomz' || id === 'mudd' || id === 'toxic' ? loaded : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${seen.sceneName} .audio=${lab.audio} .playing=${!sim.paused}
