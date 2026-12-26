@@ -114,10 +114,7 @@ flow-slider::part(wheel)::before { background: none; box-shadow: none; }
   filter: none;
 }
 @container (width < 705px) {
-  /* Keep the controls inside the available column even when a preset or
-   routing row has a wide intrinsic size. */
-.chassis, .pool, .side, .bands { grid-template-columns: minmax(0, 1fr); }
-.ground { grid-template: "head" "pool" "side" / minmax(0, 1fr); }
+  .ground { grid-template: "head" "pool" "side" / minmax(0, 1fr); }
   .way { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 /* The long name and the presets need two rows here. The strip stacks below 303px. */
