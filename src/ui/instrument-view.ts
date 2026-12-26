@@ -295,7 +295,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .scene=${this.owner} .origin=${this.origin} .settings=${this.base ?? this.settings}
+    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} ?preview=${this.app === 'oldgrowth' && !this.standalone} .scene=${this.owner} .origin=${this.origin} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -365,7 +365,7 @@ export class InstrumentView extends AudioPanel {
       .running=${this.standalone && this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+    if (this.app === 'river') return html`<${tag} ?preview=${!this.standalone} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
