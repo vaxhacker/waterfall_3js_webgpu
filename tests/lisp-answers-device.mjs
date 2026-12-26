@@ -341,8 +341,10 @@ export async function checkLispAnswersScene(page) {
   const app = page.locator('cascade-lab')
   await app.evaluate((el) => el.openInstrument('lisp'))
   const lisp = page.locator('studio-window#lisp lisp-listener'), input = lisp.getByLabel('Lisp', { exact: true })
-  const answer = lisp.locator('command-log .entry').last().locator('lisp-answer')
-  const say = async (text) => { await input.fill(text); await input.press('Enter'); await answer.locator('.answer').waitFor() }
+  // A layout can hold further lisp-answer controls. Wait for the outer
+  // response, then check the requested editor or control inside it.
+  const answer = lisp.locator('command-log .entry').last().locator('lisp-answer').first()
+  const say = async (text) => { await input.fill(text); await input.press('Enter'); await answer.locator('.answer').first().waitFor() }
   const scene = () => app.evaluate(async (el) => {
     await el.updateComplete
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
