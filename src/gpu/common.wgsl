@@ -302,6 +302,7 @@ struct Globals {
   stormSky:vec4f, // cloud cover, fraction of sunlight blocked, wind travel and cloud evolution in noise cells
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
+  bankLight:vec4f, // sky occlusion strength, grid spacing, half a texel, edge fade width
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
   // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank

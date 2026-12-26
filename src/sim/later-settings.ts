@@ -30,6 +30,7 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
+  bankLightmap: 0,
   ...groupDefaults,
   ...wf2080.defaults,
   ...wf33.defaults,

@@ -283,6 +283,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   juliaZoom: 'Move closer to the centre of the Julia set. Fractal drift controls the rotation.',
   relief: 'Scale the bump of the scanned stone normals. Zero leaves the shape of the underlying mesh.',
   microDetail: 'Bring out fine stone grains, mineral flecks and fissures in Ultra and fantasy modes.',
+  bankLightmap: 'Shade rocks and low plants where nearby banks block the sky. Raise Sky fill to see more of the effect.',
   penumbra: 'Spread the shadow samples to soften the borders of sunlit leaves and rocks.',
   shadowFloor: 'Let some sunlight through the darkest sun shadows.',
   sunHalo: 'Set the light scattered around the primary sun in the sky and reflections. Zero gives a sharp disc in black space. The direct beam stays the same.',

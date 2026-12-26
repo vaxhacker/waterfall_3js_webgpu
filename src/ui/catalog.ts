@@ -383,6 +383,7 @@ const synonyms: Partial<Record<Field, string>> = {
   neonSun: 'synthwave sunset miami striped outrun',
   sheetLocal: 'waterfall material mirror liquid specular nearby trees lamps local reflections bank',
   sheetBeam: 'lamp rim key fill rear glow stage light waterfall underwater lighting',
+  bankLightmap: 'light map baked skylight terrain rocks foliage ambient occlusion',
   shadowFloor: 'world celestial light',
   penumbra: 'world celestial light',
   starlight: 'world celestial light',

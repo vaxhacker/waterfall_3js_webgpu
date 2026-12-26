@@ -40,6 +40,7 @@ const { outputFiles } = await build({
       'gpu/solid-instances',
       'gpu/cache',
       'gpu/bank-visibility',
+      'gpu/bank-lightmap',
       'gpu/field',
       'gpu/altar',
       'sim/altar',

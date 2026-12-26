@@ -256,6 +256,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     atlas,
     { binding: 6, visibility: F | V, buffer: { type: 'read-only-storage' } },
     { binding: 13, visibility: V | F, buffer: { type: 'read-only-storage' } },
+    texture(14),
   ])
   // Keep the museum texture on the bank pass. The pool and grading
   // pipelines retain four spare fragment slots on a minimum device.
