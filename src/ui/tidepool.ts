@@ -6,7 +6,10 @@ import { LastLook } from './last-look'
 import { matchesRecipe } from './preset-picker'
 import { pages, tidepoolKeys } from './tidepool-app'
 import { emptyPool, habitats, occupied, starter } from './tidepool-looks'
-import { poolPicture } from './tidepool-picture'
+import type { VideoFeed } from '../gpu/video-monitor'
+import type { CameraRig } from '../sim/camera'
+import type { TidepoolAlbum } from './tidepool-album'
+import './tidepool-album'
 import './program-bar'
 import './studio-tabs'
 import './maker-mark'
@@ -19,16 +22,16 @@ const tabs = pages.map(({ id, help }) => ({ id, help }))
 export class TidepoolStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
+    watchVideo: { attribute: false }, rig: { attribute: false },
     live: { attribute: false }, origin: { attribute: false }, scene: { attribute: false }, page: { state: true },
   }
+  declare rig?: CameraRig
+  declare watchVideo?: VideoFeed
   declare live?: Settings
   declare origin?: Settings
   declare scene?: object
   declare private page: Page
   private readonly last = new LastLook()
-  // Show an example on first opening an empty scene. After removal the
-  // illustration should show the water that remains.
-  private showExample = true
 
   constructor() {
     super()
@@ -36,8 +39,6 @@ export class TidepoolStudio extends InstrumentPanel {
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
-    if (changes.has('scene')) this.showExample = true
-    if (occupied(this.settings)) this.showExample = false
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
@@ -53,11 +54,12 @@ export class TidepoolStudio extends InstrumentPanel {
     const look = habitats.find(h => h.name === name)
     if (!look) return
     this.last.apply(name, look.patch, this.settings, this.origin)
+    this.renderRoot.querySelector<TidepoolAlbum>('tidepool-album')?.showHabitat(name)
     this.tune({ ...look.patch })
   }
   protected override render() {
     const s = this.settings, live = this.live ?? s
-    const empty = !occupied(s), example = this.showExample && empty && !occupied(live)
+    const empty = !occupied(s)
     const match = habitats.find(h => matchesRecipe(s, h.patch))?.name
     const groups = Object.entries(this.page.groups)
     return html`<article aria-label="Tidepool">
@@ -67,13 +69,10 @@ export class TidepoolStudio extends InstrumentPanel {
           .value=${match ?? (empty ? undefined : this.last.name)}
           .note=${!empty && !match && this.last.name ? 'edited' : undefined}
           @choose=${(e: CustomEvent<string>) => this.apply(e.detail)}></program-bar>
-      </header>
-      <figure ?data-running=${this.running}>
-        ${poolPicture(example ? { ...starter.patch, hardFloor: live.hardFloor, clearWater: live.clearWater } : live)}
-        <figcaption>${example ? `Example · ${starter.name}` : occupied(live) ? 'Pool study' : 'Empty pool'}</figcaption>
-        <button class="stock" ?data-empty=${empty} @click=${() => empty ? this.apply(starter.name) : this.tune({ ...emptyPool })}>
+        <button class="stock" title=${empty ? "Apply Sunlit shallows" : "Set populations to zero and keep their other settings"} ?data-empty=${empty} @click=${() => empty ? this.apply(starter.name) : this.tune({ ...emptyPool })}>
           ${empty ? 'Add pool life' : 'Remove pool life'}</button>
-      </figure>
+      </header>
+      <tidepool-album .watchVideo=${this.watchVideo} .rig=${this.rig}></tidepool-album>
       ${live.hardFloor ? html`<p role="status">Hard floor hides plants and frogs.
         <button @click=${() => this.tune({ hardFloor: false })}>Switch to pool</button></p>` : nothing}
       <studio-tabs label="Pool controls" .tabs=${tabs} .selected=${this.page.id}

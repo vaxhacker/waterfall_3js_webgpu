@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { albums } from './src/ui/tidepool-photos'
       export { tidepoolApp, tidepoolKeys } from './src/ui/tidepool-app'
       export { emptyPool, habitats, occupied } from './src/ui/tidepool-looks'
       export { controls, defaults } from './src/sim/settings'
@@ -51,4 +53,23 @@ test('the menu light follows the visible inhabitants', () => {
   for (const key of Object.keys(m.emptyPool)) assert.ok(active({ [key]: 1 }), key)
   assert.equal(active({ hardFloor: true, frogs: 1 }), '')
   assert.equal(active({ hardFloor: true, frogs: 1, rays: 1 }), 'Sea life')
+})
+
+test('each field photo has a local WebP, a credit and a source, and every habitat has a plate', async () => {
+  const credits = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  const photos = Object.values(m.albums).flat()
+  assert.equal(new Set(photos.map(photo => photo.source)).size, photos.length)
+  assert.deepEqual(m.albums['Pond & sea'].map(p => p.habitat), m.habitats.map(h => h.name))
+  for (const photo of photos) {
+    assert.ok(photo.title && photo.author && photo.note && photo.license && photo.licenseUrl)
+    assert.ok(credits.includes(photo.source), photo.title)
+    assert.match(photo.focus, /^\d+% \d+%$/)
+  }
+  const imports = await readFile('src/ui/tidepool-photos.ts', 'utf8')
+  const files = [...imports.matchAll(/from '(\.\/tidepool\/[^']+\.webp)'/g)]
+  assert.equal(files.length, photos.length)
+  for (const [, path] of files) {
+    const bytes = await readFile(`src/ui/${path}`)
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', path)
+  }
 })

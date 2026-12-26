@@ -271,8 +271,8 @@ small {
 :host(#openwide) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 :host(#tidepool) {
   --window-width: 826px;
-  --window-height: min(716px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 716px) / 2, 60px);
+  --window-height: min(784px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 784px) / 2, 60px);
 }
 :host(#tidepool) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#tidepool) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
