@@ -6,8 +6,7 @@ import {
   videoMoves, videoWipes, videoLayers, type Switch, type Switcher, type VideoTransition,
 } from '../sim/switcher'
 import { emit, focusWindow } from './events'
-import { MixPart, refreshMix } from './mix-part'
-import './switcher-parts'
+import { MixPart } from './mix-part'
 import { switchMark } from './switcher-marks'
 import { videoDiagram } from './video-diagram'
 import { videoFields } from './video-fields'
@@ -16,10 +15,11 @@ import styles from './styles/video-transition.css'
 
 const banks = { Wipes: videoWipes, Moves: videoMoves, Layers: videoLayers }
 type Bank = keyof typeof banks
+const prompt: Record<Bank, string> = { Wipes: 'Choose a wipe', Moves: 'Choose a move', Layers: 'Choose a layer' }
 const bankOf = (name: Switch): Bank => isLayer(name) ? 'Layers' : videoMoves.some(n => name === n) ? 'Moves' : 'Wipes'
 
 /** A live desk takes its position and picture from the rail. A preview owns
- * only a recipe and a local T-bar. Nothing reaches the destination until Apply. */
+ * a recipe and a local preview position. Nothing reaches the destination until Apply. */
 export class VideoTransitionPicker extends MixPart {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
@@ -40,7 +40,7 @@ export class VideoTransitionPicker extends MixPart {
   declare private warning: string
   private release: (() => void) | undefined
   private feed: VideoFeed | undefined
-  private scrubbing = false
+  private pointer: number | undefined
 
   protected reads(mix: Crossfader) {
     return [mix.switcher, mix.dial, mix.holdBaseAudio, mix.running, mix.side]
@@ -110,27 +110,41 @@ export class VideoTransitionPicker extends MixPart {
     e.stopPropagation()
     tiles[goal]?.focus()
   }
-  private move(value: number, slide: boolean) {
-    if (this.mix) {
-      if (slide) {
-        this.mix.follow(value)
-        refreshMix()
-      } else {
-        this.mix.seek(value)
-        this.changed()
-      }
-      return
-    }
+  private move(value: number) {
     this.position = value
-    if (!this.scrubbing) return
+    if (this.pointer === undefined || this.mix) return
     const video = copyVideoTransition(this.draft)
     const screen = this.renderRoot.querySelector('canvas')
     if (video && screen) this.previewVideo?.({ video, position: value, screen })
   }
-  private endPreview = () => {
-    if (!this.scrubbing) return
-    this.scrubbing = false
+  private endPreview = (event?: PointerEvent) => {
+    if (this.pointer === undefined || (event && event.pointerId !== this.pointer)) return
+    this.pointer = undefined
     this.previewVideo?.()
+  }
+  private previewPosition() {
+    return html`<label class="scrub">A
+      <input type="range" min="0" max="100" step="1" aria-label="Preview position"
+        aria-valuetext=${Math.round(this.position * 100) + '% B'}
+        .value=${String(Math.round(this.position * 100))}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === 'Escape') return
+          e.stopPropagation()
+          const delta = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]
+          if (e.shiftKey && delta) {
+            e.preventDefault()
+            this.move(Math.max(0, Math.min(1, this.position + delta * .1)))
+          }
+        }}
+        @pointerdown=${(e: PointerEvent) => {
+          if (!e.isPrimary || e.button !== 0) return
+          this.pointer = e.pointerId
+          this.move(this.position)
+        }}
+        @pointerup=${this.endPreview} @pointercancel=${this.endPreview} @lostpointercapture=${this.endPreview}
+        @blur=${() => this.endPreview()}
+        @input=${(e: Event) => this.move((e.currentTarget as HTMLInputElement).valueAsNumber / 100)}>
+      B</label>`
   }
   protected override render() {
     const { mix } = this
@@ -147,41 +161,28 @@ export class VideoTransitionPicker extends MixPart {
         <span class="lamp" ?data-live=${!!mix}>${mix ? 'Live' : 'Preview'}</span>
         <button class="close" aria-label="Close TOASTER" @click=${() => emit(this, 'close-toaster', null)}>×</button>
       </header>
-      <div class="panel">
-        <div class="console">
-          <div class="display">
-            <div class="screen">
-              ${!mix && recipe ? videoDiagram(recipe, p * 100) : nothing}
-              <canvas ?hidden=${!mix} aria-label=${mix ? 'Program output' : 'Tour preview'}></canvas>
-            </div>
-            <div class="readout">
-              <small title=${this.label}>${this.label}</small>
-              <strong>${chosen ?? 'Pick a key'}</strong>
-              <output>${Math.round(p * 100)}% B</output>
-            </div>
+      <div class="console">
+        <div class="display">
+          <div class="screen">
+            ${!mix && recipe ? videoDiagram(recipe, p * 100) : nothing}
+            <canvas ?hidden=${!mix} aria-label=${mix ? 'Program output' : 'Tour preview'}></canvas>
           </div>
-          <div class="banks" role="group" aria-label="Video styles">
-            ${(Object.keys(banks) as Bank[]).filter(b => mix || b !== 'Layers').map(b => html`<button
-              aria-pressed=${b === this.bank} @click=${() => { this.bank = b }}>${b}</button>`)}
-          </div>
-          <div class="grid" data-bank=${this.bank} role="group" aria-label=${this.bank}>
-            ${names.map((name, i) => html`<button aria-label=${name} title=${name} aria-pressed=${chosen === name}
-              tabindex=${(current ? name === chosen : !i) ? 0 : -1} @click=${() => this.set({ name })}>
-              ${switchMark(name)}<span>${name}</span></button>`)}
+          <div class="readout">
+            <small title=${this.label}>${this.label}</small>
+            <strong>${chosen ?? prompt[this.bank]}</strong>
+            <output>${Math.round(p * 100)}% B</output>
           </div>
         </div>
-        <switcher-lever .position=${p}
-          .hint=${mix ? 'Push up to B or pull down to A. Moves the live fader.' : 'Push up to B or pull down to A. Preview only.'}
-          @pointerdown=${(e: PointerEvent) => {
-            if (mix?.running) { mix.stop(); this.changed() }
-            if (!mix && e.isPrimary && e.composedPath()[0] instanceof HTMLInputElement) {
-              this.scrubbing = true
-              this.move(p, false)
-            }
-          }}
-          @pointerup=${this.endPreview} @pointercancel=${this.endPreview} @lostpointercapture=${this.endPreview}
-          @bar-slide=${(e: CustomEvent<number>) => this.move(e.detail, true)}
-          @bar-seek=${(e: CustomEvent<number>) => this.move(e.detail, false)}></switcher-lever>
+        ${mix ? nothing : this.previewPosition()}
+        <div class="banks" role="group" aria-label="Video styles">
+          ${(Object.keys(banks) as Bank[]).filter(b => mix || b !== 'Layers').map(b => html`<button
+            aria-pressed=${b === this.bank} @click=${() => { this.bank = b }}>${b}</button>`)}
+        </div>
+        <div class="grid" data-bank=${this.bank} role="group" aria-label=${this.bank}>
+          ${names.map((name, i) => html`<button aria-label=${name} title=${name} aria-pressed=${chosen === name}
+            tabindex=${(current ? name === chosen : !i) ? 0 : -1} @click=${() => this.set({ name })}>
+            ${switchMark(name)}<span>${name}</span></button>`)}
+        </div>
       </div>
       ${controls ? html`<details>
         <summary>Adjust ${chosen}</summary>

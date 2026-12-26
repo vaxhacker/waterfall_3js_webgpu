@@ -433,16 +433,16 @@ async function phone(browser, bundle) {
     const desk = el.locator('video-transition')
     await desk.getByRole('button', {name:'Moves',exact:true}).tap()
     await desk.getByRole('button', {name:'Page peel',exact:true}).tap()
-    const stick = desk.getByLabel('T-bar')
-    await stick.scrollIntoViewIfNeeded()
-    const bar = await stick.boundingBox()
-    const fingerOnBar = fraction => [{x:bar.x+bar.width/2, y:bar.y+fraction*bar.height}]
+    const preview = desk.getByLabel('Preview position')
+    await preview.scrollIntoViewIfNeeded()
+    const bar = await preview.boundingBox()
+    const fingerOnBar = fraction => [{x:bar.x+bar.width*fraction, y:bar.y+bar.height/2}]
     const dragBar = await page.context().newCDPSession(page)
     await dragBar.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingerOnBar(.5)})
-    await dragBar.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingerOnBar(.18)})
+    await dragBar.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingerOnBar(.82)})
     await dragBar.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     await dragBar.detach()
-    assert.ok(Number(await stick.inputValue()) > .75)
+    assert.ok(Number(await preview.inputValue()) > 75)
     assert.equal(await el.evaluate(e=>e.auditions.at(-1)), null)
     for (const width of [390,320,280,260]) {
       await page.setViewportSize({width,height:844})
@@ -451,7 +451,7 @@ async function phone(browser, bundle) {
     await desk.getByRole('button',{name:'Cancel'}).tap()
     assert.deepEqual(await el.evaluate(e => e.draft),draft)
     assert.deepEqual(errors,[])
-    console.log('2× touch trim, undo, copy, T-bar drag and 260–390 px layouts passed')
+    console.log('2× touch trim, undo, copy, preview drag and 260–390 px layouts passed')
   } finally {
     await page.close()
   }
@@ -471,6 +471,12 @@ export async function checkVideoExits(page) {
   const sheet = editor.getByRole('article', { name: 'TOASTER' })
   try {
     await editor.evaluate(e => {
+      const scrub = e.scrub
+      e.previewCues = new Set()
+      e.scrub = point => {
+        if (point) e.previewCues.add(point.tour.cues[point.index])
+        scrub(point)
+      }
       e.live = { name: 'Zigzag', border: 12, soft: 5, borderHue: 48, borderTint: 0, beats: 8 }
       e.liveSwitch = () => e.live
     })
@@ -478,22 +484,26 @@ export async function checkVideoExits(page) {
     await sheet.waitFor()
     await button('Moves').click()
     await button('Page peel').click()
-    const lever = sheet.getByLabel('T-bar')
-    await lever.press('Shift+ArrowUp')
-    assert.equal(Number(await lever.inputValue()), .6)
+    const preview = sheet.getByLabel('Preview position')
+    await preview.press('Shift+ArrowRight')
+    assert.equal(Number(await preview.inputValue()), 60)
     assert.equal(await button('Repeat').count(), 0)
     assert.equal(await button('Layers').count(), 0)
-    const box = await lever.boundingBox()
+    assert.equal(await sheet.locator('switcher-lever').count(), 0)
+    const box = await preview.boundingBox()
+    assert.ok(box.width > box.height * 3)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height * .25, { steps: 5 })
+    await page.mouse.move(box.x + box.width * .75, box.y + box.height / 2, { steps: 5 })
     await page.mouse.up()
+    assert.ok(Number(await preview.inputValue()) > 70)
     const samples = await editor.evaluate(el => el.auditions.splice(0))
     assert.equal(samples.at(-1), null)
     assert.ok(samples.length > 2)
+    assert.equal(await editor.evaluate(el => el.previewCues.size), 1, 'one temporary cue for the whole drag')
     assert.ok(samples.slice(0,-1).every(([same,index,time]) => !same && index === 0 && time >= first.hold && time <= first.hold + 2))
     assert.deepEqual(await read(), original)
-    await lever.focus()
+    await preview.focus()
     await page.keyboard.press('Escape')
     await sheet.waitFor({state:'hidden'})
     assert.ok(await style.evaluate(s => s.matches(':focus')))
@@ -517,6 +527,7 @@ export async function checkVideoExits(page) {
     await button('TOASTER · Page peel').click()
     await button('Wipes').click()
     await button('Star').click()
+    await panel.screenshot({path:'.cache/toaster-tour.png'})
     const out = editor.getByLabel('Out seconds 1')
     await out.fill('1.25')
     await out.press('Enter')
