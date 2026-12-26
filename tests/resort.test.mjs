@@ -504,3 +504,16 @@ test('Waterway shows the actual landscape and a basin edit leaves both ends inde
   const fitted = scene('Ribbon Candy, Still Warm')
   assert.deepEqual(m.basinPatch(fitted, 'Liminal Spaces'), {})
 })
+
+test('pools and galleries fit an existing forest river without substituting built banks', () => {
+  const forest = { ...defaults, riverEnabled: true, region: 'Bamboo grove' }
+  for (const to of ['Riveria', 'Liminal Spaces', 'Industrial basin']) {
+    const s = m.applyPatch(forest, m.basinPatch(forest, to))
+    assert.equal(m.sceneBase(s), 'landscape')
+    assert.equal(s.region, forest.region)
+    assert.equal(m.basinName(s), to)
+    let triangles = 0
+    m.waterway(m.sceneFrame(s), () => triangles++)
+    assert.equal(triangles, 0)
+  }
+})

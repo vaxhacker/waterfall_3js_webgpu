@@ -98,6 +98,12 @@ export function basinPatch(s: Settings, to: Destination): Partial<Settings> {
   if (to === basinName(s)) return {}
   const change = routePatch(s, { destination: to })
   if (to === 'Gorge') change.region = 'Cedar ravine'
+  // A forest above a built room otherwise becomes a strip of artificial
+  // trees. Fit the structure to the existing landscape to keep its ground.
+  if (match(route(s)).source === 'Forest river' && sceneBase(s) === 'landscape') {
+    if (to === 'Liminal Spaces') change.hallCut = 1
+    if (change.resortEnabled) change.resortReplace = 0
+  }
   const before = match(route(s)), after = match(route({ ...s, ...change }))
   if (before.source !== 'Hidden' && before.source !== after.source) change.waterwaySource = before.source
   if (s.riverEnabled && before.entry !== after.entry) change.waterwayEntry = before.entry

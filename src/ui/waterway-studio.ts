@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
+import { sceneBase } from '../sim/scene-base'
 import type { Settings } from '../sim/settings'
 import { destinations, entrances, match, rivers, route, routePatch, basinPatch, basinName, type Route } from '../sim/waterway'
 import { emit, SettingsPanel } from './fields'
@@ -14,7 +15,7 @@ const labels = { source: 'Upstream', entry: 'Entrance', destination: 'Basin' }
 const options = { source: [...rivers, 'Hidden'], entry: entrances, destination: destinations } as const
 const fields = { source: 'waterwaySource', entry: 'waterwayEntry', destination: undefined } as const
 const editors = [
-  ['river', 'Upstream River'], ['designer', 'Waterfall Designer'], ['resort', 'Riveria'], ['hall', 'Liminal Spaces'], ['chroma', 'Chroma Flow'],
+  ['river', 'Upstream River'], ['headworks', 'HEADWORKS'], ['designer', 'Waterfall Designer'], ['resort', 'Riveria'], ['hall', 'Liminal Spaces'], ['chroma', 'Chroma Flow'],
 ] as const
 
 // Read earlier combinations without creating a second scene library.
@@ -84,6 +85,8 @@ class WaterwayStudio extends SettingsPanel {
     const original = this.origin ?? this.opened ?? s
     const modified = waterways.some(key => original[key] !== s[key])
     const basin = basinName(s)
+    const placement = sceneBase(next) === 'landscape' ? shown.fit ? 'Fits existing banks' : next.region : 'Replaces landscape'
+    const builtForest = current.source === 'Forest river' && sceneBase(s) !== 'landscape'
     const summary = [title(look.source), shown.source === 'Hidden' && shown.entry === 'Match' ? 'Scene intake' : look.entry, basinName(next)]
     return html`<main @keydown=${(e: KeyboardEvent) => {
       if (e.key === 'Escape' && this.preview) {
@@ -114,10 +117,12 @@ class WaterwayStudio extends SettingsPanel {
         </section>`
       })}</div>
       <div class="review" aria-live="polite">
-        ${plan ? html`<span>Preview · ${plan.name} · ${next.region}${s.cityBasin && !next.cityBasin ? ' · Clears city basin' : ''}${s.citySluice && !next.citySluice ? ' · Clears sluice' : ''}</span>
+        ${plan ? html`<span>Preview · ${plan.name} · ${placement}${s.cityBasin && !next.cityBasin ? ' · Clears city basin' : ''}${s.citySluice && !next.citySluice ? ' · Clears sluice' : ''}</span>
           <button @click=${() => { this.preview = undefined }}>Cancel</button>
-          <button class="apply" @click=${() => this.apply(plan.patch)}>Apply ${plan.name}</button>` :
-          html`<span>${r.source === 'Hidden' ? 'No river · Water starts at the falls.' : 'River on'} · ${s.region}</span>
+          <button class="apply" @click=${() => this.apply(plan.patch)}>Apply ${plan.name === 'Original waterway' ? 'original' : plan.name}</button>` :
+          html`<span>${r.source === 'Hidden' ? 'Water starts at the falls' : builtForest ? 'Built banks' : 'River on'} · ${placement}</span>
+            ${builtForest ? html`<button @click=${() => this.plan('natural banks',
+              sceneBase(s) === 'gallery' ? { hallCut: 1 } : { resortReplace: 0 })}>Fit to banks</button>` : nothing}
             ${s.riverEnabled && this.watchVideo ? html`<button @click=${() => emit(this, 'upstream', null)}>River view ↗</button>` : nothing}`}
       </div>
       <nav aria-label="Edit in another app">${editors.map(([app, name]) => html`

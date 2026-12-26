@@ -16,7 +16,7 @@ Choose **Roman arch** in the middle column. If **No river** was selected it stay
 
 Choose **Restore original** to see the waterway as it opened, then apply it. This restores the river switch, channel, entrance, region, city basin and sluice, and the pool and gallery settings used by Waterway. Lighting, sound, camera and river shape stay as they are. **Undo** takes back the last scene edit. **Apps → History** can return to an earlier step with all its edits.
 
-For a new natural waterway choose **Forest river**, **Rock ledge**, then **Gorge → Apply Gorge**. Gorge selects Cedar ravine. Forest river alone leaves the basin in place. Standalone pools and galleries have their own built banks. A pool or room fitted to the landscape keeps the natural ground.
+For a new natural waterway choose **Forest river**, **Rock ledge**, then **Gorge → Apply Gorge**. Gorge selects Cedar ravine. Forest river alone leaves the basin in place. When a forest river already runs through a landscape, Waterway fits a new pool or gallery to its banks. For an older scene with a forest river on built banks, choose **Fit to banks** and review the preview before applying.
 
 Older scenes that match the basin still open with those settings. If you previously saved combinations on this device, **Earlier combinations** lets you preview and apply one. Save the scene to keep your edits.
 
