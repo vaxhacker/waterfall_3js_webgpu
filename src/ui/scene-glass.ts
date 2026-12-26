@@ -25,7 +25,9 @@ import styles from './styles/scene-glass.css'
  * `fallsCrop`. A box and a crop of different shapes stretch the picture, so
  * the function is given the shape of the box. `rate` limits the pictures in a
  * second. Nothing is drawn while the scene rests, or while the glass is
- * folded, covered or out of sight. `scene-frame` follows every picture. */
+ * folded, covered or out of sight. `scene-frame` follows every picture.
+ * A child in the fallback slot replaces the message when no feed is
+ * attached or the renderer fails. */
 export class SceneGlass extends LitElement {
   static override properties: PropertyDeclarations = {
     watchVideo: { attribute: false }, cut: { attribute: false }, rate: { type: Number }, label: {}, failed: { state: true },
@@ -94,7 +96,7 @@ export class SceneGlass extends LitElement {
   protected override render() {
     const live = !!this.watchVideo && !this.failed
     return html`<canvas width="1" height="1" role="img" aria-label=${this.label} ?hidden=${!live}></canvas>
-      ${live ? '' : html`<span>No picture from the scene</span>`}`
+      ${live ? '' : html`<slot name="fallback"><span>No picture from the scene</span></slot>`}`
   }
 }
 customElements.define('scene-glass', SceneGlass)

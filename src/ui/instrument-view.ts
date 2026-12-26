@@ -390,6 +390,9 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
     if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
+    if (this.app === 'chant') return html`<chant-studio .settings=${this.settings} .base=${this.base ?? this.settings}
+      .pins=${this.pins} .running=${this.playing && this.audible} .readVoice=${this.readVoice}
+      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}></chant-studio>`
     if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible}
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
