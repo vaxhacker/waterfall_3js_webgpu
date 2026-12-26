@@ -1078,6 +1078,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const cue = player.current
       const frame = player.next && offset >= cue.hold ? this.advanceTour(0, true) : undefined
       positionShot(this.lab.stage, this.shotPath, cue, target, offset, frame)
+      // A cold exit has no arriving world to position yet.
+      if (!frame && this.waitingForMorph) this.pendingShot = { cue, target, offset }
     }
     this.requestUpdate()
   }
@@ -1131,6 +1133,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     player.depart()
     // The world on screen keeps running while its successor is built.
+    this.pendingShot = undefined
     this.owed = 0
     this.pressed = pressed
     this.waitingForMorph = this.waitFor(this.planned(player.next!), player.exit)
@@ -1398,6 +1401,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
+  private pendingShot: { cue: Cue; target: Settings; offset: number } | undefined
   /** Time of the tour that has passed for its transition while that still waits. */
   private owed = 0
   /** Ask for all that the next scene is drawn with. This waits for it, and is
@@ -1423,6 +1427,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly awaitsChoice = () =>
     !!this.waitingForMorph && !this.lab.sim.paused && (this.destination !== null || this.pressed || (!!this.tour?.entering && !this.tour.atRandom))
   private stopWaiting() {
+    this.pendingShot = undefined
     this.waitingForMorph = undefined
     this.owed = 0
     this.pressed = false
@@ -1631,7 +1636,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** A sweep that an agent asked for, from a place the mix has yet to reach. */
   private lateSweep: { mix: Crossfader; position: number; seconds: number } | undefined
   private advanceTour = (dt: number, seeking = false) => {
-    const frame = this.stepTour(dt, seeking)
+    // Finish the seek even while paused. The waiting frame already owns
+    // the exit offset, so no paused time belongs to the transition.
+    const shot = this.pendingShot
+    const frame = this.stepTour(shot && this.lab.sim.paused ? 0 : dt, seeking || !!shot)
+    if (frame && shot && this.pendingShot === shot) {
+      this.pendingShot = undefined
+      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame)
+      this.lab.invalidate()
+    }
     // Also sample after a paused seek. Output, recording and Program share this pass.
     this.lab.stage.blackout = this.tour?.blackout ?? 0
     return frame

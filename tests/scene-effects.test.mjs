@@ -266,6 +266,59 @@ test('a jump in the Timeline to a stop that is not ready shows no other blend me
   }
 })
 
+function delayedMarker(app) {
+  const show = tour('Soft morph', 0, scene('Please Do Not Pull the Thread'))
+  Object.assign(show.cues[0], { hold: 4, out: 2, in: 2 })
+  const seek = (offset) => app.shell.playFromMarker({ detail: { tour: show, index: 0, offset, paused: true } })
+  seek(7)
+  assert.ok(app.jobs.length)
+  assert.equal(app.shell.track.active, false)
+  return seek
+}
+
+test('a cold marker samples the requested blend and both clocks while paused', async () => {
+  const app = await started(0), { lab, shell } = app
+  try {
+    delayedMarker(app)
+    for (let i = 0; i < 4; i++) await app.frame(0)
+    assert.equal(shell.track.active, false)
+    await app.until(() => !lab.switching && !app.jobs.length, 'the marker')
+    for (let i = 0; i < 4; i++) await app.frame()
+    assert.equal(lab.sim.paused, true)
+    assert.equal(lab.stage.blend?.progress, 0.75)
+    assert.equal(lab.sim.signalTime, 7)
+    assert.equal(lab.stage.arriving?.sim.signalTime, 3)
+    shell.pause()
+    for (let i = 0; i < 6; i++) await app.frame()
+    assert.ok(lab.stage.arriving.sim.signalTime > 3)
+    assert.ok(lab.stage.blend.progress > 0.75)
+  } finally { app.end() }
+})
+
+test('a cold marker keeps the arriving clock if playback resumes before the shaders finish', async () => {
+  const app = await started(0), { lab, shell } = app
+  try {
+    delayedMarker(app)
+    shell.pause()
+    await app.until(() => !!lab.stage.blend, 'the blend')
+    assert.ok(lab.stage.arriving.sim.signalTime >= 3)
+  } finally { app.end() }
+})
+
+test('a cold marker cannot overwrite a second seek', async () => {
+  const app = await started(0), { lab, shell } = app
+  try {
+    const seek = delayedMarker(app)
+    await app.frame(0)
+    seek(1)
+    await app.until(() => !lab.switching && !app.jobs.length, 'the second seek')
+    for (let i = 0; i < 4; i++) await app.frame()
+    assert.equal(shell.track.active, false)
+    assert.equal(lab.sim.signalTime, 1)
+    assert.equal(lab.sim.paused, true)
+  } finally { app.end() }
+})
+
 test('until a pick has its scene, the hand and the patterns belong to the one on screen', async () => {
   const app = await started(), { shell, lab } = app
   lab.sim.patterns.measure(lab.sim.patterns.revision, 0.37, 1, 0)
