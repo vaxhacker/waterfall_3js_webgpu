@@ -243,15 +243,12 @@ const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
   'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
 ]))
 // Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
-if (process.argv.includes('--volume')) await runParts({ alone: playback })
-else {
-  const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
-  await runParts({
-    // Listen to each live audio graph in isolation.
-    alone: { ...sharing.sound, ...playback },
-    sideBySide: {
-      ...(!toolsOnly && { ...appWindows, desktop, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
-      launch, ...sharing.others, header, pullouts, toolFit, previews,
-    },
-  })
-}
+const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
+await runParts(!sharing ? { alone: playback } : {
+  // Listen to each live audio graph in isolation.
+  alone: { ...sharing.sound, ...playback },
+  sideBySide: {
+    ...(!toolsOnly && { ...appWindows, desktop, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    launch, ...sharing.others, header, pullouts, toolFit, previews,
+  },
+})
