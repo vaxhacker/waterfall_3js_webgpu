@@ -682,6 +682,11 @@ export const shuffleDefaults: Shuffle = {
   locks: [],
 }
 
+// The first draw selects an index from the matching scenes. Adding even
+// one scene to the list changes most of those indices for existing seeds.
+export const seedPrefix = '1.14-'
+const originalSceneCount = 582
+
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
 export function seeded(seed: string | number) {
@@ -1121,7 +1126,10 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   const pick: Pick = (values) => values[Math.floor(random() * values.length)]!
   const recipe = wild || remix ? 'Any scene' : (options.recipe ?? 'Any scene')
   const style: Style = recipes[recipe]
-  const candidates = presets.flatMap(({ name }, i) =>
+  const catalog = seed === undefined || String(seed).startsWith(seedPrefix)
+    ? presets
+    : presets.slice(0, originalSceneCount)
+  const candidates = catalog.flatMap(({ name }, i) =>
     !style.groups.length || style.groups.includes(category(name)) ? [i] : [],
   )
   const index = remix && presets[options.currentIndex ?? -1] ? options.currentIndex! : pick(candidates)

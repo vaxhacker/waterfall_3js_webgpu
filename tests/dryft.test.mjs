@@ -389,7 +389,7 @@ if (process.env.CASCADE_DAWN) {
     try {
       // The vertex entry up to the camera: position, size and opacity.
       const source = renderer.p.motes.vertex.module.code
-      const from = source.indexOf('@vertex fn moteVS('), cut = source.indexOf('  if(family!=8u){p+=fanVelocity', from)
+      const from = source.indexOf('@vertex fn moteVS('), cut = source.indexOf('if(family!=8u){p+=fanVelocity', from)
       const end = source.indexOf('@fragment fn moteFS', cut)
       assert.ok(from > 0 && cut > from && end > cut)
       const code = `${source.slice(0, from)}

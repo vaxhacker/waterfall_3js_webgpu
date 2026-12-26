@@ -8,6 +8,9 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export * from './src/sim/resort'
+      export * from './src/sim/waterway'
+      export { waterway } from './src/gpu/waterway'
+      export { riverAt } from './src/sim/channel'
       export { sceneBase } from './src/sim/scene-base'
       export { sceneFrame } from './src/sim/scene-frame'
       export { prepare } from './src/gpu/preparation'
@@ -328,7 +331,7 @@ test('replacement owns the whole landscape, contact bed and scan field, includin
   const resort = resortPrograms['Palm Springs ’86']
   for (const patch of [gallery, resort, { ...gallery, ...resort }]) {
     const s = { ...original, ...patch, basin: 48 }
-    const busy = { ...s, region: 'Lake cliff', riverEnabled: true, cityBasin: 1, cityWorks: 1,
+    const busy = { ...s, region: 'Lake cliff', riverEnabled: false, cityBasin: 1, cityWorks: 1,
       stoneGateway: 1, rainTemple: 1, machineRibs: 4, altar: true, rockHeight: 3, slideRun: 3,
       fire: true, jetty: 1, palms: 9, foliage: true, redwoods: 3, terrainSeed: 335 }
     assert.equal(m.sceneBase(s), patch.hallBays ? 'gallery' : 'pool')
@@ -339,7 +342,7 @@ test('replacement owns the whole landscape, contact bed and scan field, includin
     assert.equal(frame.riverEnabled, false)
     assert.equal(frame.palms + frame.redwoods + frame.slideRun + frame.machineRibs, 0)
     assert.equal(frame.flow, busy.flow)
-    assert.equal(busy.riverEnabled, true)
+    assert.equal(busy.riverEnabled, false)
     assert.equal(busy.palms, 9)
     const full = m.prepare(busy)
     const preview = m.prepare(s, true)
@@ -379,7 +382,7 @@ test('no second pool, upstream water target or submerged seam beyond the swim la
     { basin: 48, resortLength: 17.885, resortWidth: 6.94 },
     { basin: 60, hallBays: 5, hallWidth: 7, hallDeck: 0.5, resortLength: 9, resortWidth: 4 },
   ]) {
-    const s = { ...defaults, resortEnabled: true, riverEnabled: true, swell: 0, ...patch }
+    const s = { ...defaults, resortEnabled: true, riverEnabled: false, swell: 0, ...patch }
     const p = resortPlan(s)
     const { terrain } = m.prepare(s, true)
     sim.terrain = terrain
@@ -395,4 +398,87 @@ test('no second pool, upstream water target or submerged seam beyond the swim la
     }
     assert.equal(wet, 0, JSON.stringify(patch))
   }
+})
+
+test('Waterway matches both ends independently and leaves the river on the shared solver', () => {
+  const start = { ...defaults, meander: 0, riverEnabled: true, flow: 5.25, frameYaw: 7, audioPad: 16 }
+  const change = (s, patch) => m.applyPatch(s, m.routePatch(s, patch))
+  const terrace = change(start, { destination: 'Riveria' })
+  assert.deepEqual(m.match(m.route(terrace)), { source: 'Tiled canal', entry: 'Infinity edge', destination: 'Riveria' })
+  const mixed = change(terrace, { source: 'Forest river', destination: 'Liminal Spaces' })
+  assert.deepEqual(m.match(m.route(mixed)), { source: 'Forest river', entry: 'Concrete spillway', destination: 'Liminal Spaces' })
+  const gallery = change(mixed, { source: 'Match', entry: 'Steel floodgate' })
+  assert.equal(m.match(m.route(gallery)).source, 'Liminal corridor')
+  assert.equal(m.sceneBase(gallery), 'gallery')
+  const basin = change(gallery, { destination: 'Industrial basin' })
+  assert.equal(m.match(m.route(basin)).source, 'Industrial canal')
+  for (const s of [terrace, mixed, gallery, basin]) {
+    assert.deepEqual(m.validateSettings(s), s)
+    const frame = m.sceneFrame(s)
+    assert.equal(frame.riverEnabled, true)
+    const point = m.riverAt(frame, poolAxis, -7)
+    assert.ok(point.height > 6)
+    const sim = new m.Simulation()
+    sim.terrain = m.prepare(s, true).terrain
+    const ray = new Ray(new Vector3(poolAxis, 12, -7), new Vector3(0, -1, 0))
+    assert.ok(sim.pickWater(ray, s)?.y > 6)
+    const hidden = change(s, { source: 'Hidden' })
+    assert.equal(sim.pickWater(ray, hidden), null)
+    assert.notEqual(m.fieldKey(hidden), m.fieldKey(s))
+    assert.equal(m.fieldKey({ ...s, riverWidth: 6, meander: 1, riverLength: 18 }), m.fieldKey(s))
+    assert.equal(s.frameYaw, start.frameYaw)
+    assert.equal(s.flow, start.flow)
+    assert.equal(s.audioPad, start.audioPad)
+  }
+})
+
+test('all 392 Waterway combinations survive editing and produce finite geometry with distinct terrain keys', () => {
+  const keys = new Set()
+  for (const destination of m.destinations) for (const source of [...m.rivers, 'Hidden']) for (const entry of m.entrances) {
+    const choices = { source, entry, destination }
+    const s = { ...defaults, ...m.routePatch(defaults, choices) }
+    assert.deepEqual(m.route(s), choices)
+    const key = m.fieldKey(s)
+    assert.ok(!keys.has(key), JSON.stringify(choices))
+    keys.add(key)
+    let triangles = 0
+    m.waterway(m.sceneFrame(s), (a, b, c, material, shade) => {
+      triangles++
+      if (!a.every(Number.isFinite) || !b.every(Number.isFinite) || !c.every(Number.isFinite) ||
+          !Number.isFinite(material) || !Number.isFinite(shade)) assert.fail(JSON.stringify(choices))
+    })
+    if (source !== 'Hidden' && source !== 'Forest river') assert.ok(triangles > 0)
+  }
+  assert.equal(keys.size, 392)
+})
+
+test('a fitted room or pool keeps the river banks when matching and recalling a route', () => {
+  const candy = scene('Ribbon Candy, Still Warm')
+  const change = (s, patch) => m.applyPatch(s, m.routePatch(s, patch))
+  const built = s => {
+    let triangles = 0
+    m.waterway(m.sceneFrame(s), () => triangles++)
+    return triangles
+  }
+  const old = { ...candy }
+  delete old.waterwayEntry
+  delete old.waterwaySource
+  const pool = change(candy, { destination: 'Riveria' })
+  for (const s of [candy, m.validateSettings(old), { ...candy, hallCut: 0 }, { ...pool, resortReplace: 0 }]) {
+    const saved = JSON.parse(JSON.stringify(m.route(s)))
+    const recalled = change(defaults, saved)
+    for (const view of [s, recalled]) {
+      assert.equal(m.sceneBase(view), 'landscape')
+      assert.equal(m.match(m.route(view)).source, 'Forest river')
+      assert.equal(m.match(m.route(view)).entry, 'Rock ledge')
+      assert.equal(built(view), 0)
+    }
+    if (s.hallBays && !s.hallBypass) assert.equal(recalled.hallCut, s.hallCut)
+    assert.ok(built(change(s, { entry: 'Roman arch' })) > 0)
+    assert.ok(built(change(s, { source: 'Tiled canal' })) > 0)
+  }
+  const standalone = change(candy, { destination: 'Liminal Spaces' })
+  assert.equal(m.sceneBase(standalone), 'gallery')
+  assert.equal(m.match(m.route(standalone)).source, 'Liminal corridor')
+  assert.ok(built(standalone) > 0)
 })

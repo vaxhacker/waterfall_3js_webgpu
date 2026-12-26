@@ -8,6 +8,7 @@ import type { Lab } from '../lab'
 import {
   photoEdges,
   photoSamples,
+  photoBounces,
   photoShutters,
   shutterCurves,
   type Exposure,
@@ -194,7 +195,15 @@ export class PhotoStudio extends LitElement {
           this.options = { ...options, samples }
         },
       )}
-      ${options.pathTracing ? html`<p class="timing">Frozen · Pool paths use the camera and reflected views. More samples reduce grain.</p>` : this.select(
+      ${options.pathTracing ? html`
+        ${this.select(
+          'Indirect bounces',
+          'Maximum number of diffuse reflections after light reaches the pool bed. Longer paths take more time.',
+          photoBounces,
+          options.bounces ?? 3,
+          (bounces) => { this.options = { ...options, bounces } },
+        )}
+        <p class="timing">Frozen · Pool paths can reach rocks outside the frame. More samples reduce grain.</p>` : this.select(
         'Shutter',
         'Freeze the pose or gather light over simulated time. The camera stays still while water, droplets and objects move in a private copy.',
         Object.keys(photoShutters) as (keyof typeof photoShutters)[],

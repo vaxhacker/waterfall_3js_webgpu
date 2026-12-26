@@ -27,7 +27,9 @@ function declaration(text: string): Declaration {
 function declarations(file: string) {
   const known = parsed.get(file)
   if (known) return known
-  const code = file.replace(comments, ' ')
+  // Trim each file once, before the same lines go to many pipelines.
+  // Keep line breaks and the spaces that separate tokens for the driver.
+  const code = file.replace(comments, ' ').replace(/^[ \t]+/gm, '')
   const result: Declaration[] = []
   let depth = 0
   let start = 0

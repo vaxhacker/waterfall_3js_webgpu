@@ -11,11 +11,16 @@ const load = new Function('navigator', 'sessionStorage', 'indexedDB', 'IDBKeyRan
 const start = async (disk, memory) => {
   const tab = disk.tab(memory)
   const opened = await load(tab.navigator, tab.sessionStorage, tab.indexedDB, tab.IDBKeyRange).open()
-  await calm()
+  // Opening a tab starts cleanup in the background. Each completed
+  // transaction can queue the next deletion before the next event loop turn.
+  let pending
+  do {
+    pending = disk.turn
+    await pending
+    await new Promise((resolve) => setImmediate(resolve))
+  } while (disk.turn !== pending)
   return { ...tab, ...opened, id: opened.store.id }
 }
-/** Time for what a start does on the side. */
-const calm = () => new Promise((resolve) => setTimeout(resolve, 120))
 const reload = (disk, tab) => { tab.close(); return start(disk, tab.memory) }
 
 const hour = 3_600_000, day = 24 * hour, noon = Date.now() - 2 * hour

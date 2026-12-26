@@ -203,7 +203,7 @@ function headwall(s: Settings, p: ResortPlan, tri: Triangle) {
   const { block } = masonry(tri)
   // Keep existing intakes and the upstream river. An excavated outdoor
   // pool receives its own stepped headwall under the same 6.48 m lip.
-  if (s.riverEnabled || p.channel || (p.indoor && s.hallBack) || s.region === 'Power station') return
+  if (s.riverEnabled || s.waterwayEntry !== 'Match' || p.channel || (p.indoor && s.hallBack) || s.region === 'Power station') return
   const width = p.half + p.deck
   if (p.indoor || s.resortWeir <= p.edge) {
     block(axis, (p.edge - 8) / 2, head - 0.58, width * 2, p.edge + 8, 1.16, lining, true)

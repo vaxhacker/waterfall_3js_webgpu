@@ -132,7 +132,7 @@ npm run play
 
 Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
 
-The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
+The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. While you are in full screen or streaming, including while connecting or reconnecting, the notification stays hidden and the app waits to update. When you return, a pending update gives you a fresh 15 seconds before it saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
 ## Go to a random scene
 
@@ -292,7 +292,7 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 For a moving blend, select the outgoing cue and set its transition to **Soft morph** or **Cascade morph**. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
 
-For a wipe or move, select the scene you’re leaving and choose **TOASTER · Wipes & moves** under **Timing**. The switcher takes the place of the morph controls. Try **Moves → Page peel**. Drag the vertical **T-bar** up toward B to preview the next scene and down toward A to return. **Apply to cue** changes only this exit. **Cancel** or Escape leaves it alone. Reopen **TOASTER** beside the cue to refine it.
+For a wipe or move, select the scene you’re leaving and choose **TOASTER · Video transition…** under **Timing**. The switcher takes the place of the morph controls. Try **Moves → Page peel**. Drag the preview slider toward B to see the next scene and toward A to return. **Apply to cue** changes only this exit. **Cancel** or Escape leaves it alone. Reopen **TOASTER** beside the cue to refine it.
 
 **Out** and **In** set the two halves of the move in seconds. Sound crossfades as both scenes play. If a live A/B wipe or move is set up, **Copy from live** copies its appearance. Later live changes leave the cue alone. [Live switching](VIDEO.md#toaster) also offers layers, which can stay on screen indefinitely.
 
@@ -789,6 +789,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
+| Apps → [WATERWAY](WATERWAY.md) | Pick a destination, then choose **Match destination** for the river and entrance. Lock the parts you like and shuffle the rest. **Follow the Water** takes you through six combinations. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
@@ -798,7 +799,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
-| A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Mix two scenes with the vertical T-bar or preview a cue’s exit. **Apps → Video effects** adjusts the picture for a single scene. |
+| A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Mix two scenes with the A/B fader or preview a cue’s exit. **Apps → Video effects** adjusts the picture for a single scene. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
 | Apps → Hydrodynamics | Press **Start a whirlpool** or choose **Eddy**, **Drain** or **Maelstrom**. On the chart, drag the middle of the whirlpool to move it, or tap the water to put it there. Pull the ring for its size, the arrow around it for its speed and direction, and the arrow beside it for how hard it draws water in. The arrow on the left is the current. Pull the lowest point in the cut for the depth of the funnel. |
 | Apps → OPEN WIDE | Press **Carve a face**, or choose a ready-made look. Drag the red handles on the face, and drag beside them to turn it. Turning belongs to the picture in the window and leaves the scene alone. On the chart, drag to the side for more teeth and down for longer ones. Drag the film for ribs, the lamps for the eyes and the fan for the color. |
@@ -830,7 +831,8 @@ Open the camera or press **Shift+P** when the water is in the right place. The p
 | Control | What changes |
 | --- | --- |
 | Screen to 16K | Keeps the current framing and proportions. A 16∶9 photo at 4K has 3840 × 2160 pixels. At 16K it has 15360 × 8640. |
-| Water lighting | **Live** keeps the current water shading. **Path tracing** freezes this shot and takes 8–128 samples per pixel, even with live rays off. It samples rough reflections and a diffuse bounce after refraction at the pool bed. Only surfaces in the main and mirrored views can contribute. [See Hidden Sanctuary at eight samples.](reviews/water-rays.png) Switch back to Live to restore your shutter. |
+| Water lighting | **Live** keeps the current water shading. **Path tracing** freezes this shot and takes 8–128 samples per pixel, even with live rays off. Each sample adds a new reflection and indirect light path to the exposure. Switch back to Live to restore your shutter. |
+| Indirect bounces | In Path tracing, choose 1, 2, 3, 4 or 6. The default is 3. More bounces let light reach the bed from further around a corner. More samples reduce grain. Rays stop early when they reach the sky or carry very little light. [See Hidden Sanctuary with three bounces.](reviews/water-paths.png) |
 | Samples per pixel | Choose 1–128. Four is a good first print. Try 8–32 to smooth needles, droplets and narrow highlights. Each extra sample adds work. |
 | Shutter | Frozen keeps one instant. Choose 1/125 s through 2 s to let water and objects move during the exposure. The camera stays still. Longer shutters raise the minimum sample count. |
 | Shutter curve | Even weights the entire exposure equally. Soft edges fades the ends. Front sync or Rear sync emphasizes the first or last instant. Strobe highlights four pulses. |
@@ -852,6 +854,8 @@ In **Render → Motion detail** try **Fast pan** for an orbit through wet foliag
 ## Save and remix
 
 Press **X** for a seeded randomizer with preview, reroll, ten recipes and fifteen groups you can lock. Coherent starts from a preset. Remix keeps your current scene as the starting point. All random lets settings vary independently. Tilt and shape bias the distribution. Extreme resolutions, mesh detail and debug views require separate opt-in.
+
+New seeds start with `1.14-` and can pick any of the 588 scenes. Keep the prefix when sharing a seed. Earlier seeds still draw from the original 582 scenes. Remix always starts from your current scene.
 
 The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
 
@@ -970,7 +974,11 @@ In **Performance → Graphics**, turn on **Virtualized Geometry** and move the c
 
 **Performance → Graphics → Water ray tracing** applies across scenes on this device. **Auto** starts at High and aims for Target FPS, or 60 FPS within the frame cap. It reduces ray work to Economy and then Off when frames run long, and raises it after sustained headroom. Select **Balanced** for a 1080p ceiling and a 60 FPS target. Results depend on hardware and the scene.
 
-**High** traces ripples against the reflected depth, follows light through clear falling water and refines where sunlight lands on the bed. **Ultra** adds finer intersections, contact shadows and a local diffuse bounce. **Off** keeps ordinary water shading. The scene’s **Ray-traced refraction** and the profile’s **Allowed effects → Ray tracing** must both be on for live rays. Scored benchmarks use Ultra rays for consistency. These choices leave the wave simulation unchanged.
+**High** traces reflections and refraction. It reuses reflected light on steady ripples, discarding samples when the camera jumps or a surface changes depth or tilt. With **Shadows** on, the rising plume and shed mist filter sunlight on the pool and rocks. Turn up **Focused sunlight** to see moving light patterns on submerged rocks and nearby cliff faces.
+
+**Ultra** adds contact shadows and one diffuse bounce. Rays that leave the camera views can hit banks, structures and rocks in a 128 × 128 × 128 grid spanning the basin. A six-direction capture supplies color beyond the camera views. Frozen path tracing uses a finer 192 × 192 × 192 grid and samples each path independently. Thin surfaces can disappear at this scale. Hidden surfaces use estimated materials, and moving subjects such as spray and foliage can appear in the capture without having individual intersections in the grid.
+
+**Off** keeps ordinary water shading. The scene’s **Ray-traced refraction** and the profile’s **Allowed effects → Ray tracing** must both be on for live rays. Scored benchmarks use Ultra rays for consistency. These choices leave the wave simulation unchanged.
 
 **Ultra pool reflections** starts at **Full size**. **Half size (faster)** saves graphics time on Ultra, but fine reflected detail such as grass and leaves looks softer. High and Low already draw smaller reflections and do not change. Photos, screenshots, fixed-size recordings and scored tests always use full size. The choice is saved on this device, apart from the profile. Auto fit and the profiles leave it alone, and scene links never carry it.
 

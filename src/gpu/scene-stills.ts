@@ -92,7 +92,9 @@ export class SceneStills {
       sim.time = sim.signalTime = stillTime(base)
       const state = liveSettings(base, sim)
       const settings = this.budget?.render(state) ?? state
-      parent.prefetch(settings)
+      // Start the textures while the worker builds the small mesh. A card
+      // never draws the full-size renderer or blends from the previous card.
+      parent.prefetch(settings, false)
       const prepared = stage.renderer?.matches(settings)
         ? undefined
         : await this.scenery.build(settings, signal)
@@ -101,7 +103,7 @@ export class SceneStills {
       if (!stage.renderer) stage.attach(parent.preview(this.format, settings, prepared))
       else stage.renderer.clear()
       stage.renderer!.syncTerrain(settings, sim, prepared)
-      await stage.renderer?.compileScene(settings)
+      await stage.renderer?.prefetch(settings, 'cut')
       if (this.stopped || signal.aborted) return
       warmSkipPreview(sim, settings)
       const steps = advanceLive(sim, 1 / 60, base, settings)

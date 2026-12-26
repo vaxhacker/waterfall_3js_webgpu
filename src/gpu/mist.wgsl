@@ -438,6 +438,7 @@ fn mistShadow(p:vec3f,d:vec3f,steps:i32,first:f32)->f32{
 // One small block in the scene holds what changes slowly from place to place:
 // the water toward the sun and the sky, the sun that gets past the rock, and
 // the bursts. All views share it.
+@group(1) @binding(2) var<storage,read_write> sprayMap:SprayDepth;
 @group(1) @binding(1) var mistCalmOut:texture_storage_3d<rgba16float,write>;
 @compute @workgroup_size(4,4,4)
 fn mistSettle(@builtin(global_invocation_id) id:vec3u){
@@ -458,6 +459,20 @@ fn mistSettle(@builtin(global_invocation_id) id:vec3u){
   let along=dot(p.xz-m.middle,m.axis)/(1.+.5*min(1.,rel));
   let slow=smoothstep(.28,.72,noise(vec2f(mix(1.3,.8,m.tall)*along+5.3,clockCells(fallSeconds(-rel*m.life),.34,71.))));
   let burst=mix(1.,mix(.5,.15,m.tall)+mix(1.,1.7,m.tall)*slow,g.realMist.x);
+  if(g.transport.x>0.){
+    if(all(id==vec3u(0))){
+      sprayMap.low=mistField.low;
+      sprayMap.high=mistField.high;
+      sprayMap.width=dims.x;
+      sprayMap.height=dims.y;
+    }
+    var tau=toward*burst;
+    // The narrow falling veil needs closer samples than the spreading plume.
+    if(g.transport.y>0.){
+      for(var i=0;i<6;i++){tau+=.31*mistVeil(p+g.sun.xyz*(.155+.31*f32(i)));}
+    }
+    sprayMap.depth[id.x+dims.x*(id.y+dims.y*id.z)]=tau;
+  }
   textureStore(mistCalmOut,id,vec4f(toward,above,seen,burst));
 }
 

@@ -266,4 +266,11 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Bellows Below the Falls': 'Lava',
   'Through the Spokes': 'Champagne',
   'The Red Comes Back': 'Crimson',
+  // Follow the Water
+  'Check In at the Weir': 'Tropical',
+  'Room With an Aqueduct': 'Champagne',
+  'The Canal Goes Indoors': 'Ice',
+  'Fluorescent Headwaters': 'Ruins',
+  'Night Gate Seven': 'Space',
+  'First Shift at the Baths': 'Crimson',
 }

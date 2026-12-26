@@ -121,6 +121,7 @@ import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import lavaFire from './lava-fire.wgsl'
 import lavaBlaze from './lava-blaze.wgsl'
+import poolPaths from './pool-paths.wgsl'
 import pool from './pool.wgsl'
 import lakeCliffShader from './lake-cliff.wgsl'
 import snowLight from './snow-light.wgsl'
@@ -216,7 +217,7 @@ export type OpeningDetails = Record<FirstPass, boolean>
 // The pool reads mirror depth in place of the maps used only on land.
 // Apply this list both to the layout and to each wave buffer's resources.
 export function poolFrameBinding({ binding }: { binding: number }) {
-  return binding !== 11 && binding !== 14
+  return binding !== 8 && binding !== 11 && binding !== 14
 }
 
 export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain = false, initialLook: FallsLook | null = '') {
@@ -263,6 +264,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { binding: 6, visibility: F | V, buffer: { type: 'read-only-storage' } },
     { binding: 13, visibility: V | F, buffer: { type: 'read-only-storage' } },
     texture(14),
+    { ...storage(15), visibility: F },
   ]
   const globals = layoutFor(device, sceneFrame)
   const poolFrame = layoutFor(device, sceneFrame.filter(poolFrameBinding))
@@ -274,7 +276,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
   ])
-  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true)])
+  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true),
+    { ...storage(7), visibility: F },
+    { binding: 8, visibility: F, buffer: { type: 'storage' } },
+    { binding: 9, visibility: F, texture: { viewDimension: 'cube' } },
+  ])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
   const poolCover = layoutFor(device, [texture(0), texture(1, true)])
@@ -467,7 +473,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     christmas ??= shader('Christmas trees', airjetShader, scene, ...xmasShaders)
     return christmas
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, foamLace, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, foamLace, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, poolPaths, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.

@@ -31,11 +31,12 @@ import type { Terrain } from '../sim/terrain'
 
 export const fieldKey = (s: Settings) => {
   const base = sceneBase(s)
+  const route = [s.riverEnabled ? s.waterwaySource : 'off', s.waterwayEntry].join('/')
   const hall = !s.hallBypass && s.hallBays ? hallTerrain.map((key) => s[key]).join(',') : ''
   const pool = s.resortEnabled ? resortTerrain.map((key) => s[key]).join(',') : ''
-  if (base !== 'landscape') return [base, hall, pool, s.basin, s.depth, +(s.space === 'Gorge')].join('/')
+  if (base !== 'landscape') return [base, route, hall, pool, s.basin, s.depth, +(s.space === 'Gorge')].join('/')
   return [
-    s.region,
+    route, s.region,
     s.foliage ? +hasVines(s) + 2 * +hasBranches(s) : -1,
     Math.round(s.terrainSeed),
     s.plantLayout,

@@ -15,6 +15,8 @@ export interface Visit {
   /** Someone else made it, so it stays at the listener's own volume. */
   readonly shared?: boolean
   readonly loaded: Values
+  /** On reopening an edit, Reset goes back to how the earlier visit began. */
+  readonly reset?: Values
 }
 /** How a step came about, for the person reading the list. */
 export interface Origin {
@@ -50,6 +52,7 @@ interface SavedVisit {
   readonly scene: string
   readonly shared?: boolean
   readonly loaded: Values
+  readonly reset?: Values
   /** `loaded` holds everything the scene sets itself too. An update can change
    * the scene, and the visit stays as it was. Version 1.6 stored only the rest. */
   readonly whole?: true
@@ -92,8 +95,8 @@ const own = (index: number): Values => {
     ...Object.fromEntries(Object.entries(scene).filter(([key]) => !outside.has(key))),
   }
 }
-const saveVisit = ({ index, shared, loaded }: Visit): SavedVisit =>
-  ({ scene: presets[index]?.name ?? '', ...(shared ? { shared } : {}), loaded: { ...own(index), ...loaded }, whole: true })
+const saveVisit = ({ index, shared, loaded, reset }: Visit): SavedVisit =>
+  ({ scene: presets[index]?.name ?? '', ...(shared ? { shared } : {}), loaded: { ...own(index), ...loaded }, ...(reset ? { reset } : {}), whole: true })
 /** Settings can go between versions of the app. */
 const present = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))) as Values
 /** What a scene has now and did not have in 1.6: surges, more depth, or another view of its plants. */
@@ -104,14 +107,14 @@ const before = (scene: string): Values => ({
   ...(scene === 'Skógafoss' ? {} : { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }),
   ...earlierScenes[scene],
 })
-function readVisit({ scene, shared, loaded, whole }: SavedVisit): Visit {
+function readVisit({ scene, shared, loaded, reset, whole }: SavedVisit): Visit {
   const index = presetIndex(scene)
   if (index < 0) throw Error('A scene of this history is gone')
   const now = presetView(index)
   // What the scene sets now and the visit does not name was at its start.
   const start = whole ? Object.fromEntries(Object.keys(own(index)).map((key) => [key, defaults[key as keyof Settings]])) : before(scene)
   const then = Object.entries({ ...start, ...fittedLandscape, ...present(loaded) }).filter(([key, value]) => !same(value, now[key as keyof Settings]))
-  return { index, ...(shared ? { shared } : {}), loaded: Object.fromEntries(then) as Values }
+  return { index, ...(shared ? { shared } : {}), loaded: Object.fromEntries(then) as Values, ...(reset ? { reset: present(reset) } : {}) }
 }
 const same = (a: unknown, b: unknown) =>
   a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b))
@@ -255,8 +258,9 @@ export class EditHistory extends EventTarget {
   }
 
   /** Another scene is on screen. */
-  open(line: Line, index: number, now: Settings, kind: StepKind, origin: Origin = {}, at = Date.now(), shared = false) {
-    const visit = this.visit(index, now, shared)
+  open(line: Line, index: number, now: Settings, kind: StepKind, origin: Origin = {}, at = Date.now(), shared = false, start?: Settings) {
+    const reset = start && difference(now, start)
+    const visit = { ...this.visit(index, now, shared), ...(reset?.size ? { reset: reset.after } : {}) }
     line.seen = now
     const last = this.steps.get(line.at)
     // Going through the scenes one by one is one step while nothing is edited.
@@ -342,8 +346,8 @@ export class EditHistory extends EventTarget {
     return level
   }
   /** The scene as it was when it opened, to compare with. */
-  loaded({ index, loaded }: Visit, display: Settings): Settings {
-    return Object.assign(preset(index, display), loaded)
+  loaded({ index, loaded, reset }: Visit, display: Settings): Settings {
+    return Object.assign(preset(index, display), loaded, reset)
   }
   /** Where Undo goes. */
   back(line = this.line) {

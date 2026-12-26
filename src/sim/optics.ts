@@ -45,7 +45,7 @@ export const opticsControls = {
   bubbleRim: ['Lens rim', 0, 1, 0.01, ''],
 } as const
 export const opticsAdvice: Record<keyof typeof opticsDefaults, string> = {
-  rayFocus: 'Project sunlight through the moving wave grid onto the bed. Zero skips the extra GPU pass.',
+  rayFocus: 'Project sunlight through waves onto the bed. High and Ultra also light nearby rocks and cliffs. Zero skips the extra GPU pass.',
   rayDepth: 'Scale the distance a refracted ray travels to the terrain before depositing light.',
   raySpread: 'Spread the refracted sunlight across neighboring pixels to soften narrow bright lines.',
   rayPrism:

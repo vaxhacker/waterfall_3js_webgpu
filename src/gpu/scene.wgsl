@@ -303,6 +303,18 @@ fn clearOfTrees(p:vec3f)->f32{
   }
   return room;
 }
+// Share the live section with the falling sheet in every camera and shadow.
+fn waterwayPoint(p:vec3f,bank:bool)->vec3f {
+  let d=max(0.,-p.z)*select(1.,g.channel.x,bank);
+  var bed=vec3f(BRINK.x,1.95*g.cascade.y,BRINK.y);
+  if(g.channel.x>0.){bed=channelSection(d);}
+  let u=clamp(p.x,-1.,1.);
+  let x=bed.x+u*bed.y+(p.x-u)+siteCrest(.5*u,d).x;
+  var y=p.y;
+  if(bank&&p.y<0.&&p.y>=-1.7){y*=max(.12,channelDraft(d))/1.18;}
+  if(!bank&&g.hall.x>0.){y=min(y,y*clamp((g.hall.w-6.51)/2.65,.08,1.));}
+  return vec3f(x,bed.z+y,channelZ(x,d)+max(0.,p.z));
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
@@ -319,6 +331,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if((u32(g.museum.w)&1u)!=0u && (v.kind.x==6.+5.25/256. || v.kind.x==6.+12.25/256.)){
     return vec3f(0.,-80.,0.);
   }
+  if(v.kind.x==5.15625||v.kind.x==5.1875){return warp(waterwayPoint(p,v.kind.x==5.15625));}
   if(v.kind.y<0.){p=riverBank(p);}
   let kind=floor(v.kind.x);
   if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
@@ -640,6 +653,35 @@ fn waterField(p:vec2f)->vec4f {
   let a=mix(wetSample(id),wetSample(id+1),f.x);
   let b=mix(wetSample(id+n),wetSample(id+n+1),f.x);
   return mix(a,b,f.y);
+}
+// Back-project sunlight from a rock to the mean water plane. Estimate
+// the area of the ray bundle there from the local wave curvature. The
+// reflected bundle climbs nearby banks, the transmitted one lights the bed.
+fn bankCaustic(p:vec3f,n:vec3f)->f32{
+  let h=p.y-poolStage();
+  if(g.fx.w<2.||g.focusRays.x<=0.||g.sun.y<.08||abs(h)>3.||g.ice.x>=1.){return 0.;}
+  let up=vec3f(0.,1.,0.);
+  let eta=1./max(1.,g.fluid.w);
+  let ray=select(refract(-g.sun.xyz,up,eta),reflect(-g.sun.xyz,up),h>0.);
+  let facing=sat(-dot(n,ray));
+  if(facing<=0.){return 0.;}
+  let distanceToWave=h/ray.y;
+  let source=p.xz-ray.xz*distanceToWave;
+  let dx=g.pool.x/g.detail.x;
+  if(any(abs(source-vec2f(0.,g.pool.y))>vec2f(.5*g.pool.x-2.*dx))){return 0.;}
+  let v=waterField(source);
+  if(v.z<0.){return 0.;}
+  let d=vec2f(dx,0.);
+  let x=waterField(source+d);
+  let y=waterField(source+d.yx);
+  let left=waterField(source-d);
+  let back=waterField(source-d.yx);
+  if(min(min(x.z,y.z),min(left.z,back.z))<0.){return 0.;}
+  let bend=select(eta-1.,2.*g.sun.y,h>0.)*g.waves.x*distanceToWave/(dx*dx);
+  let area=1.-bend*vec2f(x.x+left.x-2.*v.x,y.x+back.x-2.*v.x);
+  let gain=max(0.,1./max(.28,abs(area.x*area.y))-1.);
+  let fade=(1.-smoothstep(1.,3.,abs(h)))*(1.-g.ice.x)*(1.-sat(v.z*g.fx.y));
+  return gain*fade*facing*g.sun.y*g.focusRays.x*select(.23,.085,h>0.);
 }
 // Each slot packs two consecutive heights, with an exposed stone and
 // a sheltered pore at each height. Interpolate before shading so a slow
@@ -1355,7 +1397,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     rough=sqrt(rough*rough+.184*icePixel);
     fine=mix(fine,.5,.78*icePixel);
   }
-  let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
+  let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned*sprayTransmission(p);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
   var skyFill=g.ambient.x;
   if(kind==0||plant){skyFill=bankSkyFill(p);}
@@ -1408,6 +1450,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     let fill=reflectedLight*warmth*mix(1.,.45+.55*l,g.bounce.w);
     lit=color*lightColor()*fill*0.38+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
     lit+=washLight;
+    if(!plant&&!fixture){lit+=color*lightColor()*l*bankCaustic(p,n);}
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
@@ -1514,6 +1557,11 @@ fn maskFilm(p:vec3f,blotch:f32,pixel:f32)->f32 {
 // buffer. A forest or a plain river never pays to compile these materials.
 fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->FoundrySurface{
   let p=v.world;
+  if(finish<=3){
+    let grain=noise(p.xy*3.+p.z)*.46+.58;
+    let base=select(select(vec3f(.21,.185,.15),vec3f(.042,.143,.083),finish==2),vec3f(.12,.065,.031),finish==3);
+    return FoundrySurface(base*grain,n,.84,.0,vec3f(0.));
+  }
   if(finish<10){return FoundrySurface(vec3f(.122,.113,.09),n,.66,.1,vec3f(0.));}
   if(finish<32){
     let s=waterfrontFinish(v.local,p,n,view,finish,v.kind.y-f32(finish),wet,px);
@@ -1570,7 +1618,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
   var rough=surface.rough;
   let metallic=surface.metalness;
-  let l=shadow(p+normalize(v.normal)*mix(.019,.005,g.stability.w));
+  let l=shadow(p+normalize(v.normal)*mix(.019,.005,g.stability.w))*sprayTransmission(p);
   let light=sat(dot(n,g.sun.xyz));
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
@@ -1930,7 +1978,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(!glacier){snow=unmelted(p)*g.ice.z*smoothstep(.31,.93,n.y+fine*.42);}
   if(g.wetPattern.x>0.){livingGlow+=wetGlow*(1.-snow);}
   if(g.wetPigments.w>0.){n=wetNormal(p,n,wetHeight*(1.-snow));}
-  let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w));
+  let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w))*sprayTransmission(p);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
   let skyLight=bankSkyFill(p)*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
@@ -1949,6 +1997,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     let spec=ggx(n,view,rough,.043);
     c=albedo*(skyLight+lightColor()*(nl*.32+leafLight)*shade)+lightColor()*spec*shade*.48;
     if(!plant){
+      c+=albedo*lightColor()*shade*bankCaustic(p,n);
       let dir=reflect(-view,n);
       let fresnel=schlick(.04,sat(dot(n,view)));
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
