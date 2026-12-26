@@ -103,9 +103,13 @@ export async function checkDesigner(page) {
         // Hold a real completed animation frame until after a drag. The
         // new camera must respond immediately and reject the stale bitmap.
         await host.evaluate(el => {
-          const worker = el.shadowRoot.querySelector('designer-screen').raster.worker
+          const raster = el.shadowRoot.querySelector('designer-screen').raster
+          const worker = raster.worker
           const show = worker.onmessage
           worker.onmessage = function (event) {
+            // The worker has finished. Do not time the test's deliberate hold
+            // as a worker stall. The real handler still clears the pending job.
+            window.clearTimeout(raster.timeout)
             this.onmessage = show
             el.deliver = () => {
               show.call(this, event)

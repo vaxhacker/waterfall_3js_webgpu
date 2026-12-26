@@ -10,7 +10,7 @@ import { prettyScene } from '../sim/shared-document'
 import { LitElement, html } from 'lit'
 import { randomScene, type Shuffle } from '../sim/config'
 import { colorHex, colorTargets } from '../sim/color'
-import { lockGroups, recipes, motionModes, shuffleDefaults, type Lock, type Recipe } from '../sim/random'
+import { lockGroups, recipes, motionModes, seedPrefix, shuffleDefaults, type Lock, type Recipe } from '../sim/random'
 import { defaults, presets, type Settings } from '../sim/settings'
 import { sceneFromPNG } from '../sim/png'
 import { emit } from './events'
@@ -147,7 +147,7 @@ export class SceneStudio extends LitElement {
   }
   private lastSeed = ''
   private freshSeed() {
-    return Math.floor(Math.random() * 2 ** 32)
+    return seedPrefix + Math.floor(Math.random() * 2 ** 32)
       .toString(36)
       .padStart(7, '0')
   }

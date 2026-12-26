@@ -118,6 +118,25 @@ test('a goal unlocks once, on the step that reaches it, and stays after a reload
   assert.deepEqual(again.earned, [])
 })
 
+test('one unlock notice per local action, even when it earns two achievements', () => {
+  const { progress, storage, earned } = open()
+  let notices = 0
+  progress.addEventListener('unlock', () => { notices++ })
+  progress.reach('skips', 9)
+  assert.equal(notices, 0)
+  progress.reach('skips', 16)
+  assert.deepEqual(earned, ['skips-10', 'skips-16'])
+  assert.equal(notices, 1)
+  const other = open(storage)
+  other.progress.did('splash')
+  progress.receive(progressKey)
+  progress.did('splash')
+  progress.startOver()
+  assert.equal(notices, 1)
+  progress.did('splash')
+  assert.equal(notices, 2)
+})
+
 test('collections count each name once, and named ones need every name', () => {
   const { progress, earned } = open()
   for (let i = 0; i < 40; i++) progress.collect('object', 'Cork')

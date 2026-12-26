@@ -1,3 +1,4 @@
+import { floorAt as terrainFloor } from '../placement/world'
 import { bendSpace } from '../sim/bent-space'
 import type { CameraRig } from '../sim/camera'
 import { riverPoint, stationWidth } from '../sim/channel'
@@ -18,7 +19,7 @@ const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(
 
 /** A full turn about the chosen point, including a single off-centre lens.
  * Evaluate the envelope once per press, never on the simulation clock. */
-function room(s: Settings) {
+export function room(s: Settings) {
   // Frozen arrangements can be very asymmetric. Their satellites stay put,
   // so measure them once instead of reserving a full orbit for each one.
   if (s.orbCount >= 1.5 && !s.orbOrbit && !s.orbRate && !s.orbPulse && !s.orbElastic && !s.orbDrift) {
@@ -107,14 +108,7 @@ function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?
   const water = floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
   let best: Placement | undefined, least = Infinity
   function floorAt(x: number, z: number, level: number, channel?: typeof bounds) {
-    let floor = level
-    if (!terrain) return floor
-    const { wide, deep } = channel ?? bounds
-    floor = Math.max(floor, terrain.footprint(x, z, wide, deep, !!channel))
-    for (const rock of terrain.rocks ?? []) {
-      if (x + wide >= rock.left && x - wide <= rock.right && Math.abs(z - rock.z) <= deep + rock.deep) floor = Math.max(floor, rock.top)
-    }
-    return floor
+    return Math.max(level, terrainFloor(terrain, x, z, channel ?? bounds, !!channel))
   }
   function weigh(name: Placement['name'], patch: Partial<Settings>, x: number, y: number, z: number, cost: number, box = bounds) {
     if (cost >= least) return

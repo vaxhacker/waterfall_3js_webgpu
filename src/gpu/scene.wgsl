@@ -231,6 +231,14 @@ fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
     material(p.xz,layer,lod).rgb*w.y+
     material(p.xy,layer,lod).rgb*w.z;
 }
+// OpenGL normals point toward negative texture V. Each projection has
+// its own tangent frame. Blend their slopes in world space, not UV space.
+fn stoneSlope(q:vec3f,w:vec3f,lod:f32)->vec3f{
+  let x=material(q.zy,1,lod).rg*2.-1.;
+  let y=material(q.xz,1,lod).rg*2.-1.;
+  let z=material(q.xy,1,lod).rg*2.-1.;
+  return vec3f(0.,x.y,x.x)*w.x+vec3f(y.x,0.,-y.y)*w.y+vec3f(z,0.)*w.z;
+}
 // Use the analytic velocity of the two gust harmonics, tip flutter
 // and travel along the stem. This keeps speed uniform at pause and
 // independent of the display refresh rate. The fan adds steady bend.
@@ -295,6 +303,18 @@ fn clearOfTrees(p:vec3f)->f32{
   }
   return room;
 }
+// Share the live section with the falling sheet in every camera and shadow.
+fn waterwayPoint(p:vec3f,bank:bool)->vec3f {
+  let d=max(0.,-p.z)*select(1.,g.channel.x,bank);
+  var bed=vec3f(BRINK.x,1.95*g.cascade.y,BRINK.y);
+  if(g.channel.x>0.){bed=channelSection(d);}
+  let u=clamp(p.x,-1.,1.);
+  let x=bed.x+u*bed.y+(p.x-u)+siteCrest(.5*u,d).x;
+  var y=p.y;
+  if(bank&&p.y<0.&&p.y>=-1.7){y*=max(.12,channelDraft(d))/1.18;}
+  if(!bank&&g.hall.x>0.){y=min(y,y*clamp((g.hall.w-6.51)/2.65,.08,1.));}
+  return vec3f(x,bed.z+y,channelZ(x,d)+max(0.,p.z));
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
@@ -311,6 +331,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if((u32(g.museum.w)&1u)!=0u && (v.kind.x==6.+5.25/256. || v.kind.x==6.+12.25/256.)){
     return vec3f(0.,-80.,0.);
   }
+  if(v.kind.x==5.15625||v.kind.x==5.1875){return warp(waterwayPoint(p,v.kind.x==5.15625));}
   if(v.kind.y<0.){p=riverBank(p);}
   let kind=floor(v.kind.x);
   if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
@@ -633,6 +654,35 @@ fn waterField(p:vec2f)->vec4f {
   let b=mix(wetSample(id+n),wetSample(id+n+1),f.x);
   return mix(a,b,f.y);
 }
+// Back-project sunlight from a rock to the mean water plane. Estimate
+// the area of the ray bundle there from the local wave curvature. The
+// reflected bundle climbs nearby banks, the transmitted one lights the bed.
+fn bankCaustic(p:vec3f,n:vec3f)->f32{
+  let h=p.y-poolStage();
+  if(g.fx.w<2.||g.focusRays.x<=0.||g.sun.y<.08||abs(h)>3.||g.ice.x>=1.){return 0.;}
+  let up=vec3f(0.,1.,0.);
+  let eta=1./max(1.,g.fluid.w);
+  let ray=select(refract(-g.sun.xyz,up,eta),reflect(-g.sun.xyz,up),h>0.);
+  let facing=sat(-dot(n,ray));
+  if(facing<=0.){return 0.;}
+  let distanceToWave=h/ray.y;
+  let source=p.xz-ray.xz*distanceToWave;
+  let dx=g.pool.x/g.detail.x;
+  if(any(abs(source-vec2f(0.,g.pool.y))>vec2f(.5*g.pool.x-2.*dx))){return 0.;}
+  let v=waterField(source);
+  if(v.z<0.){return 0.;}
+  let d=vec2f(dx,0.);
+  let x=waterField(source+d);
+  let y=waterField(source+d.yx);
+  let left=waterField(source-d);
+  let back=waterField(source-d.yx);
+  if(min(min(x.z,y.z),min(left.z,back.z))<0.){return 0.;}
+  let bend=select(eta-1.,2.*g.sun.y,h>0.)*g.waves.x*distanceToWave/(dx*dx);
+  let area=1.-bend*vec2f(x.x+left.x-2.*v.x,y.x+back.x-2.*v.x);
+  let gain=max(0.,1./max(.28,abs(area.x*area.y))-1.);
+  let fade=(1.-smoothstep(1.,3.,abs(h)))*(1.-g.ice.x)*(1.-sat(v.z*g.fx.y));
+  return gain*fade*facing*g.sun.y*g.focusRays.x*select(.23,.085,h>0.);
+}
 // Each slot packs two consecutive heights, with an exposed stone and
 // a sheltered pore at each height. Interpolate before shading so a slow
 // drawdown never exposes the 6 cm sample grid as horizontal steps.
@@ -906,6 +956,7 @@ fn bankSkyFill(p:vec3f)->f32 {
   var fine=.5;
   var blotch=.5;
   var skin=vec3f(0.);
+  var rockRelief=0.;
   let bloom=flower&&g.living.w>0.&&ribbon&&part==1.;
   if(bloom){
     let pos=vec3f(v.local.xy,v.local.z+4.);
@@ -1042,25 +1093,42 @@ fn bankSkyFill(p:vec3f)->f32 {
       w/=max(0.001,w.x+w.y+w.z);
       let base=pow(triplanar(q,w,0,lod),vec3f(2.2));
       let arm=triplanar(q,w,2,lod);
-      var bump=triplanar(q,w,1,lod)*2.-1.;
-      let axes=vec3f(w.z+w.y,w.x+w.z,w.y+w.x);
+      var tangent=stoneSlope(q,w,lod);
+      let photo=(g.style.x==3.||g.style.x==4.)&&kind==0&&!atLake();
+      var fracture=.5;
+      // Blue in the normal map holds a second scan, at outcrop scale.
+      // The small startup sheet has only the original two normal channels.
+      if(photo&&(u32(g.materials.x)&2u)!=0u&&textureDimensions(rockMaps).x>256u){
+        let bed=q*vec3f(.39,.55,.39)+vec3f(.17,.21,.62)+.043*(blotch-.5);
+        fracture=triplanar(bed,w,1,lod-1.1).b;
+        let cleft=smoothstep(.16,.5,fracture);
+        rockRelief=(.014*cleft+.012*fracture)*g.finishDetail.x*(1.-.85*moss);
+      }
       if(g.style.x==4.||g.style.x==FANTASY){
         // Offset the secondary grain in each axis. Preserve the original
         // stone hue and break up tiled cracks with a larger mineral layer.
         let detailQ=q*3.63+vec3f(.52,.36,.82);
         let gain=g.finishDetail.y*(1.-smoothstep(4.5,7.2,lod));
         let micro=triplanar(detailQ,w,0,lod+1.86);
-        let strata=triplanar(q*.32+.13,w,5,lod-1.64);
-        bump+=.46*gain*(triplanar(detailQ,w,1,lod+1.86)*2.-1.);
+        // The boulder scan is a UV atlas with black gutters, not a tile.
+        let strata=triplanar(q*.32+.13,w,0,lod-1.64);
+        tangent+=.46*gain*stoneSlope(detailQ,w,lod+1.86);
         color*=max(vec3f(.45),1.+gain*(micro-.32));
         color*=mix(vec3f(1.),.75+.8*strata,.48*g.finishDetail.y);
       }
-      let tangent=vec3f(bump.x*axes.x,-bump.y*axes.y,(bump.x*w.x+bump.y*w.y));
+      tangent-=n*dot(n,tangent);
       n=normalize(n+tangent*.84*g.finishDetail.x*(1.-.52*smoothstep(3.,6.,lod)));
       let reflectance=base*(bedColor()*5.6+0.21)*mix(vec3f(1.),color/max(.025,dot(color,vec3f(.333))),.11);
       let growth=mossTint*vec3f(.71,.88,.62)*smoothstep(0.18,0.65,base.g+0.21);
       color=mix(color,mix(reflectance,growth,moss*0.83)*arm.r*(1.-wet*0.48),0.8);
       rough=mix(max(0.35,arm.g),.18+.17*smoothstep(2.,6.,lod),wet);
+      if(photo){
+        let open=smoothstep(.16,.52,fracture);
+        let weather=vec3f(1.1,1.,.88)*(.58+.83*fracture);
+        color*=mix(weather*mix(.32,1.09,open),vec3f(1.),moss*.85);
+        if(moss>0.){color*=1.+.8*moss*mossGrain(p,w,footprint);}
+        rough=mix(rough,.68,.45*(1.-open));
+      }
       if((g.style.x==3.||g.style.x==4.)&&g.scene.x==0.){
         let pile=moss*g.carpet.w*(1.-smoothstep(.004,.024,footprint));
         color*=1.+pile*(.37*spots.x+.26*spots.y+.31*(stone-.5));
@@ -1318,7 +1386,9 @@ fn bankSkyFill(p:vec3f)->f32 {
       n=detail.normal;
     }
   }
-  if(g.wetPigments.w>0.||g.living.w>0.){n=wetNormal(p,n,wetHeight);}
+  if(g.wetPigments.w>0.||g.living.w>0.||g.style.x==3.||g.style.x==4.){
+    n=wetNormal(p,n,wetHeight+rockRelief*(1.-snow));
+  }
   // Unresolved facets on the distant ice rim should share a broad lobe.
   // Approach the geometric normal as a pixel outgrows the crystal grain.
   if(kind==0 && g.scene.x==1. && g.style.x==FANTASY){
@@ -1327,7 +1397,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     rough=sqrt(rough*rough+.184*icePixel);
     fine=mix(fine,.5,.78*icePixel);
   }
-  let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
+  let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned*sprayTransmission(p);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
   var skyFill=g.ambient.x;
   if(kind==0||plant){skyFill=bankSkyFill(p);}
@@ -1340,6 +1410,27 @@ fn bankSkyFill(p:vec3f)->f32 {
   }
   if(!plant && (g.style.x==3.||g.style.x==4.)){
     rough=wetLobe(rough,max(wet,film),n,view,footprint,variance);
+  }
+  // Wet stone beside a falling sheet catches a broad reflection of its
+  // white face. Break the film over exposed grains and in dry patches.
+  var washLight=vec3f(0.);
+  let waterLight=cascadeDetail();
+  if(kind==0&&g.scene.x==0.&&g.fx.x>0.&&waterLight>0.&&p.y<6.2){
+    let near=1.-smoothstep(.0,2.65,fallsAway(p,.7));
+    let spray=sat(g.fx.z*g.fx.x)*near;
+    let splash=near*sat(max(wet,spray))*waterLight*(1.-snow)*(1.-smoothstep(5.4,6.2,p.y));
+    let pores=smoothstep(.19,.74,.59*blotch+.41*fine);
+    let glaze=splash*(.28+.72*pores);
+    rough=mix(rough,max(.12,.64*rough),glaze);
+    color*=1.-.45*glaze;
+    let reach=g.impactAxis.w*(1.48+.75*sqrt(max(0.,g.fluid.x)/10.5));
+    let sheet=vec3f(BRINK.x+.38*g.jetFlight.x,p.y,BRINK.z+reach*sqrt(sat(1.-p.y/BRINK.y)));
+    let ray=sheet-p;
+    let toward=ray*inverseSqrt(max(.01,dot(ray,ray)));
+    let face=sat(dot(n,toward));
+    let shine=pow(sat(dot(reflect(-view,n),toward)),6.);
+    let fill=paleLight(skyTint()+.18*l*lightColor());
+    washLight=glaze*face*fill*(.27*color+shine*(.055+.19*schlick(.04,sat(dot(n,view)))));
   }
   let rim=pow(1.-sat(dot(n,view)),3.);
   var lit=vec3f(0.);
@@ -1358,6 +1449,8 @@ fn bankSkyFill(p:vec3f)->f32 {
     // Sun against shade takes from the fill where the sun does not reach.
     let fill=reflectedLight*warmth*mix(1.,.45+.55*l,g.bounce.w);
     lit=color*lightColor()*fill*0.38+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
+    lit+=washLight;
+    if(!plant&&!fixture){lit+=color*lightColor()*l*bankCaustic(p,n);}
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
@@ -1464,6 +1557,11 @@ fn maskFilm(p:vec3f,blotch:f32,pixel:f32)->f32 {
 // buffer. A forest or a plain river never pays to compile these materials.
 fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->FoundrySurface{
   let p=v.world;
+  if(finish<=3){
+    let grain=noise(p.xy*3.+p.z)*.46+.58;
+    let base=select(select(vec3f(.21,.185,.15),vec3f(.042,.143,.083),finish==2),vec3f(.12,.065,.031),finish==3);
+    return FoundrySurface(base*grain,n,.84,.0,vec3f(0.));
+  }
   if(finish<10){return FoundrySurface(vec3f(.122,.113,.09),n,.66,.1,vec3f(0.));}
   if(finish<32){
     let s=waterfrontFinish(v.local,p,n,view,finish,v.kind.y-f32(finish),wet,px);
@@ -1520,7 +1618,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
   var rough=surface.rough;
   let metallic=surface.metalness;
-  let l=shadow(p+normalize(v.normal)*mix(.019,.005,g.stability.w));
+  let l=shadow(p+normalize(v.normal)*mix(.019,.005,g.stability.w))*sprayTransmission(p);
   let light=sat(dot(n,g.sun.xyz));
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
@@ -1760,6 +1858,10 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       let fleck=textureSampleLevel(grain,linear,(p.xy+p.z*vec2f(.73,.39))*.16,0.).xyz-.5;
       let spread=smoothstep(.29,.72,mossPatch*.57+fine*.34+.18*(1.-value)+.12*pile*fleck.y);
       carpet*=smoothstep(-.08,.34,p.y)*(.27+spread*.48+.26*slope);
+      if(carpet>0.){
+        let w=v.n*v.n;
+        moss*=1.+mossGrain(p,w*w/max(.0001,dot(w,w)),footprint);
+      }
       moss*=vec3f(1.12,.98,.87)*(.61+.87*value+pile*(.4*fleck.y+.31*fleck.x));
       n=normalize(n+fleck*.44*pile*carpet);
       rough=mix(rough,max(.62,rough),carpet*.63);
@@ -1876,7 +1978,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(!glacier){snow=unmelted(p)*g.ice.z*smoothstep(.31,.93,n.y+fine*.42);}
   if(g.wetPattern.x>0.){livingGlow+=wetGlow*(1.-snow);}
   if(g.wetPigments.w>0.){n=wetNormal(p,n,wetHeight*(1.-snow));}
-  let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w));
+  let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w))*sprayTransmission(p);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
   let skyLight=bankSkyFill(p)*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
@@ -1895,6 +1997,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     let spec=ggx(n,view,rough,.043);
     c=albedo*(skyLight+lightColor()*(nl*.32+leafLight)*shade)+lightColor()*spec*shade*.48;
     if(!plant){
+      c+=albedo*lightColor()*shade*bankCaustic(p,n);
       let dir=reflect(-view,n);
       let fresnel=schlick(.04,sat(dot(n,view)));
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);

@@ -6,6 +6,7 @@ import { hasLakeCliff } from './lake-cliff'
 import { machineExcavated } from './machines'
 import { jetSection } from './nappe'
 import { acrossAt, center, crestReach, riverSection as section, shaped, shift, upstreamDistance } from './river-line'
+import { sceneBase } from './scene-base'
 import { slides } from './rock-slide'
 import type { Settings } from './settings'
 
@@ -94,7 +95,7 @@ export function lipDraft(s: Settings) {
  * the stones of the rim. A dam, a lake cliff, a rock slide and land that a city
  * or a machine has cut away have edges of their own. */
 export function lipRun(s: Settings) {
-  return s.riverEnabled || s.region === 'Power station' || hasLakeCliff(s) || slides(s) ||
+  return sceneBase(s) !== 'landscape' || s.riverEnabled || s.region === 'Power station' || hasLakeCliff(s) || slides(s) ||
     s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s) || (!s.hallBypass && s.hallBays > 0) ? 0 : 3.3
 }
 

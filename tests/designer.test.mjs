@@ -315,6 +315,7 @@ test('the Designer skips only identical physical frames, including mutable trans
   settings.audioBeat++
   assert.deepEqual(frame(), initial, 'unrelated automation')
   for (const [source, key] of [
+    [settings, 'hallCut'], [settings, 'resortReplace'],
     [transit.profile, 8], [transit, 'seconds'], [transit, 'cycles'], [gate, 'release'],
     [view, 'yaw'], [view, 'zoom'], [settings, 'fluidity'], [settings, 'wind'], [settings, 'gasPressure'],
     [settings, 'fallTwist'], [settings, 'lipRocks'], [settings, 'jetAir'], [settings, 'jetLaunch'], [settings, 'jetDrag'],
@@ -324,6 +325,9 @@ test('the Designer skips only identical physical frames, including mutable trans
     assert.notDeepEqual(frame(), initial, String(key))
     source[key] = before
   }
+  settings.resortEnabled = !settings.resortEnabled
+  assert.notDeepEqual(frame(), initial, 'switching the pool changes the lip')
+  settings.resortEnabled = !settings.resortEnabled
   assert.notDeepEqual(frame(1, { x: 4, y: 9 }), initial)
   assert.notDeepEqual(frame(1, undefined, 'Spray'), initial)
   const fallback = (time) => m.designerFrame(settings, 'Shape', 640, 324, view, time)
@@ -337,6 +341,9 @@ test('playback sends physical inputs only and projects the same water as the imm
     ...Object.values(waterfallPrograms),
     { sideJets: 1, jetSpray: 20, riverEnabled: false },
     { lipRocks: 92, riverEnabled: true },
+    { lipRocks: 92, riverEnabled: false, resortEnabled: true, resortReplace: 0 },
+    { lipRocks: 92, riverEnabled: false, resortEnabled: true, resortReplace: 1 },
+    { lipRocks: 92, riverEnabled: false, hallBypass: false, hallBays: 2, hallCut: 2 },
     { worksEnabled: true, fallDirection: 1, fallDelay: .17, slideRun: 4 },
     { riverEnabled: true, riverLinked: true, riverDepth: 1, riverWidth: 7, riverSpeed: 1.6, flow: 2 },
     { riverEnabled: true, riverLinked: true, flow: 0, fallDelay: 1 },

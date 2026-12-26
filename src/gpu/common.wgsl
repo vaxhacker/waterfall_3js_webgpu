@@ -319,8 +319,44 @@ struct Globals {
   shroomPattern:vec4f, // rings, stripes, repeats, accent hue
   shroomDance:vec4f, // sway, breath, tempo, synchrony
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
+  previousWater:mat4x4f,
+  paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
+  transport:vec4f, // volumetric sunlight, falling veil, reserved
 }
 @group(0) @binding(0) var<uniform> g: Globals;
+struct SprayDepth {
+  low:vec3f, width:u32,
+  high:vec3f, height:u32,
+  depth:array<f32>,
+}
+@group(0) @binding(15) var<storage,read> sprayDepth:SprayDepth;
+fn spraySlice(i:u32,w:u32,f:vec2f)->f32{
+  let a=mix(sprayDepth.depth[i],sprayDepth.depth[i+1u],f.x);
+  let b=mix(sprayDepth.depth[i+w],sprayDepth.depth[i+w+1u],f.x);
+  return mix(a,b,f.y);
+}
+// Continue a receiver's sun ray to the plume boundary when it starts
+// outside the volume. Interpolate optical depth before exponentiation.
+fn sprayTransmission(p:vec3f)->f32{
+  if(g.transport.x==0.||g.sun.y<=0.){return 1.;}
+  let lo=sprayDepth.low;
+  let hi=sprayDepth.high;
+  let inv=1./select(g.sun.xyz,vec3f(.000001),abs(g.sun.xyz)<vec3f(.000001));
+  let entry=min((lo-p)*inv,(hi-p)*inv);
+  let t=max(0.,max(entry.x,max(entry.y,entry.z)));
+  let uv=(p+t*g.sun.xyz-lo)/max(hi-lo,vec3f(.001));
+  if(any(abs(uv-.5)>vec3f(.5001))){return 1.;}
+  let w=sprayDepth.width;
+  let h=sprayDepth.height;
+  if(w<2u||h<2u){return 1.;}
+  let dims=vec3f(vec3u(w,h,arrayLength(&sprayDepth.depth)/(w*h)));
+  let q=clamp(uv*dims-.5,vec3f(0.),dims-1.);
+  let cell=vec3u(min(q,dims-2.));
+  let f=q-vec3f(cell);
+  let i=cell.x+w*(cell.y+h*cell.z);
+  let tau=mix(spraySlice(i,w,f.xy),spraySlice(i+w*h,w,f.xy),f.z);
+  return exp(-min(4.,max(0.,tau)));
+}
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
 fn atLake()->bool{return g.style.w==14.;}
 // The banks hold the power station, the pyramids, the bamboo or the altar. Any
@@ -472,6 +508,12 @@ fn poolSwell(p:vec2f)->vec3f {
 }
 fn openWater()->f32 {
   return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
+}
+// Extra light transport on clean, moving water in Ultra photorealistic.
+// A partial ice cover or liquid blend gradually takes the effect away.
+fn cascadeDetail()->f32{
+  if(g.style.x!=4.||g.post.w<1.||g.stainForm.x>0.){return 0.;}
+  return openWater()*(1.-whiteIce())*sat(5.*abs(g.cascadePhase.z));
 }
 // Scenes that leave Real falls at zero draw the falls with this off, so that
 // they do not pay for it.

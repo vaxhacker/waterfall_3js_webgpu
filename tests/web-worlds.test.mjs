@@ -7,6 +7,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { tours, cueSettings } from './src/sim/tours'
+      export { ShotPath } from './src/sim/shot'
+      export { SuspendedField, sphereStride, headerLength } from './src/sim/suspended'
       export { OpticalClock } from './src/sim/optics'
       export { CameraRig } from './src/sim/camera'
       export { presets, preset, defaults, controls } from './src/sim/settings'
@@ -33,6 +36,7 @@ const {
   controls,
   CameraRig,
   OpticalClock,
+  tours, cueSettings, ShotPath, SuspendedField, sphereStride, headerLength,
   validateSettings,
   assignable,
   sceneRecipe,
@@ -303,5 +307,55 @@ test('Jupiter stays inside a 4:3 view throughout a complete camera drift', () =>
         .applyMatrix4(rig.vp)
       assert.ok(Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98)
     }
+  }
+})
+
+test('Nine Hours per Frame keeps the chrome clear of the pavilion in both moving shots', () => {
+  // Tangent of the angle to the outer edge of a sphere. The same
+  // construction works horizontally and vertically in camera space.
+  const edge = (x, depth, r) => Math.tan(Math.atan2(x, depth) + Math.asin(r / Math.hypot(x, depth)))
+  const cues = tours.find(tour => tour.name === 'Please Stand By').cues.filter(c => c.scene === 'Nine Hours per Frame')
+  assert.deepEqual(cues.map(c => cueSettings(c, defaults).orbCount), [1, 10])
+  const up = new Vector3(0, 1, 0)
+  for (const cue of cues) {
+    const s = cueSettings(cue, defaults)
+    const rig = new CameraRig(), path = new ShotPath(), field = new SuspendedField()
+    const origin = new Vector3(s.vrShrineX, 0, s.vrShrineZ)
+    const structure = vertices(pavilion(), 0).filter(v => v.y >= 0)
+      .map(v => v.applyAxisAngle(up, -s.vrMachYaw * Math.PI / 180).multiplyScalar(s.vrTemple).add(origin))
+    rig.frame(s)
+    const point = new Vector3()
+    // Sample the tighter 4:3 gate including the underlying Drift motion.
+    // A 16:9 window widens the same frustum on both sides.
+    let gap = Infinity, extent = 0
+    for (let i = 0; i <= 180; i++) {
+      const t = i / 180
+      if (i) path.advance(rig, s, cue.shot, (i - 1) / 180, t)
+      rig.arrival = cue.hold * t
+      rig.clock = rig.arrival * s.drift
+      rig.update(4 / 3, s.fov, 0, s)
+      let right = -Infinity
+      for (const v of structure) {
+        const x = point.copy(v).applyMatrix4(rig.vp).x
+        right = Math.max(right, x)
+        extent = Math.max(extent, Math.abs(x))
+      }
+      field.update(s, rig.arrival)
+      for (let j = 0; j < s.orbCount; j++) {
+        const offset = headerLength + j * sphereStride
+        const center = point.fromArray(field.data, offset).applyMatrix4(rig.camera.matrixWorldInverse)
+        const r = Math.max(field.data[offset + 3], field.data[offset + 4])
+        // Bound the whole sphere, including its pulse, in camera space.
+        const left = -edge(-center.x, -center.z, r)
+        const scale = rig.camera.projectionMatrix.elements[0]
+        gap = Math.min(gap, left * scale - right)
+        extent = Math.max(extent,
+          edge(Math.abs(center.x), -center.z, r) * scale,
+          edge(Math.abs(center.y), -center.z, r) * rig.camera.projectionMatrix.elements[5],
+        )
+      }
+    }
+    assert.ok(gap > 0.1, `${s.orbCount} spheres, pavilion clearance ${gap / 2} of frame`)
+    assert.ok(extent < 0.98, `${s.orbCount} spheres, image extent ${extent}`)
   }
 })

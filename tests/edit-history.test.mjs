@@ -193,23 +193,39 @@ test('an update that changes a scene leaves the history of it as it was', () => 
 test('a history from version 1.6 keeps the falls and the view its scenes had then', () => {
   const kept = (scene, loaded = {}) => EditHistory.restore({ root: { scene, loaded }, began: 0, count: 1, at: 1, tip: 1 },
     [{ id: 1, parent: 0, at: 0, kind: 'edit', before: { bloom: 33 }, after: { bloom: 55 }, origin: {} }], preset(0))
-  const calm = { realSurges: 0, realHeight: 6.4, realPace: 0, surgeKind: m.defaults.surgeKind, surgeRate: 1 }
+  const fitted = { resortReplace: 0, hallCut: 1 }
+  const calm = { ...fitted, realSurges: 0, realHeight: 6.4, realPace: 0, surgeKind: m.defaults.surgeKind, surgeRate: 1 }
   const some = (s, like) => Object.fromEntries(Object.keys(like).map((key) => [key, s[key]]))
   for (const name of ['Jade Monsoon', 'Niagara · Horseshoe Falls', 'The Glass Is Falling']) {
     assert.equal(preset(named(name)).realSurges, name === 'Niagara · Horseshoe Falls' ? .42 : 1, name)
     for (const id of [0, 1]) assert.deepEqual(some(kept(name).state(id, preset(0)), calm), calm, name)
   }
   matches(kept('Jade Monsoon').state(1, preset(0)), { ...preset(named('Jade Monsoon')), bloom: 55, ...calm, ...some(m.defaults, { surgeSize: 1 }) })
-  matches(kept('Skógafoss').state(0, preset(0)), preset(named('Skógafoss')), 'it had surges already')
+  matches(kept('Skógafoss').state(0, preset(0)), { ...preset(named('Skógafoss')), ...fitted }, 'it had surges already')
   matches(kept('Jade Monsoon', { realSurges: .5 }).state(0, preset(0)), { ...preset(named('Jade Monsoon')), ...calm, realSurges: .5, surgeSize: 1 })
   const hemp = { frameRadius: 6.1, focus: 5.6, aperture: 20, hempForm: 'Classic fans', hempFlower: 72, ao: true }
   assert.deepEqual(some(kept('Hemp Garden').state(1, preset(0)), hemp), hemp)
   const bronze = kept('The Bronze Meridian', { flow: 9 }).state(0, preset(0))
-  matches(bronze, { ...m.defaults, ...m.formerSettings['The Bronze Meridian'], flow: 9 }, 'a scene that was taken out')
+  matches(bronze, { ...m.defaults, ...fitted, ...m.formerSettings['The Bronze Meridian'], flow: 9 }, 'a scene that was taken out')
   const flat = { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 }
   for (const name of ['The Sunken Forum', 'River Glass', 'The Only Warm Thing']) {
     assert.ok(preset(named(name)).contactShade, name)
     assert.deepEqual(some(kept(name).state(0, preset(0)), flat), flat, name)
+  }
+})
+
+test('history before standalone pools keeps the banks when undoing a control change', () => {
+  const scene = 'Open All Winter', now = preset(named(scene))
+  const loaded = { ...now, hallCut: 1 }
+  delete loaded.resortReplace
+  const visit = value => EditHistory.restore({ root: { scene, loaded: value, whole: true }, began: 0, count: 1, at: 1, tip: 1 },
+    [{ id: 1, parent: 0, at: 0, kind: 'edit', before: { bloom: 33 }, after: { bloom: 55 }, origin: {} }], now)
+  for (const id of [0, 1]) {
+    const old = visit(loaded).state(id, now)
+    assert.equal(old.resortEnabled, true)
+    assert.deepEqual([old.resortReplace, old.hallCut], [0, 1])
+    const fresh = visit(now).state(id, now)
+    assert.deepEqual([fresh.resortReplace, fresh.hallCut], [1, 2])
   }
 })
 

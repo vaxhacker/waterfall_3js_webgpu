@@ -103,7 +103,7 @@ test('legacy patches keep the dock, wheel and live routes and discard retired se
   // An old patch only contains the values the visitor changed. It still
   // uses the water that Hidden Sanctuary had when the patch was written.
   const archived = {
-    ...clean,
+    ...clean, hallCut: 1, resortReplace: 0,
     spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
   }
   assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), archived)

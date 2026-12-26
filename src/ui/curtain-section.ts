@@ -36,6 +36,10 @@ type Layer = { image: OffscreenCanvas; c: OffscreenCanvasRenderingContext2D; ink
 /** One step of a picture: its layer, how strongly, and its stretch. */
 type Place = readonly [name: LayerName, alpha: number, stretch?: readonly number[]]
 
+// Only the eight immutable layers can be shared. A closed window should
+// never pin its canvases in memory, especially on a high-DPI screen.
+let lastPrint: WeakRef<Map<LayerName, Layer>> | undefined
+
 /** The falls on the WHITEWATER face, with four grips on the water. The
  * picture follows the live values. The grips stand at the authored ones, so a
  * drag never picks up automation.
@@ -70,7 +74,7 @@ export class CurtainSection extends LitElement {
   private ratio = 0
   private shown = ''
   private job: Generator<void> | undefined
-  private frame = 0
+  private timer = 0
   private gesture: { id: number; key: Grip; x: number; y: number; from: number; scale: number } | undefined
   private readonly meter = new VisibleMeter(this, 33, () => {
     if (!this.settings) return false
@@ -80,6 +84,8 @@ export class CurtainSection extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback()
+    // Let the driver compile all three passes during the first layout.
+    cobaltWater()
     this.motion.addEventListener('change', this.restart)
     this.shown = ''
   }
@@ -99,9 +105,9 @@ export class CurtainSection extends LitElement {
   }
 
   private discard() {
-    cancelAnimationFrame(this.frame)
+    clearTimeout(this.timer)
     this.job = undefined
-    this.frame = 0
+    this.timer = 0
     this.pictures.clear()
     this.shown = ''
   }
@@ -113,8 +119,14 @@ export class CurtainSection extends LitElement {
     return { image, c, ink: new CobaltInk(c, face), key: '' }
   }
 
-  /** The still pictures, the quick ones first. A layer shows once it is done. */
+  /** Build off screen. The live sheet, pool and plume belong to this window. */
   private *build(face: CobaltFace) {
+    const print = lastPrint?.deref()
+    const paper = print?.get('ground')?.image
+    if (print && paper?.width === Math.round(face.width * this.ratio) && paper.height === Math.round(face.height * this.ratio)) {
+      for (const [name, layer] of print) this.pictures.set(name, layer)
+      return
+    }
     const ground = this.layer(face), plain = this.layer(face)
     ground.ink.ground()
     plain.ink.plain()
@@ -135,17 +147,21 @@ export class CurtainSection extends LitElement {
       layer.key = 'done'
       this.pictures.set(name, layer)
     }
+    lastPrint = new WeakRef(new Map(this.pictures))
   }
   private readonly work = () => {
-    this.frame = 0
+    this.timer = 0
     if (!this.meter.shown) return
-    const end = performance.now() + 6
+    this.advance()
+    this.refresh()
+  }
+  private advance() {
+    const end = performance.now() + 8
     while (this.job && performance.now() < end) {
       if (!this.job.next().done) continue
       this.job = undefined
       break
     }
-    this.refresh()
   }
 
   private refresh() {
@@ -154,17 +170,27 @@ export class CurtainSection extends LitElement {
     const get = requiredElements(this.renderRoot)
     const art = get<HTMLCanvasElement>('#art'), mist = get<HTMLCanvasElement>('#spray')
     const ratio = Math.min(2, Math.max(1, window.devicePixelRatio))
-    if (ratio !== this.ratio || art.width !== Math.round(face.width * ratio)) {
+    if (ratio !== this.ratio) {
       this.discard()
       this.ratio = ratio
-      for (const canvas of [art, mist]) {
-        canvas.width = Math.round(face.width * ratio)
-        canvas.height = Math.round(face.height * ratio)
-      }
     }
     if (!this.pictures.size) {
-      this.job ??= this.build(face)
-      this.job.next()
+      this.job = this.build(face)
+      this.advance()
+    }
+    // No partial frames or repeated composites while the static ink or
+    // WebGL programs are in flight. Without WebGL the ink stands alone.
+    if (this.job || (!cobaltWater() && waterComes())) {
+      // Static layers need no display frame between slices. Yield to input
+      // between them, then poll an unfinished GL link at display cadence.
+      this.timer ||= window.setTimeout(this.work, this.job ? 0 : 16)
+      return
+    }
+    // Resizing clears a canvas. Keep the previous picture until this one can replace it.
+    const width = Math.round(face.width * ratio), height = Math.round(face.height * ratio)
+    for (const canvas of [art, mist]) {
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
     }
     const s = this.live ?? settings
     const time = this.readTime?.() ?? 0
@@ -172,9 +198,8 @@ export class CurtainSection extends LitElement {
     // The last water keeps falling after the tap closes.
     const speeds = Array.from({ length: wetSteps }, (_, i) => surface.station(i / (wetSteps - 1)).speed)
     const wet = speeds.map((speed) => near(limit((speed - .05) / .3), .125))
-    this.due = false
     this.compose(art, face, s, wet)
-    if ((this.job || this.due) && !this.frame) this.frame = requestAnimationFrame(this.work)
+    this.toggleAttribute('painted', true)
 
     const g = mist.getContext('2d')
     if (!g) return
@@ -190,16 +215,11 @@ export class CurtainSection extends LitElement {
   }
 
   /** Water that depends on a value, from the shader. */
-  /** Some of the water is still waiting for the driver. */
-  private due = false
   private pour(pass: WaterPass, face: CobaltFace, levels: WaterLevels, wet: readonly number[], key: string) {
     let layer = this.pictures.get(pass)
     if (layer?.key === key) return
     const water = cobaltWater()
-    if (!water) {
-      this.due ||= waterComes()
-      return
-    }
+    if (!water) return
     layer ??= this.layer(face)
     this.pictures.set(pass, layer)
     layer.key = key

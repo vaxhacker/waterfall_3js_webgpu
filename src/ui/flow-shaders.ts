@@ -2,8 +2,8 @@ import { linePoints } from './flow-lines'
 
 /** The three inks of the chart: water, a line on it, and the falls. */
 const inks = `
-const vec3 deep = vec3(.765, .890, .930), shoal = vec3(.585, .795, .872), foamy = vec3(.985, .995, 1.);
-const vec3 funnelInk = vec3(.082, .345, .510), calmInk = vec3(.255, .510, .659), fastInk = vec3(.035, .137, .270);
+const vec3 deep = vec3(.752, .909, .947), shoal = vec3(.440, .763, .862), foamy = vec3(.985, .995, 1.);
+const vec3 funnelInk = vec3(.055, .311, .491), calmInk = vec3(.137, .436, .609), fastInk = vec3(.035, .137, .270);
 `
 
 export const waterVertex = `#version 300 es
@@ -78,7 +78,7 @@ void main() {
   vec2 along = foot.zw - foot.xy;
   float fallen = clamp((p.y - lip.y) / max(.05, .5 * (foot.y + foot.w) - lip.y), 0., 1.);
   float inside = abs(p.x - mix(lip.x, .5 * (foot.x + foot.z), fallen)) - mix(lip.z, lip.w, fallen * fallen);
-  c = mix(c, calmInk, .72 * min(1., 2. * landing) * smoothstep(.12, -.1, inside) * smoothstep(-.1, .04, p.y - lip.y) * smoothstep(1., .55, fallen));
+  c = mix(c, calmInk, .72 * min(1., 2. * landing) * (1. - smoothstep(-.1, .12, inside)) * smoothstep(-.1, .04, p.y - lip.y) * (1. - smoothstep(.55, 1., fallen)));
   // Where they land the water is white, and calms on its way out.
   float u = clamp(dot(p - foot.xy, along) / max(1e-5, dot(along, along)), -.06, 1.06), away = length(p - foot.xy - u * along);
   float churn = noise(p * 5.1 + places.xy * 1.6) + .5 * noise(p * 11. + places.xy * 2.7);

@@ -776,7 +776,9 @@ test('saved UI palette, LFO mappings and effect controls survive round-trip and 
   assert.deepEqual(restoreScene(text, rig, sim).settings, profile)
   const old = JSON.parse(text)
   for (const k of Object.keys(motionDefaults)) delete old.settings[k]
-  assert.deepEqual(restoreScene(JSON.stringify(old), rig, sim).settings, s)
+  // Old files fit rooms and pools to their banks. A new edit saves its choice.
+  delete old.settings.resortReplace
+  assert.deepEqual(restoreScene(JSON.stringify(old), rig, sim).settings, { ...s, hallCut: 1, resortReplace: 0 })
 })
 test('changing π alters the analytic swell without changing camera projection or real gravity', () => {
   assert.notEqual(swellAt(1, 3, s), swellAt(1, 3, { ...s, pi: 4 }))
@@ -999,7 +1001,7 @@ test('both live morphs keep the full image visible until the arriving stage take
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 28 + reels.length)
+  assert.equal(tours.length, 29 + reels.length)
   assert.ok(tours.every((tour) => tour.name !== 'Showcase'))
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
@@ -1972,4 +1974,18 @@ test('skip display respects gravity, lift, spin and mirrored English', () => {
   assert.ok(skipProfile({...launch,spin:0}).every(({dz})=>dz===0))
   assert.ok(skipProfile({...launch,gravity:1})[0].time > right[0].time)
   assert.equal(skipProfile({...launch,force:2}).length,1)
+})
+
+test('Night Glass FM loops seven ten-bar scenes with three field mixes and scene reflections', () => {
+  const tour = tours.find(t => t.name === 'Night Glass FM')
+  assert.ok(tour.loop)
+  assert.deepEqual(tour.cues.map(c => cueSettings(c, s).audioFieldTake), [7, 8, 7, 8, 8, 9, 9])
+  for (const cue of tour.cues) {
+    const scene = cueSettings(cue, s)
+    assert.equal(scene.tempo, 100)
+    assert.equal(scene.audioTempo, scene.tempo)
+    close(cue.hold + cue.out + cue.in, 40 * 60 / scene.tempo)
+    assert.ok(scene.audioNightGlass > 0 && scene.audioFieldRigEnable && scene.audioFieldRigWet > 0)
+    assert.equal(scene.audioFieldRigSpace, 4)
+  }
 })

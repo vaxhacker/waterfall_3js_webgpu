@@ -221,3 +221,12 @@ export function groupFor({ groups, done = true }: Offer<never>, ids: readonly st
   const choices = screen < 1 ? ids.slice(0, 1) : ids
   return choices.map((id) => groups.find((group) => group.id === id)).find(Boolean) ?? groups[0]
 }
+
+/** A partial survey can settle the first choice early. A new scene, Undo or
+ * a manual edit while the survey ran supersedes the pending arrangement. */
+export function pendingGroup<T>(coming: Coming, s: Settings, here: string, pins: readonly string[] | undefined,
+  occupied: string, offer: Offer<T> | undefined, screen = 1) {
+  if (occupied || !awaited(coming, s, here, pins)) return 'cancel'
+  if (!offer) return 'wait'
+  return groupFor(offer, coming.ids, screen) ?? (offer.done ? 'empty' : 'wait')
+}

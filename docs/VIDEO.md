@@ -39,11 +39,28 @@ The T-bar and the joystick map directly to three continuous controls. The letter
 
 Open TOASTER where the two scenes are already chosen. The light beside its name tells you whether you’re previewing an edit or changing the live picture.
 
-- **Tour Editor → Timing → TOASTER** previews the transition from the selected cue to the next one. Choose a wipe or move. Drag the vertical T-bar to preview both scenes. **Apply to cue** keeps the edit. **Cancel** or Escape discards it. [Build a tour](GUIDE.md#build-a-tour) covers timing and fades.
-- **A/B mix → TOASTER** opens the live switcher above the fader. Pick a key to change the live blend. Expand **Adjust** for controls such as softness and border color. The lit key shows the active effect. Closing the panel leaves the mix running.
+- **Tour Editor → Timing → TOASTER** previews the transition from the selected cue to the next one. Choose a wipe or move. Drag the slider below the monitor to preview both scenes. **Apply to cue** keeps the edit. **Cancel** or Escape discards it. [Build a tour](GUIDE.md#build-a-tour) covers timing and fades.
+- **A/B mix → TOASTER** opens the live switcher above the fader. Choose a wipe, move or layer and drag the A/B fader. Expand **Adjust** for controls such as softness and border color. The highlighted button shows the active effect. Closing the panel leaves the mix running.
 - **A/B mix → Settings → Blend → TOASTER · Video transition…** lets you try a wipe or move on an illustration first. Choose **Use in A/B** to go live at the current fader position. The two scenes stay put.
 
-Push the **T-bar** up toward B or pull it down toward A. Arrow keys move 1% and Shift with an arrow moves 10%. **Home** and **End** go to A and B. In Live, the T-bar and the horizontal fader move together. **Take to B** or **Take to A** cuts to that scene. **Auto** runs a single move. Set **Length** in seconds or beats. A beat move waits for the next beat. **Stop** or moving the fader cancels it. The A/B loop pattern and tour follow action stay in their respective editors.
+<details>
+<summary>See the live fader and both previews</summary>
+
+In **Live**, the monitor follows the A/B fader.
+
+![Live TOASTER above the A/B fader](studio/toaster-live.webp)
+
+In **Preview**, drag the slider under the monitor to try the effect. Here the preview shows 63% B while the live picture stays at 37% B.
+
+![Zigzag preview and the unchanged A/B mix](studio/toaster-preview.webp)
+
+In **Tour Editor**, the first cue still uses Page peel while you try Star. Choose **Apply to cue 1** to keep Star.
+
+![Star wipe preview in Tour Editor](studio/toaster-tour.webp)
+
+</details>
+
+Move the **A/B fader** right toward B or left toward A. Arrow keys move 1% and Shift with an arrow moves 10%. **Home** and **End** go to A and B. **Take to B** or **Take to A** cuts to that scene. **Auto** runs a single move. Set **Length** in seconds or beats. A beat move waits for the next beat. **Stop** or moving the fader cancels it. The A/B loop pattern and tour follow action stay in their respective editors.
 
 **Fade to Black** takes one second and affects the finished picture, including the live stream and recording. Sound continues. Press **Fade back up** to return, even halfway through the fade. The return button also appears outside the desk if you close it while the picture is black.
 
@@ -96,7 +113,7 @@ The small screens use the same final camera frame as the stage. Folding the wind
 
 ## Liminal Spaces
 
-For a swimming pool beneath the fall, try [Riveria with the gallery](reviews/RIVERIA-18.md). Each has its own switch.
+For a swimming pool beneath the fall, try [Riveria with the gallery](reviews/RIVERIA-18.md). The gallery replaces the landscape by default. Set **Gallery landscape** to **1** to keep the surrounding banks or **0** to let cliffs into the room.
 
 ![Inside the Flooded lobby, with controls on the pool, lights and fog](media/liminal.png)
 

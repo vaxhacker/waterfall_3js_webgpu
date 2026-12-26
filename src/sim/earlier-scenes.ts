@@ -16,6 +16,11 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
+  // Edited links and tour stops omitted the original pavilion and camera settings.
+  'Nine Hours per Frame': {
+    bankStart: 1.8, frameX: 0, frameRadius: 17, panArc: 9, tiltArc: 2.4,
+    vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
+  },
   // Preserve the original paths of the side streams in saved edits.
   'Radio at the Narrows': { sideJets: 0.12 },
   'Two Signals West': { sideJets: 0.12 },
@@ -47,7 +52,15 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 15.5, frameX: -1.77, fov: 56, panArc: 3.2,
     longitude: 26, latitude: 19.1, planet: 9.7,
   },
+  'Straight Down the Green Wall': {
+    mossCover: 1.8, mossScale: 1, mossHue: 86, ambient: 0.9,
+    toneMix: 0, toneGrey: 25, toneSlope: 23, toneToe: 2.64, toneFloor: 0.12,
+  },
   'Havasu Falls': { zoneSheetSaturation: 0, efflorescence: 0.94, mineralHeight: 1.18, frameX: 0.61, frameYaw: -18 },
+  'A School of Lanterns': {
+    shelter: 'Landscape', bankStart: 1.8, reach: 1, fallFlare: 1.16,
+    frameX: -0.72, frameYaw: -5, fov: 52,
+  },
   // Until 1.11.0 these lighthouses stood in the cliff. Whoever moved one along a
   // single axis still finds it there.
   'Escape Key Observatory': { signalTower: 0.88, towerX: -5.21, towerZ: -4.33 },
@@ -55,6 +68,7 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'A Place for the Mist': { signalTower: 0.96, towerX: -5.21, towerZ: -4.33 },
   'Tide at Daybreak': { signalTower: 0.98, towerX: -5.21, towerZ: -4.33 },
   'The Pier Keeps Time': {
+    frameX: -1.6, frameRadius: 16,
     signalTower: 1, towerX: -6.2, towerZ: -1,
     keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
   },
@@ -70,6 +84,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     haze: 0.84, skyPower: 0.66, skyContrast: 1, skyYaw: 0, exposure: -0.5,
     tintWaterHue: 139, tintWaterSaturation: 34, tintWaterAmount: 29,
   },
+  'Victoria Falls': { reach: 1.01, fallSpread: 0.12, fallFlare: 0.93, fallWaist: 0.86 },
+  'Gullfoss': { lip: 1.48, reach: 0.82, fallSpread: 0.12, fallWaist: 1 },
+  'Shoshone Falls': { reach: 1, fallSpread: 0.12, fallFlare: 1.13, fallWaist: 0.86 },
   'Dettifoss': {
     frameRadius: 15.6, frameYaw: 29, framePitch: 14, frameX: -1.13, frameY: 3.52, frameZ: -1.23, focus: 15.6,
     bankStart: 0.2, rockHeight: 0.57, lip: 1.64, riverEnabled: false,

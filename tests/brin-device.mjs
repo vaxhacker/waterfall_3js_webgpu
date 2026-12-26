@@ -228,11 +228,21 @@ export async function checkBrin(page) {
     await device.screenshot({ path: ".cache/brin-playing.png" })
     assert.equal(await device.locator('.playhead:visible').count(), 3)
     assert.equal(await device.locator('.pitch').evaluateAll(nodes => nodes.every(node => /\d/.test(node.textContent))), true)
+    // Change the preference without sending an event to this meter.
+    // A stationary display must also stop reading the audio engine.
+    await device.evaluate(el => { Object.defineProperty(el.reduced, 'matches', { value: true, configurable: true }) })
+    try {
+      await device.locator('.beat.held').first().waitFor({ state: 'detached', timeout: 3000 })
+      await idle()
+    } finally {
+      await device.evaluate(el => { delete el.reduced.matches })
+    }
     await host.evaluate(el => { el.track = 'Drone' })
     await idle()
     await host.evaluate(el => { el.track = 'Brin' })
     await device.waitFor({ state: 'visible' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
     await idle()
     assert.equal(await device.locator('.beat.held').count(), 0)
     await page.emulateMedia({ reducedMotion: 'no-preference' })

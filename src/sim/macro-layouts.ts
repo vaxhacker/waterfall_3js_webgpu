@@ -2490,4 +2490,29 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['mono', 'poppyBloom', 'poppyBreeze', 'vines', 'flow', 'sunhour', 'grade', 'glow'],
     'negative', { mono: 'distance', flow: 'surge', sunhour: 'balance' },
   ),
+  // Follow the Water
+  'Check In at the Weir': cast(
+    ['parasols', 'flow', 'longlight', 'poolLamps', 'sunhour', 'mist', 'river', 'glow'],
+    'duet', { flow: 'surge', parasols: 'balance', mist: 'distance' },
+  ),
+  'Room With an Aqueduct': cast(
+    ['flow', 'river', 'ripples', 'poolLamps', 'sunhour', 'wind', 'haze', 'glow'],
+    'breath', { flow: 'surge', river: 'balance', haze: 'distance' },
+  ),
+  'The Canal Goes Indoors': cast(
+    ['tiles', 'tubes', 'flow', 'hall', 'threads', 'mist', 'longlight', 'glow'],
+    'nocturne', { flow: 'surge', tiles: 'balance', mist: 'distance' },
+  ),
+  'Fluorescent Headwaters': cast(
+    ['tubes', 'tiles', 'flow', 'glaze', 'ripples', 'mist', 'hall', 'glow'],
+    'orbit', { flow: 'surge', tiles: 'balance', ripples: 'distance' },
+  ),
+  'Night Gate Seven': cast(
+    ['tubes', 'flow', 'tiles', 'fault', 'hall', 'mist', 'longlight', 'glow'],
+    'nocturne', { flow: 'surge', fault: 'balance', mist: 'distance' },
+  ),
+  'First Shift at the Baths': cast(
+    ['poolLamps', 'river', 'flow', 'wind', 'longlight', 'sunhour', 'mist', 'glow'],
+    'duet', { flow: 'surge', poolLamps: 'balance', mist: 'distance' },
+  ),
 }

@@ -325,10 +325,14 @@ test('a title from before leads straight to a scene, and one that was taken out 
   }
 })
 
+// Until 1.13 the banks continued around every pool and the room cleared
+// only its own floor. These are the values a historical patch omitted.
+const fitted = { hallCut: 1, resortReplace: 0 }
+
 test('an edited copy of a scene that was taken out looks as it did', async () => {
   const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
   for (const [old, former] of Object.entries(formerSettings)) {
-    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...former, flow: 7.25 })
+    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...fitted, ...former, flow: 7.25 })
     const side = { preset: old, patch }
     const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
     const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
@@ -499,7 +503,7 @@ test('three scenes open without the depth and glow of 1.8 in what was made befor
       'tour link': tour.cues[0].settings,
       'saved tour': shelf.tours[0].cues[0].settings,
     }
-    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...flat, bloom: 0.41 }, `${name}, ${way}`)
+    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, bloom: 0.41 }, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
     assert.deepEqual(sent(await shareURL(pair, site))[7].a, mix.a, name)
@@ -592,7 +596,7 @@ test('old edits keep omitted scene values and new shares retain the current fram
     const index = presets.findIndex(p => p.name === name)
     const current = { ...preset(index), bloom: 41 }
     const patch = { $mix: 1, bloom: 41, ...(current.hardFloor && { hardFloor: true }) }
-    const expected = { ...current, ...values }
+    const expected = { ...current, ...fitted, ...values }
     const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
     assert.deepEqual(old, expected, name)
     // Edited saves override the old defaults, including an edit back to today's value.
@@ -660,15 +664,81 @@ test('the radio presets keep their side streams only in earlier edits', async ()
   }
 })
 
+test('three wide falls keep the original water paths in edited links, A/B and tours', async () => {
+  const previous = {
+    'Victoria Falls': { reach: 1.01, fallSpread: 0.12, fallFlare: 0.93, fallWaist: 0.86 },
+    'Gullfoss': { lip: 1.48, reach: 0.82, fallSpread: 0.12, fallWaist: 1 },
+    'Shoshone Falls': { reach: 1, fallSpread: 0.12, fallFlare: 1.13, fallWaist: 0.86 },
+  }
+  // A bloom-only edit exported by 1.12.0 includes these Real falls controls.
+  // Without them an earlier link correctly opens on the pre-Real waterfall.
+  const saved = {
+    'Victoria Falls': {
+      realLight: 1, realAir: 0.6, realCoarsen: 0.4, realGaps: 0.4, realClumps: 0.8, realSurges: 1,
+      surgeSize: 1.2, realHeight: 108, realPlume: 0.6, realVeil: 0.5, realPace: 1, surgeKind: 'Billows',
+    },
+    'Shoshone Falls': { realSurges: 1, surgeSize: 1.1, surgeRate: 1.1, realHeight: 65, realPace: 1, surgeBetween: 0.6 },
+  }
+  for (const [name, old] of Object.entries(previous)) {
+    const now = preset(presets.findIndex(p => p.name === name))
+    assert.ok(now.reach > old.reach, name)
+    assert.ok(now.fallSpread < 0, name)
+    const legacy = readTourPatch({ $mix: 1, bloom: 41 }, name)
+    for (const [key, value] of Object.entries(old)) assert.equal(legacy[key], value, name + ' ' + key)
+    await checkEarlierScene(name, old, { reach: 1.21, fallSpread: 0.2 }, saved[name])
+  }
+})
+
 test('edited Bonus Lagoon and Executive Aquarium keep their original light and mist', async () => {
   await checkEarlierScene('Bonus Lagoon', { sun: 8 }, { sun: 19 })
   await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
 })
 
-async function checkEarlierScene(name, earlier, override) {
+test('Green Wall edits keep their light and moss when the factory look changes', async () => {
+  // A 1.12.1 link with only Bloom edited already included the depth and Real
+  // falls controls. The other light and moss values came from the preset.
+  const saved = {
+    sunRelief: 80, contactShade: 80, localContrast: 30, rockSpray: 0.5,
+    realLight: 1, realShade: 1.3, realCoarsen: 1, realGaps: 0.3, realClumps: 0.9,
+    realHeight: 84, realPlume: 0.5, realVeil: 0.4, realGlow: 0.4, realPace: 1,
+    rocks: '2BoAADp', mossDepth: 1.5, mossHang: 1.5, mossKind: 'Curtain',
+  }
+  await checkEarlierScene('Straight Down the Green Wall', {
+    ...saved, mossCover: 1.8, mossScale: 1, mossHue: 86, mossShoots: 1, mossHabitat: 0.7,
+    ambient: 0.9, toneMix: 0, toneGrey: 25, toneSlope: 23, toneToe: 2.64, toneFloor: 0.12,
+  }, { mossCover: 1.1, ambient: 1.2, toneMix: 33 }, saved)
+})
+
+test('the grotto keeps its old shelves in edits and opens the banks in new scenes', async () => {
+  const name = 'A School of Lanterns'
+  const now = preset(presets.findIndex(p => p.name === name))
+  assert.equal(now.shelter, 'Open bank')
+  assert.equal(now.bankStart, 0)
+  await checkEarlierScene(name, {
+    shelter: 'Landscape', bankStart: 1.8, reach: 1, fallFlare: 1.16, frameX: -0.72, frameYaw: -5, fov: 52,
+  }, { bankStart: 0.5, reach: 1.32, frameX: 0 })
+})
+
+test('the pier keeps both previous light positions and the new beams follow the tower', async () => {
+  const name = 'The Pier Keeps Time'
+  const now = preset(presets.findIndex(p => p.name === name))
+  assert.equal(now.towerZ, 2.65)
+  assert.equal(now.keyZ, now.towerZ)
+  assert.equal(now.fillZ, now.towerZ)
+  // Since 1.11 the links include the tower and lamps, but still omit the original camera.
+  await checkEarlierScene(name, {
+    frameX: -1.6, frameRadius: 16, signalTower: 1, towerX: -6.2, towerZ: -1,
+    keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
+  }, {
+    signalTower: 0.93, towerX: -4.58, towerZ: 1.27,
+    keyX: -4.58, keyY: 10.83, keyZ: 1.27, fillX: -4.58, fillY: 10.83, fillZ: 1.27,
+  })
+})
+
+async function checkEarlierScene(name, earlier, override, saved = {}) {
   const index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
-  const patch = { $mix: 1, bloom: 41 }, tuple = [name, patch, camera, 7, 6, 12, true]
+  const patch = { $mix: 1, ...saved, bloom: 41 }, tuple = [name, patch, camera, 7, 6, 12, true]
   const other = { preset: presets[0].name, patch: { $mix: 1 } }
   const mix = { a: { preset: name, patch }, b: other, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
   const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
@@ -677,11 +747,12 @@ async function checkEarlierScene(name, earlier, override) {
   const shelf = tourShelf(JSON.stringify([{ name: 'Older', loop: false, format: 2, shots: [stop] }]))
   const old = {
     link: open(link),
+    'B slot': Crossfader.restore({ ...mix, a: other, b: mix.a }).slot('B').settings,
     'A/B link': Crossfader.restore(JSON.parse(await readShare(wire('scene', [...tuple, mix]))).crossfader).slot('A').settings,
     'tour link': tour.cues[0].settings,
     'saved tour': shelf.tours[0].cues[0].settings,
   }
-  const expected = { ...preset(index), ...earlier, bloom: 41 }
+  const expected = { ...preset(index), ...fitted, ...earlier, bloom: 41 }
   for (const [way, s] of Object.entries(old)) assert.deepEqual(s, expected, `${name} ${way}`)
   if (override) {
     const edited = [name, { ...patch, ...override }, ...tuple.slice(2)]
@@ -700,3 +771,26 @@ async function checkEarlierScene(name, earlier, override) {
   assert.deepEqual((await readTour(new URL(await tourURL(today, site)).hash)).cues[0].settings, now)
   assert.deepEqual(tourShelf(saveTour(null, today)).tours[0].cues[0].settings, now)
 }
+
+test('Nine Hours per Frame keeps saved views of the pavilion while bookmarks follow the new camera', async () => {
+  const name = 'Nine Hours per Frame', index = presets.findIndex(p => p.name === name)
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const site = 'https://example.com/', now = preset(index)
+  assert.deepEqual(await open(new URL(presetURL(index, site)).hash), now)
+  const previous = {
+    bankStart: 1.8, frameX: 0, frameRadius: 17, panArc: 9, tiltArc: 2.4,
+    vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
+  }
+  for (const edit of [{ flow: 6.5 }, { frameX: -0.12, vrShrineZ: 3.7 }]) {
+    const patch = { $mix: 1, ...edit }
+    const saved = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+    const tour = await readTour(wire('tour', { name: 'Older', loop: false, cues: [stop] }))
+    for (const restored of [saved, tour.cues[0].settings])
+      for (const [key, expected] of Object.entries({ ...previous, ...edit })) assert.equal(restored[key], expected, key)
+    const current = { ...now, ...edit }
+    const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current)
+  }
+})

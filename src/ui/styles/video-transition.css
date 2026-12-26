@@ -46,8 +46,9 @@ button, select, ::slotted(button) {
 button.close { min-width: 26px; min-height: 25px; font-size: 17px; }
 button:hover { filter: brightness(1.22); }
 button:active { transform: translateY(1px); }
-.panel { display: grid; grid-template-columns: minmax(0, 1fr) clamp(49px, 18%, 68px); gap: 8px; }
-.console { min-width: 0; display: grid; gap: 6px; grid-template-rows: auto auto 1fr; }
+.console { min-width: 0; display: grid; gap: 6px; }
+.scrub { display: flex; align-items: center; gap: 7px; padding: 0 5px; font: 700 11px monospace; }
+.scrub input[type=range] { flex: 1; height: 24px; cursor: ew-resize; touch-action: pan-y; }
 .display {
   padding: 3px;
   gap: 9px;
@@ -120,7 +121,6 @@ input:focus-visible { accent-color: #ffda7e; }
   .grid[data-bank=Layers] span { font-size: 9px; }
   .lamp { font-size: 9px; letter-spacing: 0; }
   .screen { flex-basis: 40%; }
-  .panel { gap: 4px; }
 }
 @media (pointer: coarse) {
   button, select, .grid button, button.close, summary { min-height: 36px; }

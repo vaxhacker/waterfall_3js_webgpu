@@ -1,4 +1,5 @@
 import { html, LitElement } from 'lit'
+import { achievementProgress } from '../achievements/progress'
 import { desktopFor } from '../sim/desktops'
 import styles from './styles/waterfall-orb.css'
 
@@ -48,6 +49,25 @@ export class WaterfallOrb extends LitElement {
   static override styles = styles
   static override properties = { finish: { type: String } }
   declare finish?: ReturnType<typeof launcherFinish>
+
+  private glow?: Animation
+  private readonly celebrate = () => {
+    if (this.glow?.playState === 'running' || this.glow?.playState === 'paused' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Scale the artwork independently of the button's hover and press transforms.
+    this.glow = this.animate([
+      { scale: '1', filter: 'none' },
+      { scale: this.finish === 'glass' ? '1.055' : '1', filter: 'brightness(1.14) drop-shadow(0 0 5px #78f5e6a6)' },
+    ], { id: 'achievement', duration: 560, iterations: 4, direction: 'alternate', easing: 'ease-in-out' })
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    achievementProgress().addEventListener('unlock', this.celebrate)
+  }
+  override disconnectedCallback() {
+    achievementProgress().removeEventListener('unlock', this.celebrate)
+    this.glow?.cancel()
+    super.disconnectedCallback()
+  }
 
   protected override render() {
     if (this.finish && this.finish !== 'glass') return tile

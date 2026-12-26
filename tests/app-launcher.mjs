@@ -93,6 +93,16 @@ export async function checkLauncher(root, page, apps) {
   await page.setViewportSize({ width: 1420, height: 810 })
   const preview = dialog.locator('app-preview')
   const previewGlass = preview.locator('.screen')
+  await search.fill('cliffs')
+  await dialog.locator('[data-app="cliffz"]').hover()
+  const cliffs = preview.locator('cliffz-studio')
+  await cliffs.waitFor({ state: 'visible' })
+  assert.ok(await cliffs.evaluate(el => {
+    const section = el.shadowRoot.querySelector('canvas')
+    const ctx = section.getContext('2d')
+    return el.preview && el.shadowRoot.querySelectorAll('flow-slider').length === 9 &&
+      ctx.getImageData(section.width / 2, section.height / 2, 1, 1).data[3] === 255
+  }), 'the preview shows the whole cliff section and its controls together')
   await search.fill('SunO)))')
   const solar = dialog.getByRole('option', { name: 'SunO)))', exact: true })
   await solar.hover()

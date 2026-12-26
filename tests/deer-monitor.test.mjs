@@ -121,8 +121,8 @@ for (const [scene, live] of [['', undefined], [' beside mixed liquids', (s) => O
   w.end()
 })
 
-test('24 pictures a second at most, and 12 on the map, however fast the scene runs', async () => {
-  for (const rate of [undefined, 12]) {
+test('the portrait and map respect their own refresh rates', async () => {
+  for (const rate of [undefined, 24, 30]) {
     const w = await window(undefined, 2, rate)
     await w.first()
     let clock = performance.now()
@@ -217,18 +217,18 @@ test('an animal that is half built when its window closes is there for the next'
   }
 })
 
-test('the map follows a deer that somebody drags with 24 pictures a second', async () => {
-  const animal = { kind: 'White-tailed deer', role: 'male' }, w = await window(animal, 2, 12)
+test('the map follows a deer that somebody drags with 60 pictures a second', async () => {
+  const animal = { kind: 'White-tailed deer', role: 'male' }, w = await window(animal, 2, 24)
   await w.first()
   let clock = performance.now(), drawn = 0
   const now = mock.method(performance, 'now', () => clock)
-  for (let i = 0; i < 288; i++) {
-    clock += 1000 / 144
-    w.place([{ ...r.exampleDeer(animal, 0), x: i / 288 }])
+  for (let i = 0; i < 120; i++) {
+    clock += 1000 / 60
+    w.place([{ ...r.exampleDeer(animal, 0), x: i / 120 }])
     drawn += await w.pictures(1, false, true)
   }
   now.mock.restore()
-  assert.ok(drawn > 1.5 * 24, `${drawn} in two seconds`)
+  assert.ok(drawn >= 118, `${drawn} in two seconds`)
   w.end()
 })
 

@@ -205,7 +205,7 @@ export class Lab {
       listener: diveAudio(settings, camera.dive),
       area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
     }
-  }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id))
+  }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id), () => this.crossfader?.active)
   readonly chain = new Sidechain(
     () => (this.audio.enabled ? this.audio.keyTap : undefined),
     () => this.crossfader?.shown(this.crossfader.side).settings ?? this.settings,
@@ -303,7 +303,7 @@ export class Lab {
     this.audio.ceiling = ceiling
     this.holdVolume()
     this.audio.clearTail()
-    this.prepareSwitch(this.settings)
+    this.prepareSwitch(this.settings, true)
     this.keepLast(last)
     if (!this.last) this.renderer?.clear()
     this.invalidate()
@@ -433,7 +433,7 @@ export class Lab {
   /** For the pictures that ship with the app (`npm run pictures`). A page
    * shows what it has. These wait for every texture of the scene. */
   readonly drawFinishedPicture = async (index: number, signal: AbortSignal) => {
-    this.renderer?.prefetch(this.budget.render(preset(index)))
+    this.renderer?.prefetch(this.budget.render(preset(index)), false)
     const maps = this.maps && streamedMaps(this.maps)
     await maps?.settle(signal)
     if (maps?.missing.size) throw Error('Some textures did not load. Run this again.')
@@ -882,7 +882,18 @@ export class Lab {
     stage.camera.arrival = 6
     stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : presets[index]?.name === 'Scarlet in Profile' ? 0.05 : 3.17
     const thumbnail = canvas.hasAttribute('data-tile')
-    if (!thumbnail) landscapes.prefetch(opening ?? preset(targetIndex ?? index))
+    // The library holds the main picture still during a live preview. Use
+    // that time to prepare the full-size passes that a Low preview skips.
+    // Only the inspected card gets them, never the grid of rolling tiles.
+    let destination: Settings | undefined
+    if (!thumbnail) {
+      const next = opening ?? preset(targetIndex ?? index, this.settings)
+      landscapes.prefetch(next)
+      if (publicOpening && index !== this.index && this.obscured() && !this.handheld && !this.compact && !this.pacer.software) {
+        destination = next
+        void this.renderer.prefetch(this.budget.render(next), 'cut')
+      }
+    }
     const pace = this.previewPacer
     pace.software = this.pacer.software
     pace.compact = this.compact
@@ -901,6 +912,11 @@ export class Lab {
         return
       }
       before = now
+      // The last rock strike is known only after the full mesh arrives.
+      if (destination && landscapes.terrain(destination)) {
+        void landscapes.shaders(destination)
+        destination = undefined
+      }
       if (slides && partnerReady) {
         // Reuse the running renderer and its wave grid as the pointer moves between effects.
         const selected = slides()
@@ -960,8 +976,12 @@ export class Lab {
       if (this.disposed || signal.aborted) return
       if (!stage.renderer) stage.attach(this.renderer!.preview(this.format, settings, prepared))
       else stage.renderer.syncTerrain(settings, stage.sim, prepared)
-      await landscapes.shaders(settings)
-      await stage.renderer?.compileScene(settings)
+      if (publicOpening) {
+        await Promise.all([landscapes.shaders(settings), stage.renderer?.prefetch(settings, 'cut')])
+      } else {
+        await landscapes.shaders(settings)
+        await stage.renderer?.compileScene(settings)
+      }
       if (this.disposed || signal.aborted) return
       before = performance.now()
       // A returning scene can already be resident. Submit its opening as
@@ -1107,7 +1127,7 @@ export class Lab {
     this.chain.disconnect()
     this.audio.close()
   }
-  prepareSwitch(settings: Settings) {
+  prepareSwitch(settings: Settings, cut = false) {
     this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
     const renderer = this.renderer
@@ -1118,11 +1138,14 @@ export class Lab {
     // What was being dragged comes as a whole too, and nothing on the way there.
     if (this.following) this.following = { edited: this.following.edited, shown: this.following.shown, cut: true }
     if (!this.ready || !renderer) return
+    // Decode alongside the landscape. Sound never holds the first frame.
+    if (cut) this.audio.prepareField(settings)
     const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
     // Drawing a new effect compiles it on the thread that presents the page,
     // and everything stops. Compile it in the background and keep the last
     // picture until then. A phone's immediate cut still compiles as it draws.
-    const effects = renderer.prefetch(this.budget.render(settings), !!landscape || !landscapes.compact)
+    const compile = !!landscape || !landscapes.compact
+    const effects = renderer.prefetch(this.budget.render(settings), cut && compile ? 'cut' : compile)
     let compiling = !!effects
     const compiled = () => { compiling = false }
     void effects?.then(compiled, compiled)
@@ -1261,7 +1284,7 @@ export class Lab {
     // The new scene may play in the same voices. No echo of the old one stays.
     this.audio.clearTail()
     this.stage.cancel()
-    this.prepareSwitch(this.settings)
+    this.prepareSwitch(this.settings, true)
     this.keepLast(this.waitingForScene && this.copyLast())
     this.sim.clear()
     // Its waves go on as well. They are gone once the next scene comes.

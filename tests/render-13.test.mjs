@@ -127,6 +127,39 @@ for (const lipRocks of [0, 92]) {
   })
 }
 
+test('a moving wind route follows the plant shadow clock while the visible wind stays current', () => {
+  const scene = m.presets.findIndex((p) => p.name === 'Bamboo Downpour')
+  assert.ok(scene >= 0)
+  const state = setup({ ...m.preset(scene), quality: 'High', shadows: true })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (time, wind, steps = 1, change = {}) => {
+    sim.time = time
+    device.log.draws.length = device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, { ...s, wind, ...change }, steps)
+    const global = device.log.uniforms.find(u => u.length === globalsLength)
+    assert.equal(readGlobal(global, 'physics')[1], Math.fround(wind))
+    return device.log.draws.some(([vs]) => vs === 'scanSun')
+  }
+  try {
+    assert.ok(s.routes.wind)
+    assert.ok(draw(.001, .8))
+    assert.ok(!draw(.017, .805))
+    assert.ok(!draw(.034, .81))
+    assert.ok(draw(.051, .815), 'next plant shadow tick')
+    assert.ok(!draw(.062, .83))
+    assert.ok(draw(.074, .845), 'measure cumulative change from the last depth pass')
+    assert.ok(draw(.08, 1.7), 'a sudden gust is immediate')
+    assert.ok(draw(.085, 1.701, 1, { flow: s.flow + 1 }), 'flow still changes plant depth')
+    assert.ok(draw(.09, 1.702, 1, { routes: {} }), 'manual wind change')
+    assert.ok(draw(.09, 1.703, 0), 'edit without a simulation step')
+    sim.paused = true
+    assert.ok(draw(.09, 1.704, 0))
+    assert.ok(!draw(.09, 1.704, 0))
+  } finally {
+    close(state)
+  }
+})
+
 test('a paused change to the falls redraws the shadows of the plants it moves', () => {
   // Without a free rim, only the plants move as the water freezes.
   const state = setup({ ...m.preset(0), quality: 'High', shadows: true, riverEnabled: true, riverLinked: false })
@@ -359,9 +392,11 @@ test('sky and post reuse one group per view or level and leave four fragment tex
       assert.equal(previous, level ? bindings.levels[level - 1] : bindings.galaxy)
     }
     const first = bindings.forGrid(grid.current)
-    assert.ok(!ids(first.poolFrame).includes(11) && !ids(first.poolFrame).includes(14))
+    assert.deepEqual(ids(first.poolFrame), [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 15])
     assert.deepEqual(ids(first.probeInputs), [0, 2, 5])
-    assert.deepEqual(ids(first.water), [0, 1, 2, 3, 4, 5, 6])
+    const water = first.water(renderer.assets.fallbackCube)
+    assert.deepEqual(ids(water), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    assert.equal(first.water(renderer.assets.fallbackCube), water)
     sim.tick(s)
     renderer.render(output, rig, sim, s, 1)
     assert.equal(renderer.bindings, bindings)

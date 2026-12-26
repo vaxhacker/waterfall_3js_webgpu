@@ -19,6 +19,7 @@ export interface Place { x: number, y: number }
 export class DragTarget extends LitElement {
   static override styles = styles
   static override properties = {
+    gesture: { attribute: false },
     label: {}, value: { type: Number }, min: { type: Number }, max: { type: Number }, text: {}, hint: {}, expanded: { type: Boolean }, quiet: { type: Boolean },
   }
   declare label: string
@@ -31,10 +32,12 @@ export class DragTarget extends LitElement {
   /** A second handle for something that another control already offers to
    * the keyboard and to screen readers. */
   declare quiet: boolean
-  private readonly gesture = new PressDrag()
+  /** A mark and its handle can share one drag so the same hand keeps control. */
+  declare gesture: PressDrag
 
   constructor() {
     super()
+    this.gesture = new PressDrag()
     this.label = this.text = this.hint = ''
     this.value = this.min = 0
     this.max = 1

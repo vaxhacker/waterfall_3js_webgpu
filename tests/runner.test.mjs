@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile, readdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { readTap, tapResults } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
 import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
@@ -12,6 +13,33 @@ const studies = [
   'orrery-performance', 'performance-study', 'render-pairs', 'scene-clipping', 'scene-performance', 'sphere-motion',
   'studio-levels', 'studio-score', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
+
+test('an oversized diagnostic keeps every worker result and the original bytes', async t => {
+  await mkdir('.cache', { recursive: true })
+  const folder = await mkdtemp('.cache/report-')
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const header = 'TAP version 13\nok 1 - clean\n'
+  const footer = 'not ok 2 - failed ✓\n1..2\n# tests 2\n# pass 1\n# fail 1\n# duration_ms 25'
+  const short = Buffer.from(header + footer)
+  const split = short.indexOf('✓') + 1
+  const chunks = [short.subarray(0, split), short.subarray(split)]
+  assert.equal(await readTap(chunks, folder, short.length), short.toString())
+  assert.deepEqual(await readdir(folder), [])
+
+  // Split the check mark across two 64 KiB reads. A very long non-result
+  // must not hide the next line or turn its own contents into a result.
+  const noise = 'ok 3 - noise\n'
+  const pad = 2 * 65536 - 1 - Buffer.byteLength(header + '# ' + noise + 'not ok 2 - failed ')
+  const prefix = '# ' + 'x'.repeat(pad)
+  const all = Buffer.from(header + prefix + noise + footer)
+  assert.equal(all.indexOf('✓') % 65536, 65535)
+  const report = await readTap([all.subarray(0, 40), all.subarray(40, 5000), all.subarray(5000)], folder, 256)
+  assert.deepEqual(await readFile(report.path), all)
+  assert.deepEqual([...tapResults(report)].slice(1), ['ok 1 - clean', ...footer.split('\n')])
+  const truncated = await readTap([Buffer.from(header + 'diagnostic'.repeat(8000))], folder, 100)
+  assert.deepEqual([...tapResults(truncated)].slice(1), ['ok 1 - clean'])
+  assert.notEqual(report.path, truncated.path)
+})
 
 test('every Node suite runs from one npm test entry and browser helpers have a test entry point', async t => {
   const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))

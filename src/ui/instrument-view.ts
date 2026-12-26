@@ -61,6 +61,7 @@ const elements = {
   whitewater: literal`whitewater-studio`,
   foam: literal`foam-studio`,
   wrlds: literal`wrlds-studio`,
+  waterway: literal`waterway-studio`,
   river: literal`upstream-river`,
   icicle: literal`icicle-studio`,
   spheres: literal`spheres-studio`,
@@ -360,12 +361,13 @@ export class InstrumentView extends AudioPanel {
       .running=${this.standalone && this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'waterway') return html`<${tag} .settings=${this.base ?? this.settings} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'river') return html`<${tag} ?preview=${!this.standalone} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'spheres') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .rig=${this.rig} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+      .running=${this.playing} .rig=${this.rig} .scene=${this.owner} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
@@ -375,7 +377,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
-      .running=${this.playing && this.audible} .readField=${this.audio?.readField}
+      .scene=${this.owner} .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
     if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}

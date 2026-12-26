@@ -111,6 +111,24 @@ for (const [name, screen, count] of [
   })
 }
 
+// Actual placements saved in 1.12.1. Restoring an existing herd must not
+// move it to different footing or hide it behind a reshaped cliff.
+for (const [name, deer, count] of [
+  ['Amber Thread', '1jNeI1gakdeTJYtiUVJX_fyRJTvbyVJmNkQwp', 6],
+  ['Paper Canyon', '1pxfErA', 1],
+]) {
+  test(`the saved herd keeps its ground and sight lines in ${name}`, () => {
+    const { settings, land } = scene(name, { deer })
+    const saved = new h.Herding(settings, land)
+    const offer = h.finish(h.deerPlaces(settings, land, computer))
+    assert.equal(saved.herd.length, count)
+    for (const animal of saved.herd) {
+      assert.equal(h.apart(animal, saved.slots[animal.slot]), 0)
+      assert.equal(offer.flaw(animal), undefined)
+    }
+  })
+}
+
 test('Walking before Add requires a real path or a refusal in HUSH', () => {
   for (const name of ['Hidden Sanctuary', 'Lunar Falls']) {
     const ui = studio(hush, name)
@@ -212,6 +230,95 @@ for (const [app, x, z] of [[hush, 6.25, -.6], [tinsel, 6.85, -1.2]]) {
       map.inside({ clientX, clientY, buttons: 1, stopPropagation() { reachedHandle = false } })
       assert.equal(reachedHandle, inside)
     }
+  })
+}
+
+for (const [app, group] of [[hush, 'With a fawn'], [tinsel, 'Big and small']]) {
+  test(`a mouse keeps its grip on ${app.field} when a pen, touch or key selects another mark`, () => {
+    const map = mapOf(app, 'Golden Hour', offer => offer.groups.find(g => g.id === group).text)
+    const captures = []
+    const pointer = (slot, pointerType, clientX) => ({
+      pointerId: slot + 1, isPrimary: true, pointerType, button: 0, clientX, clientY: 100,
+      currentTarget: { dataset: { slot: String(slot) }, setPointerCapture(id) { captures.push(id) } },
+    })
+    for (const moved of [false, true]) {
+      for (const input of ['pen', 'touch', 'keyboard']) {
+        const other = map.placing.at(1)
+        const mouse = pointer(0, 'mouse', 100), next = pointer(1, input, 250)
+        map.grab(mouse)
+        if (moved) map.drag.move({ ...mouse, clientX: 118 })
+        if (input === 'keyboard') map.keys({ ...next, key: 'ArrowRight', preventDefault() {}, stopPropagation() {} })
+        else map.grab(next)
+        assert.equal(map.ring.slot, 0, input)
+        map.drag.move({ ...mouse, clientX: 128 })
+        map.drag.end(mouse)
+        assert.equal(h.apart(other, map.placing.at(1)), 0, input)
+        assert.deepEqual(captures.splice(0), [1])
+      }
+    }
+    const pen = pointer(1, 'pen', 250)
+    map.grab(pen)
+    assert.deepEqual(captures, [2], 'a new press works after release')
+    assert.equal(map.ring.slot, 1)
+    map.drag.end(pen)
+  })
+
+  test(`a ${app.field} drag keeps Delete and Backspace on the held mark`, () => {
+    for (const key of ['Delete', 'Backspace']) {
+      for (const moved of [false, true]) {
+        const map = mapOf(app, 'Golden Hour', offer => offer.groups.find(g => g.id === group).text)
+        const first = {
+          pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100,
+          currentTarget: { dataset: { slot: '0' }, setPointerCapture() {} },
+        }
+        const second = { key, currentTarget: { dataset: { slot: '1' } }, preventDefault() {}, stopPropagation() {} }
+        map.grab(first)
+        if (moved) map.drag.move({ ...first, clientX: 118 })
+        const settings = map.settings[app.field]
+        map.keys(second)
+        assert.equal(map.settings[app.field], settings, key)
+        assert.equal(map.drag.active, true)
+        map.drag.end(first)
+        const released = map.settings[app.field]
+        map.keys(second)
+        assert.notEqual(map.settings[app.field], released, key)
+
+        const held = mapOf(app, 'Golden Hour', offer => offer.groups.find(g => g.id === group).text)
+        held.grab(first)
+        if (moved) held.drag.move({ ...first, clientX: 118 })
+        const before = held.settings[app.field]
+        held.keys({ ...second, currentTarget: first.currentTarget })
+        assert.notEqual(held.settings[app.field], before, key)
+        assert.equal(held.drag.active, false)
+        const after = held.settings[app.field]
+        held.drag.move({ ...first, clientX: 139 })
+        held.drag.end(first)
+        assert.equal(held.settings[app.field], after, key)
+      }
+    }
+  })
+
+  test(`a touch starting during a ${app.field} drag cannot click a button after the mouse comes up`, () => {
+    const map = mapOf(app, 'Golden Hour', offer => offer.groups.find(g => g.id === group).text)
+    const mouse = {
+      pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100,
+      currentTarget: { dataset: { slot: '0' }, setPointerCapture() {} },
+    }
+    const blocked = type => {
+      const event = Object.assign(new Event(type, { cancelable: true }), { pointerId: 2, pointerType: 'touch', isPrimary: true })
+      let stopped = false
+      event.stopPropagation = () => { stopped = true }
+      map.dispatchEvent(event)
+      if (type === 'pointerdown') assert.equal(event.defaultPrevented, stopped, 'a blocked press must not move keyboard focus')
+      return stopped
+    }
+    map.grab(mouse)
+    assert.equal(blocked('pointerdown'), true)
+    map.drag.move({ ...mouse, clientX: 128 })
+    map.drag.end(mouse)
+    assert.equal(blocked('click'), true)
+    assert.equal(blocked('pointerdown'), false, 'the next touch can reuse the pointer ID')
+    assert.equal(blocked('click'), false)
   })
 }
 

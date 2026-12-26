@@ -1830,6 +1830,11 @@ async function details(browser, code, errors) {
   await x.locator('[role=treeitem][data-id$="#rocks"]').last().locator('> .row').click()
   await about.getByRole('button', { name: 'Boulders, open Boulder' }).waitFor()
   assert.equal(await about.locator('flow-slider').count(), 0)
+  // BOULDER now edits individual stones. The nine bank sliders live in CLIFFZ.
+  await x.evaluate((el) => el.reveal('terrainSeed'))
+  await framed('terrainSeed')
+  assert.deepEqual(await x.locator('.settings flow-slider').evaluateAll((all) => all.map(el => el.param).sort()),
+    ['terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint'].sort())
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = undefined; await settle(el) })

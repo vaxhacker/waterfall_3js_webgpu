@@ -50,8 +50,8 @@ export class FaceCamera {
   follow(find: DeerFinder) {
     const place = rigOf(this.animal).at.head, [x, y, z] = place
     const sunk = (find(0, 'head', place).y - .5 + .5 * this.rest.set(x, aloft + y, z).project(this.camera).y) * this.tall
-    // Under a few millimetres it holds still, so that a resting deer is drawn once.
-    if (Math.abs(sunk - this.sunk) > .004) this.sunk = sunk
+    // Follow small gestures without quantizing the close-up into visible steps.
+    this.sunk = Math.abs(sunk - this.sunk) < .0005 ? sunk : this.sunk + .68 * (sunk - this.sunk)
   }
 }
 /** One deer that stands on nothing and looks at the camera. */

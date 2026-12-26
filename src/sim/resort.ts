@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { sceneBase } from './scene-base'
 import { skyService } from './foundry'
 import type { Settings } from './settings'
 
@@ -8,6 +9,8 @@ export const poolAxis = -0.72
 export const poolHead = -3.26
 
 export const resort = defineDials({
+  resortReplace: [1, 'Replace landscape', 0, 1, 1, '',
+    'Replace the landscape with the pool and terrace. At zero, fit the pool into the existing banks. An active gallery controls the surroundings.'],
   resortWidth: [9.2, 'Swim width', 3, 20, 0.1, 'm',
     'Set the clear width between the pool walls. An existing gallery or industrial channel limits the width.'],
   resortLength: [18, 'Swim length', 5, 51, 0.1, 'm',
@@ -21,7 +24,7 @@ export const resort = defineDials({
   resortCoping: [0.42, 'Coping width', 0.15, 0.85, 0.01, 'm',
     'Set the width of the bullnose stones and depth plates along the water.'],
   resortWeir: [6.35, 'Feed wall', 0, 6.35, 0.01, 'm',
-    'Raise a stepped wall beneath the waterfall. Galleries, power stations, channels and rivers keep their existing intake.'],
+    'Raise a stepped wall beneath the waterfall. A gallery or a pool fitted to a station, channel or river keeps its existing intake.'],
   resortRadius: [0, 'Corner radius', 0, 4, 0.05, 'm',
     'Round the four inside corners with curved tiled returns. Short pools and the feed opening limit the radius.'],
   resortSteps: [6, 'Entry steps', 0, 10, 1, '',
@@ -72,7 +75,7 @@ export type ResortKey = keyof typeof resort.defaults
 export const resortKeys = Object.keys(resortDefaults) as (keyof typeof resortDefaults)[]
 
 export const resortTerrain = [
-  'resortWidth', 'resortLength', 'resortRise', 'resortEdge', 'resortDeck', 'resortCoping',
+  'resortReplace', 'resortWidth', 'resortLength', 'resortRise', 'resortEdge', 'resortDeck', 'resortCoping',
   'resortWeir', 'resortRadius', 'resortSteps', 'resortLadders', 'resortShades', 'resortGrate', 'resortRail',
 ] as const satisfies readonly ResortKey[]
 
@@ -80,20 +83,23 @@ export const resortTerrain = [
  * Keep the end wall inside it and never widen an existing paved channel. */
 export function resortPlan(s: Settings) {
   const indoor = !s.hallBypass && s.hallBays > 0
-  const channel = s.citySluice > 0 || s.cityBasin > 0
+  const fitted = sceneBase(s, true) === 'landscape'
+  const basin = fitted && s.cityBasin > 0
+  const gateway = fitted ? s.stoneGateway : 0
+  const channel = fitted && (s.citySluice > 0 || basin)
   // Leave a clear strip in front of the quays. Large piers, the toe of a
   // station gate and the stone arch can all overhang the nominal opening.
-  const front = s.cityBasin ? skyService(s, 0)[0] : Infinity
-  const station = !indoor && !channel && s.region === 'Power station'
+  const front = basin ? skyService(s, 0)[0] : Infinity
+  const station = fitted && !indoor && !channel && s.region === 'Power station'
   const half = Math.min(s.resortWidth / 2,
     indoor ? s.hallWidth - Math.max(0, s.hallBeam * 0.5 - 0.28) : Infinity,
     channel ? s.cityChannel - 1.05 : Infinity,
     // The sky piers' porcelain plinth projects 28 cm inside the span.
-    s.cityBasin ? s.cityOpenSpan * 0.5 - 0.39 : Infinity,
+    basin ? s.cityOpenSpan * 0.5 - 0.39 : Infinity,
     station ? 3.56 : Infinity,
-    s.stoneGateway ? Math.max(1.5, s.stoneGateway * 2.82) : Infinity)
-  const service = Math.max(station ? 1.68 : 0, s.cityBasin ? 2.84 : 0,
-    s.stoneGateway ? 1.87 + s.stoneGateway * 1.57 : 0)
+    gateway ? Math.max(1.5, gateway * 2.82) : Infinity)
+  const service = Math.max(station ? 1.68 : 0, basin ? 2.84 : 0,
+    gateway ? 1.87 + gateway * 1.57 : 0)
   const length = Math.min(s.resortLength, s.basin - 9.3, front - 1.35 - poolHead,
     indoor ? s.hallBays * s.hallLength : Infinity)
   const end = poolHead + length
