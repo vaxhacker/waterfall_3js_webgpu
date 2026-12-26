@@ -115,7 +115,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Scene tools
 
-- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 467 presets using the Ultra photorealistic material mode. Browse [all 534 scenes](CATALOG.md#scenes).
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 428 presets using the Ultra photorealistic material mode. Browse [all 484 scenes](CATALOG.md#scenes).
 - [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](../renders/World-Falls.webp) show the differences.
 - [x] **Waterfall designer** has 13 profiles and 16 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve, gathering, [uneven spacing, the notch pattern, fraying and thread flow](RIBBONS.md). Profile sketches and the shader share the same parameters. [Shape comparison](../renders/Designer.webp).
 - [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](../renders/Headwaters.webp).

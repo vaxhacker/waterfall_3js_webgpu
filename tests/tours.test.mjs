@@ -342,7 +342,7 @@ test('named tours include directed cameras, and Midnight desktop visits every sa
   }
   const desktop = tours.find((t) => t.name === 'Midnight desktop')
   assert.equal(desktop.loop, true)
-  assert.equal(desktop.cues.length, 6)
+  assert.equal(desktop.cues.length, 5)
   assert.deepEqual(
     desktop.cues.map((c) => c.scene),
     saverScenes.map((s) => s.name),

@@ -25,30 +25,6 @@ const act = shoot(
 
 export const scenes = [
   act(
-    'The Moon Has a Leak',
-    'Full moon · Gold water',
-    'The full moon sits on the cliff and pours out through a hole near the bottom. By morning it will be a crescent.',
-    'Ambient drift',
-    {
-      theme: 'Amber',
-      audioField: 12,
-      audioRoar: 16,
-      audioSpray: 12,
-      audioDrops: 26,
-      audioCrickets: 18,
-      audioWf2080: 52,
-      audioWf2080Sound: 2,
-      audioWf2080Bright: -8,
-      audioPanFord: 46,
-      audioPanFordInterval: 0,
-      audioPanFordBars: 4,
-      audioPanFordNotes: 2,
-    },
-    // Gold and white ink meet in green. Go through the dark instead.
-    { mode: 'Fade', hold: 16, out: 1.6, in: 1.8 },
-    ['full moon', 'night', 'gold', 'thread'],
-  ),
-  act(
     'The River Practices Its Loops',
     'White pool · One line of ink',
     'One line of black ink, one long row of loops. Nobody has taught it the rest of the alphabet.',
@@ -368,14 +344,9 @@ const inks = [
   'dyeCHue', 'dyeCSaturation', 'dyeCLightness',
 ] as const
 
-// A likeness needs a camera that stands still. Three of them are better found
+// A likeness needs a camera that stands still. Two of them are better found
 // than shown, so there the camera travels, and it ends on the scene's own frame.
 const stops: Readonly<Record<string, Pick<ReelCue, 'patch' | 'shot'>>> = {
-  // From the gold in the pool, up the thread, to the moon it leaks from.
-  'The Moon Has a Leak': {
-    patch: { frameY: 0.6, framePitch: 15 },
-    shot: move({ target: 'Lip', strength: 100, tilt: -36, start: 8, finish: 88 }),
-  },
   'The River Practices Its Loops': { patch: wearing('The Leopard Is Asleep', lamp) },
   'The Leopard Is Asleep': { patch: wearing('The River Practices Its Loops', inks) },
   // Its strips would fold on the way into a sheet that flutters.

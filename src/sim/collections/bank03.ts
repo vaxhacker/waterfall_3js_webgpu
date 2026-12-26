@@ -154,12 +154,6 @@ export const bank03 = {
     audioGrainBurst: 51, audioGrainFigure: 4, audioGrainRise: 17, audioDrops: 39, audioOrbit: 16,
     audioCutoff: 6320, audioField: 28, audioCycle: 4.2, audioSpread: 25, audioSpray: 17,
   },
-  'First Light in Amber': {
-    audioPad: 22, audioChoir: 34, audioVowel: 67, audioGrainSize: 182, audioGrainRise: 28,
-    audioGrainStride: 3, audioGrainBurst: 41, audioGrainRoll: 2, audioResonance: 49, audioGrainQ: 34,
-    audioPitch: -5, audioEcho: 18, audioCycle: 4.9, audioField: 16, audioGrains: 31, audioSpread: 45,
-    audioDrops: 45,
-  },
   'A Pocket of Air': {
     frameX: -0.29,
     audioEuclid: 40, audioRing1Voice: 9, audioRing1Pulses: 2, audioRing1Steps: 11, audioRing1Pitch: -7,
@@ -213,18 +207,6 @@ export const bank03 = {
     audioRing2Pulses: 1, audioRing2Rotation: 8, audioRing2Pitch: 7, audioRing2Level: 58,
     audioRing3Level: 0, audioRhythmDecay: 2, audioPanMotion: 76, audioSwell: 47, audioCallGap: 9.4,
     audioSpray: 22, audioGrains: 20,
-  },
-  'The Third Red Edge': {
-    audioGrainBurst: 51, audioGrainFigure: 2, audioGrainStride: 3, audioGrainRoll: 3, audioGrainRise: 18,
-    audioGrainSize: 123, audioGrainQ: 51, audioPitch: 5, audioGrains: 55, audioSpread: 46,
-    audioResonance: 83, audioPulse: 24, audioBellWidth: 59, audioSpray: 22, audioRoar: 34,
-  },
-  'Rain Returning to the Sea': {
-    rain: 53, slant: 3.6, bowEcho: 0.54, bowGain: 1.91, bowChroma: 1.22, ambient: 1.39, shadowFloor: 0.23,
-    framePitch: 11,
-    audioRainmaker: 61, audioRainmakerCycle: 10, audioRainmakerRock: 91, audioRainmakerFlow: 74,
-    audioRainmakerBeads: 103, audioRainmakerWidth: 92, audioRainmakerBody: 29, audioRainmakerRattle: 39,
-    audioField: 21, audioSpray: 18, audioSwell: 49, audioCycle: 9.4, audioCallGap: 12,
   },
   'The White Bow': {
     framePitch: 13, frameY: 3.85, bowWidth: 0.71, bowGain: 1.27, ambient: 1.12, groundFog: 46,

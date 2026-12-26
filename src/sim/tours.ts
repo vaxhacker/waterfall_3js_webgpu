@@ -797,7 +797,6 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
   },
   'Hotline Broward County': {
     'Sawgrass Wiretap': { pulseRate: 0.25 },
-    'The Levee Burns': { pulseRate: 0.25 },
   },
   Minimalist: {
     'Three Measures of Chalk': { moonType: 'Mars' },

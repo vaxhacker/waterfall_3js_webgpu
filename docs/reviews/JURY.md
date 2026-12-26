@@ -57,7 +57,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 
 | Open scene | Three scores | Mean | Review |
 | --- | --- | ---: | --- |
-| [Beyond the Western Rain](https://thewaterfall.co/#p=sazqub) | 9.4 · 9.4 · 8.8 | 9.20 | No. 371 |
+| [Beyond the Western Rain](https://thewaterfall.co/#p=j1u5jh) | 9.4 · 9.4 · 8.8 | 9.20 | No. 371 |
 | [Before the Plunge](https://thewaterfall.co/#p=1p0cm88) | 9.4 · 9.3 · 8.8 | 9.17 | No. 98 |
 | [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) | 9.3 · 9.4 · 8.8 | 9.17 | No. 139 |
 | [The Last Bend](https://thewaterfall.co/#p=dx9o7b) | 9.3 · 9.3 · 8.8 | 9.13 | No. 356 |
@@ -79,7 +79,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 | [Blue by Degrees](https://thewaterfall.co/#p=c20sz3) | 6.9 · 6.6 · 7.1 | 6.87 | No. 243 |
 | Mercury Loop | 6.4 · 7.4 · 6.9 | 6.90 | No. 19 |
 | Saddle of Stars | 6.4 · 7.3 · 7.1 | 6.93 | No. 16 |
-| [Fish in the Monitor](https://thewaterfall.co/#p=8z71y7) | 6.3 · 7.6 · 6.9 | 6.93 | No. 177 |
+| [Fish in the Monitor](https://thewaterfall.co/#p=9ixa41) | 6.3 · 7.6 · 6.9 | 6.93 | No. 177 |
 | Inside the Petal | 6.8 · 7.2 · 6.8 | 6.93 | No. 333 |
 | [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) | 6.6 · 7.1 · 7.2 | 6.97 | No. 7 |
 | [The White Cut](https://thewaterfall.co/#p=137thip) | 6.8 · 8.0 · 6.2 | 7.00 | No. 338 |

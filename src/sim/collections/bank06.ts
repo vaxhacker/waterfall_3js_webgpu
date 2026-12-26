@@ -133,16 +133,6 @@ export const bank06 = {
     audioGrainSize: 306, audioDensity: 9, audioGrainRise: 71, audioReverse: 64, audioSpread: 77,
     audioTapeBLevel: 1.7, audioSpray: 16, audioRoar: 22, audioCycle: 7.5, audioSwell: 37,
   },
-  'Fish in the Monitor': {
-    foamCell: 13.5,
-    framePitch: 24.6, frameY: 1.31, frameX: 0.43, tankSize: 1.15, animalSize: 1.21,
-    tankBubbles: 1.21, seaGlow: 1.16, schoolSpread: 1.4, saverRate: 0.64, fillPower: 14.7,
-    audioEuclid: 41, audioRing1Voice: 8, audioRing1Steps: 24, audioRing1Pulses: 1, audioRing1Pitch: 7,
-    audioRing2Voice: 9, audioRing2Steps: 24, audioRing2Pulses: 1, audioRing2Rotation: 9, audioRing2Pitch: -5,
-    audioRing3Pulses: 0, audioRhythmDecay: 1.8, audioPanMotion: 53,
-    audioMixRingsPan: -14, audioPad: 33, audioOrbit: 38,
-    audioRoar: 39, audioDetune: 11, audioDamping: 1320, audioCycle: 15,
-  },
   'Rose Plotter': {
     saverSpan: 0.87, saverOrigin: -0.08, saverStars: 0.02, saverHue: 313, saverRate: 0.58,
     bloom: 28, reflection: 140, normal: 31, frameY: 3.91, fallBands: 5,
@@ -205,13 +195,6 @@ export const bank06 = {
     audioEuclid: 35, audioRing1Voice: 7, audioRing1Steps: 8, audioRing1Pulses: 1, audioRing1Pitch: 7,
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 0.65, audioPanMotion: 91,
   },
-  'Channel 85': {
-    vrPalette: 0.68, vrHead: 0.93, vrQuant: 9, vrTilt: -17, vrSkyHue: 318, vrSnap: 0.08,
-    cityChannel: 3.85, neonPower: 5.3, tintStoneAmount: 29, skyPower: 0.83, bloom: 13,
-    audioMixSynthBass: -2.1, audioSynthGlide: 92, audioSynthTone: 2430, audioSynthSweep: 71,
-    audioBreakHats: 53, audioRing3Level: 53, audioRing2Level: 67, audioGrains: 33, audioNoise: 4,
-    audioPanMotion: 79, audioOrbit: 32, audioPulse: 17, audioRoar: 13, audioField: 10,
-  },
   'After the Test Card': {
     checkerX: 1.35, checkerReach: 0.75, checkerRate: 0.04, checkerSpin: 0.07, checkerGloss: 0.76,
     // The shorter path and higher viewpoint keep the bounce in frame on a phone.
@@ -225,20 +208,6 @@ export const bank06 = {
 
   // Idle Time. A clear pool in both daylight scenes keeps the creatures and
   // lenses readable without a second landscape draw for a mirrored image.
-  'Please Move the Mouse': {
-    sway: 0, shrubs: 12, grass: 18, reflection: 0, framePitch: 23.6, frameY: 1.31, tankSize: 1.23,
-    saverRate: 0.79, skyPower: 0.97, sunlight: 1.05, seaGlow: 0.34, normal: 15, tankBubbles: 1.2,
-    audioBellWidth: 48, audioMixBellsPan: -7, audioGrainRise: 28, audioGrainHold: 13,
-    audioDrops: 57, audioDamping: 3280, audioBreakHats: 41, audioCycle: 8.7, audioSwell: 34,
-  },
-  'The Last Two Points': {
-    latitude: 15.4, longitude: 21, planet: 6.8, ringTilt: -17, moonY: 14.1, moonX: -23.5, skyPower: 0.74,
-    saverStars: 0.03, bloom: 25, sideJets: 0, waterfallShape: 'Split fan', fallBands: 2, fallGap: 19,
-    fallGather: 98, fallFlare: 1.16, normal: 31,
-    audioGrainBurst: 64, audioGrainFigure: 3, audioGrainStride: 4, audioGrainSize: 334,
-    audioGrainRise: 64, audioGrainQ: 44, audioReverse: 71, audioEcho: 48, audioBellWidth: 79,
-    audioMixDrumsPan: -19, audioMixBellsPan: 21, audioRoar: 14, audioSwell: 32, audioCycle: 15,
-  },
   'Somebody Left the Lights On': {
     vrAltitude: 8.05, vrOrbit: 6.2, vrSpeed: 0.042, vrShipSize: 1.27, saverCity: 0.74,
     skyPower: 0.95, frameY: 3.96, framePitch: -4.1, waterfallShape: 'Horsetail', fallGather: 84,
@@ -267,23 +236,6 @@ export const bank06 = {
     audioGrainSize: 128, audioGrainRise: 73, audioGrains: 29, audioDensity: 10, audioSynthWidth: 82,
     audioSynthFM: 19, audioMixSynthPan: -6, audioDrops: 58, audioRoar: 17, audioField: 26,
     audioOrbit: 24, audioTail: 2.4, audioWidth: 103, audioLowCut: 255, audioChoir: 0,
-  },
-  'Phosphor Burn': {
-    saverDim: 0.11, interferePitch: 14, interfereBend: 0.13, interfereClip: 0.65, saverRate: 0.73,
-    waterfallShape: 'Curtain', fallBands: 2, fallGather: 97, fallGap: 11, lip: 1.13,
-    sideJets: 0, fillPower: 10.4, bloom: 12,
-    audioTekher: 44, audioTekherA: 6, audioTekherB: 10, audioTekherShift: 3, audioTekherGate: 100,
-    audioTekherFills: 0, audioTekherRoll: 0, audioTekherBend: 28, audioTekherFM: 51, audioTekherDecay: 172,
-    audioTekherFeedback: 21, audioTekherRoute: 2, audioTekherDepth: 33, audioBeat: 49, audioEcho: 37,
-    audioPad: 23, audioBells: 21, audioMixDronePan: -9, audioSwing: 9,
-  },
-  'Palette at the End of the Disk': {
-    interferePitch: 5.2, interfereBend: 0.19, interfereClip: 0.48, saverHue: 226, saverRate: 0.74,
-    waterfallShape: 'Serpentine', fallGather: 94, fallWaist: 0.84, fallFlare: 0.88, sideJets: 0,
-    lip: 0.93, mist: 13, skyPower: 0.42, frameYaw: 4,
-    audioGrainFigure: 5, audioGrainStride: 4, audioGrainBurst: 67, audioGrainRise: 53,
-    audioGrainSize: 301, audioResonance: 77, audioGrainQ: 35, audioGrains: 32, audioPitch: 0,
-    audioSynthWow: 22, audioEcho: 34, audioOrbit: 42, audioCycle: 13.4,
   },
   'Nobody at the Terminal': {
     soapWobble: 0.26,

@@ -111,51 +111,12 @@ export const bank09 = {
   },
 
   // The Orchard Above the Storm. Leave the three-beat modulation under the bells in every chapter.
-  'Windfall on Apricot Hill': {
-    skyPower: 0.38, skySaturation: 1.18, printPaper: 0.19, printLight: 0.56, lineWeight: 1.15,
-    sun: 25, elevation: 19, tintSkyAmount: 32, tintSkyHue: 40,
-    fallGap: -15, fallSpread: -0.09, wind: 0.13, fallFlare: 0.65, lip: 1.2,
-    leafSize: 1.68, leafFall: 53, leafSpeed: 0.57, leafLift: 1.92, pollen: 349, pollenSize: 16,
-    audioPad: 43, audioBellWidth: 34, audioBirdsong: 41, audioSongPan: -23, audioNatureDistance: 24,
-    audioCrickets: 19, audioSongGap: 5.8, audioRoar: 25, audioSwell: 42, audioCycle: 4,
-    audioSteel: 39, audioSteelHits: 2, audioSteelReach: 3, audioSteelMallet: 19,
-    audioSteelRing: 1.32, audioSteelBloom: 42, audioMixSteelPan: 18,
-  },
   'The Kingfisher Road': {
     printPaper: 0.23, printChroma: 1.07, hatching: 0.11, tintWaterAmount: 69, riverFoam: 97,
     riverRiffles: 0.83, riverShear: 0.72, birdGlow: 1.17, altitude: 6.9, spacing: 1.19, flight: 0.95,
     audioBeat: 38, audioBreakGhost: 36, audioBreakHats: 61, audioPad: 42, audioBells: 43,
     audioRoar: 32, audioSpray: 21, audioSwell: 34, audioCycle: 2, audioMacawChance: 57,
     audioBirdsong: 31, audioNatureDistance: 28, audioSongReply: 48,
-  },
-  'The Chanterelle Post': {
-    printChroma: 1.04, printPaper: 0.2, printLight: 0.54, lineWeight: 1.07, capWidth: 1.09,
-    fillPower: 12, keyPower: 19, bioGlow: 1.05, spores: 91, alienHue: 24, tintStoneAmount: 36,
-    audioPad: 41, audioBells: 56, audioCrickets: 31, audioNatureDistance: 26, audioSongGap: 6.2,
-    audioGrains: 28, audioPitch: 7, audioGrainSize: 124, audioGrainRise: 74, audioDensity: 8,
-    audioResonance: 70, audioGrainQ: 35, audioSpread: 89, audioOrbit: 37, audioDamping: 3480,
-  },
-  'The Carp That Swallowed Summer': {
-    printPaper: 0.16, printLight: 0.42, ink: 0.38, lineWeight: 0.95, seaHue: 16, seaGlow: 0.64,
-    caustics: 0.74, schoolSpread: 1.53, swimSpeed: 0.59, animalSize: 1.8, fish: 19, ripple: 26,
-    tintWaterAmount: 15, exposure: -0.9, frameRadius: 9.9, focus: 9.9,
-    audioPad: 37, audioField: 22, audioDrops: 59, audioSwell: 43, audioCycle: 8, audioEcho: 36,
-    audioEuclid: 56, audioRing1Voice: 8, audioRing1Pulses: 2, audioRing1Steps: 24, audioRing1Pitch: -5,
-    audioRing2Voice: 9, audioRing2Pulses: 3, audioRing2Steps: 24, audioRing2Rotation: 3,
-    audioRing3Pulses: 0, audioRhythmDecay: 1.55, audioPanMotion: 87, audioMixRingsDry: 2.4,
-  },
-  'The Hailstone Stair': {
-    printPaper: 0.18, printLight: 0.55, inkLift: 0.11, skyPower: 0.52, frost: 58,
-    rain: 25, flakes: 0.85, slant: -3.2, pollen: 374, pollenSize: 21, pollenLight: 2.55,
-    audioRainmaker: 59, audioRainmakerRock: 92, audioRainmakerCycle: 6, audioRainmakerBeads: 41,
-    audioRainmakerFlow: 81, audioRainmakerRattle: 73, audioRainmakerBody: 49, audioRainmakerWidth: 83,
-    audioPad: 54, audioBreakHats: 53, audioBells: 34, audioRoar: 27, audioDamping: 3600, audioCycle: 4,
-  },
-  'Fire in the Seed Vault': {
-    printPaper: 0.23, printLight: 0.48, emberSize: 13, sparkTrail: 27, smoke: 14, fireCurl: 1.24,
-    fillPower: 13, fallFray: 23, fallLace: 1.03, mist: 32,
-    audioTimber: 49, audioEmbers: 68, audioMixFirePan: -28, audioMixFallsPan: 18, audioPad: 39,
-    audioBells: 39, audioBreakGhost: 25, audioSwell: 42, audioCycle: 6, audioCutoff: 3910, audioEcho: 19,
   },
   'Islands of the Updraft': {
     frameY: 4.83, frameRadius: 16.4, frameYaw: -6, framePitch: -8.5, fov: 61, zoomRise: 0, skyPower: 0.65,
@@ -234,14 +195,6 @@ export const bank09 = {
     audioRing2Rotation: 2, audioRing2Pitch: 7, audioRing3Voice: 9, audioRing3Pulses: 1,
     audioRing3Rotation: 4, audioRing3Pitch: 12, audioPanMotion: 79, audioMixRingsDry: 2.7,
   },
-  'The Levee Burns': {
-    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.8,
-    smoke: 34, emberSize: 12, sparkTrail: 26, flame: 1.96, firePower: 3.1, smokeLift: 0.78,
-    rain: 56, slant: 5.6, rimPower: 35, plumeHeight: 1.42, impactMist: 73, normal: 68, reflection: 149,
-    audioMixFirePan: -28, audioMixFallsPan: 17, audioFlame: 31, audioEmbers: 67, audioFireRate: 1.05,
-    audioPad: 38, audioNoise: 6, audioDrops: 51, audioSpray: 17, audioSwell: 62, audioCycle: 4,
-    audioEcho: 18, audioCutoff: 2380, audioBreakVelocity4: 63, audioBreakVelocity8: 37,
-  },
   // The same pair answers after a bar of birds. Keep the opening break and playback rate.
   'Dial Tone at Sunrise': {
     frameY: 3.51, framePitch: 1.4, skyPower: 0.48, tintSkyAmount: 63, sun: 16, elevation: 16,
@@ -263,12 +216,6 @@ export const bank09 = {
     audioCrickets: 24, audioNatureDistance: 17, audioCalls: 38, audioCallGap: 5.4,
     audioGrains: 18, audioGrainRise: 69, audioChoir: 39, audioDrift: 45, audioCycle: 15,
   },
-  'The Court of White Leaves': {
-    skyPower: 0.59, ambient: 1.21, flare: 0.53, leafSize: 1.42, leafFall: 37, leafSpeed: 0.49,
-    leafGold: 0.32, glitter: 129, fallGap: -23, fallWaist: 0.76, fallFlare: 0.74, fallSpread: -0.05,
-    audioChant: 79, audioChantLegato: 87, audioChantWidth: 34, audioChantBreath: 31, audioChantReply: 86,
-    audioRoar: 32, audioField: 14, audioPredelay: 84, audioEarly: 27, audioDamping: 4490, audioSwell: 42,
-  },
   // The wheel strikes once every three beats. Let two impacts pass in each water swell.
   'The Drowned Forge': {
     frameY: 2.65, frameRadius: 15.95, forgeHeat: 0.93, forgeFlue: 1.34, forgeStrike: 1.13,
@@ -277,14 +224,6 @@ export const bank09 = {
     audioRoar: 32, audioCycle: 6, audioSwell: 52, audioChant: 35, audioChantPace: 0.85, audioChantHarmony: 68,
     audioChantHarmonics: 53, audioChantRegister: 0, audioPredelay: 72, audioEarly: 25,
   },
-  'The Oath Stones': {
-    lunarRadius: 7.65, lunarElevation: 22.3, lunarHalo: 0.94, groundFog: 72, fogOpacity: 0.48,
-    fogHeight: 0.6, mist: 61, normal: 42, reflection: 146, shardGlow: 0.91, keyPower: 9,
-    fallFlare: 0.83, fallSpread: -0.02,
-    audioPad: 57, audioEcho: 33, audioChoir: 38, audioVowel: 26, audioGrains: 38, audioDensity: 9,
-    audioGrainSize: 547, audioGrainRise: 79, audioGrainFigure: 3, audioGrainStride: 6, audioGrainBurst: 53,
-    audioGrainQ: 34, audioResonance: 68, audioReverse: 69, audioSwell: 49, audioCycle: 10.4,
-  },
   'The Red Mountain': {
     frameY: 4.16, framePitch: -10.2, skyPower: 0.55, stars: 0.32, ash: 738, ashSize: 10, ashLight: 0.82,
     crust: 0.92, magmaHeat: 1.04, fallLace: 0.56, fallWaist: 1.74, fallFlare: 1.76, bloom: 29, lampFlare: 0.09,
@@ -292,14 +231,6 @@ export const bank09 = {
     audioDidgeridooBore: 79, audioDidgeridooVoice: 47, audioDidgeridooCircle: 96, audioDidgeridooAccents: 28,
     audioDidgeridooPulses: 3,
     audioPad: 23, audioField: 19, audioFlame: 28, audioEmbers: 65, audioCycle: 10, audioCutoff: 1920,
-  },
-  'Beyond the Western Rain': {
-    signalPower: 3.26, signalHue: 29, skyPower: 0.64, sunRadius: 1.15, flare: 0.55, flareStreak: 1.52,
-    rain: 11, slant: 1.6, reflection: 146, fallFray: 21, fallLace: 1.09, tintWaterAmount: 47,
-    audioChant: 62, audioChantHarmony: 52, audioChantWidth: 42, audioGrains: 19, audioGrainRise: 78,
-    audioRainmaker: 56, audioRainmakerCycle: 16, audioRainmakerBeads: 38, audioRainmakerRock: 63,
-    audioRainmakerRattle: 36, audioRainmakerBody: 35, audioRainmakerFlow: 47, audioRainmakerWidth: 91,
-    audioCycle: 17.1, audioEcho: 9, audioDamping: 3320,
   },
 
   // Hemp Forest. One 73 Hz root at 64 BPM follows the six plant portraits.

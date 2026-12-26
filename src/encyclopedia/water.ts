@@ -268,7 +268,7 @@ const plungePool: Entry = {
     {
       title: 'On the set',
       text: [
-        'In [The Downstream Side](scene:The Downstream Side) you can watch the boil and the white water sliding back. The diagram under this article lets you change the fall and the depth, and shows which stones stay put.',
+        'In [Before the Plunge](scene:Before the Plunge) you can watch the boil and the white water sliding back. The diagram under this article lets you change the fall and the depth, and shows which stones stay put.',
       ],
     },
   ],
@@ -305,7 +305,7 @@ const plungePool: Entry = {
     },
   ],
   diagram: 'pool',
-  scenes: ['In the White Room', 'The Downstream Side'],
+  scenes: ['In the White Room', 'Before the Plunge'],
   see: ['retreat', 'behind-the-fall', 'falling', 'white-water', 'knickpoint'],
   sources: [
     { title: 'Self-formed waterfall plunge pools in homogeneous rock (2017)', publisher: 'Geophysical Research Letters, copy at Caltech', url: 'https://lamb.caltech.edu/documents/19674/Scheingross_et_al-2017-GRL.pdf' },
@@ -1048,7 +1048,7 @@ const hydropower: Entry = {
     },
   ],
   diagram: 'power',
-  scenes: ['Turbine House', 'Flood Control Room', 'The All-Night Substation'],
+  scenes: ['Turbine House', 'Flood Control Room', 'Garden on the Switchboard'],
   see: ['discharge', 'seasons', 'churchill', 'niagara', 'marmore', 'inga'],
   sources: [
     { title: 'P.-L. Viollet, From the water wheel to turbines and hydroelectricity (2017)', publisher: 'Comptes Rendus Mécanique, Académie des sciences', url: 'https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.05.016.pdf' },

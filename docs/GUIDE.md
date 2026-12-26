@@ -257,15 +257,15 @@ A lost survey film in forty bars. Follow the sun in the opening shot through a d
 
 [![A series of weathered survey photographs ending under an aurora](../renders/Manitoba.webp)](https://thewaterfall.co/#p=7xiy6x)
 
-[Parhelion Survey, 1973](https://thewaterfall.co/#p=7xiy6x) · [The All-Night Substation](https://thewaterfall.co/#p=rnb4me) · [The Lake Keeps Minutes](https://thewaterfall.co/#p=1shz6qo) · [Warm Earth at Station Four](https://thewaterfall.co/#p=13cd7hb) · [The Vacant Chair](https://thewaterfall.co/#p=1bw7igm) · [Seven Names Under Water](https://thewaterfall.co/#p=1qkkdh7) · [A Vote by Firelight](https://thewaterfall.co/#p=1ytq2px) · [The Field Without Us](https://thewaterfall.co/#p=1lxm0js)
+[Parhelion Survey, 1973](https://thewaterfall.co/#p=7xiy6x) · [The All-Night Substation](https://thewaterfall.co/#p=g0eqkn) · [The Lake Keeps Minutes](https://thewaterfall.co/#p=1shz6qo) · [Warm Earth at Station Four](https://thewaterfall.co/#p=13cd7hb) · [The Vacant Chair](https://thewaterfall.co/#p=lkzutr) · [Seven Names Under Water](https://thewaterfall.co/#p=1qkkdh7) · [A Vote by Firelight](https://thewaterfall.co/#p=1r2mwif) · [The Field Without Us](https://thewaterfall.co/#p=1lxm0js)
 
 #### The Orchard Above the Storm
 
 A painterly journey from apricot grass to a valley of suspended rocks. Watch for the orange carp and the fire under the seed vault. Eight chapters run for 96 seconds at 90 BPM. Search **Bastion**.
 
-[![A hand-inked fantasy landscape with a parrot crossing, glowing fungi, shoals of carp and a flying archipelago](../renders/Orchard.webp)](https://thewaterfall.co/#p=iv736o)
+[![A hand-inked fantasy landscape with a parrot crossing, glowing fungi, shoals of carp and a flying archipelago](../renders/Orchard.webp)](https://thewaterfall.co/#p=1rv7wj0)
 
-[Windfall on Apricot Hill](https://thewaterfall.co/#p=iv736o) · [The Kingfisher Road](https://thewaterfall.co/#p=1rv7wj0) · [The Chanterelle Post](https://thewaterfall.co/#p=1mozo31) · [The Carp That Swallowed Summer](https://thewaterfall.co/#p=1tpj1e6) · [The Hailstone Stair](https://thewaterfall.co/#p=1v5nx9i) · [Fire in the Seed Vault](https://thewaterfall.co/#p=1kjci2k) · [Islands of the Updraft](https://thewaterfall.co/#p=17unveh) · [A Thousand Green Tomorrows](https://thewaterfall.co/#p=1sk4iw5)
+[Windfall on Apricot Hill](https://thewaterfall.co/#p=1rv7wj0) · [The Kingfisher Road](https://thewaterfall.co/#p=1rv7wj0) · [The Chanterelle Post](https://thewaterfall.co/#p=1rv7wj0) · [The Carp That Swallowed Summer](https://thewaterfall.co/#p=9ixa41) · [The Hailstone Stair](https://thewaterfall.co/#p=1ckwrso) · [Fire in the Seed Vault](https://thewaterfall.co/#p=1r2mwif) · [Islands of the Updraft](https://thewaterfall.co/#p=17unveh) · [A Thousand Green Tomorrows](https://thewaterfall.co/#p=1sk4iw5)
 
 #### Hotline Broward County
 
@@ -273,7 +273,7 @@ A call runs from a pink motel sunset through flood gates and a submerged pool to
 
 [![Neon palms, a midnight spillway, an electric blue ray and a silver sunrise](../renders/Broward.webp)](https://thewaterfall.co/#p=wh73xy)
 
-[Vacancy in Flamingo Pink](https://thewaterfall.co/#p=wh73xy) · [Westbound on the Canal](https://thewaterfall.co/#p=1vq2apb) · [Sawgrass Wiretap](https://thewaterfall.co/#p=zgqtca) · [Operator at Lock Nine](https://thewaterfall.co/#p=ivr3rf) · [The Bottomless Deep End](https://thewaterfall.co/#p=1qcfb3d) · [Last Call at the Spillway](https://thewaterfall.co/#p=1ru34qk) · [The Levee Burns](https://thewaterfall.co/#p=unnka7) · [Dial Tone at Sunrise](https://thewaterfall.co/#p=1kefjad)
+[Vacancy in Flamingo Pink](https://thewaterfall.co/#p=wh73xy) · [Westbound on the Canal](https://thewaterfall.co/#p=1vq2apb) · [Sawgrass Wiretap](https://thewaterfall.co/#p=zgqtca) · [Operator at Lock Nine](https://thewaterfall.co/#p=ivr3rf) · [The Bottomless Deep End](https://thewaterfall.co/#p=1qcfb3d) · [Last Call at the Spillway](https://thewaterfall.co/#p=1ru34qk) · [The Levee Burns](https://thewaterfall.co/#p=1qcfb3d) · [Dial Tone at Sunrise](https://thewaterfall.co/#p=1kefjad)
 
 ### Five more shows
 
@@ -606,7 +606,7 @@ Start with [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp). Kee
 
 - **Mist placement** moves the illuminated volume. Give the cloud a narrow span and move it sideways to reveal one end of the arc. Raise **Rainbow mist** to see the whole curve. Moving the camera changes how much illuminated air you look through.
 - **Arc geometry** moves both arcs or adjusts their separation and the dark region between them. Leave the radius at 1 and the offsets at zero for the refraction angles. Press **M → Optics** for the numbers.
-- In [The Third Red Edge](https://thewaterfall.co/#p=1qqr717), increase **Mist drop diameter** to draw the narrow inner arcs closer together. A wide range of sizes blurs the interference. [The White Bow](https://thewaterfall.co/#p=1s1jft5) uses very fine droplets to wash out the color.
+- In [The Third Red Edge](https://thewaterfall.co/#p=1u6axdp), increase **Mist drop diameter** to draw the narrow inner arcs closer together. A wide range of sizes blurs the interference. [The White Bow](https://thewaterfall.co/#p=1s1jft5) uses very fine droplets to wash out the color.
 - Turn the polarizer through 90° to compare opposing parts of the arc. For [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq), change lunar position in **Orrery** and moonlight in **Moonbeamz** instead of the sun.
 
 The [ray angles](../src/sim/water-light.ts) use the refractive index and one or two internal reflections. The [mist shader](../src/gpu/rainbow.wgsl) estimates scattering with seven color samples, a smooth density profile and filtered interference bands. The drop-size control follows an approximate inverse two-thirds power law. For the measured behavior, see [Philip Laven on supernumerary arcs](https://doi.org/10.1364/AO.56.00G104) and [Physics World on the subtlety of rainbows](https://physicsworld.com/a/the-subtlety-of-rainbows/).
@@ -762,9 +762,9 @@ The [Grand Tour](https://thewaterfall.co/#t=prot2o) runs through eight planets. 
 
 Compare [Cloud Terraces](https://thewaterfall.co/#t=129cgih), [The Empty Baths](https://thewaterfall.co/#t=zkb9kn) and [Machine Garden](https://thewaterfall.co/#t=1t2j7f3). Try changing **World → Growth & vines** and **Motion → Wind & fog machines** on the same building. The [art notes](reviews/ART-DIRECTION.md) describe how the line and color controls relate to these worlds.
 
-[![Ice-blue moonlight over a waterfall framed between two stone pinnacles](../renders/Oath-stones.webp)](https://thewaterfall.co/#p=g7x5bq)
+[![Ice-blue moonlight over a waterfall framed between two stone pinnacles](../renders/Oath-stones.webp)](https://thewaterfall.co/#p=eanznb)
 
-Open [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) and move the moon across the gap between the towers. [The Last Starwood](https://thewaterfall.co/#t=8upzrt) puts this crossing midway through a six-scene journey.
+Open [The Oath Stones](https://thewaterfall.co/#p=eanznb) and move the moon across the gap between the towers. [The Last Starwood](https://thewaterfall.co/#t=8upzrt) puts this crossing midway through a six-scene journey.
 
 [![Fire on snow-covered rocks under a cold blue waterfall](../renders/Fire-in-snow.webp)](https://thewaterfall.co/#p=1dro0xz)
 
@@ -774,7 +774,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 
 [![Flying toasters, city lights, aquarium, rose plotter, spotlight and a trip through the stars](../renders/Desktop.webp)](https://thewaterfall.co/#p=gxcwzc)
 
-[Breakfast at 3 AM](https://thewaterfall.co/#p=gxcwzc) · [Last Window Awake](https://thewaterfall.co/#p=9u8x7s) · [Fish in the Monitor](https://thewaterfall.co/#p=8z71y7) · [Rose Plotter](https://thewaterfall.co/#p=1pqt1qo) · [The Night Watchman](https://thewaterfall.co/#p=ckapc7) · [Butter Beyond Orion](https://thewaterfall.co/#p=1bg92b7)
+[Breakfast at 3 AM](https://thewaterfall.co/#p=gxcwzc) · [Last Window Awake](https://thewaterfall.co/#p=9u8x7s) · [Fish in the Monitor](https://thewaterfall.co/#p=9ixa41) · [Rose Plotter](https://thewaterfall.co/#p=1pqt1qo) · [The Night Watchman](https://thewaterfall.co/#p=ckapc7) · [Butter Beyond Orion](https://thewaterfall.co/#p=1bg92b7)
 
 ## Shape a scene
 

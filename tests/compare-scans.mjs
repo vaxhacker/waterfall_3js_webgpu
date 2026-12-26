@@ -46,7 +46,7 @@ export async function compareScans(m, device, dir, { atlas, sky }) {
     ['One Step from the Edge', 'Low', false, 429, 241],
     ['Golden Hour', 'Low', false, 429, 241],
     ['The Two Operators', 'Low', false, 429, 241],
-    ['First Light in Amber', 'Low', false, 429, 241],
+    ['A Pocket of Air', 'Low', false, 429, 241],
     ['Lunar Falls', 'Low', false, 429, 241],
     ['Rain on the Desktop', 'Low', true, 1100, 619],
     ['Hemp Garden', 'High', true, 1286, 724],
