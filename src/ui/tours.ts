@@ -14,7 +14,7 @@ import './follow-action'
 import './transition-fields'
 import './video-transition'
 import type { PreviewVideo } from './video-transition'
-import { switchMark } from './switcher-marks'
+import './transition-tools'
 import type { Switcher, VideoTransition } from '../sim/switcher'
 import './shot-controls'
 import './tour-intro'
@@ -694,6 +694,16 @@ export class TourEditor extends LitElement {
         }}/></label>`
   }
   private readonly picker = createRef<HTMLDialogElement>()
+  private async chooseMorph() {
+    if (!this.active.mode.endsWith('morph')) this.edit({ mode: 'Soft morph' })
+    await this.updateComplete
+    const panel = this.renderRoot.querySelector<HTMLElement>('.shape')
+    if (panel) {
+      panel.tabIndex = -1
+      focusWindow(panel)
+      panel.scrollIntoView({ block: 'nearest' })
+    }
+  }
   private async chooseVideo(opener: HTMLElement) {
     const next = this.interval.next
     const to = next === undefined ? undefined : this.draft.cues[next]
@@ -795,11 +805,11 @@ export class TourEditor extends LitElement {
         <transition-fields .video=${!!after} @choose-video=${(e: CustomEvent<HTMLSelectElement>) => this.chooseVideo(e.detail)} .cue=${i + 1} .options=${item} .label=${`Transition ${i + 1}`}
           .heading=${after ? 'To ' + after.scene : 'Exit off · Last scene'}
           @transition-change=${(e: CustomEvent<Partial<SlideOptions>>) => this.edit(e.detail)}>${this.hold()}</transition-fields>
-        ${after && item.video ? html`<button class="toaster" aria-haspopup="dialog"
-          aria-label=${`TOASTER · ${item.video.name}`}
-          @click=${(e: Event) => this.chooseVideo(e.currentTarget as HTMLElement)}>
-          ${switchMark(item.video.name)} ${item.video.name} <span aria-hidden="true">Edit…</span>
-        </button>` : nothing}
+        ${after ? html`<transition-tools dialog
+          .active=${item.video ? 'video' : item.mode.endsWith('morph') ? 'morph' : undefined}
+          .open=${this.toaster ? 'video' : item.mode.endsWith('morph') ? 'morph' : undefined}
+          @choose-video=${(e: CustomEvent<HTMLButtonElement>) => this.chooseVideo(e.detail)}
+          @choose-morph=${this.chooseMorph}></transition-tools>` : nothing}
         ${balance ? html`<label class="balance" style=${`--at:${100 * item.out / join}%`}>
           <span>Balance <b>${hundredths(join)} s</b></span>
           <div class="handoff">
