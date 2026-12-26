@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import { iceBlocked, iceCone, iceShown } from '../sim/ice-cone'
 import type { Parameter, Settings } from '../sim/settings'
@@ -34,30 +35,17 @@ export class IcicleStudio extends SettingsPanel {
   /** The setting that has the keyboard. */
   private declare held: Parameter | ''
   private layout = chest(640, 756)
-  private readonly fit = new ResizeObserver(([entry]) => {
-    if (!entry) return
-    const { width, height } = entry.contentRect
-    if (width && height) this.size = `${Math.round(width)} ${Math.round(height)}`
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      if (!entry) return
+      const { width, height } = entry.contentRect
+      if (width && height) this.size = `${Math.round(width)} ${Math.round(height)}`
+    }, 'article')
     this.size = '640 756'
     this.chosen = 'freeze'
     this.held = ''
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    if (this.hasUpdated) this.watchSize()
-  }
-  override disconnectedCallback() {
-    this.fit.disconnect()
-    super.disconnectedCallback()
-  }
-  protected override firstUpdated() { this.watchSize() }
-  private watchSize() {
-    const face = this.renderRoot.querySelector('article')
-    if (face) this.fit.observe(face)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)

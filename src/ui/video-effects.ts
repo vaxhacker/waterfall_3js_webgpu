@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
@@ -36,26 +37,11 @@ export class VideoEffectsStudio extends InstrumentPanel {
   declare black?: boolean
   declare sceneName?: string
   declare preview?: boolean
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
+  constructor() {
+    super()
+    videoPreview(this)
   }
-  override disconnectedCallback() {
-    this.release?.()
-    this.feed = this.release = undefined
-    super.disconnectedCallback()
-  }
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && this.feed ? this.feed(canvas) : undefined
-  }
-
   private level(key: Parameter) {
     const shapes = key === 'vtZoom' || key === 'vtTurn' || key === 'vtTint'
     const { vtFeedback, routes } = this.settings

@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { DesignTransit } from '../sim/designer-flow'
 import type { Family } from '../sim/mote-air'
@@ -52,16 +53,16 @@ export class DryftStudio extends SettingsPanel {
   private readonly air = new ChamberAir(() => ({
     settings: this.settings, live: this.live ?? this.settings, seconds: this.readTime?.() ?? 0, quench: this.readQuench?.(), transit: this.readTransit?.(), clocks: this.readMotes?.(),
   }))
-  private readonly resize = new ResizeObserver(entries => {
-    const width = entries.at(-1)?.contentRect.width ?? 0
-    if (!width || width === this.width) return
-    this.width = width
-    this.phone = width < narrow
-    this.requestUpdate()
-  })
 
   constructor() {
     super()
+    observeSize(this, entries => {
+      const width = entries.at(-1)?.contentRect.width ?? 0
+      if (!width || width === this.width) return
+      this.width = width
+      this.phone = width < narrow
+      this.requestUpdate()
+    })
     this.view = mix
     this.phone = this.full = false
     // Counts are read four times a second. The tubes redraw on a change.
@@ -69,12 +70,7 @@ export class DryftStudio extends SettingsPanel {
       if (this.air.sync().revision !== this.drawn) this.requestUpdate()
     })
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
   override disconnectedCallback() {
-    this.resize.disconnect()
     this.settled()
     super.disconnectedCallback()
   }

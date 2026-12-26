@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, type PropertyValues } from 'lit'
 import type { BoulderShape } from '../sim/boulder-shapes'
 import type { CascadeTransit } from '../sim/cascade'
@@ -64,10 +65,10 @@ export class BoulderStudio extends SettingsPanel {
   private fullTimer = 0
   /** The scene that is ready for its first boulder. */
   private ready: string | undefined
-  private readonly resize = new ResizeObserver(() => this.measure())
 
   constructor() {
     super()
+    observeSize(this, () => this.measure())
     this.layout = boulderLayout(640, innerWidth, innerHeight)
     this.status = { count: 0, material: 'Slate', returning: false }
     this.full = this.drawn = false
@@ -76,11 +77,9 @@ export class BoulderStudio extends SettingsPanel {
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.resize.observe(this)
     addEventListener('resize', this.measure)
   }
   override disconnectedCallback() {
-    this.resize.disconnect()
     removeEventListener('resize', this.measure)
     clearTimeout(this.fullTimer)
     this.full = false

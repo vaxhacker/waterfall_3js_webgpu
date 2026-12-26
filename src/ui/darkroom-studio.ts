@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { darkroomPrograms, loadStock, type DarkroomDial } from '../sim/darkroom-programs'
@@ -37,29 +38,11 @@ export class DarkroomStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   declare watchVideo?: VideoFeed
   declare live?: Settings
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
+  constructor() {
+    super()
+    videoPreview(this)
   }
-
-  override disconnectedCallback() {
-    this.release?.()
-    this.release = this.feed = undefined
-    super.disconnectedCallback()
-  }
-
-  protected override updated() {
-    const next = this.settings ? this.watchVideo : undefined
-    if (!this.isConnected || next === this.feed) return
-    this.release?.()
-    this.feed = next
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && next ? next(canvas) : undefined
-  }
-
   private changeStock({ detail: stock }: CustomEvent<Settings['stock']>) {
     if (stock !== this.settings.stock || this.settings.filmBypass || !this.settings.filmWet || !this.settings.filmMix) {
       this.tune(loadStock(this.settings, stock))

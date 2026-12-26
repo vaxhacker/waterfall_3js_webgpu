@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -63,8 +64,6 @@ export class SaverStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   declare watchVideo?: VideoFeed
   declare live?: Settings
-  private feed?: VideoFeed
-  private release?: () => void
   declare private family: string
   private items = saverPrograms
   declare private layer: Layer
@@ -76,23 +75,14 @@ export class SaverStudio extends InstrumentPanel {
 
   constructor() {
     super()
+    videoPreview(this, 'canvas.video')
     this.compactSliders = true
     this.family = ''
     this.layer = layers[0]
   }
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
-  }
-  override disconnectedCallback() {
-    this.release?.()
-    delete this.release
-    delete this.feed
-    super.disconnectedCallback()
-  }
   protected override shouldUpdate(changed: PropertyValues<this>) {
-    if (this.feed !== this.watchVideo || changed.size !== 1 || !changed.has('live')) return true
+    if (changed.size !== 1 || !changed.has('live')) return true
     const before = changed.get('live') ?? this.settings
     const after = this.live ?? this.settings
     return saverKeys.some(key => before[key] !== after[key])
@@ -116,17 +106,6 @@ export class SaverStudio extends InstrumentPanel {
       if (lead) this.jump(groupOf(lead), lead)
       if (this.chosen) this.showOption(this.chosen)
     })
-  }
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    delete this.feed
-    delete this.release
-    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.video')
-    if (canvas && this.watchVideo) {
-      this.feed = this.watchVideo
-      this.release = this.feed(canvas)
-    }
   }
 
   private showOption(item: SaverProgram) {

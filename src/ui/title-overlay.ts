@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { TitlePress } from './titles/press'
 import { TitleFrames, type TourTitles } from './titles/tour-titles'
@@ -13,20 +14,18 @@ export class TitleOverlay extends LitElement {
   declare bare: boolean
   private readonly press = new TitlePress()
   private readonly frames = new TitleFrames(() => this.draw())
-  private readonly resized = new ResizeObserver(() => this.measure())
   private room = { top: 0, bottom: 0 }
 
   constructor() {
     super()
+    observeSize(this, () => this.measure())
     this.bare = false
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.resized.observe(this)
     this.frames.follow(this.titles)
   }
   override disconnectedCallback() {
-    this.resized.disconnect()
     this.frames.follow(undefined)
     super.disconnectedCallback()
   }

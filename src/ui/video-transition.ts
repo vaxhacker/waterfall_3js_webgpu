@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Crossfader } from '../sim/crossfader'
@@ -38,10 +39,12 @@ export class VideoTransitionPicker extends MixPart {
   declare private bank: Bank
   declare private position: number
   declare private warning: string
-  private release: (() => void) | undefined
-  private feed: VideoFeed | undefined
   private pointer: number | undefined
 
+  constructor() {
+    super()
+    videoPreview(this)
+  }
   protected reads(mix: Crossfader) {
     return [mix.switcher, mix.dial, mix.holdBaseAudio, mix.running, mix.side]
   }
@@ -56,22 +59,9 @@ export class VideoTransitionPicker extends MixPart {
     if (key) focusWindow(key)
     this.scrollIntoView({ block: 'nearest' })
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
-  }
   override disconnectedCallback() {
     this.endPreview()
-    this.release?.()
-    this.release = this.feed = undefined
     super.disconnectedCallback()
-  }
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas ? this.feed?.(canvas) : undefined
   }
   private set(patch: Partial<Switcher>) {
     if (this.mix) {

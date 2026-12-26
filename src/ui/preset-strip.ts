@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
@@ -39,20 +40,12 @@ export class PresetStrip extends LitElement {
 
   constructor() {
     super()
+    observeSize(this, () => this.measure())
     this.presets = []
     this.revision = 0
     this.label = 'Presets'
     this.rail = false
     this.more = [false, false]
-  }
-  private readonly resize = new ResizeObserver(() => this.measure())
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
   private get row() { return this.renderRoot.querySelector<HTMLElement>('div') }
   private readonly measure = () => {

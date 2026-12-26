@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { EditHistory } from '../sim/edit-history'
 import { emit } from './events'
@@ -29,10 +30,10 @@ export class StepTimeline extends LitElement {
   /** The part to draw of a long session, a screen past each edge. */
   declare private view: readonly [number, number]
   private plan: Timeline = { dots: [], lanes: 1 }
-  private readonly resize = new ResizeObserver(() => this.look())
 
   constructor() {
     super()
+    observeSize(this, () => this.look())
     this.selected = ''
     this.view = [0, 1]
   }
@@ -40,14 +41,6 @@ export class StepTimeline extends LitElement {
     if (changed.has('history') || changed.has('revision')) this.plan = timeline(this.history)
     // Which part of a long session is in view is only known once it has a width.
     if (!this.hasUpdated && this.plan.dots.length > 400) this.view = [0, 0]
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    super.disconnectedCallback()
-    this.resize.disconnect()
   }
   protected override updated(changed: PropertyValues<this>) {
     if (changed.has('selected') || changed.has('revision')) this.showSelected()

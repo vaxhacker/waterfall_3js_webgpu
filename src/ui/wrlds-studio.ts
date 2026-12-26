@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import { webRecipes, webWorld } from '../sim/vr-world'
 import type { Settings } from '../sim/settings'
@@ -42,23 +43,15 @@ export class WrldsStudio extends SettingsPanel {
   /** The setting last used or focused. Its mapping sits in the status line. */
   private declare touched: WorldKey | undefined
   private declare narrow: boolean
-  private readonly fit = new ResizeObserver(([entry]) => {
-    if (entry?.contentRect.width) this.narrow = entry.contentRect.width < 500
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      if (entry?.contentRect.width) this.narrow = entry.contentRect.width < 500
+    })
     this.picked = 'mill'
     this.tab = worldTabs[1]?.id ?? ''
     this.narrow = false
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.fit.observe(this)
-  }
-  override disconnectedCallback() {
-    this.fit.disconnect()
-    super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)

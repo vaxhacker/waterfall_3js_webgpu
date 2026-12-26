@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing } from 'lit'
 import { pitchName } from '../sim/note'
 import type { PanFordReading } from '../sim/pan-ford'
@@ -61,11 +62,11 @@ export class PhraseGlass extends LitElement {
   private paintedAt = 0
   private readonly gesture = new PressDrag()
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(() => this.fit())
   private readonly cut = (shape: number) => this.camera ? fallsCrop(this.camera, shape, shape > 1.4 ? 1.35 : 1.2) : { x: .5, y: .5, width: 1, height: 1 }
 
   constructor() {
     super()
+    observeSize(this, () => this.fit())
     this.status = ''
     this.running = false
     new VisibleMeter(this, 40, () => this.running, () => {
@@ -74,14 +75,6 @@ export class PhraseGlass extends LitElement {
       this.paintedAt = now
       this.paint()
     })
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
   protected override updated() {
     this.paint()

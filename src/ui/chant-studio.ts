@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, type PropertyValues } from 'lit'
 import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
@@ -30,7 +31,6 @@ interface Gesture {
 export class ChantStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(() => this.paint())
   private readonly meter: VisibleMeter
   private pair = 0
   private score!: ReturnType<typeof chantPreview>
@@ -39,17 +39,16 @@ export class ChantStudio extends InstrumentPanel {
 
   constructor() {
     super()
+    observeSize(this, () => this.paint())
     this.meter = new VisibleMeter(this, 42, () => this.live, () => this.paint())
   }
 
   override connectedCallback() {
     super.connectedCallback()
     this.reduced.addEventListener('change', this.motion)
-    this.resize.observe(this)
   }
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.motion)
-    this.resize.disconnect()
     this.release()
     super.disconnectedCallback()
   }

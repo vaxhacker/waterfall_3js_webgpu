@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -29,29 +30,13 @@ export class BashStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   declare watchVideo?: VideoFeed
   declare live?: Settings
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
-
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
-  }
-  override disconnectedCallback() {
-    this.release?.()
-    this.feed = undefined
-    this.release = undefined
-    super.disconnectedCallback()
-  }
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && this.feed ? this.feed(canvas) : undefined
-  }
 
   // A phone keeps the picture in view. Shift+Tab can move a button inside
   // a dial's shadow root behind it, where host scroll margins have no effect.
+  constructor() {
+    super()
+    videoPreview(this)
+  }
   private revealFocus(event: FocusEvent) {
     const path = event.composedPath()
     const control = path[0]

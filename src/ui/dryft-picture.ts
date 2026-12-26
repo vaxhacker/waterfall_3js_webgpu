@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { PerspectiveCamera } from 'three'
 import type { Family } from '../sim/mote-air'
@@ -47,29 +48,21 @@ export class DryftPicture extends LitElement {
   private placed = ''
   private size = { width: 1, height: 1 }
   private hold: { grip: Grip, start: Partial<Settings>, move: ReturnType<Grip['grab']> } | undefined
-  private readonly resize = new ResizeObserver(entries => {
-    const box = entries.at(-1)?.contentRect
-    if (!box?.width) return
-    this.size = { width: box.width, height: box.height }
-    this.frame()
-    this.place()
-    // A paused scene draws again only when it is asked.
-    this.renderRoot.querySelector<LitElement>('particle-chamber')?.requestUpdate()
-  })
 
   constructor() {
     super()
+    observeSize(this, entries => {
+      const box = entries.at(-1)?.contentRect
+      if (!box?.width) return
+      this.size = { width: box.width, height: box.height }
+      this.frame()
+      this.place()
+      // A paused scene draws again only when it is asked.
+      this.renderRoot.querySelector<LitElement>('particle-chamber')?.requestUpdate()
+    })
     this.view = { at: 'mix' }
     this.guides = nowhere
     this.phone = this.held = this.full = false
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
 
   /** Keep the landing, the fire and the swarms in view at any shape. */
