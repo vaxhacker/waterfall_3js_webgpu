@@ -10,13 +10,14 @@ const news = ({ title, task, lore }: Achievement) => ({ message: `Unlocked ${tit
 interface Saved {
   /** Start over separates new work from timers and throws still running in other tabs. */
   round: number
+  toasts: boolean
   counts: Partial<Record<Deed, number>>
   sets: Partial<Record<Shelf, readonly string[]>>
   best: Partial<Record<Feat, number>>
   /** When each achievement was unlocked, in milliseconds, by id. */
   unlocked: Record<string, number>
 }
-const nothingYet = (round = 0): Saved => ({ round, counts: {}, sets: {}, best: {}, unlocked: {} })
+const nothingYet = (round = 0): Saved => ({ round, toasts: false, counts: {}, sets: {}, best: {}, unlocked: {} })
 
 // Nothing needs more names than its largest goal. Stop there, so that the
 // record of settings can't grow to the size of the settings.
@@ -42,6 +43,7 @@ function parse(text: string | null): Saved {
   } catch {
     return saved
   }
+  saved.toasts = data.toasts === true
   const round = amount(data.round)
   if (Number.isSafeInteger(round)) saved.round = round
   const tallies = record(data.counts), sets = record(data.sets), best = record(data.best)
@@ -68,7 +70,7 @@ export const target = (goal: Goal) => !('earn' in goal) ? goal.goal : goal.earn 
  * and exports never contain it.
  *
  * `change` follows every edit, also one from another tab.
- * `unlock` fires once when a local action earns one or more achievements. */
+ * `unlock` carries all achievements earned by a single local action. */
 export class AchievementProgress extends EventTarget {
   private saved: Saved
   /** False once a write fails. From then on this copy is the only one. */
@@ -114,6 +116,9 @@ export class AchievementProgress extends EventTarget {
         more = true
       }
     }
+    this.save(saved, fresh)
+  }
+  private save(saved: Saved, fresh: readonly Achievement[] = []) {
     this.saved = saved
     try {
       this.storage().setItem(progressKey, JSON.stringify(saved))
@@ -123,7 +128,7 @@ export class AchievementProgress extends EventTarget {
       this.stored = false
     }
     for (const { message, detail } of fresh.map(news)) log.info(message, detail)
-    if (fresh.length) this.dispatchEvent(new Event('unlock'))
+    if (fresh.length) this.dispatchEvent(new CustomEvent('unlock', { detail: fresh }))
     this.dispatchEvent(new Event('change'))
   }
   /** Call for each storage event. A null key means everything was cleared. */
@@ -183,10 +188,18 @@ export class AchievementProgress extends EventTarget {
     const goal = target(item.goal)
     return { done: this.unlockedAt(item) ? goal : Math.min(goal, Math.floor(reached(item.goal, this.saved))), goal }
   }
-  /** Forget everything. */
+  get toasts() {
+    return this.saved.toasts
+  }
+  set toasts(enabled: boolean) {
+    // A preference change must never evaluate goals or award anything.
+    const saved = (this.stored && this.read()) || this.saved
+    this.save({ ...saved, toasts: enabled })
+  }
+  /** Forget progress, keeping the notification preference. */
   startOver() {
     this.write((saved) => {
-      Object.assign(saved, nothingYet(saved.round + 1))
+      Object.assign(saved, nothingYet(saved.round + 1), { toasts: saved.toasts })
       return true
     })
     log.info('Started achievements over')

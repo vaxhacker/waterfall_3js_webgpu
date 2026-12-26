@@ -12,6 +12,7 @@ async function bundle() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/achievements-browser'
+        import './src/ui/achievement-toasts'
         import { achievements } from './src/achievements/catalog'
         import { lines } from './src/achievements/foreman'
         import { achievementProgress } from './src/achievements/progress'
@@ -301,9 +302,34 @@ async function foreman(page, view, still) {
   await page.evaluate(() => window.progress.startOver())
 }
 
+async function toasts(page) {
+  await page.evaluate(() => {
+    document.body.innerHTML = '<toast-stack limit="1" held></toast-stack>'
+    const stack = document.querySelector('toast-stack')
+    stack.style.setProperty('--toast-time', '60s')
+    stack.show({ id: 'first', content: 'Replace me' })
+    const node = document.createElement('b')
+    node.textContent = 'Second'
+    stack.show({ id: 'second', content: node })
+    stack.show({ id: 'first', content: '<First>' })
+  })
+  const stack = page.locator('toast-stack')
+  assert.equal(await stack.locator('section').count(), 0)
+  await stack.evaluate(el => { el.held = false })
+  await stack.getByText('<First>').waitFor()
+  assert.equal(await stack.locator('section').count(), 1)
+  const dismiss = stack.getByRole('button', { name: 'Dismiss' })
+  await dismiss.focus()
+  assert.equal(await stack.locator('.clock').evaluate(el => getComputedStyle(el).animationPlayState), 'paused')
+  await dismiss.press('Enter')
+  assert.equal(await stack.locator('b').textContent(), 'Second')
+  await stack.evaluate(el => el.style.setProperty('--toast-time', '20ms'))
+  await stack.locator('section').waitFor({ state: 'detached', timeout: 3000 })
+}
+
 async function browsing(page, still) {
   await page.evaluate(() => {
-    document.body.innerHTML = '<div style="width:900px;height:736px"><achievements-browser></achievements-browser></div>'
+    document.body.innerHTML = '<div style="width:900px;height:736px"><achievements-browser></achievements-browser></div><achievement-toasts style="--toast-time:60s"></achievement-toasts>'
   })
   const view = page.locator('achievements-browser')
   const list = view.getByRole('listbox', { name: 'Achievements' })
@@ -379,6 +405,25 @@ async function browsing(page, still) {
   await view.getByLabel('Sort achievements').selectOption('closest')
   assert.ok(!(await items((await ids()).slice(0, 1)))[0].secret)
 
+  const checkbox = view.getByRole('checkbox', { name: 'Show toasts' })
+  const stack = page.locator('achievement-toasts')
+  const visible = stack.locator('section')
+  assert.equal(await checkbox.isChecked(), false)
+  assert.equal(await visible.count(), 0)
+  await checkbox.check()
+  assert.equal(await visible.count(), 0, 'no replay when enabling')
+  await page.evaluate(() => window.progress.reach('skips', 16))
+  assert.equal(await visible.count(), 2)
+  await stack.getByRole('button', { name: 'Dismiss' }).first().click()
+  assert.equal(await visible.count(), 1)
+  await stack.evaluate(el => { el.held = true })
+  await checkbox.uncheck()
+  await stack.evaluate(el => { el.held = false })
+  await checkbox.check()
+  assert.equal(await visible.count(), 0, 'turning off clears held notices')
+  await page.evaluate(() => window.progress.did('splash'))
+  await stack.getByText('Getting Your Feet Wet').waitFor()
+
   // Starting over takes two presses, and leaving the button cancels.
   const over = view.locator('footer button')
   await over.click()
@@ -388,6 +433,9 @@ async function browsing(page, still) {
   await over.click()
   await view.getByText(`0 of ${total} unlocked`).waitFor()
 
+  assert.equal(await visible.count(), 0)
+  assert.equal(await checkbox.isChecked(), true)
+  await checkbox.uncheck()
   await lightly(page, view, still)
   await foreman(page, view, still)
 
@@ -468,11 +516,12 @@ export async function checkAchievements(browser) {
     await page.route('http://achievements.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' }))
     await page.goto('http://achievements.test/')
     await page.addScriptTag({ content: code })
+    await toasts(page)
     await browsing(page, reducedMotion === 'reduce')
     await context.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Achievements: search, tabs, secrets, start over, the foreman, six sizes, with and without motion passed')
+  console.log('Achievements: toasts, search, tabs, secrets, start over, the foreman, six sizes, with and without motion passed')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

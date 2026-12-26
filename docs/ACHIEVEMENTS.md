@@ -1,9 +1,10 @@
 # Achievements
 
-A few achievements come easily: splash, skip a stone, turn the sound on. The rest are difficult, and between them they cover the whole simulator: water, stones, light, color, sound, motion, building, directing, pictures and exploring. Nothing pops up when one unlocks. Look in the window to find out.
+A few achievements come easily: splash, skip a stone, turn the sound on. The rest are difficult, and between them they cover the whole simulator: water, stones, light, color, sound, motion, building, directing, pictures and exploring. The Apps icon pulses when you unlock one, unless you prefer reduced motion.
 
 Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one category, or search by name or task. Select one to read it, or move with the arrow keys. Sort by **Closest to done** to see what is nearly yours.
 
+- Check **Show toasts** at the bottom of the window to see each new unlock in this tab. Click a toast to open its page, or dismiss it with **×**. Hover or focus to give yourself more time. Toasts start off. **Start over** keeps your choice.
 - The yellow note says what to do. Once an achievement is unlocked, its lore is there too.
 - When there is something to count, a beaker fills up and the foreman points at the water. Otherwise he stands beside a check box, which gets its green mark when you are done. He has something short to say about it. Click him for another line: he says it, looks at what he means and taps it.
 - A locked secret shows only how hard it is and an empty box. Search and the tabs do not give it away.
@@ -36,6 +37,7 @@ Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, t
 | [Search](../src/achievements/search.ts) | Search and order |
 | [Foreman's lines](../src/achievements/foreman.ts) | What he says, by how far along you are |
 | [Browser](../src/ui/achievements-browser.ts), [card](../src/ui/achievement-card.ts), [pixel icon](../src/ui/pixel-icon.ts) | The window |
+| [Unlock toasts](../src/ui/achievement-toasts.ts), [toast stack](../src/ui/toast-stack.ts) | Turn local unlocks into optional notices |
 | [Notebook](../src/ui/divider-notebook.ts), [record list](../src/ui/record-list.ts), [bent title](../src/ui/warp-title.ts), [small waterfall](../src/ui/falls-banner.ts), [beaker](../src/ui/water-beaker.ts), [check box](../src/ui/clip-art-checkbox.ts), [foreman](../src/ui/clip-art-foreman.ts), [brush lettering](../src/ui/brush-lettering.ts), [yellow note](../src/ui/desk-note.ts), [pointer light](../src/ui/pointer-light.ts), [Warp colors](../src/ui/styles/warp.css) | Its parts. None of them know about achievements |
 
 ## The foreman
