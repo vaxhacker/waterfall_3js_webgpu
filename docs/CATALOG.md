@@ -709,11 +709,11 @@ Use Find in your browser to search 588 scenes across 89 collections. Numbers mat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 349 | [Annex D](https://thewaterfall.co/#p=10oyxih) | Water | SGI VRML | A blue box and a red sphere turn in front of the falls. Watch their reflections trade places. |
-| 350 | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Water | SGI VRML | A ring of columns repeats around one point of light. The narrow bands above the water turn with the orb. |
-| 351 | [The Windmill Demo](https://thewaterfall.co/#p=12g0vln) | Water | SGI VRML | A shadow turns across the limewash. Follow it through the gallery rail and out over the mill pond. |
-| 352 | [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) | Water | SGI VRML | Four matching pairs of towers line the spillway. Each floor steps back a little farther from the water. |
-| 353 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Four saucers bank over the crest as Jupiter rises above the valley. |
+| 349 | [Annex D](https://thewaterfall.co/#p=10oyxih) | Water | SGI VRML | Four floating steps lead to a door. Watch the little sunset inside it turn away from the waterfall. |
+| 350 | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Water | SGI VRML | A blue orb turns under the tall marble vault. Two smaller arches frame its light on the pool. |
+| 351 | [The Windmill Demo](https://thewaterfall.co/#p=12g0vln) | Water | SGI VRML | Canvas sails pass the lit windows of a round mill. Their shadows sweep from the jetty to the water. |
+| 352 | [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) | Water | SGI VRML | Two pairs of jade towers mark the channel. A single arch repeats around each floor. |
+| 353 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Three swept-wing craft bank over the crest as Jupiter rises above the valley. |
 
 ### Idle Time
 
