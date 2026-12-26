@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 580** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 577** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -672,199 +672,193 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 445 · [The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) · 1 tour — Pending
 - [ ] 446 · [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) · 1 tour — Pending
 
-### A Wizard’s Palace
-
-- [ ] 447 · [A Wizard’s Palace](https://thewaterfall.co/#p=1g421vt) · 1 tour — Pending
-- [ ] 448 · [The Missing Astronomer](https://thewaterfall.co/#p=jch3mc) · 1 tour — Pending
-- [ ] 449 · [Winter Orrery](https://thewaterfall.co/#p=xtq3c9) · 1 tour — Pending
-
 ### One Heat
 
-- [ ] 450 · [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) · 1 tour — Pending
-- [ ] 451 · [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) · 1 tour — Pending
-- [ ] 452 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) · 1 tour — Pending
-- [ ] 453 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) · 2 tours — Pending
-- [ ] 454 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) · 1 tour — Pending
+- [ ] 447 · [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) · 1 tour — Pending
+- [ ] 448 · [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) · 1 tour — Pending
+- [ ] 449 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) · 1 tour — Pending
+- [ ] 450 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) · 2 tours — Pending
+- [ ] 451 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) · 1 tour — Pending
 
 ### Please Stand By
 
-- [ ] 455 · [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) · 1 tour — Pending
-- [ ] 456 · [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) · 1 tour — Pending
-- [ ] 457 · [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) · 1 tour — Pending
-- [ ] 458 · [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) · 1 tour — Pending
-- [ ] 459 · [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) · 1 tour — Pending
+- [ ] 452 · [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) · 1 tour — Pending
+- [ ] 453 · [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) · 1 tour — Pending
+- [ ] 454 · [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) · 1 tour — Pending
+- [ ] 455 · [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) · 1 tour — Pending
+- [ ] 456 · [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) · 1 tour — Pending
 
 ### Under New Management
 
-- [ ] 460 · [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) · 1 tour — Pending
-- [ ] 461 · [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) · 1 tour — Pending
-- [ ] 462 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) · 1 tour — Pending
-- [ ] 463 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) · 1 tour — Pending
-- [ ] 464 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) · 2 tours — Pending
+- [ ] 457 · [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) · 1 tour — Pending
+- [ ] 458 · [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) · 1 tour — Pending
+- [ ] 459 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) · 1 tour — Pending
+- [ ] 460 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) · 1 tour — Pending
+- [ ] 461 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) · 2 tours — Pending
 
 ### Between Two Seconds
 
-- [ ] 465 · [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) · 1 tour — Pending
-- [ ] 466 · [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) · 1 tour — Pending
-- [ ] 467 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) · 1 tour — Pending
-- [ ] 468 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) · 1 tour — Pending
-- [ ] 469 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) · 1 tour — Pending
+- [ ] 462 · [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) · 1 tour — Pending
+- [ ] 463 · [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) · 1 tour — Pending
+- [ ] 464 · [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) · 1 tour — Pending
+- [ ] 465 · [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) · 1 tour — Pending
+- [ ] 466 · [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) · 1 tour — Pending
 
 ### The Weather Takes a Bow
 
-- [ ] 470 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) · 1 tour — Pending
-- [ ] 471 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) · 1 tour — Pending
-- [ ] 472 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) ⚡ · 1 tour — Pending
-- [ ] 473 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) · 2 tours — Pending
-- [ ] 474 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) · 1 tour — Pending
+- [ ] 467 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) · 1 tour — Pending
+- [ ] 468 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) · 1 tour — Pending
+- [ ] 469 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) ⚡ · 1 tour — Pending
+- [ ] 470 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) · 2 tours — Pending
+- [ ] 471 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) · 1 tour — Pending
 
 ### Everything Under the Boat
 
-- [ ] 475 · [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) · 1 tour — Pending
-- [ ] 476 · [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) · 1 tour — Pending
-- [ ] 477 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) · 1 tour — Pending
-- [ ] 478 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) · 1 tour — Pending
-- [ ] 479 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) · 2 tours — Pending
+- [ ] 472 · [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) · 1 tour — Pending
+- [ ] 473 · [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) · 1 tour — Pending
+- [ ] 474 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) · 1 tour — Pending
+- [ ] 475 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) · 1 tour — Pending
+- [ ] 476 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) · 2 tours — Pending
 
 ### A House Without a Roof
 
-- [ ] 480 · [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) · 1 tour — Pending
-- [ ] 481 · [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) · 1 tour — Pending
-- [ ] 482 · [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) · 1 tour — Pending
-- [ ] 483 · [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) · 1 tour — Pending
-- [ ] 484 · [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) · 1 tour — Pending
+- [ ] 477 · [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) · 1 tour — Pending
+- [ ] 478 · [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) · 1 tour — Pending
+- [ ] 479 · [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) · 1 tour — Pending
+- [ ] 480 · [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) · 1 tour — Pending
+- [ ] 481 · [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) · 1 tour — Pending
 
 ### The Water Clocks In
 
-- [ ] 485 · [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) · 1 tour — Pending
-- [ ] 486 · [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) · 1 tour — Pending
-- [ ] 487 · [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) · 1 tour — Pending
-- [ ] 488 · [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) · 1 tour — Pending
-- [ ] 489 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) · 2 tours — Pending
+- [ ] 482 · [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) · 1 tour — Pending
+- [ ] 483 · [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) · 1 tour — Pending
+- [ ] 484 · [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) · 1 tour — Pending
+- [ ] 485 · [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) · 1 tour — Pending
+- [ ] 486 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) · 2 tours — Pending
 
 ### Colourfast
 
-- [ ] 490 · [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) · 1 tour — Pending
-- [ ] 491 · [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) · 1 tour — Pending
-- [ ] 492 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) · 1 tour — Pending
-- [ ] 493 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) · 1 tour — Pending
-- [ ] 494 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) · 1 tour — Pending
+- [ ] 487 · [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) · 1 tour — Pending
+- [ ] 488 · [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) · 1 tour — Pending
+- [ ] 489 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) · 1 tour — Pending
+- [ ] 490 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) · 1 tour — Pending
+- [ ] 491 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) · 1 tour — Pending
 
 ### Last Call at the Pier
 
-- [ ] 495 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) · 1 tour — Pending
-- [ ] 496 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) · 1 tour — Pending
-- [ ] 497 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) · 1 tour — Pending
+- [ ] 492 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) · 1 tour — Pending
+- [ ] 493 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) · 1 tour — Pending
+- [ ] 494 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) · 1 tour — Pending
 
 ### The Night the Sun Went Missing
 
-- [ ] 498 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) · 1 tour — Pending
-- [ ] 499 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) · 1 tour — Pending
-- [ ] 500 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) · 1 tour — Pending
-- [ ] 501 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) · 1 tour — Pending
-- [ ] 502 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) · 1 tour — Pending
-- [ ] 503 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) · 1 tour — Pending
+- [ ] 495 · [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) · 1 tour — Pending
+- [ ] 496 · [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) · 1 tour — Pending
+- [ ] 497 · [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) · 1 tour — Pending
+- [ ] 498 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) · 1 tour — Pending
+- [ ] 499 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) · 1 tour — Pending
+- [ ] 500 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) · 1 tour — Pending
 
 ### Twelve Reels Home
 
-- [ ] 504 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) · 1 tour — Pending
-- [ ] 505 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) · 1 tour — Pending
-- [ ] 506 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) · 1 tour — Pending
-- [ ] 507 · [Mind Your Head on the Hatch](https://thewaterfall.co/#p=1l7oj96) · 1 tour — Pending
-- [ ] 508 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) · 1 tour — Pending
-- [ ] 509 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) · 1 tour — Pending
-- [ ] 510 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) · 1 tour — Pending
-- [ ] 511 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) · 1 tour — Pending
-- [ ] 512 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) · 1 tour — Pending
-- [ ] 513 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) · 1 tour — Pending
-- [ ] 514 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) · 1 tour — Pending
-- [ ] 515 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) · 2 tours — Pending
+- [ ] 501 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) · 1 tour — Pending
+- [ ] 502 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) · 1 tour — Pending
+- [ ] 503 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) · 1 tour — Pending
+- [ ] 504 · [Mind Your Head on the Hatch](https://thewaterfall.co/#p=1l7oj96) · 1 tour — Pending
+- [ ] 505 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) · 1 tour — Pending
+- [ ] 506 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) · 1 tour — Pending
+- [ ] 507 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) · 1 tour — Pending
+- [ ] 508 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) · 1 tour — Pending
+- [ ] 509 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) · 1 tour — Pending
+- [ ] 510 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) · 1 tour — Pending
+- [ ] 511 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) · 1 tour — Pending
+- [ ] 512 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) · 2 tours — Pending
 
 ### The Water Does Impressions
 
-- [ ] 516 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) · 1 tour — Pending
-- [ ] 517 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) · 1 tour — Pending
-- [ ] 518 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) · 1 tour — Pending
-- [ ] 519 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) · 1 tour — Pending
-- [ ] 520 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) · 1 tour — Pending
-- [ ] 521 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) · 1 tour — Pending
-- [ ] 522 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) · 1 tour — Pending
-- [ ] 523 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) · 1 tour — Pending
-- [ ] 524 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) · 1 tour — Pending
-- [ ] 525 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) · 1 tour — Pending
-- [ ] 526 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) · 2 tours — Pending
-- [ ] 527 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) · 2 tours — Pending
+- [ ] 513 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) · 1 tour — Pending
+- [ ] 514 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) · 1 tour — Pending
+- [ ] 515 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) · 1 tour — Pending
+- [ ] 516 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) · 1 tour — Pending
+- [ ] 517 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) · 1 tour — Pending
+- [ ] 518 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) · 1 tour — Pending
+- [ ] 519 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) · 1 tour — Pending
+- [ ] 520 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) · 1 tour — Pending
+- [ ] 521 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) · 1 tour — Pending
+- [ ] 522 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) · 1 tour — Pending
+- [ ] 523 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) · 2 tours — Pending
+- [ ] 524 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) · 2 tours — Pending
 
 ### The Long Way to Grand Marais
 
-- [ ] 528 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) · 1 tour — Pending
-- [ ] 529 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) · 2 tours — Pending
-- [ ] 530 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) · 1 tour — Pending
-- [ ] 531 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) · 1 tour — Pending
-- [ ] 532 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) · 1 tour — Pending
-- [ ] 533 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) · 1 tour — Pending
-- [ ] 534 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) · 2 tours — Pending
-- [ ] 535 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) · 2 tours — Pending
-- [ ] 536 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) · 1 tour — Pending
+- [ ] 525 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) · 1 tour — Pending
+- [ ] 526 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) · 2 tours — Pending
+- [ ] 527 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) · 1 tour — Pending
+- [ ] 528 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) · 1 tour — Pending
+- [ ] 529 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) · 1 tour — Pending
+- [ ] 530 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) · 1 tour — Pending
+- [ ] 531 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) · 2 tours — Pending
+- [ ] 532 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) · 2 tours — Pending
+- [ ] 533 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) · 1 tour — Pending
 
 ### Lost Property
 
-- [ ] 537 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) · 1 tour — Pending
-- [ ] 538 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) · 1 tour — Pending
-- [ ] 539 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) · 1 tour — Pending
-- [ ] 540 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) · 1 tour — Pending
-- [ ] 541 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) · 1 tour — Pending
-- [ ] 542 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) · 1 tour — Pending
-- [ ] 543 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) · 1 tour — Pending
-- [ ] 544 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) · 1 tour — Pending
-- [ ] 545 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) · 1 tour — Pending
-- [ ] 546 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) · 1 tour — Pending
-- [ ] 547 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) · 1 tour — Pending
-- [ ] 548 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) · 1 tour — Pending
+- [ ] 534 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) · 1 tour — Pending
+- [ ] 535 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) · 1 tour — Pending
+- [ ] 536 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) · 1 tour — Pending
+- [ ] 537 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) · 1 tour — Pending
+- [ ] 538 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) · 1 tour — Pending
+- [ ] 539 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) · 1 tour — Pending
+- [ ] 540 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) · 1 tour — Pending
+- [ ] 541 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) · 1 tour — Pending
+- [ ] 542 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) · 1 tour — Pending
+- [ ] 543 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) · 1 tour — Pending
+- [ ] 544 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) · 1 tour — Pending
+- [ ] 545 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) · 1 tour — Pending
 
 ### A Week in December
 
-- [ ] 549 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) · 1 tour — Pending
-- [ ] 550 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) · 1 tour — Pending
-- [ ] 551 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) · 1 tour — Pending
-- [ ] 552 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) · 1 tour — Pending
+- [ ] 546 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) · 1 tour — Pending
+- [ ] 547 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) · 1 tour — Pending
+- [ ] 548 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) · 1 tour — Pending
+- [ ] 549 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) · 1 tour — Pending
 
 ### The Wrong Side of the Railing
 
-- [ ] 553 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) · 1 tour — Pending
-- [ ] 554 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) · 1 tour — Pending
-- [ ] 555 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) · 1 tour — Pending
-- [ ] 556 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) · 1 tour — Pending
-- [ ] 557 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) · 1 tour — Pending
-- [ ] 558 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) · 2 tours — Pending
-- [ ] 559 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) · 1 tour — Pending
-- [ ] 560 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) · 1 tour — Pending
-- [ ] 561 · [Soft Landing](https://thewaterfall.co/#p=iharum) · 1 tour — Pending
-- [ ] 562 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) · 1 tour — Pending
-- [ ] 563 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) · 1 tour — Pending
+- [ ] 550 · [Step Back, Please](https://thewaterfall.co/#p=ji27g0) · 1 tour — Pending
+- [ ] 551 · [Worth Its Weight](https://thewaterfall.co/#p=14hhsnj) · 1 tour — Pending
+- [ ] 552 · [Full of Holes](https://thewaterfall.co/#p=bqffpa) · 1 tour — Pending
+- [ ] 553 · [Hot Tap, Cold Tap](https://thewaterfall.co/#p=ygenyi) · 1 tour — Pending
+- [ ] 554 · [Here It Comes](https://thewaterfall.co/#p=8oiz99) · 1 tour — Pending
+- [ ] 555 · [The Stone Says No](https://thewaterfall.co/#p=hzf9gq) · 2 tours — Pending
+- [ ] 556 · [A Penny for the River](https://thewaterfall.co/#p=q71xas) · 1 tour — Pending
+- [ ] 557 · [Still Polishing](https://thewaterfall.co/#p=11qh4j2) · 1 tour — Pending
+- [ ] 558 · [Soft Landing](https://thewaterfall.co/#p=iharum) · 1 tour — Pending
+- [ ] 559 · [Do Not Look Up](https://thewaterfall.co/#p=pbore1) · 1 tour — Pending
+- [ ] 560 · [Nothing Is Holding It Up](https://thewaterfall.co/#p=1sldgbb) · 1 tour — Pending
 
 ### Two Thousand Rings
 
-- [ ] 564 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) · 1 tour — Pending
-- [ ] 565 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) · 1 tour — Pending
-- [ ] 566 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) · 1 tour — Pending
-- [ ] 567 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) · 1 tour — Pending
+- [ ] 561 · [Small Under Tall Trees](https://thewaterfall.co/#p=15j976o) · 1 tour — Pending
+- [ ] 562 · [Sunlight, Cut to Length](https://thewaterfall.co/#p=1s4re2y) · 1 tour — Pending
+- [ ] 563 · [Lights That Last Three Weeks](https://thewaterfall.co/#p=ozi41y) · 1 tour — Pending
+- [ ] 564 · [Snow Has a Long Way Down](https://thewaterfall.co/#p=qewdgq) · 1 tour — Pending
 
 ### Walk Softly
 
-- [ ] 568 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) · 1 tour — Pending
-- [ ] 569 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) · 1 tour — Pending
-- [ ] 570 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) · 1 tour — Pending
-- [ ] 571 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) · 1 tour — Pending
-- [ ] 572 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) · 1 tour — Pending
-- [ ] 573 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) · 1 tour — Pending
+- [ ] 565 · [First Down to the Water](https://thewaterfall.co/#p=xa9fy8) · 1 tour — Pending
+- [ ] 566 · [Every Drop Takes the Long Way](https://thewaterfall.co/#p=dl50ab) · 1 tour — Pending
+- [ ] 567 · [Not One of Them Slouches](https://thewaterfall.co/#p=18ooxft) · 1 tour — Pending
+- [ ] 568 · [The Palms Bow First](https://thewaterfall.co/#p=109vxoz) · 1 tour — Pending
+- [ ] 569 · [Somebody Upholstered the Rocks](https://thewaterfall.co/#p=1hnar9d) · 1 tour — Pending
+- [ ] 570 · [Still Deciding About You](https://thewaterfall.co/#p=18mmwq2) · 1 tour — Pending
 
 ### Count Until It Lands
 
-- [ ] 574 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) · 1 tour — Pending
-- [ ] 575 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) · 1 tour — Pending
-- [ ] 576 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) · 1 tour — Pending
-- [ ] 577 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) · 1 tour — Pending
-- [ ] 578 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) · 1 tour — Pending
-- [ ] 579 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) · 1 tour — Pending
-- [ ] 580 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) · 1 tour — Pending
+- [ ] 571 · [Nobody Planted the Poppies](https://thewaterfall.co/#p=19ctpw5) · 1 tour — Pending
+- [ ] 572 · [It Brings Its Own Light](https://thewaterfall.co/#p=1oxpcfv) · 1 tour — Pending
+- [ ] 573 · [Three Streams Before Dark](https://thewaterfall.co/#p=10oeddr) · 1 tour — Pending
+- [ ] 574 · [Straight Down the Green Wall](https://thewaterfall.co/#p=1lcs3wv) · 1 tour — Pending
+- [ ] 575 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) · 1 tour — Pending
+- [ ] 576 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) · 1 tour — Pending
+- [ ] 577 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) · 1 tour — Pending

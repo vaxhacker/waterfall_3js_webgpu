@@ -111,9 +111,11 @@ export const renamedScenes = new Map([
   ['100% Electronica', '300% Electronica'],
 ])
 // Scenes that were taken out, beside the one that opens in their place. It is
-// from the same tour, and the closest to them in its water or its light.
+// usually from the same tour or close to them in its water, architecture or light.
 const successors = {
-  'The Fourteenth Mark': ['The Bronze Meridian'], // The Sunken Meridian
+  'The Ibis Gate': ['A Wizard’s Palace'],
+  'The Fourteenth Mark': ['The Bronze Meridian', 'The Missing Astronomer'],
+  'Ice Cathedral': ['Winter Orrery'],
   'Catchment': ['The Orchard Is Weightless', 'Rain Made of Mirrors'], // Weightless Records
   'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side'],
   'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],

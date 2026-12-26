@@ -9,7 +9,6 @@ import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-to
 import { cues as longWayCues, scenes as longWayScenes } from './michigan-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
-import { palaceScenes } from './palace-scenes'
 import { regrowthCues, regrowthScenes } from './regrowth-tour'
 import { ringCues, ringScenes, softCues, softScenes } from './softly-tour'
 import { neonTour } from './neon-tour'
@@ -128,7 +127,6 @@ export const reels: Reel[] = [
   { name: 'Future Sound of Manchester', scenes: manchester },
   { name: '∞', scenes: infinityTour },
   { name: 'The Sunken Meridian', scenes: meridian },
-  { name: 'A Wizard’s Palace', scenes: palaceScenes },
   { name: 'One Heat', scenes: oneHeat, cues: oneHeatCues },
   { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
   { name: 'Under New Management', scenes: regrowthScenes, cues: regrowthCues },
