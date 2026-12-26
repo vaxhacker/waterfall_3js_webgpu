@@ -20,7 +20,7 @@ import type { Crossfader, SceneSlot } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
-import { hasMacroRoute } from './macro-dials'
+import { hasMacroRoute, hasPatternRoute } from './macro-dials'
 import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
@@ -76,6 +76,7 @@ function samePatch(a: Settings, b: Settings) {
     a === b ||
     (!needsArea(a, false) &&
       !needsArea(b, false) &&
+      !hasPatternRoute(a, audioDial) && !hasPatternRoute(b, audioDial) &&
       !hasMacroRoute(a, audioDial) &&
       !hasMacroRoute(b, audioDial) &&
       (a.effectChains === b.effectChains ||

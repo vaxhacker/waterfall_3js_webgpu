@@ -39,6 +39,7 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
+import { readPattern } from './px24'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
@@ -336,6 +337,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       readWords(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
+    else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'macroLook') result[key] = readMacroLook(value)

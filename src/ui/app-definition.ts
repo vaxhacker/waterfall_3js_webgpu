@@ -13,6 +13,7 @@ export type AppNeed =
   | 'running'
   | 'preview'
   | 'readTime'
+  | 'readTick'
   | 'readTransit'
   | 'readTerrain'
   | 'readWasteTurn'

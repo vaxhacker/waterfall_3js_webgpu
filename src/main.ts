@@ -2710,7 +2710,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Restarting halfway through a morph keeps the blend, and the blend is
     // what later edits compare with.
     const blend = this.track.active
-    this.setEdited({ ...this.editable, lfoClock: defaults.lfoClock }, {}, true)
+    const { px24 } = this.editable
+    this.setEdited({ ...this.editable, lfoClock: defaults.lfoClock,
+      px24: px24 ? { ...px24, start: 0, offset: 0 } : null }, {}, true)
     if (!blend) this.loadedScenes.carry(owner, this.sceneOwner)
   }
   private resetPatterns = () => {

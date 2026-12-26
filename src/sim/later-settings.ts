@@ -49,4 +49,5 @@ export const laterDefaults = {
   ...mood.defaults,
   audioNightGlass: 0,
   ...fittedLandscape,
+  px24: null,
 }

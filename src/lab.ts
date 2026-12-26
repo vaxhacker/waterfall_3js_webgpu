@@ -1267,7 +1267,7 @@ export class Lab {
    * comes the same way as an edited one. */
   private keepLand(live: Settings) {
     const renderer = this.renderer!
-    if (this.capture || renderer.matches(live) || !Object.keys(live.routes).length || !renderer.carries(live)) return
+    if (this.capture || renderer.matches(live) || (!live.px24?.on && !Object.keys(live.routes).length) || !renderer.carries(live)) return
     if (this.following || landscapes.request(live) || (landscapes.has(live) && !renderer.bring(live))) renderer.keepsLand = true
     // It may have taken the place of the next scene of a tour.
     else this.stage.replan(live)
@@ -1881,7 +1881,7 @@ export class Lab {
         this.gpuIdle = this.pacer.idle(this.governor.target)
         this.lookCompiled ||= renderer.compiling
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
-        if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
+        if ((settings.px24?.on || Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
           this.onStats()
         }

@@ -1093,6 +1093,7 @@ export function cueSettings(c: Cue, display: Settings): Settings {
   return {
     ...base,
     lfoClock: initialClock,
+    px24: base.px24 ? { ...base.px24, start: 0, offset: 0 } : null,
     audioLevel: c.keepVolume ? display.audioLevel : base.audioLevel,
     hdr: display.hdr,
     quality: display.quality,
