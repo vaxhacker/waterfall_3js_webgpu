@@ -569,6 +569,8 @@ export class Renderer {
   private shadowKey = ''
   private stoneLight = ''
   private shadowTime = -Infinity
+  private shadowWind = 0
+  private shadowDrift = 0
   private fixedShadow?: { texture: GPUTexture; spans: number[] }
   private reset = false
   private previewVertices?: Float32Array
@@ -2819,6 +2821,15 @@ export class Renderer {
       depthLoadOp: 'clear',
       depthStoreOp: image === rt.mirrorZ && rays < 2 && !misty && !redwoods ? 'discard' : 'store',
     })
+    // Use actual wind for the scene. A slow wind route can follow the plant
+    // shadow clock while the change since the last depth pass is small.
+    // Compare against that pass so tiny changes cannot accumulate unchecked.
+    const plantWind = s.foliage || poppies ? s.wind : 0
+    const drift = s.foliage ? sheetWind(s) : 0
+    const windChanged = plantWind !== this.shadowWind || drift !== this.shadowDrift
+    const gentleGust = windChanged && s.foliage && s.sway && s.routes.wind &&
+      !this.miniature && !film && !sim.paused && steps > 0 && sim.time > this.shadowTime &&
+      Math.abs(plantWind - this.shadowWind) < 0.025 && Math.abs(drift - this.shadowDrift) < 0.025
     const shadowKey =
       s.shadows &&
       [
@@ -2892,11 +2903,8 @@ export class Renderer {
         s.foreground,
         s.breeze,
         s.bearing,
-        // windSample only displaces foliage. A crosswind animating the
-        // fire and spray can't change the depth of the bare landscape.
-        s.foliage || poppies ? s.wind : 0,
         // Plants shrink away from falling water, as clearOfFalls in scene.wgsl.
-        s.foliage ? [discharge, s.freeze, sheetWind(s), s.sideJets > 0.05, ...landingShape(s, shape)].join() : '',
+        s.foliage ? [discharge, s.freeze, s.sideJets > 0.05, ...landingShape(s, shape)].join() : '',
         s.sway,
         s.gust,
         s.gustPeriod,
@@ -2917,7 +2925,7 @@ export class Renderer {
     const fixedLight = shadowKey && !this.miniature && s.space === 'Gorge' && s.pattern === 'None' &&
       s.foliage && s.sway && this.architecture.start >= 400000 ? azimuth + '/' + altitude : ''
     if (this.stoneLight !== fixedLight) this.releaseFixedShadow()
-    if (shadowKey && this.shadowKey !== shadowKey) {
+    if (shadowKey && (this.shadowKey !== shadowKey || (windChanged && !gentleGust))) {
       this.field.shadows(s)
       this.sunGroup ??= this.group(p.shadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
       const sunGroup = this.sunGroup
@@ -3020,6 +3028,8 @@ export class Renderer {
       lipStones?.draw(pass, p.scanShadow)
       pass.end()
       this.shadowKey = shadowKey
+      this.shadowWind = plantWind
+      this.shadowDrift = drift
     }
     if (redwoods && s.shadows) redwoods.castFar(cmd, this.plantSun, shaded ? p.redwoodFar : undefined)
     const color = (image: GPUTexture, loadOp: GPULoadOp = 'clear'): GPURenderPassColorAttachment => ({

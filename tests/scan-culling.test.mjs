@@ -113,6 +113,50 @@ test('all rejected placements lie outside a clip plane after cutting the box at 
   }
 })
 
+test('gusts in Bamboo Downpour share visibility lists without hiding newly visible fronds', () => {
+  const scene = m.presets.findIndex((p) => p.name === 'Bamboo Downpour')
+  assert.ok(scene >= 0)
+  const state = setup(m.preset(scene))
+  const { s, sim, rig, renderer } = state
+  try {
+    const { field } = renderer
+    const dt = 1 / 60
+    const winds = []
+    for (let i = 0; i < 120; i++) {
+      const live = m.liveSettings(s, sim)
+      winds.push(live.wind)
+      m.advanceLive(sim, dt, s, live)
+    }
+    assert.ok(new Set(winds).size > 100)
+    for (const mirror of [false, true]) {
+      const view = field.views[Number(mirror)]
+      const selected = (v) => v.selected.slice(0, v.draws.reduce((n, d) => n + d.instances, 0))
+      let rebuilt = 0
+      for (const wind of [...winds, ...winds.slice().reverse(), 4, -6]) {
+        const live = { ...s, wind }
+        const before = view.previous
+        view.update(live, rig.vp, mirror)
+        if (view.previous !== before) rebuilt++
+        // A fresh list uses the exact wind. A cached list must contain
+        // everything the fresh view would show, in the same order.
+        const exact = view.fork()
+        exact.update(live, rig.vp, mirror)
+        const needed = new Set(selected(exact))
+        assert.ok(needed.size > 0)
+        assert.deepEqual(selected(view).filter((id) => needed.has(id)), selected(exact))
+        assert.ok(view.previous.margin >= exact.previous.margin)
+        assert.ok(view.previous.margin - exact.previous.margin < 0.0251)
+      }
+      assert.ok(rebuilt > 1 && rebuilt < 24, `rebuilt ${rebuilt} lists`)
+      const before = view.previous
+      view.update({ ...s, wind: -6 }, new Matrix4().makeRotationY(0.5).multiply(rig.vp), mirror)
+      assert.notEqual(view.previous, before)
+    }
+  } finally {
+    dispose(state)
+  }
+})
+
 test('a list of hidden rock serves a breathing camera and never hides a block in view', () => {
   const state = setup({ ...m.preset(0) })
   const { renderer, rig, s } = state
