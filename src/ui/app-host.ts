@@ -16,7 +16,7 @@ import type { PlayTourAt } from './tours'
 export type EditorId = Exclude<AppId, 'widget'>
 
 /** These editors keep state that belongs to the loaded scene, even if the next one has the same name. */
-const sceneWindows = new Set<EditorId>(['stacks', 'pelt', 'spheres', 'fire', 'falls', 'rainmaker'])
+const sceneWindows = new Set<EditorId>(['waterway', 'stacks', 'pelt', 'spheres', 'fire', 'falls', 'rainmaker'])
 
 /** What the scene hands to every open window. */
 export interface WindowView {
@@ -127,7 +127,7 @@ export class AppHost {
     const rig = needs?.includes('rig') || ['orbit', 'dryft', 'moonbeamz', 'panford', 'stacks'].includes(id)
       || (frame && ['grip', 'beamz', 'flood', 'spheres', 'orrery'].includes(id))
     const scene = needs?.includes('scene') || sceneWindows.has(id)
-    const origin = ['pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
+    const origin = ['waterway', 'pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
     const source = !seen

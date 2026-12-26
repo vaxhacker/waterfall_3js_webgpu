@@ -1,157 +1,140 @@
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { destinations, entrances, match, rivers, route, routePatch, type Route } from '../sim/waterway'
+import { sceneBase } from '../sim/scene-base'
+import type { Settings } from '../sim/settings'
+import { destinations, entrances, match, rivers, route, routePatch, basinPatch, basinName, type Route } from '../sim/waterway'
 import { emit, SettingsPanel } from './fields'
-import './picture-picker'
+import { waterwayMap } from './waterway-map'
 import './scene-glass'
-import atlas from './samples/waterway.webp'
-import { advice } from './advice'
 import focus from './styles/focus.css'
 import styles from './styles/waterway.css'
 
 const parts = ['source', 'entry', 'destination'] as const
 type Part = typeof parts[number]
-const labels = { source: 'Upstream', entry: 'Entrance', destination: 'Destination' }
+const labels = { source: 'Upstream', entry: 'Entrance', destination: 'Basin' }
 const options = { source: [...rivers, 'Hidden'], entry: entrances, destination: destinations } as const
 const fields = { source: 'waterwaySource', entry: 'waterwayEntry', destination: undefined } as const
-const pictures = [...entrances, ...rivers, ...destinations, 'Hidden']
-const picture = (name: string) => ({
-  name,
-  image: `url("${atlas}") center ${100 * pictures.indexOf(name) / (pictures.length - 1)}% / 100% auto no-repeat`,
-})
 const editors = [
-  ['river', 'Upstream River'], ['headworks', 'HEADWORKS'], ['designer', 'Waterfall Designer'],
-  ['resort', 'Riveria'], ['hall', 'Liminal Spaces'],
+  ['river', 'Upstream River'], ['headworks', 'HEADWORKS'], ['designer', 'Waterfall Designer'], ['resort', 'Riveria'], ['hall', 'Liminal Spaces'], ['chroma', 'Chroma Flow'],
 ] as const
-const store = 'cascade.waterways.v1'
+
+// Read earlier combinations without creating a second scene library.
 type Saved = { name: string; route: Route }
 function library(): Saved[] {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(store) ?? '[]')
+    const data: unknown = JSON.parse(localStorage.getItem('cascade.waterways.v1') ?? '[]')
     if (Array.isArray(data)) return data.filter(item => typeof item?.name === 'string' &&
       parts.every(key => (options[key] as readonly string[]).includes(item.route?.[key]) ||
         (key !== 'destination' && item.route?.[key] === 'Match')))
-  } catch { /* Storage can be disabled in an offline window. */ }
+  } catch { /* A private window may have no storage. */ }
   return []
 }
 
+const waterways = ['waterwaySource', 'waterwayEntry', 'riverEnabled', 'region', 'cityBasin', 'citySluice',
+  'hallBypass', 'hallBays', 'hallCut', 'resortEnabled', 'resortReplace', 'resortRail', 'resortShades',
+  'resortConcrete', 'resortRust'] as const
+const title = (name: string) => name === 'Hidden' ? 'No river' : name
+type Preview = { name: string; patch: Partial<Settings>; from: Settings }
+
 class WaterwayStudio extends SettingsPanel {
   static override properties = {
-    watchVideo: { attribute: false }, selectedPart: { state: true }, locks: { state: true },
-    saved: { state: true }, message: { state: true },
+    watchVideo: { attribute: false }, origin: { attribute: false }, scene: { attribute: false }, preview: { state: true },
   }
   static override styles = [focus, styles]
   declare watchVideo?: VideoFeed
-  declare private selectedPart: Part
-  declare private locks: Set<Part>
-  declare private saved: Saved[]
-  declare private message: string
-  constructor() {
-    super()
-    this.selectedPart = 'source'
-    this.locks = new Set()
-    this.saved = library()
-    this.message = ''
-  }
-  private choose(change: Partial<Route>) {
-    this.message = ''
-    this.tune(routePatch(this.settings, change))
-  }
-  private lock(key: Part) {
-    const locks = new Set(this.locks)
-    if (!locks.delete(key)) {
-      locks.add(key)
-      const r = route(this.settings)
-      // Pin the actual object, so changing the basin cannot move a match.
-      if (r[key] === 'Match') this.choose({ [key]: match(r)[key] })
+  declare origin?: Settings
+  declare scene?: object
+  declare private preview?: Preview | undefined
+  private readonly saved = library()
+  private opened?: Settings
+
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (!this.opened || changed.has('scene')) {
+      this.opened = this.settings
+      this.preview = undefined
     }
-    this.locks = locks
+    const pending = this.preview
+    if (pending && waterways.some(key => pending.from[key] !== this.settings[key])) this.preview = undefined
   }
-  private shuffle(keys: readonly Part[]) {
-    const now = match(route(this.settings))
-    const changes: Partial<Route> = {}
-    for (const key of keys) if (!this.locks.has(key)) {
-      const other = options[key].filter(name => name !== now[key])
-      Object.assign(changes, { [key]: other[Math.floor(Math.random() * other.length)] })
+
+  private apply(patch: Partial<Settings>) {
+    this.preview = undefined
+    const delta = Object.fromEntries(waterways.filter(key => key in patch && patch[key] !== this.settings[key])
+      .map(key => [key, patch[key]]))
+    if (Object.keys(delta).length) this.tune(delta)
+  }
+
+  private plan(name: string, patch: Partial<Settings>) {
+    this.preview = { name, patch, from: this.settings }
+  }
+
+  private edit(part: Part, name: string) {
+    if (part === 'destination') {
+      if (name === basinName(this.settings)) this.preview = undefined
+      else this.plan(name, basinPatch(this.settings, name as Route['destination']))
+    } else {
+      this.apply(routePatch(this.settings, { [part]: name }))
     }
-    this.choose(changes)
   }
-  private keep(items: Saved[], text: string) {
-    try {
-      localStorage.setItem(store, JSON.stringify(items))
-      this.saved = items
-      this.message = text
-    } catch { this.message = 'Storage unavailable. Save the scene to keep these choices.' }
-  }
-  private save(event: SubmitEvent) {
-    event.preventDefault()
-    const form = event.currentTarget as HTMLFormElement
-    const name = String(new FormData(form).get('name')).trim()
-    if (!name) return
-    if (this.saved.some(item => item.name === name)) {
-      this.message = 'That name is taken. Choose another name.'
-      return
-    }
-    this.keep([...this.saved, { name, route: route(this.settings) }], 'Saved on this device.')
-    form.reset()
-  }
+
   protected override render() {
-    const r = route(this.settings), current = match(r), part = this.selectedPart
-    const title = labels[part]
-    const selected = current[part]
+    const s = this.settings, r = route(s), current = match(r), plan = this.preview
+    const next = plan ? { ...s, ...plan.patch } : s
+    const shown = route(next), look = match(shown)
     const direct = r.source === 'Hidden' && r.entry === 'Match'
-    return html`<main>
-      <header><svg viewBox="0 0 54 38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3">
-        <path d="M4 24V17a14 14 0 0 1 28 0v5M11 21v-4a7 7 0 0 1 14 0v5"/>
-        <path d="M2 28Q8 24 15 28T28 28T41 28T53 28M2 34Q8 30 15 34T28 34T41 34T53 34"/>
-        <circle cx="43" cy="12" r="6" stroke="none" fill="#ffbd67"/></svg>
-        <h1>WATERWAY</h1>
-        <button class="shuffle" ?disabled=${this.locks.size === 3} @click=${() => this.shuffle(parts)}>⇄ Shuffle</button>
+    const original = this.origin ?? this.opened ?? s
+    const modified = waterways.some(key => original[key] !== s[key])
+    const basin = basinName(s)
+    const placement = sceneBase(next) === 'landscape' ? shown.fit ? 'Fits existing banks' : next.region : 'Replaces landscape'
+    const builtForest = current.source === 'Forest river' && sceneBase(s) !== 'landscape'
+    const summary = [title(look.source), shown.source === 'Hidden' && shown.entry === 'Match' ? 'Scene intake' : look.entry, basinName(next)]
+    return html`<main @keydown=${(e: KeyboardEvent) => {
+      if (e.key === 'Escape' && this.preview) {
+        e.stopPropagation()
+        this.preview = undefined
+      }
+    }}>
+      <header>
+        <h1>Waterway</h1>
+        ${this.watchVideo ? html`<scene-glass label="Live scene" .watchVideo=${this.watchVideo}></scene-glass>` : nothing}
+        <button @click=${() => { this.preview = undefined; emit(this, 'history-move', -1) }} title="Undo the last scene edit">↶ Undo</button>
+        <button ?disabled=${!modified} @click=${() => this.plan('Original waterway', original)}>Restore original</button>
       </header>
-      <section class="overview">
-        <figure>
-          ${this.watchVideo ? html`<scene-glass label="Current waterway" .watchVideo=${this.watchVideo}></scene-glass>` :
-            html`<div class="still" style=${`background:${picture(r.destination).image}`}></div>`}
-          ${this.settings.riverEnabled && this.watchVideo ? html`<button class="upstream"
-            title="Move the scene camera upstream" @click=${() => emit(this, 'upstream', null)}>River view ↗</button>` : nothing}
-          <figcaption>${this.watchVideo ? '● Scene camera' : 'Destination preview'}</figcaption>
-        </figure>
-        <div class="parts">${parts.map(key => html`
-          <part-selector .label=${labels[key]} .choice=${direct && key === 'entry'
-              ? { ...picture('Hidden'), name: 'Scene intake' } : picture(current[key])} .active=${part === key}
-            .locked=${this.locks.has(key)} .automatic=${r[key] === 'Match'} .field=${fields[key]}
-            .hint=${fields[key] ? advice[fields[key]] : 'Choose the landscape and basin below the waterfall.'}
-            @choose-part=${() => { this.selectedPart = key }} @roll-part=${() => this.shuffle([key])}
-            @lock-part=${() => this.lock(key)}></part-selector>`)}</div>
-      </section>
-      <section>
-        <div class="bar"><h2>${title}</h2>
-          ${part === 'destination' ? html`<small>Replaces the current basin</small>` : html`
-            <button aria-pressed=${r[part] === 'Match'} title="Follow the destination when it changes"
-              @click=${() => {
-                if (this.locks.has(part)) this.lock(part)
-                this.choose({ [part]: 'Match' })
-              }}>↳ Match destination</button>`}
-        </div>
-        <picture-picker .choices=${options[part].map(picture)} .current=${direct && part === 'entry' ? '' : selected} .label=${title}
-          @picture-choice=${(event: CustomEvent<string>) => this.choose({ [part]: event.detail })}></picture-picker>
-        ${part === 'entry' && direct ? html`<p>Direct feed uses the scene’s own intake. Pick a picture to replace it.</p>` : nothing}
-        ${part === 'source' ? html`<p>Hidden feeds the fall directly. The other choices turn on Upstream River.</p>` : nothing}
-      </section>
+      ${waterwayMap(shown)}
+      <div class="parts">${parts.map((part, i) => {
+        const value = part === 'destination' ? basin : part === 'entry' && direct ? 'Scene intake' : current[part]
+        const list: readonly string[] = part === 'entry' && r.source === 'Hidden' ? ['Scene intake', ...entrances] : options[part]
+        return html`<section role="group" aria-label=${labels[part]}>
+          <h2>${labels[part]}</h2>
+          <strong>${summary[i]}</strong>
+          ${list.map(name => html`<button class="choice" aria-label=${title(name)} aria-pressed=${name === value}
+            data-setting=${name === list[0] ? fields[part] ?? nothing : nothing}
+            ?data-preview=${plan && summary[i] === title(name) && value !== name}
+            @click=${() => {
+              if (name === value) this.preview = undefined
+              else this.edit(part, name === 'Scene intake' ? 'Match' : name)
+            }}>${title(name)}</button>`)}
+        </section>`
+      })}</div>
+      <div class="review" aria-live="polite">
+        ${plan ? html`<span>Preview · ${plan.name} · ${placement}${s.cityBasin && !next.cityBasin ? ' · Clears city basin' : ''}${s.citySluice && !next.citySluice ? ' · Clears sluice' : ''}</span>
+          <button @click=${() => { this.preview = undefined }}>Cancel</button>
+          <button class="apply" @click=${() => this.apply(plan.patch)}>Apply ${plan.name === 'Original waterway' ? 'original' : plan.name}</button>` :
+          html`<span>${r.source === 'Hidden' ? 'Water starts at the falls' : builtForest ? 'Built banks' : 'River on'} · ${placement}</span>
+            ${builtForest ? html`<button @click=${() => this.plan('natural banks',
+              sceneBase(s) === 'gallery' ? { hallCut: 1 } : { resortReplace: 0 })}>Fit to banks</button>` : nothing}
+            ${s.riverEnabled && this.watchVideo ? html`<button @click=${() => emit(this, 'upstream', null)}>River view ↗</button>` : nothing}`}
+      </div>
       <nav aria-label="Edit in another app">${editors.map(([app, name]) => html`
         <button @click=${() => emit(this, 'open-instrument', app)}>${name} ↗</button>`)}</nav>
-      <section class="library">
-        <form @submit=${this.save}>
-          <input required maxlength="42" name="name" placeholder="Name this combination" aria-label="Combination name">
-          <button>Save combination</button>
-        </form>
-        <span role="status">${this.message}</span>
-        ${this.saved.map(item => html`<div class="saved">
-          <button @click=${() => this.choose(item.route)}>${item.name}
-            <small>${parts.map(key => item.route[key] === 'Match' ? 'Auto' : item.route[key]).join(' → ')}</small></button>
-          <button aria-label=${`Remove ${item.name}`} @click=${() => this.keep(this.saved.filter(x => x !== item), 'Removed.')}>×</button>
-        </div>`)}
-      </section>
+      ${this.saved.length ? html`<label>Earlier combinations
+        <select @change=${(e: Event) => {
+          const pick = e.currentTarget as HTMLSelectElement
+          const item = this.saved[pick.selectedIndex - 1]
+          if (item) this.plan(item.name, routePatch(s, item.route))
+          pick.selectedIndex = 0
+        }}><option>Preview…</option>${this.saved.map(item => html`<option>${item.name}</option>`)}</select>
+      </label>` : nothing}
     </main>`
   }
 }
