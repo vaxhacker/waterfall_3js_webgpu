@@ -5,58 +5,63 @@ import { windowTokens } from './window-theme'
 /** Desktops that draw smooth lines. The older ones are made of whole pixels. */
 const smooth = new Set(['luna', 'aero', 'metro', 'fluent', 'aqua', 'brushed', 'dark'])
 
-// Outline #, glass . and sand s.
-const pixels = `
-###############
-#.............#
-###############
- #...........#
- #...........#
- #...........#
- #s.s.s.s.s.s#
- ##sssssssss##
-  ##sssssss##
-   ##sssss##
-    ##sss##
-     ##s##
-     ##s##
-    ##.s.##
-   ##..s..##
-  ##...s...##
- ##....s....##
- #.....s.....#
- #....sss....#
- #...sssss...#
- #.sssssssss.#
-###############
-#.............#
-###############`.trim().split('\n')
+// The two outlines share a central neck. Leave room inside the cursor for
+// the corners of the caps, even when the glass turns on its side.
+const round = 'M9 5H23V8C23 12 17 14 17 16S23 20 23 24V27H9V24C9 20 15 18 15 16S9 12 9 8Z'
+const steps = 'M10 6H22V11H21V12H20V13H19V14H18V15H17V17H18V18H19V19H20V20H21V21H22V26H10V21H11V20H12V19H13V18H14V17H15V15H14V14H13V13H12V12H11V11H10Z'
+const frames = 20
+const cycle = 3 * frames
 
 type Inks = { line: string; glass: string; sand: string; edge: string }
 
-function dots({ line, glass, sand }: Inks) {
-  const paths = { '#': '', '.': '', s: '' }
-  pixels.forEach((row, y) => {
-    for (const { 0: run, index: x } of row.matchAll(/#+|\.+|s+/g))
-      paths[run[0] as keyof typeof paths] += `M${x + 8} ${y + 4}h${run.length}v1h-${run.length}z`
-  })
-  return `<g shape-rendering="crispEdges"><path fill="${line}" d="${paths['#']}"/>` +
-    `<path fill="${glass}" d="${paths['.']}"/><path fill="${sand}" d="${paths.s}"/></g>`
+const half = (x: number) => Math.round(x * 2) / 2
+const bead = (x: number, y: number, r: number) =>
+  `<circle cx="${half(x)}" cy="${half(y)}" r="${r}"/>`
+
+/** A falling drop, then two beads that spring back off the pool. */
+function splash(t: number) {
+  if (t < 6) return bead(16, 16 + t * t / 4, 1.5)
+  const x = t - 5, y = 23 - x * (5 - x) / 2
+  return bead(16 - x, y, 1) + bead(16 + x, y, 1)
 }
 
-function lines({ line, glass, sand, edge }: Inks) {
-  const frame = 'M8 4h16M8 28h16M10 4v4q0 3 6 8q-6 5-6 8v4M22 4v4q0 3-6 8q6 5 6 8v4'
-  return `<g stroke-linecap="round" stroke-linejoin="round"><path fill="none" stroke="${edge}" stroke-width="4.5" d="${frame}"/>` +
-    `<path fill="${glass}" d="M10 4h12v4q0 3-6 8q6 5 6 8v4H10v-4q0-3 6-8q-6-5-6-8z"/>` +
-    `<path fill="${sand}" d="M11.5 9.5h9q-1 2-4.5 5q-3.5-3-4.5-5zM11.5 26.5q.5-2.5 4.5-4q4 1.5 4.5 4z"/>` +
-    `<path fill="none" stroke="${line}" stroke-width="1.75" d="${frame}"/></g>`
+/** Weave a pair of trails in front of and behind the waist. */
+function orbit(t: number, back: boolean, inks: Inks) {
+  let trail = ''
+  for (let i = 4; i >= 0; i--) {
+    const a = (t - i * .56) * 2 * Math.PI / frames
+    const side = (Math.sin(a) < 0) === back ? 1 : -1
+    trail += bead(16 + side * 13 * Math.cos(a), 16 + side * 6 * Math.sin(a - .6), (10 - i * 2) / 5)
+  }
+  return `<g fill="${inks.sand}" stroke="${inks.edge}" stroke-width=".8" paint-order="stroke">${trail}</g>`
 }
 
-const made = new Map<string, string>()
+function draw({ pixel, inks }: { pixel: boolean; inks: Inks }, frame: number) {
+  const { line, glass, sand, edge } = inks
+  const t = frame % frames, pouring = frame < frames, turning = !pouring && frame < 2 * frames
+  const vessel = pixel ? steps : round
+  const outline = vessel + 'M8 5H24M8 27H24'
+  // Empty the upper bulb, turn the glass, then drain back to the starting level.
+  const flip = turning && t >= 7 && t < 14
+  const angle = flip ? Math.round(90 - 90 * Math.cos((t - 7) * Math.PI / 7)) : 0
+  const level = !turning ? 0 : t < 14 ? Math.min(1, t / 7) : (t - frames) / 6
+  const top = half(10 + level * (level < 0 ? 4 : 6))
+  const bottom = half(23 - level * (level < 0 ? 4 : 6))
+  const wave = pouring ? half(2 * Math.sin(t * Math.PI / 5)) : 0
+  const fall = pouring ? splash(t % 10) : flip ? '' : bead(16, 17 + t % 3 * 2, 1)
+  const spin = !pouring && !turning
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" ${pixel ? 'shape-rendering="crispEdges"' : 'stroke-linecap="round" stroke-linejoin="round"'}>` +
+    `<clipPath id="bulbs"><path d="${vessel}"/></clipPath>` +
+    (spin ? orbit(t, true, inks) : '') +
+    `<g transform="rotate(${angle} 16 16)">` +
+    `<path fill="none" stroke="${edge}" stroke-width="4" d="${outline}"/>` +
+    `<g clip-path="url(#bulbs)"><path fill="${glass}" d="${vessel}"/>` +
+    `<g fill="${sand}"><path d="M9 ${top}q3 ${wave} 7 0t7 0V16H9ZM9 ${bottom}q3 ${-wave} 7 0t7 0V27H9Z"/>${fall}</g></g>` +
+    `<path fill="none" stroke="${line}" stroke-width="2" d="${outline}"/></g>` +
+    (spin ? orbit(t, false, inks) : '') + '</svg>'
+}
 
-/** An hourglass in the style and colors of the chosen interface, for the
- * time a scene change keeps the last picture on the screen. */
-export function waitPointer(s: Settings) {
+function palette(s: Settings) {
   const chrome = desktopFor(s.theme)?.chrome
   const tokens: Record<string, string | number> = windowTokens(s)
   const dark = !chrome || tokens['desk-style'] === 'dark'
@@ -67,12 +72,102 @@ export function waitPointer(s: Settings) {
     edge: dark ? '#031419' : '#fff',
   }
   const pixel = !!chrome && !smooth.has(chrome)
-  const key = [pixel, ...Object.values(inks)].join()
-  let pointer = made.get(key)
-  if (!pointer) {
-    const art = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${pixel ? dots(inks) : lines(inks)}</svg>`
-    pointer = `url("data:image/svg+xml,${encodeURIComponent(art)}") 16 16, wait`
-    made.set(key, pointer)
+  return { pixel, inks, theme: s.theme, hue: s.accentHue, urls: [] as string[] }
+}
+
+// Native pointers use still images. Generate a frame only when it is shown
+// and keep at most one palette, even when the accent dial is moving.
+let last: ReturnType<typeof palette> | undefined
+
+export function waitPointer(s: Settings, frame = 0) {
+  if (!last || s.theme !== last.theme || s.accentHue !== last.hue) last = palette(s)
+  const i = frame % cycle
+  last.urls[i] ??= `url("data:image/svg+xml,${encodeURIComponent(draw(last, i))}") 16 16, wait`
+  return last.urls[i]
+}
+
+/** Keep one still frame over the whole interface. Only animate the element
+ * under the pointer, so a tick never restyles all the open windows. */
+export class WaitCursor {
+  private x = -1
+  private y = -1
+  private motion: Animation | undefined
+  private start = cycle - frames
+  private settings: Settings | undefined
+  private still = ''
+  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly contrast = matchMedia('(forced-colors: active)')
+
+  constructor(private readonly host: HTMLElement) {
+    // The mouse can already be over a button when a slow scene starts.
+    const point = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      this.x = event.clientX
+      this.y = event.clientY
+      if (!this.settings) return
+      const leaf = event.composedPath()[0]
+      this.follow(leaf instanceof Element && leaf !== host ? leaf : null)
+    }
+    const capture = { capture: true, passive: true }
+    host.addEventListener('pointerover', point, capture)
+    // Moves within a shadow root need not reach the host as pointerover.
+    host.addEventListener('pointermove', point, capture)
+    host.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'touch') return
+      this.x = -1
+      this.follow(null)
+    })
   }
-  return pointer
+
+  // A menu may have closed under a stationary pointer. Resolve the new
+  // control after Lit has updated, including inside any open windows.
+  private locate() {
+    if (this.x < 0) return
+    let leaf = this.host.shadowRoot?.elementFromPoint(this.x, this.y)
+    while (leaf?.shadowRoot) {
+      const child = leaf.shadowRoot.elementFromPoint(this.x, this.y)
+      if (!child || child === leaf) break
+      leaf = child
+    }
+    this.follow(leaf ?? null)
+  }
+
+  private follow(leaf: Element | null) {
+    const effect = this.motion?.effect
+    if (effect instanceof KeyframeEffect) {
+      if (effect.target !== leaf) effect.target = leaf
+      return
+    }
+    const s = this.settings
+    if (!leaf || !s || this.reduced.matches || this.contrast.matches) return
+    const keys = Array.from({ length: cycle + 1 }, (_, i) =>
+      ({ cursor: waitPointer(s, this.start + i), easing: 'step-end' }))
+    this.motion = leaf.animate(keys, { duration: cycle * 100, iterations: Infinity })
+  }
+
+  show(settings?: Settings) {
+    if (settings && !this.settings) {
+      this.start = (this.start + frames) % cycle
+      this.reduced.addEventListener('change', this.play)
+      this.contrast.addEventListener('change', this.play)
+    } else if (!settings && this.settings) {
+      this.reduced.removeEventListener('change', this.play)
+      this.contrast.removeEventListener('change', this.play)
+    }
+    this.settings = settings
+    const still = settings ? waitPointer(settings) : ''
+    if (this.still !== still) {
+      this.still = still
+      this.play()
+    } else if (settings && this.motion?.effect instanceof KeyframeEffect && !this.motion.effect.target?.isConnected) {
+      this.locate()
+    }
+  }
+
+  private play = () => {
+    this.motion?.cancel()
+    this.motion = undefined
+    this.host.style.setProperty('--busy', this.settings && this.contrast.matches ? 'wait' : this.still)
+    if (this.settings) this.locate()
+  }
 }
