@@ -1,4 +1,3 @@
-import { confirmSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -104,11 +103,7 @@ export async function checkGlue() {
     await key.selectOption({label:'Self'})
     assert.equal(await key.inputValue(),'-1')
     await panel.getByRole('button', { name:'Sidechain · Threshold',exact:true }).press('ArrowDown')
-    const lane = panel.getByRole('combobox', { name: 'Sidechain source · Threshold' })
-    await lane.selectOption({ label: 'Crest' })
-    await confirmSidechain(panel)
-    assert.equal((await read('chainLanes')).audioGlueThreshold, 1)
-    assert.equal((await read('routes')).audioGlueThreshold, 16)
+    assert.equal(await panel.locator('sidechain-fields').count(), 0)
     assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     await mkdir('.cache', { recursive: true })
     await panel.screenshot({ path: '.cache/bus-glue.png' })

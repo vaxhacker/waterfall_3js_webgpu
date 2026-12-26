@@ -215,3 +215,11 @@ studio-tabs { --tab-basis:auto; }
   .pulse { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   .pulse > :first-child { grid-column:1/-1; }
 }
+.matrix {
+  margin-top:8px;
+  min-width:0;
+  padding:10px;
+  border:1px solid #11242d;
+  border-radius:6px;
+  background:linear-gradient(130deg,#243946,#14232e);
+}

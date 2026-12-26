@@ -31,6 +31,8 @@ const layered = ({ coverage, switcher }: SlideFrame) => coverage !== undefined |
 // ends. Each stage has private clocks and writable buffers. Immutable data
 // such as meshes, noise and pipelines is shared across the renderer family.
 export class Stage {
+  /** Keep scored runs comparable regardless of the last live frame. */
+  scored = false
   constructor(private readonly budget = new DeviceBudget()) {}
   camera = new CameraRig()
   sim = new Simulation()
@@ -387,6 +389,7 @@ export class Stage {
     if (!film) return active
     return Object.assign(draftFrame(active), {
       quality: film.detail === 'Ultra' ? 'Ultra' as const : active.quality,
+      trace: !!film.plan.pathTracing || active.trace,
       // Multiple rays per pixel supply their own anti-aliasing.
       aa: film.plan.samples === 1 && active.aa,
     })
@@ -424,6 +427,7 @@ export class Stage {
   ): boolean {
     const output = display?.image ?? destination
     const renderer = this.renderer!
+    renderer.rayLevel = this.scored ? 3 : this.budget.rays.level
     const format = film ? 'rgba8unorm' : output.format
     const camera = film ? this.camera.exposure(film.plan, film.offset) : this.camera
     settings = this.exposureSettings(settings, film)
@@ -434,6 +438,7 @@ export class Stage {
     const frame = this.blend
     const next = this.incoming
     if (frame && next && this.blending) {
+      next.renderer!.rayLevel = renderer.rayLevel
       // Lock the governor's budget for each automatic transition. Long
       // A/B sessions, display resizes and captures can change resolution.
       if (!film && (!this.image || this.scrubbing || budgetScale === 1)) this.blendBudget = budgetScale

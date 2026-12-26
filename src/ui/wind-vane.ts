@@ -52,7 +52,7 @@ export class WindVane extends LitElement {
           <path d="M-44-5H-32L-26 0-32 5H-44L-39 0ZM29-5L45 0 29 5 33 0Z" fill="url(#ivory)"/>${line('M-37-4l4 4-4 4', '#745337')}
           ${dot(0, 0, 4.5, '#231626', '#edc689', 1.5)}${dot(0, 0, 2.5, 'url(#violet)')}</g>
         ${line('M10 19H94', '#e6ca9866')}${dot(x, 19, 2.3, '#ffe2ac')}</svg>
-      <span>Wind <strong>${Math.abs(wind).toFixed(2)} m/s</strong></span>
+      <span>Wind <strong>${reading(this.param, this.value)}</strong> · ${Math.abs(wind).toFixed(2)} m/s</span>
     </button><span id="how" hidden>Drag sideways, or use the arrow keys. Press for wind, eddies and seed.</span>`
   }
 }

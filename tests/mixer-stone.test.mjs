@@ -408,8 +408,8 @@ test('what is saved while a chosen scene is on its way opens like one saved afte
   for (const [side, position] of [['A', 0], ['A', .5], ['B', 1]]) for (const index of [station, cliff]) {
     const made = await mixing(position), { lab } = made, name = `${presets[index].name} on ${side} at ${position}`
     const framing = () => {
-      const { camera: { target, yaw, pitch, radius }, crossfader } = JSON.parse(lab.json())
-      return { target, yaw, pitch, radius, position: crossfader.position }
+      const { camera: { target, yaw, pitch, radius }, crossfader, preset, settings } = JSON.parse(lab.json())
+      return { target, yaw, pitch, radius, position: crossfader.position, preset, region: settings.region }
     }
     made.choose(side, index)
     const { radius } = lab.camera, early = framing()
@@ -430,6 +430,91 @@ test('what is saved while the fader waits for a deck has the place it was moved 
   made.frames()
   assert.deepEqual([mix.position, JSON.parse(lab.json()).crossfader.position], [.8, .8])
   made.end()
+})
+
+// The first scene is still on screen while the other deck prepares its landscape.
+function waitingMix() {
+  const made = opened()
+  made.begin()
+  made.shell.openMix(station)
+  assert.ok(made.lab.stage.waitingForPartner)
+  made.lab.camera.radius = 31
+  made.lab.sim.paused = true
+  made.lab.sim.signalTime = 7
+  return made
+}
+
+for (const input of ['key', 'pointer']) {
+  test(`a pending ${input} move saves the requested deck with its own camera and clock`, async () => {
+    const made = waitingMix(), { lab, mix } = made
+    try {
+      if (input === 'key') made.fader(.8)
+      else mix.follow(.8)
+      const text = lab.json()
+      assert.deepEqual([mix.position, mix.dial, lab.camera.radius, lab.sim.signalTime], [0, .8, 31, 7])
+      await made.finish()
+      made.frames(60)
+      const { camera: { target, yaw, pitch, radius } } = JSON.parse(lab.json())
+      assert.equal(lab.index, station)
+      assert.notEqual(radius, 31)
+      made.shell.applyText(text, false)
+      assert.deepEqual([lab.index, made.mix.position, made.mix.active.index], [station, .8, station])
+      const saved = JSON.parse(text)
+      assert.deepEqual([saved.camera.target, saved.camera.yaw, saved.camera.pitch, saved.camera.radius], [target, yaw, pitch, radius])
+      assert.deepEqual([lab.sim.paused, lab.sim.signalTime], [true, 0])
+    } finally {
+      made.end()
+    }
+  })
+}
+
+test('a waiting hard Match cut changes cameras at exactly halfway, even after Swap', () => {
+  const made = waitingMix(), { lab, mix } = made
+  try {
+    mix.mode = 'Match'
+    mix.shape.matchBlend = 0
+    mix.swap()
+    made.fader(.5)
+    const saved = JSON.parse(lab.json())
+    assert.equal(saved.preset, presets[station].name)
+    assert.equal(saved.crossfader.a.preset, saved.preset)
+    assert.notEqual(saved.camera.radius, 31)
+    assert.deepEqual([lab.camera.radius, mix.position], [31, 1])
+  } finally {
+    made.end()
+  }
+})
+
+test('Apply honors the most recent pointer destination while the other deck is waiting', () => {
+  const made = waitingMix(), { shell, lab, mix } = made
+  try {
+    mix.follow(.2)
+    mix.follow(.8)
+    shell.finishMix('apply')
+    assert.deepEqual([lab.index, lab.settings.region, lab.crossfader], [station, 'Power station', undefined])
+    assert.notEqual(lab.camera.radius, 31)
+  } finally {
+    made.end()
+  }
+})
+
+test('a layered save keeps the base camera and a ready glide saves its displayed position', async () => {
+  const made = waitingMix(), { shell, lab, mix } = made
+  try {
+    mix.switchTo({ name: 'Inset' })
+    shell.mixChanged({ detail: undefined })
+    mix.follow(.8)
+    const early = JSON.parse(lab.json())
+    assert.deepEqual([early.crossfader.position, early.camera.radius, early.physics.signalTime], [.8, 31, 7])
+    await made.finish()
+    made.frames(2)
+    assert.equal(lab.stage.waitingForPartner, false)
+    mix.follow(.1)
+    assert.notEqual(mix.position, mix.dial)
+    assert.equal(JSON.parse(lab.json()).crossfader.position, mix.position)
+  } finally {
+    made.end()
+  }
 })
 
 test('a zone that is being pointed at is prepared for both decks', async () => {

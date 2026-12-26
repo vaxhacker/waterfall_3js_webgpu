@@ -17,6 +17,8 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
   // Preserve the original paths of the side streams in saved edits.
+  'Radio at the Narrows': { sideJets: 0.12 },
+  'Two Signals West': { sideJets: 0.12 },
   'Lunar Tide': { reach: 1, fallGather: 0 },
   'Event Horizon': { reach: 1 },
   'The Spores Have Clocks': { reach: 1, fallGather: 0 },
@@ -61,6 +63,7 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     signalTower: 1, towerX: -6.2, towerZ: -1,
     keyX: -6.2, keyY: 11.6, keyZ: -1, fillX: -6.2, fillY: 11.6, fillZ: -1,
   },
+  'Niagara · Horseshoe Falls': { reach: 0.79, bankStart: 0.3 },
   // Older edits used the wider lips and the camera positions that went with them.
   'Iguazú Falls': {
     frameRadius: 14.8, frameYaw: -21, framePitch: 17, frameX: -1.06, frameY: 3.06, focus: 14.8,

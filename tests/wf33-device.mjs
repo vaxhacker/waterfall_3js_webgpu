@@ -1,4 +1,4 @@
-/** WATERFALL-33 in Chrome: its buttons, its stick and its paths. */
+/** WF-33 in Chrome: its buttons, its stick and its paths. */
 import assert from 'node:assert/strict'
 
 export async function checkWf33(page) {
@@ -27,6 +27,7 @@ export async function checkWf33(page) {
     await key('Chimes').click()
     assert.deepEqual(await tuned(), [{ audioWf33Sound: 1, audioWf33: chimes }])
     assert.equal(await key('Chimes').getAttribute('aria-pressed'), 'true')
+    assert.match(await synth.locator('.display').textContent(), /02\s+Chimes/)
     await key('Engine').click()
     assert.deepEqual(await tuned(), [{ audioWf33Sound: 2, ...(chimes === engine ? {} : { audioWf33: engine }) }])
     await page.waitForTimeout(700)
@@ -41,6 +42,8 @@ export async function checkWf33(page) {
     assert.deepEqual(await tuned(), [{ audioWf33Path: 2 }])
 
     // The stick follows the hand and stops at the edge.
+    assert.equal(await synth.locator('h1').innerText(), 'WF-33')
+    assert.match(await synth.locator('.display').textContent(), /03\s+Engine\s+Off/)
     const field = await synth.locator('vector-field').boundingBox()
     await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2)
     await page.mouse.down()
@@ -73,7 +76,7 @@ export async function checkWf33(page) {
     const issues = await synth.evaluate(async (el) => {
       const problems = []
       const pad = el.shadowRoot.querySelector('vector-field')
-      for (const width of [320, 390, 599, 600, 640, 768, 900]) {
+      for (const width of [260, 288, 320, 390, 599, 600, 640, 680, 768, 900]) {
         el.style.width = width + 'px'
         await el.updateComplete
         await pad.updateComplete
@@ -94,5 +97,5 @@ export async function checkWf33(page) {
   } finally {
     await view.evaluate((el) => el.remove())
   }
-  console.log('WATERFALL-33 sounds, paths and stick passed')
+  console.log('WF-33 sounds, paths and stick passed')
 }

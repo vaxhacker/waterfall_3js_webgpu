@@ -106,29 +106,66 @@ fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{
   // camera, so its light falls off more slowly with the angle to the disc.
   return vec2f(density,air+mist*open*exp(-distance*.9)*.0625);
 }
-@fragment fn bloomFS(q:Quad)->@location(0) vec4f {
+// A quarter-size texel integrates its entire source tile. Apply the highlight
+// threshold and the material send before reducing, so a moving pin of light
+// never falls between spaced samples or borrows its neighbour's mask.
+@fragment fn highlightsFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);
-  var light=vec3f(0.);
+  let stepUV=.25/(ceil(.25*vec2f(textureDimensions(hdr)))*g.photoUV.xy);
   let local=(u32(g.coverage.x)&3u)!=0u;
-  if(g.optics.y+g.emulsion.z>0.){
-    for(var i=0;i<16;i++){
-      let a=f32(i)*2.4;
-      let pos=uv+vec2f(cos(a),sin(a))*sqrt(f32(i))*mix(.0012,.0062,g.whitewater.w)*vec2f(g.screen.y/g.screen.x,1.);
-      var hot=max(vec3f(0.),sampleHDR(pos)-0.71)*0.0625;
+  let red=vec3f(.39,.061,.016)*g.emulsion.z;
+  var light=vec3f(0.);
+  for(var j=0;j<4;j++){
+    for(var i=0;i<4;i++){
+      let pos=uv+(vec2f(f32(i),f32(j))-1.5)*stepUV;
+      var hot=max(vec3f(0.),sampleHDR(pos)-.71);
       if(local){
-        // Attenuate the source of the blur. A lamp on a selected wall
-        // can still scatter light beyond the wall into an excluded sky.
         let hit=coverageAt(pos);
-        hot*=g.optics.y*zoneLevel(hit,0u)+vec3f(.39,.061,.016)*g.emulsion.z*zoneLevel(hit,1u);
+        hot*=g.optics.y*zoneLevel(hit,0u)+red*zoneLevel(hit,1u);
       }
       light+=hot;
     }
   }
+  if(!local){light*=g.optics.y+red;}
+  return vec4f(light*.0625,0.);
+}
+
+// Blur in film space. A single bilinear read combines two neighbouring
+// Gaussian taps. Use consecutive pairs so the halo has no gaps or copies of
+// the source, even when a highlight is smaller than one glow texel.
+fn diffuseGlow(uv:vec2f,axis:vec2f)->vec3f{
+  let dims=vec2f(textureDimensions(hdr));
+  let pixels=dot(axis,dims*g.photoUV.xy*vec2f(g.screen.y/g.screen.x,1.));
+  let sigma=clamp(pixels*mix(.0034,.0126,g.whitewater.w),.7,16.);
+  let falloff=-.5/(sigma*sigma);
+  let radius=ceil(3.*sigma);
+  let stepUV=axis/dims;
+  let edge=.5/dims;
+  var light=textureSampleLevel(hdr,linear,uv,0.).rgb;
+  var weight=1.;
+  for(var i=1.;i<=radius;i+=2.){
+    let d=vec2f(i,i+1.);
+    let w=exp(d*d*falloff);
+    let pair=w.x+w.y;
+    let offset=stepUV*(i+w.y/pair);
+    let a=textureSampleLevel(hdr,linear,clamp(uv-offset,edge,1.-edge),0.);
+    let b=textureSampleLevel(hdr,linear,clamp(uv+offset,edge,1.-edge),0.);
+    light+=pair*(a.rgb+b.rgb);
+    weight+=2.*pair;
+  }
+  return light/weight;
+}
+@fragment fn horizontalGlowFS(q:Quad)->@location(0) vec4f{
+  return vec4f(diffuseGlow(q.uv,vec2f(1.,0.)),0.);
+}
+@fragment fn bloomFS(q:Quad)->@location(0) vec4f {
+  let uv=filmUV(q.uv);
+  var light=vec3f(0.);
+  if(g.optics.y+g.emulsion.z>0.){light=diffuseGlow(q.uv,vec2f(0.,1.));}
   var rays=0.;
   var jitter=0.;
   if(g.optics.z+g.beams.x+g.bounce.z>0.){jitter=noise(uv*g.screen.xy*.25);}
   if(g.optics.z>0.){rays=shaftField(uv,g.screen.zw-uv,jitter);}
-  if(!local){light*=g.optics.y+vec3f(.39,.061,.016)*g.emulsion.z;}
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   // One shared glow pass. Project the same infinite direction used to
   // draw the lunar disc, including the offset for each Photo subframe.
@@ -613,11 +650,17 @@ fn sampleObjective(film:vec2f)->vec3f{
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
   if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z>0.){
+    // Light shafts and haze still need their own reconstruction filter.
     var b=vec4f(0.);
-    for(var j=-1;j<=1;j++){
-      for(var i=-1;i<=1;i++){
-        b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
+    if(g.beams.x+g.bounce.z+g.optics.z>0.){
+      for(var j=-1;j<=1;j++){
+        for(var i=-1;i<=1;i++){
+          b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
+        }
       }
+    }else{
+      let edge=.5/vec2f(textureDimensions(glow));
+      b=textureSampleLevel(glow,linear,clamp(passUV(uv),edge,1.-edge),0.);
     }
     if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z>0.){c+=b.rgb;}
     c+=lightColor()*b.a*g.optics.z*.35;

@@ -190,7 +190,7 @@ export const places: Place[] = [
       rockHeight: 0.45,
       rockWidth: 0.67,
       opening: 2.65,
-      bankStart: 0.3,
+      bankStart: 0,
       shrubs: 28,
       grass: 4,
       riverEnabled: true,
@@ -205,7 +205,8 @@ export const places: Place[] = [
       meander: 0.58,
       flow: 23.6,
       lip: 1.7,
-      reach: 0.79,
+      // Carry both outer streams clear of the low shelves at the foot.
+      reach: 1.3,
       fallFlare: 0.92,
       breakup: 0.72,
       turbulence: 1.08,

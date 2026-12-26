@@ -22,11 +22,13 @@ const bundle = await build({
     import { LitElement } from 'lit'
     import { CascadeLab } from './src/main'
     import { defaults } from './src/sim/settings'
+    import { arrival } from './src/sim/arrival'
     import { advanceLive } from './src/sim/modulation'
     import { riverFlow } from './src/sim/environment'
     import { fallTime } from './src/sim/nappe'
     class WindowFixture extends CascadeLab {
       static element = LitElement
+      steelLevel(settings) { return arrival(settings, 'audioSteel') }
       advanceTransport(dt) {
         const { live, sim } = this.lab
         sim.transit.advance(live, dt, riverFlow(live), fallTime(live), sim.time)
@@ -257,6 +259,16 @@ async function run() {
     return
   }
   await measure('No panels')
+  const filter = (pane) => pane.evaluate(el => getComputedStyle(el.shadowRoot.querySelector('section.glass')).backdropFilter)
+  await app.evaluate(el => el.openInstrument('field'))
+  const field = app.locator('studio-window#field')
+  await field.locator('field-screen .wave i').waitFor()
+  await measure('Field recorder')
+  if (!process.argv.includes('--baseline')) {
+    assert.equal(await filter(field), 'none', 'The tape deck should not blur the full window')
+    assert.equal(rows['Field recorder'].sliders, 0, 'Tape movement should leave the controls alone')
+  }
+  await app.evaluate(el => el.toggleStudio('field'))
   await menu.trigger.click()
   await menu.dialog.locator('[data-app=agate]').hover()
   await menu.dialog.locator('app-preview rhythm-studio').waitFor()
@@ -287,12 +299,19 @@ async function run() {
       if (e.buttons) times.push(performance.now() - start)
     })
   })
+  const restingFilter = await filter(shell)
   const start = await counters()
   await page.mouse.move(box.x + 25, box.y + 12)
   await page.mouse.down()
   await page.mouse.move(box.x + 248, box.y + 84, { steps: 30 })
+  const dragFilter = await filter(shell)
   await page.mouse.up()
   const end = await counters()
+  if (!process.argv.includes('--baseline')) {
+    assert.match(restingFilter, /^blur/)
+    assert.equal(dragFilter, 'none')
+    assert.equal(await filter(shell), restingFilter, 'Restore glass on release')
+  }
   const moved = await handle.boundingBox()
   assert.ok(moved.x - box.x > 205)
   const drag = {
@@ -761,7 +780,10 @@ async function checkIndependentTaps(menu) {
         }
         return original(id)
       }
-      host.settings = { ...scene, audioPad: 20, audioBrin: 20, audioCity: 20 }
+      // The launcher reads a view whose own keys are just the current changes.
+      // Take a full snapshot so the other instruments keep their liquid and dials.
+      const settings = host.getRootNode().host.lab.live
+      host.settings = { ...settings, audioPad: 20, audioBrin: 20, audioCity: 20 }
       await host.updateComplete
       for (const id of ids) {
         const rows = host.shadowRoot.querySelectorAll('[data-meter=' + id + ']')

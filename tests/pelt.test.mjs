@@ -34,7 +34,7 @@ const all = [...Object.keys(mossDials.controls), ...Object.keys(mossChoices), ..
 
 test('PELT holds every setting for moss and lichen once, and World has them too', () => {
   assert.deepEqual([...peltKeys].sort(), all)
-  assert.equal(new Set(Object.values(peltGroups).flat()).size, all.length - 5, 'two kinds, two amounts and the ring stand outside the groups')
+  assert.equal(new Set(Object.values(peltGroups).flat()).size, all.length - 6, 'placement, two kinds, two amounts and the ring stand outside the groups')
   assert.deepEqual(Object.keys(otherLocations).filter(key => otherLocations[key].includes('Apps › PELT')).sort(), all)
   assert.deepEqual(settingLocations['World › Growth & vines › Moss & lichen'].split(' ').sort(), all)
   assert.deepEqual([...growthBank.groups.find(({ title }) => title === 'Moss & lichen').fields].sort(), all)
@@ -42,7 +42,7 @@ test('PELT holds every setting for moss and lichen once, and World has them too'
 
 test('eight looks set every setting that is theirs alone, each within its range', () => {
   assert.equal(Object.keys(peltLooks).length, 8)
-  const own = all.filter(key => key !== 'propGrowth' && key !== 'growthWet')
+  const own = all.filter(key => key !== 'propGrowth' && key !== 'growthWet' && key !== 'mossPlacement')
   for (const [name, patch] of Object.entries(peltLooks)) {
     assert.deepEqual(Object.keys(patch).sort(), own, name)
     for (const [key, value] of Object.entries(patch)) {

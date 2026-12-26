@@ -1,4 +1,5 @@
 import { toggleSidechain } from './sidechain-controls.mjs'
+import { designerWorker } from '../build/designer-worker.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
 import { strict as assert } from 'node:assert'
@@ -17,6 +18,7 @@ import { explorerRows } from './explorer-rows.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
+  define: await designerWorker(),
   plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
@@ -316,6 +318,8 @@ const panel = bench(async (page, browser) => {
   assert.equal(await page.evaluate(() => window.amount.amount), -0.99)
   const mapRange = explorer.locator('route-range')
   await mapRange.getByRole('checkbox').check()
+  await mapRange.getByRole('slider', { name:'Min endpoint' }).press('ArrowRight')
+  await mapRange.locator('summary').click()
   assert.equal(await mapRange.getByLabel('Max', { exact: true }).inputValue(), '24')
   assert.equal(await explorer.locator('setting-about').count(), 0, 'only the name of a setting opens its details')
   await mapRange.getByLabel('Min', { exact: true }).fill('3.125')
@@ -333,6 +337,7 @@ const panel = bench(async (page, browser) => {
   assert.deepEqual(await explorer.evaluate((panel) => panel.settings.routeRanges), {})
   await amount.press('Enter')
   await channelA.click()
+  await button('Disconnect').click()
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 1 })
   const exact = explorer.getByLabel('Exact value · Flow rate', { exact: true })
   await button('Edit value · Flow rate').click()
@@ -954,6 +959,22 @@ const settings = bench(async (page) => {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'field') {
+        const tape = view.shadowRoot.querySelector('field-recorder')
+        tape.pins = []
+        tape.openSetting('audioFieldRigEnable')
+        await tape.updateComplete
+        const desk = tape.shadowRoot.querySelector('field-mic-desk')
+        for (const key of window.model.instruments.field.keys.filter(k => /^audioField(Mic|Rig)/.test(k))) {
+          desk.openSetting(key)
+          await desk.updateComplete
+          const routes = desk.shadowRoot.querySelector('parameter-routes')
+          await routes.updateComplete
+          if (routes.param === key && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(key)
+          // The same inspector follows each selected microphone. Visit both pages.
+          if (key.endsWith('Model') || key.endsWith('Pan')) await collect(desk.shadowRoot)
+        }
+      }
       if (app === 'gallium' || app === 'caldera') {
         view.settings = { ...explorer.settings, liquid: 'Water', liquidMix: 100, liquidB: app === 'gallium' ? 'Liquid metal' : 'Magma' }
         await view.updateComplete
@@ -1096,6 +1117,14 @@ const settings = bench(async (page) => {
         for (const field of window.model.instruments.spheres.keys) {
           if (!await device.reveal(field)) issues.push('Spheres jump to ' + field)
           await collect(device.shadowRoot)
+        }
+      }
+      if (app === 'shroomz') {
+        const device = view.shadowRoot.querySelector('shroomz-studio')
+        for (const line of device.shadowRoot.querySelectorAll('nav button')) {
+          line.click()
+          await device.updateComplete
+          await collect(view.shadowRoot)
         }
       }
       if (app === 'whitewater' || app === 'wrlds') {

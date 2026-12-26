@@ -165,7 +165,11 @@ async function checkRetry(browser, origin) {
     await edit()
     await app.locator('#macros').waitFor()
     assert.deepEqual(await tryAgain(), kept)
+    // A slow first frame can take longer than the 3.2 second notice.
+    await page.waitForTimeout(3400)
+    assert.equal((await opened()).message, kept.message, 'the launch artwork must not use up the notice')
     await run(60)
+    await page.waitForFunction(() => document.querySelector('cascade-lab').message === '')
     assert.deepEqual(await tryAgain(), kept, 'A scene that ran for a minute comes back again')
     assert.deepEqual(await tryAgain(), kept, 'A scene that never got its graphics is not at fault')
     await run(5)

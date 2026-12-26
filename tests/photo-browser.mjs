@@ -30,6 +30,11 @@ export async function checkPhoto(page) {
   await select('Shutter').selectOption('2 s')
   await select('Shutter curve').selectOption('Strobe')
   await dialog.getByText(/64 instants per pixel/).waitFor()
+  await select('Water lighting').selectOption('Path tracing')
+  assert.equal(await select('Shutter').count(), 0)
+  assert.equal(await select('Samples per pixel').inputValue(), '32')
+  await select('Water lighting').selectOption('Live')
+  assert.equal(await select('Shutter').inputValue(), '2 s')
   await select('GPU budget').selectOption('Small')
   await select('Detail').selectOption('Ultra')
   assert.match(await dialog.locator('strong').innerText(), /15.?360/)
@@ -162,6 +167,11 @@ export async function checkPhoto(page) {
   assert.equal(recovered.physics.time, before.time)
   assert.equal(recovered.physics.paused, before.paused)
   await action('Apply').click()
+  // Restoring the embedded scene may still be preparing its first frame.
+  await page.waitForFunction(() => {
+    const { lab } = document.querySelector('cascade-lab')
+    return lab.ready && !lab.switching && !lab.following && !lab.stage.waitingForPartner
+  })
   await page.keyboard.press('Shift+p')
   await dialog.waitFor()
   const quick = page.waitForEvent('download')

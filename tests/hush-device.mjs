@@ -111,6 +111,16 @@ async function desktop(browser) {
   assert.deepEqual(await asked(), [], 'opening changes nothing')
   assert.equal(await studio.locator('.count output').textContent(), '0 of 9')
 
+  assert.equal(await studio.locator('details[open]').count(), 0)
+  assert.equal(await studio.locator('deer-portrait').count(), 0, 'a closed drawer needs no second camera')
+  assert.ok(await studio.locator('deer-map').isVisible())
+
+  await page.evaluate(() => window.reveal('deerFur'))
+  assert.ok(await studio.locator('.looks[open]').count(), 'the settings index opens the correct section')
+  await studio.locator('.looks summary').click()
+  await studio.locator('deer-portrait').waitFor({ state: 'detached' })
+  await page.evaluate(() => document.querySelector('#hush').shadowRoot.querySelector('#content').scrollTop = 0)
+
   // With no deer yet, the choices are about the first one.
   await choice('Doe').click()
   await choice('Grazing').click()
@@ -238,6 +248,7 @@ async function desktop(browser) {
   assert.ok(many >= 3 && (many === 9 || await full.isVisible()), `${many} deer have a place`)
 
   // A picture puts a whole arrangement in their place. This takes the last one with more than one deer.
+  await studio.locator('.layouts summary').click()
   let last = await arrangement.count()
   assert.ok(last >= 2, 'there is a choice of arrangements')
   do {
@@ -276,6 +287,9 @@ async function desktop(browser) {
 
   // Looks set everything, go round, and make way for a change of one's own.
   await asked()
+  await studio.locator('.layouts summary').click()
+  await studio.locator('.looks summary').click()
+  await studio.locator('deer-portrait').waitFor()
   await button('Next ready-made look').click()
   const looks = await page.evaluate(() => window.hushLooks), names = Object.keys(looks), pill = studio.locator('look-pill')
   /** A look sets everything but where the deer stand. */
@@ -351,13 +365,21 @@ async function desktop(browser) {
   await studio.getByText('There is no good place for a deer here.', { exact: true }).waitFor()
   await page.evaluate(() => window.sink(false).then(() => window.start()))
 
-
   for (const width of [960, 768, 620, 390, 320]) {
     await page.setViewportSize({ width, height: 815 })
     await rest()
-    const wide = await studio.evaluate((el) => [el, ...el.shadowRoot.querySelectorAll('article, section, .count, .level, flow-slider, picture-choice, look-pill, deer-map')]
-      .filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.param ?? n.localName))
-    assert.deepEqual(wide, [], `${width} px`)
+    // Refresh for this viewport before waiting on the new placement search.
+    await page.evaluate(() => window.start().then(() => window.places()))
+    for (const open of [true, false]) {
+      // Chromium can report the old scrollWidth for a closed drawer after
+      // resizing. Lay out the actual choices first, then check both states.
+      await studio.locator('.layouts').evaluate((drawer, open) => { drawer.open = open }, open)
+      await rest()
+      if (open) assert.ok(await arrangement.count(), `${width} px has layouts to measure`)
+      const wide = await studio.evaluate((el) => [el, ...el.shadowRoot.querySelectorAll('article, section, .count, .level, flow-slider, picture-choice, look-pill, deer-map')]
+        .filter((n) => n.clientWidth + 1 < n.scrollWidth).map((n) => n.param ?? (n.className || n.localName)))
+      assert.deepEqual(wide, [], `${width} px, layouts ${open ? 'open' : 'closed'}`)
+    }
   }
   assert.deepEqual(t.errors, [])
   await t.context.close()
@@ -367,9 +389,11 @@ async function phone(browser) {
   const t = await open(browser, { width: 390, height: 844, phone: true }), { page, studio, herd, middle, drag, rest } = t
   await page.evaluate(() => window.start(window.hushLooks['Fallow herd']))
   await page.evaluate(() => window.places())
+  await studio.locator('.layouts summary').click()
   const arrangement = studio.locator('.herds button')
   assert.ok(await arrangement.count() >= 1, 'an upright phone has an arrangement of its own')
   await arrangement.first().click()
+  await studio.locator('.layouts summary').click()
   if ((await herd()).length < 2) await t.button('Add a deer').click()
   await studio.locator('deer-map').evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await rest()

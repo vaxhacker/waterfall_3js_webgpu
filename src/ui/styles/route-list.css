@@ -28,19 +28,6 @@ button.active {
   min-width: 0;
   text-align: left;
 }
-.connection {
-  display: grid;
-  grid-template-columns: minmax(0, 53%) minmax(0, 1fr);
-  width: 100%;
-  gap: 4px;
-}
-.connection button {
-  min-width: 0;
-  justify-content: start;
-  text-align: left;
-  flex-wrap: wrap;
-  row-gap: 0;
-}
 .active span {
   margin-left: auto;
   color: var(--ui-text);

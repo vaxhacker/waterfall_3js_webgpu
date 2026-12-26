@@ -78,3 +78,21 @@ test('an update leaves a waterfall in full screen alone and counts down afresh w
     notice.disconnectedCallback()
   }
 })
+
+test('a failed draft save stops the countdown before the scene is stored and allows Retry', () => {
+  const { document, location } = page
+  location.replaced.length = 0
+  const notice = new ReleaseNotice()
+  notice.next = 'bbbbbbbbbbbbbbbb'
+  notice.seconds = 1
+  let snapshots = 0
+  notice.snapshot = () => { snapshots++; return '{}' }
+  document.addEventListener('cascade-before-update', (event) => event.preventDefault(), { once: true })
+  notice.tick()
+  assert.equal(notice.blocked, true)
+  assert.equal(snapshots, 0)
+  assert.deepEqual(location.replaced, [])
+  notice.reload()
+  assert.equal(snapshots, 1)
+  assert.equal(location.replaced.length, 1)
+})
