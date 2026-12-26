@@ -762,9 +762,9 @@ The [Grand Tour](https://thewaterfall.co/#t=prot2o) runs through eight planets. 
 
 Compare [Cloud Terraces](https://thewaterfall.co/#t=129cgih), [The Empty Baths](https://thewaterfall.co/#t=zkb9kn) and [Machine Garden](https://thewaterfall.co/#t=1t2j7f3). Try changing **World → Growth & vines** and **Motion → Wind & fog machines** on the same building. The [art notes](reviews/ART-DIRECTION.md) describe how the line and color controls relate to these worlds.
 
-[![Before the First Road](../public/gallery/5b135c11d04f.webp)](https://thewaterfall.co/#p=h3btxf) · [![The Drowned Forge](../public/gallery/ef25a9b8009f.webp)](https://thewaterfall.co/#p=ku2hd4) · [![The Red Mountain](../public/gallery/368b48200bcc.webp)](https://thewaterfall.co/#p=qywhsm)
+[![A river turns the iron wheel as sparks fly from a forge](forge/strike.webp)](https://thewaterfall.co/#p=ku2hd4)
 
-In [The Last Starwood](https://thewaterfall.co/#t=8upzrt), follow the fireflies into the trees. Water turns the wheel in [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4). At the source of the river, molten rock pours through the same channel.
+In [The Last Starwood](https://thewaterfall.co/#t=8upzrt), follow the fireflies into the trees. Open [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) on its own and turn **Headrace gate** to change [the rhythm of the hammer](FORGE.md). Then visit [The Red Mountain](https://thewaterfall.co/#p=qywhsm) to find molten rock pouring through the channel.
 
 [![Fire on snow-covered rocks under a cold blue waterfall](../renders/Fire-in-snow.webp)](https://thewaterfall.co/#p=1dro0xz)
 
