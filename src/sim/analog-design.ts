@@ -3,12 +3,12 @@ import type { TonePoint } from './equalizer'
 import { channelIds, trackName, type TrackId } from './insert-design'
 
 // The index travels with scene links and modulation. Append new voicings.
-export const analogModels = ['Clean', 'Passive', 'Class A', 'Discrete'] as const
+export const analogModels = ['Clean', 'Passive', 'Class A', 'Discrete', 'Program', 'Broadcast', 'Cinema', 'Air Coil'] as const
 export type AnalogModel = (typeof analogModels)[number]
 export const analogModel = (index: number) => analogModels[Math.round(index)] ?? 'Clean'
 const fields = defineDials({
   Model: [0, 'Analog model', 0, analogModels.length - 1, 1, '',
-    'Choose the strip curve before inserts. 0 Clean, 1 Passive, 2 Class A, 3 Discrete. The four knobs keep their values.'],
+    'Clean, Passive, Class A and Discrete retain the original curves. Program, Broadcast, Cinema and Air Coil model passive inductor networks with loss compensation.'],
   Bypass: [0, 'Tone bypass', 0, 1, 1, '',
     'Set to 1 for the original signal. This skips the strip tone only and keeps the rack, level and sends.'],
   Low: [0, 'Low gain', -9, 9, 0.1, 'dB',
@@ -55,6 +55,8 @@ export function resetAnalog(id: TrackId) {
 // and the silent picker preview. Keep their types stable across model changes
 // so that live sweeps retain filter history.
 export function analogBands(model: AnalogModel, low: number, mid: number, hz: number, high: number): TonePoint[] {
+  if (model === 'Program' || model === 'Broadcast' || model === 'Cinema' || model === 'Air Coil')
+    return passiveBank(model, low, mid, hz, high)
   const passive = model === 'Passive'
   const iron = model === 'Class A'
   const discrete = model === 'Discrete'
@@ -75,5 +77,54 @@ export function analogBands(model: AnalogModel, low: number, mid: number, hz: nu
       gain: passive ? Math.max(0, treble) : discrete ? high + 1.35 : 0 },
     { label: 'High', type: 'highshelf', hz: iron ? 12000 : passive ? 7500 : 6500, q: 1,
       gain: discrete ? 0 : passive ? Math.min(0, treble) : treble },
+  ]
+}
+
+// A series RLC shunt behind a source resistance has a zero damping R/L
+// and pole damping (R + Rs)/L. The passive ratio is R/(R + Rs).
+// Match that transfer to the peaking biquad's two damping terms. Positive
+// moves use the reciprocal response with makeup gain. L is in henries.
+export function coil(label: string, hz: number, inductance: number, resistance: number, gain: number): TonePoint {
+  const capacitance = 1 / ((2 * Math.PI * hz) ** 2 * inductance)
+  const series = resistance * Math.expm1(Math.abs(gain) * Math.LN10 / 20)
+  return { label, type: 'peaking', hz, gain,
+    q: Math.sqrt(inductance / (capacitance * resistance * (resistance + series))) }
+}
+
+const switched = (hz: number, bank: number[]) =>
+  bank.reduce((a, b) => Math.abs(Math.log(hz/a)) < Math.abs(Math.log(hz/b)) ? a : b)
+
+function passiveBank(model: 'Program' | 'Broadcast' | 'Cinema' | 'Air Coil',
+  low: number, mid: number, hz: number, high: number): TonePoint[] {
+  const broadcast = model === 'Broadcast', cinema = model === 'Cinema', air = model === 'Air Coil'
+  const step = (db: number) => broadcast ? 2 * Math.round(db / 2) : db
+  const center = broadcast ? switched(hz, [500, 1000, 2000, 4000])
+    : cinema ? switched(hz, [250, 400, 630, 1000, 1600, 2500, 4000, 6300]) : hz
+  const bottom = step(low), top = step(high)
+  const boost = Math.max(0, bottom)
+  // The six sections keep the same node types for live switching.
+  const shelf = (label: string, hz: number, gain: number, high = false): TonePoint =>
+    ({ label, type: high ? 'highshelf' : 'lowshelf', hz, gain, q: 1 })
+  const midL = (broadcast ? 112 : cinema ? 240 : air ? 55 : 80) / center
+  if (broadcast) return [
+    shelf('Bass', 80, 0), shelf('Load', 180, 0),
+    coil('Bass', 128, .82, 510, bottom), coil('Voice', center, midL, 510, step(mid)),
+    coil('Top', 8192, .012, 750, top), shelf('Line', 14500, -.5, true),
+  ]
+  if (cinema) return [
+    shelf('Rumble', 48, -1.5), shelf('Body', 180, bottom * .6),
+    coil('Chest', 245, .42, 610, bottom * .4 - .8), coil('Dialog', center, midL, 710, mid),
+    coil('Edge', 3600, .041, 780, -.24 * top), shelf('Academy', 6800, top - 1.4, true),
+  ]
+  if (air) return [
+    shelf('Body', 155, bottom), shelf('Tilt', 470, -.23 * bottom),
+    coil('Weight', 72, .86, 600, .7), coil('Silk', center, midL, 630, mid),
+    coil('Air', 14200, .0048, 610, top + 1.1), shelf('Presence', 7200, -.25 * top, true),
+  ]
+  return [
+    shelf('Boost', 58, bottom + boost * .42), shelf('Attenuate', 172, -.42 * boost),
+    coil('Dip', 310, .28, 630, -.18 * boost), coil('Mid', center, midL, 670, mid),
+    coil('Presence', 10500, .007, 590, Math.max(0, top) + .45),
+    shelf('Roll off', 5600, Math.min(0, top), true),
   ]
 }
