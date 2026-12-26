@@ -855,6 +855,8 @@ In **Render → Motion detail** try **Fast pan** for an orbit through wet foliag
 
 Press **X** for a seeded randomizer with preview, reroll, ten recipes and fifteen groups you can lock. Coherent starts from a preset. Remix keeps your current scene as the starting point. All random lets settings vary independently. Tilt and shape bias the distribution. Extreme resolutions, mesh detail and debug views require separate opt-in.
 
+New seeds start with `1.14-` and can pick any of the 588 scenes. Keep the prefix when sharing a seed. Earlier seeds still draw from the original 582 scenes. Remix always starts from your current scene.
+
 The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
 
 **J → Copy URL** compresses a patch against the named preset and encodes it as Base64url in the fragment. It includes camera and scene clocks, custom colors, LFOs, envelopes and settings. Links depend on the corresponding preset remaining available. Edited scenes may have longer URLs. Use JSON or an original PNG to preserve active objects and the stick.
