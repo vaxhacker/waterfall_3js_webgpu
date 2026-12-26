@@ -6,7 +6,36 @@ Start in [the audio map](../../src/audio/README.md). For the recorder, see the [
 
 1. Source layout and instrument ownership builds on [#354](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/354). Check the base before landing dependent changes. Preserve the original order of all 29 strips and the names of saved settings.
 2. Playback and diagnostics use the same meter taps as the Mixer. Check them independently of the source move.
-3. The development playground exercises the shipping graph with a fixed scene input. Real terrain, transitions and device delivery still need the full simulator.
+3. [The development playground](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/371) exercises the shipping graph with a fixed scene input. Real terrain, transitions and device delivery still need the full simulator.
+
+## How the two hosts meet
+
+```mermaid
+flowchart TD
+  full["Simulator · lab.ts"] -->|scene, motion, water, room| host["sim/sound.ts · FallsAudio"]
+  play["Playground · build/playground/client.mjs"] -->|fixed flow and listener| host
+  ui["ui/mixer.ts · shared editor"] -->|tune events| owner["Host settings and automation"]
+  owner -->|current frame| host
+  host --> mix["sim/sound-morph.ts · SoundMixer"]
+  mix --> deck["sim/sound-studio.ts · one studio per deck"]
+  deck --> inputs["Sources and recording pickup"]
+  inputs --> tone["Channel tone → rack effects → pan"]
+  tone --> dry["Dry"]
+  tone --> a["Send A"]
+  tone --> b["Send B"]
+  a --> returns["Shared returns within the deck"]
+  b --> returns
+  dry --> sum["Deck mix"]
+  returns --> sum
+  sum --> bus["Master processing and deck crossfade"]
+  bus --> guard["Limiter and safety shaper"]
+  guard --> output["OutputLevels"]
+  output --> speakers["Speakers · Master out meter"]
+  output --> stream["Stream · capture meter"]
+  mix -.->|read-only taps| trace["ui/signal-check.ts"]
+```
+
+The hosts are alternatives. The diagram follows an ordinary source. PAN•FORD has a dedicated bass path. Master effects can move across the crossfader with their order. Read masterRoute before changing either side. Tone and insert processing stay dormant on eligible untouched channels. Source and Channel then share the same tap until an edit requires processing. A meter read must leave that optimization in place.
 
 ## Choose a home
 
@@ -37,7 +66,7 @@ The layout change is [#368](https://github.com/vaxhacker/waterfall_3js_webgpu/pu
 
 1. Check playback state and output. Dropouts and rejected worklet loads accumulate over the context lifetime, including earlier presets. A retry that succeeds leaves history intact. A browser can withhold playback statistics. A late UI update alone says nothing about missed audio.
 2. Compare Source, Channel and Dry. Source is upstream of tone. Channel is its output before rack effects. Dry includes the strip fader. Solo, mute and return-only routing can silence it while another signal reaches Master. A disconnected or silent tap reads −∞. Polling every 250 ms can miss transients.
-3. Check Return A and B separately. These are shared totals. Limiter out includes the safety shaper. Master out precedes the separate speaker and stream levels. Peaks at or above 0 dBFS flag headroom risk at that tap. They cannot prove audible clipping.
+3. Check Return A and B separately. These are shared totals. Limiter out includes the safety shaper. Master out reads the speaker branch after its local gain. The stream has a separate capture meter. Peaks at or above 0 dBFS flag headroom risk at that tap. They cannot prove audible clipping.
 4. On Recording, compare Original and the mic mix on the same take. Watch the loop, fallback and room states. If only the mic meters freeze, check the watch messages in field-room and room-processor. The live processor stops reporting after 400 ms without a reader and resumes on demand. Offline renders retain the original reporting cadence.
 
 Run node --test tests/field-room.test.mjs tests/field-monitor.test.mjs tests/audio-module.test.mjs tests/audio-nodes.test.mjs for the worklet, timing of subscriptions, context failures and path selection. Then reproduce on a device using the same scene, take, buffer conditions and load. Log counts before and after the gesture.

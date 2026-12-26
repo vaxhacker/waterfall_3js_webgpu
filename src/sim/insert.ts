@@ -219,7 +219,9 @@ export function createInsert(
     scope, silence,
     // Resolve on every read so an edit follows the replacement graph.
     tap(stage: InsertStage, release: (node: AudioNode) => void) {
-      if (latestFlat && stage === 'Source') return source
+      // An untouched source is already stereo and its tone stage is unity.
+      // Observing either end must not instantiate a permanent effects rack.
+      if (latestFlat && (stage === 'Source' || stage === 'Channel')) return source
       return expand(true)?.tap(stage, release)
     },
     align(wait: number) {
