@@ -1,3 +1,4 @@
+import { dub, comb } from './space-design'
 import { blkhole } from './blkhole-design'
 import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
 import { fumarole } from './fumarole-design'
@@ -65,6 +66,14 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
       case 'BLKH0LE':
         patch[keys.audioHoleBypass] = 0
         if (!s[keys.audioHoleMix]) patch[keys.audioHoleMix] = blkhole.defaults.audioHoleMix
+        break
+      case 'SPACEDUB':
+        patch[keys.audioDubBypass] = 0
+        if (!s[keys.audioDubMix]) patch[keys.audioDubMix] = dub.defaults.audioDubMix
+        break
+      case 'Comb':
+        patch[keys.audioCombBypass] = 0
+        if (!s[keys.audioCombMix]) patch[keys.audioCombMix] = comb.defaults.audioCombMix
         break
       case 'FUMAR0LE':
         patch[keys.audioVentBypass] = 0

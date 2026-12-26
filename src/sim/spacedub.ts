@@ -1,0 +1,104 @@
+import type { SpaceFrame } from './space-design'
+
+type Frame = SpaceFrame
+/** Four diffuse paths feed a wandering band-pass. The returning band is
+ * driven by the room output and governed by its energy. No internal source
+ * or noise generator, so an empty strip is silent. */
+export function cloudKernel(rate: number, initial: Frame) {
+  const meter = new Float32Array(1)
+  const length = Math.ceil(rate * .45)
+  const lines = Array.from({ length: 4 }, () => new Float32Array(length))
+  const spans = [.0713, .1097, .1499, .1933]
+  const field = new Float64Array(4), memory = new Float64Array(4)
+  const smooth = 1 - Math.exp(-1 / (.043 * rate)), fall = 1 - Math.exp(-1 / (.32 * rate))
+  let valid = 0, cursor = 0, lo = 0, hi = 0, power = 0, angle = 0, phase = 0, seed = 17, wander = 0, goal = 0
+  let s = initial, size = s.audioDubSize, decay = s.audioDubDecay, regen = s.audioDubRegen
+  let send = +(s.audioDubCut < .5), center = s.audioDubCenter
+  // A bank of drifting, level-following partials translates the Space Drone
+  // idea to an insert. Silence cannot trigger a note, even on a fresh scene.
+  const phases = new Float64Array(5), ratios = [.5, 1, 1.501, 2.003, 2.995]
+  const steps = new Float64Array(5)
+  let envelope = 0, machine = +(Math.round(initial.audioDubModel) === 1)
+  function update(frame: Frame) { s = frame }
+  function process(_t: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array) {
+    const count = outL.length
+    phase += count / (rate * .71)
+    if (phase >= 1) {
+      phase -= 1
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+      goal = seed / 2147483648 - 1
+    }
+    wander += (1 - Math.exp(-count / (.48 * rate))) * (goal - wander)
+    const target = s.audioDubCenter * 2 ** (wander * s.audioDubDrift * .018)
+    center += (1 - Math.exp(-count / (.026 * rate))) * (target - center)
+    const moving = Math.round(s.audioDubModel) === 1
+    if (moving || machine > .0001) {
+      for (let j = 0; j < steps.length; j++) {
+        const drift = 1 + .00035 * s.audioDubDrift * Math.sin(angle * (j + 1) + wander * (j + 2))
+        steps[j] = 2 * Math.PI * Math.min(.44, ratios[j]! * center * drift / (rate * 2))
+      }
+    }
+    const a = 1 - Math.exp(-2 * Math.PI * center * .64 / rate)
+    const b = 1 - Math.exp(-2 * Math.PI * center * 1.55 / rate)
+    const step = 2 * Math.PI * .37 * s.audioDubSwing / (100 * rate)
+    const ca = Math.cos(step), sa = Math.sin(step)
+    let c = Math.cos(angle), d = Math.sin(angle), peak = 0
+    for (let i = 0; i < count; i++) {
+      size += smooth * (s.audioDubSize - size)
+      decay += smooth * (s.audioDubDecay - decay)
+      regen += smooth * (s.audioDubRegen - regen)
+      send += smooth * (+(s.audioDubCut < .5) - send)
+      const stretch = rate * (.26 + .018 * size)
+      for (let j = 0; j < 4; j++) {
+        let at = cursor - spans[j]! * stretch
+        if (at < 0) at += length
+        const k = Math.floor(at), line = lines[j]!
+        const v = spans[j]! * stretch > valid ? 0 : line[k]! + (at - k) * (line[k + 1 === length ? 0 : k + 1]! - line[k]!)
+        memory[j] = memory[j]! + .76 * (v - memory[j]!)
+        field[j] = memory[j]!
+      }
+      const u = field[0]! + field[1]!, v = field[0]! - field[1]!
+      const p = field[2]! + field[3]!, q = field[2]! - field[3]!
+      const mid = (u + p) * .5, side = (v - q) * .5
+      const level = mid * mid + side * side
+      power += (level > power ? smooth : fall) * (level - power)
+      lo += a * (mid - lo)
+      hi += b * (mid - hi)
+      const returnBand = (hi - lo) * regen * .024 / (1 + 95 * power)
+      const x = left?.[i] ?? 0, y = right?.[i] ?? x
+      machine += smooth * (+moving - machine)
+      const inputLevel = Math.min(1, send * (Math.abs(x) + Math.abs(y)) * .5)
+      envelope += (inputLevel > envelope ? smooth : fall * .28) * (inputLevel - envelope)
+      let drone = 0
+      if (moving || machine > .0001) {
+        for (let j = 0; j < steps.length; j++) {
+          phases[j] = (phases[j]! + steps[j]!) % (2 * Math.PI)
+          drone += Math.sin(phases[j]!) / (j + 2)
+        }
+        drone *= envelope * machine
+      }
+      const loss = .24 + decay * .0074
+      lines[0]![cursor] = Math.tanh((.6 - .54 * machine) * x * send + drone + loss * mid + returnBand)
+      lines[1]![cursor] = Math.tanh((.6 - .54 * machine) * y * send + drone + loss * (v + q) * .5)
+      lines[2]![cursor] = Math.tanh(-.43 * y * send + loss * (u - p) * .5 + returnBand)
+      lines[3]![cursor] = Math.tanh(.43 * x * send + loss * side)
+      const l = c * mid - d * side, r = d * mid + c * side
+      outL[i] = Math.tanh(l)
+      outR[i] = Math.tanh(r)
+      peak = Math.max(peak, Math.abs(l), Math.abs(r))
+      const prev = c
+      c = c * ca - d * sa
+      d = d * ca + prev * sa
+      if (valid < length) valid++
+      if (++cursor === length) cursor = 0
+    }
+    angle = (angle + count * step) % (2 * Math.PI)
+    meter[0] = Math.max(peak, meter[0]! * .97)
+  }
+  function reset() {
+    valid = envelope = lo = hi = power = meter[0] = 0
+    memory.fill(0)
+  }
+  return { process, update, meter, reset }
+}

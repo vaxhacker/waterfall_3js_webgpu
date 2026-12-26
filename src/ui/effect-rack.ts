@@ -5,6 +5,7 @@ import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, trackName, type TrackId } from '../sim/insert-design'
 import { converterKeys } from '../sim/converter-design'
 import { holeFields } from '../sim/blkhole-design'
+import { isSpace, spaceFields } from '../sim/space-design'
 import { ventFields } from '../sim/fumarole-design'
 import { warmFields } from '../sim/audiowarmer-design'
 import { colorFields } from '../sim/color-design'
@@ -26,12 +27,13 @@ import './converter-device'
 import './tape'
 import './reverb-device'
 import './blkhole-device'
+import './space-device'
 import './fumarole-device'
 import './audiowarmer-device'
 import './gate-device'
 
 const fields = {
-  ...colorFields,
+  ...colorFields, ...spaceFields,
   EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields, FUMAR0LE: ventFields, AUDIOWARMER: warmFields, Gate: gateFields,
 }
 
@@ -132,14 +134,14 @@ export class EffectRack {
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
     // These say on their face why nothing comes through.
-    const tells = device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
+    const tells = isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
     const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
       track, device, enabled, rate, paused, pins, folded,
       source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       device === 'Glue' && s.senseFalls,
-      device === 'Reverb' && s.audioTempo,
+      (device === 'Reverb' || device === 'SPACEDUB') && s.audioTempo,
       (tells || device === 'Reverb') && !!s.audioLevel,
       path && track !== 'Master' && (isReturn(track) ? returnStatus(s, track) : busAudible(s, track)),
       tells && track !== 'Master' && !isReturn(track) && s[mixKey(track, 'Mute')] >= .5,
@@ -163,6 +165,10 @@ export class EffectRack {
       case 'BLKH0LE':
         return html`<blkhole-device .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></blkhole-device>`
+      case 'Comb':
+      case 'SPACEDUB':
+        return html`<space-device .effect=${device} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></space-device>`
       case 'FUMAR0LE':
         return html`<fumarole-device .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></fumarole-device>`
