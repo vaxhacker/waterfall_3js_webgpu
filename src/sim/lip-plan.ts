@@ -58,7 +58,9 @@ export function lipGap(plan: readonly LipRock[]) {
 /** Bank limits for this centre and the inclusive range that would close
  * every remaining chute. Each gap survives if either side keeps minGap. */
 export function lipPlacement(plan: readonly LipRock[], i: number) {
-  const { width, height } = plan[i]!, limit = bank - width
+  const rock = plan[i]
+  if (!rock) throw new RangeError('Select a rock in the lip plan')
+  const { width, height } = rock, limit = bank - width
   let first = -limit, last = limit
   for (const [left, right] of openings(plan, i)) {
     if (right - left < minGap) continue
