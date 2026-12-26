@@ -75,6 +75,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     haze: 0.84, skyPower: 0.66, skyContrast: 1, skyYaw: 0, exposure: -0.5,
     tintWaterHue: 139, tintWaterSaturation: 34, tintWaterAmount: 29,
   },
+  'Victoria Falls': { reach: 1.01, fallSpread: 0.12, fallFlare: 0.93, fallWaist: 0.86 },
+  'Gullfoss': { lip: 1.48, reach: 0.82, fallSpread: 0.12, fallWaist: 1 },
+  'Shoshone Falls': { reach: 1, fallSpread: 0.12, fallFlare: 1.13, fallWaist: 0.86 },
   'Dettifoss': {
     frameRadius: 15.6, frameYaw: 29, framePitch: 14, frameX: -1.13, frameY: 3.52, frameZ: -1.23, focus: 15.6,
     bankStart: 0.2, rockHeight: 0.57, lip: 1.64, riverEnabled: false,
