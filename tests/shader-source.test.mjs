@@ -48,6 +48,18 @@ test('a module keeps the declarations an entry point reaches, in their written o
   assert.throws(() => new m.ShaderSource(device, 'Cut', 'fn broken() {').module('broken'), /Incomplete/)
 })
 
+test('line starts keep their breaks and no indentation reaches the driver', () => {
+  const body = [
+    '  fn weight() -> f32 {',
+    '\t  let x = 2.; // still two',
+    '    return/* space between tokens */x;',
+    '  }',
+  ]
+  const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('weight')
+  assert.deepEqual(code.split('\n').map(line => line.trimEnd()),
+    ['fn weight() -> f32 {', 'let x = 2.;', 'return x;', '}'])
+})
+
 test('member names and locals do not pull unrelated functions into a shader', () => {
   const source = new m.ShaderSource(device, 'Study', `
     fn finish()->f32 { return 1.; }
