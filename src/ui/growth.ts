@@ -20,7 +20,7 @@ export const growthBank: ParameterBankSpec = {
         { name: 'Rain bells', patch: branchRecipes['Rain bells'],
           description: 'Grow amber flowers in a 24-second loop. Link growth accents below to play the forks.' },
         { name: 'Lamp garden', patch: branchRecipes['Lamp garden'],
-          description: 'Climb a wall over 16 seconds, with moss and lichen underneath. Try Garden on the Switchboard.' },
+          description: 'Climb a wall over 16 seconds, with moss and lichen underneath. Try The Third Shift.' },
       ],
       fields: ['branchCover', 'branchRoots', 'branchForks', 'branchThirst', 'branchPulse', 'branchMemory'],
       slot: 'branch-score',

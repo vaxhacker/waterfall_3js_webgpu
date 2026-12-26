@@ -30,7 +30,7 @@ Low detail uses a 1024 × 1024 sun map when shadows are enabled. That is one nin
 | --- | --- |
 | ![Broad curtain, bright mirrored water and two layers of soap bubbles](media/bubbles-orig.webp) | ![Four strands above a clearer pool, with the bubbles still in motion](media/bubbles-new.webp) |
 
-The [revised scene](reviews/CATALOG-14.md#group-06) keeps two layers of refractive soap bubbles moving. The background plants stay still so their sun shadows can be reused. Setting the pool reflection to zero removes its extra mirror pass. The four narrower channels leave the pool bed visible. The same approach gives the fish more room in **Please Move the Mouse**. These are editable scene choices.
+The [revised scene](reviews/CATALOG-14.md#group-06) keeps two layers of refractive soap bubbles moving. The background plants stay still so their sun shadows can be reused. Setting the pool reflection to zero removes its extra mirror pass. The four narrower channels leave the pool bed visible. The same approach gave the fish more room in **Please Move the Mouse**, which has since left the library. These are editable scene choices.
 
 | Scene | Change in submitted vertices and indices | Earlier median | Revised median |
 | --- | ---: | ---: | ---: |
@@ -255,7 +255,7 @@ The largest gain during interaction was on the upstream river. The contact test 
 | Same terrain and pour, Victoria profile | 1.780 ms | 0.196 ms | 89% |
 | Same terrain and pour, Natural profile | 0.529 ms | 0.113 ms | 79% |
 | Lunar Dub, evaluate live settings | 0.237 ms | 0.146 ms | 38% |
-| Bees in the Amp, evaluate live settings | 0.446 ms | 0.138 ms | 69% |
+| Bees in the Amp (retired), evaluate live settings | 0.446 ms | 0.138 ms | 69% |
 | Blend settings between the first two scenes | 0.252 ms | 0.174 ms | 31% |
 
 These are paired medians from the development builds before and after the CPU changes, measured with Node 20.20.0. Both versions ran on the same machine in alternating order. Each row measures a separate task. The landscape work runs on scene changes, while the final six rows cover work repeated during motion.

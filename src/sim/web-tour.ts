@@ -166,7 +166,7 @@ export const webTour: ReelScene[] = [
   ),
   world(
     'Towers on 28.8',
-    'IV · Reuse',
+    'III · Reuse',
     'Four matching pairs of towers line the spillway. Each floor steps back a little farther from the water.',
     'Night relay',
     {
@@ -224,7 +224,7 @@ export const webTour: ReelScene[] = [
   ),
   world(
     'Space Two',
-    'V · Touch the sky',
+    'IV · Touch the sky',
     'Four saucers bank over the crest as Jupiter rises above the valley.',
     'Tape dub',
     {

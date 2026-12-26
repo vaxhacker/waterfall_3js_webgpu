@@ -41,7 +41,7 @@ The search term `luaan tie` is a tentative match for Luan Tie. Gallery Nucleus c
 
 | Technique reference | Scenes in order | What to adjust and check | Reviewed |
 | --- | --- | --- | --- |
-| [Bob Ross](https://www.pbs.org/video/evening-at-the-falls-QI1F9P/) · wet-on-wet oils | Snow Above Stillwater · Two Little Pines · The Last Warm Light · A Place for the Mist | Blend the distant ridges into mist. Break the white of the fall into short palette knife strokes. Pull [reflections](https://www.pbs.org/video/mountain-reflections-LZQfg7/) straight down, then skim level ripples across them. | ✓ |
+| [Bob Ross](https://www.pbs.org/video/evening-at-the-falls-QI1F9P/) · wet-on-wet oils | The Last Warm Light · A Place for the Mist | Blend the distant ridges into mist. Break the white of the fall into short palette knife strokes. Pull [reflections](https://www.pbs.org/video/mountain-reflections-LZQfg7/) straight down, then skim level ripples across them. | ✓ |
 
 ## Shared controls and checks
 

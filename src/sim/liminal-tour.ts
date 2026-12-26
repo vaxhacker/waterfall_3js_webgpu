@@ -240,7 +240,7 @@ export const emptyBaths = [
   ),
   room(
     'The Other End',
-    'V · A corridor without a clock',
+    'IV · A corridor without a clock',
     'Turn away from the fall. The last lit bay is just out of reach.',
     'Airless sea',
     {

@@ -58,7 +58,7 @@ const paint = shoot(
 export const quietBrush: ReelScene[] = [
   paint(
     'The Last Warm Light',
-    'III · Copper on the water',
+    'I · Copper on the water',
     'A stripe of copper runs down the pool between the dark banks. Follow it back to the sun.',
     'Green return',
     {
@@ -139,7 +139,7 @@ export const quietBrush: ReelScene[] = [
   ),
   paint(
     'A Place for the Mist',
-    'IV · The blue hour',
+    'II · The blue hour',
     'Mist softens the foot of each ridge. A single warm light holds its place in all that blue.',
     'Ambient drift',
     {

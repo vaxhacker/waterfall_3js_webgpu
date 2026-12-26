@@ -26,7 +26,7 @@ To play the film yourself, start with a picture-only look and choose a track in 
 - **Moisture threshold** favors wetter surfaces. **Pattern height**, **Rock coverage** and **Masonry coverage** limit where the color appears. If the surface has dried out, raise **Wetness**, lower the threshold and reset.
 - **Pattern contours** slides from filled cells to thin outlines. Choose core and rim hues independently. **Pattern relief** tilts the shading normal along cell edges while the rock keeps its shape. At zero **Pattern glow** the pigment takes its light from the scene.
 
-Try **The All-Night Substation** with **Drizzle** at 45% rain and **Orchid ink**. Set Rock coverage to zero and Masonry coverage to 100%. Look for purple channels winding around the concrete below the warm windows. Swap those two values to move them to the boulders.
+Try **The Third Shift** with **Drizzle** at 45% rain and **Orchid ink**. Set Rock coverage to zero and Masonry coverage to 100%. Look for purple channels winding around the concrete below the warm windows. Swap those two values to move them to the boulders.
 
 ## What gets measured
 
