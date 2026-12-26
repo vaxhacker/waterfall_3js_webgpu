@@ -483,6 +483,7 @@ const plants = bench(async page => {
 })
 
 const water = bench(async page => {
+  await (await import('./whitewater-device.mjs')).checkWhitewater(page)
   await (await import('./fathomz-device.mjs')).checkFathomz(page)
   await (await import('./mudd-device.mjs')).checkMudd(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)

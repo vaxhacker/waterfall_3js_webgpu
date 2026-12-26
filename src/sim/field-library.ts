@@ -152,6 +152,25 @@ export function fieldLibrary(
     }
   }
 
+  // The next scene can share a read with a live deck. A second selection
+  // releases only our interest, leaving the deck's request alone.
+  let ahead: { index: number; release: () => void } | undefined
+  function prefetch(index: number) {
+    if (ahead?.index === index) return
+    ahead?.release()
+    ahead = undefined
+    if (!index) return
+    const { ready, release } = request(index)
+    const entry = { index, release }
+    ahead = entry
+    void ready.then(() => {
+      if (ahead === entry) {
+        ahead = undefined
+        release()
+      }
+    })
+  }
+
   function listen(key: number, clip: FieldClip, region: FieldRegion, target: GainNode, previous?: Playback) {
     // Matching decks connect to a single running loop, so a handoff
     // preserves water movement and both ears of the original waveform.
@@ -173,8 +192,9 @@ export function fieldLibrary(
   }
 
   return {
-    request, listen,
+    request, listen, prefetch,
     close() {
+      prefetch(0)
       for (const item of pending.values()) item.reader.abort()
       pending.clear()
       resident.clear()

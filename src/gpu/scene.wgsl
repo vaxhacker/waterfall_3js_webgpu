@@ -231,6 +231,14 @@ fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
     material(p.xz,layer,lod).rgb*w.y+
     material(p.xy,layer,lod).rgb*w.z;
 }
+// OpenGL normals point toward negative texture V. Each projection has
+// its own tangent frame. Blend their slopes in world space, not UV space.
+fn stoneSlope(q:vec3f,w:vec3f,lod:f32)->vec3f{
+  let x=material(q.zy,1,lod).rg*2.-1.;
+  let y=material(q.xz,1,lod).rg*2.-1.;
+  let z=material(q.xy,1,lod).rg*2.-1.;
+  return vec3f(0.,x.y,x.x)*w.x+vec3f(y.x,0.,-y.y)*w.y+vec3f(z,0.)*w.z;
+}
 // Use the analytic velocity of the two gust harmonics, tip flutter
 // and travel along the stem. This keeps speed uniform at pause and
 // independent of the display refresh rate. The fan adds steady bend.
@@ -906,6 +914,7 @@ fn bankSkyFill(p:vec3f)->f32 {
   var fine=.5;
   var blotch=.5;
   var skin=vec3f(0.);
+  var rockRelief=0.;
   let bloom=flower&&g.living.w>0.&&ribbon&&part==1.;
   if(bloom){
     let pos=vec3f(v.local.xy,v.local.z+4.);
@@ -1042,25 +1051,42 @@ fn bankSkyFill(p:vec3f)->f32 {
       w/=max(0.001,w.x+w.y+w.z);
       let base=pow(triplanar(q,w,0,lod),vec3f(2.2));
       let arm=triplanar(q,w,2,lod);
-      var bump=triplanar(q,w,1,lod)*2.-1.;
-      let axes=vec3f(w.z+w.y,w.x+w.z,w.y+w.x);
+      var tangent=stoneSlope(q,w,lod);
+      let photo=(g.style.x==3.||g.style.x==4.)&&kind==0&&!atLake();
+      var fracture=.5;
+      // Blue in the normal map holds a second scan, at outcrop scale.
+      // The small startup sheet has only the original two normal channels.
+      if(photo&&(u32(g.materials.x)&2u)!=0u&&textureDimensions(rockMaps).x>256u){
+        let bed=q*vec3f(.39,.55,.39)+vec3f(.17,.21,.62)+.043*(blotch-.5);
+        fracture=triplanar(bed,w,1,lod-1.1).b;
+        let cleft=smoothstep(.16,.5,fracture);
+        rockRelief=(.014*cleft+.012*fracture)*g.finishDetail.x*(1.-.85*moss);
+      }
       if(g.style.x==4.||g.style.x==FANTASY){
         // Offset the secondary grain in each axis. Preserve the original
         // stone hue and break up tiled cracks with a larger mineral layer.
         let detailQ=q*3.63+vec3f(.52,.36,.82);
         let gain=g.finishDetail.y*(1.-smoothstep(4.5,7.2,lod));
         let micro=triplanar(detailQ,w,0,lod+1.86);
-        let strata=triplanar(q*.32+.13,w,5,lod-1.64);
-        bump+=.46*gain*(triplanar(detailQ,w,1,lod+1.86)*2.-1.);
+        // The boulder scan is a UV atlas with black gutters, not a tile.
+        let strata=triplanar(q*.32+.13,w,0,lod-1.64);
+        tangent+=.46*gain*stoneSlope(detailQ,w,lod+1.86);
         color*=max(vec3f(.45),1.+gain*(micro-.32));
         color*=mix(vec3f(1.),.75+.8*strata,.48*g.finishDetail.y);
       }
-      let tangent=vec3f(bump.x*axes.x,-bump.y*axes.y,(bump.x*w.x+bump.y*w.y));
+      tangent-=n*dot(n,tangent);
       n=normalize(n+tangent*.84*g.finishDetail.x*(1.-.52*smoothstep(3.,6.,lod)));
       let reflectance=base*(bedColor()*5.6+0.21)*mix(vec3f(1.),color/max(.025,dot(color,vec3f(.333))),.11);
       let growth=mossTint*vec3f(.71,.88,.62)*smoothstep(0.18,0.65,base.g+0.21);
       color=mix(color,mix(reflectance,growth,moss*0.83)*arm.r*(1.-wet*0.48),0.8);
       rough=mix(max(0.35,arm.g),.18+.17*smoothstep(2.,6.,lod),wet);
+      if(photo){
+        let open=smoothstep(.16,.52,fracture);
+        let weather=vec3f(1.1,1.,.88)*(.58+.83*fracture);
+        color*=mix(weather*mix(.32,1.09,open),vec3f(1.),moss*.85);
+        if(moss>0.){color*=1.+.8*moss*mossGrain(p,w,footprint);}
+        rough=mix(rough,.68,.45*(1.-open));
+      }
       if((g.style.x==3.||g.style.x==4.)&&g.scene.x==0.){
         let pile=moss*g.carpet.w*(1.-smoothstep(.004,.024,footprint));
         color*=1.+pile*(.37*spots.x+.26*spots.y+.31*(stone-.5));
@@ -1318,7 +1344,9 @@ fn bankSkyFill(p:vec3f)->f32 {
       n=detail.normal;
     }
   }
-  if(g.wetPigments.w>0.||g.living.w>0.){n=wetNormal(p,n,wetHeight);}
+  if(g.wetPigments.w>0.||g.living.w>0.||g.style.x==3.||g.style.x==4.){
+    n=wetNormal(p,n,wetHeight+rockRelief*(1.-snow));
+  }
   // Unresolved facets on the distant ice rim should share a broad lobe.
   // Approach the geometric normal as a pixel outgrows the crystal grain.
   if(kind==0 && g.scene.x==1. && g.style.x==FANTASY){
@@ -1760,6 +1788,10 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       let fleck=textureSampleLevel(grain,linear,(p.xy+p.z*vec2f(.73,.39))*.16,0.).xyz-.5;
       let spread=smoothstep(.29,.72,mossPatch*.57+fine*.34+.18*(1.-value)+.12*pile*fleck.y);
       carpet*=smoothstep(-.08,.34,p.y)*(.27+spread*.48+.26*slope);
+      if(carpet>0.){
+        let w=v.n*v.n;
+        moss*=1.+mossGrain(p,w*w/max(.0001,dot(w,w)),footprint);
+      }
       moss*=vec3f(1.12,.98,.87)*(.61+.87*value+pile*(.4*fleck.y+.31*fleck.x));
       n=normalize(n+fleck*.44*pile*carpet);
       rough=mix(rough,max(.62,rough),carpet*.63);

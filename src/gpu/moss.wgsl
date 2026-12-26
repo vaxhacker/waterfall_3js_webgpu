@@ -28,7 +28,11 @@ fn mossGround(p:vec3f,n:vec3f)->vec2f{
   let south=normalize(select(vec3f(g.sun.x,.35,g.sun.z),vec3f(.5,.35,.6),g.orrery.x>0.));
   let sunny=.5+.5*dot(n,south);
   let level=smoothstep(-.35,.75,n.y);
-  let wet=sat(.08+.62*damp+.3*(1.-sunny)+.32*level);
+  // Water finds channels down a cliff. Let broad dry ribs interrupt the
+  // mat between them, leaving shelves and wet hollows continuously planted.
+  let wall=1.-smoothstep(.12,.7,abs(n.y));
+  let track=faceNoise(p*vec3f(1.,.29,1.),n,1.14,39.);
+  let wet=sat(.08+.62*damp+.3*(1.-sunny)+.32*level+wall*(.73*track-.45));
   let dry=sat(.12+.55*(1.-damp)+.42*sunny+.22*smoothstep(.3,3.5,high)-.16*level);
   // The hills beyond the glen stay as the scene made them.
   let glen=smoothstep(24.,13.,length(p.xz));
@@ -400,7 +404,12 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   if(far>0.){grown=mix(faceNoise(s.p,n,250.*exp2(-octave),19.),faceNoise(s.p,n,125.*exp2(-octave),19.),level-octave)-.5;}
   let young=sat(mix(.42,s.young,near)+.8*far*grown);
   let high=sat(mix(.6,s.high,near)+.45*far*grown);
-  var color=mossPigment(m,high,young,s.round,own,other,broad,red,dry);
+  let w=n*n;
+  let grain=mossGrain(s.p,w*w/max(.0001,dot(w,w)),pixel);
+  let fresh=sat(young+.78*grain);
+  var color=mossPigment(m,high,fresh,s.round,own,other,broad,red,dry);
+  // The scan gives the dark spaces between shoots and the pale growing ends.
+  color*=clamp(1.+1.48*grain,.37,1.62)*mix(vec3f(.76,1.,1.09),vec3f(1.09,1.,.87),broad);
   color=mossHue(color,moss.tone.x);
   color*=mix(1.,.66,damp);
   s.open*=mix(.6,1.,smoothstep(.0,.6,s.round))*(1.+.7*far*grown);

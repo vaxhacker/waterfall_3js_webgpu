@@ -12,7 +12,7 @@ import { matchesRecipe } from './preset-picker'
 import type { ProgramBar } from './program-bar'
 import type { MushroomKind } from './shroom-shapes'
 import { shroomzMark } from './shroomz-mark'
-import { blendShrooms, nameLimit, type SavedShrooms, savedShrooms, shroomSnapshot, shuffleShrooms, storeShrooms, varyShrooms } from './shroomz-play'
+import { nameLimit, type SavedShrooms, savedShrooms, shroomSnapshot, shuffleShrooms, storeShrooms, varyShrooms } from './shroomz-play'
 import {
   pageNames, type ShroomGroup, type ShroomLook, type ShroomPage, shroomGroups, shroomLooks, shroomPageFor, shroomPages,
   shroomsPlanted, shroomzIdle, shroomzKeys,
@@ -33,7 +33,7 @@ export class ShroomzStudio extends InstrumentPanel {
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
     dark: { state: true }, inspect: { state: true },
-    page: { state: true }, previous: { state: true }, blend: { state: true }, saved: { state: true }, temporary: { state: true },
+    page: { state: true }, previous: { state: true }, saved: { state: true }, temporary: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
@@ -45,7 +45,6 @@ export class ShroomzStudio extends InstrumentPanel {
   declare private inspect: boolean
   declare private page: ShroomPage
   declare private previous: ShroomLook | undefined
-  declare private blend: { from: ShroomLook, to: ShroomLook, at: number, result: ShroomLook } | undefined
   declare private saved: SavedShrooms[]
   declare private temporary: boolean
   private readonly last = new LastLook()
@@ -61,8 +60,6 @@ export class ShroomzStudio extends InstrumentPanel {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
     if (changes.has('scene')) this.previous = undefined
-    // A direct edit or undo becomes the new right end. Never pick up Live modulation.
-    if (this.blend && (!this.previous || (changes.has('settings') && !matchesRecipe(this.settings, this.blend.result)))) this.blend = undefined
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -88,24 +85,10 @@ export class ShroomzStudio extends InstrumentPanel {
    * Turning a slider afterwards also changes what a second swap brings back. */
   private change(patch: Partial<ShroomLook>, name?: string) {
     if (matchesRecipe(this.settings, patch)) return
-    this.blend = undefined
     this.previous = shroomSnapshot(this.settings)
     if (name) this.last.apply(name, patch, this.settings, this.origin)
     else this.last.follow(this.settings, true)
     this.tune({ ...patch })
-  }
-
-  private mix(event: Event) {
-    if (!this.previous) return
-    const from = this.blend?.from ?? this.previous
-    const to = this.blend?.to ?? shroomSnapshot(this.settings)
-    const at = (event.currentTarget as HTMLInputElement).valueAsNumber
-    const result = blendShrooms(from, to, at)
-    this.blend = { from, to, at, result }
-    this.previous = matchesRecipe(result, from) ? to : from
-    if (!matchesRecipe(this.settings, result)) {
-      this.tune({ ...result })
-    }
   }
 
   private recipe(id: string) {
@@ -117,7 +100,7 @@ export class ShroomzStudio extends InstrumentPanel {
     if (!look) return
     if (!matchesRecipe(this.settings, look)) return this.change(look, id)
     // A named copy can equal a stock look. Change the picker without
-    // tuning the scene or replacing either end of Blend.
+    // tuning the scene or changing the previous look.
     this.last.apply(id, look, this.settings, this.origin)
     this.requestUpdate()
   }
@@ -245,20 +228,6 @@ export class ShroomzStudio extends InstrumentPanel {
       </div>`
   }
 
-  private blendTrack() {
-    if (!this.previous) return nothing
-    const from = this.blend?.from ?? this.previous, to = this.blend?.to ?? this.settings
-    const at = this.blend?.at ?? 100
-    const a = from.fungi ? from.mushroom : 'Empty', b = to.fungi ? to.mushroom : 'Empty'
-    const ends = a === b ? ['Previous', 'New'] : [a, b]
-    return html`<label class="blend" data-tip="Blend two looks. The mushroom kind switches halfway. Save look keeps the mix.">
-      <strong>Blend</strong><span>${ends[0]}</span>
-      <input type="range" min="0" max="100" step="1" .value=${String(at)}
-        aria-label="Blend looks" aria-valuetext=${`${100 - at}% ${ends[0]}, ${at}% ${ends[1]}`} @input=${this.mix}>
-      <span>${ends[1]}</span><output>${at}%</output>
-    </label>`
-  }
-
   private tools() {
     const planted = shroomsPlanted(this.settings)
     return html`<div class="tools">
@@ -276,7 +245,6 @@ export class ShroomzStudio extends InstrumentPanel {
         <button type="button" data-tip="Name this look and keep it in the look picker on this device."
           @click=${this.save}>${icon('star', 15)} Save look</button>
       </div>
-      ${this.blendTrack()}
       ${this.temporary ? html`<small role="status">Storage unavailable. Your looks will last until this window closes.</small>` : nothing}
     </div>`
   }
