@@ -20,8 +20,8 @@ const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[
 
 test('WRLDS.WRL owns each VRML setting once', () => {
   const listed = m.worldTabs.flatMap(tab => tab.keys)
-  assert.equal(listed.length, 36)
-  assert.equal(new Set(listed).size, 36)
+  assert.equal(listed.length, 49)
+  assert.equal(new Set(listed).size, 49)
   assert.deepEqual([...listed].sort(), [...m.worldKeys].sort())
   assert.deepEqual([...listed].sort(), Object.keys(m.webWorld.defaults).sort())
   for (const key of listed) assert.equal(m.instrumentFor(key), 'wrlds', key)
@@ -64,6 +64,19 @@ test('the viewer shows as many copies of a model as the scene draws', () => {
   }
 })
 
+test('the Delta model turns into the orbit in both directions and banks with its heading', () => {
+  for (const vrSpeed of [-.05, .05]) {
+    const s = { ...m.defaults, vrShipForm: 1, vrShips: 3, vrSpeed }
+    const a = m.copiesOf('ships', s, 1.5), b = m.copiesOf('ships', s, 1.501)
+    for (const [i, { heading, bank, origin }] of a.entries()) {
+      const dx = b[i].origin[0] - origin[0], dz = b[i].origin[2] - origin[2]
+      const alignment = (Math.cos(heading) * dx + Math.sin(heading) * dz) / Math.hypot(dx, dz)
+      assert.ok(alignment > .99999)
+      assert.equal(bank, .24 * Math.sin(3 * heading + .46) + .13)
+    }
+  }
+})
+
 test('the longest jetty of the largest mill stays in the picture', () => {
   for (const heading of [-180, -90, 0, 90, 180]) for (const [width, height] of [[490, 288], [250, 178]]) {
     const s = { ...m.defaults, vrMill: 3, vrMillReach: 180, vrMachYaw: heading }, camera = m.cameraAt(m.poseFor('mill', s, width / height), width / height)
@@ -81,6 +94,34 @@ test('a handle stays under the pointer over its whole range', () => {
       for (const share of [.3, .5, .7]) {
         const wanted = low + (high - low) * share, at = spot(wanted), found = spot(m.nearestValue(spot, at.x, at.y, wanted, low, high))
         assert.ok(Math.hypot(found.x - at.x, found.y - at.y) < 1.5, `${id} ${handle.key} ${share}`)
+      }
+    }
+  }
+})
+
+test('each archive form has a separate cached mesh and does not replace its neighbours', () => {
+  const catalog = {
+    pavilion: ['vrTempleForm', 'vrTempleFinish'],
+    mill: ['vrMillForm', 'vrMillFinish'],
+    tower: ['vrTowerForm', 'vrTowerFinish'],
+    saucer: ['vrShipForm', 'vrShipFinish'],
+    study: ['vrStudyForm', 'vrStudyFinish'],
+  }
+  for (const [id, [form, finish]] of Object.entries(catalog)) {
+    const prop = m.sceneProps.find(p => p.id === id)
+    assert.equal(prop.meshLevel(m.defaults), 0, id)
+    const legacy = prop.geometry.generate(0)
+    for (let edition = 1; edition <= m.controls[form][2]; edition++) {
+      const s = { ...m.defaults, [form]: edition, [finish]: 3 }
+      for (const other of m.sceneProps.filter(p => Object.hasOwn(catalog, p.id))) {
+        assert.equal(other.meshLevel(s), other === prop ? edition : 0, other.id)
+      }
+      const mesh = prop.geometry.generate(prop.meshLevel(s))
+      assert.ok(mesh.length && mesh.length % 24 === 0 && mesh.every(Number.isFinite), id)
+      assert.notDeepEqual(mesh, legacy)
+      for (let offset = 6; offset < mesh.length; offset += 8) {
+        assert.ok(mesh[offset] >= 1 && mesh[offset] <= 18)
+        assert.ok(Number.isInteger(mesh[offset + 1]))
       }
     }
   }

@@ -155,7 +155,7 @@ const entries = {
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
   ],
   wrlds: [
-    'wrlds vrml wrl sgi irix cosmo virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d buildings houses',
+    'wrlds vrml wrl sgi irix cosmo siggraph materials finishes original marble jade cobalt obsidian copper chrome arcade arch doorway stairs delta aircraft loggia beacon virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d buildings houses',
     'M12 2l8 4.5v11L12 22l-8-4.5v-11zM4 6.5l8 4.5 8-4.5M12 11v11',
   ],
   moonbeamz: [

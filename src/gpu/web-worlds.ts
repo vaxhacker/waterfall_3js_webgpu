@@ -1,7 +1,8 @@
-import { BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
+import { BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
+import * as w from './course-data'
 import { ModelKit, type Point3 } from './kit'
 
-// Original models built from repeated parts. The last vertex field selects a
+// Models built from repeated parts. The last vertex field selects a
 // local transform within a model, like a nested Transform node in VRML.
 const turn = (angle: number) => new Matrix4().makeRotationY(angle)
 const roll = (angle: number) => new Matrix4().makeRotationZ(angle)
@@ -144,8 +145,77 @@ function canopy(m: ModelKit) {
   )
 }
 
-export function pavilion() {
-  const m = new ModelKit()
+// Adapted from the Web3D SIGGRAPH 98 examples. Keep face normals on
+// the faceted stone and the small brass details, including the door pull.
+function courseFace({ points, indices }: { points: readonly number[]; indices: readonly number[] }) {
+  const triangles = []
+  for (const i of indices) triangles.push(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!)
+  return surface(triangles)
+}
+
+function vaulted(m: ModelKit, edition: number) {
+  function post(x: number, z: number, height: number) {
+    const [base, shaft, cap, lip, top] = w.layers
+    m.group(move(x, 0, z).scale(new Vector3(w.scale[0] * girth, w.scale[1] * height, w.scale[2] * girth)), () => {
+      m.box(base, w.sizes[0], slate)
+      m.column(shaft, w.radius, w.radius, w.height, limestone, 0, 20)
+      m.group(move(...cap), () => m.add(courseFace(w.capital), brass))
+      m.box(lip, w.sizes[1], brass)
+      m.box(top, w.sizes[2], slate)
+    })
+  }
+
+  function bay(x: number, y: number, z: number, span = 1, alongZ = false) {
+    m.group(move(x, y, z).scale(new Vector3(alongZ ? 1 : span, span, alongZ ? span : 1)), () => {
+      for (let i = 0; i < 4; i++) {
+        m.group(turn(i * tau / 4), () => {
+          m.add(courseFace(w.vault), lapis)
+          m.group(move(...w.inset), () => m.add(courseFace(w.rib), brass))
+        })
+      }
+    })
+  }
+
+  // The course model is intended to be walked through. Shorten the
+  // outer bays to keep its footprint within the 4:3 title shot.
+  const wings = edition !== 1
+  const cross = edition === 3
+  // Leave a clear radius of 1.38 around the rotating rings at full size.
+  const girth = wings ? .7 : 1
+  const span = cross ? .27 : .38
+  const scale = new Vector3(cross ? 1.12 : wings ? .94 : 1.23, .97, cross ? 1.12 : 1.23)
+  const reach = cross ? 1.75 : 1.4
+  const width = cross ? 1.75 : wings ? 2.08 : 1.4
+  m.group(move(0, .46, 0).scale(scale), () => {
+    m.box([0, -.8, 0], [width * 2, 1.6, reach * 2], slate)
+    m.box([0, -.105, 0], [width * 2 + .018, .035, reach * 2 + .018], brass)
+    for (const [x, y, z] of w.bays) {
+      if (!x && !z) bay(x, y, z)
+      else if ((wings && x) || (cross && z)) {
+        bay(Math.sign(x) * (1 + span), y * .72, Math.sign(z) * (1 + span), span, !!z)
+      }
+    }
+    for (const [x, , z] of w.posts) {
+      if (Math.abs(x) === 1 && Math.abs(z) === 1) post(x, z, 1)
+      else if (wings && Math.abs(x) === 3) post(Math.sign(x) * (1 + 2 * span), z, .72)
+      else if (cross && Math.abs(z) === 3) post(x, Math.sign(z) * (1 + 2 * span), .72)
+    }
+    for (const side of [-1, 1]) {
+      const x = side * width * .94
+      m.box([x, .026, 0], [.064, .05, 2.02], brass)
+    }
+  })
+  for (let i = 0; i < 4; i++) {
+    const edge = reach * scale.z + .11 + i * .22
+    const width = 1.46 + i * .14
+    const y = .37 - .103 * i
+    m.box([0, y - .45, edge], [width, .9, .22], slate)
+    m.box([0, y, edge], [width + .015, .029, .22], plaster)
+    m.box([0, y - .017, edge + .11], [width, .025, .018], brass)
+  }
+}
+
+function dome(m: ModelKit) {
   m.group(turn(tau / 12), () => {
     m.column([0, -0.737, 0], 2.08, 2.19, 1.77, basalt, 0, 6)
     m.column([0, 0.152, 0], 2.061, 2.102, 0.124, slate, 0, 6)
@@ -170,6 +240,12 @@ export function pavilion() {
     m.column([x, 0.452, 2.545], 0.081, 0.146, 0.119, brass, 0, 6)
     m.ball([x, 0.58, 2.545], [0.106, 0.106, 0.106], alloy, 0, 10)
   }
+}
+
+export function pavilion(edition = 0) {
+  const m = new ModelKit()
+  if (edition) vaulted(m, edition)
+  else dome(m)
   m.column([0, 0.488, 0], 1.051, 1.12, 0.039, brass, 0, 12)
   m.column([0, 0.499, 0], 1, 1, 0.028, lapis, 0, 12)
   m.column([0, 0.555, 0], 0.436, 0.52, 0.125, slate)
@@ -393,11 +469,30 @@ function quay(m: ModelKit) {
     })
 }
 
-export function mill() {
+export function mill(edition = 0) {
   const m = new ModelKit()
-  millTower(m)
+  if (edition) {
+    // Windmill.wrl's cylindrical mill and projecting door, with the
+    // articulated sails and jetty anchored at the existing shaft.
+    m.column([0, 1.53, 0], .93, .93, 3.08, plaster, house, 20)
+    // The projecting rim stays behind the back of the inclined sail stock.
+    m.column([0, 3.68, 0], .045, .99, 1.24, clay, 13, 20)
+    m.column([0, 3.07, 0], 1.01, 1.01, .074, brass, house, 20)
+    m.ball([0, 4.34, 0], [.088, .088, .088], brass, house)
+    m.group(turn(tau / 8).multiply(move(0, .24, .934)), () => {
+      m.add(courseFace(w.millDoor).scale(.43, .46, .42), teak, house)
+      m.box([0, .95, .073], [.285, .36, .02], lamp, house)
+      m.box([0, .95, .09], [.025, .36, .03], brass, house)
+      m.box([0, .95, .09], [.28, .025, .03], brass, house)
+    })
+    for (let i = 0; i < 10; i++) m.group(turn(i * tau / 10), () => {
+      m.box([0, 2.38, .93], [.255, .63, .051], lapis, house)
+      m.box([0, 2.37, .962], [.16, .5, .018], lamp, house)
+      m.box([0, 2.38, .98], [.2, .038, .026], brass, house)
+    })
+  } else millTower(m)
   m.group(turn(tau / 8), () => jetty(m))
-  millCap(m)
+  if (!edition) millCap(m)
   quay(m)
   m.group(pitch(Math.PI / 2), () => {
     m.column([0, -0.454, 0], 0.104, 0.104, 1.088, oak, rotor)
@@ -410,8 +505,30 @@ export function mill() {
   return m.mesh()
 }
 
-export function saucer() {
+export function saucer(edition = 0) {
   const m = new ModelKit()
+  if (edition) {
+    // Space2.wrl uses scaled spheres for its swept wings and engine pods.
+    function hull(parent: Matrix4, count: number) {
+      for (const [i, part] of w.plane.slice(0, count).entries()) {
+        const [x, y, z, angle] = part.rotation
+        const transform = new Matrix4().makeRotationAxis(new Vector3(x, y, z), angle)
+        transform.setPosition(part.center[0], part.center[1], part.center[2])
+        transform.scale(new Vector3(...part.size))
+        const matrix = parent.clone().multiply(transform)
+        // The tail reuses the two wings and fuselage at 40 percent.
+        if (i === 6) hull(matrix, 3)
+        else m.add(new SphereGeometry(1, 20, 12).applyMatrix4(matrix),
+          [blue, blue, alloy, lapis, brass, brass, 0, copper][i]!, 20)
+      }
+    }
+    hull(new Matrix4().makeScale(.46, .46, .46), w.plane.length)
+    for (const sign of [-1, 1]) {
+      m.ball([-.55, 0, sign * .69], [.07, .04, .045], lamp, 20)
+      m.ball([-.34, .005, sign * .69], [.26, .045, .075], alloy, 20)
+    }
+    return m.mesh()
+  }
   // A dark equatorial belt separates the polished shell from the thruster.
   m.ball([0, 0, 0], [1, 0.25, 1], alloy, 20)
   m.ball([0, 0.18, 0], [0.5, 0.35, 0.5], blue, 20)
@@ -428,13 +545,30 @@ export function saucer() {
     })
   return m.mesh()
 }
-export function tower() {
+export function tower(edition = 0) {
   const m = new ModelKit()
   m.box([0, -0.681, 0], [1.614, 1.665, 1.614], basalt, 30)
   m.box([0, 0.151, 0], [1.685, 0.101, 1.685], slate, 30)
   for (let i = 0; i < 10; i++) {
     const r = 1.54 - 0.073 * i
     const floor = 31 + i
+    if (edition) {
+      // Eight repeated TowerPart bays per floor around a lit core.
+      const radius = r * .49
+      m.group(move(0, .19 + i * .683, 0), () => {
+        m.column([0, .34, 0], radius * .5, radius * .5, .68, lapis, floor, 16)
+        m.column([0, .345, 0], radius * .52, radius * .52, .206, lamp, floor, 16)
+        m.column([0, .65, 0], radius * 1.12, radius * 1.12, .073, brass, floor, 8)
+        for (let j = 0; j < 8; j++) m.group(turn((j + .5) * tau / 8), () => {
+          const half = radius * Math.sin(tau / 16)
+          const z = radius * Math.cos(tau / 16)
+          m.add(courseFace(w.arch).scale(half, .26, 1).translate(0, .32, z), limestone, floor)
+          m.add(courseFace(w.pier).scale(.09, .095, .09).translate(-half, .3325, z), brass, floor)
+          m.column([-half, .31, z], .035, .041, .62, limestone, floor, 6)
+        })
+      })
+      continue
+    }
     m.group(move(0, 0.246 + i * 0.683, 0).multiply(turn(0.124 * i)), () => {
       m.box([0, 0, 0], [r, 0.113, r], alloy, floor)
       m.box([0, 0.344, 0], [r * 0.718, 0.6, r * 0.718], lapis, floor)
@@ -455,8 +589,28 @@ export function tower() {
   m.ball([0, 0.714, 0], [0.056, 0.071, 0.056], lamp, 41, 8)
   return m.mesh()
 }
-export function study() {
+export function study(edition = 0) {
   const m = new ModelKit()
+  if (edition) {
+    // GlowDoor and the floating Tread from the Doorway example.
+    m.group(move(0, -.55, -.4).scale(new Vector3(.215, .215, .215)), () => {
+      m.add(courseFace(w.door).scale(1.17, 1.09, 1.1), brass, 50)
+      m.add(courseFace(w.door).translate(0, 0, .04), lamp, 50)
+      m.add(courseFace(w.handle).translate(0, 0, .055), slate, 50)
+      m.add(courseFace(w.door).scale(.96, .98, 1).translate(0, 0, -.09), lamp, 50)
+    })
+    for (let i = 0; i < 4; i++) {
+      m.group(move(0, -.56 - i * .125, -.31 + i * .29).scale(new Vector3(.146, .146, .146)), () => {
+        m.box([0, 0, 0], w.tread, slate, 50)
+        m.box([0, 0, 1], [10, .12, .08], brass, 50)
+        if (i === 0 || i === 3) for (const [x, y, z] of w.finials) {
+          if (y === 1) m.ball([x, y, z], [1, 1, 1], alloy, 50, 12)
+          else m.add(courseFace(w.pyramid).scale(1, .52, 1).translate(x, y, z), brass, 50)
+        }
+      })
+    }
+    return m.mesh()
+  }
   m.ball([-0.91, 0, 0], [0.69, 0.69, 0.69], red, 50)
   m.group(move(0.91, 0, 0).multiply(roll(-0.223)).multiply(turn(0.31)).multiply(pitch(-0.18)), () =>
     m.box([0, 0, 0], [1.23, 1.23, 1.23], blue, 50),

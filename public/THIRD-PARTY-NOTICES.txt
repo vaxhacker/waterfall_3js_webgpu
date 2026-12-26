@@ -345,3 +345,25 @@ Recordings and source texts are in the public domain in the United States.
 Rights outside the US can vary. See the source catalog and cut sheet.
 https://librivox.org/pages/public-domain/
 https://github.com/vaxhacker/waterfall_3js_webgpu/blob/main/docs/audio/SCRIPTURE.md
+
+VRML97 model adaptations from the Web3D VRML 2 Sourcebook SIGGRAPH 98 course
+Temple, Vault, Column, Tread, GlowDoor, Windmill, TowerPart and Space2
+https://www.web3d.org/x3d/content/examples/Vrml2Sourcebook/Siggraph98Course/
+
+Original models copyright (c) 1997, David R. Nadeau.
+SIGGRAPH 98 course by David R. Nadeau, John L. Moreland and Michael M. Heck.
+Web3D archive translation by Don Brutzman.
+
+Web3D Consortium Open-Source License for Models and Software
+
+Copyright (c) 1995-2026 held by the author(s). All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+Neither the names of the Web3D Consortium nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

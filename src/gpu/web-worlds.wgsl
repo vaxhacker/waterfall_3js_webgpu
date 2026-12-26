@@ -57,6 +57,11 @@ struct ArchiveVertex{
    origin=craft.origin;
    heading=craft.angle;
    let bank=webTurn(.24*sin(3.*heading+.46)+.13);
+   if(g.webForm.z>0.){
+     let roll=webTurn(.41+.15*cos(2.*heading));
+     p=vec3f(p.x,roll*p.yz);
+     n=vec3f(n.x,roll*n.yz);
+   }
    p=vec3f(bank*p.xy,p.z);
    n=vec3f(bank*n.xy,n.z);
    scale=craft.size;
@@ -146,6 +151,45 @@ fn millSurface(ink:f32,group:f32,p:vec3f,original:vec3f,px:f32)->vec3f{
  return color;
 }
 
+// Finishes follow the local mesh on both sides of the waterline. Keep
+// lamps, cloth and the animated orb independent of the chosen stone.
+fn archiveCoat(f:f32,ink:f32,p:vec3f,px:f32,base:vec3f)->vec3f{
+ let q=vec2f(p.x+.73*p.z,p.y-.27*p.z)/g.webSurface.z;
+ let grain=fbm(q*vec2f(9.,5.));
+ let bend=q.y+.65*q.x+.46*grain;
+ let vein=abs(sin(11.*bend+1.2*noise(q*9.)+.57*noise(q*29.)));
+ let detail=1.-smoothstep(.016,.085,px/g.webSurface.z);
+ let seam=detail*(1.-smoothstep(.04,.32,vein));
+ let gold=vec3f(.98,.485,.091)*(.84+.3*noise(q*85.));
+ let dark=ink==2.||ink==14.||ink==15.||ink==18.;
+ var coat=base;
+ if(f==1.){
+   let stone=mix(vec3f(.35,.54,.55),vec3f(.9,.86,.68),smoothstep(.24,.68,grain));
+   coat=mix(stone,vec3f(.048,.086,.13),seam*.68);
+   if(dark){coat=mix(vec3f(.008,.035,.13)*(.52+grain),vec3f(.052,.62,.54),.68*seam);}
+ }else if(f==2.){
+   let band=sin(34.*grain+7.*q.y+2.*sin(8.*q.x));
+   coat=mix(vec3f(.002,.046,.038),vec3f(.06,.57,.31),.41+.34*band*detail);
+   coat=mix(coat,vec3f(.51,.89,.63),.72*seam);
+ }else if(f==3.){
+   let grid=vec2f(q.x,1.32*q.y)*6.;
+   let corners=abs(fract(grid)-.5);
+   let joint=smoothstep(.40,.5,max(corners.x,corners.y));
+   let jewel=1.-smoothstep(.12,.21,corners.x+corners.y);
+   coat=mix(vec3f(.012,.02,.17),vec3f(.008,.32,.51),.18+.72*noise(floor(grid)*4.));
+   coat=mix(coat,gold,detail*max(.86*joint,jewel));
+ }else if(f==4.){
+   coat=mix(vec3f(.012,.007,.023),vec3f(.27,.084,.36),seam);
+ }else if(f==5.){
+   let oxide=smoothstep(.52,.68,grain+.065*noise(q*25.));
+   coat=mix(vec3f(.83,.27,.096)*(.54+grain),vec3f(.044,.31,.24),oxide);
+ }else if(f==6.){
+   coat=vec3f(.21,.25,.29);
+ }
+ if(ink==3.){coat=mix(coat,gold,g.webSurface.w);}
+ return mix(base,coat,g.webSurface.y);
+}
+
 @fragment fn archiveFS(v:ArchiveVertex)->ZonePixel{
  let view=normalize(scenePoint(g.eye.xyz)-v.p);
  let head=normalize(v.n);
@@ -170,8 +214,12 @@ fn millSurface(ink:f32,group:f32,p:vec3f,original:vec3f,px:f32)->vec3f{
  if(v.kind.y==97.){
    pigment=millSurface(ink,v.kind.z,v.local,pigment,width);
  }
+ let finish=select(g.webSurface.x,g.webFinish.x,v.kind.y==96.);
+ let coat=select(select(select(finish,g.webFinish.y,v.kind.y==97.),g.webFinish.z,v.kind.y==99.),g.webFinish.w,v.kind.y==98.);
+ let applied=coat>0.&&ink!=5.&&ink!=6.&&!canvas&&g.webSurface.y>0.;
+ if(applied){pigment=archiveCoat(coat,ink,v.local,width,pigment);}
  let polished=ink==3.||ink==4.||ink==7.||ink==8.||ink==14.;
- let shine=select(.21,1.,polished);
+ let shine=mix(select(.21,1.,polished),select(.66,1.,coat>=4.||ink==3.),select(0.,g.webSurface.y,applied));
  let gloss=g.webInk.z*shine;
  let rough=.53-.41*gloss;
  let light=shadow(v.p+n*.02)*lightColor();
@@ -185,6 +233,11 @@ fn millSurface(ink:f32,group:f32,p:vec3f,original:vec3f,px:f32)->vec3f{
      shine*1.8*g.webInk.z*g.workstation.z*pow(sat(2.*d*d-1.),g.workstation.w),g.wire.w);
    let line=min(bary.x,min(bary.y,bary.z));
    lit=mix(lit,.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944)),g.wire.x*(1.-smoothstep(0.,g.wire.y,line)));
+ }
+ if(applied&&coat>=4.){
+   let sky=environment(reflect(-view,n),rough);
+   let weight=select(.24+.55*pow(1.-d,3.),.86,coat==6.);
+   lit=mix(lit,sky*select(pigment*1.7,vec3f(.92,.98,1.),coat!=5.),weight*gloss*g.webSurface.y);
  }
  if(v.kind.z==0.){
    let y=v.local.y;
@@ -232,6 +285,21 @@ fn millSurface(ink:f32,group:f32,p:vec3f,original:vec3f,px:f32)->vec3f{
    let height=v.kind.z-31.;
    let bank=.45+.29*smoothstep(-1.,1.,sin(3.4*height+1.1));
    lit+=hue*g.webInk.y*select(1.,bank,v.kind.y==99.);
+ }
+ // A receding grid and a striped sun inside the luminous door.
+ if(ink==6.&&v.kind.y==100.){
+   let uv=v.local.xy/vec2f(.3225,.645)+vec2f(0.,.55/.645);
+   let y=uv.y-.83;
+   let grid=vec2f(uv.x*1.5,2.)/max(.025,abs(y));
+   let lines=abs(fract(grid+vec2f(0.,.23*g.eye.w))-.5);
+   let floorLine=(1.-smoothstep(.0,.063,min(lines.x,lines.y)))*smoothstep(.08,.28,-y);
+   let disc=length(vec2f(uv.x,2.*y-.42));
+   let stripe=smoothstep(-.47,-.25,sin(91.*y));
+   let sun=(1.-smoothstep(.51,.55,disc))*max(stripe,smoothstep(.19,.32,y));
+   let rim=max(abs(uv.x),length(vec2f(uv.x,max(0.,2.*uv.y-3.))));
+   let rays=.14+.86*exp(-6.*abs(y));
+   let band=vec3f(.48,.043,.32)*rays+vec3f(.05,.025,.18);
+   lit=band+g.webInk.y*(hue*(.22*rays+.69*floorLine+.66*smoothstep(.89,.98,rim))+sun*vec3f(1.4,.61+.65*y,.24));
  }
  if(v.kind.y==98.){
    let distance=length(g.eye.xyz-v.p);

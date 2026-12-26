@@ -16,8 +16,40 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2,
     focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72,
   },
+  // Before the Web3D archive editions and per-model surface choices.
+  'Annex D': {
+    vrStudyForm: 0, vrStudyFinish: 0, vrShapes: 1.02, vrShapesY: 1.25,
+    vrMachYaw: -65, vrSpin: 0.01, vrMachHue: 178, vrMachLamp: 0.77,
+    vrSkyHue: 205, sky: 'Sunlight', vrSky: 0.98, floorHue: 231,
+  },
+  'Temple of the Glowing Orb': {
+    vrTempleForm: 0, vrTempleFinish: 0, vrMachGloss: 0.55,
+  },
+  'The Windmill Demo': {
+    vrMillForm: 0, vrMillFinish: 0, vrInlay: 100, vrSailCloth: 69,
+    vrMachHue: 35, vrMachLamp: 1.25, sky: 'Sunlight', vrSkyHue: 198,
+    vrSky: 0.58, vrSailDye: 31, vrMachGloss: 0.55,
+  },
+  'Towers on 28.8': {
+    vrTowerForm: 0, vrTowerFinish: 0, vrMachHue: 26, vrTowers: 4,
+    vrRowZ: 3.75, vrRepeat: 2.7, vrFloors: 7, vrDeck: 1.12,
+    vrMachLamp: 1.13, checkerFloor: 0.3, vrGrain: 1, vrTrim: 100, vrInlay: 100,
+    frameX: -0.6, frameYaw: 2.3,
+  },
+  'Space Two': {
+    vrShipForm: 0, vrShipFinish: 0, vrShips: 4, vrShipSize: 1.55,
+    vrAltitude: 8.9, vrMachHue: 312, vrMachLamp: 1.07, vrMachGloss: 0.55,
+    frameX: 0.16, frameYaw: 7.6, vrOrbit: 5.6, planet: 4.8, longitude: -33.6, latitude: 13.7,
+  },
+  'Low Battery, High Water': {
+    vrMillForm: 0, vrMillFinish: 0, vrInlay: 100,
+  },
+  'Somebody Left the Lights On': {
+    vrShipFinish: 0, vrMachGloss: 0.55,
+  },
   // Edited links and tour stops omitted the original pavilion and camera settings.
   'Nine Hours per Frame': {
+    vrTempleForm: 0, vrTempleFinish: 0,
     bankStart: 1.8, frameX: 0, frameRadius: 17, panArc: 9, tiltArc: 2.4,
     vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
   },

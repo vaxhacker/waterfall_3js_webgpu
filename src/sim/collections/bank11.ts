@@ -361,12 +361,6 @@ export const bank11 = {
     audioBellWidth: 79,
     audioBeat: 48,
     audioWidth: 101,
-    frameX: 0.16,
-    vrAltitude: 8.9,
-    vrOrbit: 5.6,
-    vrShipSize: 1.55,
-    frameYaw: 7.6,
-    longitude: -33.6,
   },
   'Flood Control Room': {
     realHeight: 50, realPace: 1, realSurges: 1, surgeSize: 1.2,
