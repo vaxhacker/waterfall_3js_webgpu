@@ -327,7 +327,7 @@ const solidDepth = (device: GPUDevice, width: number, height: number) => device.
   usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
 })
 
-type Targets = ReturnType<typeof targets> & { solid?: GPUTexture }
+type Targets = ReturnType<typeof targets> & { solid?: GPUTexture; horizontalGlow?: GPUTexture }
 function targets(device: GPUDevice, w: number, h: number, quality: number, mw: number, mh: number) {
   function make(label: string, format: GPUTextureFormat, divisor = 1, extra = 0) {
     return device.createTexture({
@@ -1039,6 +1039,10 @@ export class Renderer {
       p.warmRayGrid()
       p.warm('rayLight')
     }
+    if (s.bloom || (s.halation && !s.filmBypass && s.filmWet)) {
+      p.warm('highlights')
+      p.warm('horizontalGlow')
+    }
     if (s.shutter) p.warm('shutter')
     if (s.patternMix) p.warmOwn('wet patterns', (inTurn) => warmPatterns(this.device, inTurn))
     const filtered = displayActive(s), passedOn = morph || videoEffectsActive(s)
@@ -1196,8 +1200,10 @@ export class Renderer {
       curtain: this.group(p.curtainInputs, [color, this.assets.fallbackCube, this.assets.fallbackDepth]),
       reflections: new WeakMap<GPUTextureView, GPUBindGroup>(),
       traced: new WeakMap<GPUTextureView, GPUBindGroup>(),
+      horizontalGlow: this.group(p.lens, [glow]),
+      verticalGlow: this.group(p.poolCover, [rt.horizontalGlow ? this.view(rt.horizontalGlow) : color, depth]),
       bright: this.device.createBindGroup({
-        layout:p.bright,entries:[{binding:0,resource:color},{binding:1,resource:depth},
+        layout:p.bright,entries:[{binding:0,resource:color},
           {binding:5,resource:dry},{binding:6,resource:wet},{binding:7,resource:matte}],
       }),
       finish: this.group(p.finish, [color, depth, glow, incoming, trails, dry, wet, matte]),
@@ -1813,6 +1819,16 @@ export class Renderer {
     }
     if (coverage) this.masks ??= new CoverageMaps(device,w,h,!!sends[1])
     const masks=this.masks
+    const maskPreview = inspecting && inspecting.kind !== 'original'
+    const scatter = !maskPreview && (s.bloom || halation)
+    if (scatter && !this.images!.horizontalGlow) {
+      const { width, height } = this.images!.glow
+      const horizontalGlow = device.createTexture({
+        label: 'Horizontal bloom', format: FLOAT, size: [width, height],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      })
+      this.images = { ...this.images!, horizontalGlow }
+    }
     const rt = this.images!
     const motion = film?.offset.motion
     const live = this.grid!
@@ -3564,7 +3580,6 @@ export class Renderer {
     }
     // Glass has finished reading the opaque target. Shade and glow go on
     // before a second scene is handed over, so a transition shows them too.
-    const maskPreview = inspecting && inspecting.kind !== 'original'
     const relief = {
       contact: s.contactShade / 100,
       local: (s.localContrast / 100) * filmWet,
@@ -3606,7 +3621,14 @@ export class Renderer {
       postPass(rt.opaque, p.shutter, bindings.shutter)
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
     }
-    if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
+    if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) {
+      if (scatter) {
+        postPass(rt.glow, p.highlights, bindings.bright)
+        postPass(rt.horizontalGlow!, p.horizontalGlow, bindings.horizontalGlow)
+      }
+      // Finish the vertical blur before adding shafts and haze.
+      postPass(rt.glow, p.bloom, bindings.verticalGlow)
+    }
     // The mixer's effects come last, over a finished picture of their own.
     const effects = !maskPreview && videoEffectsActive(s) ? (this.videoEffects ?? new VideoEffects(device)) : undefined
     if (effects) this.videoEffects = effects

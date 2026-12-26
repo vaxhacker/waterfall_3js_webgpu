@@ -146,10 +146,10 @@ const blend: GPUBlendState = {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
-type Effect = 'shadow' | 'scanShadow' | 'realCurtain' | 'realGlisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight'
+type Effect = 'shadow' | 'scanShadow' | 'realCurtain' | 'realGlisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight' | 'highlights' | 'horizontalGlow'
 /** The sun reaches every scene. The rest belongs to the scene of a plain visit. */
 export const commonEffects: readonly Effect[] = ['shadow', 'scanShadow']
-export const openingEffects: readonly Effect[] = ['realCurtain', 'realGlisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight']
+export const openingEffects: readonly Effect[] = ['realCurtain', 'realGlisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight', 'highlights', 'horizontalGlow']
 
 /** Begin the shared passes, then whatever the opening scene is known to add. */
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects, plain = effects === openingEffects) {
@@ -279,7 +279,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     texture(0), { binding: 1, visibility: F | V, buffer: {} },
     {binding:2,visibility:F,texture:{viewDimension:'cube'}},
   ])
-  const bright = layoutFor(device, [texture(0), texture(1, true), texture(5), texture(6), texture(7)])
+  const bright = layoutFor(device, [texture(0), texture(5), texture(6), texture(7)])
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
@@ -751,6 +751,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     drips: () => sphereDescriptor('dripVS', 'dripFS'),
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
+    highlights: () => descriptor(grade, 'quad', 'highlightsFS', { extra: bright }),
+    horizontalGlow: () => descriptor(grade, 'quad', 'horizontalGlowFS', { extra: lens }),
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
     leafEdges: () =>
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
@@ -884,7 +886,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky') }),
     scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write' }),
     filterSky: descriptor(env, 'quad', 'filterSky'),
-    bloom: descriptor(grade, 'quad', 'bloomFS', { extra: bright }),
+    bloom: descriptor(grade, 'quad', 'bloomFS', { extra: poolCover }),
   }
   /** The same pass with a part of its shaders that it is usually compiled without. */
   function twin({ fragment, ...spec }: GPURenderPipelineDescriptor, parts: readonly ShaderPart[], name: string, constants = {}): GPURenderPipelineDescriptor {
@@ -987,6 +989,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     },
     get rayLight() {
       return effect('rayLight')
+    },
+    get highlights() {
+      return effect('highlights')
+    },
+    get horizontalGlow() {
+      return effect('horizontalGlow')
     },
     get shutter() {
       return effect('shutter')
