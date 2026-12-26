@@ -8,6 +8,7 @@
 - Arrange controls, buttons and instruments in your own panel with defapp. Save a route through several scenes with deftour and open a copy in Tour Editor. Seek through a paused tour without restarting playback. If you land in a transition, it finishes and holds the next scene.
 - Use (vars) to see where a name lives. In WaterfallLISP, setq now creates a temporary name when a saved global has the same name. Use setf to change the existing value.
 - LFO and sidechain controls share a digital display. Drag the amount or click its digits to type a percentage. Turn on Map range to set the lower and upper limits.
+- When a scene takes a moment to load, the hourglass splashes, flips or spins two trails around its middle. Reduced motion keeps it still. High contrast uses the system wait cursor.
 
 ## 1.14.3 · A gentle pulse for new achievements
 
