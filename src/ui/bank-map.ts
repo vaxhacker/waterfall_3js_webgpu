@@ -121,6 +121,8 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
         return
       }
       if (event.isPrimary) blocked.set(event.pointerType, event.pointerId)
+      // Otherwise the browser can move keyboard focus to the second mark.
+      event.preventDefault()
       event.stopPropagation()
     }, true)
     this.addEventListener('click', event => {

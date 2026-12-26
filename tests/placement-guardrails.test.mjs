@@ -270,10 +270,11 @@ for (const [app, group] of [[hush, 'With a fawn'], [tinsel, 'Big and small']]) {
       currentTarget: { dataset: { slot: '0' }, setPointerCapture() {} },
     }
     const blocked = type => {
-      const event = Object.assign(new Event(type), { pointerId: 2, pointerType: 'touch', isPrimary: true })
+      const event = Object.assign(new Event(type, { cancelable: true }), { pointerId: 2, pointerType: 'touch', isPrimary: true })
       let stopped = false
       event.stopPropagation = () => { stopped = true }
       map.dispatchEvent(event)
+      if (type === 'pointerdown') assert.equal(event.defaultPrevented, stopped, 'a blocked press must not move keyboard focus')
       return stopped
     }
     map.grab(mouse)
