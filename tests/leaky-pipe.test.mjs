@@ -64,7 +64,10 @@ test('a steady leak keeps time across overlapping windows and skips a stalled cl
   voice.schedule(s, .04, .22)
   voice.schedule(s, .9, 1.1)
   assert.deepEqual(shots.map(x => x.at), [.02, 1.02])
+  ctx.currentTime = .95
+  assert.ok(Math.abs(voice.read().phase - .5) < 1e-6, 'the bead is in flight before impact')
   ctx.currentTime = 1.03
+  assert.equal(voice.read().phase, 0)
   assert.ok(voice.read().level > .9)
   voice.schedule(s, 80, 80.18)
   assert.equal(shots.length, 3)
@@ -88,4 +91,18 @@ test('turning the rate to zero cancels pending drops and permits hand playing un
   assert.equal(shots.length, 2)
   voice.close()
   assert.ok(shots[1].stopped)
+})
+
+test('a single drop wakes a manual valve and leaves the sequencer idle', () => {
+  const { voice, shots, s } = tap()
+  const manual = { ...s, audioLeakyPipeRate: 0 }
+  voice.update(manual)
+  assert.equal(voice.begin(), true)
+  voice.update(manual)
+  assert.ok(!shots[0].stopped)
+  voice.schedule(manual, 0, 4)
+  assert.equal(shots.length, 1)
+  voice.silence()
+  assert.equal(voice.begin(), false)
+  assert.equal(shots.length, 1)
 })

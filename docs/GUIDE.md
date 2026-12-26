@@ -481,9 +481,9 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 
 ### Make a dripping tap
 
-Open **Apps → Soundscape → LEAKYPIPE**. Try **Loose tap**, **Copper tank** or **Cracked elbow**. Raise **Irregularity** to break up a steady drip. Lower **Plink** for larger bubbles and raise **Pipe resonance** for a longer hollow ring.
+Open **Apps → Soundscape → LEAKYPIPE**. Try **Loose tap**, **Copper tank** or **Cracked elbow**. Press the red wheel to open or close the valve. Drag up or right for faster drops, or use **Rate** for an exact number of drips per minute. Hold Shift as you drag for fine changes.
 
-Set **Drips per minute** to zero and press **Drip once** to play by hand. **Close valve** stops the leak and remembers the volume. The LEAKYPIPE strip has its own sends and effects.
+Tap the drop for one plink. With the valve closed this starts **Manual** mode. Press **Manual** to switch between hand playing and your last automatic rate. Raise **Jitter** for uneven timing, lower **Plink** for bigger bubbles and turn up **Hollow** for a longer ring. **Mod** shows the modulation and sidechain sockets. The LEAKYPIPE strip has its own sends and effects.
 
 ### Hear a long sound
 

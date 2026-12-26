@@ -57,8 +57,9 @@ export function createLeakyPipe({ ctx, gain, pan, set }: VoiceNodes, destination
   }
   return {
     update(s) {
+      const hand = !settings?.audioLeakyPipe && !s.audioLeakyPipeRate && s.audioLeakyPipe
+      set(bus.gain, s.audioLeakyPipe / 100, hand ? .004 : .035)
       settings = s
-      set(bus.gain, s.audioLeakyPipe / 100)
       if (!s.audioLeakyPipe || !s.audioLeakyPipeRate) {
         next = Infinity
         for (const [source, at] of drops) if (at > ctx.currentTime) {
@@ -77,14 +78,26 @@ export function createLeakyPipe({ ctx, gain, pan, set }: VoiceNodes, destination
         next += (60 / rate) * (1 + .78 * bipolar() * s.audioLeakyPipeScatter / 100)
       }
     },
+    // A press on the droplet can wake a sleeping deck. The mixer delivers
+    // this strike once, after the new voice has received its first settings.
+    begin() {
+      if (!settings?.audioLeakyPipe) return false
+      drop(settings, ctx.currentTime, 1)
+      return true
+    },
     play(_, velocity) {
       if (settings?.audioLeakyPipe) drop(settings, ctx.currentTime, velocity)
     },
     read() {
       const time = ctx.currentTime
       let level = 0
-      for (const at of drops.values()) if (at <= time) level = Math.max(level, 1 - (time - at) / .34)
-      return { time, level }
+      // The visible drop detaches just before the next scheduled impact.
+      let phase = 0
+      for (const at of drops.values()) {
+        if (at <= time) level = Math.max(level, 1 - (time - at) / .34)
+        else phase = Math.max(phase, 1 - (at - time) / .14)
+      }
+      return { time, level, phase }
     },
     silence: stop,
     close() { stop(); bus.disconnect() },
