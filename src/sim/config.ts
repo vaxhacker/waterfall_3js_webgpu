@@ -18,7 +18,7 @@ import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
-import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
+import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readWorksSnapshot } from './headworks'
@@ -345,6 +345,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       for (const [name, lane] of Object.entries(lanes)) {
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter) ||
           typeof lane !== 'number' || !Number.isInteger(lane) || lane < 1 ||
+          (isPictureLane(lane) && !pictureTarget(name)) ||
           (lane >= firstSceneLane && sensorIndex(lane) < 0 && !scoreSource(lane)))
           throw Error('Invalid sidechain lane')
       }

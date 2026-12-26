@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -191,7 +192,7 @@ export async function checkCarrier(page) {
     assert.match(await status.innerText(), /off or paused/i)
     await button('Pin Spread').click()
     await button('LFO C · Sweep').click()
-    await button('Sidechain · Overtone').click()
+    await toggleSidechain(button('Sidechain · Overtone'))
     await button('Edit value · Pitch').click()
     const exact = host.getByLabel('Exact value · Pitch')
     await exact.fill('220.125')

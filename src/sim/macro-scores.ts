@@ -651,4 +651,10 @@ export const scores: Readonly<Record<string, Score>> = {
   'Straight Down the Green Wall': ['No stops on the way', 1, 3, 2, 4, -5, 6, -7, 8],
   'The Cliff Is Still Warm': ['Every ledge gets some', 1, 2, 4, 3, -5, 6, -7, 8],
   'The Swifts Sleep Behind It': ['All in before dark', 1, 4, 2, -6, 3, 5, -7, 8],
+  // Synesthesia
+  'The Beacon Holds Its Breath': ['One lamp left', 1, 2, -3, 5, 7, 6, -4, 8],
+  'A Sliver of Cyan': ['Under blue glass', 1, -2, 3, 4, 7, 5, -6, 8],
+  'Bellows Below the Falls': ['Draw the iron', 1, 2, -4, 3, 5, 7, -8, 6],
+  'Through the Spokes': ['Light between paddles', 1, 3, -5, 7, 2, 6, -4, 8],
+  'The Red Comes Back': ['Silver to scarlet', -1, 2, 3, 5, 4, 6, -8, 7],
 }

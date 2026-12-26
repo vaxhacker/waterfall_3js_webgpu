@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -490,6 +491,7 @@ export async function checkGrainPanel(page, mixer, read) {
   const map = studio.getByRole('button', { name: 'Map LFO · Grain Q', exact: true })
   if (await map.count()) await map.click()
   const pink = studio.getByRole('button', { name: 'Sidechain · Grain Q', exact: true })
+  await toggleSidechain(pink)
   await pink.press('ArrowDown')
   const source = studio.getByRole('combobox', { name: 'Sidechain source · Grain Q' })
   for (const [label, id] of [['Grain pitch', 23], ['Grain burst', 22]]) {

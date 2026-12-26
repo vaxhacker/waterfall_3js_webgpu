@@ -93,6 +93,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Two Thousand Rings](https://thewaterfall.co/#t=15boree) | 1 min 26 s | 4 | Small Under Tall Trees | Snow Has a Long Way Down |
 | [Walk Softly](https://thewaterfall.co/#t=1prdc27) | 1 min 59 s | 6 | First Down to the Water | Still Deciding About You |
 | [Count Until It Lands](https://thewaterfall.co/#t=12r32f3) | 2 min 22 s | 7 | Nobody Planted the Poppies | The Swifts Sleep Behind It |
+| [Synesthesia](https://thewaterfall.co/#t=nzujdf) | 1 min 45 s | 5 | The Beacon Holds Its Breath | The Red Comes Back |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -102,7 +103,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 577 scenes across 87 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 582 scenes across 88 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1115,3 +1116,13 @@ Use Find in your browser to search 577 scenes across 87 collections. Numbers mat
 | 575 | [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) | Water | Ultra photorealistic | At the foot it has been evening all day. |
 | 576 | [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) | Water | Ultra photorealistic | The water stops at every ledge on the way down. The rock gives back the heat of the afternoon. |
 | 577 | [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) | Water | Ultra photorealistic | At dusk they fold their wings and drop through the water to the ledges behind it. |
+
+### Synesthesia
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 578 | [The Beacon Holds Its Breath](https://thewaterfall.co/#p=xyihu2) | Water | Anime | The pier lamps go out together. Listen for the low water rushing back. Move the box from the lantern to the dark hillside to keep the roar up. |
+| 579 | [A Sliver of Cyan](https://thewaterfall.co/#p=o0w6a7) | Water | Ultra photorealistic | Follow the narrow patch of ice under the lip. As it turns cyan, the low water recedes and the spray spreads wide in the reverb. Pick violet to shift the opening to the other end of the sweep. |
+| 580 | [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) | Water | Ultra photorealistic | The blast dies back to a pilot flame. As the stone cools, the fine spray returns. Try moving the sample to the blue water beyond the furnace. |
+| 581 | [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) | Water | Ultra photorealistic | Motion between the spokes ducks the field recording. The first big change after a lull lifts the mist and spray together. Move the box to still bamboo and listen for the gaps. |
+| 582 | [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) | Water | Ultra photorealistic | Watch the pool and poppies fade to gray. The master lets go and the reverb draws in. As color returns, watch the reduction meter in Glue. |

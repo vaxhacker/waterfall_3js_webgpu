@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-577 scenes across 87 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. [The Sunken Meridian](FLOOD-22.md) includes stills and waterline measurements. Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+582 scenes across 88 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -17,7 +17,7 @@
 | [09 · Nocturnes and story worlds](#group-09) | 63 | 63 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
-| [12 · Print, paint and living scores](#group-12) | 42 | 42 |
+| [12 · Print, paint and living scores](#group-12) | 47 | 47 |
 | [13 · Water that looks like something else](#group-13) | 12 | 12 |
 | [14 · Things in the wrong place](#group-14) | 12 | 12 |
 
@@ -877,6 +877,14 @@
 - [x] 489 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
 - [x] 490 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
 - [x] 491 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.
+
+### Synesthesia
+
+- [x] 578 · [The Beacon Holds Its Breath](https://thewaterfall.co/#p=xyihu2) — Raised the frame to clear the weather vane. Even on a narrow screen the light stays in the sample. Brought the low end up to meet the next shot.
+- [x] 579 · [A Sliver of Cyan](https://thewaterfall.co/#p=o0w6a7) — Narrowed the sweep to keep the white edges of the ice. The 185° band widened the reverb from 33% to 131% on the wide pass.
+- [x] 580 · [Bellows Below the Falls](https://thewaterfall.co/#p=rtd5tz) — Lifted the cave roof off the firebox. The warm patch brought spray down from 69% to 17% while the fall behind it stayed blue.
+- [x] 581 · [Through the Spokes](https://thewaterfall.co/#p=18k2e0e) — Slowed the wheel between runs so the edges could rearm. Saw separate spray bursts and recovery of the field recording in both wide and portrait renders.
+- [x] 582 · [The Red Comes Back](https://thewaterfall.co/#p=1iiawrx) — Kept both banks of flowers in the wide frame and included the pool in the sample for portrait. Measured up to 7 dB of master gain reduction as color returned.
 
 <a id="group-13"></a>
 

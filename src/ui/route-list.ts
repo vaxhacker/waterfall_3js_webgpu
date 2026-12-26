@@ -57,8 +57,8 @@ export class RouteList extends LitElement {
             class=${this.live ? 'active' : ''}
             style=${'--signal:' + color}
             aria-label=${remove}
-            aria-description=${'Amount ' + amount + '. Activate to disconnect. To adjust, hold ' +
-              (this.sidechain ? 'the pink dot' : name) + ' beside the slider or press ↓ on it.'}
+            aria-description=${'Amount ' + amount + '. Activate to disconnect. To adjust, ' +
+              (this.sidechain ? 'open SC' : 'hold ' + name) + ' beside the slider or press ↓ on it.'}
             @click=${() => emit(this, 'map-lfo', { key, bit })}
           >
             ${this.sidechain ? label : name + ' → ' + label}

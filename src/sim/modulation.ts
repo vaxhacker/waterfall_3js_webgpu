@@ -10,7 +10,7 @@ import type { Held } from './drivers'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { hasIceCone } from './ice-cone'
-import { firstSceneLane, scoreSource } from './scene-signals'
+import { firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
 import { copySettings, draftFrame } from './frames'
 import { channels, controls, initialClock, lfoDials, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
 export { channels, type Channel }
@@ -127,6 +127,8 @@ export const fittingScale = (depth: number) => Math.min(100, 100 / (Math.abs(dep
 export type Wiring = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'>
 /** Edit a mapping without sharing a nested object with the original preset. */
 export function editMapping(base: Wiring, { key, bit, amount, range, lane }: MappingEdit) {
+  if (bit === 16 && isPictureLane(lane ?? base.chainLanes[key] ?? 0) && !pictureTarget(key))
+    throw Error('Choose a visual control, water sound or effect for a color source.')
   const routes = { ...base.routes, [key]: (base.routes[key] ?? 0) | bit }
   const routeAmounts = { ...base.routeAmounts, [key]: { ...base.routeAmounts[key], [bit]: amount } }
   const routeRanges = { ...base.routeRanges }
@@ -173,6 +175,7 @@ function apply(
       if (!(mask & bit)) continue
       const amount = amounts?.[bit] ?? 1
       const mic = bit === 16
+      if (mic && isPictureLane(base.chainLanes[key] ?? 0) && !pictureTarget(key)) continue
       const signal = mic ? signalFor(base, key, input, t) : signals[i]!
       const range = ranges?.[bit]
       if (!range) {

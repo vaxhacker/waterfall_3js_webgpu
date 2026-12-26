@@ -89,7 +89,7 @@ export const automationTools: readonly AgentTool[] = [
   {
     name: 'automate_setting',
     title: 'Make a setting move by itself',
-    description: 'Let a setting with a number go back and forth between two values by itself, or follow the water or music. Without source it takes a free one of the four LFOs. It replaces the automation this setting had. The scene keeps it, and undo takes it back.',
+    description: 'Move a numeric setting between two values with an LFO, scene sensor or audio input. Picture sources light, chroma, warmth, change and hue can control visuals, water sounds and effects only. Omitting source selects a free LFO. This replaces all automation on this setting. Undo restores it.',
     inputSchema: object({
       key: { type: 'string', description: 'A key from find_settings, for example “flow”.' },
       from: { type: 'number', description: 'The value at the low point of the wave, or when the source is quiet.' },
@@ -97,7 +97,7 @@ export const automationTools: readonly AgentTool[] = [
       source: { type: 'string', enum: sources, description: 'A to D are LFOs. crest to pigment follow the scene. music to treble use audio input. water_* uses the selected Water input.' },
       seconds: { type: 'number', minimum: 0.1, maximum: 100, description: 'Time for one full wave of the LFO, there and back. 10 if it was free.' },
       shape: { type: 'string', enum: shapes, description: 'The wave of the LFO. Hold jumps to random values, Smooth random wanders.' },
-      hits: { type: 'boolean', description: 'For crest to pigment: jump with each single hit and fade, in place of following the level.' },
+      hits: { type: 'boolean', description: 'For scene and picture sources, send a pulse on a fresh hit or threshold crossing and let it fade.' },
     }, ['key', 'from', 'to']),
     annotations: {},
     run: automate,

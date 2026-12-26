@@ -1,3 +1,4 @@
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkDarkroom(page) {
@@ -126,7 +127,7 @@ export async function checkDarkroom(page) {
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await pin.tap()
     else await pin.click()
     await button('LFO A · Color noise').click()
-    await button('Sidechain · Exposure').click()
+    await toggleSidechain(button('Sidechain · Exposure'))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'grainColor'],
       ['map-lfo', { key: 'grainColor', bit: 1 }],
