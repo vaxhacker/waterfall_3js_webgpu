@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
+import { toneAmount } from '../sim/water-response'
 import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
@@ -196,12 +197,38 @@ export class SensorStudio extends RouteEditor {
       <details><summary>Level and trigger settings</summary>
         <small>Timing, trim and depth apply to all scene sensors.</small>${this.signals()}</details>`
   }
+  private waterRoute(tone: boolean) {
+    const amount = tone ? 'audioWaterTone' : 'audioResponse'
+    const mute = tone ? 'audioWaterMuteTone' : 'audioWaterMuteLevel'
+    const label = tone ? 'Water tone' : 'Mix volume'
+    const value = tone ? toneAmount(this.base) : this.base.audioResponse
+    const bypass = this.base[mute] >= .5
+    const linked = this.base.audioWaterTone < 0
+    return html`<div class="water-route">
+      <button data-setting=${mute} aria-label=${label + ' response'} aria-pressed=${!bypass}
+        @click=${() => this.tune({ [mute]: +!bypass })}>${bypass ? 'Off' : 'On'}</button>
+      <label>${label}
+        <input type="range" data-setting=${amount} min="0" max="100" step="1" .value=${String(value)}
+          aria-label=${label + ' response amount'} aria-valuetext=${value+'%'}
+          @input=${(e: Event) => this.tune({
+            ...(!tone && linked ? { audioWaterTone: value } : {}),
+            [amount]: (e.target as HTMLInputElement).valueAsNumber,
+          })}/></label>
+      <output>${value}%</output>${this.routing(amount)}
+    </div>`
+  }
   private pickup() {
     const state = this.editor.processing
     const saved = this.base.senseFalls
     const s = this.settings
     const water = this.chain?.mode === 'Water'
-    return html`<div class="line">
+    return html`<h3>Water → sound <span>Flow and camera distance</span></h3>
+    ${this.waterRoute(false)}
+    <small>Weak flow or distance can lower all music. At 100%, stopped water silences the mix.</small>
+    ${this.waterRoute(true)}
+    <small>Changes the brightness of the falls and recording. Both responses work without Input.</small>
+    <h3>Water pickup</h3>
+    <div class="line">
       <preset-picker instant compact subject="Water pickup" .recipes=${waterfallPresets} .settings=${this.base}></preset-picker>
       <button aria-label="Continuous waterfall" aria-pressed=${!!saved}
         data-tip="Switch between the saved continuous mix and impacts only. Keeps Input connected to its current source."

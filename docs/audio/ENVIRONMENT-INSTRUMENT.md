@@ -265,3 +265,7 @@ for (const [hz, delay] of [[60,105],[60,320],[30,320],[15,320],[10,320],[60,600]
 }
 JS
 ```
+
+## Water response
+
+In Sens0R, open Water pickup. The two Water → sound rows use flow and camera distance directly, even when the shared input is disconnected. Switch Mix volume off to keep instruments at their set level when the river freezes. Water tone can still change the brightness of the falls and recording. Each switch preserves its amount. Opening a previous scene reproduces its Follow scene depth on both rows until you adjust one independently.

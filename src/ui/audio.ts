@@ -9,7 +9,7 @@ import { SettingsPanel } from './fields'
 import styles from './styles/audio.css'
 import './instrument-view'
 
-const shared: Parameter[] = ['audioResponse', 'audioDrive', 'audioCutoff', 'audioEcho', 'audioOrbit']
+const shared: Parameter[] = ['audioDrive', 'audioCutoff', 'audioEcho', 'audioOrbit']
 
 /** Render only the sound generator on the selected channel. Processor
  * parameters, returns and routing never belong to a source editor. */

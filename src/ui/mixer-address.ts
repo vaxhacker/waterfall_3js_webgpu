@@ -24,6 +24,7 @@ const otherSources:readonly [RegExp,Bus][]=[
 
 /** Link the name in search to the same owner the console opens. */
 export function mixerAddress(key:string):MixerAddress | undefined {
+  if (key === 'audioResponse' || key.startsWith('audioWaterMute') || key === 'audioWaterTone') return
   if(!key.startsWith('audio') || ['audioTempo','audioSwing','audioRoot'].includes(key))return
   const insert=insertOwners.get(key)
   if(insert)return{track:insert.id,device:insert.device}

@@ -1,3 +1,4 @@
+import { waterLevel, waterTone } from './water-response'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
@@ -563,7 +564,7 @@ export function createStudio(
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
-    const follow = s.audioResponse / 100
+    const follow = waterLevel(s)
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
     // Every master volume passes here, whichever scene, mapping, macro or
@@ -585,7 +586,8 @@ export function createStudio(
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
-    const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)
+    const color = waterTone(s)
+    const cutoff = 7200 * (1 - color) + color * (2100 + 7000 * intensity)
     for (const strip of [falls, recording]) {
       set(strip.inlet.gain, 1 - s.audioSwell * 0.005)
       set(strip.foam.frequency, cutoff)
