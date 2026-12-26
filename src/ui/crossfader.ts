@@ -181,7 +181,7 @@ export class SceneCrossfader extends MixPart {
       <mix-scene side="B" .mix=${mix} @choose-endpoint=${this.choosing}></mix-scene>
       <footer>
         <mix-transport .mix=${mix}></mix-transport>
-        <button class="toaster" aria-expanded=${!!this.desk} title="Switch between these scenes with the live T-bar"
+        <button class="toaster" aria-expanded=${!!this.desk} title="Choose a wipe, move or layer for the A/B fader"
           @click=${() => this.desk ? this.closeToaster() : this.showToaster()}>TOASTER</button>
         <button
           class="options"
