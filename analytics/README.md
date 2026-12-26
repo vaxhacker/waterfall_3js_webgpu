@@ -29,8 +29,7 @@ Run from the repository root with Chrome installed.
 
 ```sh
 node --test tests/pages-analytics.test.mjs tests/credits.test.mjs tests/event-log.test.mjs
-npm run build
-node tests/analytics-browser.mjs
+npm run test:browser -- --analytics
 ```
 
 The browser test serves a test-only page on loopback, exercises a missing WebGPU API and a real SwiftShader first frame, opens Credits, simulates recovery and fatal callbacks, and checks opt-out across a reload. It uses a local collector by default. The actual Cloudflare Web Analytics beacon is omitted. The staging tests check its loader separately.
