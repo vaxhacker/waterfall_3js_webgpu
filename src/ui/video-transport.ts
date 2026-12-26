@@ -4,23 +4,17 @@ import { beatLengths } from '../sim/switcher'
 
 /** Shared by the A/B rail and the live T-bar. State belongs to the mix. */
 export function videoKeys(mix: Crossfader, changed: () => void) {
-  const run = (repeat: boolean) => {
+  const run = () => {
     if (mix.running) mix.stop()
-    else {
-      mix.loop = repeat
-      mix.play()
-    }
+    else mix.play()
     changed()
   }
   const busy = mix.running
   return html`<button type="button" class="take" title="Jump to the other end immediately"
       @click=${() => { mix.take(); changed() }}>${mix.nextAction}</button>
     <button type="button" class="auto" aria-pressed=${busy}
-      title=${busy ? 'Hold here and cancel any waiting move' : 'Run once to the other end'}
-      @click=${() => run(false)}>${busy ? 'Stop' : 'Auto'}</button>
-    <button type="button" class="repeat" aria-pressed=${busy && mix.loop}
-      ?disabled=${busy && !mix.loop} title="Repeat using the A/B loop pattern and range"
-      @click=${() => run(true)}>Repeat</button>`
+      title=${busy ? 'Hold here and cancel any waiting move' : mix.loop ? 'Run the A/B loop' : 'Run once to the other end'}
+      @click=${run}>${busy ? 'Stop' : mix.loop ? 'Loop' : 'Auto'}</button>`
 }
 
 export function videoLength(mix: Crossfader, changed: () => void) {

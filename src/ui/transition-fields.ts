@@ -65,7 +65,7 @@ export class TransitionFields extends LitElement {
         @change=${this.select}>
         ${Object.keys(transitions).map((name) => html`<option .selected=${name === mode}>${name}</option>`)}
         ${this.video || mode === 'Video transition' ? html`<option value="Video transition"
-          ?disabled=${!this.video} .selected=${mode === 'Video transition'}>Video transition…</option>` : nothing}
+          ?disabled=${!this.video} .selected=${mode === 'Video transition'}>TOASTER · Video transition…</option>` : nothing}
       </select>
     </label>`
     return this.cue === undefined ? html`${kind}${keys.map((key) => this.range(key))}`

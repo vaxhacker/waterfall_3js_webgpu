@@ -35,11 +35,4 @@ p {
   font-size: var(--ui-detail);
   margin: 10px 0;
 }
-.row.video { flex-wrap: wrap; gap: 5px; }
-.row.video button { flex: 1 0 auto; }
-.row.video .length {
-  flex: 1 0 100%;
-  grid-template-columns: 52px minmax(0, 1fr);
-}
 .audio { display: flex; align-items: center; min-height: 32px; gap: 8px; }
-button[slot=transport] { min-height: 36px; padding: 0 9px; background: #a21e19; color: white; }

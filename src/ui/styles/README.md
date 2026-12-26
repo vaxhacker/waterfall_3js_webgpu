@@ -25,7 +25,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | SHROOMZ | [Panel](shroomz.css), [inspection controls](shroom-glass.css) and [row of kinds](shroom-row.css) |
 | FATHOMZ | [Panel](fathomz.css) and [stamp](sea-stamp.css) |
 | Mr. MUDD | [Panel](mudd.css), [basin](mud-glass.css) and the [button](boil-button.css) |
-| TOASTER | [Panel](toaster.css), [grid of switches](switcher-grid.css), [T-bar and its keys](switcher-lever.css) over [that of Glitch & Bash](bash-tbar.css) and [dials of a switch](switcher-trim.css) |
+| TOASTER | [Embedded switcher](video-transition.css), [vertical T-bar](switcher-lever.css) over [Glitch & Bash](bash-tbar.css) and [scene effects](video-effects.css) |
 | PELT | [Panel](pelt.css), [close view](moss-glass.css), [stones](stone-picker.css), [ring](arc-slider.css) and [diamond](balance-pad.css) |
 | TOXIC | [Panel](toxic.css), [outfall](outfall-glass.css), [tube](sight-tube.css) with its [sample](tube-sample.css), [meters](panel-meter.css) and [pulse strip](pulse-strip.css) |
 | HUSH | [Panel](hush.css), [deer up close](deer-portrait.css), [map](bank-map.css) and [its deer](deer-map.css), [the deer in both](deer-glass.css), [choices with pictures](picture-choice.css) and [ready-made looks](look-pill.css) |
@@ -88,7 +88,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [KeepFocus](../keep-focus.ts) is for any panel whose controls come and go. If the one in use is removed, disabled or hidden, it calls you to put the keyboard somewhere that stays, so the next arrow key does not load another scene.
 - [SceneFolder.folders](../scene-folders.ts) holds the content of every folder of the scene. Add a control there.
 - [MixControls](../mix-controls.ts) is the A/B folder. It arranges the same [scene](../mix-scene.ts), [fader](../mix-fader.ts), [buttons](../mix-transport.ts), [loop](../mix-loop.ts) and [blend](../mix-blend.ts) as the [A/B panel](../crossfader.ts). Each is a [MixPart](../mix-part.ts) that edits the open `Crossfader` and lists what it draws in `reads`. Call `refreshMix()` after changing the mix. Parts in sight draw again if what they read is different.
-- [VideoTransitionPicker](../video-transition.ts) gives the A/B mix and tour cues the same transition editor. [Video controls](../video-transport.ts) drive the live mix from the A/B panel and TOASTER.
+- [VideoTransitionPicker](../video-transition.ts) gives the A/B mix and tour cues the same transition editor. [Video controls](../video-transport.ts) keep timing and transport on the A/B rail.
 
 ## Dress a panel
 

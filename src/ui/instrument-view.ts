@@ -32,7 +32,6 @@ import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 import type { SphereFeed } from './spheres-layout'
-import type { Crossfader } from '../sim/crossfader'
 
 const elements = {
   orbit: literal`orbit-controls`,
@@ -160,8 +159,7 @@ export class InstrumentView extends AudioPanel {
     watchSky: { attribute: false },
     watchPool: { attribute: false },
     watchVideo: { attribute: false },
-    mix: { attribute: false },
-    touring: { type: Boolean }, black: { type: Boolean },
+    black: { type: Boolean },
     renderer: { attribute: false },
     broadcast: { attribute: false },
     missing: { state: true },
@@ -210,9 +208,6 @@ export class InstrumentView extends AudioPanel {
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
-  /** The open A/B mix. Only the TOASTER works on it. */
-  declare mix?: Crossfader | undefined
-  declare touring?: boolean
   declare black?: boolean
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
@@ -277,7 +272,7 @@ export class InstrumentView extends AudioPanel {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
       readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
-      mix: this.mix, touring: this.touring, black: this.black,
+      black: this.black,
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}

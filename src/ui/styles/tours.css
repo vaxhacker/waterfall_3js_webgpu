@@ -337,3 +337,10 @@ button:active:enabled { box-shadow: var(--sunken); }
   .cue { --panel: 420px; }
   .meta { min-height: 36px; }
 }
+.timing button.toaster { min-height: 28px; background: #25334d; color: #ffdb97; font-weight: bold; box-shadow: inset 3px 0 #ff8751; }
+.timing button.toaster[aria-expanded=true] { color: #a0ffee; box-shadow: inset 3px 0 #60f7d6; }
+.shape:has(video-transition) { padding: 3px; }
+@container editor (width < 535px) {
+  .shape:has(video-transition) { grid-row: 2; }
+  .timing button.toaster { font-size: 12px; padding-inline: 3px; }
+}

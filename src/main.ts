@@ -16,7 +16,6 @@ import { positionShot } from './sim/tour-scrub'
 import { Crossfader, opposite, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import { refreshMix } from './ui/mix-part'
-import type { Switch } from './sim/switcher'
 import './ui/studio-glass'
 import type { VoiceId } from './sim/voice'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
@@ -1197,7 +1196,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A morph moves every setting by itself. Compare again once it arrives.
     return this.track.active ? this.editable : this.loadedScenes.of(this.sceneOwner, this.editable)
   }
-  private openMix(target?: number, name?: Switch) {
+  private openMix(target?: number) {
     const { lab } = this
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
@@ -1210,18 +1209,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
     this.dismissHint(keptMixHint)
-    this.mixCollapsed = !!name
-    if (name) lab.crossfader!.switchTo({ name })
+    this.mixCollapsed = false
     this.stopLoupe()
     lab.keys.clear()
     this.menu(null)
     this.syncMix()
-    if (name) return this.requestUpdate()
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
-  }
-  /** The TOASTER opens a mix without the A/B strip, since its window has a fader. */
-  private startSwitcher = ({ detail: name }: CustomEvent<Switch>) => {
-    if (!this.tour) this.openMix(undefined, name)
   }
   private readonly fadeProgram = () => {
     this.lab.programFade.toggle(performance.now())
@@ -2048,7 +2041,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A route editor in any window should name the connected input's lanes.
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
-    this.addEventListener('open-toaster', () => void this.openInstrument('toaster'))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputJump>).detail))
     this.addEventListener('pointerdown', (e) => {
@@ -3430,7 +3422,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         </div>
       </div>
       ${tour && this.presenting ? html`<div class="next-tour"><span role="status">${this.message}</span></div>` : nothing}
-      ${this.lab.programFade.black && !this.apps.has('toaster') ?
+      ${this.lab.programFade.black && !this.apps.has('videofx') ?
         html`<button class="bring-back" @click=${this.fadeProgram}>Fade back up</button>` : nothing}
       <div class="glass utilities">
         <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
@@ -3805,6 +3797,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
           <settings-explorer .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
+            @show-toaster=${async (e: CustomEvent<boolean>) => {
+              if (this.mixCollapsed) this.openMix()
+              await this.updateComplete
+              this.fader?.showToaster(e.detail)
+            }}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : now.live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
@@ -3949,11 +3946,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'spheres' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
-                      .mix=${id === 'toaster' ? lab.crossfader : undefined}
-                      .black=${id === 'toaster' && lab.programFade.black} .touring=${id === 'toaster' && !!this.tour}
-                      @program-fade=${this.fadeProgram} @take-over-tour=${() => this.openMix(undefined, 'Across')}
-                      @start-switcher=${this.startSwitcher} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
-                      @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
+                      .black=${id === 'videofx' && lab.programFade.black} @program-fade=${this.fadeProgram}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .sessions=${id === 'history' ? this.edits.sessions : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}
@@ -4034,6 +4027,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                 ${
                   lab.crossfader && !this.mixCollapsed
                     ? html`<scene-crossfader
+                        .black=${lab.programFade.black} .watchVideo=${this.error ? undefined : lab.watchVideo}
+                        @program-fade=${this.fadeProgram} @video-effects=${() => void this.openInstrument('videofx')}
                         .mix=${lab.crossfader} .live=${lab.crossfader.coverage ? now.live : undefined}
                         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
                         .notice=${this.message}
