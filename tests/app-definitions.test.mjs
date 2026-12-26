@@ -105,3 +105,12 @@ test('every defined app stands in the menu once, and its element is loaded', asy
         `${element} is not in instrument-studios.ts`,
       )
 })
+
+test('a live microphone and the virtual microphones stay searchable in their original groups', () => {
+  const matches = m.findApps('microphone')
+  assert.ok(matches.ids.includes('field') && matches.ids.includes('input'))
+  assert.equal(matches.keyword, 'input')
+  assert.equal(m.findApps('microphones').keyword, 'field')
+  assert.equal(m.findApps('microphone', new Set(['field'])).keyword, undefined)
+  assert.equal(m.findApps('microphone', undefined, 'A–Z').keyword, undefined)
+})

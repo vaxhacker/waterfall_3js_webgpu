@@ -402,7 +402,12 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppO
     )
     .filter((column) => column.length)
   const ids: AppId[] = groups.flatMap((column) => column.flatMap((group) => group.ids))
-  if (order === 'Groups') return { groups, ids }
+  if (order === 'Groups') {
+    // Keep every prefix match, in place. A unique whole keyword can lead
+    // the preview even if an earlier group contains a longer word.
+    const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(' ' + words + ' ')) : []
+    return { groups, ids, keyword: whole.length === 1 ? whole[0] : undefined }
+  }
   const found = new Set(ids)
   const first = order === 'Recent first' ? recent : new Set<AppId>()
   const sorted = [...first, ...byName.filter((id) => !first.has(id))].filter((id) => found.has(id))

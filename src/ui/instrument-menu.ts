@@ -414,12 +414,13 @@ export class InstrumentMenu extends LitElement {
     this.query = value
     this.results = this.find()
     this.current = -1
-    const first = this.step(1)
+    const { keyword, ids } = this.results
+    const first = keyword && this.lit(keyword) ? ids.indexOf(keyword) : this.step(1)
     if (value.trim()) this.current = first
     const id = this.results.ids[first]
     this.peek(id)
     this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
-    if (id && this.family) void this.updateComplete.then(() => this.bringUp(id))
+    if (id && (this.family || keyword)) void this.updateComplete.then(() => this.bringUp(id))
   }
   private key(e: KeyboardEvent) {
     e.stopPropagation()
