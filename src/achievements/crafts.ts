@@ -149,7 +149,7 @@ function signals(s: Settings, live: Readings) {
     triggerPair: Number([...levels].some(i => triggers.has(i))),
     weather: uses('Rain') + uses('Wind') + uses('Lightning'),
     river: uses('Crest') + uses('Impact') + uses('Spray'),
-    pictureWires: [...scenes].filter(i => isPictureLane(sceneSensors[i]!.level)).length,
+    pictureWires: sceneSensors.filter((row, i) => scenes.has(i) && isPictureLane(row.level)).length,
     hybrid: Number(inputs.size > 0 && scenes.size > 0),
   }
 }
@@ -182,8 +182,9 @@ export const crafts = {
     if (!now.lipRocks || lipBlocked(now) || now.lipPlan === start.lipPlan || lipName(now.lipPlan) !== 'Custom') return 0
     const original = readLipPlan(start.lipPlan)
     return Number(readLipPlan(now.lipPlan).some(({ across, back, height }, i) =>
-      height && (across !== original[i]!.across || back !== original[i]!.back)))
+      height && (across !== original[i]?.across || back !== original[i]?.back)))
   },
+  bankLight: (s, start) => Number(s.space === 'Gorge' && s.ambient > 0 && s.bankLightmap === 100 && start.bankLightmap < 100),
   tallGrove: (s, start) => Number(s.space === 'Gorge' && s.redwoods > 0 && s.redwoodHeight >= 100 &&
     s.redwoodHeight !== start.redwoodHeight && s.redwoods !== start.redwoods),
   mossGarden: (s, start) => Number(mossGrows(s) && lichenGrows(s) && s.mossPlacement !== start.mossPlacement &&

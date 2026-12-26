@@ -13,7 +13,7 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 
 ## Playtest with friends
 
-Choose **Apps → ACHIEV~1.EXE → Playtest** for 16 challenges. Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
+Choose **Apps → ACHIEV~1.EXE → Playtest** for 17 challenges. Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
 
 | Try these first | What to check |
 | --- | --- |
@@ -23,6 +23,7 @@ Choose **Apps → ACHIEV~1.EXE → Playtest** for 16 challenges. Start in a runn
 | Pulse and Tide, Follow the Water, Storm Chaser | Use scene sensors. Try a level and a trigger from Impact, then drop a stone. Add the other water sensors and weather sensors. Compare the live readings as you change the weather. |
 | Seeing Double, Duet with a River | Connect two picture sensors. Keep one connected while you add a live input target. |
 | Room to Run, Century Club, Close Neighbors | Try moving a rock up to the shaded limit, growing a 100 m redwood and placing moss and lichen together. Watch for slow starts, clipping or a missing preview. |
+| A Patch of Shade | In SunO))), raise Bank lightmap from 0% to 100% with Sky fill on. Compare the bank beside the falls with the exposed rock. |
 | Check the Log | Open Input, Sens0R and Event Viewer. Look through the log for errors and newly unlocked achievements. |
 
 When reporting a problem, include the challenge title, browser, device, last action and what happened. A checked card records a configuration or action. Tell the person running the test if the picture, sound or controls still seemed wrong.

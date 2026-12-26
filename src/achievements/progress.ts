@@ -28,8 +28,10 @@ const collections = new Map(shelves.map(shelf => {
 }))
 
 function additions(shelf: Shelf, have: readonly string[], names: readonly unknown[]) {
-  const { any, wanted } = collections.get(shelf)!
+  const entries = collections.get(shelf)
   const fresh: string[] = []
+  if (!entries) return fresh
+  const { any, wanted } = entries
   for (const name of names) {
     if (typeof name !== 'string' || have.includes(name) || fresh.includes(name)) continue
     if (have.length + fresh.length < any || wanted.has(name)) fresh.push(name)

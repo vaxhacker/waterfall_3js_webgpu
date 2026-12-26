@@ -323,7 +323,7 @@ async function browsing(page, still) {
   const playtest = view.getByRole('button', { name: 'Playtest' })
   await playtest.click()
   assert.equal(await search.inputValue(), 'playtest')
-  assert.equal(await rows.count(), 16)
+  assert.equal(await rows.count(), 17)
   assert.equal(await playtest.getAttribute('aria-pressed'), 'true')
   await playtest.click()
   assert.equal(await rows.count(), total)
