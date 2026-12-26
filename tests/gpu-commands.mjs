@@ -47,6 +47,7 @@ const { outputFiles } = await build({
       'gpu/field',
       'gpu/altar',
       'sim/altar',
+      'sim/monolith',
       'sim/altar-glyphs',
       'sim/terrain',
       'gpu/solver',

@@ -3,6 +3,7 @@
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { slabGroup } from './monolith'
 import { waterwaySettings } from './waterway'
 import { boilSettings } from './boil-away'
 import { iceSettings } from './ice-cone'
@@ -59,6 +60,7 @@ export const settingGroups = [
   placementSettings,
   patchSettings,
   waterwaySettings,
+  slabGroup,
 ] as const
 
 type Groups = typeof settingGroups

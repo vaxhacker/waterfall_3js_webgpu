@@ -1,5 +1,6 @@
 import { sceneBase } from '../sim/scene-base'
 import { refineSurface } from './scan-detail'
+import { slabShape } from '../sim/monolith'
 import { placedBoxes, scanBoxes, ScanView, linearProjection, type ScanBatch } from './scan-visibility'
 import { reflectionRocks } from './reflection-rocks'
 import { hasVines } from './creepers'
@@ -43,7 +44,7 @@ export const fieldKey = (s: Settings) => {
     s.foliage ? s.hempForm : '',
     formation(s),
     ['Multnomah', 'Latourell'].includes(s.waterfallShape) ? s.waterfallShape : '',
-    s.altar ? s.altarForm : '',
+    s.altar && s.altarForm === 'Monolith' ? 'Monolith:' + slabShape.map(k => s[k]).join(',') : s.altar ? s.altarForm : '',
     ...foundryTerrain.map((key) => s[key]),
     hall,
     pool,

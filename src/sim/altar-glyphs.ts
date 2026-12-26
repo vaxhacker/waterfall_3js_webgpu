@@ -12,7 +12,7 @@ function polar(i: number, count: number, r: number): Point {
   return [r * Math.sin(a), r * Math.cos(a)]
 }
 function inscribe(mark: AltarMark) {
-  const rings: Ring[] = [[0, 0, outerRadius]]
+  const rings: Ring[] = mark === 'Inverted star' ? [] : [[0, 0, outerRadius]]
   const lines: Line[] = []
   function path(...points: Point[]) {
     let last: Point | undefined
@@ -25,6 +25,9 @@ function inscribe(mark: AltarMark) {
     case 'Upright star':
       // Skip one vertex for each chord. The single north tip never rotates.
       for (let i = 0; i < 5; i++) path(polar(i, 5, 0.42), polar(i + 2, 5, 0.42))
+      break
+    case 'Inverted star':
+      for (let i = 0; i < 5; i++) path(polar(i + 0.5, 5, 0.42), polar(i + 2.5, 5, 0.42))
       break
     case 'Solar wheel':
       rings.push([0, 0, 0.163], [0, 0, 0.06])
