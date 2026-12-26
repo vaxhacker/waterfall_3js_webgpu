@@ -13,7 +13,12 @@ const kits = [
   [[18, .58], [18.625, .48], [19.125, .21]],
   [[19.5, .58], [20.125, .48], [20.625, .21]],
 ] as const
-export function glassTape(ctx: BaseAudioContext, read: (file: string) => Promise<AudioBuffer>, marsh = false) {
+type ReadSound = (file: string) => Promise<AudioBuffer>
+export function glassTape(ctx: BaseAudioContext, read: ReadSound) {
+  return { original: tapeBank(ctx, read, 'audio/night-glass.mp3', 18), marsh: tapeBank(ctx, read, 'audio/marsh-radio.mp3', 21) }
+}
+
+function tapeBank(ctx: BaseAudioContext, read: ReadSound, file: string, seconds: number) {
   let tape: AudioBuffer | undefined, ice: AudioBuffer | undefined
   const failure = sceneFailure(ctx)
   let pending: Promise<void> | undefined
@@ -21,8 +26,8 @@ export function glassTape(ctx: BaseAudioContext, read: (file: string) => Promise
     // Both decks share the attempt. Keep failed fetches quiet until the
     // next scene, including when automation keeps moving the dial.
     if (failure.lasts) return pending
-    pending ??= read(marsh ? 'audio/marsh-radio.mp3' : 'audio/night-glass.mp3').then(buffer => {
-      if (buffer.duration < (marsh ? 20.99 : 17.99)) throw Error('Incomplete Night glass tape')
+    pending ??= read(file).then(buffer => {
+      if (buffer.duration < seconds - .01) throw Error('Incomplete Night glass tape')
       tape = buffer
     }).catch(() => {
       failure.note()
@@ -43,8 +48,8 @@ export function glassTape(ctx: BaseAudioContext, read: (file: string) => Promise
 
 // The deck owns the mix. Each accent uses the same gain, filter and mute
 // downstream as the event that triggered it, with no second transport.
-type Tape = ReturnType<typeof glassTape>
-export function nightGlass(nodes: VoiceNodes, original: Tape, marsh: Tape) {
+export function nightGlass(nodes: VoiceNodes, tapes: ReturnType<typeof glassTape>) {
+  const original = tapes?.original, marsh = tapes?.marsh
   const { ctx } = nodes
   const output = noteOutputs(nodes)
   let bank = original, percent = 0, phase = 0, kit = 0
@@ -68,10 +73,12 @@ export function nightGlass(nodes: VoiceNodes, original: Tape, marsh: Tape) {
   }
   return {
     play,
-    update(value: number, selection = 0, sound = 0) {
-      percent = value
+    select(selection: number, sound: number) {
       bank = selection >= .5 ? marsh : original
       kit = Math.round(sound)
+    },
+    update(value: number) {
+      percent = value
       ready = percent && !bank.tape ? bank.load() : undefined
       drumReady = kit && !marsh.tape && !(percent && bank === marsh) ? marsh.load() : undefined
     },

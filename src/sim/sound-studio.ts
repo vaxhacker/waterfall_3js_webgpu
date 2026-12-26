@@ -119,7 +119,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, glass: glassTape(ctx, read), marsh: glassTape(ctx, read, true), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
 }
 
@@ -267,7 +267,7 @@ export function createStudio(
   const recording = waterStrip(inputs.Field)
   const water = falls.inlet
   const noise = library.noise
-  const glass = nightGlass(nodes, library.glass, library.marsh)
+  const glass = nightGlass(nodes, library.glass)
   const percussion = createPercussion(nodes, noise, inputs.Rings, glass)
   const infinity = createInfinity(nodes, inputs.Infinity, timeline)
   const sequencer = createSequencer(nodes, inputs.Synth, edge, glass)
@@ -527,7 +527,8 @@ export function createStudio(
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
     const s = harmony(scene, currentBar)
     design = s
-    glass.update(s.audioNightGlass, s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
+    glass.select(s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
+    glass.update(s.audioNightGlass)
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)

@@ -31,7 +31,7 @@ async function checkBank(page, source, marsh) {
       const first = createStudio(ctx, ctx.createGain(), bank)
       first.update(1, 1, defaults, 0)
       await first.ready
-      const selected = marsh ? bank.marsh : bank.glass
+      const selected = marsh ? bank.glass.marsh : bank.glass.original
       const cold = !selected.tape
       first.update(1, 1, { ...defaults, audioNightBank: Number(marsh), audioNightGlass: 80 }, 0)
       await first.ready

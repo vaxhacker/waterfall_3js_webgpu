@@ -5,9 +5,12 @@ import { mkdir } from 'node:fs/promises'
 // Isolate Classic's kick on the real Drums strip. The second kick falls
 // on beat 3. The first note in bar 2 must retain its original level.
 async function checkSound(page, host) {
-  // Use the procedural fallback. This test needs no sound files.
+  // Keep the water on procedural fallback. Only explicit kit choices need the tape.
   const block = route => route.fulfill({ status: 204 })
   await page.route('**/audio/*.wav', block)
+  const tape = '**/audio/marsh-radio.mp3'
+  const load = route => route.fulfill({ path: 'public/audio/marsh-radio.mp3', contentType: 'audio/mpeg' })
+  await page.route(tape, load)
   try {
     await host.evaluate(el => {
       el.settings = {
@@ -50,6 +53,14 @@ async function checkSound(page, host) {
         assert.ok(Math.abs(a[key] - b[key]) < 1e-5, key)
     }
     samePeaks(await render(), original)
+    for (const audioBreakKit of [1, 2]) {
+      const kit = { audioBreakKit, audioNightGlass: 0 }
+      const sample = await render(kit)
+      assert.ok(sample.third > .001 && sample.peak < 1 && sample.silent)
+      assert.ok(Math.abs(sample.third - original.third) > 1e-5, 'sample replaces the synth kick')
+      assert.equal((await render({ ...kit, audioBreakVelocity3: 0 })).third, 0)
+      assert.equal((await render({ ...kit, audioMixDrumsMute: 1 })).peak, 0)
+    }
     await velocity.focus()
     await host.getByRole('button', { name: 'Edit value · Beat 3 velocity' }).click()
     const input = host.getByLabel('Exact value · Beat 3 velocity')
@@ -79,7 +90,10 @@ async function checkSound(page, host) {
     assert.ok(dense.silent && dense.peak > .1 && dense.peak < 1)
     console.log('Rivet kick peaks at 0 / 50 / 100% velocity', silent.third, soft.third, original.third,
       'independent Wood peak', wood.peak, 'full kit peak', dense.peak)
-  } finally { await page.unroute('**/audio/*.wav', block) }
+  } finally {
+    await page.unroute(tape, load)
+    await page.unroute('**/audio/*.wav', block)
+  }
 }
 
 async function checkLayout(host, pictures) {
