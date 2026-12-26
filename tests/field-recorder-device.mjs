@@ -319,8 +319,10 @@ export async function checkFieldRecorder(page) {
     await take.press('End')
     await take.press('Enter')
     for (let index = takesOnTape.length; index >= 7; index--) {
-      const { name } = takesOnTape[index - 1]
+      const { name, mix, channels } = takesOnTape[index - 1]
       await host.locator('.source').getByText(name).waitFor()
+      const rate = channels === 4 ? '48 kHz · 240k' : mix ? '32 kHz · 224k' : '48 kHz · 224k'
+      assert.ok((await host.locator('.format').textContent()).includes(rate), name)
       assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[index][0])
       await take.click()
       await take.press('ArrowUp')
