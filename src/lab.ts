@@ -1,3 +1,4 @@
+import { GeometryBudget, loadGeometry, originalScale, saveGeometry, type GeometryOptions } from './sim/geometry-detail'
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
@@ -105,6 +106,15 @@ export class Lab {
   readonly programFade = new ProgramFade()
   limitsSaved = true
   reflectionsSaved = true
+  readonly geometry = new GeometryBudget()
+  geometrySaved = true
+  setGeometry(value: GeometryOptions) {
+    if (this.recordSize) return
+    this.geometry.configure(value)
+    this.geometrySaved = saveGeometry(value)
+    this.invalidate()
+    this.onStats()
+  }
   liteStart = false
   fit: AutoFit | undefined
   private measuredScene = -1
@@ -694,6 +704,7 @@ export class Lab {
       if (this.compact) this.opening = mobileStart()
       const recover = this.opening?.begin()
       const saved = loadLimits()
+      this.geometry.configure(loadGeometry())
       this.budget.halfReflections = loadHalfReflections()
       this.handheld = handheldScreen()
       const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
@@ -1299,6 +1310,7 @@ export class Lab {
       signal.throwIfAborted()
       await device.queue.onSubmittedWorkDone()
       signal.throwIfAborted()
+      if (this.renderer) this.renderer.geometryScale = this.geometry.scale(true)
       return await renderPhoto(
         device, plan,
         (image, offset) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail }),
@@ -1428,6 +1440,7 @@ export class Lab {
     else this.spatial?.clear()
     const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
     // Stills, fixed-size recordings and scored tests keep the full reflection.
+    renderer.geometryScale = this.stats.onFrame ? originalScale : this.geometry.scale(!!this.capture || !!this.recordSize)
     renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
     renderer.finishTrees = !!this.capture
     renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
@@ -1908,6 +1921,11 @@ export class Lab {
           }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
+        if (settled && !this.sim.paused && !document.hidden && !this.rest.resting && !this.recordSize &&
+          !this.capture && !this.stats.onFrame && !this.stage.blending && !this.lookCompiled) {
+          const { target, fps } = this.budget.limits
+          this.geometry.sample(this.fps, target, fps)
+        }
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)

@@ -127,7 +127,7 @@ const propCatalog: readonly SceneProp[] = [
     fragment: 'floraFS',
     instances: (s) => s.fungi + s.tendrils,
     meshLevel: pondDetail,
-    geometry: { indices: level => shroomIndices(level === 2 ? 'ultra' : level === 1 ? 'high' : 'low') },
+    geometry: { indices: level => shroomIndices(level === 3 ? 'grove' : level === 2 ? 'ultra' : level === 1 ? 'high' : 'low') },
   },
   {
     id: 'lilies',
@@ -269,6 +269,38 @@ export const mushroomProp = propNamed('grove'), sporeProp = propNamed('spore')
 /** The pass that a window with its own tank borrows. */
 export const seaProp = propNamed('reef')
 
+interface PlantView {
+  roots: Float32Array
+  eye: { x: number; y: number; z: number }
+  pixels: number
+}
+
+// Pines encode density in firstVertex. Fungi share the indexed SHROOMZ
+// lattice. Both use firstInstance so their placement and species stay fixed.
+function plantGrid(pass: GPURenderPassEncoder, s: Settings, view: PlantView, pine: boolean, count: number,
+  drawGrove: (detail: number, start: number, count: number) => void) {
+  const { roots, eye, pixels } = view
+  const levelAt = (i: number) => {
+    const site = pine ? s.palms + (i + s.pineSeed) % Math.max(1, 16 - s.palms) : 16 + i % 16
+    const k = 4 * Math.floor(site)
+    const h = pine ? s.pineHeight : s.fungusSize
+    const distance = Math.hypot(eye.x - roots[k]!, eye.y - roots[k + 1]! - .5 * h, eye.z - roots[k + 2]!)
+    const size = h * pixels / Math.max(.15, distance)
+    return pine ? (size > 420 ? 2 : 1) : size > 320 ? 3 : size > 85 ? 2 : 1
+  }
+  let first = 0, previous = 0
+  for (let i = 0; i <= count; i++) {
+    const level = i === count ? 0 : levelAt(i)
+    if (level === previous) continue
+    if (previous) {
+      if (pine) pass.draw(6 * (64 + 8 * 84 * previous), i - first, (previous - 1) * 16384, first)
+      else drawGrove(previous, first, i - first)
+    }
+    first = i
+    previous = level
+  }
+}
+
 export class PropPass {
   private readonly meshes = new Map<string, { vertices: GPUBuffer | undefined; indices: GPUBuffer | undefined }>()
   constructor(
@@ -306,13 +338,23 @@ export class PropPass {
     }
   }
   draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation,
-    without?: string) {
+    without?: string, plants?: PlantView) {
     for (const item of this.catalog) {
       if (mirror && item.submerged || item.id === without) continue
       const count = item.instances(settings, sim)
       if (count <= 0) continue
       const pipeline = this.pipeline(item)
       pass.setPipeline(variant ? variant(pipeline) : pipeline)
+      if (plants && (item.id === 'grove' || item.id === 'evergreen')) {
+        const base = item.meshLevel?.(settings, level) ?? 0
+        plantGrid(pass, settings, plants, item.id === 'evergreen', Math.floor(count), (detail, first, instances) => {
+          const grid = this.mesh(item, settings, Math.max(base, detail === 1 ? 0 : detail))
+          if (typeof grid === 'number' || !grid.indices) throw Error('Missing indexed mushroom grid')
+          pass.setIndexBuffer(grid.indices, 'uint32')
+          pass.drawIndexed(grid.indices.size / 4, instances, 0, 0, first)
+        })
+        continue
+      }
       const mesh = this.mesh(item, settings, item.meshLevel?.(settings,level) ?? 0)
       if (typeof mesh === 'number') pass.draw(mesh, count)
       else {

@@ -430,7 +430,7 @@ fn mushroomBump(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
   occlusion=mix(cover,occlusion,cap);
   rough=mix(.68,finish,face);
   albedo=mix(stalk,paint,cap)*(.805+.195*grain+.083*fleck+.077*pores);
-  relief=(.52+.84*r)*g.alien.y*(tooth+rib*folds*gill+.00025*(fiber-.5)*(1.-cap));
+  relief=(.52+.84*r)*g.alien.y*(tooth+rib*(1.+.25*g.geometry.y)*folds*gill+.00025*(fiber-.5)*(1.-cap));
  }
  var n=normalize(normal+vec3f(1.e-10));
  n*=select(-1.,1.,dot(n,view)>0.);

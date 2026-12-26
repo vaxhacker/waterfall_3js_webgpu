@@ -955,6 +955,10 @@ On a 16∶9 display, **Detail 30** can shade 1286 × 724 pixels and reconstruct 
 
 For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%, the scene shades about 45% of the output pixels. A display pass rebuilds edges across the complete image, including both views during a transition. Lit controls keep their normal resolution. Lower sharpness if fine spray sparkles. Choose **Native** to skip reconstruction. A benchmark score at 1080p or 4K requires native rendering.
 
+In **Performance → Graphics**, turn on **Virtualized Geometry** and move the camera toward a fern or boulder. **Geometry Detail** controls how far the finer meshes reach. **Micro Detail** adjusts small features such as leaf ridges, spray highlights, mushroom gills and moss strands. Both sliders start at 75%. The scene still controls which plants grow and where.
+
+**Adaptive Performance** eases detail when the frame rate stays below target and restores it gradually without moving the sliders. Turn it off for a fixed comparison. Photos and fixed-size recordings use your chosen detail levels. Benchmark runs use the original geometry for comparable scores. These choices stay on this device across scenes and profiles. Virtualized Geometry starts off.
+
 **Ultra pool reflections** starts at **Full size**. **Half size (faster)** saves graphics time on Ultra, but fine reflected detail such as grass and leaves looks softer. High and Low already draw smaller reflections and do not change. Photos, screenshots, fixed-size recordings and scored tests always use full size. The choice is saved on this device, apart from the profile. Auto fit and the profiles leave it alone, and scene links never carry it.
 
 The panel shows the actual size next to the effective quality. **Render** keeps the requested scene settings, so you can edit and share a 4K scene from a smaller screen. Quick PNG and video use the local cap. [Photo](#print-a-frozen-frame) has a separate size and GPU budget. Finish recording before changing it. Only benchmarks that fit within the limits are offered. **Quick check** stays available for an unscored run.

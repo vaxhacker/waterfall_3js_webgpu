@@ -17,7 +17,7 @@ section {
   padding-top: 14px;
   margin-top: 14px;
 }
-.profile, .limits, .scaling {
+.profile, .limits, .scaling, .geometry {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 18px;
@@ -85,6 +85,11 @@ fieldset > small { margin-top: 4px; display: block; }
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 5px 10px;
+}
+.geometry { margin-top: 6px; }
+.geometry label:has(:disabled) { opacity: .6; }
+@container (max-width: 330px) {
+  .geometry { grid-template-columns: minmax(0, 1fr); }
 }
 .sharpness b { font-weight: 500; }
 input { accent-color: var(--aqua); margin: 0; }

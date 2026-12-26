@@ -994,7 +994,12 @@ fn bankSkyFill(p:vec3f)->f32 {
         let facet=sheet*inverseSqrt(max(1e-20,dot(sheet,sheet)));
         let face=select(facet,-facet,dot(facet,view)<0.);
         let fold=clamp(3.*v.local.y,-1.,1.);
-        let rolled=normalize(face+w*(.31*fold+.09*(fine-.5))+vec3f(0.,.32,0.));
+        // Parallel veins stay attached as grass bends. Suppress them
+        // before their spacing falls below two pixels.
+        let veins=g.geometry.y*(1.-smoothstep(.018,.064,span.y));
+        let ridge=veins*sin(44.*v.local.y+1.3*blotch);
+        color*=1.+.055*ridge;
+        let rolled=normalize(face+w*(.31*fold+.09*(fine-.5)+.105*ridge)+vec3f(0.,.32,0.));
         let unresolved=select(smoothstep(.43,1.43,span.y),smoothstep(.2,.8,span.y),kind==11);
         n=normalize(mix(rolled,n,select(.17,.75,kind<=9||kind==11)*unresolved));
       }else if(hemp){
@@ -1703,6 +1708,21 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     let hue=mix(vec3f(.49,.86,.48),vec3f(1.14,1.12,.66),broad);
     albedo*=mix(hue,vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z+.6*(fine-.5)));
     rough=.42;
+    // Trace the ridges in the actual leaf photograph. Fade them as the
+    // source texels get smaller and ignore samples across cutout edges.
+    let close=g.geometry.y*(1.-smoothstep(.002,.012,footprint));
+    if(close>0.){
+      let stepUV=exp2(max(0.,lod))/2048.;
+      let right=material(v.uv+vec2f(stepUV,0.),id,lod);
+      let up=material(v.uv+vec2f(0.,stepUV),id,lod);
+      let ridge=(tex.gg-vec2f(right.g,up.g))*vec2f(right.a,up.a);
+      n=surfaceNormal(dx,dy,ds,dt,n,vec3f(ridge*close*1.8,1.));
+      let spray=maskFilm(p,broad,footprint);
+      let damp=close*sat(max(wet,spray));
+      albedo*=1.-.14*damp;
+      rough=mix(rough,.18,damp);
+      wet=max(wet,close*spray);
+    }
   }else if(glacier){
     wet=max(wet,shelfFilm(p,fine,footprint));
     let frost=glacierSurface(p,v.n,footprint);
@@ -1712,7 +1732,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     snow=frost.snow;
   }else{
     let tangent=material(v.uv,min(id+1,6),lod).rgb*2.-1.;
-    let bump=vec3f(tangent.xy*g.finishDetail.x*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
+    let relief=1.+.55*g.geometry.y*(1.-smoothstep(.001,.014,footprint));
+    let bump=vec3f(tangent.xy*g.finishDetail.x*relief*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
     n=surfaceNormal(dx,dy,ds,dt,normalize(v.n),bump);
     if(sillRock){lipWet=sillFilm(p,broad,fine,footprint).x;}
     wet=max(wet,max(lipWet,shelfFilm(p,fine,footprint)));

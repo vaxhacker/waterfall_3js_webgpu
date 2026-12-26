@@ -10,6 +10,7 @@ import {
   profileNames,
   unrestricted,
 } from '../sim/device-budget'
+import { standardGeometry, type GeometryOptions } from '../sim/geometry-detail'
 import { frameTargets } from '../sim/performance'
 import { detail } from '../sim/settings'
 import { emit } from './events'
@@ -43,6 +44,8 @@ const formatRate = (n: number) => (n ? n + ' FPS' : 'Off')
 export class DeviceLimitsPanel extends LitElement {
   static override properties = {
     limits: { attribute: false },
+    geometry: { attribute: false },
+    geometrySaved: { attribute: false },
     halfReflections: { attribute: false },
     reflectionsSaved: { attribute: false },
     automatic: { type: Boolean },
@@ -56,6 +59,8 @@ export class DeviceLimitsPanel extends LitElement {
   }
   static override styles = [...foundation, controls, style]
   declare limits: DeviceLimits
+  declare geometry: GeometryOptions
+  declare geometrySaved: boolean
   declare halfReflections: boolean
   declare reflectionsSaved: boolean
   declare actual?: string
@@ -71,6 +76,8 @@ export class DeviceLimitsPanel extends LitElement {
     super()
     this.limits = unrestricted
     this.saved = this.reflectionsSaved = true
+    this.geometry = standardGeometry
+    this.geometrySaved = true
     this.halfReflections = false
   }
 
@@ -180,6 +187,36 @@ export class DeviceLimitsPanel extends LitElement {
   }
 
   // A picture choice, not a limit. Profiles and Auto fit leave it alone.
+  private geometryControls() {
+    const value = this.geometry
+    const change = (patch: Partial<GeometryOptions>) => {
+      if (!this.locked) emit(this, 'geometry-change', { ...value, ...patch })
+    }
+    const slider = (key: 'detail' | 'micro', label: string, hint: string) => html`
+      <label class="sharpness" title=${hint}>
+        <span>${label}<b>${value[key]}%</b></span>
+        <input type="range" min="0" max="100" step="1" aria-label=${label} aria-description=${hint}
+          .value=${String(value[key])} ?disabled=${!value.enabled}
+          @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+      </label>`
+    return html`<section aria-label="Geometry">
+      <div class="effects">
+        <label><input type="checkbox" .checked=${value.enabled}
+          @change=${(e: Event) => change({ enabled: (e.currentTarget as HTMLInputElement).checked })}>
+          Virtualized Geometry</label>
+        <label title="Ease detail when frames fall behind the target, then recover gradually.">
+          <input type="checkbox" .checked=${value.adaptive} ?disabled=${!value.enabled}
+            @change=${(e: Event) => change({ adaptive: (e.currentTarget as HTMLInputElement).checked })}>
+          Adaptive Performance</label>
+      </div>
+      <div class="geometry">
+        ${slider('detail', 'Geometry Detail', 'How far from the camera to keep finer plant and rock meshes.')}
+        ${slider('micro', 'Micro Detail', 'Fine leaf surfaces, spray highlights, mushroom gills and moss strands.')}
+      </div>
+      <small>Refine nearby plants and rocks as you move closer. ${this.geometrySaved ? 'Applies to all scenes on this device.' : 'This tab only.'}</small>
+    </section>`
+  }
+
   private reflections() {
     const hint = 'Choose how sharply Ultra draws the pool reflection. Photos, screenshots and scored tests always use full size.'
     return html`<section class="reflections" aria-label="Pool reflections">
@@ -232,6 +269,7 @@ export class DeviceLimitsPanel extends LitElement {
         )}
       </section>
       ${this.scaling()}
+      ${this.geometryControls()}
       ${this.reflections()}
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>
