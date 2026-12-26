@@ -651,6 +651,38 @@ test('sound effects change their order, and a verse its words', async () => {
   for (const input of [{ verse }, { verse, rest: [words.length + 1] }, { verse, rest: [1], repeat: [1] }, { verse: 'Nothing', rest: [1] }]) assert.ok((await use('edit_verse', input)).error)
 })
 
+test('the verse selector rounds like the player for both reading and editing', async () => {
+  const { use } = shell()
+  const { verses } = await use('read_verse')
+  for (const value of [0.49, 0.5, verses.length - 1.25]) {
+    const change = await use('change_settings', { settings: { audioScriptureCut: value } })
+    assert.equal(change.error, undefined)
+    const selected = verses[Math.round(value)]
+    assert.equal((await use('read_verse')).verse, selected)
+    assert.equal((await use('edit_verse', { repeat: [1] })).verse, selected)
+    assert.equal((await use('read_verse', { verse: selected })).words[0].plays, 'Repeat')
+  }
+})
+
+test('a picked landing uses the last title word until a word is chosen', async () => {
+  const { host, use } = shell()
+  host.settings = { ...host.settings, audioScriptureCut: 0, audioScriptureLand: 2 }
+  // The first reading has a title that ends on word seven.
+  assert.equal((await use('read_verse')).landingWord, 7)
+  assert.equal((await use('edit_verse', { repeat: [1] })).landingWord, 7)
+  assert.equal((await use('edit_verse', { landing_word: 2 })).landingWord, 2)
+  assert.equal((await use('read_verse')).landingWord, 2)
+})
+
+test('first and last landing choices round before they override a picked word', async () => {
+  const { host, use } = shell()
+  const { words } = await use('edit_verse', { landing_word: 2 })
+  for (const [setting, expected] of [[0.25, 1], [0.5, words.length], [1.25, words.length], [1.5, 2]]) {
+    host.settings = { ...host.settings, audioScriptureLand: setting }
+    assert.equal((await use('read_verse')).landingWord, expected)
+  }
+})
+
 test('scenes morph, step and are made up', async () => {
   const { calls, use } = shell()
   await use('morph_scene', { scene: presets[3].name, seconds: 6 })

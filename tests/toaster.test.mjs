@@ -330,6 +330,44 @@ test('a beat belongs to the mix clock and never to a particular mounted view', (
   assert.equal(mix.passTime, 7)
 })
 
+test('a one-shot beat move can start on the frame where the wait ends', () => {
+  for (const start of [0, 1]) {
+    const mix = create()
+    mix.seek(start)
+    mix.readBeat = () => ({ tick: 3, tempo: 120 })
+    mix.switchTo({ name: 'Across', beats: 1 })
+    mix.play()
+    assert.equal(mix.waiting, true)
+    assert.equal(mix.advance(.125), true)
+    assert.equal(mix.waiting, false)
+    assert.equal(mix.position, start)
+    assert.equal(mix.running, true)
+    mix.advance(.125)
+    assert.equal(mix.position, start ? .75 : .25)
+    mix.advance(.375)
+    assert.equal(mix.position, 1 - start)
+    assert.equal(mix.running, false)
+  }
+})
+
+test('a beat move from B survives rounding at the starting end', () => {
+  const mix = create()
+  mix.seek(1)
+  mix.readBeat = () => ({ tick: 3, tempo: 125 })
+  mix.switchTo({ name: 'Across', beats: 1 })
+  mix.play()
+  // Six 20 ms frames cover the wait, leaving a fraction too small to move off B.
+  for (let i = 0; i < 6; i++) mix.advance(.02)
+  assert.equal(mix.waiting, false)
+  assert.equal(mix.running, true)
+  assert.equal(mix.position, 1)
+  mix.advance(.02)
+  assert.ok(mix.position < 1)
+  for (let i = 0; i < 3; i++) mix.advance(.2)
+  assert.equal(mix.position, 0)
+  assert.equal(mix.running, false)
+})
+
 test('a stopped, manually moved or replaced mix cannot start a queued beat later', () => {
   for (const command of [
     m => m.stop(), m => m.take(), m => m.seek(.2), m => m.follow(.72), m => m.clearSwitcher(),

@@ -45,6 +45,13 @@ export interface WordMarks {
   states: readonly number[]
 }
 
+/** The word number on the bar, counted from zero. Until a word is picked,
+ * the last word of the title lands there. */
+export function landingIndex(line: ScriptureLine, marks: WordMarks, choice: number) {
+  const landing = Math.round(choice), last = line.words.length - 1
+  return Math.min(last, landing === 0 ? 0 : landing === 1 ? last : marks.land ?? line.subject.at(-1)!)
+}
+
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 /** One group of letters for each reading that was changed, split by dots: the
  * reading, the picked word or A for none, then three words to a letter. */
