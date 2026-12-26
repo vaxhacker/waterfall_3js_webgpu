@@ -1,0 +1,61 @@
+// Workers usually emit a few KB. A failing comparison can print hundreds of
+// MB, even on one line. Keep that output intact without making it a JS string.
+import { randomUUID } from 'node:crypto'
+import { closeSync, openSync, readSync } from 'node:fs'
+import { mkdir, open } from 'node:fs/promises'
+import { join } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
+
+export async function readTap(stream, folder = '.cache', limit = 4 * 1024 * 1024) {
+  const chunks = []
+  let size = 0
+  let file, path
+  try {
+    for await (const chunk of stream) {
+      size += chunk.length
+      if (!file && size > limit) {
+        await mkdir(folder, { recursive: true })
+        path = join(folder, `test-output-${randomUUID()}.tap`)
+        file = await open(path, 'wx', 0o600)
+        await file.writeFile(Buffer.concat(chunks))
+        chunks.length = 0
+      }
+      if (file) await file.writeFile(chunk)
+      else chunks.push(chunk)
+    }
+  } finally {
+    await file?.close()
+  }
+  return path ? { path } : Buffer.concat(chunks, size).toString()
+}
+
+// Emit only the top-level results and totals from a large report. This runs
+// between jobs, so two workers cannot interleave their TAP blocks. Bound
+// individual lines too, including binary diffs printed without a newline.
+export function* tapResults({ path }) {
+  yield `# Full worker output saved to ${path}`
+  const fd = openSync(path, 'r')
+  const buf = Buffer.allocUnsafe(64 * 1024)
+  const decoder = new StringDecoder('utf8')
+  const result = /^(?:1\.\.\d+$|(?:not )?ok \d+\b|# (?:tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) \d+)/
+  let line = ''
+  try {
+    while (true) {
+      const bytes = readSync(fd, buf)
+      const part = bytes ? decoder.write(buf.subarray(0, bytes)) : decoder.end() + '\n'
+      let start = 0
+      while (start < part.length) {
+        const end = part.indexOf('\n', start)
+        const stop = end < 0 ? part.length : end
+        if (line.length < 8192) line += part.slice(start, Math.min(stop, start + 8192 - line.length))
+        if (end < 0) break
+        if (result.test(line)) yield line
+        line = ''
+        start = end + 1
+      }
+      if (!bytes) break
+    }
+  } finally {
+    closeSync(fd)
+  }
+}

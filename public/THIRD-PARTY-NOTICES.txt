@@ -158,7 +158,7 @@ from August 2008. Converted to 32 kHz 16-bit PCM.
 https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg
 
 Optional Field recorder takes
-All four recordings were released by their makers under CC0 1.0.
+All five recordings were released by their makers under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
 These stereo excerpts use the high-quality Freesound player files.
 Each was trimmed to 24 seconds, high-pass filtered at 30 Hz, level matched,
@@ -186,6 +186,13 @@ audio/field/canopy.mp3 • Canopy rain
 00:46–01:10
 https://freesound.org/people/Cinetony/sounds/620488/
 https://cdn.freesound.org/previews/620/620488_5985747-hq.mp3
+
+audio/field/garden.mp3 • Garden at dawn
+“Garden at Dawn Warsaw Suburbs 2” by MaciekKubera, 4 March 2025,
+02:06–02:30 from the stereo player file. Original recorded June 2013
+with a Sony MS5 (90° front) and Zoom H4n (120° rear).
+https://freesound.org/people/MaciekKubera/sounds/790889/
+https://cdn.freesound.org/previews/790/790889_2332564-hq.mp3
 
 The four room responses below come from the University of York OpenAIR library.
 Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/

@@ -17,7 +17,7 @@ section {
   padding-top: 14px;
   margin-top: 14px;
 }
-.profile, .limits, .scaling {
+.profile, .limits, .scaling, .geometry {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 18px;
@@ -86,6 +86,11 @@ fieldset > small { margin-top: 4px; display: block; }
   align-items: center;
   gap: 5px 10px;
 }
+.geometry { margin-top: 6px; }
+.geometry label:has(:disabled) { opacity: .6; }
+@container (max-width: 330px) {
+  .geometry { grid-template-columns: minmax(0, 1fr); }
+}
 .sharpness b { font-weight: 500; }
 input { accent-color: var(--aqua); margin: 0; }
 input[type=range] {
@@ -130,6 +135,28 @@ input:disabled { cursor: default; }
 }
 .effects input { width: 16px; height: 16px; flex: none; }
 
+/* Keep quality and scaling together. Geometry and water share the second
+   column on a desktop, leaving the effects switches below both. */
+@container (min-width: 850px) {
+  fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .detail {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    padding-left: 22px;
+    border-left: var(--ui-stroke);
+  }
+  .detail section:first-child { border: none; margin: 0; padding: 0; }
+  fieldset > section[aria-labelledby], fieldset > small { grid-column: 1 / -1; }
+  .limits { gap: 7px; }
+  .limits select { padding-inline: 6px; }
+  section { margin-top: 10px; padding-top: 10px; }
+  .reflections { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .reflections label { grid-template-columns: minmax(0, 1fr); }
+}
 @container (max-width: 530px) {
   .profile, .scaling, .limits {
     grid-template-columns: repeat(2, minmax(0, 1fr));

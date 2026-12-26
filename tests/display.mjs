@@ -5,7 +5,11 @@ import { strict as assert } from 'node:assert'
 // compositor. Compare absolute luminance after decoding extended sRGB.
 export async function checkDisplay(page) {
   const post = await readFile('src/gpu/post.wgsl', 'utf8')
-  const shader = post.slice(post.indexOf('fn outputSRGB('), post.indexOf('@fragment fn finish('))
+  // The lens and objective functions after plateShift rely on scene uniforms.
+  const first = post.indexOf('fn outputSRGB(')
+  const end = post.indexOf('fn magnifiedUV(')
+  assert.ok(first >= 0 && end > post.indexOf('fn plateShift(') && end > first)
+  const shader = post.slice(first, end)
   const ramps = await page.evaluate(async (source) => {
     const adapter = await navigator.gpu.requestAdapter()
     const device = await adapter.requestDevice()

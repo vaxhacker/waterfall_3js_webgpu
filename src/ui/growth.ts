@@ -49,6 +49,7 @@ export const growthBank: ParameterBankSpec = {
         'growthWet',
         'mossSpread',
         'mossSpeed',
+        'mossPlacement',
         'mossHabitat',
         'mossDry',
         'mossKind',

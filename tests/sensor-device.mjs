@@ -149,7 +149,84 @@ async function measure(page, name) {
   return [result.width, result.height]
 }
 
+export async function checkRoutingMatrix(page) {
+  const prior = page.viewportSize()
+  await page.setViewportSize({ width: 960, height: 860 })
+  await mount(page)
+  const ui = device(page)
+  const targets = ui.locator('input-targets[matrix]')
+  const source = targets.getByLabel('Matrix source')
+  const target = targets.getByLabel('Target', {exact:true})
+  const row = key => targets.locator('.connection').filter({has:page.locator('[data-edit="' + key + '"]')})
+  const snapshot = () => page.evaluate(() => {
+    const {routes, routeAmounts, chainLanes} = window.survey.settings
+    return {routes, routeAmounts, chainLanes}
+  })
+  const add = async key => {
+    const lane = await source.inputValue()
+    await button(page,'Add target').click()
+    await target.selectOption(key)
+    assert.equal(await targets.locator('sidechain-fields select').inputValue(), lane)
+    assert.equal((await snapshot()).routes[key] & 16, 0)
+    await targets.getByRole('button',{ name:/^Add .* connection$/ }).click()
+    await row(key).waitFor()
+    assert.equal((await snapshot()).chainLanes[key] ?? 0, Number(lane))
+    assert.equal(await source.inputValue(),lane)
+  }
+  try {
+    await ui.getByRole('tab', {name:'Matrix'}).click()
+    await source.selectOption({label:'Wind level'})
+    await add('spray')
+    await add('mist')
+    assert.equal((await snapshot()).routes.spray,17)
+    await row('spray').getByRole('slider').press('Home')
+    const before = await snapshot()
+    assert.deepEqual(before.routeAmounts.spray,{1:-.12,16:-1})
+    const exact = row('mist').getByRole('button',{name:/^Type /})
+    const number = row('mist').getByRole('spinbutton')
+    await exact.click()
+    await number.fill('21.5')
+    await number.press('Escape')
+    assert.deepEqual(await snapshot(),before)
+    await exact.click()
+    await number.fill('21.5')
+    await number.press('Enter')
+    assert.equal((await snapshot()).routeAmounts.mist[16],.215)
+    await source.selectOption({label:'Impact trigger'})
+    await button(page,'Add target').click()
+    assert.ok(await target.locator('[value=spray]').isDisabled())
+    await targets.getByRole('button',{name:/Back to targets/}).click()
+    await add('flow')
+    await source.selectOption({label:'Hue trigger'})
+    await button(page,'Add target').click()
+    assert.equal(await target.locator('[value=audioSynth]').count(),0)
+    await targets.getByRole('button',{name:/Back to targets/}).click()
+    await add('audioRoar')
+    for (const [label,key] of [['Grain burst','ripple'],['Grain pitch','bloom'],['Combined','audioSynth']]) {
+      await source.selectOption({label})
+      await add(key)
+    }
+    assert.equal(await targets.locator('.connection').count(),7)
+    assert.equal(await targets.locator('.connection meter').count(),4)
+    await page.locator('#sensor-test').screenshot({path:'.cache/modulation-matrix.png'})
+    await page.setViewportSize({width:320,height:740})
+    for (const item of [targets, row('spray'), row('spray').locator('route-amount')])
+      assert.ok(await item.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    await page.locator('#sensor-test').screenshot({path:'.cache/modulation-phone.png'})
+    await row('spray').getByRole('button',{name:/Remove/}).click()
+    assert.equal((await snapshot()).routes.spray,1)
+    await button(page,'Undo Remove Spray').click()
+    assert.equal((await snapshot()).routes.spray,17)
+    assert.deepEqual((await snapshot()).routeAmounts.spray,before.routeAmounts.spray)
+    assert.equal(await page.evaluate(() => window.survey.attempts),0)
+  } finally {
+    await remove(page)
+    await page.setViewportSize(prior)
+  }
+}
+
 export async function checkSensor(page, browser, source) {
+  await checkRoutingMatrix(page)
   const prior = page.viewportSize()
   await page.setViewportSize({width:1100,height:1000})
   const sizes = {}

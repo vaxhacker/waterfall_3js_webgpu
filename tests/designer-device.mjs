@@ -103,14 +103,18 @@ export async function checkDesigner(page) {
         // Hold a real completed animation frame until after a drag. The
         // new camera must respond immediately and reject the stale bitmap.
         await host.evaluate(el => {
-          const worker = el.shadowRoot.querySelector('designer-screen').raster.worker
+          const raster = el.shadowRoot.querySelector('designer-screen').raster
+          const worker = raster.worker
           const show = worker.onmessage
           worker.onmessage = function (event) {
+            // The worker has finished. Do not time the test's deliberate hold
+            // as a worker stall. The real handler still clears the pending job.
+            window.clearTimeout(raster.timeout)
             this.onmessage = show
             el.deliver = () => {
               show.call(this, event)
               delete el.deliver
-              return event.data.width
+              return event.data.image.width
             }
           }
           el.transit.advance(el.settings, 0.15, 11, 1)
@@ -127,6 +131,22 @@ export async function checkDesigner(page) {
       await page.mouse.move(1, 1)
       await settle()
       assert.equal(await host.evaluate(el => el.transfers), 1, 'no repeat transfers for a held strip')
+      // Narrow windows still animate off the main thread. A resize itself
+      // paints immediately. The following transit tick belongs to the worker.
+      const width = await host.evaluate(el => {
+        const before = el.style.width
+        el.style.width = '368px'
+        return before
+      })
+      await settle()
+      assert.ok((await canvas.boundingBox()).width < 460)
+      await host.evaluate(el => el.transit.advance(el.settings, 0.12, 11, 1))
+      await page.waitForFunction(() => {
+        const app = document.getElementById('designer-test')
+        return app.transfers > 1 && !app.shadowRoot.querySelector('designer-screen').raster.present
+      })
+      await host.evaluate((el, value) => { el.style.width = value }, width)
+      await settle()
       await host.evaluate(el => { el.style.display = 'none' })
       await page.waitForFunction(() =>
         !document.getElementById('designer-test').shadowRoot.querySelector('designer-screen').raster.worker,
@@ -307,11 +327,8 @@ export async function checkDesigner(page) {
     assert.equal(await read('lip'), 1.06)
     const sidechain = control('button', 'Sidechain · Lip width')
     await sidechain.press('ArrowDown')
-    const popover = control('group', 'Sidechain mapping · Lip width')
-    await popover.waitFor({ state: 'visible' })
-    const box = await popover.boundingBox()
-    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'SC editor fits the viewport')
-    await page.keyboard.press('Escape')
+    assert.equal(await control('group', 'Sidechain mapping · Lip width').count(), 0)
+    assert.deepEqual(await host.evaluate(el => el.maps.at(-1)), { key: 'lip', bit: 16 })
     await toggleSidechain(sidechain)
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
     // Rock under the falls is cut to their width, so modulation rests there.
@@ -327,9 +344,10 @@ export async function checkDesigner(page) {
     await free.press('ArrowDown')
     assert.equal(await maps(), mapping, 'nothing connects')
     assert.equal(await control('group', 'LFO A mapping · Lip width').count(), 0)
-    assert.match(await mapped.getAttribute('aria-description'), /rests here.*Click to disconnect\.$/)
+    assert.match(await mapped.getAttribute('aria-description'), /rests here/)
     assert.equal(await mapped.getAttribute('aria-disabled'), null)
     await mapped.click()
+    await control('button', 'Disconnect').click()
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 2 })
     // The rock leads the water, so the dials that shape a free fall rest and say so.
     const rests = (key) => host.evaluate((el, key) => el.shadowRoot.querySelector('designer-screen').parentElement.parentElement

@@ -10,7 +10,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Choose their motion and drips on a printed record sleeve, or open Dials for all 79 settings.
 
-**[DRYFT](DRYFT.md)** places fog and mist by handles in a glass chamber and mixes ash, embers, pollen, fireflies and glitter in eight glass tubes. Each tube shows what is set, what is in the air and why a layer is missing.
+**[DRYFT](DRYFT.md)** mixes fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat. Drag the handles in the glass to move fog and shape the mist and embers. Each tube shows what is set, what is in the air and why a layer is missing.
 
 Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
 
@@ -80,7 +80,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
 | Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path, [dive through the surface](reviews/WATERLINE-23.md) or reset the framing without touching the lens. |
 | Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
-| Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
+| Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Turn a sculpture in front of the falls, compare its reference photo and carve a glowing seal. |
 | Apps → [SCENE.EXE](reviews/LIGHT-21.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
 | Apps → [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
 | Apps → [Growroom](reviews/WATER-20.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
@@ -88,13 +88,13 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
 | Apps → Hydrodynamics | Steer the current of the pool and shape its whirlpool on a moving chart. Set eddies, Jet turbulence, spiral foam and the depth of the funnel. |
 | Apps → OPEN WIDE | Carve the giant face that the water falls from. Pull its brow, eyes, teeth and jaw, add ribs, and choose the shade and age of the stone. |
-| Apps → SHROOMZ | Plant seven kinds of mushroom by the water, shape their caps and stems, and make them glow. |
+| Apps → SHROOMZ | Grow mushrooms by the water. Shape the caps, mix colors and save your favorite looks. |
 | Apps → FATHOMZ | Let reef fish, manta rays and moon jellies swim in the pool. Set their number, depth, speed, size, color and glow. |
-| Apps → Mr. MUDD | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
+| Apps → Mr. BOILS | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
 | Apps → Tidepool | Choose one of eight habitats or mix lilies, frogs, duckweed, algae, fish, rays and jellies. Raise Clarity to see deeper. Drag a Macro model to orbit it, use + and − to zoom or switch to Scene to watch the current camera. Macro studies are independent of pool populations. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → TOXIC | Pour sewage or toxic waste into the water. Set its scum and sludge, and how it glows and pulses. |
-| Apps → HUSH | Place up to nine deer by hand and choose their poses. Set their kind, antlers, coat and Watchfulness for all of them. |
+| Apps → HUSH | Place up to nine deer on the map or use Herd layouts. Choose each pose separately. Looks & movement controls the whole herd. |
 | Apps → OLD GROWTH | Grow giant redwoods around the falls. Drag the top of the tree for its height, shape bark, foot and crown, or choose one of eight looks. |
 | Apps → TINSEL | Put up to seven Christmas trees on the banks by hand. Choose the tree, its lights, baubles, garland and topper, and what lies under it. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
@@ -104,13 +104,15 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
-| Apps → [TOASTER](VIDEO.md#toaster) | Mix two running scenes with wipes, moves and keys on a T-bar. Hold, tile, flatten or echo the finished picture. |
+| A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Use the vertical T-bar to mix live or preview the transition to the next cue. |
+| Apps → [Video effects](VIDEO.md#video-effects) | Hold, tile, flatten or echo the finished picture. |
 | Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
 | Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field, or choose In time to set their words over the scene’s bars. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
-| Apps → [WATERFALL-33](audio/WATERFALL-33.md) | Press Vapor, Chimes or Engine, then drag the stick between four elements, or give it a path in time with the bars. |
+| Apps → [WF-33](audio/WATERFALL-33.md) | Press Vapor, Chimes or Engine, then drag the stick between four elements, or give it a path in time with the bars. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
+| Apps → PUREMOODS | Turn one dial to put the scene’s instruments in the same scale. Off restores the original music. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
 | Explorer → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Explorer → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
@@ -143,7 +145,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
 | Brïn Éo | Adjust the level and duration of the three phrases. |
 | 2815 | Mix wet traffic, sirens and slow chords. |
-| WATERFALL-33 | Press one of three sounds and drag the stick. |
+| WF-33 | Press one of three sounds and drag the stick. |
 | WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |
 | ∞ | Drag the starting slice on the waveform. Soften rounds off sharp attacks. |
 | Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |

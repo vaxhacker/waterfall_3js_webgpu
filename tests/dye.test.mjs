@@ -293,6 +293,33 @@ test('independent opposing currents meet at the crest and stopped releases leave
   close(geometry.data[12], m.riverPoint(still, 2, 0.5).x - m.riverPoint(still, 2, -0.5).x)
 })
 
+test('foam eddies turn back outside both shoulders and follow the width of the landing', () => {
+  const sim = new m.Simulation()
+  const base = {
+    ...scene, waterfallShape: 'Curtain', fallStrength: 0, riverEnabled: false, flow: 10.5,
+    fallDelay: 0, foamDrift: 1, foamCurl: 1.4, current: 0, whirlSpeed: 0, freeze: 0, impactWidth: 1,
+  }
+  for (const lip of [.7, 1.05, 1.4]) {
+    const s = { ...base, lip }
+    const field = m.dyeCurrent(s, sim.transit, 0)
+    const straight = m.dyeCurrent({ ...s, foamCurl: 0 }, sim.transit, 0)
+    const center = field.land(0)
+    const span = field.land(.5).x - center.x + .11
+    for (const side of [-1, 1]) {
+      const x = center.x + side * 1.18 * span
+      const z = center.z + 1
+      assert.ok(field.velocity(x, z).vz < 0, 'outer edge returns toward the falls')
+      assert.ok(straight.velocity(x, z).vz > 0, 'without curl the sheet spreads downstream')
+      assert.ok(field.velocity(center.x + side * .55 * span, z).vz > 0, 'inner edge carries foam away')
+      for (const patch of [{ flow: 0 }, { foamDrift: 0 }, { freeze: 100 }, { fallDirection: 0 }]) {
+        const stopped = m.dyeCurrent({ ...s, ...patch }, sim.transit, 0).velocity(x, z)
+        close(stopped.vx, 0)
+        close(stopped.vz, 0)
+      }
+    }
+  }
+})
+
 test('pool pigment follows the shared drift, changes direction in a vortex and respects dry cells', () => {
   const sim = new m.Simulation()
   const s = {

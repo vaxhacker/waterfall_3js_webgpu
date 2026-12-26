@@ -15,19 +15,36 @@ fn foamLiquid(state:f32)->f32{
  return max(0.,f32(code)-8192.)*(1./16383.);
 }
 
+// Each shoulder of the landing sheds a return current. In metres the
+// inner edge runs with the jet and the outer edge feeds back upstream.
+// Keep the two cores out of phase. Match dyeCurrent in dye-current.ts.
+fn shoulderCore(span:vec2f,side:f32,t:f32)->vec3f{
+  let surge=sin(1.73*t+side*1.94);
+  let center=vec2f(side*(.84+.08*surge),1.02+.26*sin(1.17*t+side));
+  let radius=max(.14,min(.39*span.x,.72*span.y))*(1.+.13*surge);
+  return vec3f(center,radius);
+}
+fn shoulderRoll(offset:vec2f,span:vec2f,side:f32,t:f32)->vec2f{
+  let core=shoulderCore(span,side,t);
+  let r=(offset-core.xy)*span/core.z;
+  return side*vec2f(r.y,-r.x)*exp(.5*(1.-dot(r,r)));
+}
+
 // One velocity field for transport and the sub-grid detail on the rafts.
 // Work in the jet basis, then add the local pool vortex in world units.
-fn foamCurrent(coord:vec2f,q:vec2f,t:f32,flow:f32,axis:vec2f,curl:f32,current:f32,
+fn foamCurrent(coord:vec2f,q:vec2f,t:f32,flow:f32,axis:vec2f,span:vec2f,curl:f32,current:f32,
                whirl:vec4f,draw:f32,film:f32)->vec2f{
   let tangent=axis;
   let downstream=vec2f(-tangent.y,tangent.x);
   let spread=clamp(q.x,-1.,1.);
   let outward=clamp(q.y*4.+.54,-.48,1.);
   let reach=1./(1.+.43*dot(q,q));
-  let eddy=curl*vec2f(
-    sin(6.3*q.x+1.15*t+q.y)*cos(3.24*q.y-1.1*t),
-    -cos(6.3*q.x+1.15*t+q.y)*sin(3.24*q.y-1.1*t));
-  let slip=sqrt(flow)*reach*(vec2f(.87*spread,outward*1.51)+.84*eddy);
+  var slip=reach*vec2f(.87*spread,outward*1.51);
+  if(flow>0.&&curl>0.&&abs(q.x)<3.&&abs(q.y)<5.){
+    let pair=shoulderRoll(q,span,-1.,t)+shoulderRoll(q,span,1.,t);
+    slip+=curl*1.16*pair;
+  }
+  slip*=sqrt(flow);
   var travel=tangent*slip.x+downstream*(slip.y+current);
   if(whirl.w!=0.){
     let r=(coord-whirl.xy)/whirl.z;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { checkMovedLevels } from './moved-levels.mjs'
+import { checkShroomPlay } from './shroomz-play.mjs'
 
 export async function checkShroomz(page) {
   const original = page.viewportSize()
@@ -16,6 +17,7 @@ export async function checkShroomz(page) {
     view.app = 'shroomz'
     view.standalone = true
     view.settings = view.base = view.origin = { ...defaults }
+    view.watchVideo = (canvas, shot) => { view.canvas = canvas; view.shot = shot; return () => { view.shot = undefined } }
     view.writes = []
     view.signals = []
     view.addEventListener('tune', ({ detail }) => {
@@ -38,6 +40,8 @@ export async function checkShroomz(page) {
   try {
     await button('Plant mushrooms').waitFor()
     assert.deepEqual(await asked(), [], 'opening changes nothing')
+    assert.ok(await host.evaluate(el => el.shot?.shrooms === 'example' && el.shot.dark() === false), 'opens directly on the scene model')
+    assert.equal(await panel.locator('img, picture, a[href]').count(), 0, 'no image gallery or outbound links')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 3, 'only mushrooms, tendrils and spores move on a bare bank')
     await button('Plant mushrooms').click()
     assert.deepEqual(await asked(), [{ fungi: 32 }])
@@ -45,7 +49,7 @@ export async function checkShroomz(page) {
     assert.ok(await focused(slider('Mushrooms')), 'the number of mushrooms has the focus once the button is gone')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), await panel.locator('flow-slider').count())
 
-    // The kinds are one group of eight, for the pointer and for the keys.
+    // The kinds are one group of nine, for the pointer and for the keys.
     await kind('Fly agaric').click()
     await kind('Fly agaric').press('ArrowRight')
     await kind('Chanterelle').press('Home')
@@ -53,11 +57,34 @@ export async function checkShroomz(page) {
     assert.deepEqual(await asked(), [{ mushroom: 'Fly agaric' }, { mushroom: 'Chanterelle' }, { mushroom: 'Prism' }, { mushroom: 'Mixed grove' }], 'the row goes round')
     assert.ok(await focused(kind('Mixed grove')))
     assert.equal(await panel.getByRole('radio', { checked: true }).count(), 1)
+    assert.equal(await panel.locator('shroom-row svg').count(), 9)
 
     // The black light belongs to the picture. The scene never hears of it.
     await button('Black light').click()
     assert.equal(await button('Black light').getAttribute('aria-pressed'), 'true')
     assert.ok(await panel.locator('shroom-glass').evaluate(el => el.dark))
+    assert.deepEqual(await asked(), [])
+    await button('Black light').click()
+    assert.equal(await host.evaluate(el => el.shot.dark()), false)
+
+    // Inspect is a camera on the same 3D geometry. It never changes a scene.
+    await button('Inspect').click()
+    assert.equal(await panel.locator('shroom-glass').getAttribute('label'), 'Live model of Morel', 'name the specimen in the mixed grove')
+    assert.equal(await slider('Ridges').count(), 1)
+    const turn = panel.getByRole('group', { name: 'Rotate mushroom' })
+    assert.ok(await focused(turn), 'arrow keys can turn the model immediately')
+    await turn.press('ArrowRight')
+    await turn.press('ArrowDown')
+    await button('Zoom in').click()
+    const orbit = await host.evaluate(el => el.shot.inspect())
+    assert.ok(orbit.yaw > 0 && orbit.pitch < 0 && orbit.zoom > 1)
+    assert.ok(await host.evaluate(el => el.canvas.isConnected), 'the original canvas remains connected')
+    await button('Reset view').click()
+    assert.equal(await host.evaluate(el => el.shot.inspect().zoom), 1)
+    await turn.press('Escape')
+    assert.ok(await focused(button('Inspect')), 'Escape restores the trigger')
+    assert.equal(await host.evaluate(el => el.shot.inspect()), undefined)
+    assert.equal(await panel.locator('shroom-glass').getAttribute('label'), 'Live model of Mixed grove')
     assert.deepEqual(await asked(), [])
 
     // A look says when it was changed, and is forgotten in another scene.
@@ -66,6 +93,7 @@ export async function checkShroomz(page) {
     assert.equal((await asked())[0].mushroom, 'Fly agaric')
     assert.match(await picker.textContent(), /^\s*Fairy ring\s*$/)
     await slider('Spots').press('End')
+    assert.equal(await panel.locator('shroom-glass').getAttribute('label'), 'Live model of Fly agaric')
     assert.match(await picker.textContent(), /Fairy ring\s*edited/)
     await host.evaluate(el => { el.owner = {} })
     await asked()
@@ -88,7 +116,10 @@ export async function checkShroomz(page) {
       return lost
     })
     assert.deepEqual(missing, [], 'search reaches every control')
-    await checkMovedLevels(page, shell, panel, { fungi: 32 })
+    for (const name of ['Shape', 'Color', 'Motion', 'Grove']) {
+      await button(name).click()
+      await checkMovedLevels(page, shell, panel, { fungi: 32, capStripes: 65, shroomSway: 12, bioGlow: 1 })
+    }
     assert.deepEqual(await asked(), [])
     for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720]]) {
       await page.setViewportSize({ width, height })
@@ -102,11 +133,18 @@ export async function checkShroomz(page) {
     for (const width of [768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
-      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .groups, .level, flow-slider, shroom-row, program-bar')]
+      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .legend, .views, .tools, nav, .play, .blend, .blend output, .groups, .level, flow-slider, shroom-row, program-bar')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
     }
-    console.log('SHROOMZ · 13 settings, eight kinds, black light and looks')
+    await kind('Morel').click()
+    assert.deepEqual(await asked(), [{ mushroom: 'Morel' }])
+    assert.ok(await slider('Ridges').isVisible())
+    await kind('Prism').click()
+    await kind('Prism').press('ArrowDown')
+    assert.ok(await focused(kind('Fly agaric')), 'down to the second row on a phone')
+    await page.evaluate(checkShroomPlay)
+    console.log('SHROOMZ · live models, 36 sliders, three pads, nine kinds, black light, blending and saved looks')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

@@ -207,13 +207,21 @@ export async function checkStudioGlass(source) {
       for (const win of el.shadowRoot.querySelectorAll('studio-window')) win.folded = true
     })
     await expectFeed(0, false)
+    assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'folded windows need no backdrop')
     await app.evaluate(async el => {
       el.explorerOpen = true
       el.requestUpdate()
       await el.updateComplete
       await new Promise(requestAnimationFrame)
     })
-    assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'folded windows cannot start a pass for Explorer alone')
+    // Explorer is a full studio window. With the others folded it has a
+    // backdrop of its own and no reason to resume the covered video.
+    await expectFeed(0)
+    assert.equal(await glass.evaluate(el => el.hasAttribute('layered')), false)
+    assert.match(await glass.evaluate(el => el.style.clipPath), /^inset\(/)
+    await app.evaluate(el => { el.explorerOpen = false; el.requestUpdate() })
+    await expectFeed(0, false)
+    assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'closing the last open window releases the backdrop')
     await app.evaluate(el => {
       el.apps = new Set()
       el.mixerOpen = false
@@ -300,6 +308,9 @@ async function checkInspectorGlass(app, page, expectFeed) {
   await page.screenshot({ path: '.cache/stack-explorer-back.png' })
   await change({ foreground: 'explorer' })
   assert.ok(await explorer.evaluate(layer) > await demo.evaluate(layer))
+  // The Explorer covers the DEMO video, even though part of the window
+  // remains visible. Its feed is suspended until we uncover the display.
+  await expectFeed(0)
   await page.screenshot({ path: '.cache/stack-explorer-front.png' })
 
   await change({ probing: true, colorPicking: 'dye' })
@@ -309,6 +320,9 @@ async function checkInspectorGlass(app, page, expectFeed) {
   assert.ok(await glass.isHidden())
   assert.equal(await app.evaluate(el => !!el.lab.glass), false)
   await change({ probing: false, colorPicking: undefined })
+  await expectFeed(0)
+  assert.ok(await glass.isVisible())
+  await change({ foreground: 'demo' })
   await expectFeed(1)
   assert.ok(await explorer.isVisible())
   assert.ok(await demo.isVisible())

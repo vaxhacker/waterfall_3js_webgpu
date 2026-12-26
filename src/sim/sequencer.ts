@@ -1,3 +1,4 @@
+import { moodPitch } from './mood-design'
 import { infinityKeys } from './infinity-keys'
 import { acid, acidPatterns, acidReader, type AcidLine } from './acid-patterns'
 import { createAcidBass, wowCurve, attackFM } from './synth-tone'
@@ -289,7 +290,7 @@ export const synthDefaults = {
   ...acid.defaults,
 }
 type Synth = typeof synthDefaults
-export type SynthTone = Synth & { audioRoot: number; audioSwing: number }
+export type SynthTone = Synth & { audioRoot: number; audioSwing: number; audioMood: number }
 export const synthControls = {
   audioSynth: ['Synth level', 0, 100, 1, '%'],
   audioSynthPattern: ['Synth sequence', 0, synthPatterns.length - 1, 1, ''],
@@ -612,7 +613,7 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
 
     const wow = wowCurve(s, time, duration)
     for (const [i, step] of voices.entries()) {
-      const hz = Math.min(ctx.sampleRate * 0.26, s.audioRoot * 2 ** ((step + s.audioSynthTune) / 12))
+      const hz = Math.min(ctx.sampleRate * 0.26, moodPitch(s, s.audioRoot * 2 ** ((step + s.audioSynthTune) / 12)))
       const stereo = high ? (Math.sin(hit[0] * 3.64 + i * 2.49 + 0.72) * s.audioSynthWidth) / 100 : 0
       const { wave, base, place, depth } = pitchPath(!!s.audioSynthFM, end).path
       place.disconnect()

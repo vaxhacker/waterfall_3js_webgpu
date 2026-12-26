@@ -28,11 +28,14 @@ export class BrinStudio extends InstrumentPanel {
   private lights: Lights[] = []
   private lit = false
   private waiting = false
+  private readonly following = () => this.motion || this.waiting
   private readonly meter = new VisibleMeter(
     this,
     100,
-    () => this.motion || this.waiting,
-    () => this.paint(),
+    this.following,
+    // A tick may see reduced motion before the change event arrives.
+    // Let the meter stop its timer even if the browser misses that event.
+    () => this.following() ? this.paint() : this.requestUpdate(),
   )
 
   private drag:

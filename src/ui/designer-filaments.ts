@@ -1,7 +1,6 @@
 export type SheetContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
-// This factory is also sent to the dedicated raster worker. Keep it free
-// of module bindings so the single-file build uses exactly the same code.
+// A drawing surface keeps its own reusable pixel buffer on either thread.
 export function createFilaments() {
   // The lit sheet has three sets of overlapping filaments. Stroking each
   // set three times makes the canvas rasterizer intersect thousands of wide

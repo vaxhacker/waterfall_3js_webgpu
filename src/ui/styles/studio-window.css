@@ -54,6 +54,11 @@
 :host([covered]) section.glass {
   backdrop-filter: none;
 }
+/* Keep the translucent tint while dragging without resampling a live
+   instrument underneath on every pointer move. Release restores the blur. */
+:host([floating]) section.glass:has(> header .handle:active) {
+  backdrop-filter: none;
+}
 /* An opaque face hides what is behind it, so only the title bar is glass. A
    blur behind the whole window is worked out again on every frame in which
    anything on that face moves. */
@@ -295,7 +300,7 @@ small {
 :host(#fathomz) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#fathomz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#fathomz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The basin of Mr. MUDD takes the height that its controls leave. */
+/* The basin of Mr. BOILS takes the height that its controls leave. */
 :host(#mudd) {
   --window-width: 880px;
   --window-height: min(820px, 100dvh - 16px);
@@ -355,13 +360,13 @@ small {
 :host(#oldgrowth) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#oldgrowth) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 :host(#dryft) {
-  --window-width: 1102px;
+  --window-width: calc(100vw - 16px);
+  --window-height: calc(100dvh - 16px);
+  left: 8px;
+  top: 8px;
 }
+:host(#dryft) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#dryft) #content { padding: 0; overflow-x: hidden; --dryft-room: calc(var(--window-height) - 46px); }
-/* The picture and the console stand on top of each other here. */
-@media (width <= 810px) {
-  :host(#dryft) { top: 8px; --window-height: calc(100dvh - 16px); }
-}
 /* One drawn face of 1100 by 724. A phone stretches its glass instead. */
 :host(#moonbeamz) {
   --window-width: min(1100px, 100vw - 16px, max(760px, var(--drawing-room, (100dvh - 54px)) * 1100 / 724));
@@ -445,24 +450,19 @@ small {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }
-/* The deer in the scene stay in view on the left. On a phone the window
-   leaves the top bar and the falls above it. */
+/* Keep the herd and its map together beside the falls. */
 :host(#hush) {
-  --window-width: 940px;
-  --hush-top: clamp(8px, 100dvh - 980px, 20px);
-  --window-height: min(973px, 100dvh - var(--hush-top) - 8px);
-  left: max(8px, 100vw - var(--window-width) - 22px);
+  --window-width: 444px;
+  --hush-top: 76px;
+  --window-height: calc(100dvh - var(--hush-top) - 12px);
+  left: max(8px, 100vw - var(--window-width) - 18px);
   top: var(--hush-top);
 }
-@media (width < 1580px) and (height >= 710px), (710px <= height < 926px) { :host(#hush) { --hush-top: 76px; } }
-/* The map takes the height that the controls leave. */
-:host(#hush) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#hush) #content:not([hidden]) { flex: 1; overflow-x: hidden; }
-:host(#hush) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+:host(#hush) #content:not([hidden]) { overflow-x: hidden; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#hush) {
     --window-width: 100vw;
-    --hush-top: clamp(16dvh, 100dvh - 640px, 26dvh);
+    --hush-top: clamp(22dvh, 100dvh - 560px, 34dvh);
     left: 8px;
   }
 }
@@ -666,7 +666,11 @@ small {
 /* Too short for the whole viewer, so it scrolls. The bar keeps its place, or
    the viewer could flip between its wide and narrow layouts. */
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
+/* The sky of PUREMOODS reaches the frame on every side. */
+:host(#puremoods) { --window-width: 520px; }
+:host(#puremoods.instrument) #content { padding: 0; border-top: 0; }
 /* The standalone synth fits the faceplates. The mixer supplies the rack. */
+:host(#field) { --window-width: 918px; }
 :host(#wf2080) {
   --window-width: 640px;
   --rack-top: clamp(8px, 100dvh - 818px, 72px);
@@ -742,7 +746,7 @@ small {
    Size each drawing to the remaining room so folding and reopening the
    window never leaves its title bar over the launcher. */
 @media (width > 810px) and (height >= 710px) {
-  :host(#moonbeamz), :host(#orrery) {
+  :host(#moonbeamz), :host(#orrery), :host(#dryft) {
     --face-top: 76px;
     --window-height: calc(100dvh - var(--face-top) - 8px);
     --drawing-room: calc(var(--window-height) - 48px);

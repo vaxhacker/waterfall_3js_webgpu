@@ -180,6 +180,11 @@ export class ReleaseNotice extends LitElement {
     if (this.busy?.()) return
     try {
       if (!this.snapshot) return
+      // Store drafts first. If either write fails the editor stays open.
+      if (!document.dispatchEvent(new Event('cascade-before-update', { cancelable: true }))) {
+        this.blocked = true
+        return
+      }
       sessionStorage.setItem(storageKey, this.snapshot())
     } catch {
       this.blocked = true

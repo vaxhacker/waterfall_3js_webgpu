@@ -1,9 +1,10 @@
+import { floodLimit } from '../sim/flood-memory'
 import { PIT } from '../sim/hearth'
 import { poolAxis, poolHead } from '../sim/resort'
 import { poolSite } from './pool-site'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { cliffSites, lakeLand } from './lake-cliff'
+import { cliffGround, cliffSites, lakeLand } from './lake-cliff'
 export { riverGround } from '../sim/river-line'
 
 type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo' | 'poppy'
@@ -66,6 +67,7 @@ export function plantSite(
   highest = siteLimit[species],
 ) {
   const footprint = Math.max(terrain.spacing, radius[species])
+  const minimum = species === 'fungus' && s ? mushroomLine(s) : shore
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
   const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 :
     species === 'poppy' ? 0.055 : 0.31
@@ -77,7 +79,8 @@ export function plantSite(
     const px = x + u[0] * step,
       pz = z + u[1] * step
     const y = terrain.at(px, pz)
-    if (y < shore || y > highest) continue
+    if (y < minimum || y > highest) continue
+    if (species === 'fungus' && terrain.solid?.[terrain.cell(px, pz)]) continue
     const foot = terrain.samplePosition(px, pz)
     if (bounds && foot.z > bounds.start - footprint && foot.z < bounds.end + footprint &&
         Math.abs(foot.x - poolAxis) < bounds.width + footprint) {
@@ -175,18 +178,80 @@ export function patchDensity(chance: number, x: number, z: number, layout: Setti
   return Math.max(0.003, Math.min(0.992, chance + gain * patch * (1 - Math.abs(2 * chance - 1))))
 }
 
-export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array) {
-  const used: Site[] = []
+/** Clear the high-water mark for a whole flood and tide, even at low water. */
+export const mushroomLine = (s: Settings) => 0.054 + floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
+
+/** Up to five mushrooms share one foot. Their stems start 68 mm below
+ * the surface. Bound the spread in floraVS by the nearest edge of a cell
+ * where a stem would hang in the air, sink too deep or stand in water. */
+function mushroomRoom(terrain: Terrain, site: Site, minimum: number) {
+  const step = terrain.spacing
+  let reach = 0.256
+  const cells = Math.ceil(reach / step)
+  for (let i = -cells; i <= cells; i++) for (let j = -cells; j <= cells; j++) {
+    if (!i && !j) continue
+    const x = site.x + i * step, z = site.z + j * step
+    const y = terrain.at(x, z)
+    if (y >= minimum && y >= site.y - 0.06 && y <= site.y + 0.10 && !terrain.solid?.[terrain.cell(x, z)]) continue
+    const dx = Math.max(0, Math.abs(i) - 0.5), dz = Math.max(0, Math.abs(j) - 0.5)
+    reach = Math.min(reach, Math.hypot(dx, dz) * step - 0.001)
+  }
+  return Math.max(0, reach)
+}
+
+// The lake cliff overhangs the raster. Follow the carved bank on top and
+// test the same four rings as floraVS, stopping short of the outer edge.
+function cliffRoom(ground: ReturnType<typeof cliffGround>, site: Site, depth: number) {
+  let reach = 0
+  for (let ring = 1; ring <= 4; ring++) {
+    const r = .064 * ring
+    if (r > depth * .8) break
+    for (const [dx, dz] of directions) {
+      const foot = ground(site.x + dx * r, site.z + dz * r)
+      if (!foot || Math.abs(foot.y - site.y) > .05) return reach
+    }
+    reach = r
+  }
+  return reach
+}
+
+function planted(data: Float32Array, i: number) {
+  const x = data[4 * i], y = data[4 * i + 1], z = data[4 * i + 2]
+  if (x !== undefined && y !== undefined && y > -50 && z !== undefined) return { x, z }
+}
+
+export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array, keepTrees = false) {
+  const minimum = mushroomLine(s)
+  const used: Pick<Site, 'x' | 'z'>[] = []
   const bounds = poolSite(s)
   // A lake cliff has no bank. Trees stand on top of it, and mushrooms at its edge.
+  // A tide or flood in the lake cannot reach the cliff top.
+  if (keepTrees && lakeLand(s)) return minimum
   const top = lakeLand(s) ? cliffSites(s) : undefined
+  const ground = top && cliffGround(s)
   for (let i = 0; i < 32; i++) {
     const sign = i % 2 ? 1 : -1
     const palm = i < 16
+    if (keepTrees && palm) {
+      const tree = planted(data, i)
+      if (tree) used.push(tree)
+      continue
+    }
     if (top) {
       const along = palm ? 4.4 + 1.7 * Math.floor(i / 2) + 0.7 * Math.sin(4 * i) : 2.7 + 0.8 * Math.floor(i / 2 - 8) + 0.3 * Math.sin(4 * i)
-      const { x, y, z } = top(sign * along, palm ? 1.5 + 2.6 * ((0.618 * i) % 1) : 0.1 + 0.4 * ((0.618 * i) % 1))
-      data.set([x, y - (palm ? 0.18 : 0.068), z, sign], 4 * i)
+      const depth = palm ? 1.5 + 2.6 * ((0.618 * i) % 1) : 0.1 + 0.4 * ((0.618 * i) % 1)
+      let site = top(sign * along, depth)
+      let room = 1
+      if (!palm && ground) {
+        room = cliffRoom(ground, site, depth)
+        // Move clear of a sudden cut in the river bank instead of piling
+        // the outer mushrooms on the center stem.
+        for (let step = 1; !room && step <= 6; step++) {
+          site = top(sign * (along + .35 * step), depth)
+          room = cliffRoom(ground, site, depth)
+        }
+      }
+      data.set([site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign * room], 4 * i)
       continue
     }
     const z = i < 6 ? [2.8, 1.1, -1.35, -1.6, 5.55, 5.1][i]! : -1.45 + ((i * 3.31) % 8.65)
@@ -208,7 +273,17 @@ export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array)
         bounds,
       )
     }
+    // If the shore is flooded or built over, try beside a patch or tree
+    // already standing on this bank. Keep the normal separation between roots.
+    if (!site && !palm) {
+      for (let j = i - 2; j >= 0 && !site; j -= 2) {
+        const near = planted(data, j)
+        if (near) site = plantSite(terrain, near.x, near.z, 'fungus', s, 33, used, bounds)
+      }
+    }
     if (site) used.push(site)
-    data.set(site ? [site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign] : [x, -100, dz, sign], 4 * i)
+    const room = site && !palm ? mushroomRoom(terrain, site, minimum) : 1
+    data.set(site ? [site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign * room] : [x, -100, dz, sign], 4 * i)
   }
+  return minimum
 }

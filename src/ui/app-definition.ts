@@ -20,8 +20,6 @@ export type AppNeed =
   | 'scene'
   | 'sceneName'
   | 'watchVideo'
-  | 'mix'
-  | 'touring'
   | 'black'
 
 /** An app, all in one place. Add it to apps.ts, and import its element in

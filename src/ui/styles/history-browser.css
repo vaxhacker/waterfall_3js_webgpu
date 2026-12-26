@@ -9,6 +9,28 @@
   box-sizing: border-box;
   container-type: inline-size;
 }
+/* Reserve the corner below the scrollbars, even when a session list is open. */
+:host(:not([preview])) {
+  position: relative;
+  padding-bottom: 18px;
+  container-type: size;
+}
+size-grip {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  --grip-shade: var(--ui-muted);
+}
+/* Keep both the steps and their details reachable on a short desk. */
+@container (height < 400px) {
+  step-timeline {
+    flex: none;
+    max-height: 26cqh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
 /* The Apps menu gives no height of its own, and the sheet would close up. */
 :host([preview]) {
   height: 480px;
@@ -92,5 +114,12 @@ session-list {
 @container (width < 576px) {
   step-details {
     --facts: grid;
+  }
+}
+/* The step count gives the search box its place at the minimum width. */
+@container (width < 360px) {
+  header small {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }
