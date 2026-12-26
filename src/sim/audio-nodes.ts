@@ -38,31 +38,43 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
 export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
   const { meters, samples, start, disconnect } = stereoAnalysers(ctx, tap)
   const levels: [number, number] = [0, 0]
+  // Several displays can ask for the same tap within one audio block.
+  let measured = -1
   function peaks() {
+    const now = ctx.currentTime
+    if (now === measured) return levels
     for (let ear = 0; ear < 2; ear++) {
       meters[ear]!.getFloatTimeDomainData(samples)
       let peak = 0
       for (let i = start; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]!))
-      levels[ear] = peak
+      levels[ear] = Number.isFinite(peak) ? peak : 0
     }
+    measured = now
     return levels
   }
   // Stereo peak hold for each logarithmic interval. Reading the two ears
   // separately keeps antiphase material visible. Only open EQs request FFTs.
+  let edges: Uint32Array | undefined
   function spectrum(bins: Float32Array) {
+    if (!bins.length) return true
+    // The sample rate and FFT size are fixed for this reader. Rebuild the
+    // boundaries only when the display asks for a different resolution.
+    if (edges?.length !== bins.length + 1) {
+      edges = new Uint32Array(bins.length + 1)
+      const k = samples.length / ctx.sampleRate
+      for (let i = 0; i <= bins.length; i++)
+        edges[i] = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
+    }
     bins.fill(0)
-    const k = samples.length / ctx.sampleRate
     for (const analyser of meters) {
       analyser.getFloatFrequencyData(samples)
+      const count = analyser.frequencyBinCount
       for (let i = 0; i < bins.length; i++) {
-        const first = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
-        const last = Math.min(
-          analyser.frequencyBinCount,
-          Math.max(first + 1, Math.round(k * 20 * 1000 ** ((i + 1) / bins.length))),
-        )
+        const first = edges[i]!
+        const last = Math.min(count, Math.max(first + 1, edges[i + 1]!))
         let db = -84
         for (let j = first; j < last; j++) db = Math.max(db, samples[j]!)
-        bins[i] = Math.max(bins[i]!, Math.min(1, (db + 84) / 84))
+        if (Number.isFinite(db)) bins[i] = Math.max(bins[i]!, Math.min(1, (db + 84) / 84))
       }
     }
     return true
