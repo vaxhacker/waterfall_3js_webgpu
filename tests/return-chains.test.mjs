@@ -3,6 +3,10 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import './multitap.test.mjs'
 import './blkhole.test.mjs'
+import './fumarole.test.mjs'
+import './audiowarmer.test.mjs'
+import './gate.test.mjs'
+import './strip-colors.test.mjs'
 
 const { outputFiles } = await build({
   stdin: {

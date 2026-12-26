@@ -1,0 +1,193 @@
+/** FUMAR0LE in Chrome: its face by hand and by keyboard, and its sound on real strips. */
+import assert from 'node:assert/strict'
+
+export async function checkVents(page) {
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 1200, height: 1100 })
+  const bench = page.locator('#vent-test')
+  await page.evaluate(() => {
+    const host = document.createElement('div')
+    host.id = 'vent-test'
+    host.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:1000;padding:8px;background:#191415;color:white'
+    const panel = document.createElement('fumarole-device')
+    panel.track = 'Master'
+    panel.pins = []
+    panel.style.width = '890px'
+    const tune = patch => { panel.settings = panel.base = { ...panel.base, ...patch } }
+    panel.addEventListener('tune', e => tune(e.detail))
+    tune({ ...window.model.defaults, effectChains: { Master: ['FUMAR0LE'] } })
+    host.append(panel)
+    document.body.append(host)
+  })
+  const face = bench.locator('fumarole-device')
+  const read = key => face.evaluate((el, name) => el.settings['audioFxMasterVent' + name], key)
+  try {
+    await face.locator('vent-lens canvas').waitFor()
+    await checkFace(page, face, read)
+    const widths = []
+    for (const width of [890, 700, 480, 360, 295]) {
+      const report = await face.evaluate(async (el, width) => {
+        el.style.width = width + 'px'
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const r = el.getBoundingClientRect()
+        const clipped = [...el.shadowRoot.querySelectorAll('button, flow-slider, vent-lens, device-strip, picture-choice, maker-mark')].filter(node => {
+          const b = node.getBoundingClientRect()
+          return b.left < r.left - 1 || b.right > r.right + 1
+        })
+        return { width, height: Math.ceil(r.height), overflow: el.scrollWidth - el.clientWidth, clipped: clipped.map(node => node.localName) }
+      }, width)
+      widths.push(report)
+      assert.ok(report.overflow <= 1 && !report.clipped.length, JSON.stringify(report))
+    }
+    console.log('FUMAR0LE layouts', JSON.stringify(widths))
+    await checkLive(face)
+  } finally {
+    await bench.evaluate(el => el.remove())
+    await page.setViewportSize(size)
+  }
+  await checkSound(page)
+}
+
+async function checkFace(page, face, read) {
+  assert.equal(await face.locator('flow-slider').count(), 11)
+  await face.getByRole('combobox', { name: 'FUMAR0LE preset' }).selectOption({ label: 'Two voices' })
+  assert.equal(await read('HzB'), 1250)
+  assert.equal(await read('Mix'), 100)
+  // A new kind keeps the slope, and a kind without one hides the switch.
+  const steep = face.getByRole('button', { name: 'Vent 1 steep' }), kinds = face.getByRole('radiogroup', { name: 'Vent 1 shape' })
+  assert.equal(await steep.getAttribute('aria-pressed'), 'true')
+  await kinds.getByRole('radio', { name: 'High pass' }).click()
+  assert.equal(await read('ShapeA'), 6)
+  await steep.click()
+  assert.equal(await read('ShapeA'), 5)
+  await kinds.getByRole('radio', { name: 'Bell' }).click()
+  assert.equal(await read('ShapeA'), 8)
+  assert.equal(await steep.isVisible(), false)
+  await kinds.getByRole('radio', { name: 'Low pass' }).click()
+
+  // The handles by hand
+  const first = face.getByRole('button', { name: /^Vent 1, / }), second = face.getByRole('button', { name: /^Vent 2, / })
+  const before = [await read('HzA'), await read('PeakA'), await read('HzB')]
+  const box = await first.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 90, y - 30, { steps: 5 })
+  await page.mouse.up()
+  assert.ok(await read('HzA') > before[0] * 1.5 && await read('PeakA') > before[1] + 8)
+  assert.equal(await read('HzB'), before[2], 'the other vent stays')
+  const moved = await first.boundingBox()
+  assert.ok(Math.abs(moved.x - box.x - 90) < 3 && Math.abs(moved.y - box.y + 30) < 3, 'the handle stays under the hand')
+  // and by keyboard
+  await second.focus()
+  await second.press('ArrowRight')
+  assert.equal(await read('HzB'), Math.round(before[2] * 2 ** (1 / 12)))
+  const peak = await read('PeakB')
+  await second.press('ArrowDown')
+  assert.equal(await read('PeakB'), peak - 5)
+  await second.press('Shift+ArrowUp')
+  assert.equal(await read('PeakB'), peak - 4)
+
+  await face.getByRole('radio', { name: 'Side by side' }).click()
+  assert.equal(await read('Route'), 1)
+  await face.getByRole('radio', { name: 'Steps' }).click()
+  assert.equal(await read('Wave'), 3)
+  await face.getByRole('combobox', { name: 'One turn' }).selectOption('1/8')
+  assert.equal(await read('Length'), 6)
+  await face.getByRole('switch', { name: 'FUMAR0LE' }).click()
+  assert.equal(await read('Bypass'), 1)
+  assert.match(await face.locator('em[role=status]').innerText(), /Bypassed/)
+  await face.getByRole('switch', { name: 'FUMAR0LE' }).click()
+}
+
+/** The picture follows a running filter and rests without one. */
+async function checkLive(face) {
+  const result = await face.evaluate(async el => {
+    const { createInsert } = window.model
+    const ctx = new AudioContext(), sink = ctx.createGain(), hum = ctx.createOscillator()
+    sink.gain.value = 0
+    sink.connect(ctx.destination)
+    hum.type = 'sawtooth'
+    hum.start()
+    const input = ctx.createGain()
+    hum.connect(input)
+    const rack = createInsert('Master', input, sink)
+    el.style.width = '890px'
+    el.audio = { vent: id => id === 'Master' ? rack.vent : undefined, sampleRate: ctx.sampleRate }
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    try {
+      await ctx.resume()
+      rack.update(el.settings)
+      await rack.ready
+      el.running = true
+      const lens = el.shadowRoot.querySelector('vent-lens'), canvas = lens.shadowRoot.querySelector('canvas')
+      await wait(500)
+      const first = canvas.toDataURL(), status = el.shadowRoot.querySelector('em[role=status]')?.textContent
+      await wait(250)
+      const moves = first !== canvas.toDataURL(), values = [...rack.vent.read().values]
+      rack.update({ ...el.settings, audioFxMasterVentMix: 0 })
+      await wait(400)
+      return { moves, status, values, idle: rack.vent.read().state }
+    } finally {
+      el.running = false
+      rack.close()
+      await ctx.close()
+    }
+  })
+  assert.ok(result.moves && !result.status, JSON.stringify(result))
+  assert.ok(result.values[0] > 20 && result.values[7] > .001, JSON.stringify(result))
+  assert.equal(result.idle, 'idle', 'nothing stays behind at Mix 0')
+}
+
+async function checkSound(page) {
+  const reports = await page.evaluate(async () => {
+    const { defaults, createInsert } = window.model
+    const reports = []
+    for (const [id, rate, mode] of [
+      ['Falls', 48000, 'on'], ['Drums', 44100, 'on'], ['TapeA', 48000, 'on'], ['TapeB', 96000, 'on'], ['Master', 48000, 'on'],
+      ['Falls', 48000, 'absent'], ['Falls', 48000, 'bypass'], ['Falls', 48000, 'dry'], ['Master', 48000, 'noWorklet'], ['Falls', 48000, 'move'],
+    ]) {
+      const ctx = new OfflineAudioContext(2, rate, rate), source = ctx.createBufferSource(), input = ctx.createBuffer(2, rate, rate)
+      const signal = input.getChannelData(0)
+      for (let i = 0; i < rate; i++) signal[i] = .2 * Math.sin(2 * Math.PI * 110 * i / rate) + .1 * Math.sin(2 * Math.PI * 9000 * i / rate)
+      input.copyToChannel(signal, 1)
+      source.buffer = input
+      if (mode === 'noWorklet') Object.defineProperty(ctx, 'audioWorklet', { value: undefined })
+      const chain = createInsert(id, source, ctx.destination)
+      const key = name => 'audioFx' + id + 'Vent' + name
+      const s = { ...defaults, effectChains: { [id]: mode === 'absent' ? [] : ['FUMAR0LE'] },
+        [key('ShapeA')]: 2, [key('HzA')]: 700, [key('ShapeB')]: 0, [key('Sweep')]: 0, [key('Spread')]: 0, [key('Drive')]: 0,
+        [key('Bypass')]: +(mode === 'bypass'), [key('Mix')]: mode === 'dry' ? 0 : 100 }
+      chain.update(s)
+      await chain.ready
+      if (mode === 'move') ctx.suspend(.4).then(async () => {
+        chain.update({ ...s, effectChains: { [id]: ['EQ', 'FUMAR0LE'] } })
+        await chain.ready
+        await ctx.resume()
+      })
+      source.start()
+      const out = (await ctx.startRendering()).getChannelData(0)
+      // High and low part of the second half, against what went in
+      const level = hz => {
+        let a = 0, b = 0
+        for (let i = rate / 2; i < rate; i++) { a += out[i] * Math.cos(2 * Math.PI * hz * i / rate); b += out[i] * Math.sin(2 * Math.PI * hz * i / rate) }
+        return Math.hypot(a, b) / (rate / 4)
+      }
+      let off = 0
+      for (let i = 0; i < rate; i++) off = Math.max(off, Math.abs(out[i] - signal[i]))
+      reports.push({ id, rate, mode, state: chain.vent?.read().state ?? 'absent', low: level(110) / .2, high: level(9000) / .1, off })
+      chain.close()
+    }
+    return reports
+  })
+  console.log('FUMAR0LE browser renders', JSON.stringify(reports))
+  for (const r of reports) {
+    const label = JSON.stringify(r)
+    if (r.mode === 'on' || r.mode === 'move') {
+      assert.equal(r.state, 'active', label)
+      assert.ok(Math.abs(r.low - 1) < .06 && r.high < .001, label)
+    } else {
+      assert.ok(r.off < 1e-6, label)
+      assert.equal(r.state, { absent: 'absent', noWorklet: 'unavailable' }[r.mode] ?? 'idle')
+    }
+  }
+}

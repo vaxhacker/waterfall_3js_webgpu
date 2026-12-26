@@ -41,7 +41,8 @@ import './device-power'
 import rackStyles from './styles/app-rack.css'
 import mixerSkin from './styles/mixer.css'
 
-const titles:Record<Editor,string>={
+// Only fixed rows use this table. Inserts get their names from the rack.
+const titles = {
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
   BLKH0LE:'BLKH0LE', Dry:'Dry DSP · Before returns', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
@@ -223,7 +224,8 @@ export class SoundMixer extends AudioPanel {
     this.track=track
     this.short=false
     if(device) {
-      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='BLKH0LE' || device==='Converter') this.effects.open(track,device)
+      const insert = availableEffects(track).find(effect => effect === device)
+      if (insert) this.effects.open(track, insert)
       else this.fold(device,false)
     }
     const request=++this.selectionId

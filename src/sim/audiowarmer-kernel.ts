@@ -1,0 +1,384 @@
+/**
+ * The sound of AUDIOWARMER. In order: low and high tone, the drive with a
+ * compressor that lets go fast after a hit and slowly after a long loud part,
+ * a soft bend that adds harmonics as the level grows, a gain that keeps the
+ * loudness of the original, the blend, and a ceiling. The bend and the ceiling
+ * run at four times a common sample rate.
+ *
+ * Loops take their numbers out of the objects first, each with a plus sign. The
+ * plus says that it is a number. Without it the browser can lose sight of that
+ * once many strips have a warmer, and then makes a small object for every sample.
+ */
+import type { halfBand } from './half-band'
+import type { squeeze, WarmFrame } from './audiowarmer-design'
+
+export function warmKernel(
+  rate: number, initial: WarmFrame, curve: typeof squeeze, half: typeof halfBand, narrow: Float64Array, wide: Float64Array,
+) {
+  // Levels are worked out once for so many frames, and glide between.
+  const span = 16
+  const times = rate < 80000 ? 4 : 2, fast = times * rate
+  const ease = (seconds: number) => -Math.expm1(-span / (seconds * rate))
+  const pole = (hz: number, at: number) => -Math.expm1(-2 * Math.PI * hz / at)
+  const handEase = ease(.022), matchEase = ease(.003), window = ease(1.5), needleUp = ease(.03), needleDown = ease(.18)
+  const slowUp = ease(.2)
+  const lowPole = pole(110, rate), highPole = pole(5000, rate), weigh = pole(120, rate)
+  const brightPole = pole(3200, fast), weighFast = pole(120, fast), settlePole = pole(6, fast)
+  // Lows, middles, highs and the whole. Lows need a slower grip, or they distort.
+  const grips = [ease(.009), ease(.003), ease(.0012), ease(.0025)] as const
+  // Highs are lifted into the bend and lowered behind it, as on tape: they turn soft first.
+  const lift = 1.1
+  // A little to one side: this adds the second harmonic, the warm one.
+  const lean = .13, leaned = lean / Math.sqrt(1 + lean * lean), even = (1 + lean * lean) ** 1.5
+  const bite = 1.5
+
+  // The corners of the three bands. Two filters each, in a form that adds up to the whole again.
+  const cross = [Math.tan(Math.PI * 170 / rate), Math.tan(Math.PI * 2800 / rate)] as const
+  const ears = [0, 1].map(() => ({
+    low: 0, high: 0, weight: 0, weightWet: 0, before: 0, after: 0, rest: 0,
+    split: new Float64Array(6), turn: new Float64Array(2),
+    tone: new Float64Array(span), plain: new Float64Array(span),
+    lows: new Float64Array(span), middles: new Float64Array(span), highs: new Float64Array(span),
+    wet: new Float64Array(times * span), dry: new Float64Array(times * span), middle: new Float64Array(2 * span),
+    wetNarrow: half(narrow), wetWide: half(wide), dryNarrow: half(narrow), dryWide: half(wide),
+  }))
+  const levels = { push: 1, low: 0, high: 0, three: 0, output: 1, mix: 1, ceiling: 1, volume: 1 }
+  const goals = { ...levels }, was = { ...levels }
+  // For lows, middles, highs and the whole: what holds after a hit, what holds after a long loud part, and the gain.
+  const quickHold = new Float64Array(4), longHold = new Float64Array(4), gain = new Float64Array(4).fill(1), gainWas = new Float64Array(4).fill(1)
+  // The loudest sample of each in this span, and how far it is held back in dB
+  const peaks = new Float64Array(4), backs = new Float64Array(4)
+  let quickFall = 0, longFall = 0
+  // Loudness of the original, now and over the last second or two, and of the warm sound, the gain that makes them equal and the usual level in dB,
+  // then the two needles and the share of harmonics. In one object, which is written in place.
+  const calm = { power: 0, dry: 0, wet: 0, match: 1, usual: -30, needle: -60, held: 0, heat: 0 }
+  const now = { ...calm }
+  let quiet = true, begun = false
+  // Level into the heat in dB, the most that is held back in dB, the same for each band, harmonics 0 to 1, loudest out, match in dB
+  const meter = new Float32Array(8)
+
+  function take(s: WarmFrame) {
+    goals.push = 10 ** (s.audioWarmDrive / 20)
+    goals.low = 10 ** (s.audioWarmLow / 20) - 1
+    goals.high = 10 ** (s.audioWarmHigh / 20) - 1
+    goals.three = s.audioWarmBands >= .5 ? 1 : 0
+    goals.output = 10 ** (s.audioWarmOutput / 20)
+    goals.mix = s.audioWarmMix / 100
+    goals.ceiling = 10 ** (s.audioWarmCeiling / 20)
+    goals.volume = s.loudness ?? 1
+    const speed = s.audioWarmSpeed / 100
+    quickFall = ease(.3 * .1 ** speed)
+    longFall = ease(2.6 * .13 ** speed)
+  }
+  take(initial)
+  Object.assign(levels, goals)
+
+  const decibels = (x: number) => 20 * Math.log10(Math.max(1e-6, x))
+
+  /** Split a tuned ear into three bands that add up to the whole again, only turned in phase. */
+  function split(ear: typeof ears[number], frames: number) {
+    const { tone, lows, middles, highs, split: z } = ear
+    const g = cross[0], h = cross[1], g1 = 1 / (1 + g * (g + 2)), h1 = 1 / (1 + h * (h + 2))
+    let a = z[0]!, b = z[1]!, c = z[2]!, d = z[3]!, e = z[4]!, f = z[5]!
+    for (let i = 0; i < frames; i++) {
+      const x = tone[i]!
+      let band = (a + g * (x - b)) * g1, down = b + g * band
+      a = 2 * band - a
+      b = 2 * down - b
+      const above = 2 * band + down - x // the high part, turned over so that both add up
+      const below = down
+      // The lows take the same turn at the upper corner as what is split there.
+      band = (c + h * (below - d)) * h1
+      down = d + h * band
+      c = 2 * band - c
+      d = 2 * down - d
+      lows[i] = 2 * down + 2 * band - below
+      band = (e + h * (above - f)) * h1
+      down = f + h * band
+      e = 2 * band - e
+      f = 2 * down - f
+      middles[i] = down
+      highs[i] = 2 * band + down - above
+    }
+    z[0] = a
+    z[1] = b
+    z[2] = c
+    z[3] = d
+    z[4] = e
+    z[5] = f
+  }
+
+  /** The original, turned in phase like the three bands, so that a blend of both has no holes. */
+  function turned(ear: typeof ears[number], input: Float32Array | undefined, start: number, frames: number) {
+    const { plain, turn } = ear
+    const g = cross[0] / (1 + cross[0]), h = cross[1] / (1 + cross[1])
+    const slope = (levels.three - was.three) / frames
+    let a = turn[0]!, b = turn[1]!, share = +was.three
+    for (let i = 0; i < frames; i++) {
+      const x = input ? input[start + i]! : 0
+      let step = (x - a) * g, low = step + a
+      a = low + step
+      const once = 2 * low - x
+      step = (once - b) * h
+      low = step + b
+      b = low + step
+      share += slope
+      plain[i] = x + share * (2 * low - once - x)
+    }
+    turn[0] = a
+    turn[1] = b
+    return plain
+  }
+
+  /** Work out the gain of one band from its loudest sample. */
+  function hold(band: number) {
+    const target = curve(decibels(peaks[band]! * levels.push))
+    const quick = quickHold[band]!, long = longHold[band]!
+    quickHold[band] = quick + (target - quick) * (target > quick ? grips[band]! : quickFall)
+    longHold[band] = long + (.8 * target - long) * (.8 * target > long ? slowUp : longFall)
+    const back = Math.max(quickHold[band]!, longHold[band]!)
+    gain[band] = levels.push * 10 ** (-back / 20)
+    backs[band] = back
+  }
+
+  function clear() {
+    for (const ear of ears) {
+      ear.low = ear.high = ear.weight = ear.weightWet = ear.before = ear.after = ear.rest = 0
+      ear.split.fill(0)
+      ear.turn.fill(0)
+      for (const way of [ear.wetNarrow, ear.wetWide, ear.dryNarrow, ear.dryWide]) way.clear()
+    }
+    now.power = 0
+    quiet = true
+    begun = false
+  }
+  function forget() {
+    clear()
+    quickHold.fill(0)
+    longHold.fill(0)
+    Object.assign(now, calm)
+  }
+
+  function process(
+    _time: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array,
+  ) {
+    const frames = outL.length
+    let loud = 0
+    if (left) {
+      const r = right ?? left
+      for (let i = 0; i < frames; i++) loud = Math.max(loud, Math.abs(left[i]!), Math.abs(r[i]!))
+    }
+    if (quiet && !(loud > 1e-9)) {
+      outL.fill(0)
+      outR.fill(0)
+      // Let go as if the time had been played, so that nothing jumps when sound returns.
+      const spans = frames / span
+      for (let band = 0; band < 4; band++) {
+        quickHold[band] = quickHold[band]! * (1 - quickFall) ** spans
+        longHold[band] = longHold[band]! * (1 - longFall) ** spans
+      }
+      now.needle = Math.max(-60, now.needle - .6)
+      now.held *= .96
+      now.heat *= .96
+      meter[0] = now.needle
+      meter[1] = now.held
+      meter[2] = meter[3] = meter[4] = 0
+      meter[5] = now.heat
+      meter[6] = 0
+      Object.assign(levels, goals)
+      return
+    }
+    quiet = false
+    let sum = 0, out = 0
+    for (let start = 0; start < frames; start += span) {
+      const some = Math.min(span, frames - start), many = times * some
+      // The volume in front of Master is taken off ahead of the heat and put back behind it.
+      const raiseWas = 1 / levels.volume
+      let outputWas = levels.output * now.match * levels.volume
+      was.push = levels.push
+      was.mix = levels.mix
+      was.three = levels.three
+      was.ceiling = levels.ceiling
+      levels.push += (goals.push - levels.push) * handEase
+      levels.low += (goals.low - levels.low) * handEase
+      levels.high += (goals.high - levels.high) * handEase
+      levels.output += (goals.output - levels.output) * handEase
+      levels.mix += (goals.mix - levels.mix) * handEase
+      levels.ceiling += (goals.ceiling - levels.ceiling) * handEase
+      levels.three += (goals.three - levels.three) * handEase
+      levels.volume += (goals.volume - levels.volume) * handEase
+      if (Math.abs(levels.three - goals.three) < 1e-4) levels.three = goals.three
+      if (Math.abs(levels.mix - goals.mix) < 1e-4) levels.mix = goals.mix
+      const single = was.three < 1 || levels.three < 1, triple = was.three > 0 || levels.three > 0
+
+      // Tone, and the loudness of the original
+      let power = 0, whole = 0
+      const dRaise = (1 / levels.volume - raiseWas) / some
+      const lowTone = +levels.low, highTone = +levels.high
+      peaks.fill(0)
+      for (let n = 0; n < 2; n++) {
+        const ear = ears[n]!, input = n ? right ?? left : left, { tone } = ear
+        let low = +ear.low, high = +ear.high, weight = +ear.weight, raise = raiseWas
+        for (let i = 0; i < some; i++) {
+          raise += dRaise
+          const x = input ? input[start + i]! * raise : 0
+          weight += weigh * (x - weight)
+          power += (x - weight) * (x - weight)
+          low += lowPole * (x - low)
+          const y = x + lowTone * low
+          high += highPole * (y - high)
+          tone[i] = y + highTone * (y - high)
+          const size = Math.abs(tone[i]!)
+          if (size > whole) whole = size
+        }
+        ear.low = low
+        ear.high = high
+        ear.weight = weight
+        if (triple) {
+          split(ear, some)
+          const { lows, middles, highs } = ear
+          let a = peaks[0]!, b = peaks[1]!, c = peaks[2]!
+          for (let i = 0; i < some; i++) {
+            a = Math.max(a, Math.abs(lows[i]!))
+            b = Math.max(b, Math.abs(middles[i]!))
+            c = Math.max(c, Math.abs(highs[i]!))
+          }
+          peaks[0] = a
+          peaks[1] = b
+          peaks[2] = c
+        }
+      }
+      peaks[3] = whole
+
+      // The grip on each band
+      gainWas.set(gain)
+      if (single) hold(3)
+      if (triple) for (let band = 0; band < 3; band++) hold(band)
+      const back = levels.three > .5 ? Math.max(backs[0]!, backs[1]!, backs[2]!) : backs[3]!
+      if (!begun) {
+        begun = true
+        gainWas.set(gain)
+      }
+      const level = decibels(whole * levels.push)
+      now.needle += (Math.max(-60, level) - now.needle) * (level > now.needle ? needleUp : needleDown)
+      now.held += (back - now.held) * (back > now.held ? needleUp : needleDown)
+
+      // Loudness: what goes out is measured below, before this gain. The measure is slow, but
+      // the gain follows it at once, or the first loud sound after a quiet part would be
+      // swallowed. A turn of the drive changes the measure by what it will do, not after the window.
+      if (whole > .0003) now.usual += (decibels(whole) - now.usual) * window
+      if (levels.push !== was.push) {
+        const hot = decibels(levels.push), before = decibels(was.push)
+        now.wet *= 10 ** ((hot - curve(now.usual + hot) - before + curve(now.usual + before)) / 10)
+      }
+      const guess = 1 / gain[levels.three > .5 ? 1 : 3]!
+      const wanted = now.wet > 1e-12 ? Math.sqrt(now.dry / now.wet) : guess
+      if (now.dry > 0) now.match += (Math.min(4, Math.max(.01, wanted)) - now.match) * matchEase
+      else {
+        now.match = guess
+        // Start both ends of the first ramp with compensated gain.
+        outputWas = levels.output * guess * levels.volume
+      }
+      const outputNow = levels.output * now.match * levels.volume
+
+      let bent = 0, straight = 0, wetSum = 0
+      for (let n = 0; n < 2; n++) {
+        const ear = ears[n]!, { tone, wet, dry, middle, lows, middles, highs } = ear
+        // Together again, still at the rate of the sound
+        const step = 1 / some, threeWas = +was.three, change = levels.three - threeWas
+        for (let i = 0; i < some; i++) {
+          const at = (i + 1) * step, three = threeWas + change * at
+          let y = 0
+          if (single) y = (1 - three) * tone[i]! * (gainWas[3]! + (gain[3]! - gainWas[3]!) * at)
+          if (triple) {
+            y += three * (lows[i]! * (gainWas[0]! + (gain[0]! - gainWas[0]!) * at) +
+              middles[i]! * (gainWas[1]! + (gain[1]! - gainWas[1]!) * at) + highs[i]! * (gainWas[2]! + (gain[2]! - gainWas[2]!) * at))
+          }
+          tone[i] = y
+        }
+        if (times === 4) {
+          ear.wetNarrow.up(tone, 0, some, middle)
+          ear.wetWide.up(middle, 0, 2 * some, wet)
+        } else ear.wetWide.up(tone, 0, some, wet)
+        const input = n ? right ?? left : left, blended = was.mix < 1 || levels.mix < 1
+        if (blended) {
+          const plain = turned(ear, input, start, some)
+          if (times === 4) {
+            ear.dryNarrow.up(plain, 0, some, middle)
+            ear.dryWide.up(middle, 0, 2 * some, dry)
+          } else ear.dryWide.up(plain, 0, some, dry)
+        }
+
+        let before = +ear.before, after = +ear.after, rest = +ear.rest, weightWet = +ear.weightWet
+        let volume = outputWas, mix = +was.mix, ceiling = +was.ceiling
+        const dVolume = (outputNow - outputWas) / many, dMix = (levels.mix - was.mix) / many
+        const dCeiling = (levels.ceiling - was.ceiling) / many
+        const shelf = 1 / (1 + lift * (1 - brightPole))
+        for (let i = 0; i < many; i++) {
+          const x = wet[i]!
+          before += brightPole * (x - before)
+          const bright = bite * (x + lift * (x - before)) + lean
+          const s = (bright / Math.sqrt(1 + bright * bright) - leaned) * even / bite
+          let y = (s + lift * (1 - brightPole) * after) * shelf
+          after += brightPole * (y - after)
+          bent += Math.abs(y - x)
+          straight += Math.abs(x)
+          weightWet += weighFast * (y - weightWet)
+          wetSum += (y - weightWet) * (y - weightWet)
+          volume += dVolume
+          mix += dMix
+          ceiling += dCeiling
+          y *= volume
+          if (blended) y = dry[i]! + mix * (y - dry[i]!)
+          // The bend leans to one side. What is left of that behind the ceiling is taken off ahead of it.
+          y -= rest
+          // Straight up to 2 dB below the ceiling, then a soft way to it
+          const knee = .8 * ceiling, over = Math.abs(y) - knee
+          if (over > 0) {
+            const t = over / (ceiling - knee)
+            y = Math.sign(y) * (knee + (ceiling - knee) * t / Math.sqrt(1 + t * t))
+          }
+          rest += settlePole * y
+          wet[i] = y
+        }
+        ear.before = before
+        ear.after = after
+        ear.rest = rest
+        ear.weightWet = weightWet
+
+        const output = n ? outR : outL
+        if (times === 4) {
+          ear.wetWide.down(wet, 2 * some, middle, 0)
+          ear.wetNarrow.down(middle, some, output, start)
+        } else ear.wetWide.down(wet, some, output, start)
+        // Coming back down can lift a peak by a hair. The ceiling holds all the same.
+        const top = Math.min(was.ceiling, levels.ceiling)
+        for (let i = start; i < start + some; i++) {
+          const y = output[i]!, size = Math.abs(y)
+          if (size > top) output[i] = Math.sign(y) * top
+          sum += size
+          if (size > out) out = Math.min(size, top)
+        }
+      }
+      // The warm sound comes a few samples late, so it is compared with the original of one span ago.
+      now.dry += (now.power - now.dry) * window
+      now.power = power / some
+      now.wet += (wetSum / many - now.wet) * window
+      now.heat += ((straight > 1e-7 ? bent / straight : 0) - now.heat) * needleDown
+    }
+    if (!(sum < 1e9)) {
+      forget()
+      outL.fill(0)
+      outR.fill(0)
+      out = 0
+    } else if (loud <= 1e-9 && out <= 1e-9) clear()
+    meter[0] = now.needle
+    meter[1] = now.held
+    for (let band = 0; band < 3; band++) meter[2 + band] = backs[levels.three < .5 ? 3 : band]!
+    meter[5] = now.heat
+    meter[6] = Math.max(out, meter[6]! * .96)
+    meter[7] = decibels(now.match)
+  }
+  return { process, update: take, meter }
+}

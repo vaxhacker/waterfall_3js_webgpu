@@ -1,3 +1,4 @@
+import { colorLabels, isColor } from '../sim/color-design'
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
 import { type TrackId, type Processor, insertOwners, trackName } from '../sim/insert-design'
@@ -56,6 +57,8 @@ export function mixerPath(key:string){
   if (!item) return
   const title = item.device === 'Dry' ? 'Dry DSP'
     : item.device === 'ReturnReverb' ? 'Reverb'
-    : item.device === 'Reverb' ? 'Reverb insert' : item.device
+    : item.device === 'Reverb' ? 'Reverb insert'
+    : item.device === 'Converter' ? 'Bitcrusher'
+    : item.device && isColor(item.device) ? colorLabels[item.device] : item.device
   return ['Mixer', trackName(item.track), title].filter(Boolean).join(' › ')
 }

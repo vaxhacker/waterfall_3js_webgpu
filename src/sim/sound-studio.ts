@@ -655,6 +655,7 @@ export function createStudio(
     silence,
     close,
     breakEntry: (next: SoundScene) => timer === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
+    get beat() { return timer === undefined ? undefined : timeline.beat(ctx.currentTime) },
     readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
     readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,

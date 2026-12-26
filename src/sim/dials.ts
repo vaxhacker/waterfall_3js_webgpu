@@ -14,6 +14,7 @@ type Dial = readonly [
 export function logarithmicDial(key: string) {
   return key === 'gasPressure' || key === 'skinDepth' || key === 'viscosity' || key === 'magmaViscosity' || key === 'orreryYear' ||
     key === 'orreryMoonPeriod' || key === 'orreryPlanetPeriod' || key === 'frontDistance' ||
+    key.includes('VentHz') || key.includes('GateAttack') || key.includes('GateHold') || key.includes('GateRelease') ||
     key === 'audioWf2080Attack' || key === 'audioWf2080Release' || key === 'audioWf2080Speed'
 }
 

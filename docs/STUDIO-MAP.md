@@ -113,6 +113,9 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Apps → PUREMOODS | Turn one dial to put the scene’s instruments in the same scale. Off restores the original music. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
+| Mixer → Add effect → [FUMAR0LE](audio/FUMAR0LE.md) | Drag two vents along the curve. Hits and a sweep in time with the music move them. |
+| Mixer → Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md) | Turn up Heat for a thick, warm sound at about the same loudness. |
+| Mixer → Add effect → [Gate](audio/GATE.md) | Drag the line until only the loud parts come through. |
 | Explorer → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Explorer → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
 | Apps → [Encascada](ENCASCADA.md) | Search Contents, choose a topic or region, or open a model in Diagrams. Select a title to read the article. Reading leaves the scene alone. |

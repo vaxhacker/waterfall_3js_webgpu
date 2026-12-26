@@ -81,7 +81,12 @@ export class FacePicker<T extends string = string> extends LitElement {
   }
 
   private readonly reveal = () => {
-    this.picker.querySelector('[role=option][data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const list = this.picker.querySelector<HTMLElement>('#list')
+    const active = list?.querySelector<HTMLElement>('[role=option][data-active]')
+    if (!list || !active) return
+    const item = active.getBoundingClientRect(), box = list.getBoundingClientRect()
+    if (item.top < box.top) list.scrollTop += item.top - box.top
+    else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom
   }
 
   private readonly place = () => {
@@ -107,7 +112,6 @@ export class FacePicker<T extends string = string> extends LitElement {
     const top = below >= box.height ? anchor.bottom + 5 : anchor.top - box.height - 5
     menu.style.left = `${Math.max(x + 6, Math.min(anchor.left, x + width - box.width - 6))}px`
     menu.style.top = `${Math.max(y + 6, top)}px`
-    this.reveal()
   }
 
   /** Search can point to an absent effect without installing it. */
@@ -139,7 +143,18 @@ export class FacePicker<T extends string = string> extends LitElement {
     resize.observe(this.picker)
     opts.signal.addEventListener('abort', () => resize.disconnect())
     this.browse(Math.max(0, this.options.findIndex((item) => item.id === this.value)), false)
-    void this.updateComplete.then(this.place)
+    // Keep wheel gestures on the popup. A passive preview or the gap
+    // between panes would otherwise scroll the mixer underneath.
+    this.picker.addEventListener('wheel', event => {
+      if (event.ctrlKey || !event.deltaY) return
+      const list = this.picker.querySelector<HTMLElement>('#list')
+      if (!list || event.composedPath().includes(list)) return
+      event.preventDefault()
+      event.stopPropagation()
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1
+      list.scrollTop += event.deltaY * unit
+    }, { ...opts, passive: false })
+    void this.updateComplete.then(() => { this.place(); this.reveal() })
   }
 
   private dismiss() {
