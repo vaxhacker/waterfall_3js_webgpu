@@ -25,6 +25,8 @@ Open **Bamboo Downpour** with **Ultra photorealistic** selected. Move along the 
 
 ![Matched views of the stalk, leaf tips and branches, before on the left and after on the right](media/bamboo-comparison.webp)
 
+Compare the [wide view from the pool](media/bamboo-grove.webp) and the [compact portrait view](media/bamboo-portrait.webp). Both show the earlier grove on the left.
+
 The [Moso close-up from Bambu Parque](https://www.bambuparquenature.com/product-page/phyllostachys-edulis) guided the raised joints, pale wax above the scar and lengthwise fibers. The [wet golden bamboo leaves from Garmundo](https://www.garmundo.de/collections/bambus-phyllostachys-aurea) guided the arch, the narrow tips and the placement of droplets. [Marek Piwnicki’s grove](https://unsplash.com/photos/a-group-of-tall-bamboo-trees-in-a-forest-1ftVbHWmht0) shows how the joints read in shade. The simulator generates the shapes and surfaces without loading any of those photographs.
 
 Watch the grain as the stalk sways. Each leaf joins its twig at a separate point, so the tips can flutter while their bases stay attached. Compact views keep the same roots and use shading for the joints. In close light the rings still look fairly uniform, and the water beads are surface shading. They do not run down the blade.
