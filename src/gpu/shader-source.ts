@@ -85,7 +85,7 @@ const parts: Record<Part, { asks: RegExp; replace?: ReadonlyMap<string, Declarat
   water: {
     asks: /\bif\((?=(?:otherLiquids|poolExtras)\(\)(?:&&|\)\{))/,
     replace: replacements(
-      'fn dyeCoat(base:vec3f,track:vec2f,span:f32,pool:bool)->vec4f{return vec4f(base,1.);}',
+      'fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec4f{return vec4f(base,1.);}',
       'fn dosed()->bool{return false;}',
       'fn stirred(st:vec2f)->Phases{return Phases(vec4f(1.,0.,0.,0.),0.);}',
       'fn phaseCount(w:vec4f)->i32{return 1;}',

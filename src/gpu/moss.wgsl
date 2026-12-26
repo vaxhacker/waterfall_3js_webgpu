@@ -69,7 +69,7 @@ fn slideAway(p:vec3f,n:vec3f,away:f32)->f32{return away*(.4+1.3*faceNoise(p,n,2.
 fn slideHigh(away:f32)->f32{return mix(.12*smoothstep(0.,.06,away),1.,smoothstep(.02,.45,away));}
 // How firmly growth holds a spot, from 0 at its margin to 1 well inside.
 fn mossHold(p:vec3f,n:vec3f,ground:f32,crack:f32,cover:f32,salt:f32)->f32{
-  return patchHold(p,n,ground+.3*crack,cover*(1.-pow(1.-moss.kind.z,1.7)),moss.grow.y,salt);
+  return peltSite(p,n)*patchHold(p,n,ground+.3*crack,cover*(1.-pow(1.-moss.kind.z,1.7)),moss.grow.y,salt);
 }
 // The same for lichen, on ground this dry.
 fn crustHold(p:vec3f,n:vec3f,dry:f32,cover:f32)->f32{return mossHold(p,n,.86*dry,0.,1.6*cover,61.);}

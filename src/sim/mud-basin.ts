@@ -1,5 +1,5 @@
 /**
- * The example basin of Mr. MUDD: where each vent of a scene lies in the
+ * The example basin of Mr. BOILS: where each vent of a scene lies in the
  * picture, how far its bubble has come, and what a hand on a vent means for
  * the settings. The vents themselves are those of thermal.ts.
  */

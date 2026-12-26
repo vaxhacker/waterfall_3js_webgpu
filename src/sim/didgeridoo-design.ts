@@ -70,8 +70,9 @@ export const dronePresets = {
   },
 } satisfies Record<string, Omit<Drone, 'audioDidgeridoo'>>
 
-export function dronePitch(root: number, transpose: number) {
-  const register = root >= 200 ? 4 : root >= 100 ? 2 : 1
+/** `written` chooses the octave, where a mood has moved the root. */
+export function dronePitch(root: number, transpose: number, written = root) {
+  const register = written >= 200 ? 4 : written >= 100 ? 2 : 1
   return (root / register) * 2 ** (transpose / 12)
 }
 

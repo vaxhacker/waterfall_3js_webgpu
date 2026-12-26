@@ -81,6 +81,12 @@ test('surface tension starts at the drop, while a closed A leads to the mix cont
   assert.equal(m.sceneActivity('tension', { ...m.defaults, capillaryWaves: .8 }), '0.8× ripples')
 })
 
+test('the switcher lives in the editors and picture controls belong to Video effects', () => {
+  assert.ok(!m.findApps().ids.includes('toaster'))
+  assert.equal(m.instrumentFor('vtMosaic', m.defaults), 'videofx')
+  assert.equal(m.sceneActivity('videofx', { ...m.defaults, vtMosaic: 48 }), 'Video effects')
+})
+
 test('every defined app stands in the menu once, and its element is loaded', async () => {
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
@@ -98,4 +104,13 @@ test('every defined app stands in the menu once, and its element is loaded', asy
         files.some((text) => text.includes(`define('${element}'`)),
         `${element} is not in instrument-studios.ts`,
       )
+})
+
+test('a live microphone and the virtual microphones stay searchable in their original groups', () => {
+  const matches = m.findApps('microphone')
+  assert.ok(matches.ids.includes('field') && matches.ids.includes('input'))
+  assert.equal(matches.keyword, 'input')
+  assert.equal(m.findApps('microphones').keyword, 'field')
+  assert.equal(m.findApps('microphone', new Set(['field'])).keyword, undefined)
+  assert.equal(m.findApps('microphone', undefined, 'A–Z').keyword, undefined)
 })

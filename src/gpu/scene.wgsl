@@ -138,7 +138,8 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
           // Match the angular footprint of the 8K map on its 2K counterpart.
           let bias=f32(13u-textureNumLevels(milkyWay));
           let image=textureSampleLevel(milkyWay,linear,uv,max(0.,.28+g.skyGrade.z+rough*8.-bias)).rgb;
-          dust=pow(max(vec3f(0.),image-.044),vec3f(2.32));
+          let panorama=pow(max(vec3f(0.),image-.044),vec3f(2.32));
+          dust=mix(panorama,dust,g.skyGrade.w);
         }
         color+=dust*g.galaxy.x+g.galaxy.z*vec3f(.64,.11,.93)*pow(night,4.);
         if(g.horizon.x>=10.){
@@ -846,6 +847,21 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let strength=sat(wet)*g.stability.z*unresolved*(.22+.78*grazing);
   return min(1.,sqrt(rough*rough+strength*min(.088,.018+.093*variance)));
 }
+// The terrain grid samples vertices at integer coordinates. Keep the
+// repeating material sampler inside the first and last texel centers.
+@group(0) @binding(14) var bankMap:texture_2d<f32>;
+fn bankSkyFill(p:vec3f)->f32 {
+  if(g.bankLight.x<=0.){return g.ambient.x;}
+  let uv=(p.xz-vec2f(0.,g.pool.y))/g.pool.x+.5+g.bankLight.z;
+  let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
+  if(edge<=g.bankLight.z){return g.ambient.x;}
+  let sample=textureSampleLevel(bankMap,linear,uv,0.).rg;
+  let height=sample.y*32.-8.;
+  let near=1.-smoothstep(.2+g.bankLight.y,1.6,abs(p.y-height));
+  let amount=sample.x*near*smoothstep(g.bankLight.z,g.bankLight.w,edge);
+  return g.ambient.x*(1.-g.bankLight.x*amount);
+}
+
 // Reuse each bank pipeline for the depth fill and final color. Keep the
 // reflected waterline discard identical before either branch.
 @group(1) @binding(0) var<uniform> bankDepthOnly:u32;
@@ -979,7 +995,12 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
         let facet=sheet*inverseSqrt(max(1e-20,dot(sheet,sheet)));
         let face=select(facet,-facet,dot(facet,view)<0.);
         let fold=clamp(3.*v.local.y,-1.,1.);
-        let rolled=normalize(face+w*(.31*fold+.09*(fine-.5))+vec3f(0.,.32,0.));
+        // Parallel veins stay attached as grass bends. Suppress them
+        // before their spacing falls below two pixels.
+        let veins=g.geometry.y*(1.-smoothstep(.018,.064,span.y));
+        let ridge=veins*sin(44.*v.local.y+1.3*blotch);
+        color*=1.+.055*ridge;
+        let rolled=normalize(face+w*(.31*fold+.09*(fine-.5)+.105*ridge)+vec3f(0.,.32,0.));
         let unresolved=select(smoothstep(.43,1.43,span.y),smoothstep(.2,.8,span.y),kind==11);
         n=normalize(mix(rolled,n,select(.17,.75,kind<=9||kind==11)*unresolved));
       }else if(hemp){
@@ -1004,7 +1025,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let spots=textureSampleLevel(grain,linear,uv*0.093,0.).rgb-0.5;
     var mossPatch=blotch;
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.6/g.carpet.y+fine*.42);}
-    let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*select(0.,smoothstep(0.51,0.7,mossPatch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
+    let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*select(0.,smoothstep(0.51,0.7,mossPatch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
     let stone=fbm(uv*48.+layers*2.);
     let seams=smoothstep(0.01,0.064,abs(layers+fine*0.1-0.50));
     color*=max(0.1,0.12+1.28*layers+vein*0.51+spots.b*0.42+(stone-0.5)*1.6)*(0.54+0.46*seams);
@@ -1138,7 +1159,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color*=1.-relief*(joint*.3848+.37*erosion*pits+.36*groove);
     if(face.y>.7&&g.scene.x==0.){
       // Moss settles on the ledges of the ruins.
-      let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
+      let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
       color=mix(color,(leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021))*(.5+fine),.8*moss);
     }else{
       // Rain draws dark streaks down their walls.
@@ -1308,7 +1329,9 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
-  let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
+  var skyFill=g.ambient.x;
+  if(kind==0||plant){skyFill=bankSkyFill(p);}
+  let ambient=skyFill*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
   let variance=(dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n)))*g.sampling.x*g.sampling.x;
@@ -1346,7 +1369,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     if(atLake()&&cliff&&g.ice.z>0.){lit=mix(lit+color*snowFill(n),iceSnow(skyOn(n),lightColor()*l,dot(n,g.sun.xyz)),snow);}
   }
   if(plant&&!culm){
-    let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
+    let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*skyFill;
     let sunlit=lightColor()*l*(1.+.45*g.bounce.w)*(.26*sat(dot(n,g.sun.xyz))+translucence*leafGlint(n,view));
     let leaf=color*select(max(.14,v.kind.y),1.,ribbon)*(diffuseSky+sunlit);
     lit=mix(lit+lightColor()*color*leafGlint(n,view)*l,leaf,select(.12,.79,g.style.x==3.||g.style.x==4.));
@@ -1631,7 +1654,7 @@ fn leafEdge(v:Scan)->ZonePixel {
   if(a<=low || a>=coreOpacity()){discard;}
   let view=normalize(g.eye.xyz-v.p);
   let n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
-  let sky=g.ambient.x*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
+  let sky=bankSkyFill(v.p)*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
   let direct=lightColor()*(sat(dot(n,g.sun.xyz))*.32+leafGlint(n,view))*shadow(v.p+n*.006);
   let pigment=mix(vec3f(.815,.99,.57),vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z));
   let c=pow(tex.rgb,vec3f(2.2))*v.data.z*pigment*(sky+direct);
@@ -1686,6 +1709,21 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     let hue=mix(vec3f(.49,.86,.48),vec3f(1.14,1.12,.66),broad);
     albedo*=mix(hue,vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z+.6*(fine-.5)));
     rough=.42;
+    // Trace the ridges in the actual leaf photograph. Fade them as the
+    // source texels get smaller and ignore samples across cutout edges.
+    let close=g.geometry.y*(1.-smoothstep(.002,.012,footprint));
+    if(close>0.){
+      let stepUV=exp2(max(0.,lod))/2048.;
+      let right=material(v.uv+vec2f(stepUV,0.),id,lod);
+      let up=material(v.uv+vec2f(0.,stepUV),id,lod);
+      let ridge=(tex.gg-vec2f(right.g,up.g))*vec2f(right.a,up.a);
+      n=surfaceNormal(dx,dy,ds,dt,n,vec3f(ridge*close*1.8,1.));
+      let spray=maskFilm(p,broad,footprint);
+      let damp=close*sat(max(wet,spray));
+      albedo*=1.-.14*damp;
+      rough=mix(rough,.18,damp);
+      wet=max(wet,close*spray);
+    }
   }else if(glacier){
     wet=max(wet,shelfFilm(p,fine,footprint));
     let frost=glacierSurface(p,v.n,footprint);
@@ -1695,7 +1733,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     snow=frost.snow;
   }else{
     let tangent=material(v.uv,min(id+1,6),lod).rgb*2.-1.;
-    let bump=vec3f(tangent.xy*g.finishDetail.x*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
+    let microRelief=1.+.55*g.geometry.y*(1.-smoothstep(.001,.014,footprint));
+    let bump=vec3f(tangent.xy*g.finishDetail.x*microRelief*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
     n=surfaceNormal(dx,dy,ds,dt,normalize(v.n),bump);
     if(sillRock){lipWet=sillFilm(p,broad,fine,footprint).x;}
     wet=max(wet,max(lipWet,shelfFilm(p,fine,footprint)));
@@ -1704,7 +1743,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     albedo*=1.+.22*(g.wild.w-1.)*(fbm(vec2f(uv.x, p.y*11.*g.wild.w)+fine)-.5);
     var mossPatch=broad;
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.7/g.carpet.y+vec2f(v.data.w));}
-    var carpet=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
+    var carpet=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
     // The saturated flank stays dark and polished below a broken moss cap.
     if(sillRock){
       let tuft=smoothstep(.35,.65,.38*mossPatch+.62*fine);
@@ -1840,7 +1879,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w));
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
-  let skyLight=g.ambient.x*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
+  let skyLight=bankSkyFill(p)*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
   let leafLight=select(vec3f(0.),leafGlint(n,view),plant);
   if(!glacier){albedo=mix(albedo,vec3f(.76,.85,.92),snow);}
   let variance=(dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n)))*g.sampling.x*g.sampling.x;

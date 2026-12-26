@@ -286,6 +286,20 @@ test('the patterns of the pool go as far as the shader draws them there', () => 
 /** The shortest way from one angle to the other. */
 const turned = (from, to) => (((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI
 
+test('spiral foam keeps its angle across speed and radius edits, reversal and freezing', () => {
+  const sums = new LayerClocks()
+  const s = { ...plain, viscosity: 0, fluidity: 1, freeze: 0, whirlRadius: 1, whirlSpeed: 2 }
+  const at = (time) => sums.follow(waterLayers(s, true), clocksAt(7 * day + time)).places[31]
+  const start = at(0)
+  s.whirlSpeed = -3
+  s.whirlRadius = .75
+  assert.ok(Math.abs(turned(start, at(0))) < 1e-6)
+  const next = at(.25)
+  assert.ok(Math.abs(turned(start, next) + .38) < 1e-6)
+  s.freeze = 100
+  assert.ok(Math.abs(turned(next, at(30))) < 1e-6)
+})
+
 test('the ring of waves around the foot goes on from where it is, whatever the age of the scene', () => {
   const body = /fn plungeRing\(delta:vec2f,feed:f32\)->f32\{[^}]*return ([^;]*);/.exec(shaders['waterline.wgsl'])[1]
   const phase = new Function('impact', 'g', `return ${/sin\((impact[^)]*)\)/.exec(body)[1]}`)
@@ -432,6 +446,7 @@ const paces = {
   sway: { breeze: .4, pi: .5 }, gusts: { breeze: .4, pi: .5, gustPeriod: 3 },
   arms: { whirlSpeed: 3, whirlRadius: .6, freeze: 40, fluidity: .3, viscosity: 40 },
   glow: { capGlow: 1.2 }, demo: { demoRate: .7 }, marbling: { mixSpeed: .5 }, bends: { rate: .3, pi: .5 }, drips: { iceDrip: .4 },
+  dance: { shroomTempo: .8 }, drift: { capDrift: 4 }, cycle: { capCycle: -3 }, band: { glowTravel: 75 },
 }
 
 test('a pattern goes on at its new pace from where it is, whatever the age of the scene', () => {
@@ -451,6 +466,21 @@ test('a pattern goes on at its new pace from where it is, whatever the age of th
     }
     assert.equal(clock.apart(swirling, time + 9)[name], 0, 'another time starts them anew')
   }
+})
+
+test('editing mushroom motion and reversing a glow wave keep the paused picture in place', () => {
+  const s = { ...plain, shroomTempo: 1.2, capDrift: 4, capCycle: -3, glowTravel: -80 }
+  const edited = { ...s, shroomTempo: 2, capDrift: -2, capCycle: 0, glowTravel: 80 }
+  const clock = new PaceClocks(patternPace), time = 650
+  clock.follow(s, time)
+  const shifts = clock.apart(edited, time)
+  for (const name of ['dance', 'drift', 'cycle', 'band']) {
+    const before = patternPace(s)[name] * time
+    const after = patternPace(edited)[name] * time + shifts[name]
+    assert.ok(Math.abs(after - before) < 1e-9, name)
+    assert.notEqual(shifts[name], 0)
+  }
+  assert.deepEqual(clock.fork().apart(edited, time), shifts)
 })
 
 /** How fast patterns go in twenty seconds of a scene, against their slowest and their fastest pace. */

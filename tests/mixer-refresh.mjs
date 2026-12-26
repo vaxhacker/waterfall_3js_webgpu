@@ -86,9 +86,11 @@ export async function checkMixerRefresh(app) {
       await sample({ demoScale: 1.12 })
       levels.push(await power())
       await sample({ audioSteel: 0 })
+      // A manual zero forgets the parked 43. Power now chooses a level for the current mix.
+      const fresh = el.steelLevel(view.base)
       levels.push(await power())
       return { visual, other, pan, eq, volume, muted, solo, both, dry, underRoute, values, linked, folded,
-        restored, levels, mounted: voice.isConnected && hole.isConnected && equalizer.isConnected }
+        restored, levels, fresh, mounted: voice.isConnected && hole.isConnected && equalizer.isConnected }
     } finally {
       view.remove()
     }
@@ -107,7 +109,8 @@ export async function checkMixerRefresh(app) {
   assert.deepEqual(changes.linked, ['BLKH0LE', 'EQ', 'Glue', 'Reverb', 'Tape', 'host'])
   assert.deepEqual(changes.folded, ['host'])
   assert.equal(changes.restored, 9)
-  assert.deepEqual(changes.levels, [0, 43, 20])
+  assert.ok(changes.fresh > 0 && changes.fresh !== 43)
+  assert.deepEqual(changes.levels, [0, 43, changes.fresh])
   assert.ok(changes.mounted)
   await checkIndependentSources(app)
   await checkStereoClock(app)

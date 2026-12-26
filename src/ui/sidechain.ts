@@ -6,7 +6,7 @@ import { emit } from './events'
 import type { Field } from './fields'
 import { RouteEditor } from './route-editor'
 import { PinController } from './pins'
-import { consumers } from './input-routing'
+import { consumers, signalName, targetLabel } from './input-routing'
 import type { InputProcessing, ProcessView } from './input-processing'
 import { SourceSelection, type InputSourcePicker } from './input-source'
 import type { Equalizer } from './equalizer'
@@ -18,7 +18,7 @@ import tools from './styles/input-tools.css'
 import styles from './styles/sidechain.css'
 
 const tabs = [
-  { id: 'Source', help: 'Connect and test one local input. Add or edit individual targets.' },
+  { id: 'Source', help: 'Connect and test one local input. Open the Sens0R matrix for assignments.' },
   { id: 'Response', help: 'Review detector presets, grouped targets and optional picture changes.' },
   { id: 'Detector', help: 'Shape sensitivity, detector cuts, threshold and the ADSR envelope.' },
   { id: 'Input EQ', help: 'Equalize the detector signal independently of playback.' },
@@ -101,15 +101,13 @@ export class SideChain extends RouteEditor {
   private navigate(view: View) {
     if (this.view === view) return
     this.view = view
-    this.detail = false
     this.stopPreview()
   }
   async reveal(field: InputDestination) {
     if (!field || typeof field === 'object') {
       this.navigate('Source')
-      if (this.detail && !field) await this.targets?.back()
       await this.updateComplete
-      if (field) await this.targets?.open(field.target)
+      if (field) emit(this, 'open-input', field)
       else this.picker?.focusSource()
       return true
     }
@@ -172,7 +170,7 @@ export class SideChain extends RouteEditor {
     const mode = c.testing ?? c.mode
     const water = c.mode === 'Water'
     const { targets, glue } = consumers(this.base)
-    return html`<section ?hidden=${this.detail}>
+    return html`<section>
       <input-source ?hidden=${!!c.test} .chain=${c} .base=${this.base} .version=${this.version} .selection=${this.selection}
         .playing=${this.playing}
         @click=${(e: Event) => {
@@ -194,16 +192,17 @@ export class SideChain extends RouteEditor {
         : 'Bass below 190 Hz · Midrange · Treble above 2.4 kHz. Detector settings affect all bands.'}</small>` : nothing}
     </section>
     <section id="targets">
-      ${!water && !this.detail && targets.length && !s.chainDepth ? html`<div class="line"><span>Depth zero · ${targets.length} input targets</span>
+      ${!water && targets.length && !s.chainDepth ? html`<div class="line"><span>Depth zero · ${targets.length} input targets</span>
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
-      <input-targets .version=${this.version} .base=${this.base} .settings=${s} .chain=${c} .paused=${this.paused} .playing=${this.playing}
-        @target-page=${(e: CustomEvent<boolean>) => { this.detail = e.detail }}></input-targets>
+      <button class="primary" @click=${() => emit(this,'open-input',{ matrix:true })}>Sens0R matrix ↗</button>
+      ${targets.map(key => html`<button class="link" @click=${() => emit(this,'open-input',{ target:key })}>
+        ${targetLabel(this.base,key)} · ${signalName(this.base.chainLanes[key] ?? 0,c.mode)} ↗</button>`)}
       ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
     </section>
-    ${!this.detail ? html`<section class="foot">
+    <section class="foot">
       <small>External audio stays out of speakers and recordings. Disconnect keeps saved routes.</small>
       <button class="link" aria-description="Open the generated audio mixer. External audio stays silent." @click=${() => emit(this, 'open-mixer', null)}>Mixer · ${this.playing ? 'Playback on' : 'Playback off'} ↗</button>
-    </section>` : nothing}`
+    </section>`
   }
   private content(c: Sidechain) {
     if (this.view === 'Source') return this.inputs(c)
@@ -221,7 +220,7 @@ export class SideChain extends RouteEditor {
       ${this.header(c)}
       <input-meter .passive=${this.previewOnly} .folded=${this.parentElement?.hasAttribute('folded')}
         .chain=${c} .settings=${this.settings} .session=${c.identity} .paused=${this.paused}
-        .bands=${this.view === 'Source' && !this.detail} .compression=${this.view === 'Compressor'}></input-meter>
+        .bands=${this.view === 'Source'} .compression=${this.view === 'Compressor'}></input-meter>
     </div>
     <studio-tabs scrollable label="Input sections" .tabs=${tabs} .selected=${this.view}
       @change-view=${(e: CustomEvent<View>) => this.navigate(e.detail)}>

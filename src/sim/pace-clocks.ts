@@ -1,4 +1,5 @@
 import type { Settings } from './settings'
+import { shroomRpm } from './shroom-traits'
 import { boiling } from './thermal'
 import { whirlField } from './whirlpool'
 
@@ -43,6 +44,11 @@ export const patternPace = (s: Settings) => {
     bends: s.rate * s.pi / Math.PI,
     // They fall faster under more gravity.
     drips: s.iceDrip * Math.sqrt(s.gravity / 9.81),
+    // Sway, stripes, color and the direction of the light on a mushroom cap.
+    dance: s.shroomTempo,
+    drift: s.capDrift * shroomRpm,
+    cycle: s.capCycle * shroomRpm,
+    band: Math.sign(s.glowTravel),
   }
 }
 type Pattern = keyof ReturnType<typeof patternPace>

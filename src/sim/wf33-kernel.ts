@@ -1,5 +1,5 @@
 /**
- * The sound of the WATERFALL-33. Every note plays the four elements of its
+ * The sound of the WF-33. Every note plays the four elements of its
  * sound at once, and the stick decides how much of each is heard. A stereo
  * chorus follows the sum. Nothing here allocates while it plays.
  */
@@ -35,7 +35,7 @@ const eightfold = (value: number) => 2 ** (value / 33.4)
 export function wf33Frame(s: Wf33Settings) {
   return {
     sound: wf33SoundAt(s),
-    root: wf33Low(s.audioRoot),
+    root: wf33Low(s.audioRoot, s.writtenRoot),
     x: s.audioWf33X / 100,
     y: s.audioWf33Y / 100,
     path: wf33PathAt(s),

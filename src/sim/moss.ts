@@ -11,6 +11,9 @@ export type MossKind = (typeof mossKinds)[number]
 export const lichenKinds = ['Stain', 'Map', 'Rosettes', 'Beards', 'Red cups', 'Sunburst', 'Wild mix'] as const
 export type LichenKind = (typeof lichenKinds)[number]
 
+// Stored as names. The order matches peltSite in growth.wgsl.
+export const mossPlacements = ['Natural', 'Tideline', 'Spray zone', 'Ledges', 'Walls'] as const
+
 export const mossDials = defineDials({
   mossDepth: [1, 'Moss depth', 0, 3, .01, '×',
     'Let the moss swell further out from the stone. Zero leaves a thin film.'],
@@ -46,8 +49,17 @@ export const mossSettings = settingGroup({
   },
   words: 'moss lichen peat feather cushion old man beard crust green damp stone growth',
 })
+// New choices follow all existing settings. A saved link counts on their order.
+export const placementSettings = settingGroup({
+  lock: 'Plants',
+  choices: {
+    mossPlacement: ['Natural', 'Moss and lichen placement', mossPlacements,
+      'Natural uses the whole scene. Tideline follows the pool, Spray zone hugs the falls, Ledges keeps to shelves and Walls to steep faces.'],
+  },
+  words: 'moss lichen tideline spray zone ledges walls',
+})
 export const mossDefaults = mossSettings.defaults
-export const mossChoices = mossSettings.starts
+export const mossChoices = { ...mossSettings.starts, ...placementSettings.starts }
 
 export const mossGrows = (s: Pick<Settings, 'mossKind' | 'mossCover'>) => s.mossKind !== 'Carpet' && s.mossCover > 0
 export const lichenGrows = (s: Pick<Settings, 'lichenKind' | 'lichen'>) => s.lichenKind !== 'Stain' && s.lichen > 0

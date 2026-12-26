@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, type TemplateResult } from 'lit'
+import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { AppId } from './app-directory'
 import { isToolApp } from './tool-catalog'
@@ -18,11 +18,27 @@ export class AppPreview<T extends string = AppId> extends LitElement {
   /** Clicks on the drawn face, and not beside it, reach the owner. */
   declare opens?: boolean
   private readonly fit = new ResizeObserver(() => this.resize())
+  private readonly loading = new Set<HTMLImageElement>()
   constructor() {
     super()
+    this.addEventListener('preview-image', event => {
+      const image = (event as CustomEvent<HTMLImageElement>).detail
+      this.loading.add(image)
+      this.toggleAttribute('drawing', true)
+      const done = () => {
+        if (this.loading.delete(image) && !this.loading.size) this.removeAttribute('drawing')
+      }
+      void image.decode().then(done, done)
+    })
     new VisibleMeter(this, 160, () => !this.passive && !!this.app && !!this.preview)
   }
 
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('app')) {
+      this.loading.clear()
+      this.removeAttribute('drawing')
+    }
+  }
   protected override firstUpdated() {
     this.observeSize()
   }

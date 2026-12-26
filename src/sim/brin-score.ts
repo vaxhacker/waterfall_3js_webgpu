@@ -1,7 +1,8 @@
+import { moodOf, moodPitch } from './mood-design'
 import { type Brin, type BrinPart, brinScales } from './brin-design'
 import { draw } from './note'
 
-export type BrinScore = Brin & { audioRoot: number }
+export type BrinScore = Brin & { audioRoot: number; audioMood: number }
 
 // Use scale degrees, one octave per part. The first note is the point of
 // return. The inner notes rotate by seed, then move a step on later passes.
@@ -13,6 +14,7 @@ export const phrases = {
 
 export function sameBrinScore(a: BrinScore, b: BrinScore) {
   return a.audioRoot === b.audioRoot &&
+    moodOf(a) === moodOf(b) &&
     Math.round(a.audioBrinScale) === Math.round(b.audioBrinScale) &&
     Math.round(a.audioBrinSeed) === Math.round(b.audioBrinSeed)
 }
@@ -30,7 +32,7 @@ export function brinPitch(s: BrinScore, part: BrinPart, index: number) {
     degree += degree === 0 || (rise && degree < 4) ? 1 : -1
   }
   const scale = brinScales[Math.round(s.audioBrinScale)] ?? brinScales[0]
-  return s.audioRoot * 2 ** (octave + scale.notes[degree]! / 12)
+  return moodPitch(s, s.audioRoot * 2 ** (octave + scale.notes[degree]! / 12))
 }
 
 export interface BrinNote {

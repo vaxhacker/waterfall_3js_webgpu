@@ -85,7 +85,7 @@ export const chantDefaults = {
   audioChantWidth: 32,
 }
 export type Chant = typeof chantDefaults
-export type ChantSettings = Chant & { audioTempo: number; audioRoot: number }
+export type ChantSettings = Chant & { audioTempo: number; audioRoot: number; audioMood: number }
 export const chantControls = {
   audioChant: ['Chant level', 0, 100, 1, '%'],
   audioChantStyle: ['Chant phrase', 0, chantStyles.length - 1, 1, ''],

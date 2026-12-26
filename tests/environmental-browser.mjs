@@ -1,4 +1,3 @@
-import { confirmSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -135,7 +134,6 @@ async function checkInputs(page) {
   assert.equal(await read('senseSheet'), 159.9)
   await button(side, 'Map LFO · Falling sheet').click()
   await button(side, 'Sidechain · Falling sheet').press('Enter')
-  await confirmSidechain(side)
   assert.deepEqual(await page.evaluate(() => window.input.map), { key: 'senseSheet', bit: 16 })
   await button(side, 'Pin Falling sheet').click()
   assert.equal(await page.evaluate(() => window.input.pin), 'senseSheet')
@@ -170,10 +168,12 @@ async function checkInputs(page) {
   assert.equal((await read('routeAmounts')).audioTapeBLevel[16], 0.84)
   await tab('Source',external)
   assert.equal(await button(side,'Edit Spray connection').count(), 0)
-  await button(external,'Edit Spray connection').click()
-  await external.getByRole('combobox',{name:'Sidechain source · Spray'}).selectOption({ label: 'Wind level' })
+  await tab('Matrix')
+  await button(side,'Edit Spray connection').click()
+  await side.getByRole('combobox',{name:'Sidechain source · Spray'}).selectOption({ label: 'Wind level' })
+  await tab('Signals')
   await button(side,'Edit Spray connection').waitFor()
-  await button(external,'Sens0R ↗').waitFor()
+  await button(external,'Sens0R matrix ↗').waitFor()
   assert.equal((await read('chainLanes')).spray, 8)
   await response('Storm echoes')
   await response('Fire choir')

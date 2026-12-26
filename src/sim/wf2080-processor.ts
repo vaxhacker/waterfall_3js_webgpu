@@ -1,3 +1,4 @@
+import { writtenRoot } from './mood-design'
 import { waveNames, type LoopZone } from './wf2080-waves'
 import { wfFold } from './wf2080-score'
 import { wfLayerKeys, type WfSound, type Wf2080Settings } from './wf2080-design'
@@ -25,7 +26,7 @@ export function wfFrame(sound: WfSound, s: Wf2080Settings) {
       drift: t.drift / 127 * drift,
     })),
     root: s.audioRoot,
-    fold: wfFold(s.audioRoot),
+    fold: wfFold(writtenRoot(s)),
     // The first notes don't wait for the written swell.
     entry: 0.7 * Math.max(1, s.audioWf2080Attack),
     bloom: sound.bloom / 127 * 3.4 * s.audioWf2080Bloom / 100,

@@ -2,6 +2,7 @@ import { shareOf } from './liquid-mix'
 import { clockBlock, inBlocks } from './long-clock'
 import type { Settings } from './settings'
 import { syrupShare } from './syrup'
+import { whirlField } from './whirlpool'
 
 /** The clocks of a picture: the flights and the seconds of the falling water,
  * the flights of beads of liquid metal, the flights of the splash, the seconds
@@ -69,6 +70,9 @@ export function waterLayers(s: Settings, photoreal: boolean) {
     marks: { flights: clumpMarks ** clumps },
     pool,
     current: times(pool, .49 + 3.9 * s.current),
+    // The broad foam arms follow the outer current. The shader adds
+    // local shear around this angle over a short, bounded interval.
+    whirl: { scene: .38 * whirlField(s).speed / s.whirlRadius },
     plunge: { scene: 6.5 * s.travel * s.rippleRate / s.rippleBands },
   } satisfies Record<string, Rates>
   // Splashes, drips and films, which fall by their weight, see weightTime in common.wgsl.
@@ -178,7 +182,7 @@ export class LayerClocks {
     this.before = { rates, clocks }
     this.apart = apart
     // Where the bends of the current start over, twice in a unit of its water, and the turn of the waves around the foot.
-    return { shifts, places: [...places, clumps, 0], pool: [...pool, .5 * come.pool! % 1, come.plunge! % (2 * Math.PI)],
+    return { shifts, places: [...places, clumps, (come.whirl ?? 0) % (2 * Math.PI)], pool: [...pool, .5 * come.pool! % 1, come.plunge! % (2 * Math.PI)],
       weight: [weight.scene, fallen, ...inBlocks(fallen)] }
   }
   fork() {

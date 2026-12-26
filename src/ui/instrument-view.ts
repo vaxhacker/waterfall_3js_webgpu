@@ -32,7 +32,6 @@ import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 import type { SphereFeed } from './spheres-layout'
-import type { Crossfader } from '../sim/crossfader'
 
 const elements = {
   orbit: literal`orbit-controls`,
@@ -160,8 +159,7 @@ export class InstrumentView extends AudioPanel {
     watchSky: { attribute: false },
     watchPool: { attribute: false },
     watchVideo: { attribute: false },
-    mix: { attribute: false },
-    touring: { type: Boolean }, black: { type: Boolean },
+    black: { type: Boolean },
     renderer: { attribute: false },
     broadcast: { attribute: false },
     missing: { state: true },
@@ -210,9 +208,6 @@ export class InstrumentView extends AudioPanel {
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
-  /** The open A/B mix. Only the TOASTER works on it. */
-  declare mix?: Crossfader | undefined
-  declare touring?: boolean
   declare black?: boolean
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
@@ -277,7 +272,7 @@ export class InstrumentView extends AudioPanel {
     const all: Record<AppNeed, unknown> = {
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
       readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
-      mix: this.mix, touring: this.touring, black: this.black,
+      black: this.black,
     }
     const tag = unsafeStatic(element)
     return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
@@ -295,7 +290,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .scene=${this.owner} .origin=${this.origin} .settings=${this.base ?? this.settings}
+    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} ?preview=${this.app === 'oldgrowth' && !this.standalone} .scene=${this.owner} .origin=${this.origin} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -365,7 +360,7 @@ export class InstrumentView extends AudioPanel {
       .running=${this.standalone && this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+    if (this.app === 'river') return html`<${tag} ?preview=${!this.standalone} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
@@ -379,7 +374,7 @@ export class InstrumentView extends AudioPanel {
       .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
-    if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
+    if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
     if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}

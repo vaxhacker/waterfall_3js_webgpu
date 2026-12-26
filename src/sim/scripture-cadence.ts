@@ -1,6 +1,6 @@
 import { draw } from './note'
 import { scriptureCuts, type ScriptureScene } from './scripture-design'
-import { scriptureLine, wordMarks } from './scripture-words'
+import { landingIndex, scriptureLine, wordMarks } from './scripture-words'
 
 /** Settings that decide where the words of a line fall. */
 export type CadenceScene = Pick<ScriptureScene, 'audioTempo' | 'audioSwing' | 'scriptureWords' | 'audioScripturePitch' |
@@ -78,15 +78,14 @@ type Item = Omit<Part, 'at'> & {
  * the same score, on every deck, in every replay and in a file. */
 export function composeLine(cut: number, seed: number, s: CadenceScene): Score {
   const line = scriptureLine(cut)
-  const { words, starts, beats, ends, joins, subject } = line
+  const { words, starts, beats, ends, joins } = line
   const marks = wordMarks(s.scriptureWords, cut)
   const count = words.length
   const seconds = scriptureCuts[cut]!.seconds
   const tick = 15 / s.audioTempo
   // Seconds of the recording in one sixteenth note at this pitch.
   const span = tick * 2 ** (s.audioScripturePitch / 12)
-  const landing = Math.round(s.audioScriptureLand)
-  const land = Math.min(count - 1, landing === 0 ? 0 : landing === 1 ? count - 1 : marks.land ?? subject.at(-1)!)
+  const land = landingIndex(line, marks, s.audioScriptureLand)
   const state = (word: number) => marks.states[word] ?? 0
 
   // Words that run together move together. A marked word has to stand alone.

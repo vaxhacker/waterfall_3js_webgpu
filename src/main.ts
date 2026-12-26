@@ -16,7 +16,6 @@ import { positionShot } from './sim/tour-scrub'
 import { Crossfader, opposite, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import { refreshMix } from './ui/mix-part'
-import type { Switch } from './sim/switcher'
 import './ui/studio-glass'
 import type { VoiceId } from './sim/voice'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
@@ -81,7 +80,8 @@ import { keepGrown } from './sim/moss-growth'
 import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
 import { airState } from './sim/environment'
-import { assignable, carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
+import { assignable, carryFeedback, modulate, retune, retuneEdit, type MappingEdit } from './sim/modulation'
+import { editRoute, setConnection } from './sim/routing'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
@@ -130,7 +130,6 @@ import './ui/pour'
 import './ui/skipping'
 import './ui/tip'
 import './ui/studio-window'
-import { sensorRoute } from './ui/sensor-layout'
 import type { SensorStudio } from './ui/sensor-studio'
 import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
@@ -160,7 +159,7 @@ import './ui/image-preview'
 import type { ImagePreview } from './ui/image-preview'
 import type { SceneStudio, StudioMode } from './ui/studio'
 
-type InputJump = InputDestination | { picture: number | null }
+type InputJump = InputDestination | { picture: number | null } | { matrix: true }
 type StudioId = 'input' | 'macros' | 'mixer' | 'color' | 'timeline' | 'explorer'
 const keptMixHint = 'Mix kept · Select A/B to adjust it'
 const hints: Record<Tool, string> = {
@@ -547,13 +546,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       shell.syncMix()
     },
     finishMix(action) {
-      const { crossfader: mix, stage } = shell.lab
       shell.lateSweep = undefined
-      // One scene is made of the place that was asked for, also before the mix has reached it.
-      if (mix && action === 'apply' && stage.waitingForPartner && mix.moving) {
-        mix.seek(mix.dial)
-        shell.syncMix()
-      }
       shell.finishMix(action)
     },
     goToStep: id => shell.edits.go(id),
@@ -1197,7 +1190,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A morph moves every setting by itself. Compare again once it arrives.
     return this.track.active ? this.editable : this.loadedScenes.of(this.sceneOwner, this.editable)
   }
-  private openMix(target?: number, name?: Switch) {
+  private openMix(target?: number) {
     const { lab } = this
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
@@ -1210,18 +1203,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
     this.dismissHint(keptMixHint)
-    this.mixCollapsed = !!name
-    if (name) lab.crossfader!.switchTo({ name })
+    this.mixCollapsed = false
     this.stopLoupe()
     lab.keys.clear()
     this.menu(null)
     this.syncMix()
-    if (name) return this.requestUpdate()
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
-  }
-  /** The TOASTER opens a mix without the A/B strip, since its window has a fader. */
-  private startSwitcher = ({ detail: name }: CustomEvent<Switch>) => {
-    if (!this.tour) this.openMix(undefined, name)
   }
   private readonly fadeProgram = () => {
     this.lab.programFade.toggle(performance.now())
@@ -1269,7 +1256,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else this.countFrom(original, lab.settings)
     } else {
       this.edits.paused = action === 'cancel'
-      const { active } = mix, { before } = active, hurried = action === 'apply' && mix.hurry()
+      const { active } = mix, { before } = active
+      const hurried = action === 'apply' && mix.hurry(lab.stage.waitingForPartner)
       if (hurried) ({ index: lab.index, settings: lab.settings } = mix.frame())
       if (action === 'apply') this.keepMix()
       else this.resetTrack()
@@ -2048,7 +2036,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A route editor in any window should name the connected input's lanes.
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
-    this.addEventListener('open-toaster', () => void this.openInstrument('toaster'))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputJump>).detail))
     this.addEventListener('pointerdown', (e) => {
@@ -2073,6 +2060,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
     const resumed = this.resumeScene()
+    // Keep the restore notice behind the opening artwork until the first frame.
+    const openingNotice = this.message
+    if (openingNotice) clearTimeout(this.timer)
     let lastFade = 0
     this.lab.onDrawn = canvas => {
       const fade = Math.max(this.lab.stage.blackout, this.lab.stage.liveBlackout)
@@ -2166,7 +2156,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
         revealed = performance.now()
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
-        void launch?.reveal(!this.lab.pacer.software)
+        const shown = launch?.reveal(!this.lab.pacer.software)
+        if (openingNotice) void Promise.resolve(shown).then(() => {
+          // A newer warning takes precedence. The restore was already logged.
+          if (this.isConnected && this.message === openingNotice) this.hint(openingNotice, null)
+        })
         if (this.broadcast.failed) this.hint(this.broadcast.message, 'Warning')
         warmFonts()
       }
@@ -2578,14 +2572,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private async openInput(destination: InputJump) {
     if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
       return this.openInstrument('sensor', destination)
-    if (destination && typeof destination === 'object' &&
-      ('picture' in destination || sensorRoute(this.editable.chainLanes[destination.target] ?? 0, this.lab.chain.mode === 'Water'))) {
+    if (destination && typeof destination === 'object') {
       await this.openInstrument('sensor')
       const view = this.renderRoot.querySelector<LitElement>('#sensor instrument-view')
       await view?.updateComplete
       const sensor = view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
       if ('picture' in destination) await sensor?.openPicture(destination.picture)
-      else await sensor?.openTarget(destination.target)
+      else await sensor?.openTarget('target' in destination ? destination.target : undefined)
       return
     }
     return this.runJump('input', async (current) => {
@@ -2751,15 +2744,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
   }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
-    this.change(new CustomEvent('tune', { detail: editMapping(this.editable, event.detail) }))
+    this.change(new CustomEvent('tune', { detail: editRoute(this.editable, event.detail) }))
   }
   private mapLFO = (event: CustomEvent<{ key: Parameter; bit: number }>) => {
     const { key, bit } = event.detail
-    const routes = { ...this.editable.routes }
-    const mask = (routes[key] ?? 0) ^ bit
-    if (mask & bit) this.achievements.did('route')
-    if (mask) routes[key] = mask
-    else delete routes[key]
+    // SC is a navigation request. Only Sens0R commits a sidechain edit.
+    if (bit === 16) return void this.openInput({ target: key })
+    const on = !((this.editable.routes[key] ?? 0) & bit)
+    const { routes } = setConnection(this.editable, key, bit, on)
+    if (on) this.achievements.did('route')
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
   private noteEdit(before: Settings, after: Settings) {
@@ -3089,13 +3082,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
   }
   /** An instrument's own switch. It may turn the sound on, unlike its settings. */
-  private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
+  private wakeVoice = async ({ detail }: CustomEvent<VoiceId | undefined>) => {
     const { audio, sim, crossfader } = this.lab
     const slot = crossfader?.active
     if (sim.paused) this.pause()
     // While it starts or waits for an output, the speaker's own press would mute it again.
     if (audio.state !== 'running' && audio.state !== 'starting' && !audio.lost) await this.sound()
-    audio.beginVoice(detail, slot)
+    if (detail) audio.beginVoice(detail, slot)
   }
   private key = (e: KeyboardEvent) => {
     // Tab chooses the button that Space presses, even the one clicked last.
@@ -3432,7 +3425,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         </div>
       </div>
       ${tour && this.presenting ? html`<div class="next-tour"><span role="status">${this.message}</span></div>` : nothing}
-      ${this.lab.programFade.black && !this.apps.has('toaster') ?
+      ${this.lab.programFade.black && !this.apps.has('videofx') ?
         html`<button class="bring-back" @click=${this.fadeProgram}>Fade back up</button>` : nothing}
       <div class="glass utilities">
         <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
@@ -3807,6 +3800,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
           <settings-explorer .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
+            @show-toaster=${async (e: CustomEvent<boolean>) => {
+              if (this.mixCollapsed) this.openMix()
+              await this.updateComplete
+              this.fader?.showToaster(e.detail)
+            }}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : now.live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
@@ -3951,11 +3949,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'spheres' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
-                      .mix=${id === 'toaster' ? lab.crossfader : undefined}
-                      .black=${id === 'toaster' && lab.programFade.black} .touring=${id === 'toaster' && !!this.tour}
-                      @program-fade=${this.fadeProgram} @take-over-tour=${() => this.openMix(undefined, 'Across')}
-                      @start-switcher=${this.startSwitcher} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
-                      @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
+                      .black=${id === 'videofx' && lab.programFade.black} @program-fade=${this.fadeProgram}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined} .sessions=${id === 'history' ? this.edits.sessions : undefined} .moving=${id === 'lisp' && !this.edits.undoesEdit ? this.edited.moving : undefined}
@@ -4036,6 +4030,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                 ${
                   lab.crossfader && !this.mixCollapsed
                     ? html`<scene-crossfader
+                        .black=${lab.programFade.black} .watchVideo=${this.error ? undefined : lab.watchVideo}
+                        @program-fade=${this.fadeProgram} @video-effects=${() => void this.openInstrument('videofx')}
                         .mix=${lab.crossfader} .live=${lab.crossfader.coverage ? now.live : undefined}
                         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
                         .notice=${this.message}

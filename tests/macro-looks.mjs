@@ -281,10 +281,10 @@ async function everyControl(page, rack) {
     assert.equal(await slider.getAttribute('aria-valuetext'), '37.5%')
     // The mapping popup is the ordinary one on every panel.
     popups.add(await host.evaluate(async (node) => {
-      await node.openAmount(16)
+      await node.openAmount(1)
       await node.updateComplete
       const box = node.shadowRoot.querySelector('.amount')
-      const look = [box, box.querySelector('.row strong'), box.querySelector('.link-toggle'), box.querySelector('.input-link')].map((part) => {
+      const look = [box, box.querySelector('.row strong'), box.querySelector('.link-toggle'), box.querySelector('route-amount')].map((part) => {
         const { color, backgroundColor, borderColor, borderRadius, fontFamily } = getComputedStyle(part)
         return [color, backgroundColor, borderColor, borderRadius, fontFamily].join(' ')
       }).join('\n')
