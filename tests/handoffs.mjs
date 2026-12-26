@@ -191,6 +191,14 @@ async function checkFaderCut(app, page) {
       const read = () => app.evaluate((el, key) => el.lab.settings[key], key)
       assert.equal(await read(), next.value, `the old drag leaves ${key} alone`)
       await page.keyboard.press('Escape')
+      // Firefox can send the last native range input after pointerup and mouseup.
+      // Replay it here so Chrome also exercises that order.
+      if (id !== 'rainmaker') await input.evaluate(el => {
+        el.addEventListener('mouseup', () => {
+          el.value = el.value === el.max ? el.min : el.max
+          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        }, { once: true })
+      })
       await page.mouse.up()
       await settle(app)
       assert.equal(await read(), next.value, `Escape leaves ${key} alone`)

@@ -141,9 +141,13 @@ export class FallsStudio extends InstrumentPanel {
     this.held.end(drag.key)
   }
   private release(event: Event) {
-    if ((event.currentTarget as HTMLInputElement).id !== this.drag?.key) return
+    const drag = this.drag
+    if (!drag || (event.currentTarget as HTMLInputElement).id !== drag.key) return
     if (event.type === 'pointercancel') this.cancel()
-    delete this.drag
+    // Firefox can send one final input after pointerup. Let a new drag
+    // take over immediately, even before this one has been cleared.
+    if (drag.cancelled) setTimeout(() => { if (this.drag === drag) delete this.drag }, 0)
+    else delete this.drag
   }
   private fader(key: Layer) {
     const [name, min, max, step, unit] = controls[key]

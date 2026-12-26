@@ -95,6 +95,11 @@ export class FireStudio extends InstrumentPanel {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopPropagation()
+    } else if (grip.cancelled) {
+      // Firefox can send one final input after pointerup. Keep ignoring this
+      // thumb through the release, without clearing a newer drag.
+      setTimeout(() => { if (this.grip === grip) delete this.grip }, 0)
+      return
     } else {
       delete this.grip
       if (event.type !== 'pointercancel') return
