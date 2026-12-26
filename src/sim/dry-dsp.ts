@@ -29,12 +29,17 @@ export function dryDSP(nodes: ReturnType<typeof audioNodes>) {
   send.connect(delay).connect(filter('lowpass', 3400)).connect(echo).connect(output)
   echo.connect(feedback).connect(delay)
   let trails: ReturnType<typeof createTrails> | undefined
+  let first = true
   function update(s: AudioDesign) {
+    // A saved bypass must pass the very first transient unchanged.
+    // Only edits to a running deck need a crossfade.
+    const select = first ? nodes.initialize : set
+    first = false
     const over = +((s.audioDriveOff ?? 0) < .5), low = +((s.audioCutoffOff ?? 0) < .5)
-    set(clean.gain, 1 - over)
-    set(colored.gain, over)
-    set(dry.gain, 1 - low)
-    set(filtered.gain, low)
+    select(clean.gain, 1 - over)
+    select(colored.gain, over)
+    select(dry.gain, 1 - low)
+    select(filtered.gain, low)
     set(drive.gain, 1 + 9 * (s.audioDrive / 100) ** 2)
     set(tone.frequency, Math.min(s.audioCutoff, ctx.sampleRate * 0.47))
     set(delay.delayTime, 45 / s.audioTempo)

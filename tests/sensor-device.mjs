@@ -251,6 +251,10 @@ export async function checkSensor(page, browser, source) {
     sizes.signals = await measure(page,'home')
     await tab('Water pickup')
     sizes.water = await measure(page,'water')
+    for (const key of ['audioResponse','audioWaterTone','audioWaterMuteLevel','audioWaterMuteTone'])
+      assert.ok(await ui.evaluate((el, field) => el.reveal(field), key), key)
+    const pickup = name => ui.getByRole('slider', { name: name + ' response amount', exact: true })
+    assert.equal(await pickup('Water tone').inputValue(), await pickup('Mix volume').inputValue())
     await tab('Contacts')
     sizes.contacts = await measure(page,'contacts')
     assert.equal(await button(page,'Apply Impact preset').count(),0)
@@ -292,6 +296,19 @@ export async function checkSensor(page, browser, source) {
     await hit('Undo Add Spray')
     assert.deepEqual(await route(),[1,undefined,{1:-0.12}])
     await hit('Redo Add Spray')
+    await tab('Water pickup')
+    const inherited = await pickup('Water tone').inputValue()
+    await pickup('Mix volume').press('Home')
+    assert.equal(await pickup('Water tone').inputValue(), inherited)
+    await pickup('Water tone').press('End')
+    assert.equal(await pickup('Mix volume').inputValue(), '0')
+    await hit('Mix volume response')
+    const response = await page.evaluate(() => {
+      const {audioResponse, audioWaterTone, audioWaterMuteLevel, audioWaterMuteTone} = window.survey.settings
+      return [audioResponse, audioWaterTone, audioWaterMuteLevel, audioWaterMuteTone]
+    })
+    assert.deepEqual(response, [0, 100, 1, 0])
+    await tab('Signals')
     await hit('Rain')
     // Drive a physical detector, including the short pulse readout, before
     // checking that pausing releases the extra monitoring bank.
