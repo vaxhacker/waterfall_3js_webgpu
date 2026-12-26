@@ -172,10 +172,6 @@ input:focus-visible {
 button:focus-visible {
 	text-decoration: underline;
 }
-button:focus-visible small,
-input:focus-visible::placeholder {
-	color: #334d51;
-}
 button:disabled {
 	opacity: 0.5;
 	cursor: default;
@@ -192,6 +188,10 @@ button:enabled:hover {
 .saved small {
 	display: block;
 	margin: 4px 0 0;
+}
+button:focus-visible small,
+input:focus-visible::placeholder {
+	color: #334d51;
 }
 @container (max-width: 640px) {
 	.overview {
