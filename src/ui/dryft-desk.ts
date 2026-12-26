@@ -73,7 +73,7 @@ export const parts: Partial<Record<Parameter, readonly [label: string, form: Reg
   glitterSize: ['Size', 'lens'], glitterGain: ['Brightness', 'glow'], glitterStars: ['Glint spikes', 'wave'], glitterSpin: ['Tumble', 'coil'],
   glitterHue: ['Hue', 'hue'], glitterSpread: ['Color spread', 'fan'], glitterFall: ['Fall speed', 'drop'], glitterDrift: ['Drift', 'slide'],
   glitterReach: ['Radius', 'fan'], glitterHeight: ['Height', 'lift'], glitterZ: ['Depth', 'slide'],
-  moteWind: ['Wind', 'slide'], moteTurbulence: ['Eddies', 'coil'], moteSeed: ['Seed', 'scatter'],
+  moteWind: ['Wind scale', 'slide'], moteTurbulence: ['Eddies', 'coil'], moteSeed: ['Seed', 'scatter'],
 }
 
 /** What the console shows. `mix` is the first level. */

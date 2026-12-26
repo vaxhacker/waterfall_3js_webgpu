@@ -1266,6 +1266,7 @@ test('river recipes use a shared discharge and can detach surface and transport'
 
 test('prop registry batches by species and reuses the same mesh for reflections', () => {
   assert.equal(new Set(sceneProps.map((item) => item.id)).size, sceneProps.length)
+  const indexed = []
   const draws = [],
     bound = []
   let uploads = 0,
@@ -1273,7 +1274,7 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   const pass = {
     setPipeline: (id) => bound.push(id),
     setVertexBuffer: () => {},
-    setIndexBuffer: () => {},
+    setIndexBuffer: (buffer) => { if (bound.at(-1) === 'grove') indexed.push(buffer) },
     draw: (n, count) => draws.push([n, count]),
     drawIndexed: (n, count) => draws.push([n, count]),
   }
@@ -1285,8 +1286,15 @@ test('prop registry batches by species and reuses the same mesh for reflections'
     },
   )
   const scene = { ...s, birds: 2, bats: 3, fungi: 2, tendrils: 1, palms: 1, spores: 5 }
-  for (const level of [0, 0, 1]) registry.draw(pass, scene, level)
-  assert.equal(uploads, 4)
+  registry.draw(pass, scene, 0)
+  assert.equal(uploads, 3) // bird vertices and indices, plus the grove's index buffer
+  registry.draw(pass, scene, 0, true)
+  assert.equal(uploads, 3)
+  registry.draw(pass, scene, 1)
+  assert.equal(uploads, 5)
+  assert.equal(indexed.length, 3)
+  assert.equal(indexed[1], indexed[0], 'the reflected grove uses the same index buffer')
+  assert.equal(indexed[2], indexed[0], 'bird detail does not change the mushroom grid')
   assert.deepEqual(bound.slice(0, 5), ['macaw', 'bat', 'palms', 'grove', 'spore'])
   assert.deepEqual(
     draws.slice(0, 5).map((d) => d[1]),
@@ -1294,7 +1302,7 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   )
   assert.ok(draws.every(([vertices]) => vertices % 3 === 0))
   registry.destroy()
-  assert.equal(released, 4)
+  assert.equal(released, uploads)
 })
 test('texture changes keep all roots, terrain samples and instance batches in the same world', () => {
   const base = preset(sceneIndex('Palm Spring'))
@@ -1481,7 +1489,7 @@ test('reef, mushroom, halo and ripple controls have complete shader blocks and p
   }
   assert.deepEqual(
     mushrooms.map((mushroom) => lifeUniforms({ ...s, mushroom })[0]),
-    [0, 1, 2, 3, 4, 5, 6, 7],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8],
   )
   assert.throws(() => validateSettings({ ...s, mushroom: 'Unlisted' }))
 })

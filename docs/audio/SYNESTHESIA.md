@@ -65,7 +65,7 @@ A steady color cannot repeatedly fire. Starting, resuming and changing the sampl
 ## Other ways to connect
 
 - Use **Map** for a different target. The quick suggestions only appear for free controls with room to move. A negative amount turns the destination down as the signal rises.
-- Open **SC** on a visual control, water sound or supported effect. Choose a **Synesthesia** level or trigger, check the range and press **Connect**. Editing a connected route takes effect immediately.
+- Open **SC** on a visual control, water sound or supported effect. In the Sens0R matrix choose a **Synesthesia** level or trigger, check the range and add the connection. Editing a connected route takes effect immediately.
 
 A visual target can change the next picture. Reduce the amount or move the box if the feedback gets too strong. The detector stops reading the picture when there are no active picture routes, Glue keys or visible Synesthesia preview.
 

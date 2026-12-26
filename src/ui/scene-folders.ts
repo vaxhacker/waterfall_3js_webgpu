@@ -3,6 +3,7 @@ import { iceBlocked } from '../sim/ice-cone'
 import { lensRecipes } from '../sim/illumination'
 import { reliefCredit } from '../sim/reliefs'
 import { withLiquid, type Settings } from '../sim/settings'
+import { shroomTraits } from '../sim/shroom-traits'
 import { steamKeys } from '../sim/steam'
 import { whirlRecipes } from '../sim/whirlpool'
 import { worksRunning } from '../sim/headworks-design'
@@ -195,7 +196,7 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Redwoods', body: (p) => p.bank(redwoodBank) },
       { title: 'Mushrooms', body: (p) => html`
         ${p.control('mushroom')}
-        ${p.sliders('fungi', 'fungusSize', 'capWidth', 'stemHeight', 'gillCount', 'capFleck', 'capWave', 'capGlow', 'alienHue', 'bioGlow', 'spores', 'tendrils')}` },
+        ${p.sliders('fungi', 'fungusSize', 'capWidth', 'stemHeight', 'gillCount', 'capFleck', 'capWave', 'capGlow', 'alienHue', 'bioGlow', 'spores', 'tendrils', ...shroomTraits)}` },
       { title: 'Pond life', body: (p) => p.bank(pondControls(p.settings)) },
       { title: 'Sea life', body: (p) => html`
         <small>Raise the water clarity for a better view below the surface.</small>

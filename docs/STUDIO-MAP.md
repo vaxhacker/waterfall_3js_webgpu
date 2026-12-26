@@ -10,7 +10,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Choose their motion and drips on a printed record sleeve, or open Dials for all 79 settings.
 
-**[DRYFT](DRYFT.md)** places fog and mist by handles in a glass chamber and mixes ash, embers, pollen, fireflies and glitter in eight glass tubes. Each tube shows what is set, what is in the air and why a layer is missing.
+**[DRYFT](DRYFT.md)** mixes fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat. Drag the handles in the glass to move fog and shape the mist and embers. Each tube shows what is set, what is in the air and why a layer is missing.
 
 Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
 
@@ -80,7 +80,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
 | Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path, [dive through the surface](reviews/WATERLINE-23.md) or reset the framing without touching the lens. |
 | Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
-| Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
+| Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Turn a sculpture in front of the falls, compare its reference photo and carve a glowing seal. |
 | Apps → [SCENE.EXE](reviews/LIGHT-21.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
 | Apps → [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
 | Apps → [Growroom](reviews/WATER-20.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
@@ -88,7 +88,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
 | Apps → Hydrodynamics | Steer the current of the pool and shape its whirlpool on a moving chart. Set eddies, Jet turbulence, spiral foam and the depth of the funnel. |
 | Apps → OPEN WIDE | Carve the giant face that the water falls from. Pull its brow, eyes, teeth and jaw, add ribs, and choose the shade and age of the stone. |
-| Apps → SHROOMZ | Plant seven kinds of mushroom by the water, shape their caps and stems, and make them glow. |
+| Apps → SHROOMZ | Grow mushrooms by the water. Shape the caps, mix colors and save your favorite looks. |
 | Apps → FATHOMZ | Let reef fish, manta rays and moon jellies swim in the pool. Set their number, depth, speed, size, color and glow. |
 | Apps → Mr. MUDD | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
 | Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |

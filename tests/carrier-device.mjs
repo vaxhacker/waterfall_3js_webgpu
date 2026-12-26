@@ -192,6 +192,7 @@ export async function checkCarrier(page) {
     assert.match(await status.innerText(), /off or paused/i)
     await button('Pin Spread').click()
     await button('LFO C · Sweep').click()
+    await button('Disconnect').click()
     await toggleSidechain(button('Sidechain · Overtone'))
     await button('Edit value · Pitch').click()
     const exact = host.getByLabel('Exact value · Pitch')

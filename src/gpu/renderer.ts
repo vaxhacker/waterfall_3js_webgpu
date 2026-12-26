@@ -5,7 +5,7 @@ import { SpherePass } from './suspended'
 import { macroAmount } from '../sim/close-focus'
 import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
 import { palmRoots } from './palm-sites'
-import { rootedPatches } from './planting'
+import { mushroomLine, rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
@@ -32,6 +32,7 @@ import { moteUniforms, moteBatches } from '../sim/motes'
 import { oilUniforms } from '../sim/oil'
 import { skyUniforms } from '../sim/sky'
 import { lifeUniforms } from '../sim/life'
+import { shroomUniforms } from '../sim/shroom-traits'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
 import { poolStage, rippleUniforms } from '../sim/ripples'
@@ -511,6 +512,7 @@ export class Renderer {
   /** Where trees and mushrooms are rooted, and from the first palm on the same with palms clear of buildings. */
   private readonly rooted = new Float32Array(32 * 4)
   private roots = this.rooted
+  private fungusLine: number
   private stone: GPUBuffer
   private uploadQueue?: { vertices: Float32Array; cursor: number } | undefined
   private area: string
@@ -639,7 +641,7 @@ export class Renderer {
     this.bamboo = bambooRun(vertices)
     this.land = this.ground = this.terrain = wooded(terrain)
     this.field.update(settings, this.terrain, field)
-    rootedPatches(settings, this.terrain, this.rooted)
+    this.fungusLine = rootedPatches(settings, this.terrain, this.rooted)
     if (staged) {
       this.stone = device.createBuffer({
         size: vertices.byteLength,
@@ -1644,7 +1646,7 @@ export class Renderer {
       if (this.slideKey) delete this.bindings
       this.rockKey = this.slideKey = undefined
       this.field.update(s, this.terrain, field)
-      rootedPatches(s, this.terrain, this.rooted)
+      this.fungusLine = rootedPatches(s, this.terrain, this.rooted)
       this.roots = this.rooted
       // Queue writes follow previously submitted draws. Old tail vertices
       // are never addressed, and a much smaller scene releases excess space.
@@ -1998,6 +2000,10 @@ export class Renderer {
     const { globals, bindView, bindShaded, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
+    // The flood controls change without rebuilding the banks. Leave the trees in place.
+    if ((s.fungi || s.tendrils || s.spores) && this.fungusLine !== mushroomLine(s)) {
+      this.fungusLine = rootedPatches(s, this.land, this.rooted, true)
+    }
     const palms = 4 * Math.min(16, Math.floor(s.palms))
     if (palms && this.roots === this.rooted) this.roots = palmRoots(s, this.ground.bare ? this.ground : this.terrain, this.rooted)
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
@@ -2698,7 +2704,8 @@ export class Renderer {
         lipStones?.any ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
         lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.lipFoam / 100,
         ...lipStones?.footprints ?? noLipStones,
-        ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity))
+        ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
+        ...shroomUniforms(s))
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)

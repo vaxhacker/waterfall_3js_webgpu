@@ -1,4 +1,4 @@
-import { confirmSidechain, toggleSidechain } from './sidechain-controls.mjs'
+import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Every setting of the window, group by group, by the name on the page. */
@@ -224,9 +224,7 @@ export async function checkPanFord(page) {
     await page.keyboard.press('Escape')
     assert.equal(await line.locator('#amt').count(), 0)
     await line.locator('[data-bit="16"]').click({ button: 'right' })
-    await line.getByRole('combobox', { name: 'Sidechain source · Depth' }).selectOption('1')
-    await confirmSidechain(line)
-    assert.equal((await heard('route-amount')).at(-1).lane, 1)
+    assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordDepth', bit: 16 }])
     await host.getByRole('button', { name: 'Pin Depth' }).click()
     assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
     await button('Kick, splash or LFO plays a note').click()

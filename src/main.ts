@@ -81,7 +81,8 @@ import { keepGrown } from './sim/moss-growth'
 import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
 import { airState } from './sim/environment'
-import { assignable, carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
+import { assignable, carryFeedback, modulate, retune, retuneEdit, type MappingEdit } from './sim/modulation'
+import { editRoute, setConnection } from './sim/routing'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
@@ -130,7 +131,6 @@ import './ui/pour'
 import './ui/skipping'
 import './ui/tip'
 import './ui/studio-window'
-import { sensorRoute } from './ui/sensor-layout'
 import type { SensorStudio } from './ui/sensor-studio'
 import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
@@ -160,7 +160,7 @@ import './ui/image-preview'
 import type { ImagePreview } from './ui/image-preview'
 import type { SceneStudio, StudioMode } from './ui/studio'
 
-type InputJump = InputDestination | { picture: number | null }
+type InputJump = InputDestination | { picture: number | null } | { matrix: true }
 type StudioId = 'input' | 'macros' | 'mixer' | 'color' | 'timeline' | 'explorer'
 const keptMixHint = 'Mix kept · Select A/B to adjust it'
 const hints: Record<Tool, string> = {
@@ -2578,14 +2578,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private async openInput(destination: InputJump) {
     if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
       return this.openInstrument('sensor', destination)
-    if (destination && typeof destination === 'object' &&
-      ('picture' in destination || sensorRoute(this.editable.chainLanes[destination.target] ?? 0, this.lab.chain.mode === 'Water'))) {
+    if (destination && typeof destination === 'object') {
       await this.openInstrument('sensor')
       const view = this.renderRoot.querySelector<LitElement>('#sensor instrument-view')
       await view?.updateComplete
       const sensor = view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
       if ('picture' in destination) await sensor?.openPicture(destination.picture)
-      else await sensor?.openTarget(destination.target)
+      else await sensor?.openTarget('target' in destination ? destination.target : undefined)
       return
     }
     return this.runJump('input', async (current) => {
@@ -2751,15 +2750,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
   }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
-    this.change(new CustomEvent('tune', { detail: editMapping(this.editable, event.detail) }))
+    this.change(new CustomEvent('tune', { detail: editRoute(this.editable, event.detail) }))
   }
   private mapLFO = (event: CustomEvent<{ key: Parameter; bit: number }>) => {
     const { key, bit } = event.detail
-    const routes = { ...this.editable.routes }
-    const mask = (routes[key] ?? 0) ^ bit
-    if (mask & bit) this.achievements.did('route')
-    if (mask) routes[key] = mask
-    else delete routes[key]
+    // SC is a navigation request. Only Sens0R commits a sidechain edit.
+    if (bit === 16) return void this.openInput({ target: key })
+    const on = !((this.editable.routes[key] ?? 0) & bit)
+    const { routes } = setConnection(this.editable, key, bit, on)
+    if (on) this.achievements.did('route')
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
   private noteEdit(before: Settings, after: Settings) {

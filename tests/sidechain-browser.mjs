@@ -169,6 +169,17 @@ export async function checkFile(page, side) {
 // Run the first-use journey against real Lit controls, file chooser and a
 // decoding AudioContext. The file, tab and microphone are synthetic.
 export async function checkInputWorkflow(page, side) {
+  const input = side
+  const matrix = page.locator('sensor-studio')
+  const openMatrix = async () => {
+    await input.getByRole('button',{name:'Sens0R matrix ↗'}).click()
+    side = matrix
+    await matrix.locator('input-targets[matrix]').waitFor()
+  }
+  const leave = async () => {
+    await matrix.evaluate(el => el.remove())
+    side = input
+  }
   const button = name => side.getByRole('button', { name, exact: true })
   const tab = name => side.getByRole('tab', { name, exact: true }).click()
   const select = name => side.getByLabel(name, { exact: true })
@@ -197,7 +208,7 @@ export async function checkInputWorkflow(page, side) {
     await page.setViewportSize({width,height})
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     if (name) await shot('input-' + name)
-    const issues = await side.evaluate(el => {
+    const issues = await input.evaluate(el => {
       const tabs = el.shadowRoot.querySelector('studio-tabs').shadowRoot
       const elements = [window.desk,window.desk.shadowRoot.querySelector('#content'),el,
         el.shadowRoot.querySelector('.live'),tabs.querySelector('#view'),...tabs.querySelectorAll('button')]
@@ -227,6 +238,7 @@ export async function checkInputWorkflow(page, side) {
   await button('Stop test').press('Escape')
   assert.ok(await button('Test input').evaluate(el=>el.matches(':focus')))
   assert.deepEqual(await scene(),original)
+  await openMatrix()
   await add()
   assert.deepEqual(await scene(),original)
   await layout(278,640,'add-small')
@@ -248,6 +260,7 @@ export async function checkInputWorkflow(page, side) {
   assert.notEqual(movement[0], movement[1])
   assert.equal(movement[2], movement[3])
   await button('Edit Spray connection').click()
+  await side.getByRole('button',{ name:/Type Sidechain amount/ }).click()
   await select('Amount %').fill('-31')
   await select('Amount %').press('Enter')
   const edited = await scene()
@@ -255,6 +268,7 @@ export async function checkInputWorkflow(page, side) {
   assert.equal(edited.routeAmounts.spray[16],-0.31)
   await select('Sidechain source · Spray').selectOption('3')
   await side.getByRole('checkbox',{name:/Map range/}).check()
+  await side.locator('route-range summary').click()
   await select('Scale ×').fill('2')
   await select('Scale ×').press('Enter')
   await select('Curve').fill('1.6')
@@ -273,15 +287,19 @@ export async function checkInputWorkflow(page, side) {
   await add()
   await button('Add Spray connection').click()
   assert.deepEqual(await scene(),linked)
+  await leave()
   for (const view of ['Source','Response','Input EQ','Compressor','Detector']) {
     await tab(view)
     await page.waitForFunction(visible=>!!window.source.lanes===visible,view==='Source')
     await layout(278,640,view.toLowerCase().replace(' ','-')+'-small')
     await layout(900,810,view === 'Source' ? 'linked' : view.toLowerCase().replace(' ','-'))
   }
+  await tab('Source')
+  await openMatrix()
   await button('Undo Add Spray').click()
   assert.deepEqual(await scene(),detached)
   await button('Redo Add Spray').click()
+  await leave()
   assert.deepEqual(await scene(),linked)
   await tab('Source')
   await test('Test before replacing','alternate.wav')
@@ -306,6 +324,7 @@ export async function checkInputWorkflow(page, side) {
   assert.equal(await page.evaluate(()=>window.source.label),'check.wav')
   assert.deepEqual(await scene(),linked)
   await button('Disconnect input').press('Enter')
+  await openMatrix()
   assert.match(await button('Edit Spray connection').innerText(), /Waiting for input/)
   assert.deepEqual(await scene(),linked)
   await button('Undo Add Spray').click()
@@ -315,7 +334,7 @@ export async function checkInputWorkflow(page, side) {
     window.externalEdit({
       routes:{spray:1},routeAmounts:{spray:{...s.routeAmounts.spray,1:0.23}},
     })
-    window.panel.owner = window.sceneA = {}
+    window.sensor.owner = window.panel.owner = window.sceneA = {}
   })
   const dormant = await scene()
   await add()
@@ -338,6 +357,7 @@ export async function checkInputWorkflow(page, side) {
   assert.deepEqual(preserved.routeRanges,dormant.routeRanges)
   assert.deepEqual(preserved.chainLanes,dormant.chainLanes)
   assert.deepEqual(preserved.routeAmounts.spray,{1:0.23,2:-0.8,16:-0.31})
+  await leave()
   await tab('Response')
   await select('Response preset').selectOption('Afterimage')
   await button('Apply response').click()

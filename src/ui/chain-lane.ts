@@ -32,6 +32,7 @@ class LaneSelector extends LitElement {
     compact: { type: Boolean },
     detector: { type: Boolean },
     picturesOnly: { type: Boolean },
+    choosing: { type: Boolean },
   }
   declare field?: Parameter
   declare destination?: Parameter
@@ -40,6 +41,7 @@ class LaneSelector extends LitElement {
   declare compact: boolean
   declare detector: boolean
   declare picturesOnly?: boolean
+  declare choosing?: boolean
   private chain?: Sidechain
   private refresh = () => this.requestUpdate()
 
@@ -90,11 +92,11 @@ class LaneSelector extends LitElement {
         (isTrigger(lane) ? ' Trigger a fresh pulse with retrigger delay.' : ' Follow the continuous level.')
       : paired ? `${title} / ${paired[0]} · ${help} ${paired[1]}` : `${title} · ${help}`
     const option = (id: number, name: string) => html`<option value=${id}
-      ?disabled=${!this.detector && isPictureLane(id) && (!this.destination || !pictureTarget(this.destination))}
+      ?disabled=${!this.detector && !this.choosing && isPictureLane(id) && (!this.destination || !pictureTarget(this.destination))}
       .selected=${live(lane === id)}>${name}</option>`
     return html`<label>
       ${this.compact ? nothing : this.detector ? 'Key' : 'Source'}
-      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label=${this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
+      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label=${this.choosing ? 'Matrix source' : this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
         aria-description=${hint} data-tip=${hint}
         @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation() }}
         @change=${(e: Event) => {

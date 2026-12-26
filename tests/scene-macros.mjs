@@ -333,7 +333,7 @@ export async function exerciseMacros(page) {
     document.body.append(view)
   })
   const links = page.locator('#macro-links')
-  await links.getByRole('button', { name: 'Unmap A from Macro 1 · Flood tide' }).waitFor()
+  await links.getByRole('button', { name: 'Go to Macro 1 · Flood tide · LFO A' }).waitFor()
   await links.evaluate(view => view.remove())
   await open('Input')
   await explorer.evaluate(el => {
@@ -347,9 +347,9 @@ export async function exerciseMacros(page) {
   })
   await listed('Open audio input & sidechain').click()
   const input = page.locator('side-chain')
-  await input.getByRole('button', { name: 'Remove Macro 1 · Flood tide connection' }).waitFor()
-  await input.getByRole('button', { name: 'Edit Macro 1 · Flood tide connection' }).click()
-  await input.getByText(/Macro moves /).waitFor()
+  await input.evaluate(el => el.addEventListener('open-input', e => { el.destination = e.detail.target }))
+  await input.getByRole('button', { name: /Macro 1 · Flood tide/ }).click()
+  assert.equal(await input.evaluate(el => el.destination),'macro1')
   await input.evaluate(el=>el.remove())
   await open('~scene')
   await explorer.evaluate((panel, s) => {

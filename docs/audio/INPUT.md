@@ -1,13 +1,13 @@
 # Input
 
-Open **Apps → Input** or press **O**. The Input folder of Explorer, its search and a control’s sidechain mapping lead to the same window. **Mixer** owns generated sound and its playback controls.
+Open **Apps → Input** or press **O**. Test and connect audio here. **Sens0R matrix ↗** opens all sidechain assignments. **Mixer** owns generated sound and its playback controls.
 
 ## Move only the spray
 
 1. In **Source**, choose **Audio file** and press **Test input**. Pick a local song. Watch Incoming, Detector and the small spray preview. For a quiet file, try **Test boost +18 dB**. The boost ends with the test.
 2. Press **Use this source** to keep the file looping silently. Existing input targets and Glue keys can respond immediately. **Stop test** or **Escape** releases an unused candidate. A test of the connected file leaves its playhead running.
-3. Choose **Add target → Spray**. Review the base and predicted peak, choose Combined or a band, and set the amount. **Add Spray connection** writes this one mapping. A negative amount reverses the movement. The live value includes all automation.
-4. Select the Spray row to edit its amount, range, scale or curve. The location link jumps to the original slider. Open the slider’s mapping controls and choose **Input ↗** to return.
+3. Open **Sens0R matrix ↗** and choose **Add target → Spray**. Review the base and predicted peak, choose Combined or a band, and set the amount. **Add Spray connection** writes this one mapping. A negative amount reverses the movement. The live value includes all automation.
+4. Select the Spray row to edit its amount, range, scale or curve. The location link jumps to the original slider. Select **SC** beside the slider to return to the connection in Sens0R.
 5. **Disconnect** releases the source and keeps the mappings. An absolute range can still hold an endpoint in silence. **Remove** detaches one mapping. **Reconnect previous** restores its saved lane and range. Adding a fresh connection replaces the dormant settings.
 
 ## Sources and privacy

@@ -1,4 +1,3 @@
-import { confirmSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkTextureDevice(page) {
@@ -115,12 +114,8 @@ export async function checkTextureDevice(page) {
     await button('Unpin Texture scale').click()
     await button('LFO A · Texture scale').click()
     await button('Sidechain · Texture scale').press('ArrowDown')
-    const amount = editor.getByLabel('Sidechain amount · Texture scale', {exact:true})
-    await amount.press('Home')
-    assert.equal((await read('routes')).textureScale, 1)
-    await confirmSidechain(editor)
     assert.equal((await read('routes')).textureScale, 17)
-    assert.equal((await read('routeAmounts')).textureScale[16], -1)
+    assert.equal(await editor.locator('sidechain-fields').count(),0)
     const location = await scale.boundingBox()
     await host.evaluate(el => { el.settings = { ...el.base, textureScale: 1.75 } })
     assert.equal(await scale.inputValue(), '1')

@@ -20,7 +20,7 @@ const { outputFiles } = await build({
       export { macros, makeTarget } from './src/sim/macros'
       export { ChamberAir, mistClimb, mistTravel } from './src/ui/dryft-air'
       export { grains, mote } from './src/ui/particle-motion'
-      export { within } from './src/ui/particle-chamber'
+      export { vatFlow } from './src/ui/dryft-vat'
       export { readGuides } from './src/ui/dryft-guides'
       export { desk, findView, parts } from './src/ui/dryft-desk'
       export { inPicture, fitCrop, pictureAspect, wholeScene } from './src/sim/scene-crop'
@@ -513,30 +513,46 @@ test('the chamber answers every setting of every layer, over the whole range', (
   assert.ok(amounts.every((value, i) => !i || value >= amounts[i - 1]) && amounts.at(-1) > amounts.at(-2) && amounts.at(-2) > amounts.at(-3))
 })
 
+test('open-air grains stay seeded and only move when their layer moves', () => {
+  const s = applyPatch(defaults, { wind: .5, fire: true })
+  const air = { site: { x: 0, z: 0, half: 1 } }
+  for (const [width, height] of [[1072, 359], [344, 396]]) {
+    const flow = m.vatFlow(width, height, s, 2, 0)
+    const later = m.vatFlow(width, height, s, 3, 0)
+    for (const { id, amount } of m.desk) {
+      if (!['ash', 'pollen', 'flies'].includes(id)) continue
+      const more = m.vatFlow(width, height, { ...s, [amount]: 150 }, 2, 0)
+      const samples = Array.from({ length: 80 }, (_, i) => {
+        const grain = m.mote(id, i, s, 2, air)
+        const at = flow.grain(id, i, grain)
+        assert.deepEqual(more.grain(id, i, grain), at, 'raising a tube keeps the existing grains')
+        assert.deepEqual(later.grain(id, i, grain), at, 'a still grain stays still')
+        assert.notEqual(later.grain(id, i, m.mote(id, i, s, 3, air)).x, at.x)
+        return at
+      })
+      for (const side of [-1, 1]) {
+        assert.ok(samples.some(({ x }) => side * (x / width - .5) > .2), id)
+        assert.ok(samples.some(({ y }) => side * (y / height - .5) > .12), id)
+      }
+    }
+  }
+})
+
 test('chamber grains fade out before they cross to the other side', () => {
   const air = { site: { x: 0, z: 0, half: 1 } }, s = { ...defaults, wind: 4, moteTurbulence: 0, ashFlutter: 0 }
   for (const id of ['ash', 'pollen']) for (let i = 0; i < 60; i++) for (let t = 0; t < 12; t += .05) {
     const a = m.mote(id, i, s, t, air), b = m.mote(id, i, s, t + .05, air)
     if (Math.abs(a.x - b.x) > 6) assert.ok(a.glow < .35 && b.glow < .35, `${id} ${i} jumps at ${a.glow}, ${b.glow}`)
   }
-  // In the glass at desktop and phone size they fall and go with the wind.
-  // They leave at one wall and come in at the other, never in the middle.
-  const { camera } = new m.CameraRig(), breeze = { ...s, wind: 1 }
+  // In the vat, gravity and wind still move flakes in the scene direction.
+  const breeze = { ...s, wind: 1 }
   for (const [width, height] of [[1075, 270], [360, 390]]) {
-    const room = Math.max(6.4, 11.5 * height / width)
-    Object.assign(camera, { fov: 20, aspect: width / height })
-    camera.position.set(-1, room / 2 + .8, 4 + room / 2 / Math.tan(Math.PI / 18))
-    camera.lookAt(-1, room / 2 - 1.3, 1)
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
     for (const id of ['ash', 'pollen']) for (let i = 0; i < 200; i++) for (const t of [2, 9, 31]) {
-      const [a, b] = [t, t + .05].map(at => m.mote(id, i, breeze, at, air)), radius = 5
-      if (a.glow < .01 || b.glow < .01 || Math.abs(a.x - b.x) > 6) continue
-      const [from, to] = [a, b].map(p => m.inPicture(camera, p.x, p.y, p.z))
-      for (const [axis, length] of [['x', width], ['y', height]]) {
-        const before = m.within(id, from[axis] * length, length, radius), after = m.within(id, to[axis] * length, length, radius)
-        assert.ok(after >= before || (before > length - radius && after < radius), `${id} ${i} goes from ${before} to ${after} of ${length} along ${axis}`)
-      }
+      const [a, b] = [t, t + .05].map(at => m.mote(id, i, breeze, at, air))
+      if (a.glow < .01 || b.glow < .01 || Math.abs(a.x - b.x) > 6 || Math.abs(a.y - b.y) > 5) continue
+      const before = m.vatFlow(width, height, breeze, t, 0).grain(id, i, a)
+      const after = m.vatFlow(width, height, breeze, t + .05, 0).grain(id, i, b)
+      assert.ok(after.x > before.x && after.y > before.y, id)
     }
   }
 })

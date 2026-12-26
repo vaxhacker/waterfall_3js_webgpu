@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict'
 
-// The SC button opens the same editor on a slider, dial or mapping row.
-// A preview is local to that editor until the user confirms it.
-export async function confirmSidechain(scope) {
-  const panel = scope.getByRole('group', { name: /^Sidechain mapping · / })
-  await panel.locator('button.link-toggle').click()
-  await panel.waitFor({ state: 'hidden' })
-}
-
+// These standalone device hosts record the socket request. The production shell
+// follows bit 16 to Sens0R, exercised end to end in input-window.mjs.
 export async function toggleSidechain(socket) {
-  const connected = await socket.getAttribute('aria-pressed')
+  assert.equal(await socket.getAttribute('data-bit'), '16')
+  assert.match(await socket.getAttribute('aria-description'), /Sens0R matrix/)
   await socket.click()
-  assert.equal(await socket.getAttribute('aria-expanded'), 'true')
-  assert.equal(await socket.getAttribute('aria-pressed'), connected)
-  await confirmSidechain(socket.page())
+  assert.equal(await socket.page().locator('parameter-routes sidechain-fields,flow-slider sidechain-fields').count(), 0)
 }

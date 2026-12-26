@@ -21,7 +21,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | WATERFALL-33 | [Panel](wf33.css) and the [field with its stick](vector-field.css) |
 | Hydrodynamics | [Panel](hydro.css), [chart](flow-chart.css), [water](flow-water.css), [whirlpool](whirl-dial.css), [stream](stream-arrow.css) and [cut through the funnel](funnel-section.css) |
 | OPEN WIDE | [Panel](open-wide.css), [patient and handles](patient-view.css), [tooth chart](tooth-chart.css), [film](bone-film.css), [lamps](gaze-lamps.css) and [fan of shades](shade-guide.css) |
-| SHROOMZ | [Panel](shroomz.css) and [row of kinds](shroom-row.css) |
+| SHROOMZ | [Panel](shroomz.css), [inspection controls](shroom-glass.css) and [row of kinds](shroom-row.css) |
 | FATHOMZ | [Panel](fathomz.css) and [stamp](sea-stamp.css) |
 | Mr. MUDD | [Panel](mudd.css), [basin](mud-glass.css) and the [button](boil-button.css) |
 | TOASTER | [Panel](toaster.css), [grid of switches](switcher-grid.css), [T-bar and its keys](switcher-lever.css) over [that of Glitch & Bash](bash-tbar.css) and [dials of a switch](switcher-trim.css) |
@@ -61,7 +61,7 @@ customElements.define('current-controls', CurrentControls)
 
 - [PresetPicker](../preset-picker.ts) accepts a named patch map or a list of `{ name, patch, description }` entries. `base` supplies defaults. `preserve` lists settings to keep at their current values, such as nozzle position or volume. Browsing previews the edit and Escape cancels. Only Apply emits a composed `tune` event with the resulting patch, then `recipe-applied` with the name. Preserved keys stay out of the patch entirely. Keep any scoped reset visibly separate.
 - [SettingsDetails](../settings-details.ts) slots controls into native disclosures. The panel still owns the controls and receives their events. For a tool that also runs inside [StudioWindow](../studio-window.ts), extend [ToolControls](../tool-face.ts) and wrap the fields in `<tool-face>` as in [Pour](../pour.ts). `bank` holds the controls that stand under the dials, or beside them where the window is wide enough for a third column. The window owns positioning, scrolling, folding and closing.
-- [RouteList](../route-list.ts) shows LFO connections by default. Set `sidechain` for audio connections and pass `amounts` to display signed percentages. Each removal emits `map-lfo` with the same key and bit as the slider.
+- [RouteList](../route-list.ts) shows LFO connections by default. Set `sidechain` for audio connections and pass `amounts` to display signed percentages. Route buttons emit `map-lfo` with the same key and bit as the slider. Bit 16 opens Sens0R. A–D control the LFO assignments. [RouteAmount](../route-amount.ts) and [RouteRange](../route-range.ts) handle signed amounts and endpoints in both editors.
 
 For a plain `LitElement`, start with `...foundation`. For a small isolated field, import only the focus rules and its local sheet. Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the native button, its pressed state, accessible description and help text. The parent supplies the action.
 
