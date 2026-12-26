@@ -131,6 +131,7 @@ const elements = {
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
+    lispHost: { attribute: false },
     loupe: { attribute: false },
     history: { attribute: false }, sessions: { attribute: false }, moving: {},
     owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, readOpened: {attribute:false}, standalone: {type:Boolean}, app: {},
@@ -167,6 +168,7 @@ export class InstrumentView extends AudioPanel {
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
+  declare lispHost?: import('./lisp-studio').StudioHost
   declare owner?: object
   /** The scene as it was loaded. Only windows that compare with it get it. */
   declare origin?: Settings | undefined
@@ -333,7 +335,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} .sessions=${this.sessions} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
+    if (this.app === 'lisp') return html`<lisp-listener .hostApp=${this.lispHost} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
       .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
       .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`

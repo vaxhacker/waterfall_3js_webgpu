@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export { SceneLisp, fieldNamed } from './src/ui/scene-lisp'
+    export { defaults } from './src/sim/settings'
+    export { examples, topics } from './src/ui/lisp-help'
+    export { read } from './src/sim/lisp'
+  ` },
+  bundle: true, platform: 'node', write: false, format: 'esm', loader: { '.webp': 'empty', '.css': 'empty' },
+})
+const { SceneLisp, fieldNamed, defaults, examples, topics, read } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const talk = (lisp = new SceneLisp()) => (text, app = {}) => {
+  const answer = lisp.run(text, defaults, app)
+  assert.ok(!answer.lines.some(line => line.wrong), text + ' → ' + answer.lines[0]?.text)
+  return answer
+}
+const clock = { tour: { name: 'Test' }, cue: 0, time: 1 }
+
+test('help is searchable, examples parse and no studio command steals a setting', () => {
+  const say = talk()
+  for (const topic of topics) {
+    const { lines } = say('(help "' + topic + '")')
+    assert.ok(!lines[0].text.startsWith('No matching'), topic)
+    for (const line of lines) if (line.fill) assert.doesNotThrow(() => read(line.fill), line.fill)
+  }
+  for (const key of Object.keys(examples)) assert.equal(fieldNamed(key), undefined, key)
+  assert.ok(say('(help "panel")').lines.some(l => l.fill === '(instances)'))
+  assert.ok(say('(help "topics")').lines[0].picks.some(l => l.fill === '(help "tours")'))
+  assert.ok(!topics.includes('tasks'))
+})
+
+test('layouts retain live controls, defer button actions and persist apart from variables', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  const source = '(defapp desk (row (embed "Mixer") (flow) (button "Storm" (rain 90))))'
+  assert.deepEqual(say('(defvar app-desk 7) ' + source).patch, {})
+  assert.equal(say('app-desk').lines[0].text, '7')
+  const copy = new SceneLisp()
+  copy.restore(lisp.sources.values())
+  assert.equal(talk(copy)("(source 'desk)").lines[0].fill, source)
+  const { panel, state } = talk(copy)('(embed "desk")').lines[0].shown
+  assert.deepEqual(panel.children[0].children.map(c => c.kind), ['native', 'control', 'button'])
+  assert.equal(panel.children[0].children[0].id, 'mixer')
+  assert.deepEqual(say(panel.children[0].children[2].action).patch, { rain: 90 })
+  assert.notEqual(state, talk(copy)('(open "desk")').lines[0].shown.state)
+  assert.equal(lisp.run('(defapp desk (embed "desk"))', defaults).lines[0].wrong, true)
+  assert.equal(say("(source 'desk)").lines[0].fill, source)
+  for (const id of ['WaterfallLISP', 'Widget', 'unknown-name-000']) {
+    const failed = lisp.run('(flow 3) (embed "' + id + '")', defaults)
+    assert.deepEqual([failed.lines[0].wrong, failed.patch], [true, {}])
+  }
+  say("(forget-app 'desk)")
+  assert.ok(!lisp.sources.has('defapp desk'))
+})
+
+test('each scope has its own lifetime, including shadows and failed writes', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  say('(defvar level-x 3) (setq level-x 7) (defvar persistent 6 :scope :session)')
+  assert.equal(say("(scope 'level-x)").lines[0].note, ':scene')
+  assert.equal(lisp.sources.get('setq level-x'), '(defvar level-x 3)')
+  lisp.leave()
+  assert.equal(say('(list persistent level-x)').lines[0].text, '(6 3)')
+  say('(setq visits 4) (defvar turn 2 :scope :cue) (defvar place 9 :scope :scene)', { clock })
+  const instance = new Map()
+  say('(setq level-x 11)', { instance, clock })
+  assert.equal(say('level-x', { instance, clock }).lines[0].text, '11')
+  assert.equal(say('level-x', { instance: new Map(), clock }).lines[0].text, '3')
+  lisp.run('(setq level-x 12) (flow 99)', defaults, { instance, clock })
+  assert.equal(instance.get('level-x'), 11)
+  lisp.nextCue()
+  assert.equal(say('visits', { clock }).lines[0].text, '4')
+  for (const name of ['turn', 'place']) assert.equal(lisp.run(name, defaults, { clock }).lines[0].wrong, true)
+  lisp.endTour()
+  assert.equal(lisp.run('visits', defaults).lines[0].wrong, true)
+  for (const level of [':app', ':tour', ':cue']) assert.equal(lisp.run('(defvar bad 1 :scope ' + level + ')', defaults).lines[0].wrong, true)
+})
+
+test('native tours are data, unsupported scripts and failed lines do nothing', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  say(examples.deftour)
+  const tour = say("(play 'weather)").playback.tour
+  assert.deepEqual(tour.cues.map(c => [c.scene, c.mode, c.hold]), [['High Water on Lamp Street', 'Soft morph', 20], ['Victoria Falls', 'Fade', 10]])
+  assert.deepEqual(say('(edit-tour "weather")').playback.tour, tour)
+  assert.equal(say('(seek 5)', { clock }).playback.seconds, 5)
+  for (const action of ['pause', 'resume', 'stop', 'next', 'previous'])
+    assert.equal(say('(' + action + ')', { clock }).playback.action, action)
+  const bad = lisp.run('(deftour bad (cue "Lamp Street" :enter (rain 90)))', defaults)
+  assert.deepEqual([bad.lines[0].wrong, bad.patch], [true, {}])
+  assert.equal(lisp.run("(play 'weather) (flow 99)", defaults).playback, undefined)
+})
+
+test('tail calls preserve a panel through 12000 mutual calls and the step budget still applies', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  say('(defun ping (n) (if (= n 0) (embed "History") (pong (1- n))))')
+  say("(defun pong (n) (funcall #'ping (1- n)))")
+  assert.equal(say('(ping 12000)').lines[0].shown.panel.id, 'history')
+  assert.match(lisp.run('(ping -1)', defaults).lines[0].text, /300,000 steps/)
+})
