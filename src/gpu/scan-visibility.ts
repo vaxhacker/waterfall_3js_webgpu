@@ -96,7 +96,7 @@ export function mirrorExtent(s: Settings) {
 }
 
 type Batch = Placements['draws'][number]
-export type ScanBatch = Batch & { level?: 'fine' | 'coarse' | undefined }
+export type ScanBatch = Batch & { level?: 'fine' | 'macro' | 'coarse' | undefined }
 
 // Compact whole transforms in their original order. scanVS takes no
 // instance_index and the blended fern edges reuse exactly the same list.
@@ -141,16 +141,20 @@ export class ScanView {
   private levels?: Uint8Array
   private runs: ScanBatch[] | undefined
   private lastScale = 0
+  private lastPlants = 0
+  private lastRocks = false
 
   /** Preserve instance order for blended edges. Only split runs at a
    * change of mesh. Clip W gives depth along the view, even with zoom. */
-  detail(pixels: number) {
-    if (this.runs && pixels === this.lastScale) return this.runs
+  detail(pixels: number, vegetation = 0, rocks = false) {
+    if (this.runs && vegetation === this.lastPlants && rocks === this.lastRocks && pixels === this.lastScale) return this.runs
     this.lastScale = pixels
+    this.lastPlants = vegetation
+    this.lastRocks = rocks
     this.levels ??= new Uint8Array(this.selected.length)
     const levels = this.levels
     const e = this.projection.elements
-    const candidates: { id: number; score: number; cost: number }[] = []
+    const candidates: { id: number; score: number; cost: number; plant: boolean }[] = []
     for (const d of this.draws) {
       for (let i = d.first; i < d.first + d.instances; i++) {
         const id = this.selected[i]! - 1
@@ -158,28 +162,35 @@ export class ScanView {
         const depth = e[3] * center.x + e[7] * center.y + e[11] * center.z + e[15]
         const radius = Math.sqrt(x.lengthSq() + y.lengthSq() + z.lengthSq())
         const size = radius * pixels / Math.max(.01, depth)
-        if (d.plant) {
+        if (d.plant || rocks) {
           // Prefer the plants already refined near a threshold.
-          const score = size * (levels[id] === 2 ? 1.15 : 1)
-          if (score > 175) candidates.push({ id, score, cost: d.length })
-          levels[id] = 0
+          const score = size * (levels[id]! >= 2 ? 1.15 : 1)
+          if (score > (d.plant ? 175 : 360)) candidates.push({ id, score, cost: d.length, plant: d.plant })
+          levels[id] = +(!d.plant && size < (levels[id] === 1 ? 68 : 56))
         } else levels[id] = +(size < (levels[id] === 1 ? 68 : 56))
       }
     }
     // Four children replace each triangle. Three extra triangles cost
     // exactly the original number of indices. Bound even a macro lens.
-    let left = 180000
-    for (const { id, cost } of candidates.sort((a, b) => b.score - a.score)) {
-      if (cost > left) continue
-      levels[id] = 2
-      left -= cost
+    let plants = 180000 + 360000 * vegetation, stone = 320000
+    for (const { id, score, cost, plant } of candidates.sort((a, b) => b.score - a.score)) {
+      if (plant) {
+        if (cost > plants) continue
+        // Two splits add fifteen triangles per original face.
+        const macro = vegetation > 0 && score * vegetation > 480 && cost * 5 <= plants
+        levels[id] = macro ? 3 : 2
+        plants -= cost * (macro ? 5 : 1)
+      } else if (cost <= stone) {
+        levels[id] = 2
+        stone -= cost
+      }
     }
     const runs: ScanBatch[] = []
     for (const d of this.draws) {
       let run: ScanBatch | undefined
       for (let i = d.first; i < d.first + d.instances; i++) {
         const value = levels[this.selected[i]! - 1]
-        const level = value === 2 ? 'fine' : value === 1 ? 'coarse' : undefined
+        const level = value === 3 ? 'macro' : value === 2 ? 'fine' : value === 1 ? 'coarse' : undefined
         if (run && run.level === level) run.instances++
         else {
           run = { ...d, first: i, instances: 1, level }

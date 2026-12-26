@@ -7,7 +7,8 @@ export function refineSurface(
   scans: { vertices: Float32Array; indices: Uint32Array | Uint16Array },
   mesh: { count: number; base: number; start: number; length: number },
   box: Box3,
-) {
+  twice = false,
+): { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } {
   const { count, base, start, length } = mesh
   const v = new Float32Array((count + length) * 8)
   v.set(scans.vertices.subarray(base * 8, (base + count) * 8))
@@ -49,5 +50,7 @@ export function refineSurface(
     const x = mid(a, b), y = mid(b, c), z = mid(c, a)
     indices.set([a, x, z, x, b, y, z, y, c, x, y, z], i * 4)
   }
-  return { vertices: v.subarray(0, used * 8), indices }
+  const refined = { vertices: v.subarray(0, used * 8), indices }
+  if (twice) return refineSurface(refined, { count: used, base: 0, start: 0, length: indices.length }, box)
+  return refined
 }

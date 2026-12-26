@@ -970,6 +970,10 @@ For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%
 
 In **Performance → Graphics**, turn on **Virtualized Geometry** and move the camera toward a fern or boulder. **Geometry Detail** controls how far the finer meshes reach. **Micro Detail** adjusts small features such as leaf ridges, spray highlights, mushroom gills and moss strands. Both sliders start at 75%. The scene still controls which plants grow and where.
 
+Turn on **Cinematic** for close-ups. This also enables Virtualized Geometry. Try **Through the Ferns** and look at the boulder on the left. Switch **Rock surface** between **Original**, **Red cliff**, **Fractured slabs** and **Mossy outcrop**. The three scans add stone grain across banks and boulders while keeping the scene’s wetness and moss. Choose **Original** to release the extra texture. See the [matching views and memory costs](PERFORMANCE.md#cinematic-close-ups).
+
+**Displacement** changes the outline of the rock and its shadow. At zero the stone keeps its original surface shape. **Vegetation** adds detail to nearby plants without planting more of them. **Dense waterfall** increases the number of triangles in the falling sheet when the scene and device both allow Ultra. High and Low keep their usual limits. Turning off Cinematic leaves the ordinary Virtualized Geometry controls available.
+
 **Adaptive Performance** eases detail when the frame rate stays below target and restores it gradually without moving the sliders. Turn it off for a fixed comparison. Photos and fixed-size recordings use your chosen detail levels. Benchmark runs use the original geometry for comparable scores. These choices stay on this device across scenes and profiles. Virtualized Geometry starts off.
 
 **Performance → Graphics → Water ray tracing** applies across scenes on this device. **Auto** starts at High and aims for Target FPS, or 60 FPS within the frame cap. It reduces ray work to Economy and then Off when frames run long, and raises it after sustained headroom. Select **Balanced** for a 1080p ceiling and a 60 FPS target. Results depend on hardware and the scene.
