@@ -4,7 +4,7 @@ import type { Settings } from '../sim/settings'
 import type { Tour } from '../sim/tours'
 import type { Body } from '../sim/dynamics'
 import { shapeSkips, type Deed, type Feat } from './catalog'
-import { choices, craftNames, crafts, gateHolds, movedTargets, splitHolds, type Readings } from './crafts'
+import { choices, craftNames, crafts, gateHolds, movedTargets, signalGoals, signalProgress, splitHolds, type Readings } from './crafts'
 import { tourCraft } from './tour-craft'
 import { achievementProgress } from './progress'
 
@@ -99,6 +99,8 @@ export class AchievementWatch implements ReactiveController {
     const start = given ? { ...loaded, ...given } : loaded
     const baseline = this.baseline?.loaded === loaded ? this.baseline.settings : start
     for (const name of craftNames) this.progress.reach(name, crafts[name](now, baseline, live), this.round)
+    const signals = signalProgress(now, baseline, live)
+    for (const name of signalGoals) this.progress.reach(name, signals[name], this.round)
     // Slow motion and a pause must not make holding the level easier, and
     // neither must fast motion.
     const previous = this.level?.loaded === loaded && live.time >= this.level.time ? this.level : undefined

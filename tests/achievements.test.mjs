@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { brush, shape } from './src/ui/brush'
       export { canLetter, layOut } from './src/ui/brush-letters'
       export { AchievementWatch } from './src/achievements/watch'
-      export { crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
+      export { signalProgress, crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
       export { tourCraft } from './src/achievements/tour-craft'
       export { Simulation } from './src/sim/dynamics'
       export { stoneShapes } from './src/sim/stone'
@@ -31,6 +31,7 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { assignable, modulate, oscillator } from './src/sim/modulation'
       export { bulge, spread } from './src/ui/lettering'
+      export { adjustLip, readLipPlan } from './src/sim/lip-plan'
       export { sceneSensors } from './src/sim/scene-detectors'
       export { Vector3 } from 'three'
       export { appDirectory } from './src/ui/app-directory'
@@ -796,6 +797,82 @@ const wire = (s, key, bit, amount = 1, extra = {}) => ({
   routeAmounts: { ...s.routeAmounts, [key]: { [bit]: amount } },
 })
 const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
+
+test('playtest search and three named apps remain available after the ordinary app shelf fills', () => {
+  const { progress, storage } = open()
+  const checklist = search(progress, 'playtest')
+  assert.equal(checklist.length, 16)
+  assert.ok(checklist.every(item => !item.secret))
+  progress.collect('app', ...Object.keys(m.appDirectory).filter(id => !['input', 'sensor', 'events'].includes(id)))
+  assert.equal(progress.steps(item('desk')).done, 0)
+  progress.collect('app', 'input', 'sensor', 'sensor')
+  assert.equal(progress.steps(item('desk')).done, 2)
+  const next = open(storage).progress
+  next.collect('app', 'events')
+  assert.ok(open(storage).progress.unlockedAt(item('desk')))
+})
+
+test('live inputs, split bands and scene sensors earn distinct playtest cards', () => {
+  const route = (s, key, lane, amount = 1) => ({
+    ...wire(s, key, 16, amount), chainLanes: { ...s.chainLanes, [key]: lane },
+  })
+  const water = { ...loud, source: 'Water', level: .15 }
+  const score = (s, live = water, start = m.defaults) => m.signalProgress(s, start, live)
+  const combined = wire(m.defaults, 'flow', 16)
+  const bands = route(route(route(combined, 'spray', 1), 'mist', 2), 'rain', 3, -.4)
+  assert.equal(score(bands).waterSplit, 3)
+  assert.equal(score(bands).waterInput, 1)
+  assert.equal(score(bands).opposite, 1)
+  assert.equal(score(bands).river, 0)
+  assert.equal(score(bands, { ...water, level: 0 }).waterInput, 0)
+  assert.equal(score({ ...bands, chainDepth: 0 }).waterSplit, 0)
+  assert.equal(score(bands, { ...water, input: false }).waterSplit, 0)
+  assert.equal(score(bands, water, bands).waterSplit, 0)
+  assert.equal(score(route(bands, 'spray', 1, 0)).waterSplit, 2)
+  assert.equal(score(route(bands, 'spray', 18)).waterSplit, 2, 'a score lane is not a band')
+  for (const source of ['File', 'Mic', 'Tab', 'Mix']) {
+    const audio = score(bands, { ...water, source })
+    assert.equal(audio.audioSplit, 3)
+    assert.equal(audio.waterSplit, 0)
+    assert.equal(audio.externalInput, Number(source !== 'Mix'))
+    assert.equal(audio.mixInput, Number(source === 'Mix'))
+  }
+  const bent = { ...combined, routeRanges: { flow: { 16: { min: 1, max: 8, scale: 1, curve: 2 } } } }
+  assert.equal(score(bent).rangeCurve, 1)
+  const pair = route(route(combined, 'rain', 5), 'spray', 12)
+  assert.equal(score(pair).hybrid, 1)
+  assert.equal(score(pair, quiet).hybrid, 0)
+  assert.equal(score(pair, quiet).triggerPair, 1)
+  assert.equal(score(route(pair, 'spray', 11)).triggerPair, 0)
+  assert.equal(score({ ...pair, sceneDepth: 0 }).triggerPair, 0)
+  const three = (a, b, c) => route(route(route(m.defaults, 'rain', a), 'spray', b), 'mist', c)
+  assert.equal(score(three(4, 12, 6), quiet).river, 3)
+  assert.equal(score(three(7, 8, 16), quiet).weather, 3)
+  assert.equal(score(three(33, 38, 34), quiet).pictureWires, 2)
+  assert.equal(score(three(18, 19, 20)).hybrid, 0)
+})
+
+test('playtests count hand edits, skip a recipe and require raised rocks and living plants', () => {
+  studio(({ edit, got, at }) => {
+    at.live = { ...loud, source: 'Water', level: .2 }
+    edit({ routes: { spray: 16 }, rain: 5, mist: 2, flow: 6, foam: 2 })
+    assert.ok(!got('water-input'))
+    edit({ routes: { spray: 16, mist: 16 }, chainLanes: { mist: 4 } })
+    assert.ok(got('hybrid'))
+    edit({ redwoods: 9 })
+    assert.ok(!got('tall-grove'))
+    edit({ redwoodHeight: 104 })
+    assert.ok(got('tall-grove'))
+    edit({ mossKind: 'Cushion', mossCover: 60, lichenKind: 'Rosettes', lichen: 65 })
+    assert.ok(!got('moss-garden'))
+    edit({ mossPlacement: 'Ledges' })
+    assert.ok(got('moss-garden'))
+    edit({ lipPlan: m.adjustLip(m.readLipPlan(''), 0, { back: 44 }), lipRocks: 0 })
+    assert.ok(!got('rapids'))
+    edit({ lipRocks: 92 })
+    assert.ok(got('rapids'))
+  })
+})
 
 test('a lamp on two sines in a small ratio draws a figure', () => {
   const base = { ...m.defaults, keyPower: 10, shapeA: 'Sine', shapeB: 'Sine', rateA: 0.2, rateB: 0.3, depthA: 20, depthB: 20 }

@@ -44,7 +44,7 @@ search-field {
   border: 0;
 }
 select,
-footer button {
+:is(footer, .tools) button {
   min-width: 0;
   min-height: 30px;
   padding: 0 13px;
@@ -54,10 +54,15 @@ footer button {
   box-shadow: var(--warp-key);
   font-size: var(--ui-label);
 }
-footer button:hover:enabled {
+:is(footer, .tools) button:hover:enabled {
   background: linear-gradient(#f6f6f6, #d4d4d4);
 }
-footer button:active:enabled {
+:is(footer, .tools) button:active:enabled {
+  box-shadow: var(--warp-key-down);
+}
+.tools button[aria-pressed="true"] {
+  background: #183783;
+  color: white;
   box-shadow: var(--warp-key-down);
 }
 divider-notebook {
@@ -156,7 +161,7 @@ footer small {
   select {
     font-size: 16px;
   }
-  footer button,
+  :is(footer, .tools) button,
   select {
     min-height: 40px;
   }

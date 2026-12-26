@@ -89,6 +89,7 @@ export class AchievementsBrowser extends LitElement {
       .done=${done} .goal=${goal}></achievement-card>`
   }
   private tools() {
+    const testing = this.query.trim().toLowerCase() === 'playtest'
     return html`<div class="tools">
       <search-field label="Search achievements" .value=${this.query}
         hint="Search names, tasks and the lore you have unlocked. Down arrow goes to the list. Escape clears."
@@ -98,6 +99,10 @@ export class AchievementsBrowser extends LitElement {
           this.renderRoot.querySelector<RecordList>('record-list')?.focus()
         }}
         @search-change=${(e: CustomEvent<string>) => (this.query = e.detail)}></search-field>
+      <button type="button" aria-pressed=${testing} @click=${() => {
+        this.chapter = ''
+        this.query = testing ? '' : 'playtest'
+      }}>Playtest</button>
       <select aria-label="Sort achievements" @change=${(e: Event) => (this.order = (e.currentTarget as HTMLSelectElement).value as Order)}>
         ${Object.entries(orders).map(([id, name]) => html`<option value=${id} ?selected=${id === this.order}>${name}</option>`)}
       </select>

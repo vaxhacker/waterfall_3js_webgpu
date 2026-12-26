@@ -1,7 +1,7 @@
 import type { AppId } from '../ui/app-directory'
 import { balls, regions } from '../sim/settings'
 import { stoneShapes } from '../sim/stone'
-import { craftNames } from './crafts'
+import { craftNames, signalGoals } from './crafts'
 
 /** Things a person can do any number of times. Each one is recorded where the
  * app carries it out, never from a scene, a tour or automation. */
@@ -18,7 +18,7 @@ export type Shelf = (typeof shelves)[number]
 /** The best single attempt. */
 export const feats = [
   'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'splitSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'minuteLoop', 'photoWidth', 'clipSeconds',
-  ...craftNames,
+  ...craftNames, ...signalGoals,
 ] as const
 export type Feat = (typeof feats)[number]
 
@@ -205,6 +205,55 @@ export const achievements: readonly Achievement[] = [
   { id: 'ducking', title: 'After You', category: 'Sound', level: 'Expert', tags: ['modulation', 'mixer', 'music'], art: 'input',
     goal: { best: 'ducking', goal: 4 }, task: 'Connect an input and let the sidechain push down 4 sound sources by a negative amount, with the sound on.',
     lore: 'Whenever somebody speaks, the river lowers its voice. It has excellent manners and hears everything.' },
+  // Search for playtest to share the checklist across categories.
+  { id: 'water-input', title: 'River Radio', category: 'Sound', level: 'Medium', tags: ['playtest', 'input', 'sidechain'], art: 'input',
+    goal: { best: 'waterInput', goal: 1 }, task: 'Choose Water in Input. Add a Combined sidechain target and let the river register on the meter.',
+    lore: 'The station upstream broadcasts one song. It has been playing since the thaw.' },
+  { id: 'mix-input', title: 'Return Channel', category: 'Sound', level: 'Medium', tags: ['playtest', 'input', 'sidechain'], art: 'input',
+    goal: { best: 'mixInput', goal: 1 }, task: 'Turn on sound, connect Mix in Input and add a sidechain target while the mix is audible.',
+    lore: 'The orchestra heard itself for the first time. The cymbals asked for a little less rain.' },
+  { id: 'external-input', title: 'Guest Conductor', category: 'Sound', level: 'Medium', tags: ['playtest', 'input', 'sidechain'], art: 'input',
+    goal: { best: 'externalInput', goal: 1 }, task: 'Connect an audio file, mic or tab in Input. Add a sidechain target and get a signal on the meter.',
+    lore: 'Someone outside the watershed has taken charge of the spray.' },
+  { id: 'water-split', title: 'Three Stops Downriver', category: 'Water', level: 'Hard', tags: ['playtest', 'input', 'sidechain'], art: 'input',
+    goal: { best: 'waterSplit', goal: 3 }, task: 'With Water connected and the meter moving, route the Crest, Impact and Spray input bands to three different settings.',
+    lore: 'The lip, the plunge and the mist have finally agreed on separate offices.' },
+  { id: 'audio-split', title: 'Three Way Crossover', category: 'Sound', level: 'Hard', tags: ['playtest', 'input', 'sidechain'], art: 'input',
+    goal: { best: 'audioSplit', goal: 3 }, task: 'Connect Mix, a file, a mic or a tab. Send Bass, Midrange and Treble to separate settings while audio plays.',
+    lore: 'The bass got the basement. Treble insisted on a skylight.' },
+  { id: 'opposite', title: 'Push and Pull', category: 'Motion', level: 'Medium', tags: ['playtest', 'sens0r', 'sidechain'], art: 'sensor',
+    goal: { best: 'opposite', goal: 1 }, task: 'In Sens0R, give two sidechain targets opposite amounts. Try +40% on Spray and −40% on Mist.',
+    lore: 'The two banks finally found a way to share one lever.' },
+  { id: 'range-curve', title: 'Around the Bend', category: 'Motion', level: 'Medium', tags: ['playtest', 'sens0r', 'sidechain'], art: 'sensor',
+    goal: { best: 'rangeCurve', goal: 1 }, task: 'On a Sens0R connection, use Map range, set two different endpoints and change Curve from 1.',
+    lore: 'The shortest route to the pool now passes through a very small bend.' },
+  { id: 'trigger-pair', title: 'Pulse and Tide', category: 'Motion', level: 'Hard', tags: ['playtest', 'sens0r', 'sidechain'], art: 'sensor',
+    goal: { best: 'triggerPair', goal: 1 }, task: 'In Sens0R, connect the level and trigger of the same scene sensor to different settings. Try Impact.',
+    lore: 'One gauge measures the river. The other rings a bell every time a stone arrives.' },
+  { id: 'weather', title: 'Storm Chaser', category: 'Motion', level: 'Hard', tags: ['playtest', 'sens0r', 'sidechain'], art: 'sensor',
+    goal: { best: 'weather', goal: 3 }, task: 'Route the Rain, Wind and Lightning scene sensors in Sens0R to three different settings.',
+    lore: 'The weather office has traded its instruments for three very long wires.' },
+  { id: 'river', title: 'Follow the Water', category: 'Water', level: 'Hard', tags: ['playtest', 'sens0r', 'sidechain'], art: 'sensor',
+    goal: { best: 'river', goal: 3 }, task: 'Use Sens0R to connect the Crest, Impact and Spray scene sensors to separate settings in one scene.',
+    lore: 'Three surveyors followed a drop over the brink. Only one remembered a towel.' },
+  { id: 'picture-wires', title: 'Seeing Double', category: 'Color', level: 'Hard', tags: ['playtest', 'sens0r', 'sidechain'], art: 'sensor',
+    goal: { best: 'pictureWires', goal: 2 }, task: 'In Sens0R, map two different picture sensors to settings. Try Light and Chroma.',
+    lore: 'Two eyes on the pool, one counting reflections and the other collecting colors.' },
+  { id: 'hybrid', title: 'Duet with a River', category: 'Motion', level: 'Hard', tags: ['playtest', 'sens0r', 'sidechain'], art: 'sensor',
+    goal: { best: 'hybrid', goal: 1 }, task: 'Add a live Input sidechain and a Sens0R scene sensor to different settings in one scene.',
+    lore: 'The river has a duet partner. Neither of them has seen the sheet music.' },
+  { id: 'rapids', title: 'Room to Run', category: 'Water', level: 'Medium', tags: ['playtest'], art: 'designer',
+    goal: { best: 'rapids', goal: 1 }, task: 'In Waterfall Designer → Rapids, raise the rocks and move a numbered rock inside the allowed area.',
+    lore: 'The survey crew left just enough room for the current to file through.' },
+  { id: 'tall-grove', title: 'Century Club', category: 'Building', level: 'Medium', tags: ['playtest'], art: 'oldgrowth',
+    goal: { best: 'tallGrove', goal: 1 }, task: 'In OLD GROWTH, change the number of redwoods and adjust Height to at least 100 m. Leave trees standing.',
+    lore: 'The measuring crew sent up another reel of tape and a packed lunch.' },
+  { id: 'moss-garden', title: 'Close Neighbors', category: 'Building', level: 'Medium', tags: ['playtest', 'moss'], art: 'pelt',
+    goal: { best: 'mossGarden', goal: 1 }, task: 'Choose a new moss and lichen, such as Cushion and Rosettes. Raise both amounts and change Place to a new spot such as Ledges.',
+    lore: 'The two smallest tenants have taken a lease on the same rock.' },
+  { id: 'desk', title: 'Check the Log', category: 'Exploring', level: 'Medium', tags: ['playtest'], art: 'events',
+    goal: all('app', ['input', 'sensor', 'events']), task: 'Open Input, Sens0R and Event Viewer from Apps. Look for your session in the log.',
+    lore: 'Three windows, one desk, and a paper trail all the way to the pool.' },
   { id: 'changes-50', title: 'Ship of Theseus', category: 'Building', level: 'Hard', tags: ['settings'], art: 'designer',
     goal: { best: 'changes', goal: 50 }, task: 'Change 50 settings of one scene by hand.',
     lore: 'Every plank has been replaced. The river still answers to its old name, out of politeness.' },

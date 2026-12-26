@@ -320,6 +320,14 @@ async function browsing(page, still) {
   const items = (list) => page.evaluate((some) => window.achievements.filter(({ id }) => some.includes(id)), list)
   assert.equal(await rows.count(), total)
 
+  const playtest = view.getByRole('button', { name: 'Playtest' })
+  await playtest.click()
+  assert.equal(await search.inputValue(), 'playtest')
+  assert.equal(await rows.count(), 16)
+  assert.equal(await playtest.getAttribute('aria-pressed'), 'true')
+  await playtest.click()
+  assert.equal(await rows.count(), total)
+
   // Lore is the reward. A secret says nothing until then.
   const [{ lore }] = await items(['first-skip'])
   await read('first-skip')

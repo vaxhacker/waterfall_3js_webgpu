@@ -243,7 +243,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready || this.tour || this.track.active || this.presenting) return
     return {
       now: this.editable, loaded: this.loadedScene,
-      live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
+      live: { time: lab.sim.time, input: !!lab.chain.mode, source: lab.chain.mode,
+        level: lab.sim.paused || lab.chain.suspended ? 0 : lab.chain.level,
+        sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
   /** The last picture is standing still until the next scene is ready. */
