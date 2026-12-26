@@ -6,19 +6,21 @@
 
 ## Route a signal to several controls
 
-Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Pick **Wind level**, choose **Add target**, select **Spray** and add the connection. Repeat for **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
+Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Choose **Scene → Level → Wind**, press **Map**, then click the **Spray** slider in Explorer. Press **Map** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
 
 [![Sens0R matrix with seven destinations, including two driven by Wind](../studio/sensor-matrix.webp)](../studio/sensor-matrix-phone.webp)
 
-The source picker above the rows sets up the next connection. Select an existing row to change its source or map a range. The two values show the saved setting and its live value with all modulation. A linked control is unavailable in the picker until you remove its connection. Use **×** to remove just that sidechain. Undo restores it.
+Each row shows the incoming reading, the envelope or trigger, the signed amount, and the dial’s saved and live values. The live value includes all modulation. Click the destination to change its source or edit its range. The amount, range and curve belong to this route. Envelope timing is shared across scene and color readings, with separate settings for audio input. Patterns follow their own clocks.
 
-**SC** beside a control takes you straight to its connection or a preview in this matrix. Browsing destinations leaves your scene unchanged. To connect a microphone or file, use **Input ↗**.
+Press Escape or **Cancel** to leave mapping mode. If another sidechain already drives the dial, **Replace** switches the source and keeps the amount and range. Use **×** to remove just that sidechain. Undo restores it.
+
+**SC** beside a control shows its connection right there. An empty socket stays empty until you click a source. To connect a microphone or file, use **Input ↗**.
 
 ## Make rain throw spray
 
 1. Choose a rainy preset in [Local Forecast](../REGIONAL-WEATHER.md). Resume the simulation. Open **Apps → Sens0R** and select **Rain**.
 2. Watch the two traces. **Level** follows the strength of the rain over time. **Trigger** jumps on individual hits and falls away. Try **Trigger**.
-3. Choose **Map Rain trigger**, select **Spray** as the target and look at the proposed range. **Add** makes the link. Browsing the targets leaves your scene alone.
+3. Press **Map** beside **Rain trigger**. Open Explorer and click **Spray**. The connection opens beside the slider.
 4. Watch the Spray row. The first value is the setting you made. The other is what you get with all current modulation. Adjust the amount on this connection if it hardly moves or is pinned at the maximum.
 5. Change **Trigger decay** for a shorter burst or longer tail. Use **Retrigger delay** to space the bursts apart. To hear the weather in an instrument, try the same route to a sound parameter with audio already enabled.
 
@@ -47,6 +49,8 @@ Check the selected signal name above the graph. **Clear sky** means there are no
 
 The [device tests](../../tests/sensor-device.mjs) cover a Rain trigger routed to Spray alongside an existing oscillator, an Impact trigger controlling Flow rate by touch, editing, keyboard use and undo. The [environment tests](../../tests/environmental-browser.mjs) check contact settings with an external input. Opening the app alone neither creates audio nor asks for permissions.
 
-The picture checks exercise touch and keyboard selection, hue sampling, signed previews and undo. The narrow route test uses a 375 × 680 viewport at double density. Folding, covering or closing the panel releases the temporary meters. Any signals still in use remain active.
+The picture checks exercise touch and keyboard selection, hue sampling, signed amounts and undo. The narrow route test uses a 375 × 680 viewport at double density. Folding, covering or closing the panel releases the temporary meters. Any signals still in use remain active.
 
 [Input](INPUT.md) · [Mixer](MIXES.md) · [Studio map](../STUDIO-MAP.md)
+
+[Mapping design and research](MAPPING-DESIGN.md)
