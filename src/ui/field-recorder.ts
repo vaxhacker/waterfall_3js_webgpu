@@ -37,6 +37,12 @@ export class FieldRecorder extends InstrumentPanel {
 
   openSetting(key: string) {
     this.desk = /^audioField(Mic|Rig)/.test(key)
+    if (key === 'audioNightBank' || key === 'audioNightGlass') {
+      void this.updateComplete.then(() => {
+        const details = this.renderRoot.querySelector('details')
+        if (details) details.open = true
+      })
+    }
   }
 
   private status() {
@@ -111,6 +117,10 @@ export class FieldRecorder extends InstrumentPanel {
             Loop &amp; fades · Night glass
             <span class="swell" data-tip=${water}>${s.audioSwell ? `Swell ${s.audioSwell}% · ${s.audioCycle.toFixed(1)} s` : 'Swell off'}</span>
           </summary>
+          <div class="glass-bank">
+            ${this.indexed('audioNightBank', 'Night glass bank', ['Original', 'Marsh radio'])}
+            <span>Legowelt · ${s.audioNightBank >= .5 ? 'Frog plucks, mutant drums and robot grains' : 'Metal bells, harp and ice grains'}</span>
+          </div>
           <div class="trim" @tune=${this.limit}>
             ${this.dial('audioFieldIn', 'Loop in')}
             ${this.dial('audioFieldOut', 'Loop out')}

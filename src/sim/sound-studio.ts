@@ -119,7 +119,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, glass: glassTape(ctx, read), marsh: glassTape(ctx, read, true), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
 }
 
@@ -267,7 +267,7 @@ export function createStudio(
   const recording = waterStrip(inputs.Field)
   const water = falls.inlet
   const noise = library.noise
-  const glass = nightGlass(nodes, library.glass)
+  const glass = nightGlass(nodes, library.glass, library.marsh)
   const percussion = createPercussion(nodes, noise, inputs.Rings, glass)
   const infinity = createInfinity(nodes, inputs.Infinity, timeline)
   const sequencer = createSequencer(nodes, inputs.Synth, edge, glass)
@@ -425,13 +425,12 @@ export function createStudio(
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
     if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     if (s.audioBeat) parts.run('Drums', () => {
-      playBreak(s,step,(voice,fraction,level)=>{
-        const due=time+fraction*tick
-        if(voice===0)strike(drums,due,157*s.audioBreakRate,44*s.audioBreakRate,.25*s.audioBreakDecay,.83*level)
-        else {
-          hit(due,voice===1,(voice===1?.85:.416)*level)
-          if (voice !== 1) glass.play('shaker', drums, due, s.audioBreakRate, level * .47, step % 4 ? .35 : -.35)
-        }
+      playBreak(s, step, (voice, fraction, level) => {
+        const due = time + fraction * tick
+        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
+        if (!dry) return
+        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
+        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
       })
     })
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
@@ -528,7 +527,7 @@ export function createStudio(
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
     const s = harmony(scene, currentBar)
     design = s
-    glass.update(s.audioNightGlass)
+    glass.update(s.audioNightGlass, s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)

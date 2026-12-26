@@ -118,7 +118,8 @@ if (balanceTest) {
       }),
     ),
   )
-  audio['audio/night-glass.mp3'] = 'data:audio/mpeg;base64,' + (await readFile('public/audio/night-glass.mp3')).toString('base64')
+  for (const file of ['audio/night-glass.mp3', 'audio/marsh-radio.mp3'])
+    audio[file] = 'data:audio/mpeg;base64,' + (await readFile('public/' + file)).toString('base64')
   // Store each recording separately. The hosted page has no recording
   // preloads, and offline playback unwraps only a requested recording.
   async function recordings(folder, catalog) {

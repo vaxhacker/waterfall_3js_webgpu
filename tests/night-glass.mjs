@@ -4,7 +4,11 @@ import { readFile } from 'node:fs/promises'
 // Render the real scheduled voices. Inspect source offsets as well as the
 // outputs, since the synth under each accent should also play without the tape.
 export async function checkNightGlass(page, source) {
-  const path = 'audio/night-glass.mp3'
+  for (const marsh of [false, true]) await checkBank(page, source, marsh)
+}
+
+async function checkBank(page, source, marsh) {
+  const path = marsh ? 'audio/marsh-radio.mp3' : 'audio/night-glass.mp3'
   const bytes = (await readFile('public/' + path)).toString('base64')
   assert.ok(JSON.parse(await readFile('dist/site.json', 'utf8')).includes(path))
   assert.ok(!(await readFile('dist/index.html', 'utf8')).includes(path))
@@ -17,7 +21,7 @@ export async function checkNightGlass(page, source) {
   }
   await page.route(glob, route)
   try {
-    const result = await page.evaluate(async source => {
+    const result = await page.evaluate(async ({ source, marsh }) => {
       const { createStudio, soundLibrary, areaResponse } = await import(source)
       const { defaults } = window.model
       const rate = 32000
@@ -27,8 +31,9 @@ export async function checkNightGlass(page, source) {
       const first = createStudio(ctx, ctx.createGain(), bank)
       first.update(1, 1, defaults, 0)
       await first.ready
-      const cold = !bank.glass.tape
-      first.update(1, 1, { ...defaults, audioNightGlass: 80 }, 0)
+      const selected = marsh ? bank.marsh : bank.glass
+      const cold = !selected.tape
+      first.update(1, 1, { ...defaults, audioNightBank: Number(marsh), audioNightGlass: 80 }, 0)
       await first.ready
       first.close()
       const studio = createStudio(ctx, ctx.createGain(), bank)
@@ -41,14 +46,14 @@ export async function checkNightGlass(page, source) {
         const src = create()
         const play = src.start.bind(src)
         src.start = (...args) => {
-          if (src.buffer === bank.glass.tape) starts.add(args[1])
-          if (src.buffer === bank.glass.grains()) starts.add(12)
+          if (src.buffer === selected.tape) starts.add(args[1])
+          if (src.buffer === selected.grains()) starts.add(12)
           play(...args)
         }
         return src
       }
       const scene = {
-        ...defaults, audioNightGlass: 100, audioTempo: 100, audioField: 50, audioFieldTake: 0,
+        ...defaults, audioNightBank: Number(marsh), audioNightGlass: 100, audioTempo: 100, audioField: 50, audioFieldTake: 0,
         audioFieldRigEnable: 1, audioFieldRigWet: 45, audioFieldRigSpace: 4,
         audioBeat: 30, audioPad: 34, audioChoir: 39, audioBells: 40, audioHammer: 58,
         audioGrains: 34, audioReverse: 0, audioGrainLive: 0, audioDensity: 10,
@@ -66,11 +71,13 @@ export async function checkNightGlass(page, source) {
       studio.close()
       bank.close()
       return { cold, starts: [...starts].sort((a, b) => a - b), impulse, peaks }
-    }, source)
-    console.log('Night Glass FM · two decks and eight strips', result)
+    }, { source, marsh })
+    console.log(path, 'two decks and eight strips', result)
     assert.equal(requests, 1)
     assert.ok(result.cold && result.impulse)
-    assert.deepEqual(result.starts, [0, .25, .5, .75, 1, 2, 4, 8, 12])
+    assert.deepEqual(result.starts, marsh
+      ? [0, .5, .75, 1, 2, 4, 8, 12, 19.5, 20.125, 20.625]
+      : [0, .25, .5, .75, 1, 2, 4, 8, 12])
     for (const [bus, peak] of Object.entries(result.peaks)) assert.ok(peak > .00001 && peak < 1, bus)
   } finally {
     await page.unroute(glob, route)

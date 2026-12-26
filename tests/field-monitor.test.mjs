@@ -474,3 +474,82 @@ test('Field Room ignores redundant frames, sends changed paths and retires with 
   assert.equal(work.closed, true)
   room.close()
 })
+
+test('Marsh radio and Rivet share a lazy tape, with independent kit choices on both decks', async () => {
+  const { nodes, ctx } = audioGraph()
+  const hits = [], requests = []
+  const read = async file => { requests.push(file); return { file, duration: 21 } }
+  const original = m.glassTape(ctx, read), marsh = m.glassTape(ctx, read, true)
+  const gain = nodes.gain
+  nodes.gain = level => {
+    const out = gain(level)
+    Object.assign(out.gain, { setValueAtTime() {}, linearRampToValueAtTime() {} })
+    return out
+  }
+  nodes.pan = () => Object.assign(gain(1), { pan: {} })
+  ctx.createBufferSource = () => ({
+    playbackRate: {}, connect() {},
+    start(time, at, length) { hits.push({ file: this.buffer.file, rate: this.playbackRate.value, time, at, length }) },
+    stop(end) { hits.at(-1).end = end },
+  })
+  const a = m.nightGlass(nodes, original, marsh), b = m.nightGlass(nodes, original, marsh)
+  const drum = (deck, voice) => deck.drum(voice, ctx.destination, 2, 1.5, .5, .7, -.35)
+  a.update(0, 1)
+  b.update(0)
+  assert.deepEqual(requests, [])
+  a.update(0, 1, 1)
+  b.update(0, 0, 2)
+  assert.equal(drum(a, 0), 1, 'synth covers the download')
+  assert.equal(a.ready, b.ready)
+  await b.ready
+  assert.deepEqual(requests, ['audio/marsh-radio.mp3'])
+  for (const voice of [0, 1, 2]) {
+    assert.equal(drum(a, voice), 0)
+    assert.equal(drum(b, voice), 0)
+  }
+  assert.deepEqual(hits.map(hit => hit.at), [18, 19.5, 18.625, 20.125, 19.125, 20.625])
+  assert.ok(hits.every(h => h.time === 2 && h.rate === 1.5 && h.end <= h.time + h.length / h.rate))
+  a.update(40, 1)
+  b.update(100)
+  await b.ready
+  assert.equal(drum(a, 0), .6)
+  assert.equal(drum(b, 0), 1)
+  a.play('bell', ctx.destination, 3, 1, 1)
+  b.play('bell', ctx.destination, 3, 1, 1)
+  assert.deepEqual(hits.slice(-2).map(hit => hit.file), ['audio/marsh-radio.mp3', 'audio/night-glass.mp3'])
+  assert.equal(requests.length, 2)
+})
+
+test('a short Marsh radio tape leaves the synth playing, then retries in a new scene without leaking drums into grains', async () => {
+  const { nodes, ctx } = audioGraph()
+  let reads = 0
+  const read = async () => ({
+    duration: ++reads === 1 ? 18 : 21, sampleRate: 10, numberOfChannels: 2,
+    getChannelData: () => Float32Array.from({ length: 210 }, (_, i) => i),
+  })
+  ctx.createBuffer = () => ({ copyToChannel(chunk) { assert.equal(chunk.length, 60); assert.equal(chunk.at(-1), 179) } })
+  const deck = m.nightGlass(nodes, m.glassTape(ctx, read), m.glassTape(ctx, read, true))
+  deck.update(100, 1)
+  await deck.ready
+  assert.equal(deck.drum(0, ctx.destination, 1, 1, 1, 1, 0), 1)
+  assert.equal(deck.grain(), undefined)
+  deck.update(100, 1)
+  assert.equal(reads, 1)
+  m.nextScene(ctx)
+  deck.update(100, 1)
+  await deck.ready
+  assert.ok(deck.grain())
+  assert.equal(reads, 2)
+})
+
+test('sample choices round-trip and all original recording indexes stay in place', () => {
+  assert.deepEqual(m.fieldRecordings.map(r => r.file), ['water', 'waterfall', 'forest', 'shore', 'canopy', 'glass-rain',
+    'garden', 'spillway', 'cistern', 'breakwater', 'bog', 'ghost-shore', 'relay'])
+  const changed = { ...m.preset(0), audioFieldTake: 12, audioBreakKit: 2, audioNightBank: 1, audioNightGlass: 76 }
+  const patch = JSON.parse(JSON.stringify(m.presetPatch(0, changed)))
+  const saved = m.validateSettings(m.restorePatch(0, patch, () => Error('bad')))
+  for (const key of ['audioFieldTake', 'audioBreakKit', 'audioNightBank', 'audioNightGlass']) assert.equal(saved[key], changed[key])
+  assert.equal(m.instrumentFor('audioBreakKit'), m.instrumentFor('audioBeat'))
+  assert.equal(m.defaults.audioBreakKit, 0)
+  assert.equal(m.defaults.audioNightBank, 0)
+})
