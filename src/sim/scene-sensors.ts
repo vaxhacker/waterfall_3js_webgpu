@@ -10,6 +10,9 @@ import { visiblePatterns } from './wet-patterns'
 
 export type EdgeReader = (id: number) => Pick<SceneSensor, 'count' | 'age'> | undefined
 
+export const contactStrike = (s: Settings, contact: number) =>
+  contact * (s.senseContacts / 100) * Math.sqrt(1 - s.senseReflections / 100)
+
 function fireLevel(s: Settings, sim: Simulation) {
   const pit = s.fire ? sim.quench.burn * s.firePower * Math.sqrt(s.flame / 1.5) / 3 : 0
   let power = pit ** 2 + (0.25 * sim.hearth.heat) ** 2
@@ -114,7 +117,7 @@ export class SceneSensors {
     if (water?.lanes) {
       const [lip, pool, air] = water.lanes
       crest?.sample(s, dt, gain, threshold, 2 * lip.scene, 0)
-      const strike = contact * (s.senseContacts / 100) * Math.sqrt(1 - s.senseReflections / 100)
+      const strike = contactStrike(s, contact)
       impact?.sample(s, dt, gain, threshold, 2 * pool.scene, strike)
       spray?.sample(s, dt, gain, threshold, 2 * air.scene, 0)
     }

@@ -4,11 +4,11 @@ import { InputSource, type Source, type Request } from './input-source'
 export { ChainFollower, follow } from './input-detector'
 import { areaResponse, needsArea, type AreaListener, type AreaResponse } from './environmental-acoustics'
 import { pickupAt, WaterfallPickup } from './environmental-water'
-import type { Simulation } from './dynamics'
+import type { Body, Simulation } from './dynamics'
 import type { ChainLane, Parameter, Settings } from './settings'
 import { AccentMeter } from './music-accent'
 import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from './scene-signals'
-import { SceneSensors, pictureMask } from './scene-sensors'
+import { SceneSensors, contactStrike, pictureMask } from './scene-sensors'
 import type { ChainDetector } from './modulation'
 export * from './sidechain-design'
 
@@ -16,7 +16,7 @@ export type ContactKind = 'senseDrops' | 'senseStone' | 'senseSplash' | 'senseOb
 export interface WaterInput {
   resetWater?(): void
   listens?(id: number): boolean
-  impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number): void
+  impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number, body?: Body): void
   sampleWater(s: Settings, dt: number, sim: Simulation): void
 }
 
@@ -45,7 +45,9 @@ export class Sidechain extends EventTarget implements WaterInput {
   lanes: readonly ChainFollower[] | undefined
   scene: SceneSensors | undefined
   private sceneWater = false
-  private stoneHit = false
+  /** Optional observer for a stone that fires the routed Impact sensor. */
+  onStoneTrigger?: (body: Body) => void
+  private stoneHit: { body: Body; amplitude: number } | undefined
   private observers = 0
   private pictureObservers = 0
   private monitor?: { bank: SceneSensors; area?: AreaResponse; pickup?: WaterfallPickup }
@@ -109,7 +111,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.onsets.reset()
   }
   private clearWater() {
-    this.stoneHit = false
+    this.stoneHit = undefined
     this.pickup = this.waterSim = undefined
     this.power = this.peak = 0
     this.energy = { rms: 0, peak: 0 }
@@ -170,14 +172,15 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   // Accumulate short contacts at the same fixed rate as the integrator.
   // No MediaStream, microphone or running AudioContext is needed.
-  impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number) {
+  impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number, body?: Body) {
     if (kind === 'senseRain') {
       if (this.scene) this.scene.rainHit = Math.max(this.scene.rainHit, strength)
       if (this.monitor) this.monitor.bank.rainHit = Math.max(this.monitor.bank.rainHit, strength)
     }
     if (this.mode !== 'Water' && !this.sceneWater && !this.monitor) return
     const amplitude = Math.min(1, Math.max(0, strength) * s[kind] * pickupAt(s, x, z))
-    if (kind === 'senseStone' && amplitude > 0 && this.sceneWater) this.stoneHit = true
+    if (kind === 'senseStone' && body && this.onStoneTrigger && this.sceneWater && amplitude > (this.stoneHit?.amplitude ?? 0))
+      this.stoneHit = { body, amplitude }
     this.power += amplitude * amplitude
     this.peak = Math.max(this.peak, amplitude)
   }
@@ -195,11 +198,13 @@ export class Sidechain extends EventTarget implements WaterInput {
     } else this.pickup = undefined
     // Match an actual stone contact to a fresh Impact edge on this tick.
     // An old trigger tail or a contact during cooldown does not count.
-    const impact = this.stoneHit ? this.scene?.trigger(sceneSensors[1].trigger) : undefined
+    const hit = this.stoneHit
+    const impact = hit ? this.scene?.trigger(sceneSensors[1].trigger) : undefined
     const before = impact?.count
-    this.stoneHit = false
+    this.stoneHit = undefined
     if (sim) this.scene?.sample(s, dt, sim, this.pickup, peak)
-    if (impact && impact.count !== before) this.dispatchEvent(new Event('stone-trigger'))
+    if (hit && impact && impact.count !== before && contactStrike(s, hit.amplitude) * 10 ** (s.sceneGain / 20) >= 10 ** (s.sceneThreshold / 20))
+      this.onStoneTrigger?.(hit.body)
     const monitor = this.monitor
     if (monitor && sim) {
       // Reuse an already split pickup. Metering an unused source cannot

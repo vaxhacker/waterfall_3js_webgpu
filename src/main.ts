@@ -2046,7 +2046,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.onNozzle = () => { this.sceneOwner.edited = true }
     this.lab.chain.held = () => this.inHand
     this.lab.chain.addEventListener('disconnecting', () => this.achievements.disconnecting())
-    this.lab.chain.addEventListener('stone-trigger', () => this.achievements.stoneTrigger())
+    this.lab.chain.onStoneTrigger = stone => this.achievements.stoneTrigger(stone)
     this.addEventListener('scene-export', e => this.achievements.exported((e as CustomEvent<string>).detail))
     this.addEventListener('scene-file-applied', e => this.achievements.restored((e as CustomEvent<string>).detail, this.editable))
     this.addEventListener('playtest-readout', e => {

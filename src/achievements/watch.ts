@@ -101,10 +101,12 @@ export class AchievementWatch implements ReactiveController {
   private readonly interrupt = () => { this.streak = undefined }
   private session({ loaded, now, live }: Work, at: number) {
     if (!this.running()) return this.interrupt()
-    const last = this.streak
-    const delta = last && loaded === last.scene && live.time > last.time ? (at - last.at) / second : 0
+    const last = this.streak?.scene === loaded && this.streak.time <= live.time ? this.streak : undefined
+    const delta = last && live.time > last.time ? (at - last.at) / second : 0
+    // A delayed frame isn't a pause. Retain the time already observed in
+    // this scene, without credit for a stall or missed samples.
     const elapsed = delta > 0 && delta < 3 ? delta : 0
-    const seconds = elapsed && last ? last.seconds + elapsed : 0
+    const seconds = (last?.seconds ?? 0) + elapsed
     const source = live.input && (live.level ?? 0) > .001 && (live.source !== 'Mix' || live.sound) ? live.source : undefined
     const mapped = source && inputTargets(now, source).length
     const beat = elapsed && last && mapped && source === last.source ? last.beat + elapsed : 0
@@ -127,8 +129,10 @@ export class AchievementWatch implements ReactiveController {
     const wires = inputWires(work.now, work.live.source)
     if (wires) this.unplugged = { scene: work.loaded, source: work.live.source, wires }
   }
-  stoneTrigger() {
+  stoneTrigger(body: Body) {
     this.syncRound()
+    // Automatic volleys and stones restored from files use the same sensor.
+    if (this.stone?.body !== body) return
     const work = this.work()
     if (work && this.running() && impactTargets(work.now) >= 3) this.progress.reach('chainReaction', 1, this.round)
   }

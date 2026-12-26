@@ -1219,11 +1219,15 @@ test('reconnect checks the live source and wiring, stone triggers count only ena
     assert.ok(got('unplugged'))
     edit({ routes: { flow: 16, mist: 16, rain: 16 } })
     edit({ chainLanes: { flow: 12, mist: 12, rain: 5 } })
-    watch.stoneTrigger()
+    const thrown = { kind: 'stone', skips: 0 }
+    watch.played('skip', at.now, thrown)
+    watch.stoneTrigger(thrown)
     assert.ok(!got('chain-reaction'))
     edit({ chainLanes: { flow: 12, mist: 12, rain: 12 } })
     assert.ok(!got('chain-reaction'))
-    watch.stoneTrigger()
+    watch.stoneTrigger({ ...thrown })
+    assert.ok(!got('chain-reaction'), 'automatic stone')
+    watch.stoneTrigger(thrown)
     assert.ok(got('chain-reaction'))
   })
 })
@@ -1252,6 +1256,34 @@ test('only consecutive foreground seconds count, and reset clears pending playte
     assert.equal(done('marathon'), 29)
     sample(1901)
     assert.ok(got('marathon'))
+  })
+})
+
+test('Marathon ignores stalled intervals and keeps earned time until a pause or scene switch', () => {
+  studio(({ watch, at, done }) => {
+    let wall = 0, simulated = 0
+    const sample = (gap = 1, advance = 1) => {
+      wall += gap
+      simulated += advance
+      at.live = { ...loud, time: simulated }
+      watch.session(at, wall * 1000)
+    }
+    sample()
+    for (let i = 0; i < 59; i++) sample()
+    sample(1, 0)
+    sample(300)
+    assert.equal(done('marathon'), 0, 'no credit for a stall or timer suspension')
+    sample()
+    assert.equal(done('marathon'), 1, 'a stall does not erase the running minute')
+    watch.pauseChanged(true, 0)
+    watch.pauseChanged(false, 0)
+    for (let i = 0; i < 65; i++) sample()
+    assert.equal(done('marathon'), 1)
+    at.loaded = { ...m.defaults }
+    for (let i = 0; i < 65; i++) sample()
+    assert.equal(done('marathon'), 1)
+    for (let i = 0; i < 56; i++) sample()
+    assert.equal(done('marathon'), 2)
   })
 })
 

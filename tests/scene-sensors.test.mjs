@@ -696,8 +696,12 @@ if (process.env.CASCADE_DAWN) test('WebGPU picture sampling keeps orientation, s
 test('stone playtest requires a fresh Impact edge on the contact tick', () => {
   const { s, chain, tick } = setup({ mist: 12 })
   let hits = 0
-  chain.addEventListener('stone-trigger', () => hits++)
-  const hit = kind => { chain.impact(s, kind, 1, 0, 0); tick() }
+  const stone = { kind: 'stone' }
+  chain.onStoneTrigger = body => {
+    assert.equal(body, stone)
+    hits++
+  }
+  const hit = kind => { chain.impact(s, kind, 1, 0, 0, stone); tick() }
   tick(3)
   hit('senseSplash')
   hit('senseStone')
@@ -705,6 +709,10 @@ test('stone playtest requires a fresh Impact edge on the contact tick', () => {
   tick(15)
   hit('senseStone')
   assert.equal(hits, 1)
+  tick(15)
+  chain.impact(s, 'senseStone', .00001, 0, 0, stone)
+  hit('senseSplash')
+  assert.equal(hits, 1, 'a strong splash cannot supply the missing stone strength')
   tick(15)
   s.senseStone = 0
   hit('senseStone')
