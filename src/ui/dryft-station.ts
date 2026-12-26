@@ -159,7 +159,9 @@ export class DryftStation extends SettingsPanel {
     if (view.at === 'mix') return nothing
     if (view.at === 'layer') return this.layer(view)
     if (view.at === 'presets') return this.presets()
-    return html`${this.heading(enginePages, view.page, page => this.go({ ...view, page }))}
+    const wind = view.page ? nothing : html`<button type="button" class="source" aria-label="Scene wind in Local Forecast"
+      @click=${() => emit(this, 'open-cause', 'wind')}>${this.phone ? 'Wind' : 'Scene wind'}${icon('right', 14)}</button>`
+    return html`${this.heading(enginePages, view.page, page => this.go({ ...view, page }), '', wind)}
       ${view.page === 1 ? this.sources() : view.page === 2 ? this.index() : this.controls(airPage, '#d4adff')}`
   }
 }

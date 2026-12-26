@@ -389,11 +389,19 @@ Press **N** or **Y** to open or close [Explorer](PARAMETERS.md#explorer). **This
 
 Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
-Under a routing letter or the sidechain dot, open its amount controls to set direction, scale, curve and the minimum and maximum for a destination. A smaller absolute amount blends the mapped value with the original setting.
-
 ## Move a slider automatically
 
-Click the waveform beside a slider to reveal **four low-frequency oscillators** and the pink sidechain dot. Click a letter to attach it. Hold it for about half a second or press ↓ to edit a signed amount from −100% to +100%. Negative amounts reverse the motion. Try **Hold** for random jumps and **Smooth random** for a wandering path. Set A to Sine and map it to flow. Select B and map it to A’s rate. With a low depth on B, watch the waterfall breathe faster and slower. Click a lit letter again to detach that route. The inspector shows live values. Saving keeps the underlying settings and routes.
+**Design an LFO** in **Apps → LFO Studio**. A, B, C and D are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control.
+
+**Assign it at the control**. Reveal the letters with the waveform button if needed. Click A to connect. Drag the lit A sideways to adjust just this connection, or click it for a slider and **Disconnect**. Holding a letter or pressing ↓ also opens the editor. Changing the amount or range on an unlit letter connects it.
+
+**Assign a sidechain in Sens0R**. Open **Matrix**, choose a source and use **Add target**. The pink **SC** shortcut beside a parameter takes you to that destination in Sens0R. It lights up when connected. One sidechain and all four LFOs can move the same control.
+
+[![Adjusting the amount and range of LFO A on the rate of LFO B](studio/lfo-route.webp)](studio/lfo-route.webp)
+
+Both editors use a signed amount from −100% to +100%. Click the percentage to type. Negative amounts reverse motion. **Map range** sets endpoints in the destination’s units. Expand **Exact values, scale and curve** to fine-tune them. Smaller amounts blend with the original setting. Saving keeps the underlying settings and routes.
+
+Try A on Flow rate. Set A to Sine. Connect B beside A’s Rate and use a low amount to hear or see the pace change. Try **Hold** for random jumps or **Smooth random** for a wandering path.
 
 - Choose a waveform, phase, depth and rate, or sync to the shared tempo. Map all four channels to the same control or one channel to dozens of targets. Modulation of viscosity is logarithmic.
 - Enable a channel’s envelope to set attack, decay, sustain level, sustain time and release. Loop it or press **Retrigger** for a one-shot. The envelope controls signal strength.
@@ -448,7 +456,7 @@ When the meter moves but the picture appears still, check for pink connections. 
 
 #### Pick a response
 
-The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. On any supported slider, open **SC**, choose a source, then select **Connect**. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
+The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. For a single assignment, open **Sens0R → Matrix**, choose a source and select **Add target**. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
 
 | Scene | Detector | Try |
 | --- | --- | --- |
@@ -465,7 +473,7 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 
 1. Choose **Connect mic** and allow microphone access for the site. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect input** releases it.
 2. For a quiet demo, open **Apps → [Sens0R](audio/SENSOR.md)**. Choose **Impact → Trigger**, then map it to Spray. For a combined Water source use **Connect Water**. **Contacts** sets pickup sensitivity and location. **Water pickup** blends in the continuous fall and pool.
-3. Open **SC** on a slider such as Flow rate or Spray. Choose a source, check its amount and range, then select **Connect**. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
+3. Open **SC** on a slider such as Flow rate or Spray. In Sens0R, choose a source, check its amount and range, then add the connection. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
 ### Hear a long sound
@@ -728,7 +736,7 @@ Aim **Pour** or **Splash** at the hearth in [Copper Mine](https://thewaterfall.c
 
 ## Creatures, particles and sky
 
-Open [**Apps → DRYFT**](DRYFT.md) and choose the **River fog** preset, then **Plunge cloud**. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays. Drag the fog across the lower half of the glass chamber, or drag up in the upper half to lift the mist.
+Open [**Apps → DRYFT**](DRYFT.md) and choose the **River fog** preset, then **Plunge cloud**. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays. Drag **Fog** in the glass to move the bank or **Mist** to lift the plume.
 
 For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. Choose **Fireflies** and set **Firefly glow** to zero for dark gnats.
 
@@ -786,7 +794,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
 | Apps → Hydrodynamics | Press **Start a whirlpool** or choose **Eddy**, **Drain** or **Maelstrom**. On the chart, drag the middle of the whirlpool to move it, or tap the water to put it there. Pull the ring for its size, the arrow around it for its speed and direction, and the arrow beside it for how hard it draws water in. The arrow on the left is the current. Pull the lowest point in the cut for the depth of the funnel. |
 | Apps → OPEN WIDE | Press **Carve a face**, or choose a ready-made look. Drag the red handles on the face, and drag beside them to turn it. Turning belongs to the picture in the window and leaves the scene alone. On the chart, drag to the side for more teeth and down for longer ones. Drag the film for ribs, the lamps for the eyes and the fan for the color. |
-| Apps → SHROOMZ | Press **Plant mushrooms**, then choose a kind in the row or a ready-made look. Shape the caps and stems, and set **Glow** and **Color**. **Black light** darkens the picture in the window, never the scene, so you can judge the glow. |
+| Apps → [SHROOMZ](SHROOMZ.md) | Choose **Plant mushrooms** or try **Shuffle** for a new grove. **Grove** controls the patch and its glow. Choose **Inspect** to turn one mushroom and zoom in on its gills or ridges. On **Shape**, **Color** and **Motion**, drag the pad to move two sliders together or use the arrow keys. Try **Tidal lanterns** and change **Stripe twist**. **Vary** changes just this page. Drag **Blend** to find a mix between two looks. If the kinds differ, the mushroom switches halfway. **Swap** compares looks. **Save look** keeps a named favorite in **My looks** on this device. **Black light** darkens only the preview. |
 | Apps → FATHOMZ | Press **Release animals**, or choose a ready-made look. Set how many fish, manta rays and jellyfish there are beside their stamps, and how deep they swim with **Depth**. If you cannot see them in the pool, raise **Clear water**. |
 | Apps → Mr. MUDD | Press **BOIL** to bring the pool to a boil. It sets the bath 15 °C over its boiling point and clears the ice of Icicle, and the lines under it show both before you press. Drag a vent in the picture to move and spread the vents, then shape the bubbles, the vapor and the mud. The picture shows a basin of its own with your settings. |
 | Apps → PELT | Press a picture to choose a moss and a lichen, then drag the point in the diamond for how much of each grows. The ring sets how far they have spread. The round picture shows a stone of its own with your moss and lichen. Drag it to turn it. |

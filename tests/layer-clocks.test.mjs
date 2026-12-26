@@ -432,6 +432,7 @@ const paces = {
   sway: { breeze: .4, pi: .5 }, gusts: { breeze: .4, pi: .5, gustPeriod: 3 },
   arms: { whirlSpeed: 3, whirlRadius: .6, freeze: 40, fluidity: .3, viscosity: 40 },
   glow: { capGlow: 1.2 }, demo: { demoRate: .7 }, marbling: { mixSpeed: .5 }, bends: { rate: .3, pi: .5 }, drips: { iceDrip: .4 },
+  dance: { shroomTempo: .8 }, drift: { capDrift: 4 }, cycle: { capCycle: -3 }, band: { glowTravel: 75 },
 }
 
 test('a pattern goes on at its new pace from where it is, whatever the age of the scene', () => {
@@ -451,6 +452,21 @@ test('a pattern goes on at its new pace from where it is, whatever the age of th
     }
     assert.equal(clock.apart(swirling, time + 9)[name], 0, 'another time starts them anew')
   }
+})
+
+test('editing mushroom motion and reversing a glow wave keep the paused picture in place', () => {
+  const s = { ...plain, shroomTempo: 1.2, capDrift: 4, capCycle: -3, glowTravel: -80 }
+  const edited = { ...s, shroomTempo: 2, capDrift: -2, capCycle: 0, glowTravel: 80 }
+  const clock = new PaceClocks(patternPace), time = 650
+  clock.follow(s, time)
+  const shifts = clock.apart(edited, time)
+  for (const name of ['dance', 'drift', 'cycle', 'band']) {
+    const before = patternPace(s)[name] * time
+    const after = patternPace(edited)[name] * time + shifts[name]
+    assert.ok(Math.abs(after - before) < 1e-9, name)
+    assert.notEqual(shifts[name], 0)
+  }
+  assert.deepEqual(clock.fork().apart(edited, time), shifts)
 })
 
 /** How fast patterns go in twenty seconds of a scene, against their slowest and their fastest pace. */

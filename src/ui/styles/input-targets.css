@@ -83,3 +83,40 @@ input[type=range] { min-width: 0; accent-color: var(--aqua); width: 100%; }
   scroll-padding:3px;
   padding-inline:2px;
 }
+.matrix-head { display:grid; gap:8px; align-items:center; grid-template-columns:minmax(0,1fr) auto; }
+.matrix-head chain-lane { max-width:350px; }
+.connections { max-height: min(53dvh, 398px); overflow:auto; scrollbar-width:thin; scroll-padding:4px; }
+.connection, .headings {
+  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(140px,1fr) 32px;
+  gap:8px; align-items:center; padding:4px 0;
+}
+.headings {
+  grid-template-columns:minmax(0,.66fr) minmax(0,.99fr) minmax(140px,1fr) 32px;
+  color:#b0cbd5; padding-left:8px; text-transform:uppercase; letter-spacing:.1em;
+  font:600 11px ui-monospace,monospace;
+}
+.connection { background:#10222e; border-bottom:1px solid #395463; }
+.connection:nth-child(even) { background:#0a1c26; }
+.connection .destination:not(.pin,.toggle) {
+  display:grid; grid-template-columns:2fr 3fr; align-items:center; gap:8px; padding:4px 8px;
+  background:transparent; border:0; color:#f1f4f8; font-size:12px;
+}
+.connection .destination:hover { background:#ffffff0c; }
+.connection .destination b { color:inherit; }
+.connection small { font-size:11px; color:#acc6d2; }
+.connection .source { color:#82e2d5; }
+.connection[data-trigger] .source { color:#ffc57f; }
+.connection meter { display:block; width:90%; height:8px; accent-color:currentColor; }
+.connection meter::-webkit-meter-bar { background:#344957; border:0; }
+.connection meter::-webkit-meter-optimum-value { background:currentColor; }
+.connection meter::-moz-meter-bar { background:currentColor; }
+.connection button.remove:not(.pin,.toggle) { font-size:17px; border:0; background:transparent; padding:2px; color:#f2b4ab; }
+:host([matrix]) section { max-width:520px; width:100%; margin:auto; }
+@container (width < 530px) {
+  .headings { display:none; }
+  .connection { grid-template-columns:minmax(0,1fr) 32px; gap:0 6px; }
+  .connection route-amount { grid-area:2 / 1 / 3 / -1; margin-inline:8px; }
+}
+@container (width < 340px) {
+  .matrix-head { grid-template-columns:minmax(0,1fr); }
+}

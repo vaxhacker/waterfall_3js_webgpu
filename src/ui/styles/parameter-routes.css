@@ -29,8 +29,8 @@
 .amount .links { margin: 10px 0 0; justify-content: space-between; }
 .link-toggle {
   padding: 5px 12px;
-  border: 1px solid #fa91bc88;
-  background: #fa91bc22;
+  border: 1px solid #91c5ca66;
+  background: #91c5ca14;
   color: inherit;
   cursor: pointer;
   border-radius: 5px;
@@ -113,8 +113,8 @@
   inset: auto;
   margin: 0;
   box-sizing: border-box;
-  width: min(318px, 100vw - 16px);
-  padding: 12px 14px;
+  width: min(249px, 100vw - 16px);
+  padding: 9px 11px;
   max-height: calc(100dvh - 16px);
   overflow: auto;
   scrollbar-width: thin;
@@ -128,17 +128,9 @@
 .amount .row {
   margin-bottom: 7px;
 }
-.channels .input-link, .amount .input-link {
-  width: auto;
-  font: inherit;
-  font-size: 11px;
-  color: var(--desk-field-ink, var(--aqua));
-  flex: 0 0 auto;
-  padding: 4px;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-}
-.input-link:hover { text-decoration: underline; }
-
+.channels button[aria-pressed=true]:not(.sidechain) { touch-action: pan-y; cursor:ew-resize; }
+.channels .sidechain[aria-pressed=false] { opacity:.63; }
+.amount .row strong { font-size:12px; }
+.amount .row.links { margin:3px 0 0; }
+.amount .links small { font-size:11px; }
 :host { display: var(--rack-context, revert); }

@@ -71,6 +71,20 @@ test('a seed makes the scene it made in the version before', () => {
   }
 })
 
+test('older grove seeds keep their species after the Morel and sculpting controls are added', () => {
+  for (const [seed, options, kind] of [
+    ['river', { recipe: 'Moonlit grove' }, 'Inkcap'],
+    ['sunset', { recipe: 'Moonlit grove' }, 'Chanterelle'],
+    [0, { wild: true, remix: true, currentIndex: 0 }, 'Fly agaric'],
+    [3, { wild: true, remix: true, currentIndex: 0 }, 'Mixed grove'],
+  ]) {
+    const { settings } = randomScene(defaults, { ...shuffleDefaults, ...options, seed })
+    assert.equal(settings.mushroom, kind, String(seed))
+    for (const key of ['capHeight', 'stemBend', 'capRepeats', 'shroomTempo', 'glowTravel'])
+      assert.equal(settings[key], defaults[key], key)
+  }
+})
+
 test('text and numeric seeds replay without reading ambient randomness or mutating the source', () => {
   const source = structuredClone(preset(0))
   source.effectChains = {Master: ['Glue','EQ'], Falls: []}

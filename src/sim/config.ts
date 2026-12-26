@@ -18,7 +18,6 @@ import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
-import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readWorksSnapshot } from './headworks'
@@ -46,6 +45,7 @@ import { readWords } from './scripture-words'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, liveSettings, snapshotLfo } from './modulation'
+import { checkLane, checkRange } from './routing'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
@@ -352,10 +352,8 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       const lanes = value === undefined ? {} : activeFields(record(value))
       for (const [name, lane] of Object.entries(lanes)) {
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter) ||
-          typeof lane !== 'number' || !Number.isInteger(lane) || lane < 1 ||
-          (isPictureLane(lane) && !pictureTarget(name)) ||
-          (lane >= firstSceneLane && sensorIndex(lane) < 0 && !scoreSource(lane)))
-          throw Error('Invalid sidechain lane')
+          typeof lane !== 'number' || lane < 1) throw Error('Invalid sidechain lane')
+        checkLane(name, lane)
       }
       result[key] = { ...lanes }
     } else if (key === 'routeAmounts' || key === 'routeRanges') {
@@ -366,15 +364,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
         for (const [bit, amount] of Object.entries(record(bits))) {
           if (!['1', '2', '4', '8', '16'].includes(bit)) throw Error('Invalid route input')
           if (key === 'routeAmounts') number(amount, -1, 1)
-          else {
-            const map = record(amount)
-            const [, low, high] = controls[name as Parameter]
-            const floor = number(map.min, low, high)
-            number(map.max, floor, high)
-            number(map.scale, 0, 100)
-            number(map.curve, 0.1, 5)
-            if (Object.keys(map).length !== 4) throw Error('Invalid mapping range')
-          }
+          else checkRange(name as Parameter, record(amount))
         }
       }
       result[key] = structuredClone(amounts)

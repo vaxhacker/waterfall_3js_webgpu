@@ -493,13 +493,7 @@ export async function checkGrainPanel(page, mixer, read) {
   if (await map.count()) await map.click()
   const pink = studio.getByRole('button', { name: 'Sidechain · Grain Q', exact: true })
   await toggleSidechain(pink)
-  await pink.press('ArrowDown')
-  const source = studio.getByRole('combobox', { name: 'Sidechain source · Grain Q' })
-  for (const [label, id] of [['Grain pitch', 23], ['Grain burst', 22]]) {
-    await source.selectOption({ label })
-    assert.equal((await read('chainLanes')).audioGrainQ, id)
-  }
-  await source.press('Tab')
+  assert.equal(await studio.locator('sidechain-fields').count(), 0)
   await click('Skip spray')
   assert.equal((await read('chainLanes')).audioPlayhead, 12)
   assert.equal((await read('chainLanes')).sprayLight, 23)

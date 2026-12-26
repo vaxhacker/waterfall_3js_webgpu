@@ -181,7 +181,7 @@ struct Globals {
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
   moteShifts:array<vec4f,4>, // see mote-clocks.ts
-  paceShifts:array<vec4f,2>, // see pace-clocks.ts
+  paceShifts:array<vec4f,3>, // see pace-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
@@ -311,6 +311,12 @@ struct Globals {
   lipStones:array<vec4f,12>, // pairs: lane, station, radii; height, crown xz, skew
   capillary:vec4f, // length in metres, tan(wall tilt/4), wave speed and strength at fresh impacts
   capillaryTrain:vec4f, // strength at the falls, cycle, wave number and viscous decay rate
+  shroomCrown:vec4f, // height, rim curl, tilt, lobes
+  shroomStem:vec4f, // width, bend, twist, foot
+  shroomDye:vec4f, // hue shift, saturation, color spread, stem tint
+  shroomPattern:vec4f, // rings, stripes, repeats, accent hue
+  shroomDance:vec4f, // sway, breath, tempo, synchrony
+  shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
@@ -363,6 +369,7 @@ const VRML = 16.;
 // has to go on top, which is nothing while the setting rests.
 const PACE_SWAY=0u; const PACE_GUSTS=1u; const PACE_ARMS=2u;
 const PACE_GLOW=3u; const PACE_DEMO=4u; const PACE_MARBLING=5u; const PACE_BENDS=6u; const PACE_DRIPS=7u;
+const PACE_DANCE=8u; const PACE_DRIFT=9u; const PACE_CYCLE=10u; const PACE_BAND=11u;
 fn paceCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+g.paceShifts[clock/4u][clock%4u];}
 // Radius-based Bond and Weber numbers compare gravity and relative
 // motion to surface pressure. Viscous resistance opposes the deformation.

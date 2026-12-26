@@ -25,6 +25,7 @@ import { designerDefaults } from './designer'
 import { riverProfiles } from './environment'
 import { category } from './gallery'
 import { lifeDefaults, mushrooms } from './life'
+import { shroomTraits } from './shroom-traits'
 import { pond } from './pond'
 import { headworksDefaults } from './headworks-design'
 import { floodDefaults } from './flood-memory'
@@ -100,6 +101,9 @@ import {
 } from './settings'
 
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[]
+// Keep the original distribution for saved seeds. Morels and the new
+// sculpting dials are available through SHROOMZ and its own Vary button.
+const groveKinds = mushrooms.filter((kind) => kind !== 'Morel')
 const settings = keys(defaults)
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
@@ -802,7 +806,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
         iceGrowth: 0,
         iceHours: 0,
         frost: 0,
-        mushroom: pick(mushrooms),
+        mushroom: pick(groveKinds),
         fungi: pick([24, 36, 50, 65]),
         fungusSize: 1.6,
         capGlow: 1.32,
@@ -920,6 +924,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // Keep exposure paired with film speed and preserve quiet moments, dormant
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
+  ...shroomTraits,
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
   ...keys(relics.defaults),
@@ -1128,8 +1133,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !unshuffled.has(key))
-        // Without the newest formation, so that a seed keeps making the scene it always made.
-        Object.assign(s, { [key]: pick(choices[key]!.filter((value) => value !== 'Lake cliff')) })
+        // Adding a new option must not change which value an existing seed rolls.
+        Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds : choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'

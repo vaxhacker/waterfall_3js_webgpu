@@ -80,7 +80,9 @@ export async function checkMusicResponse(page) {
   await tab('Source')
   assert.deepEqual(await read(), before)
   assert.equal(await page.locator('chain-meters meter').count(), 3)
-  await side.getByRole('button',{name:'Edit Spray connection'}).click()
+  await side.getByRole('button',{name:'Sens0R matrix ↗'}).click()
+  const matrix = page.locator('sensor-studio')
+  await matrix.getByRole('button',{name:'Edit Spray connection'}).click()
   const lane = page.getByRole('combobox', { name: 'Sidechain source · Spray', exact: true })
   await lane.selectOption({ label: 'Treble' })
   assert.equal((await read()).lanes.spray, 3)
@@ -88,7 +90,8 @@ export async function checkMusicResponse(page) {
   await lane.selectOption({ label: 'Combined' })
   assert.deepEqual(await read(), before)
   assert.ok(await page.locator('side-chain').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
-  await side.getByRole('button',{name:/Back to targets/}).click()
+  await matrix.getByRole('button',{name:/Back to targets/}).click()
+  await matrix.evaluate(el => el.remove())
   await tab('Response')
   await bank.evaluate((el) => el.addEventListener('play-tour', ({ detail }) => {
     window.played = [detail.name, detail.cues.length, detail.openMacros]

@@ -69,7 +69,7 @@ preset-strip {
 :host([phone]) { --regulator-height: 54px; --regulator-size: 12px; --plan-height: 69px; --row-size: 44px; --row-inset: 5px; --regulator-target: 44px; }
 :host([phone]) header { position: static; justify-content: center; gap: 12px; height: 44px; padding: 0; }
 :host([phone]) button { min-height: 44px; }
-:host([phone]) .back { position: absolute; left: 4px; top: -147px; gap: 2px; padding-left: 4px; }
+:host([phone]) .back { position: absolute; left: 4px; top: var(--dryft-back, -147px); gap: 2px; padding-left: 4px; }
 :host([phone]) h2 { font-size: 18px; letter-spacing: 0; }
 :host([phone]) nav button { padding: 0 11px; }
 :host([phone]) .foot { min-height: 45px; margin: 0; justify-content: center; }

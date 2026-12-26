@@ -176,7 +176,7 @@ export async function checkGrainDevice(page, pictures = false) {
     await button('LFO B · Grain attack').click()
     await toggleSidechain(button('Sidechain · Freeze capture'))
     await button('LFO B · Grain attack').press('ArrowDown')
-    const amount = host.getByLabel('LFO B amount · Grain attack')
+    const amount = host.getByLabel('LFO B amount · Grain attack',{ exact: true })
     await amount.press('Home')
     await amount.press('Escape')
     assert.equal((await read('routeAmounts')).audioGrainRise[2], -1)
