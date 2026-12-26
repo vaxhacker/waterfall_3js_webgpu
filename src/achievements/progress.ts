@@ -67,7 +67,8 @@ export const target = (goal: Goal) => !('earn' in goal) ? goal.goal : goal.earn 
 /** What a person has done and unlocked, kept in this browser. Scenes, links
  * and exports never contain it.
  *
- * `change` follows every edit, also one from another tab. */
+ * `change` follows every edit, also one from another tab.
+ * `unlock` fires once when a local action earns one or more achievements. */
 export class AchievementProgress extends EventTarget {
   private saved: Saved
   /** False once a write fails. From then on this copy is the only one. */
@@ -122,6 +123,7 @@ export class AchievementProgress extends EventTarget {
       this.stored = false
     }
     for (const { message, detail } of fresh.map(news)) log.info(message, detail)
+    if (fresh.length) this.dispatchEvent(new Event('unlock'))
     this.dispatchEvent(new Event('change'))
   }
   /** Call for each storage event. A null key means everything was cleared. */
