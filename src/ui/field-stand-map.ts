@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, svg } from 'lit'
+import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { capsules, centre, micKey, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
 import { emit } from './events'
@@ -19,13 +19,22 @@ const rails = tracks.map((_, i) => Array.from({ length: 73 }, (_, j) => {
 class FieldStandMap extends LitElement {
   static override styles = styles
   static override properties = {
+    scene: { attribute: false }, take: { type: Number },
     mix: { attribute: false }, impulse: { type: Boolean }, selected: { type: Number }, moving: { state: true },
   }
+  declare scene?: object
+  declare take: number
   declare mix: FieldMix
   declare impulse: boolean
   declare selected: Stand
   private declare moving: boolean
   private readonly hand = new PressDrag()
+
+  protected override willUpdate(changes: PropertyValues<this>) {
+    // A release or Escape from the previous recording must never edit the
+    // replacement. Follow the saved take, so modulation can keep playing.
+    if (changes.has('scene') || changes.has('take')) this.hand.drop()
+  }
 
   override disconnectedCallback() {
     this.hand.drop()

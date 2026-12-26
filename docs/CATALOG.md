@@ -100,6 +100,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Once Around the Power Station](https://thewaterfall.co/#t=16rshln) | 2 min 17 s | 8 | Below the Kick | Four Stacks |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
+| [Night Glass FM](https://thewaterfall.co/#t=ws9cf2) | 2 min 48 s | 7 | Midnight Spillway | The Drowned Arcade |
 
 ## Scenes
 

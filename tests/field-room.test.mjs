@@ -276,3 +276,54 @@ test('Scene IR places the early image at the sounding stands and before the diff
   }
   assert.equal(fieldFrame({ ...s, audioFieldRigWet: 0 }, area).space.paths, undefined)
 })
+
+test('IR center follows the gain and send of the actual mix, including muted solo and empty stands', () => {
+  const s = { ...arrange(2), audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 50,
+    audioFieldMic1Level: 0, audioFieldMic2Level: 0, audioFieldMic1Send: 25, audioFieldMic2Send: 75,
+    audioFieldMic1Across: 0, audioFieldMic2Across: 100, audioFieldMic1Height: 0, audioFieldMic2Height: 400 }
+  const a = placement(s, 1), b = placement(s, 2)
+  const area = { decay: 1, scatter: .5, cutoff: 5000, predelay: 0, atMic(x, depth, height) {
+    return [{ delay: depth, pan: x, gain: height }]
+  } }
+  const path = patch => fieldFrame({ ...s, ...patch }, area).space.paths?.[0]
+  const check = (patch, fraction) => {
+    const tap = path(patch)
+    close(tap.pan, fraction)
+    close(tap.gain, 4 * fraction)
+    close(tap.delay, a.depth * (1 - fraction) + b.depth * fraction)
+  }
+  check({}, .75)
+  check({ audioFieldMic2Level: -20 }, 3 / 13)
+  check({ audioFieldMic1Mute: 1 }, 1)
+  check({ audioFieldMic2Level: -60 }, 0)
+  check({ audioFieldMic1Mute: 1, audioFieldRigListen: 1 }, 0)
+  check({ audioFieldRigListen: 7 }, .75)
+  assert.equal(path({ audioFieldMic1Send: 0, audioFieldMic2Send: 0 }), undefined)
+  assert.equal(path({ audioFieldMic1Model: 0, audioFieldMic2Model: 0 }), undefined)
+  for (const audioFieldRigSpace of [0, 1, 2, 3]) assert.equal(path({ audioFieldRigSpace }), undefined)
+})
+
+for (const rate of [32000, 44100, 48000, 96000]) {
+  test(`Scene IR · ${rate} Hz moving delay taps, stereo/quad swaps, bypass and recovery`, () => {
+    const p = processor(rate, arrange(0))
+    const area = { decay: 4.5, cutoff: 6000, scatter: .85, predelay: .14,
+      atMic: x => Array.from({ length: 6 }, (_, i) => ({
+        delay: i % 2 ? .48 : .0005 + x * .35, gain: .2, pan: i % 2 ? -1 : 1,
+      })) }
+    for (let n = 0; n < 105; n++) {
+      const s = { ...arrange(n % api.layouts.length), audioFieldRigWet: n % 9 ? 60 : 0,
+        audioFieldRigSpace: n % 5 ? api.sceneIR : 2, audioFieldMic1Across: n % 2 ? 100 : 0 }
+      p.work.port.onmessage({ data: structuredClone(fieldFrame(s, area)) })
+      const out = p.play(n % 2 ? [0, 1] : [2, 3, 4, 5], 512, .5)
+      for (const ear of out) assert.ok(ear.every(v => Number.isFinite(v) && Math.abs(v) <= 1))
+      assert.ok(total(out) > 0)
+    }
+    assert.ok(p.levels.length > 5 && p.levels.every(row => row.every(Number.isFinite)))
+    p.tune(clean)
+    p.play(-1, Math.ceil(rate / 512) * 128)
+    assert.equal(p.work.room.reflections, false)
+    p.work.port.onmessage({ data: fieldFrame({ ...clean, audioFieldRigWet: 60, audioFieldRigSpace: api.sceneIR }, area) })
+    assert.ok(total(p.play([0, 1])) > 0)
+    assert.equal(p.work.room.reflections, true)
+  })
+}

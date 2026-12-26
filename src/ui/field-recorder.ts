@@ -19,11 +19,12 @@ const water = 'Tidal swell and Wave period on the Falls strip also shape the lev
 /** Playback of the scene's water recording. No input devices or transport. */
 export class FieldRecorder extends InstrumentPanel {
   static override properties: PropertyDeclarations = {
-    readField: { attribute: false },
+    scene: { attribute: false }, readField: { attribute: false },
     meterLevels: { attribute: false },
     desk: { state: true },
   }
   static override styles = [...super.styles, styles]
+  declare scene?: object
   declare readField?: FieldReader
   declare meterLevels?: MeterReader
   private declare desk?: boolean
@@ -102,7 +103,7 @@ export class FieldRecorder extends InstrumentPanel {
           ${this.routing('audioFieldTake', 'Recording')}
         </div>
       </field-screen>
-      <field-mic-desk ?hidden=${!this.desk} .active=${this.desk} .settings=${s} .base=${this.own}
+      <field-mic-desk .scene=${this.scene} ?hidden=${!this.desk} .active=${this.desk} .settings=${s} .base=${this.own}
         .running=${this.running} .readField=${this.readField} .pins=${this.pins}></field-mic-desk>
       <footer>
         <details>

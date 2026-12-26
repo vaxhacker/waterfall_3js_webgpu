@@ -48,7 +48,7 @@ const { outputFiles: extras } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
+      'sim/night-glass', 'sim/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
       'sim/modulation', 'sim/mixer', 'ui/instrument-catalog', 'ui/mixer-address',
     ].map(name => `export * from './src/${name}'`).join('\n'),
   },
@@ -372,4 +372,105 @@ test('a scene can start a field read early, cancel a skipped take and share the 
   assert.equal(await shelf.request(2).ready, clip)
   player.release()
   shelf.close()
+})
+
+for (const fault of ['offline', 'truncated']) {
+  test(`Night glass · ${fault} tape falls back and retries only after the scene changes`, async () => {
+    const { nodes, ctx } = audioGraph()
+    let requests = 0
+    const bank = m.glassTape(ctx, async file => {
+      assert.equal(file, 'audio/night-glass.mp3')
+      requests++
+      if (requests === 1 && fault === 'offline') throw Error('Offline')
+      return { duration: requests === 1 ? 14 : 18 }
+    })
+    const a = m.nightGlass(nodes, bank), b = m.nightGlass(nodes, bank)
+    a.update(0)
+    assert.equal(requests, 0)
+    a.update(100)
+    b.update(72)
+    assert.equal(a.ready, b.ready)
+    await a.ready
+    assert.equal(bank.tape, undefined)
+    assert.equal(a.grain(), undefined)
+    a.play('hammer', ctx.destination, 0, 1, 1)
+    for (let i = 0; i < 60; i++) a.update(i)
+    assert.equal(requests, 1)
+    m.nextScene(ctx)
+    a.update(50)
+    b.update(65)
+    await Promise.all([a.ready, b.ready])
+    assert.equal(requests, 2)
+    assert.equal(bank.tape.duration, 18)
+    m.nextScene(ctx)
+    b.update(100)
+    assert.equal(requests, 2)
+  })
+}
+
+test('Night glass keeps two decks independent and selects the requested percentage of grains', async () => {
+  const { nodes } = audioGraph()
+  const ice = {}
+  const bank = { load: async () => {}, grains: () => ice }
+  for (const amount of [1, 10, 33, 50, 82, 99, 100]) {
+    const a = m.nightGlass(nodes, bank), b = m.nightGlass(nodes, bank)
+    a.update(amount)
+    b.update(100 - amount)
+    let count = 0, other = 0
+    for (let i = 0; i < 100; i++) {
+      if (a.grain() === ice) count++
+      if (b.grain() === ice) other++
+    }
+    assert.deepEqual([count, other], [amount, 100 - amount])
+  }
+})
+
+test('Night glass extracts only the last six seconds in both ears and shares the copy', async () => {
+  const ctx = { createBuffer(channels, frames, rate) {
+    const data = Array.from({ length: channels }, () => new Float32Array(frames))
+    return { data, sampleRate: rate, copyToChannel(samples, i) { data[i].set(samples) } }
+  } }
+  const bank = m.glassTape(ctx, async () => ({
+    duration: 18, numberOfChannels: 2, sampleRate: 10,
+    getChannelData: ear => Float32Array.from({ length: 180 }, (_, i) => i + 1000 * ear),
+  }))
+  assert.equal(bank.grains(), undefined)
+  await bank.load()
+  const ice = bank.grains()
+  assert.equal(ice, bank.grains())
+  for (const [i, track] of ice.data.entries()) {
+    assert.equal(track.length, 60)
+    assert.equal(track[0], i * 1000 + 120)
+    assert.equal(track.at(-1), i * 1000 + 179)
+  }
+})
+
+test('Field Room ignores redundant frames, sends changed paths and retires with the IR indicator off', async () => {
+  const { nodes, processors, ctx, finish } = audioGraph()
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  const s = { ...m.arrange(0), audioFieldRigSpace: m.sceneIR, audioFieldRigWet: 50 }
+  const area = { decay: 1, cutoff: 8000, scatter: .62, predelay: .02,
+    atMic: x => [{ delay: .03, gain: .5, pan: x * 2 - 1 }] }
+  room.update(s, area)
+  assert.equal(room.impulse, false)
+  await room.ready
+  assert.equal(room.impulse, true)
+  const [work] = processors
+  const tick = (next, landscape = area) => { ctx.currentTime += .03; room.update(next, landscape) }
+  tick(s)
+  const before = work.messages.length
+  tick({ ...s }, { ...area })
+  assert.equal(work.messages.length, before)
+  tick(s, { ...area, atMic: () => [{ delay: .31, gain: .25, pan: .7 }] })
+  assert.equal(work.messages.length, before + 1)
+  assert.equal(work.messages.at(-1).space.paths[0].delay, .31)
+  tick({ ...s, audioFieldRigWet: 0 })
+  assert.equal(room.impulse, false)
+  tick(s)
+  assert.equal(room.impulse, true)
+  tick({ ...s, audioFieldRigEnable: 0 })
+  assert.equal(room.impulse, false)
+  finish()
+  assert.equal(work.closed, true)
+  room.close()
 })

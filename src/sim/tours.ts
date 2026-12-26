@@ -738,7 +738,7 @@ const mars = { planetType: 'Mars', rings: 0 } as const
 const ember = { planetType: 'Ember', rings: 0 } as const
 const loans: Record<string, Record<string, Partial<Settings>>> = {
   'Night Glass FM': {
-    'Nothing on Channel Three': { planetType: 'Saturn', rings: 0.98 },
+    'Nothing on Channel Three': { planetType: 'Saturn', rings: .98 },
     'The Drowned Arcade': earth,
   },
   'Opening night': {
