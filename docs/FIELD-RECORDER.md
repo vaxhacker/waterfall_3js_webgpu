@@ -40,3 +40,5 @@ The 24-second loop starts at 2:06 in MaciekKubera’s [stereo preview](https://f
 Select **Glass rain** and press **Mics**. Droplets move between four positions around the listener. The capsule hears each position separately. Turn a shotgun mic toward the back, then switch to **Original** to compare what you hear.
 
 WaterfallSim generates this take in `build/quad-sounds.mjs`. It has front left, front right, rear left and rear right channels. The six stereo takes use a modeled perspective. All seven choices save with the scene. Playback is stereo. If the browser cannot run the microphone processor, the rear channels mix into their corresponding sides.
+
+For a separate one-microphone listening experiment and optional local water mixes, see the [Hidden Sanctuary study](reviews/field-listening/README.md).
