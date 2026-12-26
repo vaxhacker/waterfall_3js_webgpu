@@ -357,6 +357,7 @@ small {
   left: 8px;
   top: 8px;
 }
+:host(#dryft) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#dryft) #content { padding: 0; overflow-x: hidden; --dryft-room: calc(var(--window-height) - 46px); }
 /* One drawn face of 1100 by 724. A phone stretches its glass instead. */
 :host(#moonbeamz) {
