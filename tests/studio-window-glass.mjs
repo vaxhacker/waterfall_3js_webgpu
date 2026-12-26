@@ -300,6 +300,9 @@ async function checkInspectorGlass(app, page, expectFeed) {
   await page.screenshot({ path: '.cache/stack-explorer-back.png' })
   await change({ foreground: 'explorer' })
   assert.ok(await explorer.evaluate(layer) > await demo.evaluate(layer))
+  // The Explorer covers the DEMO video, even though part of the window
+  // remains visible. Its feed is suspended until we uncover the display.
+  await expectFeed(0)
   await page.screenshot({ path: '.cache/stack-explorer-front.png' })
 
   await change({ probing: true, colorPicking: 'dye' })
@@ -309,6 +312,9 @@ async function checkInspectorGlass(app, page, expectFeed) {
   assert.ok(await glass.isHidden())
   assert.equal(await app.evaluate(el => !!el.lab.glass), false)
   await change({ probing: false, colorPicking: undefined })
+  await expectFeed(0)
+  assert.ok(await glass.isVisible())
+  await change({ foreground: 'demo' })
   await expectFeed(1)
   assert.ok(await explorer.isVisible())
   assert.ok(await demo.isVisible())
