@@ -84,6 +84,9 @@ em { display: var(--rack-context, inline); font-style: normal; font-weight: 700;
 .caption { display: flex; gap: 2px 10px; flex-wrap: wrap; justify-content: space-between; font-size: 14px; }
 .caption span:first-child { font-weight: 700; }
 .caption span:last-child { color: #684425; }
+/* The desk normally lights a hovered button with white ink. On this
+   pale panel keep the selected circuit dark as the list opens. */
+face-picker { --desk-face: var(--desk-field-ink); --ui-hover: #fff2cf; }
 face-picker::part(trigger) { min-height: 40px; font: 700 16px/1.2 var(--desk-font); }
 .stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
 .bands { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }

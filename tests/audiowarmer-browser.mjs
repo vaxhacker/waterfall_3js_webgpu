@@ -40,6 +40,14 @@ export async function checkWarmth(page) {
     assert.deepEqual([await read('Drive'), await read('Bands'), await read('Mix')], [17, 0, 100])
     const menu = face.locator('face-picker')
     const trigger = menu.getByRole('combobox', { name: 'AUDIOWARMER model' })
+    const ink = await trigger.evaluate(el => getComputedStyle(el).color)
+    await trigger.hover()
+    const hoverInk = await trigger.evaluate(async el => {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      await Promise.all(el.getAnimations().map(animation => animation.finished))
+      return getComputedStyle(el).color
+    })
+    assert.equal(hoverInk, ink, 'the model name keeps its dark ink over the pale panel')
     await trigger.click()
     assert.deepEqual((await menu.getByRole('option').allTextContents()).map(x => x.trim()),
       ['Original', 'Studio 15', 'Triode', 'Line Iron', 'Germanium'])

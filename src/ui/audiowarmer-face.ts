@@ -45,7 +45,7 @@ function drawing(name: WarmModel) {
 
 export const warmthKind = (id: WarmModel) => plates[id][2]
 export const warmthChoices = warmModels.map((id, index) => ({
-  id, label: id, group: index ? 'Vintage emulations' : 'Original response',
+  id, label: id, group: index ? 'Vintage emulations' : '',
   diagram: html`<svg aria-hidden="true" viewBox="0 0 124 62" width="56" height="30"
     style="color:${plates[id][1]};background:${plates[id][0]};border-radius:4px">${drawing(id)}</svg>`,
 }))
