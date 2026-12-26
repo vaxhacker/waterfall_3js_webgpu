@@ -1179,6 +1179,24 @@ fn poolExtras()->bool{return true;}
     white=foot.rgb;
     foam=foot.a;
   }
+  // The raised roller shades the water immediately ahead of it. Open
+  // small windows through the thinning foam using its own moving pores.
+  let impact=cascadeDetail()*sat(discharge)*sat(g.fx.y*3.);
+  if(impact>0.){
+    let crest=sat(2.*v.roller.x);
+    let outside=smoothstep(-.15,.65,v.roller.y);
+    let pores=mix(cells,.65*churn.y+.35*cells+.6*churn.z,crest);
+    let holes=1.-smoothstep(.22,.59,pores);
+    let edge=smoothstep(.46,.74,pores);
+    let shadow=impact*crest*outside*(1.-smoothstep(.65,1.9,v.roller.y));
+    // Thin rafts continue to break up beyond the roller. The finest
+    // cavities fade as the filtered cells approach their mean.
+    let rafts=foam*(1.-foam)*3.6*(1.-smoothstep(.012,.055,pixel));
+    let film=impact*max(crest*(.36+.64*outside),rafts);
+    foam*=1.-.8*film*holes;
+    color*=1.-.46*shadow;
+    white*=1.+film*(.38*edge-.46*holes)-.24*shadow;
+  }
   color*=1.-throat*vec3f(.84,.67,.58);
   color=mix(color,white,foam*(1.-.92*metal));
   color+=strike(p,n,view,volume)+fireLight(p,n,view,volume,0.12);

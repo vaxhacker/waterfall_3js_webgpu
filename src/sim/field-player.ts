@@ -89,6 +89,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     levels: room.levels,
     get channels() { return feed?.player.clip.buffer.numberOfChannels },
     get room() { return room.state() },
+    get impulse() { return room.impulse },
     get area() { return room.area },
   }
 

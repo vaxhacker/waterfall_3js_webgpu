@@ -1,4 +1,8 @@
 /** The preview uses the same mushroom geometry and materials as the scene. */
+import './placement/map'
+import type { LandArea } from './deer-land'
+import { patchPanel } from './placement/patches'
+import type { Terrain } from '../sim/terrain'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
@@ -12,7 +16,7 @@ import { matchesRecipe } from './preset-picker'
 import type { ProgramBar } from './program-bar'
 import type { MushroomKind } from './shroom-shapes'
 import { shroomzMark } from './shroomz-mark'
-import { blendShrooms, nameLimit, type SavedShrooms, savedShrooms, shroomSnapshot, shuffleShrooms, storeShrooms, varyShrooms } from './shroomz-play'
+import { nameLimit, type SavedShrooms, savedShrooms, shroomSnapshot, shuffleShrooms, storeShrooms, varyShrooms } from './shroomz-play'
 import {
   pageNames, type ShroomGroup, type ShroomLook, type ShroomPage, shroomGroups, shroomLooks, shroomPageFor, shroomPages,
   shroomsPlanted, shroomzIdle, shroomzKeys,
@@ -32,8 +36,8 @@ export class ShroomzStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
-    dark: { state: true }, inspect: { state: true },
-    page: { state: true }, previous: { state: true }, blend: { state: true }, saved: { state: true }, temporary: { state: true },
+    mapping: { state: true }, zoom: { state: true }, selected: { state: true }, readTerrain: { attribute: false }, dark: { state: true }, inspect: { state: true },
+    page: { state: true }, previous: { state: true }, saved: { state: true }, temporary: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
@@ -41,11 +45,14 @@ export class ShroomzStudio extends InstrumentPanel {
   declare scene?: object | undefined
   /** That scene as it was loaded. */
   declare origin?: Settings | undefined
+  declare readTerrain?: () => Terrain | undefined
+  declare private mapping: boolean
+  declare private selected: number
+  declare private zoom: LandArea | undefined
   declare private dark: boolean
   declare private inspect: boolean
   declare private page: ShroomPage
   declare private previous: ShroomLook | undefined
-  declare private blend: { from: ShroomLook, to: ShroomLook, at: number, result: ShroomLook } | undefined
   declare private saved: SavedShrooms[]
   declare private temporary: boolean
   private readonly last = new LastLook()
@@ -53,16 +60,19 @@ export class ShroomzStudio extends InstrumentPanel {
 
   constructor() {
     super()
-    this.dark = this.inspect = false
+    this.mapping = this.dark = this.inspect = false
+    this.selected = 0
     this.page = 'Grove'
     this.saved = savedShrooms()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))
-    if (changes.has('scene')) this.previous = undefined
-    // A direct edit or undo becomes the new right end. Never pick up Live modulation.
-    if (this.blend && (!this.previous || (changes.has('settings') && !matchesRecipe(this.settings, this.blend.result)))) this.blend = undefined
+    if (changes.has('scene')) {
+      this.previous = undefined
+      this.zoom = undefined
+      this.selected = 0
+    }
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -88,24 +98,10 @@ export class ShroomzStudio extends InstrumentPanel {
    * Turning a slider afterwards also changes what a second swap brings back. */
   private change(patch: Partial<ShroomLook>, name?: string) {
     if (matchesRecipe(this.settings, patch)) return
-    this.blend = undefined
     this.previous = shroomSnapshot(this.settings)
     if (name) this.last.apply(name, patch, this.settings, this.origin)
     else this.last.follow(this.settings, true)
     this.tune({ ...patch })
-  }
-
-  private mix(event: Event) {
-    if (!this.previous) return
-    const from = this.blend?.from ?? this.previous
-    const to = this.blend?.to ?? shroomSnapshot(this.settings)
-    const at = (event.currentTarget as HTMLInputElement).valueAsNumber
-    const result = blendShrooms(from, to, at)
-    this.blend = { from, to, at, result }
-    this.previous = matchesRecipe(result, from) ? to : from
-    if (!matchesRecipe(this.settings, result)) {
-      this.tune({ ...result })
-    }
   }
 
   private recipe(id: string) {
@@ -117,7 +113,7 @@ export class ShroomzStudio extends InstrumentPanel {
     if (!look) return
     if (!matchesRecipe(this.settings, look)) return this.change(look, id)
     // A named copy can equal a stock look. Change the picker without
-    // tuning the scene or replacing either end of Blend.
+    // tuning the scene or changing the previous look.
     this.last.apply(id, look, this.settings, this.origin)
     this.requestUpdate()
   }
@@ -172,7 +168,8 @@ export class ShroomzStudio extends InstrumentPanel {
   }
 
   openSetting(key: Field) {
-    this.page = shroomPageFor(key)
+    this.mapping = key === 'mushroomPatches'
+    if (!this.mapping) this.page = shroomPageFor(key)
   }
 
   private leaveInspect(event: KeyboardEvent) {
@@ -245,26 +242,14 @@ export class ShroomzStudio extends InstrumentPanel {
       </div>`
   }
 
-  private blendTrack() {
-    if (!this.previous) return nothing
-    const from = this.blend?.from ?? this.previous, to = this.blend?.to ?? this.settings
-    const at = this.blend?.at ?? 100
-    const a = from.fungi ? from.mushroom : 'Empty', b = to.fungi ? to.mushroom : 'Empty'
-    const ends = a === b ? ['Previous', 'New'] : [a, b]
-    return html`<label class="blend" data-tip="Blend two looks. The mushroom kind switches halfway. Save look keeps the mix.">
-      <strong>Blend</strong><span>${ends[0]}</span>
-      <input type="range" min="0" max="100" step="1" .value=${String(at)}
-        aria-label="Blend looks" aria-valuetext=${`${100 - at}% ${ends[0]}, ${at}% ${ends[1]}`} @input=${this.mix}>
-      <span>${ends[1]}</span><output>${at}%</output>
-    </label>`
-  }
-
   private tools() {
     const planted = shroomsPlanted(this.settings)
     return html`<div class="tools">
       <nav aria-label="SHROOMZ controls">
         ${pageNames.map(page => html`<button type="button" aria-pressed=${this.page === page}
           @click=${() => { this.page = page }}>${page}</button>`)}
+        <button type="button" data-setting="mushroomPatches" aria-label="Place"
+          aria-description="Move and shape individual mushroom patches on the map." @click=${() => { this.mapping = true }}>Place</button>
       </nav>
       <div class="play" role="group" aria-label="Explore looks">
         <button type="button" class="shuffle" data-tip="Plant a new look with a fresh shape, palette and motion."
@@ -276,7 +261,6 @@ export class ShroomzStudio extends InstrumentPanel {
         <button type="button" data-tip="Name this look and keep it in the look picker on this device."
           @click=${this.save}>${icon('star', 15)} Save look</button>
       </div>
-      ${this.blendTrack()}
       ${this.temporary ? html`<small role="status">Storage unavailable. Your looks will last until this window closes.</small>` : nothing}
     </div>`
   }
@@ -294,6 +278,9 @@ export class ShroomzStudio extends InstrumentPanel {
   }
 
   protected override render() {
+    const terrain = this.mapping && this.readTerrain?.()
+    if (terrain) return html`<article aria-label="SHROOMZ" class="mapping">${patchPanel(this.settings, terrain,
+      this.selected, i => { this.selected = i }, patch => this.tune(patch), () => { this.mapping = false; this.zoom = undefined }, this.scene, this.zoom, area => { this.zoom = area })}</article>`
     return html`<article aria-label="SHROOMZ" data-page=${this.page}>
       ${this.preview()}
       <div class="kinds">

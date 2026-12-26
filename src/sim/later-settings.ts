@@ -28,6 +28,10 @@ const { bloomReach, sunRelief, contactShade, localContrast } = sceneryDefaults
 /** The depth and glow of 1.8.0. Three scenes that are older use them. */
 export const depthDefaults = { bloomReach, sunRelief, contactShade, localContrast }
 
+// Before standalone foundations, pools kept the banks and galleries
+// cleared only the room. New edits save their chosen landscape.
+export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
+
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
@@ -43,4 +47,6 @@ export const laterDefaults = {
   ...depthDefaults,
   ...fieldMics.defaults,
   ...mood.defaults,
+  audioNightGlass: 0,
+  ...fittedLandscape,
 }

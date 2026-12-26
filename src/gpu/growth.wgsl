@@ -80,6 +80,14 @@ fn bankPigment(uv:vec3f,kind:i32,px:vec2f,fine:f32,blotch:f32)->vec3f {
   let fibers=resolved*(.74*rib+.25*side+.17*margin);
   return base*(.81+.26*warmth+detail)+fibers*(base*.58+vec3f(.085,.078,.015));
 }
+// The otherwise unused metal channel of basalt stores Moss 001. Its
+// natural scale stays fixed across the slide, loose rocks and PELT preview.
+fn mossGrain(p:vec3f,w:vec3f,pixel:f32)->f32{
+  if((u32(g.materials.x)&4u)==0u||textureDimensions(rockMaps).x<=256u){return 0.;}
+  let uv=p*vec3f(1.18,-1.18,1.18);
+  let lod=log2(max(1.,2417.*pixel));
+  return dot(w,vec3f(material(uv.zy,2,lod).b,material(uv.xz,2,lod).b,material(uv.xy,2,lod).b))-.51;
+}
 struct Colonies {
   base:vec3f,
   normal:vec3f,

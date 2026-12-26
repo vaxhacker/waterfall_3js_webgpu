@@ -1,3 +1,4 @@
+import type { NightGlass } from './night-glass'
 import { chordOf, chordPitch, type Mood, moodOf } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
@@ -89,6 +90,7 @@ export function createSoundscape(
   nodes: ReturnType<typeof audioNodes>,
   inputs: { Birds: AudioNode; Choir: AudioNode; Drums: AudioNode },
   wind: AudioNode,
+  glass?: NightGlass,
 ) {
   const { ctx, set, filter, gain, oscillator, pan } = nodes
   const choir = gain(0)
@@ -214,6 +216,7 @@ export function createSoundscape(
     o.detune.linearRampToValueAtTime(cents - 5, time + length)
     const envelope = gain(0)
     envelope.gain.setValueCurveAtTime(arc, time, length)
+    glass?.play('vowel', envelope, time, chordPitch(s, s.audioRoot * interval) / 131.66, 1.2, 0, length)
     o.connect(envelope).connect(position).connect(throat)
     o.start(time)
     o.stop(time + length)

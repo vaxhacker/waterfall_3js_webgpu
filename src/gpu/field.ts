@@ -1,3 +1,4 @@
+import { sceneBase } from '../sim/scene-base'
 import { refineSurface } from './scan-detail'
 import { placedBoxes, scanBoxes, ScanView, linearProjection, type ScanBatch } from './scan-visibility'
 import { reflectionRocks } from './reflection-rocks'
@@ -28,8 +29,12 @@ import { frontLand } from '../sim/ice-front'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
-export const fieldKey = (s: Settings) =>
-  [
+export const fieldKey = (s: Settings) => {
+  const base = sceneBase(s)
+  const hall = !s.hallBypass && s.hallBays ? hallTerrain.map((key) => s[key]).join(',') : ''
+  const pool = s.resortEnabled ? resortTerrain.map((key) => s[key]).join(',') : ''
+  if (base !== 'landscape') return [base, hall, pool, s.basin, s.depth, +(s.space === 'Gorge')].join('/')
+  return [
     s.region,
     s.foliage ? +hasVines(s) + 2 * +hasBranches(s) : -1,
     Math.round(s.terrainSeed),
@@ -39,8 +44,8 @@ export const fieldKey = (s: Settings) =>
     ['Multnomah', 'Latourell'].includes(s.waterfallShape) ? s.waterfallShape : '',
     s.altar ? s.altarForm : '',
     ...foundryTerrain.map((key) => s[key]),
-    !s.hallBypass && s.hallBays ? hallTerrain.map((key) => s[key]).join(',') : '',
-    s.resortEnabled ? resortTerrain.map((key) => s[key]).join(',') : '',
+    hall,
+    pool,
     ...machineTerrain.map((key) => s[key]),
     ...maskTerrain.map((key) => s[key]),
     s.palaceHeight ? palaceTerrain.map(key => s[key]).join(',') : '',
@@ -68,6 +73,7 @@ export const fieldKey = (s: Settings) =>
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
+}
 /** The land without its slide, and a mud flat whether it is dry or not. It
  * stays the same scene when one of them comes or goes. */
 export const plainKey = (s: Settings) =>
@@ -77,7 +83,9 @@ export const bedKey = (s: Settings) =>
   fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)
 /** The place and the size of the pool. The waves lie on a grid across it, so
  * they cannot go on in another one. */
-export const poolPlace = (s: Settings) => [s.region, s.basin, s.riverEnabled, s.space === 'Gorge'].join('/')
+export const poolPlace = (s: Settings) => sceneBase(s) !== 'landscape'
+  ? [sceneBase(s), s.resortEnabled, s.basin, s.space === 'Gorge'].join('/')
+  : [s.region, s.basin, s.riverEnabled, s.space === 'Gorge'].join('/')
 
 function decode(geometry: Uint8Array) {
   const stream = new DataView(geometry.buffer, geometry.byteOffset, geometry.byteLength)
@@ -176,6 +184,7 @@ export function localBoxes(scans: Scans) {
 }
 
 export function populate(s: Settings, terrain: Terrain) {
+  if (sceneBase(s) !== 'landscape') return { draws: [], values: new Float32Array() }
   const scans = fieldScans()
   const { meshes, vertices, indices } = scans
   const siteBounds = poolSite(s)

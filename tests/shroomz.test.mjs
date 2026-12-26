@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './src/ui/shroomz-settings'
       export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
-      export { blendShrooms, shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
+      export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
       export { shroomDrawings } from './src/ui/shroom-shapes'
       export { shroomGrids, shroomIndices } from './src/gpu/shroom-grid'
       export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
@@ -27,13 +27,13 @@ const { outputFiles } = await build({
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
   ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
-  blendShrooms, shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
+  shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('SHROOMZ holds every setting of the mushrooms once', () => {
   const world = settingLocations['World › Mushrooms'].split(' ').sort()
-  assert.deepEqual([...shroomzKeys].sort(), world)
-  assert.deepEqual(['mushroom', ...Object.values(shroomGroups).flatMap(group => Object.keys(group))].sort(), world)
+  assert.deepEqual([...shroomzKeys, 'mushroomPatches'].sort(), world)
+  assert.deepEqual(['mushroom', 'mushroomPatches', ...Object.values(shroomGroups).flatMap(group => Object.keys(group))].sort(), world)
   assert.deepEqual(Object.keys(otherLocations).filter(key => otherLocations[key].includes('Apps › SHROOMZ')).sort(), world)
 })
 
@@ -98,27 +98,6 @@ test('pattern and dance controls explain how to wake them, including automation'
   assert.deepEqual(idle({ fungi: 4 }), ['capAccent', 'capDrift', 'capRepeats', 'capSpiral', 'shroomSync', 'shroomTempo'])
   assert.deepEqual(idle({ fungi: 4, capRings: 1, shroomBreath: 1, bioGlow: 0 }), ['capSpiral', 'glowTravel'])
   assert.deepEqual(idle({ routes: { fungi: 1, capStripes: 1, shroomSway: 1 } }), [])
-})
-
-test('blending reaches both endpoints, wraps hues and follows the nearer species', () => {
-  const a = Object.freeze({ ...shroomLooks['Moon jelly'], capHue: 170, capAccent: 350, alienHue: 10, capSpiral: -180 })
-  const b = Object.freeze({ ...shroomLooks['Lava lamps'], capHue: -170, capAccent: 10, alienHue: 350, capSpiral: 180 })
-  assert.deepEqual(blendShrooms(a, b, 0), a)
-  assert.deepEqual(blendShrooms(a, b, 100), b)
-  assert.equal(blendShrooms(a, b, 49).mushroom, a.mushroom)
-  const mid = blendShrooms(a, b, 50)
-  assert.equal(mid.mushroom, b.mushroom)
-  assert.equal(Math.abs(mid.capHue), 180)
-  assert.equal(mid.capAccent % 360, 0)
-  assert.equal(mid.alienHue % 360, 0)
-  assert.equal(mid.capSpiral, 0, 'twist follows the full sweep')
-  for (let i = 0; i <= 100; i++) {
-    const look = blendShrooms(a, b, i)
-    for (const key of shroomSliders) {
-      const [, low, high, step] = controls[key], steps = (look[key] - low) / step
-      assert.ok(look[key] >= low && look[key] <= high && Math.abs(steps - Math.round(steps)) < 1e-6, key)
-    }
-  }
 })
 
 test('shuffle and vary stay within the sliders and vary only the chosen page', () => {

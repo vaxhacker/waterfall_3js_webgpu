@@ -252,9 +252,22 @@ test('a palm that would hide the falls goes, and nothing else changes for it', (
   assert.notDeepEqual(grove.palms.map(at), before)
   grove.destroy()
 
-  // One trunk stood right before the falls of a wide river, though it hid little of them.
+  // In the 1.12.0 view one trunk stood in front of the curtain. The new
+  // landing leaves that palm room farther out on the bank.
+  const original = land('Victoria Falls', { reach: 1.01, fallSpread: .12, fallFlare: .93, fallWaist: .86 })
   const wide = land('Victoria Falls')
-  for (const look of ['Still lagoon', 'Beach at noon']) assert.equal(wide.all(palmLooks[look]).length - wide.stand(palmLooks[look]).length, 1, look)
+  for (const look of ['Still lagoon', 'Beach at noon']) {
+    const patch = palmLooks[look]
+    const planted = original.all(patch), visible = original.stand(patch).map(at)
+    assert.equal(planted.length - visible.length, 1, look)
+    const moved = wide.stand(patch)
+    assert.equal(moved.length, planted.length, look)
+    assert.deepEqual(moved.map(at), wide.all(patch).map(at), look)
+    assert.deepEqual(moved.map(at).filter(place => visible.includes(place)), visible, look)
+    const trunk = planted.find(p => !visible.includes(at(p)))
+    const bank = moved.find(p => !visible.includes(at(p)))
+    assert.ok(trunk && bank && bank.x < trunk.x, look)
+  }
 })
 
 test('a scene opens with its palms where they stood when it was saved', () => {

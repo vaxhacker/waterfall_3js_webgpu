@@ -6,6 +6,7 @@ import { hasLakeCliff } from './lake-cliff'
 import { machineExcavated } from './machines'
 import { jetSection } from './nappe'
 import { acrossAt, center, crestReach, riverSection as section, shaped, shift, upstreamDistance } from './river-line'
+import { sceneBase } from './scene-base'
 import { slides } from './rock-slide'
 import type { Settings } from './settings'
 
@@ -94,7 +95,7 @@ export function lipDraft(s: Settings) {
  * the stones of the rim. A dam, a lake cliff, a rock slide and land that a city
  * or a machine has cut away have edges of their own. */
 export function lipRun(s: Settings) {
-  return s.riverEnabled || s.region === 'Power station' || hasLakeCliff(s) || slides(s) ||
+  return sceneBase(s) !== 'landscape' || s.riverEnabled || s.region === 'Power station' || hasLakeCliff(s) || slides(s) ||
     s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s) || (!s.hallBypass && s.hallBays > 0) ? 0 : 3.3
 }
 
@@ -201,7 +202,7 @@ export function stationVelocity(s: Settings, d: number, u: number, velocity = ri
  * the bed is just z0 − z. Only the last five metres need a crest solve. */
 export function riverAt(s: Settings, x: number, z: number, padding = 0) {
   if (
-    !s.riverEnabled ||
+    !s.riverEnabled || sceneBase(s) !== 'landscape' ||
     z > z0 + (s.waterfallShape === 'Horseshoe' ? 3.2 : 0.58) ||
     z < z0 - s.riverLength ||
     Math.abs(x - x0) > 14
@@ -234,7 +235,7 @@ export function riverAt(s: Settings, x: number, z: number, padding = 0) {
  * Only descend through the near surface, so clicks below the brink still
  * reach the pool. Marching is confined to the river's narrow height band. */
 export function pickRiver(ray: Ray, s: Settings): Vector3 | null {
-  if (!s.riverEnabled || ray.direction.y >= 0 || ray.origin.y < y0 - 0.23) return null
+  if (!s.riverEnabled || sceneBase(s) !== 'landscape' || ray.direction.y >= 0 || ray.origin.y < y0 - 0.23) return null
   const maxY = y0 + 0.66 + s.riverLength * s.riverGrade
   const from = Math.max(0, (maxY - ray.origin.y) / ray.direction.y)
   const to = Math.min(140, (y0 - 0.23 - ray.origin.y) / ray.direction.y)

@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.13.0",
+    "title": "Shape cliffs, place a herd and tune in to Night Glass FM",
+    "changes": [
+      "Open CLIFFZ from Apps or BOULDER. Drag the banks to change their height, width and tilt. Raise Efflorescence to move the mineral line. Release to apply the change or press Escape to cancel.",
+      "Victoria Falls, Gullfoss and Shoshone Falls clear the banks. Rock layers, moss and leaves have more detail. Edited links keep their old view of Straight Down the Green Wall, and herds keep their footing.",
+      "In Ultra photorealistic mode at High or Ultra quality, look for sunlight along the spray, broken foam, deeper folds in the falling water and reflections on wet stone.",
+      "HUSH and TINSEL mark blocked ground while you drag. SHROOMZ and SPHERES have placement maps. HUSH shows free spots sooner and keeps the antler sliders beside the portrait on wide screens.",
+      "New Riveria pools and galleries can replace the landscape. Turn off Replace landscape to fit a pool to the banks, or set Gallery landscape to 1 to clear just the room. Older saves keep their original surroundings.",
+      "Play Night Glass FM in Tours for seven stops with three new recordings. In Field Recorder, choose Microphones and Scene IR to hear reflections change as the stands move. Switching mics at 48 kHz no longer risks silencing the room.",
+      "In Hydrodynamics, drag the funnel to set its depth. WHITEWATER opens with the artwork and controls together. SHROOMZ keeps Swap, Vary and saved looks and removes the Blend slider.",
+      "Bamboo Downpour reuses plants and their shadows during small gusts. Scene cuts can prepare water effects and recordings ahead of time.",
+      "Paused tour jumps return to the right point in a transition after the next scene loads. In WebMCP, mix_scenes waits for the fader before another edit can change a deck."
+    ]
+  },
+  {
     "version": "1.12.1",
     "title": "Keep instruments on the right scene and water clear of the rocks",
     "changes": [

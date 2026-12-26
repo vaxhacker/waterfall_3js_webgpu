@@ -1,3 +1,4 @@
+import { sceneBase } from './scene-base'
 import { excavated } from './liminal'
 import { machineExcavated } from './machines'
 import type { Settings } from './settings'
@@ -145,9 +146,9 @@ const sitePlan = (river: boolean) => [
 const riverPlan = sitePlan(true)
 const intakePlan = sitePlan(false)
 // The same cut that removes the station in landscape.ts must also remove
-// the roof fittings and people. An outdoor resort keeps the original intake.
+// the roof fittings and people. A fitted outdoor resort keeps the original intake.
 export function stationRoof(s: Settings) {
-  if (s.region !== 'Power station' || s.citySluice > 0 || s.cityBasin > 0) return false
+  if (sceneBase(s) !== 'landscape' || s.region !== 'Power station' || s.citySluice > 0 || s.cityBasin > 0) return false
   return s.resortEnabled ? s.hallBypass || !s.hallBays : !excavated(s) && !machineExcavated(s)
 }
 

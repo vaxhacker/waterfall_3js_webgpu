@@ -263,6 +263,44 @@ function* arrange(view: DeerView, { parts, core, high = false, here = parts.leng
   return best?.text
 }
 
+/** A small, even pass over both banks for the first paint. Check the exact
+ * quantized foothold and the camera before exposing a mark. The full search
+ * can refine the framing and build group layouts while the map is usable. */
+export function firstPlaces(s: Settings, terrain: Terrain, screen: number): Offer<Standing> {
+  const land = landOf(s, terrain)
+  const cover = coverOf(s, terrain, land)
+  let result = cover.next()
+  while (!result.done) result = cover.next()
+  const body = { animal: { kind: s.deerKind, role: 'male' as const }, size: s.deerSize, stance: 'Standing' as const }
+  const space = 1.5 * tallOf(body)
+  const spots: SpotWithHeading[] = []
+  let view = new DeerView(s, terrain, screen, land, result.value)
+  let aside = false
+  for (let pass = 0; pass < (screen < screens.tablet ? 3 : 2); pass++) {
+    if (pass === 1) view = new DeerView(s, terrain, screen, land, result.value, fair)
+    if (pass === 2) {
+      aside = true
+      view = new DeerView(s, terrain, screens.computer, land, result.value, fair, screen + shapeStep)
+    }
+    // A stride across the columns avoids filling just one side of the map.
+    for (let i = 0; i < 320 && spots.length < 8; i++) {
+      const at = grounds[(i * 877 + 31) % grounds.length]!
+      const { x, z } = at, y = land.ground(x, z)
+      if (y < land.water - .3 * land.wades || spots.some(one => apart(one, at) < space)) continue
+      const heading = headingAt(view, at, 10)
+      if (view.plain({ ...body, x, y, z, heading }) <= 24) continue
+      const placed = readDeer(writeDeer([{ x, z, role: 'male', stance: 'Standing', heading: turned(heading) }]))[0]!
+      const deer = standsAt(s, land, placed, 0, [], 0)
+      if (!deer) continue
+      const count = view.count(deer)
+      if (count >= view.needs.points && !view.flaw(deer)) spots.push({ x: deer.x, y: deer.y, z: deer.z, heading: placed.heading, count })
+    }
+    if (spots.length) break
+  }
+  return { sites: named(spots.sort((a, b) => b.count - a.count), land), groups: [], done: false, aside, flaw: view.flaw }
+}
+type SpotWithHeading = Spot & { heading: number }
+
 export const deerKey = (s: Settings, terrain: Terrain, screen: number) =>
   ['deer', s.deerKind, s.deerSize, s.xmasTrees, s.xmasTrees && s.xmasKind, s.xmasTrees && s.xmasWidth, placesKey(s, terrain, screen)].join()
 function* placesOn(s: Settings, terrain: Terrain, screen: number, needs: typeof good, upright?: number): Generator<Offer<Standing> | undefined, Offer<Standing>> {

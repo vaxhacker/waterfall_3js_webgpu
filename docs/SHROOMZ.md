@@ -2,6 +2,12 @@
 
 Open **Apps → SHROOMZ** in any scene. Choose **Plant mushrooms** to grow a patch with the current settings. To start with a different shape, palette and rhythm, choose **Shuffle**.
 
+## Plant on the bank
+
+Choose **Place** and drag a cap onto open ground. Stripes show blocked ground. Press an empty patch number marked **+**, then tap the bank to plant there. Choose **Zoom** to separate crowded caps. Return with **Whole**.
+
+Try **Ring**, **Trail** or **Cluster** to arrange the grove around one patch. Each patch can have its own kind, cap limit, spread, size and glow. **Reset** restores the selected patch to its automatic position. **Auto** restores the entire layout. **Done** returns to the specimen. Save a scene or share a link to keep the layout.
+
 ## Take a closer look
 
 Choose **Inspect** to turn one mushroom from the preview. Drag across it to see the other side, or down to look under the cap. Select **Black light** to see the glow. Both controls leave the waterfall camera and lighting alone.
@@ -19,9 +25,9 @@ Use **+** and **−** to zoom. Select the magnification between them to reset th
 | --- | --- |
 | ![Pink and violet spiral bands on Cubensis caps](media/shroomz-lanterns.webp) | ![Blue and pink rings glowing on the bells of Liberty caps](media/shroomz-jelly.webp) |
 
-1. Choose **Tidal lanterns** in the Look menu, then **Moon jelly**. Drag **Blend** back toward Cubensis. The kind switches halfway and the hues take the shorter path around the color wheel.
+1. Choose **Tidal lanterns** in the Look menu, then **Moon jelly**. Use **Swap** to compare the two looks.
 2. On **Color**, drag the pad left to shift the hues or down to wash them out. Raise **Stripes** to reveal the accent color. On **Motion**, move **Stripe twist** to turn the spokes into a spiral.
-3. Choose **Vary** to change just this page. Drag **Blend** to keep as much of the change as you like. **Swap** takes you back to the previous look.
+3. Choose **Vary** to change just this page. **Swap** takes you back to the previous look.
 4. Choose **Save look**, give the mix a name and find it under **My looks** in this browser. A warning appears if the browser can keep it only until you close the window.
 
 Select a saved look and open the **Look menu** beside the picker to rename or remove it. You can restore the last one you removed from that menu while the window stays open. These actions leave the scene alone.

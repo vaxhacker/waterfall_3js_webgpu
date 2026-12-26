@@ -1,3 +1,4 @@
+import { patchBits, readPatches, type Patch } from '../sim/placed-patches'
 import { floodLimit } from '../sim/flood-memory'
 import { PIT } from '../sim/hearth'
 import { poolAxis, poolHead } from '../sim/resort'
@@ -184,7 +185,7 @@ export const mushroomLine = (s: Settings) => 0.054 + floodLimit(s) + (s.orreryEn
 /** Up to five mushrooms share one foot. Their stems start 68 mm below
  * the surface. Bound the spread in floraVS by the nearest edge of a cell
  * where a stem would hang in the air, sink too deep or stand in water. */
-function mushroomRoom(terrain: Terrain, site: Site, minimum: number) {
+function mushroomRoom(terrain: Terrain, site: Pick<Site, 'x' | 'y' | 'z'>, minimum: number) {
   const step = terrain.spacing
   let reach = 0.256
   const cells = Math.ceil(reach / step)
@@ -201,7 +202,7 @@ function mushroomRoom(terrain: Terrain, site: Site, minimum: number) {
 
 // The lake cliff overhangs the raster. Follow the carved bank on top and
 // test the same four rings as floraVS, stopping short of the outer edge.
-function cliffRoom(ground: ReturnType<typeof cliffGround>, site: Site, depth: number) {
+function cliffRoom(ground: ReturnType<typeof cliffGround>, site: Pick<Site, 'x' | 'y' | 'z'>, depth: number) {
   let reach = 0
   for (let ring = 1; ring <= 4; ring++) {
     const r = .064 * ring
@@ -220,13 +221,12 @@ function planted(data: Float32Array, i: number) {
   if (x !== undefined && y !== undefined && y > -50 && z !== undefined) return { x, z }
 }
 
-export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array, keepTrees = false) {
+export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array, keepTrees = false) {
   const minimum = mushroomLine(s)
   const used: Pick<Site, 'x' | 'z'>[] = []
   const bounds = poolSite(s)
   // A lake cliff has no bank. Trees stand on top of it, and mushrooms at its edge.
   // A tide or flood in the lake cannot reach the cliff top.
-  if (keepTrees && lakeLand(s)) return minimum
   const top = lakeLand(s) ? cliffSites(s) : undefined
   const ground = top && cliffGround(s)
   for (let i = 0; i < 32; i++) {
@@ -286,4 +286,34 @@ export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array,
     data.set(site ? [site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign * room] : [x, -100, dz, sign], 4 * i)
   }
   return minimum
+}
+
+/** Validate the saved centimetres on the same terrain as the renderer.
+ * A lake overhang uses its own ground function. */
+export function patchResolver(s: Settings, terrain: Terrain) {
+  const cliff = lakeLand(s) ? cliffGround(s) : undefined, bounds = poolSite(s)
+  const minimum = mushroomLine(s)
+  return (patch: Patch) => {
+    const { x, z } = patch
+    const site = cliff ? cliff(x, z) : plantSite(terrain, x, z, 'fungus', s, 1, undefined, bounds)
+    if (!site) return
+    const room = cliff ? cliffRoom(cliff, site, 1) : mushroomRoom(terrain, site, minimum)
+    return { x: site.x, y: site.y - .068, z: site.z, bits: patchBits(patch, room) }
+  }
+}
+
+export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array, keepTrees = false) {
+  const minimum = automaticRoots(s, terrain, data, keepTrees)
+  placePatches(s, terrain, data)
+  return minimum
+}
+
+/** Start with the automatic roots and replace only the authored slots. */
+export function placePatches(s: Settings, terrain: Terrain, data: Float32Array) {
+  if (!s.mushroomPatches) return
+  const resolve = patchResolver(s, terrain)
+  readPatches(s.mushroomPatches).forEach((patch, slot) => {
+    const site = patch && resolve(patch)
+    data.set(site ? [site.x, site.y, site.z, site.bits] : [0, -100, 0, 0], 4 * (16 + slot))
+  })
 }

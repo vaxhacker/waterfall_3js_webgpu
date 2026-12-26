@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Recorder · Hidden Sanctuary</title>
+<section id="wf-listening" aria-label="Field recorder">
+<style>
+:root{color-scheme:light dark}
+#wf-listening select{width:100%;font:inherit;border:1px solid var(--rim);border-radius:5px;background:var(--paper);color:var(--ink);margin-bottom:10px;padding:10px}
+#wf-listening{--paper:light-dark(#e4ddc9,#383c3b);--ink:light-dark(#242e2e,#f3ead7);--rim:light-dark(#999582,#686e65);--hot:light-dark(#ff793f,#ff905b);--plate:light-dark(#202d2e,#111d20);--label:light-dark(#fff7e6,#fbeed9);color-scheme:light dark;max-width:590px;margin:10px auto;padding:14px;border-radius:14px;color:var(--ink);background:var(--paper);border:1px solid var(--rim);box-shadow:inset 0 -3px var(--rim);font:500 14px/1.3 system-ui;container-type:inline-size}
+#wf-listening *{box-sizing:border-box}
+#wf-listening header,#wf-listening footer,#wf-listening .strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#wf-listening header{margin:0 0 12px;font:600 12px monospace;letter-spacing:.08em}
+#wf-listening header b{font:italic 800 18px system-ui;letter-spacing:-.04em}
+#wf-listening button{appearance:none;color:inherit;background:transparent;border:1px solid var(--rim);border-radius:6px;font:inherit;font-weight:600;padding:6px 10px;min-height:44px;cursor:pointer}
+#wf-listening .stage{isolation:isolate;position:relative;overflow:hidden;touch-action:none;background:var(--plate);height:clamp(200px,55cqw,310px);border-radius:7px 7px 0 0;cursor:crosshair;user-select:none}
+#wf-listening .scene,#wf-listening .logo,#wf-listening .rays{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:opacity .33s ease}
+#wf-listening .scene,#wf-listening .rays,#wf-listening .live .logo{opacity:0}
+#wf-listening .live .scene,#wf-listening .live .rays{opacity:1}
+#wf-listening .logo{object-fit:contain;opacity:.85}
+#wf-listening .rays{stroke:var(--label);fill:none;stroke-width:1.7;filter:drop-shadow(0 1px 2px var(--plate))}
+#wf-listening .tag{max-width:calc(100% - 20px);position:absolute;top:10px;left:10px;background:var(--plate);color:var(--label);padding:5px 8px;border-radius:4px;font:12px monospace;pointer-events:none}
+#wf-listening .mic{position:absolute;transform:translate(-50%,-50%);border:2px solid var(--label);border-radius:50%;background:var(--hot);color:var(--plate);width:44px;height:44px;display:grid;place-items:center;padding:0;box-shadow:0 2px 8px var(--plate);cursor:grab;touch-action:none}
+#wf-listening .strip{background:var(--plate);color:var(--label);padding:10px 12px;border-radius:0 0 7px 7px;font:12px monospace;gap:5px}
+#wf-listening .positions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+#wf-listening .positions button[aria-pressed=true]{background:var(--plate);color:var(--label)}
+#wf-listening .play{flex:1;background:var(--hot);color:var(--plate);border-color:transparent}
+#wf-listening .verb{flex:1.7;display:flex;gap:8px;justify-content:center;align-items:center}
+#wf-listening .verb i{width:30px;height:18px;border-radius:10px;background:var(--plate);padding:3px}
+#wf-listening .verb i:after{content:'';display:block;border-radius:50%;width:12px;height:12px;background:var(--label)}
+#wf-listening .verb[aria-pressed=true] i:after{margin-left:12px;background:var(--hot)}
+#wf-listening .meter{width:60px;height:7px;background:color-mix(in srgb,var(--ink) 18%,transparent)}
+#wf-listening .meter em{display:block;height:100%;background:var(--ink);width:0}
+@container(max-width:370px){#wf-listening .meter{display:none}#wf-listening button{font-size:13px;padding-inline:5px}}
+@media(prefers-reduced-motion:reduce){#wf-listening .stage *{transition:none}}
+</style>
+<header><b>Field Recorder</b><span>STUDY / MIC 1</span></header>
+<select aria-label="Recording"></select>
+<div class="stage">
+<img class="logo" alt="" src="data:image/svg+xml;base64,LOGO_DATA">
+<img class="scene" alt="" src="data:image/webp;base64,IMG_DATA">
+<svg class="rays" aria-hidden="true"><path stroke-dasharray="4 5" opacity=".85"/><line x1="45%" y1="53%"/></svg>
+<span class="tag"></span>
+<button class="mic" aria-label="Microphone position. Use arrow keys to move.">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5m-4 0h8"/></svg>
+</button>
+</div>
+<div class="strip" aria-live="polite"><span class="dist"></span><span class="echo"></span></div>
+<div class="positions"><button>Close</button><button>Pool</button><button>Bank</button></div>
+<footer><button class="play">▶ Play</button><div class="meter" aria-hidden="true"><em></em></div><button class="verb"><i></i>Scene reverb</button></footer>
+</section>
+<script type="application/json" id="response">SCENE_DATA</script>
+<script type="application/json" id="takes">TAKES_DATA</script>
+<script>PLAYER_CODE</script>
