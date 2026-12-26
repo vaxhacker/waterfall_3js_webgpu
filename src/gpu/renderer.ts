@@ -1,3 +1,4 @@
+import { sceneFrame } from '../sim/scene-frame'
 import { originalScale, type GeometryScale } from '../sim/geometry-detail'
 import { linearProjection } from './scan-visibility'
 import { altarUniforms } from '../sim/altar'
@@ -629,6 +630,7 @@ export class Renderer {
     staged = false,
     prepared?: LandscapeData,
   ) {
+    settings = sceneFrame(settings)
     assets.retain()
     this.p = assets.pipelines
     this.looks = new Looks(assets.looks)
@@ -773,6 +775,7 @@ export class Renderer {
   /** Compile what only this land is drawn with, before anything shows it. Gives
    * nothing once it is there, and for land that has no shaders of its own. */
   prepareLand(s: Settings) {
+    s = sceneFrame(s)
     const jobs = [this.prepareStone(s), this.prepareLanding(s)].filter((job) => job !== undefined)
     return jobs.length ? Promise.all(jobs) : undefined
   }
@@ -906,6 +909,7 @@ export class Renderer {
   // Start compiling while geometry is prepared. Keep mesh allocation
   // and grid changes confined to the actual incoming renderer.
   private hint(s: Settings, morph: boolean, target?: 'staged' | 'cut', edit?: 'zones' | 'mask') {
+    s = sceneFrame(s)
     const { p } = this
     const sends = edit ? undefined : coverageUniforms(s)
     const shaped = edit ? edit === 'mask' : sends?.[0] ? !!sends[1] : undefined
@@ -1655,6 +1659,7 @@ export class Renderer {
   // An edit changes the land of the scene on screen, so whatever still
   // compiles goes on waiting. Any other new land opens another scene.
   syncTerrain(s: Settings, sim: Simulation, prepared?: LandscapeData, edited = false) {
+    s = sceneFrame(s)
     const area = fieldKey(s)
     // Nobody has edited the ground for about a second.
     if ((this.coming || this.spare) && ++this.still > 120) {
@@ -1790,7 +1795,7 @@ export class Renderer {
     display?: DisplayPass,
     layer?: { source: true; width: number; height: number } | (Reveal & { source: false; image: GPUTexture }),
   ) {
-    s = weatherFrame(s, sim.time, sim.airMotion)
+    s = sceneFrame(weatherFrame(s, sim.time, sim.airMotion))
     if (s.worksEnabled) s = sim.waterFrame(s)
     const world = layer?.source === false ? layer.image : undefined
     const q = detail.indexOf(s.quality)

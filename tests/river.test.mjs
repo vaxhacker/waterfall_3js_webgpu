@@ -107,6 +107,9 @@ test('an independent river keeps its legacy ten centimetres of draft at the wate
 test('falls without a river have a run in front of the lip, unless something else makes the edge', () => {
   const named = (name) => preset(presets.findIndex((p) => p.name === name))
   for (const name of ['Off Air at Dawn', 'Emerald Falls', 'Angel Falls', 'Caldera']) assert.ok(lipRun(named(name)) > 3, name)
+  const pool = { ...named('Emerald Falls'), resortEnabled: true }
+  assert.equal(lipRun(pool), 0)
+  assert.ok(lipRun({ ...pool, resortReplace: 0 }) > 3)
   // A river, a rock slide, a room, a weir in a city, a dam and a cliff in a lake.
   for (const name of ['Before the Plunge', 'Mosquito Falls', 'A Room for Noon', 'Blackwater Exchange', 'Four Stacks', 'Make a Wish'])
     assert.equal(lipRun(named(name)), 0, name)

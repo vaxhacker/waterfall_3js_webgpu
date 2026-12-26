@@ -1,3 +1,5 @@
+import { sceneBase } from '../sim/scene-base'
+import { sceneFrame } from '../sim/scene-frame'
 import { altarMesh } from './altar'
 import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
@@ -25,7 +27,7 @@ import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
 import { machineExcavated } from '../sim/machines'
 import { poolAxis } from '../sim/resort'
-import { buriedBank, fitBank, poolSite } from './pool-site'
+import { buriedBank, fitBank, poolGround, poolSite } from './pool-site'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
@@ -188,6 +190,8 @@ const templates = new Map<number, ReturnType<typeof rockTemplate>>()
 // The static scene is batched by visibility so the same vertices feed the
 // sunlight, reflected-camera and main-camera passes.
 export function landscape(s: Settings, preview = false, scratch?: Float32Array, compact = false) {
+  const replace = sceneBase(s) !== 'landscape'
+  s = sceneFrame(s)
   const ordinary = s.space === 'Gorge'
   const area = regions.indexOf(s.region)
   const roots: Root[] = []
@@ -209,7 +213,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // Reduce ground tessellation independently of scene content. Main views
   // still build the full collision ledges, architecture, roots and vegetation.
   const lightGround = preview || compact
-  const capacity = channel && !s.foliage ? 1 : lightGround ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
+  const capacity = replace || (channel && !s.foliage) ? 1 : lightGround ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
@@ -292,6 +296,19 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     emit(v, normal[0], normal[1], normal[2], mat, a)
     emit(w, nw[0], nw[1], nw[2], typeof material === 'number' ? mat : material[1], b)
     emit(u, nu[0], nu[1], nu[2], typeof material === 'number' ? mat : material[2], c)
+  }
+  // One owner builds both the visible solids and the contact raster. Skip
+  // every gorge generator, including the distant ridge and river shelf.
+  if (replace) {
+    poolGround(s, tri)
+    poolHall(s, tri, preview)
+    const solidCount = cursor / 8
+    return {
+      vertices: data.subarray(0, cursor), solidCount, roots,
+      stones: undefined, branches: undefined, vines: undefined,
+      architecture: { start: 0, end: solidCount },
+      buildings: { parts: [[0, solidCount]], city: false, close: false } satisfies BuildingParts,
+    }
   }
   function rock(
     x: number,

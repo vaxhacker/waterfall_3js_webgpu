@@ -96,7 +96,7 @@ The small screens use the same final camera frame as the stage. Folding the wind
 
 ## Liminal Spaces
 
-For a swimming pool beneath the fall, try [Riveria with the gallery](reviews/RIVERIA-18.md). Each has its own switch.
+For a swimming pool beneath the fall, try [Riveria with the gallery](reviews/RIVERIA-18.md). The gallery replaces the landscape by default. Set **Gallery landscape** to **1** to keep the surrounding banks or **0** to let cliffs into the room.
 
 ![Inside the Flooded lobby, with controls on the pool, lights and fog](media/liminal.png)
 

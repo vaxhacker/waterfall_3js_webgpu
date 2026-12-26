@@ -1,4 +1,7 @@
 import { followsScene } from './field-mic-design'
+import { sceneBase } from './scene-base'
+import { sceneFrame } from './scene-frame'
+import { poolAxis, poolHead, resortPlan } from './resort'
 import { sheetWind } from './decompression'
 import { echoKeys } from './environmental-design'
 import { riverFlow } from './discharge'
@@ -48,6 +51,13 @@ function survey(ground: Ground) {
 // rescan, and dropping the scene also releases the survey.
 const banks = new WeakMap<Ground, ReturnType<typeof survey>>()
 function geometry(s: Settings, ground?: Ground) {
+  if (sceneBase(s) === 'pool') {
+    const { half, end } = resortPlan(s)
+    return {
+      left: poolAxis - half, right: poolAxis + half, back: poolHead, front: end,
+      height: 6.48, cover: 0, coverage: [0.14, 0.14, 0.84 * s.resortWeir / 6.35, 0.14],
+    }
+  }
   let scan = ground && banks.get(ground)
   if (ground && !scan) {
     scan = survey(ground)
@@ -91,7 +101,7 @@ function geometry(s: Settings, ground?: Ground) {
 // Approximate broadband energy loss per encounter. These are voicing
 // choices for the rendered materials, not measured acoustic coefficients.
 function materialLoss(s: Settings) {
-  if ((!s.hallBypass && s.hallBays) || s.cityWorks) return 0.074
+  if (sceneBase(s) === 'pool' || (!s.hallBypass && s.hallBays) || s.cityWorks) return 0.074
   switch (s.bed) {
     case 'Sand':
     case 'Clay':
@@ -129,6 +139,7 @@ export function needsArea(s: Settings, includeMaster = true) {
 // Keep a common view of the world and camera while letting each insert
 // choose its own listener, wall treatment and source. No scene copies.
 export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener) {
+  s = sceneFrame(s)
   function forReverb(room: Room): AreaResponse {
     const area = reflections(s, room, ground, camera)
     function atMic(side: number, depth: number, height: number) {
