@@ -1,5 +1,6 @@
 // End-to-end counterpart to routing-matrix.mjs. Render each instrument
 // alone and check that no other input strip receives its signal.
+import './background.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { quiet, soundPage } from '../build/sound-levels.mjs'

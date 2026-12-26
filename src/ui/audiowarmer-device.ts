@@ -1,9 +1,13 @@
 /** AUDIOWARMER in the mixer: one big pool to heat, and a few stones around it. */
 import { html, nothing, svg } from 'lit'
+import { warmModel, warmModels, type WarmModel } from '../sim/audiowarmer-color'
 import { audiowarmer, warmPresets, type WarmKey } from '../sim/audiowarmer-design'
 import { deviceKeys, localPatch, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
 import type { StripReading } from '../sim/strip-worklet'
+import { warmthChoices, warmthFace, warmthKind } from './audiowarmer-face'
+import { emit } from './events'
+import './face-picker'
 import { insertStatus } from './insert-status'
 import './maker-mark'
 import { OutputDevice } from './output-device'
@@ -42,6 +46,12 @@ export class AudiowarmerDevice extends OutputDevice {
   private get active() {
     return !!this.running && !this.bypassed && !!this.settings[this.keys.audioWarmMix] && !!this.settings.audioLevel
   }
+  private readonly preview = (id: WarmModel) => warmthFace(id, this.settings[this.keys.audioWarmDrive])
+  private choose(event: CustomEvent<WarmModel>) {
+    event.stopPropagation()
+    const model = warmModels.indexOf(event.detail)
+    if (model >= 0) this.pick('audioWarmModel', model)
+  }
   private readonly sample = () => {
     const reading = this.audio?.warmth?.(this.track)?.read()
     this.state = reading?.state
@@ -61,6 +71,7 @@ export class AudiowarmerDevice extends OutputDevice {
   }
   protected override render() {
     const s = this.settings, k = this.keys, [, , hottest] = audiowarmer.controls.audioWarmDrive
+    const model = warmModel(s[k.audioWarmModel])
     const status = insertStatus(s, this.track, {
       bypassed: this.bypassed, mix: s[k.audioWarmMix], running: !!this.running, state: this.active ? this.state : undefined,
     })
@@ -85,6 +96,17 @@ export class AudiowarmerDevice extends OutputDevice {
             .sample=${this.sample} .tell=${this.tell}></spring-pool>
         </div>
         <div class="side">
+          <div class="circuit">
+            <div class="caption">
+              <span>Vintage model</span>
+              <span>${warmthKind(model)}</span>
+            </div>
+            <face-picker label="AUDIOWARMER model" .setting=${k.audioWarmModel}
+              .hint=${audiowarmer.advice.audioWarmModel} .value=${model} .options=${warmthChoices}
+              .preview=${this.preview} @focusin=${() => emit(this, 'focus-mix', k.audioWarmModel)}
+              @choose=${this.choose}></face-picker>
+            ${this.routing(k.audioWarmModel, 'Vintage model')}
+          </div>
           <div class="stones">${this.stone('audioWarmLow')}${this.stone('audioWarmHigh')}${this.stone('audioWarmSpeed')}</div>
           <div class="bands">
             <picture-choice .options=${bands} .value=${String(Math.round(s[k.audioWarmBands]))} .label=${audiowarmer.controls.audioWarmBands[0]}

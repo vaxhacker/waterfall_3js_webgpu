@@ -1,5 +1,6 @@
 // Production Lit elements in muted Chrome, without a GPU or audio device.
 // Measure the contents of each window, excluding the desktop title bar.
+import './background.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'

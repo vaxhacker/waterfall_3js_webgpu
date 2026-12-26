@@ -1171,7 +1171,9 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
-  assert.equal(presets.length, 201 + reels.reduce((count, reel) => count + reel.scenes.length, 0))
+  const reelNames = reels.flatMap((reel) => reel.scenes.map((scene) => scene.name))
+  assert.equal(presets.length, 151 + reelNames.length)
+  assert.deepEqual(presets.slice(151).map((scene) => scene.name), reelNames)
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 

@@ -22,7 +22,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Reverb, BLKH0LE | Add a local space while keeping both returns free. |
 | FUMAR0LE | Sweep two resonant filters in series or parallel. |
 | Gate | Close below the threshold. Use Hold and Release to let the end of the sound through. |
-| AUDIOWARMER | Choose one or three bands. The gain compensation starts with the first sample. |
+| [AUDIOWARMER](AUDIOWARMER.md) | Choose a vintage model above Low, High and Speed. Compare tape, valve, transformer and diode saturation with the same Heat and bands. |
 | TURBULENCE | Click the 16 gate steps. Depth sets how quiet the dark steps become. Gating follows tempo, with a resonant filter, drive and crossing echoes. |
 | Spectral delay | Set eight delay times from bass to treble. Spread alternates the bands between ears. |
 | Dotted echo, Stereo trails | Use a dotted eighth repeat or unequal crossing delays on a single strip. |

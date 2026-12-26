@@ -1,5 +1,6 @@
+import './background.mjs'
 import { chromium } from 'playwright-core'
-import { limitTestCores } from './cores.mjs'
+import { cpuLanes } from './cores.mjs'
 
 /** Splits a list of checks into groups that can be parts of their own. */
 export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
@@ -12,7 +13,7 @@ export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.leng
  * run. After the last one, the names of all that failed are thrown. */
 export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }) {
   // More browsers than available cores can push each other past their time limits.
-  const lanes = limitTestCores()
+  const lanes = cpuLanes()
   const failed = []
   const fail = (name, error) => {
     console.error(`Failed in “${name}”:`, error)

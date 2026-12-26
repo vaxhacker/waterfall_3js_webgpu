@@ -1,10 +1,10 @@
 // Compare browser output delivery against a trivial source on the same
 // host. Run in an isolated Chrome profile. No microphone permission needed.
+import './background.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { quiet, soundPage } from '../build/sound-levels.mjs'
 
-if (process.argv.includes('--background')) await import('./background.mjs')
 const browser = await chromium.launch(quiet)
 try {
   const page = await soundPage(browser, `

@@ -100,11 +100,15 @@ export async function checkWf33(page) {
     await key('Vapor').click()
     assert.deepEqual(await view.evaluate((el) => el.woken), ['Wf33'])
 
+    await key('Brine').click()
+    assert.match(await synth.locator('.display').textContent(), /04\s+Brine/)
+    assert.deepEqual(await synth.locator('vector-field figcaption').allTextContents(), ['Bird', 'Gong', 'Pond', 'Pulse'])
+
     const issues = await synth.evaluate(async (el) => {
       const problems = []
       const pad = el.shadowRoot.querySelector('vector-field')
       for (const width of [260, 288, 320, 390, 599, 600, 640, 680, 768, 900]) {
-        el.style.width = width + 'px'
+        el.style.width = `${width}px`
         await el.updateComplete
         await pad.updateComplete
         if (el.scrollWidth > el.clientWidth + 1) problems.push([width, 'overflow'])
@@ -121,8 +125,79 @@ export async function checkWf33(page) {
     assert.equal(await synth.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
     assert.equal(await synth.getByText('Detune', { exact: true }).count(), 0)
     assert.equal(await synth.locator('[data-setting="audioWf33Detune"]').count(), 0)
+    await checkFaders(page, view, synth, key)
   } finally {
     await view.evaluate((el) => el.remove())
   }
-  console.log('WF-33 sounds, paths and stick passed')
+  console.log('WF-33 sounds, paths, stick, faders and modulation passed')
+}
+
+async function checkFaders(page, view, synth, key) {
+  await synth.evaluate(el => { el.style.width = '820px' })
+  await view.evaluate(el => {
+    el.audible = true
+    el.mapped = []
+    el.addEventListener('map-lfo', e => el.mapped.push(e.detail))
+  })
+  const fader = name => synth.getByRole('slider', { name, exact: true })
+  const value = name => fader(name).evaluate(el => el.valueAsNumber)
+  const setting = name => view.evaluate((el, name) => el.settings[name], name)
+  assert.equal(await synth.locator('input[aria-orientation="vertical"]').count(), 8)
+  assert.equal(await synth.locator('input[aria-orientation="horizontal"]').count(), 2)
+  await key('Center').click()
+  assert.equal(await value('Left–right'), 0)
+  assert.equal(await value('Down–up'), 0)
+  assert.equal(await key('Eight').getAttribute('aria-pressed'), 'true')
+  const field = await synth.locator('vector-field').boundingBox()
+  const grip = synth.locator('vector-field .cap')
+  const center = await grip.boundingBox()
+  assert.ok(Math.abs(center.x + center.width / 2 - field.x - field.width / 2) < 1)
+  await fader('Left–right').press('Home')
+  await fader('Down–up').press('End')
+  const corner = await grip.boundingBox()
+  assert.ok(corner.x > field.x && corner.y > field.y && corner.x < center.x && corner.y < center.y)
+  assert.deepEqual(await synth.locator('.blend i').evaluateAll(bars =>
+    bars.map(bar => Number(bar.style.getPropertyValue('--mix')))), [6, 0, 0, 0])
+  await key('Center').click()
+  await key('Stay').click()
+  assert.ok(await fader('Size').isDisabled())
+  assert.ok(await fader('Length').isDisabled())
+  await key('Circle').click()
+  assert.ok(await fader('Length').isEnabled())
+
+  // The top is loud, the bottom quiet. A drag is held against live automation.
+  const level = fader('Volume')
+  const box = await level.boundingBox()
+  assert.ok(box.height > box.width * 2)
+  const x = box.x + box.width / 2
+  await page.mouse.move(x, box.y + 3)
+  await page.mouse.down()
+  assert.equal(await setting('audioWf33'), 100)
+  await page.mouse.move(x, box.y + box.height / 2, { steps: 3 })
+  const midway = await setting('audioWf33')
+  assert.ok(Math.abs(midway - 50) <= 1)
+  await view.evaluate(el => { el.settings = { ...el.settings, audioWf33: 73 } })
+  assert.equal(await value('Volume'), midway)
+  await page.mouse.up()
+  assert.equal(await value('Volume'), 73)
+  await level.click({ position: { x: box.width / 2, y: box.height - 2 } })
+  assert.equal(await setting('audioWf33'), 0)
+  await level.press('ArrowUp')
+  assert.equal(await setting('audioWf33'), 1)
+
+  await fader('Length').press('End')
+  assert.equal(await setting('audioWf33Bars'), 16)
+  assert.ok(await key('Edit value · Length').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await fader('Length').dblclick()
+  assert.equal(await setting('audioWf33Bars'), await page.evaluate(() => window.model.defaults.audioWf33Bars))
+  await key('Edit value · Attack').click()
+  const entry = synth.getByRole('textbox', { name: 'Exact value · Attack' })
+  await entry.fill('-27')
+  await entry.press('Enter')
+  assert.equal(await setting('audioWf33Attack'), -27)
+  await synth.locator('summary').click()
+  assert.equal(await synth.locator('parameter-routes').count(), 12)
+  await key('LFO B · Attack').click()
+  assert.deepEqual(await view.evaluate(el => el.mapped), [{ key: 'audioWf33Attack', bit: 2 }])
+  assert.ok(await key('Pin Attack').isVisible())
 }

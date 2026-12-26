@@ -13,7 +13,7 @@ h1,h2{font-size:46px;font-weight:850;letter-spacing:-.04em;line-height:1.04;marg
 <p class="screen muted">On a narrow screen, scroll the drawing sideways. <a href="#listen">Try the working map below.</a></p>
 <div class="diagram">__DRAWING__</div>
 <div class="note"><strong>Two different decisions.</strong> Room sets how much of the virtual space you hear inside Mics. Blend sets how much of that whole result you hear alongside Original. At zero Blend you hear the unprocessed take, even with Room turned up.</div>
-<footer><span>WaterfallSim 1.14.3 · Mic desk update</span><span>Audio architecture / 01</span></footer></article>
+<footer><span>WaterfallSim 1.16.0 · Field recordings</span><span>Audio architecture / 01</span></footer></article>
 <article id="listen"><header><span>WaterfallSim / Field Recorder</span><span>02　Pickup model</span></header>
 <h2>Turn toward a channel</h2>
 <p class="lede">A stereo take gives the model two input directions. Quad gives it four. The stand changes their contributions to the left and right output. The recording cannot reveal a sound it never captured.</p>
@@ -38,12 +38,12 @@ __BARS__
 <div class="block"><span class="num">1</span><p>Choose <strong>Glass rain → Mics</strong>. Use one Long shotgun at the center of Pool. Set Blend to 100% and Room to 0% to hear the direct mic.</p></div>
 <div class="block"><span class="num">2</span><p>Turn from <strong>+45° to +135°</strong>. The strongest pickup shifts from front right toward rear right. Switch to a stereo take such as Midnight spillway. Turning backward now has no independent rear recording to bring forward.</p></div>
 <div class="block"><span class="num">3</span><p>Return to Glass rain. Choose <strong>Scene IR</strong>, raise Room and move from Crest to Bank. Compare with <strong>Scene</strong>, which follows the landscape’s decay without those position-specific early reflections. Press Original to bypass the mic processing.</p></div>
-<p class="note"><strong>Source check.</strong> Glass rain is the only four-channel take in this build. Garden at dawn is a stereo excerpt of a quad recording. All three Night Glass mixes are stereo.</p>
+<p class="note"><strong>Source check.</strong> Glass rain and five outdoor takes, including Tay at dawn, have four channels. Garden at dawn and the three Night Glass mixes are stereo.</p>
 <footer><span>Virtual microphones · Stereo output</span><span>Pickup model / 02</span></footer></article>
 <article id="code"><header><span>WaterfallSim / Architecture</span><span>03　Reuse audit</span></header>
 <h2>Can a second app use this?</h2>
 <p class="lede">Yes for the stand map and pickup math. The complete recorder still needs a WaterfallSim host. Start with the component already running on page two.</p>
-<div class="tree"><p><strong>Current Lit component tree</strong></p><p><code>&lt;field-recorder&gt;</code> owns the Tape / Microphones view.</p><p>↳ <code>&lt;field-screen&gt;</code> contains <code>&lt;field-transport&gt;</code> and <code>&lt;field-peaks&gt;</code>.</p><p>↳ <code>&lt;field-mic-desk&gt;</code> contains <code>&lt;field-stand-map&gt;</code>, <code>&lt;field-stand-controls&gt;</code> and <code>&lt;field-pickup&gt;</code>.</p></div>
+<div class="tree"><p><strong>Recorder component tree</strong></p><p><code>&lt;field-recorder&gt;</code> owns the Tape / Microphones view.</p><p>↳ <code>&lt;field-screen&gt;</code> contains <code>&lt;field-transport&gt;</code> and <code>&lt;field-peaks&gt;</code>.</p><p>↳ <code>&lt;field-mic-desk&gt;</code> contains <code>&lt;field-stand-map&gt;</code>, <code>&lt;field-stand-controls&gt;</code> and <code>&lt;field-pickup&gt;</code>.</p></div>
 <table><thead><tr><th style="width:30%">Entry point</th><th style="width:14%">TS files</th><th>What travels with it</th></tr></thead><tbody>
 <tr><td>Room processor</td><td>2</td><td>AudioWorklet source. It needs a matching message format and the Web Audio host to construct and feed it.</td></tr>
 <tr><td>Mic design</td><td>2</td><td>Position, capsule definitions and frame construction. The model uses flat WaterfallSim setting names.</td></tr>
@@ -53,7 +53,7 @@ __BARS__
 <tr><td>Transport / peaks</td><td>2 / 6</td><td>Existing elements. The meters request the hard-coded Field bus. Visibility tracking imports window helpers.</td></tr>
 <tr><td>Mic desk</td><td>472</td><td>Inherits InstrumentPanel. Reads global controls and defaults and exposes mapping, preset and routing behavior.</td></tr>
 <tr><td>Whole recorder</td><td>481</td><td>Adds the take catalog, tape view, host mixer checks and recorder-specific UI. Keep it in WaterfallSim for now.</td></tr></tbody></table>
-<p class="muted" style="margin-top:12px">Counts include each entry and local TypeScript inputs reached by an isolated esbuild browser bundle. Libraries, assets, CSS and type-only imports are excluded. Counts overlap and do not measure download size or runtime cost.</p>
+<p class="muted" style="margin-top:12px">The original recorder audit counted each entry and the local TypeScript files in its esbuild bundle. It excluded libraries, assets, CSS and type-only imports. Counts overlap. Run the audit again to measure a later build.</p>
 <h3>What the small host proved</h3>
 <p>The HTML guide mounts the map, inspector and pickup display without the app settings registry. Two maps passed independent edits and remounting. A separate offline Web Audio test verified stereo, quad and bypass without the master mixer.</p>
 <footer><span>Measured dependency graph · December 2026</span><span>Reuse audit / 03</span></footer></article>

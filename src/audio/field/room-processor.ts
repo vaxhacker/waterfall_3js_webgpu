@@ -148,11 +148,20 @@ class FieldRoom extends AudioWorkletProcessor {
     this.room = new WaterRoom()
     this.peaks = new Float32Array(8)
     this.measured = 0
+    // Offline measurements run without an editor. Live reports expire if
+    // nobody reads the desk, even when the main thread stalls.
+    this.remaining = frame.live ? 0 : Infinity
     this.step = 1-Math.exp(-16/(sampleRate*.012))
     this.apply(frame,true)
     this.port.onmessage = e => {
       if (!e.data) this.stopped=true
-      else this.apply(e.data,false)
+      else if (e.data==='watch') {
+        if (!this.remaining) {
+          this.peaks.fill(0)
+          this.measured=sampleRate/16
+        }
+        this.remaining=sampleRate*.4
+      } else this.apply(e.data,false)
     }
   }
   apply(frame,first) {
@@ -164,6 +173,7 @@ class FieldRoom extends AudioWorkletProcessor {
   }
   process(ins,outs) {
     if(this.stopped) return false
+    const measuring=this.remaining>0
     const s=ins[0],q=ins[1],l=outs[0][0],r=outs[0][1],room=this.room
     const a=s[0],b=s[1],c=q[0],d=q[1],e=q[2],f=q[3]
     for(let i=0;i<l.length;i++){
@@ -191,7 +201,7 @@ class FieldRoom extends AudioWorkletProcessor {
         const x=p[0]*fl+p[1]*fr+p[2]*rl+p[3]*rr+p[8]*al+p[9]*ar
         const y=p[4]*fl+p[5]*fr+p[6]*rl+p[7]*rr+p[10]*al+p[11]*ar
         const m=colour(x,p,voice.memory,0),n=colour(y,p,voice.memory,4)
-        this.peaks[j]=Math.max(this.peaks[j],Math.abs(m),Math.abs(n))
+        if(measuring) this.peaks[j]=Math.max(this.peaks[j],Math.abs(m),Math.abs(n))
         left+=m*p[17]
         right+=n*p[17]
         sendL+=m*p[12]
@@ -201,6 +211,8 @@ class FieldRoom extends AudioWorkletProcessor {
       l[i]=soft(left*room.p[7]+room.left*room.p[8])
       r[i]=soft(right*room.p[7]+room.right*room.p[8])
     }
+    if(!measuring) return true
+    this.remaining=Math.max(0,this.remaining-l.length)
     this.measured+=l.length
     if(this.measured>=sampleRate/16) {
       this.port.postMessage(this.peaks)

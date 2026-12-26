@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'audiowarmer-design', 'audiowarmer-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
+      'audiowarmer-design', 'audiowarmer-processor', 'audiowarmer-color', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'camera', 'dynamics', 'share',
     ].map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -49,18 +49,22 @@ test('it works without the filter and with it in either order, and comes back fr
   Object.assign(s, m.editRack(s, 'Bells', { move: 'FUMAR0LE', to: 0 }))
   assert.deepEqual(m.effectOrder(s, 'Bells'), ['FUMAR0LE', 'AUDIOWARMER'])
 
+  Object.assign(s, m.localPatch('Bells', { audioWarmModel: 2 }), m.localPatch('TapeA', { audioWarmModel: 3 }),
+    m.localPatch('Master', { audioWarmModel: 4 }))
   const saved = m.sceneJSON(s, camera, sim, 0)
   const url = await m.shareURL(saved, 'https://example.org/')
   for (const copy of [m.restoreScene(saved, camera, sim), m.restoreScene(await m.readShare(new URL(url).hash), camera, sim)]) {
     assert.deepEqual(copy.settings.effectChains, s.effectChains)
+    assert.equal(copy.settings.audioFxTapeAWarmModel, 3)
+    assert.equal(copy.settings.audioFxMasterWarmModel, 4)
     for (const field of m.warmFields) assert.equal(copy.settings[m.deviceKeys('Bells')[field]], s[m.deviceKeys('Bells')[field]], field)
   }
   Object.assign(s, m.editRack(s, 'Bells', { remove: 'FUMAR0LE' }))
   assert.deepEqual(m.effectOrder(s, 'Bells'), ['AUDIOWARMER'])
 })
 
-test('the starting sounds are complete, in range and leave Mix and power alone', () => {
-  const live = ['audioWarmMix', 'audioWarmBypass']
+test('the starting sounds are complete, in range and leave model, Mix and power alone', () => {
+  const live = ['audioWarmMix', 'audioWarmBypass', 'audioWarmModel']
   for (const [name, preset] of Object.entries(m.warmPresets)) {
     assert.deepEqual(Object.keys(preset).sort(), m.warmFields.filter(key => !live.includes(key)).sort(), name)
     for (const [field, value] of Object.entries(preset)) {
@@ -195,4 +199,98 @@ test('a broken sample does not stay, and silence stays silent', () => {
   const out = play(m.makeWarmth(48000, defaults), sound)
   assert.ok(out.every(Number.isFinite) && loudest(out.subarray(1280, 6400)) > 0)
   assert.equal(loudest(play(m.makeWarmth(48000, defaults), new Float32Array(4800))), 0)
+})
+
+test('the five stages have different spectra with the same Heat and bands', () => {
+  const input = tone(250, .22, 1.6)
+  const shapes = m.warmModels.map((model, audioWarmModel) => {
+    const out = play(m.makeWarmth(48000, { ...plain, audioWarmDrive: 20, audioWarmModel }), input)
+    const base = part(out, 250)
+    assert.ok(base > .11 && base < .36, model + ' level ' + base)
+    const harmonics = [2, 3, 5].map(n => part(out, n * 250) / base)
+    return { model, harmonics }
+  })
+  for (const [i, a] of shapes.entries()) for (const b of shapes.slice(i + 1)) {
+    const distance = Math.hypot(...a.harmonics.map((v, j) => v - b.harmonics[j]))
+    assert.ok(distance > .005, JSON.stringify([a, b]))
+  }
+  assert.ok(shapes[2].harmonics[0] > .03, 'Triode asymmetry')
+  assert.ok(shapes[4].harmonics[1] > .03, 'diode clipping')
+  assert.ok(shapes[4].harmonics[0] < .001, 'matched pair')
+  console.log('Warmer stages, 2nd/3rd/5th relative to fundamental', JSON.stringify(shapes))
+})
+
+test('a sustained note drives the valve progressively harder without losing its second harmonic', () => {
+  const note = tone(250, .22, 1.6)
+  let previous = 0
+  for (const audioWarmDrive of [8, 14, 20, 26, 32]) {
+    const state = { ...plain, audioWarmDrive, audioWarmModel: m.warmModels.indexOf('Triode') }
+    const out = play(m.makeWarmth(48000, state), note)
+    const fundamental = part(out, 250), second = part(out, 500) / fundamental
+    assert.ok(Math.abs(fundamental - .22) < .02, 'level at ' + audioWarmDrive)
+    assert.ok(second > .02 && second > previous, audioWarmDrive + ' dB H2 ' + second)
+    previous = second
+  }
+})
+
+test('the tape head lifts the low end and transformer distortion follows flux', () => {
+  // Measure the isolated stage before the common compressor and gain match.
+  // An eighth of a second contains an exact number of cycles of every probe.
+  const measure = (name, hz, amplitude) => {
+    const rate = 192000, period = rate / 8, model = m.warmModels.indexOf(name)
+    const stage = m.warmStage(rate, m.diodePair())
+    const input = Float64Array.from({ length: period }, (_, i) => amplitude * Math.sin(2 * Math.PI * hz * i / rate))
+    const out = new Float64Array(period)
+    stage.render(model, input, out, period)
+    stage.render(model, input, out, period)
+    let a = 0, b = 0, c = 0, d = 0
+    for (let i = 0; i < period; i++) {
+      const phase = 2 * Math.PI * hz * i / rate
+      const y = out[i]
+      a += y * Math.sin(phase)
+      b += y * Math.cos(phase)
+      c += y * Math.sin(3 * phase)
+      d += y * Math.cos(3 * phase)
+    }
+    const base = Math.hypot(a, b)
+    return { db: 20 * Math.log10(2 * base / (period * amplitude)), third: Math.hypot(c, d) / base }
+  }
+  const tape = hz => measure('Studio 15', hz, .001).db
+  const mid = tape(1000)
+  assert.ok(tape(64) > mid + 1 && tape(12000) < mid - 2)
+  assert.ok(measure('Line Iron', 64, .65).third > 2 * measure('Line Iron', 1000, .65).third)
+})
+
+test('model selection never changes the original defaults, stereo silence or ceiling', () => {
+  const old = { ...defaults }
+  delete old.audioWarmModel
+  const input = noise(.16, .2)
+  assert.deepEqual(play(m.makeWarmth(48000, old), input), play(m.makeWarmth(48000, defaults), input))
+  for (const rate of [32000, 44100, 48000, 96000]) for (const audioWarmBands of [0, 1]) {
+    const s = { ...defaults, audioWarmDrive: 36, audioWarmModel: 0, audioWarmBands, audioWarmOutput: 18, audioWarmCeiling: -6 }
+    const kernel = m.makeWarmth(rate, s)
+    const l = new Float32Array(128), r = new Float32Array(128), silent = new Float32Array(128)
+    const ceiling = 10 ** (-6 / 20)
+    for (let i = 0; i < 150; i++) {
+      // Rapidly change the selected circuit, then let each stage run alone.
+      if (i < 25 || i % 25 === 0) kernel.update({ ...s, audioWarmModel: i < 25 ? i % 5 : i / 25 % 5 })
+      kernel.process(i * 128 / rate, input.subarray(0, 128), silent, l, r)
+      assert.ok(l.every(x => Number.isFinite(x) && Math.abs(x) <= ceiling + 1e-6))
+      assert.ok(r.every(x => Math.abs(x) < 1e-7), 'a silent ear must stay silent')
+    }
+  }
+})
+
+test('model changes interpolate the output instead of resetting the old stage mid-wave', () => {
+  const state = { ...plain, audioWarmDrive: 24, audioWarmModel: 2 }
+  const left = new Float32Array(128).fill(.3)
+  const out = new Float32Array(128), other = new Float32Array(128)
+  const a = m.makeWarmth(48000, state)
+  for (let i = 0; i < 4; i++) a.process(i * 128 / 48000, left, left, out, other)
+  const last = out[127]
+  a.update({ ...state, audioWarmModel: 4 })
+  a.process(4 * 128 / 48000, left, left, out, other)
+  assert.ok(Math.abs(last - out[0]) < .002)
+  for (let i = 1; i < out.length; i++) assert.ok(Math.abs(out[i] - out[i - 1]) < .01)
+  assert.deepEqual(out, other)
 })

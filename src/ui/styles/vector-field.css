@@ -1,5 +1,5 @@
 /* The square control surface stays active all the way out to each voice. */
-:host { display: block; aspect-ratio: 1; }
+:host { display: block; aspect-ratio: 1; container-type: inline-size; }
 .well {
   position: relative;
   box-sizing: border-box;
@@ -20,9 +20,16 @@
 .well::before {
   content: "";
   position: absolute;
-  inset: 0;
-  background: repeating-conic-gradient(#d2d5d2 0 1deg, transparent 1deg 7.5deg);
-  mask: radial-gradient(circle closest-side, transparent 67%, black 67.5% 70.5%, transparent 71%);
+  inset: 15%;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #13171d 22%, #05080c 26%, #4c5158 28%, transparent 30%),
+    radial-gradient(closest-side, transparent 48%, #15181e 59% 61%, #07090c 63%, #40464d 65%, #1b2027 68% 87%, #080a0e 88% 90%, transparent 91%),
+    radial-gradient(closest-side, transparent 98%, #090c12 99%),
+    repeating-radial-gradient(closest-side, #0a0d11 0 4%, #33393e 10%, #50575e 11%, #15191f 14%, #0a0d11 16%)
+      center / 64% 64% no-repeat,
+    repeating-conic-gradient(#d6dfdd 0 1deg, #14171d 1deg 7.5deg);
+  box-shadow: 0 0 0 2px #08090b, 0 2px 2px 2px #93989c9c;
 }
 .well::after {
   content: "VECTOR CONTROL";
@@ -56,7 +63,7 @@ figure {
   position: absolute;
   display: grid;
   gap: 3px;
-  width: 25%;
+  width: 22%;
   margin: 0;
   padding: 14px 16px;
   color: #fff;
@@ -66,16 +73,33 @@ figure.a { --on: var(--a-on); left: 0; top: 0; }
 figure.b { --on: var(--b-on); right: 0; top: 0; text-align: right; }
 figure.c { --on: var(--c-on); left: 0; bottom: 0; }
 figure.d { --on: var(--d-on); right: 0; bottom: 0; text-align: right; }
-figure:is(.c, .d) svg { order: 2; }
 figure svg { width: 100%; height: 20px; overflow: visible; }
+figure:is(.c, .d) svg { order: 2; }
 figure > * { opacity: calc(0.62 + 0.38 * var(--on)); }
-figcaption { position: relative; z-index: 1; font: 700 14px/1.1 var(--desk-font, sans-serif); text-shadow: 0 1px 3px #0009; }
+figcaption { position: relative; z-index: 1; font: 700 clamp(11px, 4.9cqi, 14px)/1.1 var(--desk-font, sans-serif); text-shadow: 0 1px 3px #0009; }
 path {
   fill: none;
   stroke: var(--aqua);
   stroke-width: 1.8px;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+/* The grip, its marker and the path share a smaller square inside the
+   bearing. The whole surface still takes input, out to the four voices. */
+.well:has(.neck) { display: grid; grid-template: 1fr 45% 1fr / 1fr 45% 1fr; }
+.way, .own, .stick { grid-area: 2 / 2 / 3 / 3; }
+
+/* Ridges around the thumb rest. */
+.cap::before {
+  content: "";
+  position: absolute;
+  inset: 6% 8% 12%;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #2f343b 12%, #141820 35%, #818487 40%, #21252d 46%, transparent 50%),
+    repeating-conic-gradient(#0004 0 2deg, #ffffff26 3deg 5deg);
+  box-shadow: inset 0 1px #fff7, 0 2px 1px #090d14;
 }
 
 /* The way of the stick, and the place it goes round */

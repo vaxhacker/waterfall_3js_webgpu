@@ -16,6 +16,7 @@ import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
 import { wf2080 } from './wf2080-design'
 import { wf33 } from './wf33-design'
+import { leakyPipe } from './leaky-pipe-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
@@ -50,6 +51,8 @@ export const laterDefaults = {
   ...strip('Wf2080'),
   ...strip('Wf33'),
   ...effects,
+  ...leakyPipe.defaults,
+  ...strip('LeakyPipe'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,

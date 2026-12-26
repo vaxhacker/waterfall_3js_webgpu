@@ -38,6 +38,37 @@ export async function checkWarmth(page) {
     assert.equal(await read('Bands'), 1)
     await face.getByRole('combobox', { name: 'AUDIOWARMER preset' }).selectOption({ label: 'Slow and thick' })
     assert.deepEqual([await read('Drive'), await read('Bands'), await read('Mix')], [17, 0, 100])
+    const menu = face.locator('face-picker')
+    const trigger = menu.getByRole('combobox', { name: 'AUDIOWARMER model' })
+    const ink = await trigger.evaluate(el => getComputedStyle(el).color)
+    await trigger.hover()
+    const hoverInk = await trigger.evaluate(async el => {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      await Promise.all(el.getAnimations().map(animation => animation.finished))
+      return getComputedStyle(el).color
+    })
+    assert.equal(hoverInk, ink, 'the model name keeps its dark ink over the pale panel')
+    await trigger.click()
+    assert.deepEqual((await menu.getByRole('option').allTextContents()).map(x => x.trim()),
+      ['Original', 'Studio 15', 'Triode', 'Line Iron', 'Germanium'])
+    const triode = menu.getByRole('option', { name: 'Triode', exact: true })
+    await triode.hover()
+    const preview = menu.locator('app-preview .screen[inert]')
+    await preview.getByText('Single-ended valve', { exact: true }).waitFor({ state: 'attached' })
+    assert.equal(await preview.locator('polyline').count(), 2)
+    assert.equal(await read('Model'), 0, 'browsing leaves the running circuit alone')
+    await triode.click()
+    assert.deepEqual([await read('Model'), await read('Drive'), await read('Bands')], [2, 17, 0])
+    await face.getByRole('combobox', { name: 'AUDIOWARMER preset' }).selectOption({ label: 'Drums in hot water' })
+    assert.deepEqual([await read('Model'), await read('Drive'), await read('Bands')], [2, 20, 1])
+    await trigger.click()
+    await trigger.press('End')
+    await trigger.press('Escape')
+    assert.equal(await read('Model'), 2, 'Escape cancels keyboard browsing')
+    await trigger.click()
+    await trigger.press('End')
+    await trigger.press('Enter')
+    assert.equal(await read('Model'), 4)
     await face.getByRole('switch', { name: 'AUDIOWARMER' }).click()
     assert.equal(await read('Bypass'), 1)
     assert.match(await face.locator('em[role=status]').innerText(), /Bypassed/)
@@ -50,7 +81,7 @@ export async function checkWarmth(page) {
         el.style.width = width + 'px'
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const r = el.getBoundingClientRect()
-        const clipped = [...el.shadowRoot.querySelectorAll('flow-slider, spring-pool, device-strip, picture-choice, maker-mark')].filter(node => {
+        const clipped = [...el.shadowRoot.querySelectorAll('flow-slider, spring-pool, device-strip, picture-choice, face-picker, maker-mark')].filter(node => {
           const b = node.getBoundingClientRect()
           return b.left < r.left - 1 || b.right > r.right + 1
         })
@@ -73,9 +104,11 @@ async function checkSound(page) {
     const { defaults, createInsert } = window.model
     const orders = { alone: ['AUDIOWARMER'], before: ['AUDIOWARMER', 'FUMAR0LE'], after: ['FUMAR0LE', 'AUDIOWARMER'], absent: [] }
     const reports = []
-    for (const [id, rate, order, state] of [
+    for (const [id, rate, order, state, model = 0] of [
       ['Bells', 48000, 'alone'], ['Drums', 44100, 'alone'], ['TapeA', 48000, 'alone'], ['TapeB', 96000, 'alone'], ['Master', 48000, 'alone'],
       ['Bells', 48000, 'before'], ['Bells', 48000, 'after'], ['Master', 48000, 'before'], ['Master', 48000, 'after'],
+      ['Bells', 48000, 'alone', 'vintage', 1], ['TapeA', 48000, 'alone', 'vintage', 2],
+      ['TapeB', 48000, 'alone', 'vintage', 3], ['Master', 48000, 'alone', 'vintage', 4],
       ['Bells', 48000, 'absent'], ['Bells', 48000, 'alone', 'bypass'], ['Bells', 48000, 'alone', 'noWorklet'], ['Bells', 48000, 'alone', 'swap'],
     ]) {
       const ctx = new OfflineAudioContext(2, rate, rate), source = ctx.createBufferSource(), input = ctx.createBuffer(2, rate, rate)
@@ -85,7 +118,7 @@ async function checkSound(page) {
       source.buffer = input
       if (state === 'noWorklet') Object.defineProperty(ctx, 'audioWorklet', { value: undefined })
       const chain = createInsert(id, source, ctx.destination), key = name => 'audioFx' + id + name
-      const s = { ...defaults, effectChains: { [id]: orders[order] }, [key('WarmDrive')]: 24, [key('WarmBypass')]: +(state === 'bypass'),
+      const s = { ...defaults, effectChains: { [id]: orders[order] }, [key('WarmDrive')]: 24, [key('WarmModel')]: model, [key('WarmBypass')]: +(state === 'bypass'),
         [key('VentShapeA')]: 2, [key('VentHzA')]: 420, [key('VentPeakA')]: 0, [key('VentShapeB')]: 0, [key('VentSweep')]: 0, [key('VentSpread')]: 0, [key('VentDrive')]: 0 }
       chain.update(s)
       await chain.ready
@@ -106,7 +139,7 @@ async function checkSound(page) {
         off = Math.max(off, Math.abs(out[i] - signal[i]))
         peak = Math.max(peak, Math.abs(out[i]))
       }
-      reports.push({ id, rate, order, state, warm: chain.warmth?.read().state, vent: chain.vent?.read().state, own: level(200) / .3, third: level(600) / .3, off, peak })
+      reports.push({ id, rate, order, state, model, second: level(400) / .3, warm: chain.warmth?.read().state, vent: chain.vent?.read().state, own: level(200) / .3, third: level(600) / .3, off, peak })
       chain.close()
     }
     return reports
@@ -122,6 +155,11 @@ async function checkSound(page) {
     assert.equal(r.warm, 'active', label)
     assert.ok(r.peak < 1 && r.own > .5 && r.third > .001, label)
     if (r.order !== 'alone') assert.equal(r.vent, 'active', label)
+  }
+  const stages = reports.filter(r => r.state === 'vintage' || (!r.state && r.order === 'alone' && r.id === 'Bells'))
+  assert.equal(stages.length, 5)
+  for (const [i, a] of stages.entries()) for (const b of stages.slice(i + 1)) {
+    assert.ok(Math.hypot(a.second - b.second, a.third - b.third) > .001, JSON.stringify([a, b]))
   }
   // The filter behind the warmer takes the new harmonics away. In front of it, it cannot.
   for (const id of ['Bells', 'Master']) assert.ok(third('before', id) < .6 * third('after', id), id)

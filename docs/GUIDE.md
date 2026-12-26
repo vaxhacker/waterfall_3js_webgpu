@@ -495,6 +495,12 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 3. Open **SC** on a slider such as Flow rate or Spray. In Sens0R, choose a source, check its amount and range, then add the connection. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
+### Make a dripping tap
+
+Open **Apps → Soundscape → LEAKYPIPE**. Try **Loose tap**, **Copper tank** or **Cracked elbow**. Press the red wheel to open or close the valve. Drag up or right for faster drops, or use **Rate** for an exact number of drips per minute. Hold Shift as you drag for fine changes.
+
+Tap the drop for one plink. With the valve closed this starts **Manual** mode. Press **Manual** to switch between hand playing and your last automatic rate. Raise **Jitter** for uneven timing, lower **Plink** for bigger bubbles and turn up **Hollow** for a longer ring. **Mod** shows the modulation and sidechain sockets. The LEAKYPIPE strip has its own sends and effects.
+
 ### Hear a long sound
 
 Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up. **Active** shows sources with level above zero, including rests between phrases. Selected and edited sources stay on the desk until you close Mixer. **All** shows every source.
@@ -502,17 +508,17 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | Starting point | Gesture | Mixer strip |
 | --- | --- | --- |
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
-| [WF-33](audio/WATERFALL-33.md) | Press **Vapor**, **Chimes** or **Engine**, then drag the stick. Choose a path to let it move by itself. | WF-33 |
+| [WF-33](audio/WATERFALL-33.md) | Press **Vapor**, **Chimes**, **Engine** or **Brine**, then drag the stick. Choose a path to let it move by itself. | WF-33 |
 | [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
 | PUREMOODS | Turn the disc to bring the instruments into one scale. Select **Off** or double-click the disc to hear the scene as written. | Melodic instruments |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
 | [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |
-| Field recorder | Trim and fade the loop on Tape. Open [Microphones](FIELD-RECORDER.md) to choose a mic setup and hear Glass rain in four directions. | Recording |
+| Field recorder | Trim and fade the loop on Tape. Open [Microphones](FIELD-RECORDER.md) to choose a mic setup and turn from the river to the hill in Tay at dawn. | Recording |
 
 [![Shore wash loop with a shaped fade at each end](studio/field-open.webp)](studio/field-open.webp)
 
-The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash, Canopy rain and Garden at dawn download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
+The original Flowing water loop stays available. The other stereo and quad recordings download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
@@ -1092,7 +1098,7 @@ npm run build
 npm run test:browser
 ```
 
-`npm test` runs three groups in turn with up to four Node workers by default. On Linux with `taskset`, the three groups, `npm run test:browser` and `npm run test:gpu` share the same set of up to four logical CPUs. Their child processes inherit this limit. Use `CASCADE_TEST_WORKERS=2 npm test` to leave more room for other work. The limit accepts 1 through 8 and respects a smaller CPU allocation. The GPU worker setting controls how many native processes can use those CPUs.
+`npm test` runs three groups in turn with up to four Node workers by default. On Linux with `taskset`, the three groups, all `npm run test:*` commands and `npm run pictures` share the same set of up to four logical CPUs. Their child processes inherit this limit. Use `CASCADE_TEST_WORKERS=2 npm test` to leave more room for other work. The limit accepts 1 through 8 and respects a smaller CPU allocation. The GPU worker setting controls how many native processes can use those CPUs.
 
 To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs). One test [plays four scenes in Chrome](../tests/sound-output.test.mjs) without a sound device, and is skipped where Chrome is not installed.
 

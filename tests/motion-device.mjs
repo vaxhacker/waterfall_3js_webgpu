@@ -54,6 +54,37 @@ async function checkBounds(host, name) {
   return [bounds.w, bounds.h]
 }
 
+async function verifyCorridor(host) {
+  const output = host.locator('chroma-flow .deck output')
+  await host.evaluate(el => {
+    el.dye.clear()
+    el.base = el.settings = { ...el.settings, hallBays: 7, hallBypass: false, hallCut: 2,
+      riverEnabled: true, waterwaySource: 'Match', waterwayEntry: 'Roman arch', dyeFeed: 'Manual', dyeEnabled: false, dyeHold: false }
+    el.addEventListener('dye-action', ({ detail }) => {
+      if (detail === 'dose') el.dye.dispense(el.settings)
+    })
+  })
+  await frame(host)
+  assert.match(await output.textContent(), /Liminal corridor/)
+  await button(host, 'Dye this river').click()
+  assert.deepEqual(await patch(host), { dyeEnabled: true })
+  assert.equal(await host.evaluate(el => el.dye.rows.length), 1)
+  for (const [change, reason] of [
+    [{ dyeHold: true }, 'Print held'], [{ freeze: 100 }, 'Frozen solid'],
+    [{ dyeDose: 0 }, 'Dose at zero'], [{ riverEnabled: false }, 'No upstream river'],
+  ]) {
+    await host.evaluate((el, patch) => {
+      el.base = el.settings = { ...el.settings, dyeHold: false, freeze: 0, dyeDose: 1, ...patch }
+    }, change)
+    await frame(host)
+    assert.ok((await output.textContent()).includes(reason))
+    assert.ok(await button(host, 'Dose now').isDisabled())
+  }
+  await button(host, 'Enable river').click()
+  assert.deepEqual(await patch(host), { riverEnabled: true })
+  assert.deepEqual(await host.evaluate(el => [el.settings.waterwayEntry, el.settings.hallCut, el.dye.rows.length]), ['Roman arch', 2, 1])
+}
+
 async function verifyFlow(host, pad, canvas) {
   assert.equal(await host.evaluate(el => el.dye.rows.length), 0)
   assert.match(await pad.locator('span').textContent(), /Study/)
@@ -349,6 +380,7 @@ export async function checkMotion(browser, code) {
         return missing
       })
       assert.deepEqual(missing, [])
+      if (app === 'chroma') await verifyCorridor(host)
       const hidden = await pad.evaluate(async el => {
         // Hide the actual display while its owner remains alive. A hidden
         // surface must stop polling the rig or the simulation.

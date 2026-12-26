@@ -16,7 +16,6 @@ import { litStyles } from '../build/styles.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
 import { explorerRows } from './explorer-rows.mjs'
 
-if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
   define: await designerWorker(),
   plugins: [litStyles],
@@ -469,6 +468,7 @@ const city = bench(async page => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./wf33-device.mjs')).checkWf33(page)
+  await (await import('./leaky-pipe-device.mjs')).checkLeakyPipe(page)
 })
 
 const synths = bench(async page => {

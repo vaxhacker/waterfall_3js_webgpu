@@ -1,5 +1,6 @@
 // Run after npm run build. Connect the real desk to the production mixer
 // in muted Chrome. This checks live readback separately from delivery timing.
+import './background.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
