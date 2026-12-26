@@ -9,6 +9,7 @@
 - Use (vars) to see where a name lives. In WaterfallLISP, setq now creates a temporary name when a saved global has the same name. Use setf to change the existing value.
 - LFO and sidechain controls share a digital display. Drag the amount or click its digits to type a percentage. Turn on Map range to set the lower and upper limits.
 - Open Explorer and press the down arrow on Loupe. The controls fit beside Explorer and leave more of the magnified picture in view. On small phones the Splash button has more room for its label.
+- If the scene changes while you drag a FireSound, Falls or Rainmaker control, the new scene keeps its own value. If a tour interrupts a new line in DITT0, the next letters no longer trigger shortcuts.
 
 ## 1.14.3 · A gentle pulse for new achievements
 
