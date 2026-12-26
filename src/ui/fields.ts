@@ -126,7 +126,8 @@ export class FlowSlider extends ParameterRoutes {
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const words = (amount: number) => amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const words = (amount: number) => amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
+      ? 'Linked' : amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const set = (event: Event) => {

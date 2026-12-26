@@ -322,6 +322,11 @@ struct Globals {
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
   transport:vec4f, // volumetric sunlight, falling veil, focus rays, mirror scale
+  subBeam:vec4f, // shaft power, width, penetration, caustic sharpness
+  subDust:vec4f, // suspended grains, size, bubble turbulence, sample limit
+  subWater:vec4f, // absorption, scattering, extra extinction per metre, depth loss
+  subTone:vec4f, // underwater RGB and ambient gain
+  subTravel:vec4f, // integrated grain displacement and caustic clock
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {
@@ -551,6 +556,11 @@ fn noise(p:vec2f)->f32 {
 }
 fn fbm(p:vec2f)->f32 {
   return 0.51*noise(p)+0.26*noise(p*2.07)+0.14*noise(p*4.19)+0.065*noise(p*8.32)+0.025*noise(p*16.4);
+}
+fn stoneCaustic(xz:vec2f)->f32{
+  let flow=xz*3.+g.subTravel.w*.39;
+  let band=abs(fbm(flow)+fbm(flow.yx*1.2-g.subTravel.w*.6)-1.);
+  return 1.+g.river.y*2.6*exp(-band*30.*g.subBeam.w);
 }
 // A common plant clock keeps roots, fronds and contact shadows in phase.
 // Scatter changes the start, while the last shoot still finishes at 100%.

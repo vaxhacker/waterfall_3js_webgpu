@@ -40,6 +40,7 @@ export const apps = {
   tension: 'tension-studio',
   openwide: 'open-wide-studio',
   shroomz: 'shroomz-studio',
+  underwater: 'underwater-studio',
   fathomz: 'fathomz-studio',
   mudd: 'mudd-studio',
   videofx: 'video-effects-studio',

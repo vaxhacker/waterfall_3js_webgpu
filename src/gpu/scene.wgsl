@@ -1150,9 +1150,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     }
     if(g.style.w==10.){color=mix(color,vec3f(.61,.5,.37),g.celestial.w*smoothstep(.26,.75,blotch));}
     if(p.y<poolStage() && kind>=0){
-      let flow=p.xz*3.+g.eye.w*0.39;
-      let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*0.6)-1.);
-      color*=1.+g.river.y*2.6*exp(-caustic*30.);
+      color*=stoneCaustic(p.xz);
     }
   }
   if(!plant&&g.style.w<7.&&g.grove.w>.5&&g.scene.x==0.){
@@ -1171,9 +1169,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     rough=frost.rough;
     snow=frost.snow;
     if(p.y<poolStage()){
-      let flow=p.xz*3.+g.eye.w*.39;
-      let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*.6)-1.);
-      color*=1.+g.river.y*2.6*exp(-caustic*30.);
+      color*=stoneCaustic(p.xz);
     }
   }else{
     snow=unmelted(p)*smoothstep(.59,.91,n.y*.47+blotch*.65+g.ice.z*.54-.18)*g.ice.z*smoothstep(-.01,.34,p.y);

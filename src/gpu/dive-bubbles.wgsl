@@ -27,7 +27,9 @@ fn entrainedAir(id:u32,i:u32,a:vec4f,b:vec3f)->SprayParticle{
   let t=fract(a.z+g.eye.w*speed*sqrt(.1*g.physics.x)/3.8);
   let turn=t*(1.78-.78*t);
   let depth=4.*turn*(1.-turn)*limit*(.54+.46*ripple);
-  let yaw=6.283185*(b.y+turn*1.7);
+  // Curl each parcel about its stream. Keep its source, initial spread
+  // and downward speed independent of the turbulence setting.
+  let yaw=6.283185*(b.y+turn*1.7*g.subDust.z);
   let width=(.14+.71*turn)*axis.z;
   let offset=thrown-lane.x*axis.z+turn*(.32+power)+width*(a.y-.5);
   let swirl=vec2f(cos(yaw),sin(yaw))*(.03+.13*b.x)*(turn+.3);
@@ -60,7 +62,7 @@ fn immersedBubble(id:u32,i:u32)->SprayParticle{
   let age=lift*column;
   let origin=(a.xy-.5)*min(18.,g.pool.x-.2)+vec2f(0.,5.);
   let wave=(1.3+3.1*b.x)*age+6.28*b.y;
-  let drift=vec2f(.09*sin(wave),.06*cos(1.6*wave))+.073*age*vec2f(b.y-.5,g.river.x);
+  let drift=vec2f(.09*sin(wave),.06*cos(1.6*wave))*g.subDust.z+.073*age*vec2f(b.y-.5,g.river.x);
   let xz=origin+drift;
   let ceiling=whirlSurface(xz).x+poolSwell(xz).x*g.waves.x;
   let p=vec3f(xz.x,ceiling-(1.-lift)*column,xz.y);
