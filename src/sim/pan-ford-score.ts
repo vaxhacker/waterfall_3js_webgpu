@@ -1,3 +1,4 @@
+import { moodStep, writtenRoot } from './mood-design'
 import { figures, type PanFordDesign } from './pan-ford-design'
 
 export interface FordNote {
@@ -35,16 +36,17 @@ export function fordPhrase(s: Score): { steps: number; notes: FordNote[] } {
   return { steps, notes }
 }
 
-/** The shared root in the octave above D2, in hertz. */
-export function fordRoot(root: number) {
-  let hz = root
+/** The shared root in the octave above D2, in hertz. `written` chooses the
+ * octave, where a mood has moved the root. */
+export function fordRoot(root: number, written = root) {
+  let hz = written
   while (hz >= 146.8) hz /= 2
   while (hz < 73.4) hz *= 2
-  return hz
+  return hz * root / written
 }
 /** The pitch of a note this far above the root of the phrase, in hertz. */
-export const fordPitch = (s: Pick<PanFordDesign, 'audioPanFordRoot'> & { audioRoot: number }, semitone = 0) =>
-  fordRoot(s.audioRoot) * 2 ** ((s.audioPanFordRoot + semitone) / 12)
+export const fordPitch = (s: Pick<PanFordDesign, 'audioPanFordRoot'> & { audioRoot: number; audioMood?: number }, semitone = 0) =>
+  fordRoot(s.audioRoot, writtenRoot(s)) * 2 ** (moodStep({ audioMood: s.audioMood ?? 0 }, s.audioPanFordRoot + semitone) / 12)
 
 /** A full note is held this long and then falls by 8.7 dB in each `fade`. */
 const held = 0.35, fade = 5 / 3.2

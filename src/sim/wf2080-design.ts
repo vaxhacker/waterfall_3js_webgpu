@@ -85,7 +85,7 @@ export const wf2080 = defineDials({
 })
 export type Wf2080 = typeof wf2080.defaults
 export type Wf2080Key = keyof Wf2080
-export type Wf2080Settings = Wf2080 & { audioRoot: number }
+export type Wf2080Settings = Wf2080 & { audioRoot: number; audioMood: number }
 export const wfLayerKeys = ['audioWf2080Layer1', 'audioWf2080Layer2', 'audioWf2080Layer3', 'audioWf2080Layer4'] as const
 
 export const soundOf = (s: Wf2080Settings): WfSound => wfSounds[Math.round(s.audioWf2080Sound) as 0 | 1 | 2]

@@ -658,6 +658,9 @@ small {
 /* Too short for the whole viewer, so it scrolls. The bar keeps its place, or
    the viewer could flip between its wide and narrow layouts. */
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
+/* The sky of PUREMOODS reaches the frame on every side. */
+:host(#puremoods) { --window-width: 520px; }
+:host(#puremoods.instrument) #content { padding: 0; border-top: 0; }
 /* The standalone synth fits the faceplates. The mixer supplies the rack. */
 :host(#wf2080) {
   --window-width: 640px;

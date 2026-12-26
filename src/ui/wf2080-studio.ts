@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import type { WfReading } from '../sim/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
+import { inMood } from '../sim/mood-design'
 import { logarithmicDial } from '../sim/dials'
 import { busAudible } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
@@ -120,12 +121,12 @@ export class Wf2080Studio extends InstrumentPanel {
   protected override updated() {
     const canvas = this.renderRoot.querySelector('canvas')
     if (!canvas) return
-    const s = this.settings, keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot', 'audioTempo'] as const
+    const s = this.settings, keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot', 'audioTempo', 'audioMood'] as const
     const bar = Number(this.heard.split(' ')[2] ?? 0), { page, layer, status, phone } = this
     const picture = [page, layer, status, phone, page === 'Chord' && bar, ...keys.map(key => s[key])].join()
     if (picture === this.painted) return
     this.painted = picture
-    paintWf2080(canvas, { page, layer, status, bar, settings: s, sound: soundOf(s) }, phone)
+    paintWf2080(canvas, { page, layer, status, bar, settings: inMood(s), sound: soundOf(s) }, phone)
   }
   private painted = ''
 

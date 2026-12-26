@@ -1,6 +1,7 @@
 import { barsOf, wfLayerKeys, type Wf2080Key, type WfSound } from '../sim/wf2080-design'
 import { wfCutoff, wfDamping, wfFrame, wfLevel } from '../sim/wf2080-processor'
 import { wfDegree, wfNotes } from '../sim/wf2080-score'
+import { moodOf, moodStep } from '../sim/mood-design'
 import { pitchName } from '../sim/note'
 import type { Settings } from '../sim/settings'
 import { DotDisplay } from './dot-display'
@@ -164,7 +165,7 @@ function chord(d: DotDisplay, { settings: s, sound, bar }: WfView, area: Area) {
   const top = 28, base = d.height - 25, { left, width } = area, columns = bars ? shown : 1, pitch = width / columns
   const chords = Array.from({ length: columns }, (_, i) => {
     const at = (page + i) * bars, voices = wfNotes(sound, s, at)
-    return { hz: [...new Set(voices.flat())].sort((a, b) => a - b), root: sound.scale.notes[wfDegree(sound, s, at)] ?? 0 }
+    return { hz: [...new Set(voices.flat())].sort((a, b) => a - b), root: moodStep(s, sound.scale.notes[wfDegree(sound, s, at)] ?? 0) }
   })
   const all = chords.flatMap(({ hz }) => hz).map(Math.log2), low = Math.min(...all), high = Math.max(...all, low + 0.5)
   chords.forEach(({ hz, root }, i) => {
@@ -187,7 +188,7 @@ export function paintWf2080(canvas: HTMLCanvasElement, view: WfView, phone: bool
   const name = d.measure(sound.name) + 6
   d.box(0, 0, name, 11)
   d.text(sound.name, 3, 2, false)
-  const right = status || `${plain(pitchName(s.audioRoot))} ${sound.scale.name} ${Math.round(s.audioTempo)}`
+  const right = status || `${plain(pitchName(s.audioRoot))} ${moodOf(s)?.name ?? sound.scale.name} ${Math.round(s.audioTempo)}`
   d.text(right, width - d.measure(right) - 2, 2)
   d.box(0, 11, width, 1)
   draw[page](d, view, layers(d, view))

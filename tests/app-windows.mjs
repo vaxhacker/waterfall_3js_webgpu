@@ -73,6 +73,7 @@ export const apps = {
   city: 'city-studio',
   wf2080: 'wf2080-studio',
   wf33: 'wf33-studio',
+  puremoods: 'puremoods-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',
   resort: 'resort-studio',
