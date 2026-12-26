@@ -137,7 +137,7 @@ export type FilmOffset = {
   batch?: symbol
   motion?: { first: boolean; elapsed: number }
 }
-export type Exposure = { plan: PhotoPlan; offset: FilmOffset; detail: 'Current' | 'Ultra' }
+export type Exposure = { pose?: import('./camera').CameraRig; plan: PhotoPlan; offset: FilmOffset; detail: 'Current' | 'Ultra' }
 
 /** One sample per stratum on each axis, using a coprime permutation.
  * Each pattern is centered exactly on the output pixel. */

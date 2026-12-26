@@ -38,6 +38,31 @@ export async function checkPhoto(page) {
   await select('Water lighting').selectOption('Live')
   assert.equal(await select('Indirect bounces').count(), 0)
   assert.equal(await select('Shutter').inputValue(), '2 s')
+  await select('Output').selectOption('Offline video')
+  await select('Movie size').selectOption('7680')
+  await select('Camera move').selectOption('Arc left')
+  await select('Seconds').selectOption('1')
+  await select('Frames per second').selectOption('60')
+  await dialog.getByText(/60 frames ·/).waitFor()
+  assert.match(await dialog.locator('.dimensions').innerText(), /7,?680.+4,?320/)
+  assert.equal(await action('Render video').count(), 1)
+  // Exercise the real encoder separately on WebCodecs-capable GPU hosts.
+  if (process.argv.includes('--movie')) {
+    await select('Movie size').selectOption('1920')
+    await select('Samples per pixel').selectOption('1')
+    await action('Render video').click()
+    await dialog.getByRole('link', { name: 'Save WebM' }).waitFor({ timeout: 180000 })
+    const video = dialog.locator('video')
+    const dimensions = await video.evaluate(async (v) => {
+      if (!v.readyState) await new Promise(resolve => v.onloadedmetadata = resolve)
+      return [v.videoWidth, v.videoHeight, v.duration]
+    })
+    assert.deepEqual(dimensions, [1920, 1080, 1])
+    assert.deepEqual(await status(), { ...before, held: true })
+    await action('Change settings').click()
+    await select('Samples per pixel').selectOption('32')
+  }
+  await select('Output').selectOption('Photo')
   await select('GPU budget').selectOption('Small')
   await select('Detail').selectOption('Ultra')
   assert.match(await dialog.locator('strong').innerText(), /15.?360/)

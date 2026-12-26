@@ -53,7 +53,8 @@ import { advanceLive, carryFeedback, liveSettings, ownPace, renderSettings } fro
 import { sceneJSON, restoreScene } from './sim/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
 import type { PhotoProof } from './sim/photo-proof'
-import { renderPhoto } from './gpu/photo'
+import { renderPhoto, type PathPreview } from './gpu/photo'
+import { renderMovie, type Movie } from './gpu/movie'
 import { FrameCapture } from './ui/snapshot'
 import { Vector3 } from 'three'
 import { materialSide } from './sim/texture-budget'
@@ -1319,14 +1320,20 @@ export class Lab {
     if (!this.canvas || !this.device) throw Error('No picture available.')
     return photoPlan(this.canvas.width, this.canvas.height, options, this.device.limits)
   }
+  moviePlan(options: PhotoOptions, movie: Movie) {
+    if (!this.device) throw Error('No device available.')
+    return photoPlan(16, 9, { ...options, edge: movie.edge, shutter: 'Frozen' }, this.device.limits)
+  }
   cancelPhoto() {
     this.exposure?.abort()
   }
-  async expose(options: PhotoOptions, detail: Exposure['detail'], report: ProgressListener, review?: (proof: PhotoProof) => void) {
+  async expose(options: PhotoOptions, detail: Exposure['detail'], report: ProgressListener, review?: (proof: PhotoProof) => void, preview?: PathPreview, movie?: Movie) {
     if (!this.photoOpen || this.disposed || !this.device || this.exposure) throw Error('No frozen picture available.')
-    const plan = this.photoPlan(options)
+    if (movie && !this.stage.single) throw Error('Finish the scene transition before rendering a clip.')
+    const plan = movie ? this.moviePlan(options, movie)
+      : this.photoPlan(options)
     const live = this.live
-    const json = this.json()
+    const json = movie ? '' : this.json()
     this.exposure = new AbortController()
     const { signal } = this.exposure
     const device = this.device
@@ -1339,10 +1346,14 @@ export class Lab {
       await device.queue.onSubmittedWorkDone()
       signal.throwIfAborted()
       if (this.renderer) this.renderer.geometryScale = this.geometry.scale(true)
+      if (movie) {
+        return await renderMovie(device, plan, this.camera, movie, signal, report,
+          (image, offset, pose) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, pose, detail }))
+      }
       return await renderPhoto(
         device, plan,
         (image, offset) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail }),
-        json, signal, report, review,
+        json, signal, report, review, preview,
       )
     } finally {
       if (!this.disposed && device === this.device) this.stage.releasePhoto()

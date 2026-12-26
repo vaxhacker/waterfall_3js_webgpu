@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: [
       'gpu/stage',
       'gpu/tour-scrub',
+      'gpu/movie',
       'gpu/photo',
       'sim/slide-levels',
       'lab',

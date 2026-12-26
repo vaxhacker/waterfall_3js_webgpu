@@ -4,6 +4,7 @@ struct Exposure {
   sampleIndex: u32,
   count: u32,
   weight: f32,
+  preview: u32,
 }
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var<storage,read_write> radiance: array<vec4f>;
@@ -27,7 +28,8 @@ fn develop(@builtin(global_invocation_id) id:vec3u) {
   if(exposure.sampleIndex>0u){value+=radiance[index];}
   if(exposure.sampleIndex+1u<exposure.count){
     radiance[index]=value;
-  }else{
+  }
+  if(exposure.preview>0u||exposure.sampleIndex+1u==exposure.count){
     result[index]=pack4x8unorm(vec4f(encodeRGB(value.rgb/value.a),1.));
   }
 }
