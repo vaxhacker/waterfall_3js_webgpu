@@ -38,7 +38,7 @@ export async function checkVolumePanel(page, button, level, capture) {
   assert.equal(await button.evaluate(el => { const a = el.getRootNode().activeElement; return a === el || (a?.localName ?? 'nothing') + '.' + a?.className }), true)
   await button.press('ArrowDown')
   await panel.waitFor()
-  await page.mouse.click(view.width / 2, view.height / 2)
+  await page.mouse.click(3, view.height - 3)
   assert.equal(await panel.isVisible(), false, 'pressing elsewhere closes it')
   console.log('Volume hold, slide, fader, keyboard and dismissal passed')
 }
