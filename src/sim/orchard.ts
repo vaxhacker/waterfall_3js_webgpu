@@ -120,7 +120,7 @@ const orchardBank = {
 export const orchard: ReelScene[] = [
   {
     name: 'The Kingfisher Road',
-    description: 'Chapter II · The river in the sky',
+    description: 'Chapter I · The river in the sky',
     note: 'Follow the bright streaks of foam upstream. Red wings cross the channel at the bend.',
     options: {
       ...gouache,
@@ -165,7 +165,7 @@ export const orchard: ReelScene[] = [
   },
   {
     name: 'Islands of the Updraft',
-    description: 'Chapter VII · Where stones take wing',
+    description: 'Chapter II · Where stones take wing',
     note: 'Even the rocks have left the ground. A yellow wind carries the seed high above the cloud bank.',
     options: {
       ...gouache,
@@ -217,7 +217,7 @@ export const orchard: ReelScene[] = [
   },
   {
     name: 'A Thousand Green Tomorrows',
-    description: 'Chapter VIII · The first new leaves',
+    description: 'Chapter III · The first new leaves',
     note: 'Spring has come back to Apricot Hill. The pool sends pale rings out through the new grass.',
     options: {
       ...orchardBank,

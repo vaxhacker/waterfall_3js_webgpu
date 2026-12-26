@@ -82,7 +82,7 @@ export const binaryLight = [
   ),
   orbit(
     'Three Colors of Noon',
-    'IV · Conjunction',
+    'II · Conjunction',
     'Three colors meet on the lip. Move the third star and follow the green specular streak on the surface.',
     'Folded halo',
     {

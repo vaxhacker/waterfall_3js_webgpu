@@ -216,7 +216,7 @@ export const lightTour: ReelScene[] = [
   ),
   draw(
     'Tide at Daybreak',
-    'IV · A flare of sunlight',
+    'III · A flare of sunlight',
     'The lighthouse keeps its last watch as sunlight reaches the pool. Gold flecks spin through the spray.',
     'Returning light',
     {

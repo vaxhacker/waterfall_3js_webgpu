@@ -1,6 +1,6 @@
 # Lights and motion
 
-[After Closing](https://thewaterfall.co/#p=1nbf9nm) · [The Windmill Demo](https://thewaterfall.co/#p=153v32c) · [Three Windows Past Midnight](https://thewaterfall.co/#p=1884736)
+[After Closing](https://thewaterfall.co/#p=1nbf9nm) · [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) · [Three Windows Past Midnight](https://thewaterfall.co/#p=1884736)
 
 ![Green strip lighting across the municipal pool, a canvas mill on a jetty and three phosphor screens beside a moonlit fall](media/fixtures.webp)
 
@@ -26,7 +26,7 @@ The [lamp color model](../src/sim/color-temperature.ts) computes an approximate 
 
 ## A mill with cloth and timber
 
-In **The Windmill Demo**, open **World → VRML worlds → Temple & windmill**. Slow **Sail speed** to zero and open **Canvas & masonry**. Try **Canvas spread** at each end of its travel. The spars stay visible with the canvas furled. Turn **Sail angle** to study the leading edges. Change **Sail billow** for the amount of curve, then restart the sails. The default 0.085 Hz is about one revolution every twelve seconds.
+In **Temple of the Glowing Orb**, open **World → VRML worlds → Temple & windmill**. Turn **Orb pavilion** down to zero. Set **Windmill** to 1.16×, **Mill X** to 3.7 m and **Mill Z** to 4.25 m. Set **Sail speed** to zero and open **Canvas & masonry**. Try **Canvas spread** at each end of its travel. The spars stay visible with the canvas furled. Turn **Sail angle** to study the leading edges. Change **Sail billow** for the amount of curve, then restart the sails. Set **Sail speed** to 0.085 Hz for one revolution every twelve seconds.
 
 Use **Exposed brick**, **Roof patina** and **Mill weathering** for the shell. Turn the assembly with **Model heading**. **Jetty length** and the mill’s two position controls set its relationship to the water. The [Illinois Windmills construction guide](https://www.illinoiswindmills.org/mill-construction) informed the relationship between the cap, the sail stock and the tower. The mill is a clock-driven model. For machinery that responds to the flow, visit [The Drowned Forge](FORGE.md).
 

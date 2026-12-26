@@ -342,7 +342,7 @@ export const retroTour: ReelScene[] = [
   ),
   boot(
     'After the Test Card',
-    'VI · Last transmission',
+    'V · Last transmission',
     'A spinning ball bounces on a solid checkerboard. The waterfall fans out over the tiles and drains away.',
     'IDM',
     {

@@ -249,31 +249,31 @@ Try **Foam cut** for a tight edge, **Tidal glass** for a gentle roll or **Prism 
 
 ### Three original tours
 
-Select a title from **Choose a tour** for the timed sequence. The pictures open the first shot. Use the links below each sheet to explore individual scenes. The audio patches are original and play only when you enable sound.
+Select a title from **Choose a tour** for the timed sequence. The original contact sheets include scenes that have since left the gallery. The links below each sheet follow the current running order.
 
 #### Committees of Manitoba
 
-A lost survey film in forty bars. Follow the sun in the opening shot through a deserted substation, a buried lake and an assembly with one vacant seat. A detuned drone and a slow pulse carry the same 75 BPM clock. Search **Boards of Canada**. The tour runs 2 minutes 8 seconds.
+A survey crew follows three suns across the ice. The microphone sinks into clay, seven jellyfish pass over a ledger and an aurora lights the empty field. Five shots and their transitions span 25 bars at 75 BPM. Search **Boards of Canada**. The tour runs 80 seconds.
 
 [![A series of weathered survey photographs ending under an aurora](../renders/Manitoba.webp)](https://thewaterfall.co/#p=7xiy6x)
 
-[Parhelion Survey, 1973](https://thewaterfall.co/#p=7xiy6x) · [The All-Night Substation](https://thewaterfall.co/#p=g0eqkn) · [The Lake Keeps Minutes](https://thewaterfall.co/#p=1shz6qo) · [Warm Earth at Station Four](https://thewaterfall.co/#p=13cd7hb) · [The Vacant Chair](https://thewaterfall.co/#p=lkzutr) · [Seven Names Under Water](https://thewaterfall.co/#p=1qkkdh7) · [A Vote by Firelight](https://thewaterfall.co/#p=1r2mwif) · [The Field Without Us](https://thewaterfall.co/#p=1lxm0js)
+[Parhelion Survey, 1973](https://thewaterfall.co/#p=7xiy6x) · [The Lake Keeps Minutes](https://thewaterfall.co/#p=1shz6qo) · [Warm Earth at Station Four](https://thewaterfall.co/#p=13cd7hb) · [Seven Names Under Water](https://thewaterfall.co/#p=1qkkdh7) · [The Field Without Us](https://thewaterfall.co/#p=1lxm0js)
 
 #### The Orchard Above the Storm
 
-A painterly journey from apricot grass to a valley of suspended rocks. Watch for the orange carp and the fire under the seed vault. Eight chapters run for 96 seconds at 90 BPM. Search **Bastion**.
+Follow a streak of foam upriver. Red wings pass over the bend, a rock garden lifts into the sky and the first leaves open around a pool. The three chapters run for 36 seconds at 90 BPM. Search **Bastion**.
 
 [![A hand-inked fantasy landscape with a parrot crossing, glowing fungi, shoals of carp and a flying archipelago](../renders/Orchard.webp)](https://thewaterfall.co/#p=1rv7wj0)
 
-[Windfall on Apricot Hill](https://thewaterfall.co/#p=1rv7wj0) · [The Kingfisher Road](https://thewaterfall.co/#p=1rv7wj0) · [The Chanterelle Post](https://thewaterfall.co/#p=1rv7wj0) · [The Carp That Swallowed Summer](https://thewaterfall.co/#p=9ixa41) · [The Hailstone Stair](https://thewaterfall.co/#p=1ckwrso) · [Fire in the Seed Vault](https://thewaterfall.co/#p=1r2mwif) · [Islands of the Updraft](https://thewaterfall.co/#p=17unveh) · [A Thousand Green Tomorrows](https://thewaterfall.co/#p=1sk4iw5)
+[The Kingfisher Road](https://thewaterfall.co/#p=1rv7wj0) · [Islands of the Updraft](https://thewaterfall.co/#p=17unveh) · [A Thousand Green Tomorrows](https://thewaterfall.co/#p=1sk4iw5)
 
 #### Hotline Broward County
 
-A call runs from a pink motel sunset through flood gates and a submerged pool to dawn. Bass moves the water and the backbeat opens the echo. The loop runs 80 seconds at 120 BPM. Search **Hotline Miami**.
+A call runs from a pink motel sunset through flood gates and a submerged pool to dawn. Bass moves the water and the backbeat opens the echo. The loop runs 70 seconds at 120 BPM. Search **Hotline Miami**.
 
 [![Neon palms, a midnight spillway, an electric blue ray and a silver sunrise](../renders/Broward.webp)](https://thewaterfall.co/#p=wh73xy)
 
-[Vacancy in Flamingo Pink](https://thewaterfall.co/#p=wh73xy) · [Westbound on the Canal](https://thewaterfall.co/#p=1vq2apb) · [Sawgrass Wiretap](https://thewaterfall.co/#p=zgqtca) · [Operator at Lock Nine](https://thewaterfall.co/#p=ivr3rf) · [The Bottomless Deep End](https://thewaterfall.co/#p=1qcfb3d) · [Last Call at the Spillway](https://thewaterfall.co/#p=1ru34qk) · [The Levee Burns](https://thewaterfall.co/#p=1qcfb3d) · [Dial Tone at Sunrise](https://thewaterfall.co/#p=1kefjad)
+[Vacancy in Flamingo Pink](https://thewaterfall.co/#p=wh73xy) · [Westbound on the Canal](https://thewaterfall.co/#p=1vq2apb) · [Sawgrass Wiretap](https://thewaterfall.co/#p=zgqtca) · [Operator at Lock Nine](https://thewaterfall.co/#p=ivr3rf) · [The Bottomless Deep End](https://thewaterfall.co/#p=1qcfb3d) · [Last Call at the Spillway](https://thewaterfall.co/#p=1ru34qk) · [Dial Tone at Sunrise](https://thewaterfall.co/#p=1kefjad)
 
 ### Five more shows
 
@@ -380,7 +380,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare the mineral vents in Yellowstone · Sky Vent. |
 | [Lunar Falls](reviews/LUNAR-FLIGHT.md) | Throw a ball under lunar gravity. Change **Fluid → Pressure & flight** to cool the spray. **Apps → Orrery** moves the lights independently. |
 | Saffron Moon | Look for the rings of the parent planet above the methane falls. |
-| Near and Far | Open LFO and follow the focus as it moves from the falls to leaves near the camera. |
+| [At Grass Height](https://thewaterfall.co/#p=cpqsil) | Open LFO and follow the focus as it moves from the hemp leaves to the falling water. |
 | Bass Fissure | Watch the cracks in the lava flare on the downbeat. Switch to the PlayStation look for a pixelated version. |
 | Memory Card Sea | Find a ringed planet above the violet water. |
 | Tithe of Gold | Watch the sun pick out the weathered stone in the ruined arch. |
@@ -606,7 +606,7 @@ Start with [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp). Kee
 
 - **Mist placement** moves the illuminated volume. Give the cloud a narrow span and move it sideways to reveal one end of the arc. Raise **Rainbow mist** to see the whole curve. Moving the camera changes how much illuminated air you look through.
 - **Arc geometry** moves both arcs or adjusts their separation and the dark region between them. Leave the radius at 1 and the offsets at zero for the refraction angles. Press **M → Optics** for the numbers.
-- In [The Third Red Edge](https://thewaterfall.co/#p=1u6axdp), increase **Mist drop diameter** to draw the narrow inner arcs closer together. A wide range of sizes blurs the interference. [The White Bow](https://thewaterfall.co/#p=1s1jft5) uses very fine droplets to wash out the color.
+- In [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp), raise **Interference** and lower **Mist size variation**. Increase **Mist drop diameter** to draw the narrow inner arcs closer together. [The White Bow](https://thewaterfall.co/#p=1s1jft5) uses very fine droplets to wash out the color.
 - Turn the polarizer through 90° to compare opposing parts of the arc. For [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq), change lunar position in **Orrery** and moonlight in **Moonbeamz** instead of the sun.
 
 The [ray angles](../src/sim/water-light.ts) use the refractive index and one or two internal reflections. The [mist shader](../src/gpu/rainbow.wgsl) estimates scattering with seven color samples, a smooth density profile and filtered interference bands. The drop-size control follows an approximate inverse two-thirds power law. For the measured behavior, see [Philip Laven on supernumerary arcs](https://doi.org/10.1364/AO.56.00G104) and [Physics World on the subtlety of rainbows](https://physicsworld.com/a/the-subtlety-of-rainbows/).
@@ -762,19 +762,19 @@ The [Grand Tour](https://thewaterfall.co/#t=prot2o) runs through eight planets. 
 
 Compare [Cloud Terraces](https://thewaterfall.co/#t=129cgih), [The Empty Baths](https://thewaterfall.co/#t=zkb9kn) and [Machine Garden](https://thewaterfall.co/#t=1t2j7f3). Try changing **World → Growth & vines** and **Motion → Wind & fog machines** on the same building. The [art notes](reviews/ART-DIRECTION.md) describe how the line and color controls relate to these worlds.
 
-[![Ice-blue moonlight over a waterfall framed between two stone pinnacles](../renders/Oath-stones.webp)](https://thewaterfall.co/#p=eanznb)
+[![Before the First Road](../public/gallery/5b135c11d04f.webp)](https://thewaterfall.co/#p=h3btxf) · [![The Drowned Forge](../public/gallery/ef25a9b8009f.webp)](https://thewaterfall.co/#p=ku2hd4) · [![The Red Mountain](../public/gallery/368b48200bcc.webp)](https://thewaterfall.co/#p=qywhsm)
 
-Open [The Oath Stones](https://thewaterfall.co/#p=eanznb) and move the moon across the gap between the towers. [The Last Starwood](https://thewaterfall.co/#t=8upzrt) puts this crossing midway through a six-scene journey.
+In [The Last Starwood](https://thewaterfall.co/#t=8upzrt), follow the fireflies into the trees. Water turns the wheel in [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4). At the source of the river, molten rock pours through the same channel.
 
 [![Fire on snow-covered rocks under a cold blue waterfall](../renders/Fire-in-snow.webp)](https://thewaterfall.co/#p=1dro0xz)
 
 For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz). Open [Apps → Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire) or **World → Campfire & steam**. Both edit the same fire. Drag the flame to change height and draft. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
 
-**Apps → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the **Midnight desktop** tour.
+**Apps → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the five-scene **Midnight desktop** tour. To bring back the fish in the original contact sheet, choose **Aquarium** in Screensavers.
 
 [![Flying toasters, city lights, aquarium, rose plotter, spotlight and a trip through the stars](../renders/Desktop.webp)](https://thewaterfall.co/#p=gxcwzc)
 
-[Breakfast at 3 AM](https://thewaterfall.co/#p=gxcwzc) · [Last Window Awake](https://thewaterfall.co/#p=9u8x7s) · [Fish in the Monitor](https://thewaterfall.co/#p=9ixa41) · [Rose Plotter](https://thewaterfall.co/#p=1pqt1qo) · [The Night Watchman](https://thewaterfall.co/#p=ckapc7) · [Butter Beyond Orion](https://thewaterfall.co/#p=1bg92b7)
+[Breakfast at 3 AM](https://thewaterfall.co/#p=gxcwzc) · [Last Window Awake](https://thewaterfall.co/#p=9u8x7s) · [Rose Plotter](https://thewaterfall.co/#p=1pqt1qo) · [The Night Watchman](https://thewaterfall.co/#p=ckapc7) · [Butter Beyond Orion](https://thewaterfall.co/#p=1bg92b7)
 
 ## Shape a scene
 

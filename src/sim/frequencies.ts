@@ -100,7 +100,7 @@ export const frequencies = [
   ),
   track(
     'Through the Other Side',
-    '03 · Two voices trading places',
+    '02 · Two voices trading places',
     'Split horizon',
     {
       sky: 'Nebula',
@@ -151,7 +151,7 @@ export const frequencies = [
   ),
   track(
     'The Spores Have Clocks',
-    '04 · Polyrhythm in the undergrowth',
+    '03 · Polyrhythm in the undergrowth',
     'Clockwork spores',
     {
       sky: 'Moonlight',
@@ -197,7 +197,7 @@ export const frequencies = [
   ),
   track(
     'Garden on the Switchboard',
-    '06 · Concrete in bloom',
+    '04 · Concrete in bloom',
     'Signal garden',
     {
       region: 'Power station',
@@ -256,7 +256,7 @@ export const frequencies = [
   ),
   track(
     'The Choir below the Dam',
-    '08 · Parallel fifths in a concrete hall',
+    '05 · Parallel fifths in a concrete hall',
     'The long aisle',
     {
       region: 'Power station',
@@ -293,7 +293,7 @@ export const frequencies = [
   ),
   track(
     'Lanterns after Rain',
-    '09 · Woodblock and response',
+    '06 · Woodblock and response',
     'River lanterns',
     {
       region: 'Bamboo grove',

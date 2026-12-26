@@ -1,9 +1,11 @@
 import type { ReelCue, ReelScene } from './reels'
+import type { Settings } from './settings'
 import { dissolve, shoot } from './shoot'
+import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
 
 // Each of these has turned up where it does not belong: a hotel pool in the
-// snow, a rowing boat on a burning lake. The pictures are set in bank14. The
+// snow, a stag in an upside-down meadow. The pictures are set in bank14. The
 // river stays low under the instruments, which share one G.
 const lost = shoot(
   {
@@ -24,8 +26,7 @@ const lost = shoot(
  * after the snow, and that takes two. */
 const stay = (bpm: number, bars: number, out = 1) =>
   dissolve((bars * 240) / bpm, (out * 240) / bpm)
-/** The same bars, then down to black and up again. In a morph from or to
- * faster water the lava would speed up and flash. */
+/** Hide the cut between the pool, the inverted frame and the close views. */
 const dark = (bpm: number, bars: number): SlideOptions => ({
   mode: 'Fade',
   hold: (bars * 240) / bpm,
@@ -162,4 +163,18 @@ export const scenes: ReelScene[] = [
   ),
 ]
 
-export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
+/** Three scenes start away from their picture, and the camera takes the whole hold to arrive in it. */
+const arrive = (patch: Partial<Settings>, move: Partial<ShotMove>): Partial<ReelCue> => ({
+  patch,
+  shot: { target: 'View', strength: 0, across: 0, push: 0, yaw: 0, tilt: 0, ease: 100, start: 0, finish: 100, ...move },
+})
+const moves: Record<string, Partial<ReelCue>> = {
+  // Back away from the pool until the striped parasol fills the top of the frame.
+  'Open All Winter': arrive({ frameRadius: 6 }, { push: -50 }),
+  // Descend from above the boulders to their reflections at the waterline.
+  'The Five-Second Rule': arrive({ framePitch: 8, frameRadius: 2 }, { push: 25, tilt: -16 }),
+  // Let the nearer poppy heads cross the fall.
+  'Someone Is Keeping Count': arrive({ frameYaw: -22.8 }, { yaw: -10 }),
+}
+
+export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit, ...moves[name] }))

@@ -1,7 +1,7 @@
 import type { Settings } from './settings'
 import type { ReelScene } from './reels'
 
-// Four beats per bar. The eight shots, including their exits, span forty bars.
+// Four beats per bar. The five shots, including their exits, span 25 bars.
 // The gallery and tour play the same patches and use the same camera marks.
 const tempo = 75
 const bar = 240 / tempo
@@ -160,7 +160,7 @@ export const manitoba: ReelScene[] = [
   },
   {
     name: 'The Lake Keeps Minutes',
-    description: 'Reel 03 · Silver emulsion',
+    description: 'Reel 02 · Silver emulsion',
     note: 'The banks freeze first. In the gaps between the ribs of ice a thin current keeps running.',
     options: {
       ...reel,
@@ -250,7 +250,7 @@ export const manitoba: ReelScene[] = [
   },
   {
     name: 'Warm Earth at Station Four',
-    description: 'Reel 04 · The thermal recorder',
+    description: 'Reel 03 · The thermal recorder',
     note: 'The microphone went into the clay. Each bubble leaves a ring where the needle ought to be.',
     options: {
       ...reel,
@@ -309,7 +309,7 @@ export const manitoba: ReelScene[] = [
   },
   {
     name: 'Seven Names Under Water',
-    description: 'Reel 06 · The drowned register',
+    description: 'Reel 04 · The drowned register',
     note: 'Seven pale bells move across the submerged ledger. Their long threads curl back on themselves.',
     options: {
       ...reel,
@@ -386,7 +386,7 @@ export const manitoba: ReelScene[] = [
   },
   {
     name: 'The Field Without Us',
-    description: 'Reel 08 · Unmarked leader',
+    description: 'Reel 05 · Unmarked leader',
     note: 'The camera is back at the survey site. In place of the sun there is a moon and a stripe of green light.',
     options: {
       ...reel,

@@ -524,7 +524,7 @@ export const broward: ReelScene[] = [
   },
   {
     name: 'Dial Tone at Sunrise',
-    description: 'Line 08 · Return to the motel',
+    description: 'Line 07 · Return to the motel',
     note: 'Back by the pool, peach light slides over the water. A flock heads east before the phone rings again.',
     options: {
       ...motel,

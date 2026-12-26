@@ -1,6 +1,6 @@
 # A garden on the spillway
 
-Open **The All-Night Substation**. Under **World → Growth & vines → Branching vines & roots**, choose **Lamp garden** and press **Restart scene & growth**. Watch the concrete pier to the right of the falls. Over 16 seconds the stem climbs the lamp beam and opens a flower below the shade.
+Open **The Third Shift**. Under **World → Growth & vines → Branching vines & roots**, choose **Lamp garden** and press **Restart scene & growth**. Watch the concrete pier between the lamps and the falls. Over 16 seconds the stem climbs the lamp beam and opens a flower below the shade.
 
 ![A flowering vine on the mossy spillway pier beside the lamp, with the station windows lit behind it](media/lamp-garden.webp)
 
@@ -8,7 +8,7 @@ Turn **Growth on buildings** down to remove the moss and lichen on the pier. Lea
 
 | Recipe | Try it in | What to watch |
 | --- | --- | --- |
-| Lamp garden | The All-Night Substation | A first climb, then shorter waves of new leaves beside the lights |
+| Lamp garden | The Third Shift | A first climb, then shorter waves of new leaves beside the lights |
 | Maidenhair | Hidden Sanctuary | Splash beside the bank to open extra green shoots |
 | Fig roots | The Sunken Forum | Scrub **Growth progress** to follow thick roots splitting down a pillar |
 | Rain bells | Hidden Sanctuary | Amber flowers open and retreat on a 24-second loop |
@@ -31,7 +31,7 @@ Start with the scene and recipe in the table. In **Motion**, set **Camera path**
 
 | Setting | Lamp garden | Rain bells |
 | --- | --- | --- |
-| Scene and terrain seed | The All-Night Substation · 91 | Hidden Sanctuary · 445 |
+| Scene and terrain seed | The Third Shift · 91 | Hidden Sanctuary · 445 |
 | Target X, height, Z in metres | 3.41, 6.33, −2.58 | −4.25, 6.10, −1.34 |
 | View distance, azimuth, elevation | 3.50 m, −20°, 5° | 2.70 m, 61°, 1° |
 | Field of view | 45° | 40° |

@@ -169,7 +169,7 @@ export const starwood: ReelScene[] = [
   ),
   journey(
     'The Drowned Forge',
-    'III · Beneath the mountain',
+    'II · Beneath the mountain',
     'The flood reached the casting floor a hundred winters ago. Far under the mountain the bellows still breathe, and the river still swings the hammer.',
     'The long aisle',
     {
@@ -351,7 +351,7 @@ export const starwood: ReelScene[] = [
   ),
   journey(
     'The Red Mountain',
-    'V · A river of fire',
+    'III · A river of fire',
     'At the spring where the river was born, the rock splits open. Fire pours down the old watercourse.',
     'Deep current',
     {

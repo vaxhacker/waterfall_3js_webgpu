@@ -37,7 +37,7 @@ const blank = shoot(
 export const idleTour: ReelScene[] = [
   blank(
     'Somebody Left the Lights On',
-    'III · Night flight',
+    'I · Night flight',
     'Flying saucers circle the city. The light from their ports skims the water beneath the fall.',
     'Clockwork spores',
     {
@@ -83,7 +83,7 @@ export const idleTour: ReelScene[] = [
   ),
   blank(
     'Three Windows Past Midnight',
-    'IV · Four-space',
+    'II · Four-space',
     'Three picture tubes watch the same cube turn. Read the delay from left to right in their reflections.',
     'Drones',
     {
@@ -146,7 +146,7 @@ export const idleTour: ReelScene[] = [
   ),
   blank(
     'Rain on the Desktop',
-    'V · Bubbles',
+    'III · Bubbles',
     'Transparent shells bend the falls and catch the sun along the edge. Follow the small bubbles through the large ones.',
     'Signal garden',
     {
@@ -199,7 +199,7 @@ export const idleTour: ReelScene[] = [
   ),
   blank(
     'Nobody at the Terminal',
-    'VIII · The night shift',
+    'IV · The night shift',
     'A pale blue wire frame turns through a slow field of stars. Watch the falling water through the glass.',
     'Night relay',
     {
