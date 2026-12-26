@@ -411,7 +411,10 @@ async function checkDucking(page) {
     const { createStudio, soundLibrary, Sidechain, named, liveSettings, chainPresets, addChainRoutes } =
       window.mixes
     const rate = 32000
-    const ctx = new OfflineAudioContext(4, 6 * rate, rate)
+    // The first Field player fades in over the substitute. The second joins
+    // the shared loop at full gain. Let them settle before comparing levels.
+    const preroll = 1
+    const ctx = new OfflineAudioContext(4, (preroll + 6) * rate, rate)
     const sink = ctx.createChannelMerger(4)
     sink.connect(ctx.destination)
     const library = soundLibrary(ctx)
@@ -444,15 +447,15 @@ async function checkDucking(page) {
     }
     const key = ctx.createOscillator()
     key.frequency.value = 900
-    key.start(0.5)
-    key.stop(1.7)
+    key.start(preroll + 0.5)
+    key.stop(preroll + 1.7)
     const chain = new Sidechain(
-      () => (ctx.currentTime < 4 ? key : decks[1].output),
+      () => (ctx.currentTime < preroll + 4 ? key : decks[1].output),
       () => duck,
     )
     await chain.connect('Mix')
     function tick(time) {
-      const s = time < 4 ? duck : feedback
+      const s = time < preroll + 4 ? duck : feedback
       chain.tick(s, 0.04)
       const live = liveSettings(s, { signalTime: time, time }, chain.value)
       decks[0].update(14, 8, base, time)
@@ -460,8 +463,10 @@ async function checkDucking(page) {
       for (const deck of decks) deck.schedule(time)
     }
     tick(0)
+    await Promise.all(decks.map((deck) => deck.ready))
+    if (decks.some((deck) => deck.readField()?.state !== 'loop')) throw Error('Talk-over needs both Field players')
     const pauses = []
-    for (let i = 1; i < 150; i++)
+    for (let i = 1; i < (preroll + 6) * 25; i++)
       pauses.push(
         ctx.suspend(i / 25).then(async () => {
           try {
@@ -480,7 +485,7 @@ async function checkDucking(page) {
         let total = 0
         for (const ear of [0, 1]) {
           const pair = buffer.getChannelData(offset + ear)
-          for (let i = start * rate; i < end * rate; i++) total += pair[i] ** 2
+          for (let i = (preroll + start) * rate; i < (preroll + end) * rate; i++) total += pair[i] ** 2
         }
         return total
       })
@@ -488,7 +493,7 @@ async function checkDucking(page) {
     }
     let peak = 0
     for (const ear of [2, 3])
-      for (const x of buffer.getChannelData(ear).subarray(rate * 4)) peak = Math.max(peak, Math.abs(x))
+      for (const x of buffer.getChannelData(ear).subarray(rate * (preroll + 4))) peak = Math.max(peak, Math.abs(x))
     return { before: delta(0.25, 0.45), during: delta(1, 1.6), after: delta(3.6, 3.96), peak }
   })
   console.log('Talk-over change (dB) and feedback peak', report)

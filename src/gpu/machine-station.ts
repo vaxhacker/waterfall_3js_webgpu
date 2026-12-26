@@ -31,43 +31,6 @@ import {
 
 const { sin, cos } = Math
 
-// Locking shoes clasp both faces of the outer race. The first few plates
-// can be fitted separately. At eight the shoes close into a complete ring.
-export function shutters({ disc, torus, panel, beam, preview }: Shop, s: Settings, p: Point) {
-  const r = s.machineIris
-  const count = Math.round(s.machineArmor)
-  const step = tau / Math.max(count, 8)
-  disc(add(p, front, -0.13 * r), 1.11 * r, 0.19 * r, steel, 56)
-  for (const k of [1.13, 0.82, 0.57])
-    torus(add(p, front, 0.12 * r), k * r, 0.046 * r, k > 0.9 ? chrome : iron)
-  torus(add(p, front, 0.24 * r), 0.486 * r, 0.019 * r, lamp)
-  for (let i = 0; i < count; i++) {
-    const a = Math.PI / 2 + (i - (count - 1) * 0.5) * step
-    const depth = i % 3 === 0 ? 0.039 : 0
-    const at = (x: number, y: number, d: number) =>
-      add(p, [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a), d + depth], r)
-    const h = step * 0.84 * r
-    const finish = i % 4 === 1 ? armor : i % 2 ? chalk : steel
-    panel(at(0.995, 0, 0.106), 0.47 * r, h, 0.36 * r, finish, a - 0.105)
-    panel(at(1.069, -0.012, 0.293), 0.263 * r, 0.79 * h, 0.058 * r, iron, a)
-    panel(at(1.09, -0.01, 0.339), 0.184 * r, 0.68 * h, 0.061 * r, finish, a)
-    panel(at(0.765, 0, 0.173), 0.3 * r, 0.6 * h, 0.244 * r, steel, a - 0.27)
-    beam(at(0.94, 0.015, 0.342), at(0.655, 0.083, 0.344), 0.064 * r, 0.046 * r, chrome, 0.047 * r)
-    disc(at(0.864, 0, 0.367), 0.067 * r, 0.047 * r, iron, 10)
-    disc(at(0.864, 0, 0.395), 0.039 * r, 0.023 * r, i % 3 ? chrome : lamp, 8)
-    if (i % 2 === 0) {
-      panel(at(1.26, -0.004, 0.068), 0.21 * r, 0.45 * h, 0.31 * r, steel, a)
-      panel(at(1.29, -0.004, 0.237), 0.067 * r, 0.32 * h, 0.037 * r, i % 4 ? steel : beacon, a)
-      panel(at(1.07, 0.009, 0.375), 0.084 * r, 0.61 * h, 0.017 * r, caution, a)
-    } else {
-      for (const k of [-1, 0, 1])
-        panel(at(1.093, k * step * 0.118, 0.375), 0.119 * r, 0.019 * r, 0.022 * r, k ? hose : lamp, a)
-    }
-    if (!preview)
-      for (const k of banks) disc(at(0.984, k * step * 0.31, 0.302), 0.018 * r, 0.048 * r, chrome, 6)
-  }
-}
-
 function aerial({ rod, block }: Shop, p: Point, h: number) {
   rod(p, add(p, up, h), 0.052, iron, 6)
   rod(p, add(p, up, h * 0.57), 0.096, steel, 7)
@@ -148,16 +111,6 @@ export function pylons(kit: Shop, s: Settings) {
       block(x + side * dx, top * 0.5 - 1.6, z, 1.76, top + 3.2, 4.7, concrete)
       block(x + side * dx, top - 0.51, z + 2.37, 1.42, 0.29, 0.14, glass)
       if (i % 2) aerial(kit, point(dx, top, z), 1.93)
-    }
-    // Tension rods tie the nearest tower shoulders to the iris bearing.
-    if (s.machineIris > 0) {
-      const r = s.machineIris
-      for (const k of banks) {
-        const pin: Point = [axis + side * 0.86 * r, 6.5 + (0.63 + 0.28 * k) * r, -3.4 + 0.2 * r]
-        const support = point(-1.87, h * (0.56 + k * 0.21), -2.28)
-        rod(pin, support, 0.218, iron)
-        rod(add(pin, front, 0.36), add(support, front, 0.36), 0.081, chrome)
-      }
     }
   }
 }

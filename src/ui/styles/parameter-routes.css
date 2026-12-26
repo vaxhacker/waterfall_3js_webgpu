@@ -1,53 +1,46 @@
+/* An insert preview hides the mix slider. Rotary controls draw their own faces. */
+:host { display: var(--rack-context, block); }
 .channels button {
-  font: 600 10px system-ui;
-  border: 1px solid #ffffff42;
-  border-radius: 5px;
   flex: none;
+  box-sizing: border-box;
   height: 19px;
   width: 19px;
-  cursor: pointer;
-  background: #0b141893;
-  color: #c5d5d8;
+  font: 700 10px/1 ui-monospace, monospace;
   padding: 0;
-}
-.channels button[aria-pressed='true'] {
-  background: var(--signal);
-  border-color: var(--signal);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--signal) 45%, transparent);
-  color: #0b1514;
-}
-.channels button:hover {
-  border-color: white;
-}
-.channels button[data-idle] {
-  opacity: .45;
-}
-.channels button[aria-disabled=true] {
-  cursor: default;
-  border-color: #ffffff42;
-}
-.amount .links { margin: 10px 0 0; justify-content: space-between; }
-.link-toggle {
-  padding: 5px 12px;
-  border: 1px solid #91c5ca66;
-  background: #91c5ca14;
-  color: inherit;
   cursor: pointer;
-  border-radius: 5px;
-  font: inherit;
-  min-height: 30px;
 }
-.amount > .row strong { flex: 1; overflow-wrap: anywhere; }
+/* A host can resize sockets via ::part, but every panel uses the same keys.
+   Important declarations inside the shadow root protect the face only. */
+@media (forced-colors:none) {
+  .channels button[data-bit] {
+    --aqua: #70f1da;
+    color: var(--signal) !important;
+    border: 1px solid #040607 !important;
+    border-radius: 4px !important;
+    background: linear-gradient(#353b41, #171a1e) !important;
+    box-shadow: inset 0 1px #ffffff42, inset 0 -2px #0007 !important;
+    text-shadow: 0 1px #000 !important;
+  }
+  .channels button[data-bit][aria-pressed=true] {
+    color: #090d0d !important;
+    background: var(--signal) !important;
+    box-shadow: inset 0 -3px #0004, inset 0 1px #ffffffb0 !important;
+    text-shadow: none !important;
+  }
+  .channels button[data-bit]:is(:hover,[aria-expanded=true]) {
+    filter: brightness(1.25);
+    border-color: #ffcd79 !important;
+  }
+  .channels button[data-bit]:focus-visible {
+    filter: brightness(1.5);
+    text-decoration: underline;
+  }
+}
+.channels button[data-idle] { opacity: .5; }
+.channels button[aria-disabled=true] { cursor: default; }
+.channels button[aria-pressed=true]:not(.sidechain) { touch-action: pan-y; cursor: ew-resize; }
+.amount .links { margin: 6px 0 0; justify-content: space-between; flex-wrap: wrap; }
 .amount:not([popover]) { max-width: 100%; }
-.channels .sidechain {
-  color: var(--signal);
-  font-size: 10px;
-  line-height: 1;
-}
-.channels button[aria-expanded='true'] {
-  outline: 1px solid var(--signal);
-  outline-offset: 1px;
-}
 .map {
   display: grid;
   place-items: center;
@@ -98,39 +91,19 @@
   width: 20px;
   height: 21px;
   min-width: 0;
-  border: 1px solid transparent;
-  font-size: 10px;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--signal) 62%, #f2f4ff);
-  background: transparent;
-  border-radius: 2px;
-}
-.letters .sidechain {
-  flex-basis: 24px;
   font-size: 10px;
 }
+.letters .sidechain { flex-basis: 24px; }
 .amount {
   inset: auto;
   margin: 0;
-  box-sizing: border-box;
-  width: min(249px, 100vw - 16px);
-  padding: 9px 11px;
+  width: min(284px, 100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  color: var(--desk-field-ink, #e6f2f2);
-  background: var(--desk-field-bg, #12232e);
-  box-shadow: 0 13px 35px #0007;
-  font-size: var(--ui-detail, 12px);
 }
-.amount .row {
-  margin-bottom: 7px;
-}
-.channels button[aria-pressed=true]:not(.sidechain) { touch-action: pan-y; cursor:ew-resize; }
-.channels .sidechain[aria-pressed=false] { opacity:.63; }
-.amount .row strong { font-size:12px; }
-.amount .row.links { margin:3px 0 0; }
-.amount .links small { font-size:11px; }
-:host { display: var(--rack-context, revert); }
+.amount .route-title { margin-bottom: 7px; }
+.amount .route-title .map.route-key { order: 1; padding: 0; min-height: 25px; }
+.amount route-range { margin-top: 5px; }
+.amount .links small { font-size: 11px; }

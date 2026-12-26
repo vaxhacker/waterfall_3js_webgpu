@@ -136,25 +136,13 @@ Check the level of the water against the ladders and tile courses. The Other End
 </details>
 
 <details>
-<summary><strong>Machine Garden</strong> · 6 scenes</summary>
+<summary><strong>Machine Garden</strong> · 3 scenes</summary>
 
-Look for the radial ribs, lens supports, turbine openings and the repair platforms on both banks. The two welding arcs light the machinery in Weld Light.
+Look for the radial ribs and repair platforms on both banks. The two welding arcs light the machinery in Weld Light.
 
 **315 · [The Singing Spine](https://thewaterfall.co/#p=1p41voa)**
 
 ![The Singing Spine, 1.1.2 on the left and 1.2 on the right](comparisons/315.webp)
-
-**316 · [Amber Lens](https://thewaterfall.co/#p=vkkcm4)**
-
-![Amber Lens, 1.1.2 on the left and 1.2 on the right](comparisons/316.webp)
-
-**317 · [The Brine Organ](https://thewaterfall.co/#p=1w09kx3)**
-
-![The Brine Organ, 1.1.2 on the left and 1.2 on the right](comparisons/317.webp)
-
-**318 · [Salvage Weather](https://thewaterfall.co/#p=1i90reu)**
-
-![Salvage Weather, 1.1.2 on the left and 1.2 on the right](comparisons/318.webp)
 
 **319 · [Weld Light](https://thewaterfall.co/#p=vvatod)**
 

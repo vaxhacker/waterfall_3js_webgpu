@@ -1,3 +1,5 @@
+import type { Action } from './lisp-panel'
+import type { StudioHost } from './lisp-studio'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import type { EditHistory } from '../sim/edit-history'
@@ -18,6 +20,7 @@ import type { Field } from './fields'
 import { waterfall } from './falls-text'
 import { SceneLisp, type Answer, type AppView } from './scene-lisp'
 import { KeepInView } from './keep-in-view'
+import { examples } from './lisp-help'
 import { allFields } from './lisp-names'
 import { AnswerFeed, type LispAnswer } from './lisp-answer'
 import type { GlideEdit } from './setting-glides'
@@ -72,9 +75,11 @@ function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, s
 /** One conversation for the page. Closing or hiding the window keeps it. */
 let lisp: SceneLisp | undefined
 let entries: readonly Entry[] = []
+let dismissed = false
 let typed: readonly string[] = []
 /** The scene or tour that the local names belong to. */
 let opened: object | undefined
+let cueOwner: object | undefined
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp(store)
@@ -95,7 +100,7 @@ function language() {
 /** Only answers show these. They look for themselves what is new, so the prompt
  * is not drawn again with every picture of the scene. */
 const followed = {
-  live: { attribute: false }, pins: { attribute: false }, sceneName: { attribute: false }, running: { type: Boolean },
+  hostApp: { attribute: false }, live: { attribute: false }, pins: { attribute: false }, sceneName: { attribute: false }, running: { type: Boolean },
   readTime: { attribute: false }, meters: { attribute: false }, sampleRate: { attribute: false },
 }
 
@@ -111,6 +116,7 @@ class LispListener extends LitElement {
   static override properties = {
     ...followed, settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true }, answers: { state: true },
   }
+  declare hostApp: StudioHost | undefined
   /** The saved values of the scene being edited. */
   declare settings: Settings
   /** The scene as it is right now, with everything that moves it. */
@@ -144,7 +150,8 @@ class LispListener extends LitElement {
   }
   private get app(): AppView {
     const { noHdr, history, moving } = this
-    return { noHdr, history, moving, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
+    const instances = new Map([...this.feed.panels].map(([id, p]) => [id, p.view.panel.title]))
+    return { instances, clock: this.hostApp?.clock(), tours: this.hostApp?.tours, noHdr, history, moving, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
   }
   private get prompt() {
     return this.renderRoot.querySelector<CommandPrompt>('command-prompt')
@@ -178,6 +185,7 @@ class LispListener extends LitElement {
 
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const { settings: base, live: settings = base, pins, sceneName, running, readTime, meters, sampleRate } = this
+    this.feed.hostApp = this.hostApp
     this.feed.publish({ base, settings, pins, sceneName, running, readTime, meters, sampleRate })
     return [...changed.keys()].some((key) => !(key in followed))
   }
@@ -188,28 +196,35 @@ class LispListener extends LitElement {
    * closed. So look before every use, and don't wait to be told. */
   private catchUp() {
     const now = this.readOpened?.()
-    if (now === opened || !now) return
-    language().leave()
+    const cue = this.hostApp?.clock().owner
+    if (now && now !== opened) language().leave()
+    else if (cueOwner && !cue) language().endTour()
+    else if (cue && cue !== cueOwner) language().nextCue()
+    cueOwner = cue
     opened = now
   }
 
-  private async enter(input: string) {
+  private async enter(input: string, instance?: Action['state']) {
     this.catchUp()
-    if (typed.at(-1) !== input) typed = [...typed, input]
+    if (!instance && typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
-    const answer = running.run(input, this.settings, this.app)
+    const answer = running.run(input, this.settings, { ...this.app, instance })
     entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
     this.answers = entries
     this.carryOut(answer)
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
-    this.sight.follow()
+    if (answer.focusPanel !== undefined)
+      this.feed.panels.get(answer.focusPanel)?.scrollIntoView({ block: 'center' })
+    else if (!instance) this.sight.follow()
   }
-  private carryOut({ visit, patch, glides, windows, travel, bye }: Answer) {
+  private carryOut({ visit, patch, glides, windows, travel, bye, playback }: Answer) {
+    if (playback) this.hostApp?.playback(playback)
     if (visit !== undefined) {
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
       // The line left the old names behind itself. Those it has now are for this scene.
       opened = this.readOpened?.()
+      cueOwner = undefined
     }
     const keys = Object.keys(patch)
     if (glides.size) emit<GlideEdit>(this, 'glide-settings', { glides, ...(keys.length && { now: patch }) })
@@ -224,6 +239,7 @@ class LispListener extends LitElement {
   private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
+    if (event.composedPath().some(node => node instanceof HTMLElement && node.localName === 'lisp-panel')) return
     const pressed = event.composedPath().some((node) => node instanceof HTMLElement && node.matches('button, input, select, label'))
     // A selection inside a shadow root counts as collapsed, but has its text.
     if (!pressed && !document.getSelection()?.toString()) this.prompt?.focus({ preventScroll: true })
@@ -232,6 +248,7 @@ class LispListener extends LitElement {
   /** After turning a control one can simply type on. Its arrows and a space that
    * presses it stay its own, and so does a field for text. */
   private readonly typeOn = (event: KeyboardEvent) => {
+    if (event.composedPath().some(node => node instanceof HTMLElement && node.localName === 'lisp-panel')) return
     const { key, ctrlKey, metaKey, altKey } = event, [on] = event.composedPath()
     const own = on instanceof HTMLInputElement ? on.type !== 'range' : !(on instanceof HTMLButtonElement)
     if (own || key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey || event.isComposing) return
@@ -247,7 +264,17 @@ class LispListener extends LitElement {
     return html`<div class="screen" @click=${this.aim} @keydown=${this.typeOn}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${settingsCount} settings.<br>Type (help) for help, (bye) to quit.</p>
-      <command-log .entries=${this.preview ? [] : this.answers} .prompt=${prompt} .draw=${this.draw} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
+      ${this.preview || dismissed || this.answers.length || this.text ? nothing : html`
+        <div class="starter">
+          <button @click=${() => this.prompt?.put(examples.column!)}>Try a flow slider and Surge button</button>
+          <button aria-label="Dismiss example" @click=${() => {
+            dismissed = true
+            this.requestUpdate()
+            this.prompt?.focus()
+          }}>×</button>
+          <span>Press Enter to build the panel.</span>
+        </div>`}
+      <command-log @lisp-action=${({ detail }: CustomEvent<Action>) => this.enter(detail.code, detail.state)} .entries=${this.preview ? [] : this.answers} .prompt=${prompt} .draw=${this.draw} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
       <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .closers=${closers} .pair=${pairAt} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}

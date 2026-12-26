@@ -1,3 +1,4 @@
+import { checkRouteDisplay } from './route-display.mjs'
 import assert from 'node:assert/strict'
 
 /** Use the production signal clock and mapping functions. No generator,
@@ -180,6 +181,7 @@ export async function checkLfoStudio(page) {
     assert.equal((await state('routeRanges')).rateB[1].min,12)
     await lower.press('Home')
     assert.equal((await state('routeRanges')).rateB[1].min,.01)
+    await checkRouteDisplay(rack.locator('.amount'), '-100%')
     await shell.screenshot({ path: '.cache/lfo-range.png' })
     await amount.press('Escape')
     assert.equal((await state('routeAmounts')).rateB[1], -1)
@@ -216,6 +218,11 @@ export async function checkLfoStudio(page) {
         await button('Edit LFO D').click()
         assert.ok(await slider('Depth', voice('D')).isVisible())
         await shell.screenshot({ path: '.cache/lfo-phone.png' })
+        await button('Edit LFO B').click()
+        await rate.click()
+        await rate.click()
+        await checkRouteDisplay(rack.locator('.amount'), '-100%')
+        await button('Disconnect').click()
       }
     }
     // A visible unpatched rack reads the supplied clock. Pausing, reducing

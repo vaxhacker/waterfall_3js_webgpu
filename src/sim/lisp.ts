@@ -161,57 +161,6 @@ export function read(text: string): Value[] {
   while (open.outer) close(open.outer)
   return top
 }
-/** Where the caret is: the word or text it is in, and what stands before it in
- * the same parentheses. */
-export interface Place {
-  readonly from: number
-  readonly to: number
-  /** The part of it before the caret. */
-  readonly typed: string
-  /** Set inside quotes. Text at the end of a line may still be open. */
-  readonly text: 'open' | 'closed' | undefined
-  /** After ' or #', where a name is meant and not its value. */
-  readonly marked: boolean
-  readonly before: readonly string[]
-  readonly nested: boolean
-  /** In a list that has a ', or in one inside it. Nothing there is a call. */
-  readonly quoted: boolean
-  /** The parentheses around these, outermost first. */
-  readonly outer: readonly Around[]
-}
-/** What stands before a list, in the parentheses around it. */
-export interface Around {
-  readonly before: readonly string[]
-  /** The list has a '. */
-  readonly quoted: boolean
-}
-/** Undefined inside a comment. */
-export function placeAt(source: string, caret: number): Place | undefined {
-  const outer: Around[] = []
-  let before: string[] = []
-  /** The ' or #' right before. A #'(lambda) is still code. */
-  let quote = ''
-  const here = (from: number, to: number, text?: Place['text']): Place =>
-    ({ from, to, typed: source.slice(from, caret), text, marked: !!quote, before, nested: outer.length > 0, quoted: outer.some(({ quoted }) => quoted), outer })
-  for (const { 0: all, 1: string, 2: mark, 3: word, index } of source.matchAll(token)) {
-    if (index >= caret) break
-    const end = index + all.length
-    if (string !== undefined) {
-      const closed = all.length === string.length + 2
-      if (!closed || caret < end) return here(index + 1, closed ? end - 1 : caret, closed ? 'closed' : 'open')
-      before.push(all)
-    } else if (word !== undefined) {
-      if (caret <= end) return here(index, end)
-      before.push(word)
-    } else if (mark === '(') {
-      outer.push({ before, quoted: quote === "'" })
-      before = []
-    } else if (mark === ')') before = [...outer.pop()?.before ?? [], '()']
-    else if (all.startsWith(';') && caret <= end) return undefined
-    quote = mark?.endsWith("'") ? mark : ''
-  }
-  return here(caret, caret)
-}
 /** (1 . 2) is a pair. (1 . (2 3)) is the list (1 2 3). */
 function joined(list: readonly Value[]): Value {
   const dot = list.findIndex((item) => isName(item) && item.text === '.')
@@ -526,7 +475,39 @@ export class Lisp<View = unknown> {
   /** Explicit writes count even if a different tab removed the same value. */
   readonly written = new Set<string>()
   private readonly globals: Scope = { values: new Map(), above: undefined }
-  private readonly locals: Scope = { values: new Map(), above: this.globals }
+  // Keep these frames stable. Closures refer to the frames, even when a new
+  // cue or scene has replaced their contents. Only globals go to storage.
+  private readonly session: Scope = { values: new Map(), above: this.globals }
+  private readonly tour: Scope = { values: new Map(), above: this.session }
+  private readonly scene: Scope = { values: new Map(), above: this.tour }
+  private readonly locals: Scope = { values: new Map(), above: this.scene }
+  private touring = false
+  private app: Scope | undefined
+  private get frames() {
+    return new Map<string, Scope>([
+      ...(this.app ? [[':app', this.app] as const] : []),
+      [':cue', this.locals], [':scene', this.scene],
+      [':tour', this.tour], [':session', this.session], [':global', this.globals],
+    ])
+  }
+  context(values?: Map<string, Value>, touring = false) {
+    this.touring = touring
+    this.app = values ? { values, above: undefined } : undefined
+  }
+  variables(level?: string) {
+    if (level && !this.frames.has(level)) throw Error('That scope is unavailable here. Try (help "scopes").')
+    return [...this.frames].flatMap(([key, frame]) => level && key !== level ? [] :
+      [...frame.values.keys()].map(name => ({ name, level: key })))
+  }
+  nextCue() {
+    this.locals.values.clear()
+    this.scene.values.clear()
+  }
+  endTour() {
+    for (const [name, value] of this.tour.values) this.gone.set(name, value)
+    this.tour.values.clear()
+    this.locals.values.clear()
+  }
   /** Locals of scenes before this one, to say where they went. */
   private readonly gone = new Map<string, Value>()
   /** Scopes that several saved functions or globals use, by their mark. */
@@ -537,7 +518,8 @@ export class Lisp<View = unknown> {
   /** `isPlace` tells which names of the world (setf) can change. `isTaken` tells
    * which of them make no new variable, because (setq flow 18) means (flow 18). */
   constructor(private readonly world: World<View>, private readonly isPlace: (name: string) => boolean = () => false,
-    private readonly isTaken: (name: string) => boolean = () => false) {}
+    private readonly isTaken: (name: string) => boolean = () => false,
+    private readonly syntax?: (name: string, args: readonly Value[]) => Value | undefined) {}
 
   /** The value of the last form. `after` hears about each one in turn. */
   run(program: readonly Value[], after?: (form: Value, value: Value, view: View | undefined) => void): Value {
@@ -564,16 +546,20 @@ export class Lisp<View = unknown> {
   }
   /** What (setq) made at the prompt, for this scene. */
   get localNames(): readonly string[] {
-    return [...this.locals.values.keys()]
+    return [...new Set(this.variables().filter(v => v.level !== ':global').map(v => v.name))]
   }
   /** Another scene is here, and the locals go with the last one. */
   leave() {
-    for (const [name, value] of this.locals.values) this.gone.set(name, value)
-    this.locals.values.clear()
+    for (const frame of [this.locals, this.scene, this.tour])
+      for (const [name, value] of frame.values) this.gone.set(name, value)
+    this.touring = false
+    this.nextCue()
+    this.endTour()
   }
   /** Whether there was anything by that name. */
   forget(name: string) {
-    return [this.functions, this.globals.values, this.locals.values].map((names) => names.delete(name)).includes(true)
+    const frame = this.find(name, this.locals)
+    return frame ? frame.values.delete(name) : this.functions.delete(name)
   }
   /** Everything a line can change, for putting it back. A function can wait in
    * a list, or in what another function remembers. */
@@ -585,8 +571,7 @@ export class Lisp<View = unknown> {
       all.add(values)
       for (const value of values.values()) left.push(value)
     }
-    look(this.globals.values)
-    look(this.locals.values)
+    for (const frame of this.frames.values()) look(frame.values)
     for (let value = left.pop(); value !== undefined; value = left.pop()) {
       if (!value || typeof value !== 'object' || seen.has(value)) continue
       seen.add(value)
@@ -634,7 +619,7 @@ export class Lisp<View = unknown> {
   references(made: Lambda, visit: (word: Name, home: ReadonlyMap<string, Value> | undefined, namedCall: boolean) => void) {
     freeNames(asTyped(made)[0], made.body, (word, _, called) => {
       const at = this.find(word.text, made.scope)
-      const home = at === this.locals || at === this.globals ? undefined : at?.values
+      const home = !at || [...this.frames.values()].includes(at) ? undefined : at?.values
       // In (list list) a number named list supplies the argument, while
       // the operator still calls the built-in. A lambda supplies both.
       const namedCall = !!(called && home && !callable(home.get(word.text)) && this.has(word.text))
@@ -695,15 +680,19 @@ export class Lisp<View = unknown> {
     return { params: names, defaults, body, scope, ...(this.restoring && { saved: true }) }
   }
   private find(name: string, scope: Scope | undefined): Scope | undefined {
-    for (let at = scope; at; at = at.above) if (at.values.has(name)) return at
+    for (let at = scope; at; at = at.above) {
+      if (at === this.locals && this.app?.values.has(name)) return this.app
+      if (at.values.has(name)) return at
+    }
   }
   /** Gives a variable a value, and makes it when there is none by that name. */
-  private assign(name: string, value: Value, scope: Scope) {
+  private assign(name: string, value: Value, scope: Scope, temporary = false) {
     this.checkName(name)
     const home = this.find(name, scope)
     if (!home && this.isTaken(name) && !this.trusts(scope)) throw new TakenName(name, value)
-    ;(home ?? this.locals).values.set(name, value)
-    if (home === this.globals) this.written.add(`setq ${name}`)
+    const target = !home || (temporary && home === this.globals) ? this.app ?? (this.touring ? this.tour : this.scene) : home
+    target.values.set(name, value)
+    if (target === this.globals) this.written.add(`setq ${name}`)
     return value
   }
   /** What people saved goes on as it was made. */
@@ -741,6 +730,12 @@ export class Lisp<View = unknown> {
     const { text } = head
     const own = this.made(text, scope)
     if (own) return this.apply(own, args(), `(${text})`)
+    // Expand host syntax in tail position, just like a branch of (if).
+    const expansion = this.syntax?.(text, rest)
+    if (expansion !== undefined) {
+      this.spend(steps / 1000)
+      return new Rest(expansion, scope)
+    }
     if (!this.has(text)) throw this.missing(text, new UnknownName(text, 'function', head))
     return this.call(head, text === 'eq' || text === 'equal' ? this.compared(rest, args()) : args())
   }
@@ -925,7 +920,7 @@ export class Lisp<View = unknown> {
         for (let i = 0; i < (rest.length || 1); i += 2) {
           const name = rest[i]
           if (!isName(name)) throw Error('(setq) looks like (setq n 5).')
-          value = this.assign(name.text, this.value(rest[i + 1] ?? null, scope), scope)
+          value = this.assign(name.text, this.value(rest[i + 1] ?? null, scope), scope, true)
         }
         return value
       }
@@ -943,10 +938,14 @@ export class Lisp<View = unknown> {
         })
       }
       case 'defvar': {
-        if (!isName(first) || rest.length !== 2) throw Error('(defvar) looks like (defvar calm 4).')
+        if (!isName(first) || (rest.length !== 2 && !(rest.length === 4 && isName(more[0]) && more[0].text === ':scope' && isName(more[1]))))
+          throw Error('(defvar) looks like (defvar calm 4).')
+        const level = isName(more[1]) ? more[1].text : ':global'
+        const frame = this.frames.get(level)
+        if (!frame || (!this.touring && (level === ':tour' || level === ':cue'))) throw Error('That scope is unavailable here. Try (help "scopes").')
         this.checkName(first.text)
-        this.globals.values.set(first.text, this.value(second, scope))
-        this.locals.values.delete(first.text)
+        frame.values.set(first.text, this.value(second, scope))
+        if (frame !== this.globals) return first
         // The storage keys still say setq, from when it made globals.
         this.written.add(`setq ${first.text}`)
         return first

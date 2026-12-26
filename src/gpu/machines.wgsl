@@ -1,14 +1,8 @@
-// The tool rotates about a real pin. Sparks are short streaks at successive
-// ages along ballistic paths. Their initial Y encodes time along the streak.
+// Welding sparks are short streaks at successive ages along ballistic paths.
+// Their initial Y encodes time along the streak.
 // displace() runs this same function in shadow, camera and reflection passes.
-fn machineMotion(local:vec3f,finish:f32,normal:bool)->vec3f{
+fn weldSpark(local:vec3f,finish:f32)->vec3f{
   let cycles=g.eye.w*g.machineDrive.w;
-  if(finish<170.){
-    let a=.34*sin(cycles*2.*PI);
-    let pivot=select(g.machineDrive.xyz,vec3f(0.),normal);
-    let q=local-pivot;
-    return pivot+vec3f(q.x*cos(a)-q.y*sin(a),q.y*cos(a)+q.x*sin(a),q.z);
-  }
   let src=g.machinePlan;
   let side=sign(local.x+.72);
   let seed=round(fract(finish)*256.)+49.*side;
@@ -57,12 +51,12 @@ fn machineFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
   let grooves=detail*g.machineSkin.w;
   let bump=vec3f(grain-.5,rust-.5,stain-.5)*detail;
   let rim=1.-sat(dot(n,v));
-  var f=finish;
+  let f=finish;
   if(f<140){
     // Vary film thickness across the shell to break up grazing reflections.
     let bands=sin(56.*q.y+2.8*stain);
     var base=vec3f(.145,.167,.173)+.059*paint;
-    if(f==121||f==125){base=vec3f(.007,.008,.011);}
+    if(f==121){base=vec3f(.007,.008,.011);}
     if(f==122){base=vec3f(.031,.038,.041);}
     if(f==123){base=vec3f(.41,.39,.341)+.125*paint;}
     if(f==126){base=vec3f(.16,.108,.067)+.17*paint;}
@@ -76,7 +70,6 @@ fn machineFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
     let streak=pow(sat(.98*reflected.y-.17*reflected.x),8.);
     var emission=oil*film*(.073*rim*rim+streak*(.09+.31*rim));
     if(f==124){emission+=machineRadiance()*3.41;}
-    if(f==125){emission+=machineRadiance()*.39*rim;}
     if(f==127){
       let beat=.5+.5*cos(1.34*local.z+.94*local.y-g.eye.w*2.*PI*g.machineLight.w);
       emission+=machineRadiance()*(.28+3.5*beat*beat*beat);
@@ -90,8 +83,6 @@ fn machineFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
     let hot=vec3f(1.,.12+.25*heat,.014*heat)*g.machineLight.y*heat*16.;
     return FoundrySurface(vec3f(.02),n,.62,.02,hot);
   }
-  // Reuse the workshop finishes on the swinging forearm and its tool.
-  if(f>=164&&f<170){f=array<i32,6>(140,141,142,144,145,143)[f-164];}
   var base=vec3f(.058,.074,.082);
   var glow=vec3f(0.);
   var rough=.39;

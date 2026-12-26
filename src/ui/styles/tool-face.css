@@ -82,6 +82,13 @@ section {
 }
 slot { display: contents; }
 
+/* Keep the magnified view at its chosen size below a short editor. */
+@container (440px <= width < 594px) {
+  :host([instrument="loupe"]) .face {
+    grid-template-columns: 4fr 5fr;
+    align-items: center;
+  }
+}
 @container (min-width: 594px) {
   .face {
     grid-template: auto 1fr / minmax(0, 0.94fr) minmax(0, 1.06fr);

@@ -38,3 +38,32 @@ size-grip {
 }
 /* Phones zoom in on a field with smaller text. */
 @media (pointer: coarse) { :host { font-size: 16px; } }
+
+.starter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin-top: 10px;
+  padding: 4px 6px 8px 10px;
+  background: var(--command-hover);
+  border-inline-start: 3px solid var(--command-accent);
+}
+.starter button {
+  font: inherit;
+  color: var(--command-accent);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  min-height: 34px;
+}
+.starter button + button { font-size: 20px; color: white; min-width: 34px; text-align: center; text-decoration: none; }
+.starter button:hover { color: white; }
+.starter button:focus-visible { color: var(--command-on-accent); background: var(--command-accent); }
+@media (forced-colors: active) {
+  .starter button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+.starter span { grid-column: 1/-1; color: var(--command-soft); font-size: .9em; }

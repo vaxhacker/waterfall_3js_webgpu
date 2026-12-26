@@ -23,7 +23,7 @@ Three oscillators move the dial, reflecting at both limits. The display reads th
 | --- | --- | --- | --- |
 | The Other End | Fixed star | 8% | A single distant tone in the last lit bay |
 | Reservoir of Air | Wind tunnel | 13% | Air opening out between the suspended spillways |
-| Salvage Weather | Heat lightning | 11% | Flecks of crackle among the machinery |
+| Weld Light | Heat lightning | 11% | Flecks of crackle among the machinery |
 | Blackwater Exchange | Lost convoy | 9% | Two whistles crossing in the colored mist |
 
 These are suggested balances. The scenes retain their original sound.

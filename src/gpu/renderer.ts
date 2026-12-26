@@ -294,7 +294,7 @@ const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.q
 function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
   const plants = (s.foliage || s.poppies) && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
-  const moving = palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
+  const moving = palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive)
   if (!plants && !moving && !(s.poppies && s.poppyNod) && !s.deer) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }

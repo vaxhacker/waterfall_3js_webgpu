@@ -105,7 +105,8 @@ try {
       const box = frame.getBoundingClientRect()
       const overlap = glass.right>box.left && glass.left<box.right && glass.bottom>box.top && glass.top<box.bottom
       const explorer = el.shadowRoot.querySelector('#explorer')?.getBoundingClientRect()
-      const covered = !!explorer && explorer.left < box.right && box.top < explorer.bottom
+      const covered = !!explorer && explorer.left < box.right && box.left < explorer.right &&
+        box.top < explorer.bottom && explorer.top < box.bottom
       const labels = [...panel.shadowRoot.querySelectorAll('.adjust span')]
       const cramped = labels.some(label=>label.scrollWidth>label.clientWidth+1 || label.clientHeight>22)
       return { overlap, covered, cramped, clipped:box.left<0 || box.right>innerWidth || box.top<0 || box.bottom>innerHeight }
@@ -250,24 +251,23 @@ try {
   assert.equal(await glass.count(), 1)
   await button.click()
   assert.equal(await active(), 0)
-  await app.evaluate(async el => {
-    el.explorerOpen = true
-    el.requestUpdate()
-    await el.updateComplete
-  })
+  // Open Explorer using the same control as a visitor. Only a jump
+  // from the foreground Explorer should move the Loupe editor aside.
+  const explorer = app.locator('studio-launch[kind=explorer] button')
+  await explorer.click()
+  await app.locator('studio-window#explorer[front]').waitFor()
   await button.press('ArrowDown')
   await checkPlacement(app)
+  const lens = await glass.locator('.glass-body').boundingBox()
+  assert.equal(lens.width, (await read()).size, 'both windows leave room for the selected lens')
   await capture(page, 'explorer')
   await page.keyboard.press('7')
   assert.equal(await panel.count(),1)
   await app.getByRole('button',{name:'Close Loupe'}).click()
-  await app.evaluate(async el => {
-    el.explorerOpen = false
-    el.requestUpdate()
-    await el.updateComplete
-  })
+  await explorer.click()
+  await app.locator('studio-window#explorer').waitFor({ state:'hidden' })
   const failures = []
-  for(const width of [320,345,360,375,376,390,420,475,511,620,660,661,690,756,810,811,944,978,979,1024,1090,1091,1160,1161,1279,1310,1311,1360,1440,1490,1491,1920]) {
+  for(const width of [320,330,345,360,375,376,377,390,420,475,511,620,660,661,690,756,810,811,944,978,979,1024,1090,1091,1160,1161,1279,1310,1311,1360,1440,1490,1491,1920]) {
     await page.setViewportSize({width,height:724})
     const result=await app.evaluate(el=>{
       const dock = el.shadowRoot.querySelector('.dock')

@@ -49,7 +49,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Choirs, organs and bells
   'The Drowned Choir': 'Champagne',
   'Storm Organ': 'Champagne',
-  'The Brine Organ': 'Champagne',
   'A Choir of Bells': 'Champagne',
   'Canticle for an Empty Roof': 'Champagne',
   'The Choir below the Dam': 'Champagne',

@@ -192,8 +192,12 @@ const desktop = bench(async (fixture, page) => {
   await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
   await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
   await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
-  await (await import('./handoffs.mjs')).checkHandoffs(fixture, page)
   await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
+})
+
+// Scene changes replace the active preset. Keep them on their own page.
+const handoffs = bench(async (fixture, page) => {
+  await (await import('./handoffs.mjs')).checkHandoffs(fixture, page)
 })
 
 const previews = bench(async (fixture, page) => {
@@ -243,7 +247,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, bindings, desktop, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, bindings, desktop, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })

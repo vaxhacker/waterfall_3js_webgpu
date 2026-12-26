@@ -652,8 +652,14 @@ const steps = (names) => {
           el.load(el.lab.index)
           el.setEdited({ ...base })
           history.replaceState(null, '', '/')
+          // Start fading back to the base level. On a busy machine the audio
+          // clock can lag behind wall time and the next case hears this one.
+          window.play()
+          const { ctx } = el.lab.audio.studio
+          const until = ctx.currentTime + 0.35
+          window.fadeDone = () => ctx.currentTime >= until
         }, base)
-        await page.waitForTimeout(350)
+        await page.waitForFunction(() => window.fadeDone())
       }
       const mute = () => app.evaluate(el => el.sound())
       const unmute = mute

@@ -151,8 +151,9 @@ export async function inspectDesktopInk(fixture, page) {
   await show(false)
   const selected = fixture.locator('.dock [data-editor][aria-pressed="true"]')
   const priorTool = await selected.getAttribute('data-editor')
-  const skip = fixture.locator('studio-window#skip')
   for (const [label, control] of [studios[0], dock[1], dock[3], targets.at(-3), targets.at(-1)]) {
+    const tool = label === 'Pour' || label === 'Skip' ? label.toLowerCase() : null
+    const editor = tool && fixture.locator('studio-window#' + tool)
     await control.hover()
     await read('Hover', [[label, control]])
     await page.mouse.down()
@@ -160,16 +161,17 @@ export async function inspectDesktopInk(fixture, page) {
       await read('Pressed', [[label, control]])
       // Two screenshots can take longer than a hold. Finish the same
       // gesture on every machine, then leave the next check a clean desk.
-      if (label === 'Skip') await skip.waitFor({ state: 'visible' })
+      if (editor) await editor.waitFor({ state: 'visible' })
     } finally {
       await page.mouse.move(5, 400)
       await page.mouse.up()
     }
-    if (label === 'Skip') {
-      assert.equal(await selected.getAttribute('data-editor'), 'skip')
-      await skip.getByRole('button', { name: 'Close Skip', exact: true }).click()
-      await skip.waitFor({ state: 'detached' })
+    if (editor) {
+      assert.equal(await selected.getAttribute('data-editor'), tool)
+      await editor.getByRole('button', { name: 'Close ' + label, exact: true }).click()
+      await editor.waitFor({ state: 'detached' })
       await fixture.locator('.dock [data-editor="' + priorTool + '"]').click()
+      assert.equal(await selected.getAttribute('data-editor'), priorTool)
     }
   }
   for (const width of [850, 390]) {

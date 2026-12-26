@@ -218,8 +218,4 @@ studio-tabs { --tab-basis:auto; }
 .matrix {
   margin-top:8px;
   min-width:0;
-  padding:10px;
-  border:1px solid #11242d;
-  border-radius:6px;
-  background:linear-gradient(130deg,#243946,#14232e);
 }

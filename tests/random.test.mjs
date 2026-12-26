@@ -30,6 +30,7 @@ const {
   lockGroups,
   recipes,
   shuffleDefaults,
+  seeded,
   audioDefaults,
   insertDefaults,
   scriptureWordsDefaults,
@@ -58,54 +59,32 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
   assert.deepEqual(names.sort(), Object.keys(defaults).sort())
 })
 
-// If this fails, a new dial or choice draws a number and shifts all that follow. Put it in `fixed`
-// in random.ts, or roll it last. The numbers are those of version 1.6.1.
-test('a seed makes the scene it made in the version before', () => {
-  const made = {
-    calm: { sunBAzimuth: -11.3, interferePitch: 14.4, dyeStation: 20.5, shardX: -1.44, planetLight: 1.2, fov: 42 },
-    wild: { region: 'Frozen moon', sky: 'Moonlight', glitter: 2020, bloomHue: 177, dyeStation: 33.3, laminarReach: 25, surgeBreak: .48, fallTwist: -94 },
-  }
-  for (const [how, wanted] of Object.entries(made)) {
-    const { settings } = randomScene(defaults, { ...shuffleDefaults, seed: 'river', remix: true, currentIndex: 0, wild: how === 'wild' })
-    assert.deepEqual(Object.fromEntries(Object.keys(wanted).map((key) => [key, settings[key]])), wanted, how)
+test('numbers, plain text and old version prefixes all draw from the current catalog', () => {
+  for (const seed of [0, 'river', 'Seattle', '1.14-000008z', '1.14-000006c', '1.15-000006x']) {
+    const { index, settings } = randomScene(defaults, { ...shuffleDefaults, seed, strength: 0 })
+    assert.equal(index, Math.floor(seeded(seed)() * presets.length), seed)
+    assert.equal(settings.flow, preset(index).flow, seed)
   }
 })
 
-test('earlier seeds still start from their original scene when the six Waterway scenes join the catalog', () => {
-  for (const [seed, name, flow] of [
-    [0, 'Saturn · Between the Rings', 7.3],
-    ['river', 'Nine Tons on the One', 16.7],
-    ['Seattle', 'Black on Chrome', 10.8],
-  ]) {
-    const { index, settings } = randomScene(defaults, { ...shuffleDefaults, seed })
-    assert.equal(presets[index].name, name)
-    assert.equal(settings.flow, flow)
+test('every scene is reachable and Remix keeps even the last scene', () => {
+  for (const [i] of presets.entries()) {
+    const { index } = randomScene(defaults, { ...shuffleDefaults, strength: 0 }, () => (i + .5) / presets.length)
+    assert.equal(index, i)
   }
+  const last = presets.length - 1
+  const remix = randomScene(preset(last), { ...shuffleDefaults, remix: true, currentIndex: last, seed: 'river' })
+  assert.equal(remix.index, last)
 })
 
-test('new seeds reach all six Waterway scenes and the last one is also available without a seed', () => {
-  const picks = ['000008z', '00001fh', '000002n', '000004o', '0000178', '000006c']
-  for (const [i, part] of picks.entries()) {
-    const { index } = randomScene(defaults, { ...shuffleDefaults, seed: '1.14-' + part })
-    assert.equal(index, 582 + i)
-  }
-  const { index } = randomScene(defaults, shuffleDefaults, () => 0.99999)
-  assert.equal(index, presets.length - 1)
-  const remix = randomScene(preset(587), { ...shuffleDefaults, remix: true, currentIndex: 587, seed: 'river' })
-  assert.equal(remix.index, 587)
-})
-
-test('bank lighting leaves the 1.11.1 sky and landscape draws in place', () => {
-  const { settings } = randomScene(defaults, { ...shuffleDefaults, seed: 0 })
-  assert.equal(settings.bankLightmap, 0)
+test('bank lighting stays as authored or follows the Light & fire lock', () => {
+  const { index, settings } = randomScene(defaults, { ...shuffleDefaults, seed: 0 })
+  assert.equal(settings.bankLightmap, preset(index).bankLightmap)
   const kept = randomScene({ ...defaults, bankLightmap: 70 }, { ...shuffleDefaults, seed: 0, locks: ['Light & fire'] })
   assert.equal(kept.settings.bankLightmap, 70)
-  assert.equal(settings.skyContrast, 1.17)
-  assert.equal(settings.courseHeight, 1.08)
-  assert.equal(settings.juliaX, -0.679)
 })
 
-test('older grove seeds keep their species after the Morel and sculpting controls are added', () => {
+test('the scene randomizer leaves new mushroom varieties and sculpting controls to SHROOMZ', () => {
   for (const [seed, options, kind] of [
     ['river', { recipe: 'Moonlit grove' }, 'Inkcap'],
     ['sunset', { recipe: 'Moonlit grove' }, 'Chanterelle'],

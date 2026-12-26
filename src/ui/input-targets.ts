@@ -18,6 +18,9 @@ import { children, depthFor, display, percent, predict, routeKeys, signalName, t
 import './chain-lane'
 import './route-range'
 import styles from './styles/input-tools.css'
+import panel from './styles/route-panel.css'
+import pickers from './styles/route-picker.css'
+import displayStyles from './styles/route-display.css'
 import routes from './styles/input-targets.css'
 
 const quick: Parameter[] = ['spray', 'flow', 'mist', 'ripple', 'bloom', 'tintWaterHue', 'audioPad', 'audioSynth', 'macro1']
@@ -35,7 +38,7 @@ export class InputTargets extends SettingsPanel {
     matrix: { type: Boolean, reflect: true }, sensor: { type: Boolean }, origin: { type: Number },
     playing: { type: Boolean }, picking: { state: true }, selection: { state: true }, search: { state: true },
   }
-  static override styles = [...super.styles, styles, routes]
+  static override styles = [...super.styles, styles, displayStyles, routes, panel, pickers]
   declare matrix: boolean
   declare sensor: boolean
   declare origin?: ChainLane | 0
@@ -192,11 +195,11 @@ export class InputTargets extends SettingsPanel {
             <small>${display(key,this.base[key])} → ${display(key,this.settings[key])}
               ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small></span>
         </button>
-        <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
+        <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
           @edit-amount=${(e: CustomEvent<number>) => {
             if (this.connected(key)) this.write({ ...this.connection(key), amount: e.detail })
           }}></route-amount>
-        <button class="remove" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>×</button>
+        <button class="remove route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>×</button>
       </div>`
     }
     const detector = sensorIndex(lane)
@@ -216,7 +219,7 @@ export class InputTargets extends SettingsPanel {
           data-tip=${tip} aria-description=${tip} @click=${() => this.open(key)}>
           <span class="from">
             <i style=${'--value:' + (value ?? 0) * 100 + '%'}></i>${source}
-            <strong>${measured}</strong><em>${percent(amount)}</em>
+            <strong>${measured}</strong><em class="lcd">${percent(amount)}</em>
           </span>
           <b>${ownerIcon(key)}${owner && !label.startsWith(owner) ? owner + ' · ' : ''}${label}</b>
           <small>${display(key, this.base[key])} → ${display(key, this.settings[key])}
@@ -224,7 +227,7 @@ export class InputTargets extends SettingsPanel {
         </button>
         <div class="action">
           ${trigger ? html`<small>${age !== undefined ? `${age.toFixed(age < 10 ? 1 : 0)} s ago` : 'No hit'}</small>` : nothing}
-          <button aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>Remove</button>
+          <button class="route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>Remove</button>
         </div>
       </div>`
     }
@@ -235,7 +238,7 @@ export class InputTargets extends SettingsPanel {
         <small>${display(key, this.base[key])} → ${display(key, this.settings[key])}
           ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small>
       </button>
-      <button aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>Remove</button>
+      <button class="route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>Remove</button>
     </div>`
   }
   private list() {
@@ -243,17 +246,17 @@ export class InputTargets extends SettingsPanel {
     if (this.matrix) {
       const lane = (key: Parameter) => this.base.chainLanes[key] ?? 0
       keys.sort((a,b) => lane(a) - lane(b))
-      return html`<div class="matrix-head">
+      return html`<div class="route-panel matrix-case"><div class="matrix-head">
         <chain-lane choosing .lane=${this.origin ?? 0}
           @lane-change=${(e: CustomEvent<ChainLane | 0>) => { this.origin = e.detail }}></chain-lane>
-        <button id="add" class="primary" @click=${() => this.open()}>Add target</button>
+        <button id="add" class="primary route-key" @click=${() => this.open()}>Add target</button>
       </div>
       ${keys.length ? html`<div class="headings" aria-hidden="true">
           <span>Source</span><span>Destination · ${keys.length}</span><span>Amount</span></div>
         <div class="connections" role="group" aria-label="Sidechain mappings">
           ${repeat(keys, key => key, key => this.row(key))}</div>
         <small>Select a row for the source and range. Drag an amount or click its value to type.</small>`
-        : html`<small>Choose a source and add a target. Use a level for continuous movement or a trigger for a pulse.</small>`}`
+        : html`<small>Choose a source and add a target. Use a level for continuous movement or a trigger for a pulse.</small>`}</div>`
     }
     if (this.sensor) keys.sort((a, b) => Number(b.startsWith('audio')) - Number(a.startsWith('audio')))
     const moving = this.picture ? [] : keys.filter(key => !this.status(key) && Math.abs(this.settings[key] - this.base[key]) > 1e-6)
@@ -262,7 +265,7 @@ export class InputTargets extends SettingsPanel {
     const title = this.picture ? 'Color targets' : this.sensor && !shared ? 'Scene targets' : !this.sensor && shared ? 'Other targets' : 'Targets'
     return html`<div class="line">
       <strong>${title}</strong>${keys.length && !this.picture ? html`<small>${keys.length} linked · ${moving.length} displaced</small>` : nothing}
-      <button class="primary" id="add" aria-description="Preview a connection to one control. Choose a signal, signed amount and optional range." @click=${() => this.open()}>${name ? 'Map ' + name : 'Add target'}</button>
+      <button class="primary route-key" id="add" aria-description="Preview a connection to one control. Choose a signal, signed amount and optional range." @click=${() => this.open()}>${name ? 'Map ' + name : 'Add target'}</button>
     </div>
     ${keys.length ? html`<div role="group" ?data-sensors=${this.sensor} aria-label="Sidechain mappings">${repeat(keys, key => key, key => this.row(key))}</div>`
       : nothing}
@@ -278,7 +281,7 @@ export class InputTargets extends SettingsPanel {
       <small>${isTrigger(this.origin ?? 0) ? 'A rise across the threshold sends one pulse.' : 'Level follows the picture continuously.'}
         A negative amount turns the control down.</small>
       ${free.length ? html`<strong>Try a connection</strong>
-        ${free.map(item => html`<button type="button" aria-label=${'Preview ' + item.label}
+        ${free.map(item => html`<button class="route-key" type="button" aria-label=${'Preview ' + item.label}
           @click=${() => this.open(undefined, item)}>
           ${item.label}<span>${percent(item.amount)}</span>
         </button>`)}` : nothing}
@@ -287,7 +290,7 @@ export class InputTargets extends SettingsPanel {
   private picker() {
     const targets = !isPictureLane(this.origin ?? 0) ? this.results
       : this.results === quick ? pictureQuick : this.results.filter(pictureTarget)
-    return html`<div class="field-pair">
+    return html`<div class="field-pair route-picker">
       <label>Find a control
         <input type="search" placeholder="Search settings" .value=${this.search}
           @input=${(e: Event) => {
@@ -318,21 +321,21 @@ export class InputTargets extends SettingsPanel {
         <button class="link" @click=${() => emit(this, 'open-input', {target: key})}>${owner} ↗</button></section>`
     }
     const dormant = !active && (saved.range || saved.lane || this.base.routeAmounts[key]?.[16] !== undefined)
-    const { lane, amount } = active ? saved : selection
+    const { lane } = active ? saved : selection
     const blocked = isPictureLane(lane) && !pictureTarget(key)
     const [, low, high] = controls[key]
     const label = targetLabel(this.base, key)
     const targets = children(this.base, key)
     const mode = this.chain?.mode
-    return html`<section>
-      <div class="line">
-        <strong>${active ? label : percent(amount)}</strong>
-        ${active ? html`<small>${percent(amount)}</small>`
-          : html`<button class="primary" ?disabled=${blocked} aria-description=${dormant ? 'Replace the saved connection with this preview.' : 'Use the signal, amount and range shown below.'}
-                @click=${() => this.write(selection)}>Add ${label} connection</button>`}
+    return html`<section class="route-panel">
+      <div class="line route-title">
+        <b>SC</b><strong>${label}</strong>
+        ${active ? nothing
+          : html`<button class="primary route-key" ?disabled=${blocked} aria-description=${dormant ? 'Replace the saved connection with this preview.' : 'Use the signal, amount and range shown below.'}
+                aria-label=${'Add ' + label + ' connection'} @click=${() => this.write(selection)}>Add</button>`}
       </div>
       ${dormant ? html`<small>Adding replaces the saved connection for ${label}.</small>` : nothing}
-      ${dormant && (!this.picture || isPictureLane(saved.lane)) ? html`<button @click=${() => this.reconnect(key)}>
+      ${dormant && (!this.picture || isPictureLane(saved.lane)) ? html`<button class="route-key" @click=${() => this.reconnect(key)}>
         Reconnect previous · ${signalName(saved.lane, mode)} ${percent(saved.amount)}
         ${saved.range ? saved.range.min + '–' + saved.range.max + ' ×' + saved.range.scale + ' curve ' + saved.range.curve : 'relative'}</button>` : nothing}
       <control-path link .field=${key}></control-path>
@@ -342,12 +345,12 @@ export class InputTargets extends SettingsPanel {
         .value=${active ? saved : selection} @sc-edit=${(e: CustomEvent<SidechainValue>) => this.edit(e.detail)}></sidechain-fields>
       ${!scoreSource(lane) && sensorIndex(lane) < 0 && !mode ? html`<small>Waiting for input.</small>` : nothing}
       ${!this.owns(lane) ? html`<small>The Sens0R matrix will list this connection.</small>` : nothing}
-      ${active ? html`<button @click=${() => this.unmap(key)}>Remove ${label} connection</button>` : nothing}
+      ${active ? html`<button class="route-key remove" @click=${() => this.unmap(key)}>Remove ${label} connection</button>` : nothing}
     </section>`
   }
   protected override render() {
     if (!this.editing) return this.list()
-    return html`<div class="line"><button class="link" @click=${() => this.back()}>← Back to targets</button></div>
+    return html`<div class="line back"><button class="route-key" @click=${() => this.back()}>← Back to targets</button></div>
       ${this.picking ? this.picker() : nothing}
       ${this.selection ? this.editor(this.selection) : nothing}`
   }
