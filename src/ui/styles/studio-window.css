@@ -441,24 +441,19 @@ small {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }
-/* The deer in the scene stay in view on the left. On a phone the window
-   leaves the top bar and the falls above it. */
+/* Keep the herd and its map together beside the falls. */
 :host(#hush) {
-  --window-width: 940px;
-  --hush-top: clamp(8px, 100dvh - 980px, 20px);
-  --window-height: min(973px, 100dvh - var(--hush-top) - 8px);
-  left: max(8px, 100vw - var(--window-width) - 22px);
+  --window-width: 444px;
+  --hush-top: 76px;
+  --window-height: calc(100dvh - var(--hush-top) - 12px);
+  left: max(8px, 100vw - var(--window-width) - 18px);
   top: var(--hush-top);
 }
-@media (width < 1580px) and (height >= 710px), (710px <= height < 926px) { :host(#hush) { --hush-top: 76px; } }
-/* The map takes the height that the controls leave. */
-:host(#hush) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#hush) #content:not([hidden]) { flex: 1; overflow-x: hidden; }
-:host(#hush) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+:host(#hush) #content:not([hidden]) { overflow-x: hidden; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#hush) {
     --window-width: 100vw;
-    --hush-top: clamp(16dvh, 100dvh - 640px, 26dvh);
+    --hush-top: clamp(22dvh, 100dvh - 560px, 34dvh);
     left: 8px;
   }
 }

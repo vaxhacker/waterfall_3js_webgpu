@@ -111,6 +111,16 @@ async function desktop(browser) {
   assert.deepEqual(await asked(), [], 'opening changes nothing')
   assert.equal(await studio.locator('.count output').textContent(), '0 of 9')
 
+  assert.equal(await studio.locator('details[open]').count(), 0)
+  assert.equal(await studio.locator('deer-portrait').count(), 0, 'a closed drawer needs no second camera')
+  assert.ok(await studio.locator('deer-map').isVisible())
+
+  await page.evaluate(() => window.reveal('deerFur'))
+  assert.ok(await studio.locator('.looks[open]').count(), 'the settings index opens the correct section')
+  await studio.locator('.looks summary').click()
+  await studio.locator('deer-portrait').waitFor({ state: 'detached' })
+  await page.evaluate(() => document.querySelector('#hush').shadowRoot.querySelector('#content').scrollTop = 0)
+
   // With no deer yet, the choices are about the first one.
   await choice('Doe').click()
   await choice('Grazing').click()
@@ -238,6 +248,7 @@ async function desktop(browser) {
   assert.ok(many >= 3 && (many === 9 || await full.isVisible()), `${many} deer have a place`)
 
   // A picture puts a whole arrangement in their place. This takes the last one with more than one deer.
+  await studio.locator('.layouts summary').click()
   let last = await arrangement.count()
   assert.ok(last >= 2, 'there is a choice of arrangements')
   do {
@@ -276,6 +287,9 @@ async function desktop(browser) {
 
   // Looks set everything, go round, and make way for a change of one's own.
   await asked()
+  await studio.locator('.layouts summary').click()
+  await studio.locator('.looks summary').click()
+  await studio.locator('deer-portrait').waitFor()
   await button('Next ready-made look').click()
   const looks = await page.evaluate(() => window.hushLooks), names = Object.keys(looks), pill = studio.locator('look-pill')
   /** A look sets everything but where the deer stand. */
@@ -367,9 +381,11 @@ async function phone(browser) {
   const t = await open(browser, { width: 390, height: 844, phone: true }), { page, studio, herd, middle, drag, rest } = t
   await page.evaluate(() => window.start(window.hushLooks['Fallow herd']))
   await page.evaluate(() => window.places())
+  await studio.locator('.layouts summary').click()
   const arrangement = studio.locator('.herds button')
   assert.ok(await arrangement.count() >= 1, 'an upright phone has an arrangement of its own')
   await arrangement.first().click()
+  await studio.locator('.layouts summary').click()
   if ((await herd()).length < 2) await t.button('Add a deer').click()
   await studio.locator('deer-map').evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await rest()

@@ -77,7 +77,7 @@ export const appNotes = {
     'Grow moss and lichen on the stone and look at them close by.',
     'The surveyor marked this rock in 1911. The mark is still under there.'),
   hush: note(['nature', 'animals', 'deer'],
-    'Place up to nine deer around the pool and choose their poses, coats and antlers.',
+    'Place deer on the map and choose a pose for each one.',
     'The night guard logged footsteps in the shallows. Four sets, all in pairs.'),
   oldgrowth: note(['nature', 'trees', 'wind'],
     'Grow giant redwoods around the falls. Drag the top of the tree to set the height.',
