@@ -794,6 +794,46 @@ test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
   assert.equal(third.draft.name, 'Unsaved tour')
 })
 
+test('an update preserves unapplied tour JSON even in a closed editor', (t) => {
+  keepSession(t)
+  const reopen = () => {
+    const editor = new TourEditor()
+    editor.willUpdate(new Map())
+    return editor
+  }
+  const first = new TourEditor()
+  Object.assign(first, { renderRoot: {}, scheduleUpdate() {} })
+  first.connectedCallback()
+  first.willUpdate(new Map())
+  first.disconnectedCallback()
+  t.after(() => {
+    labWindow.removeEventListener('pagehide', first.keepDraft)
+    labDocument.removeEventListener('cascade-before-update', first.keepDraft)
+  })
+  const prepare = () => labDocument.dispatchEvent(new Event('cascade-before-update', { cancelable: true }))
+  const name = first.draft.name
+  for (const text of ['', '{"name":"Still typing"', first.text({ ...first.draft, name: 'Not imported' })]) {
+    first.json = text
+    first.pendingImport = true
+    assert.equal(prepare(), true)
+    const restored = reopen()
+    assert.equal(restored.draft.name, name)
+    assert.equal(restored.pendingImport, true)
+    assert.equal(restored.json, text)
+    restored.closeText()
+    restored.keepDraft()
+    assert.equal(sessionStorage.getItem('cascade:tour-draft'), null, 'only the text was dirty')
+  }
+  first.updateDraft({ name: 'Edited draft' })
+  labWindow.dispatchEvent(new Event('pagehide'))
+  const both = reopen()
+  assert.equal(both.draft.name, 'Edited draft')
+  assert.equal(both.json, first.json)
+  first.closeText()
+  sessionStorage.setItem = () => { throw new Error('Full') }
+  assert.equal(prepare(), false, 'an ordinary draft must fit before the update')
+})
+
 test('updates never re-arm the retired gallery or first-visit player', () => {
   const named = m.tours.find(t => t.name === 'In One Breath')
   assert.ok(named)
