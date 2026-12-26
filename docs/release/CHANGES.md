@@ -2,13 +2,26 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
-## 1.16.0 · Preview tour exits and mix either scene
+## 1.16.0 · Follow the spring thaw and mix two scenes
 
-- In Tour Editor, click a saved video exit to open TOASTER. Preview plays the exit once using the cue’s Out and In times. Choose Apply to cue to keep it or Cancel to leave the original in place.
+- In Explorer, open Fluid → Pool & shoreline. Turn Seasonal runoff up to 100% and set Year length to 60 seconds. Watch the snow retreat and the spring flow peak a quarter of the way through the year.
+- In Apps → Hydrodynamics, tap the pool to start a whirlpool. Tap again to move it, or drag the center. On tall phones the sliders scroll while the chart stays in view.
+- Open a transition in Tour Editor to preview a TOASTER wipe or move. Drag the A/B slider to check a frame. Apply to cue saves the change. Cancel keeps the original exit.
 - Edit either side of an A/B mix while the picture keeps playing. In Channel mixer, click the amber MIX light to follow a sound to the other scene. The small stereo meter shows its contribution to the mix.
-- In Field Recorder, open Microphones and aim a stand. The mint bars show how much each direction contributes to the pickup. The orange meter shows the microphone level before Room. Try Glass rain to see all four directions.
+- Add Bitcrusher or TURBULENCE to a channel, a return or Master. In TURBULENCE, click the 16 steps to draw a rhythm. Move the effect up or down the rack to change what it processes.
+- Try Program, Broadcast, Cinema and Air Coil in the strip’s Tone menu. Switch models to hear the same EQ settings through four different curves.
+- In Sens0R, open Water pickup to set Mix volume and Water tone independently. On Master, expand Dry DSP to bypass drive, cutoff, echo or trails before the returns join the mix.
+- In Field Recorder, choose Glass rain and open Microphones. Aim a stand and watch the four pickup bars. With Mics playing, faint waves follow the selected stand and the orange meter shows its level before Room.
 - Drag the WF-33 joystick or tap a point on its pad. Hold Shift for fine control. Double-click the grip to return to the center in one edit.
+- The gallery now has 559 scenes. Bookmarks for the 25 retired scenes open their replacements. Your edited copies keep their settings and all 92 tours keep their 667 cues.
+- In ALT4R, choose Monolith for a plain black slab. In WRLDS.WRL, open Materials to pick a shape and finish for each model.
+- Open Apps → ACHIEV~1.EXE → Playtest for 35 new challenges. Filter by To do, try one with a friend and keep a local report. PELT is now called MOSS.
+- Switch on Hard floor and raise Hydraulic erosion to see fast water pick up sediment and slow water deposit it. Turn up Floating debris to follow wooden crates through the current.
+- Dive beneath the falls to see sun shafts bend at the moving surface. Above water, rain rings drift with the pool, wet rocks dry in the wind and the mist bow moves with gusts.
+- In Performance → Graphics, set Water ray tracing to Auto. Reflections can drop in resolution as the GPU gets busy and recover when it has time to spare. On supported devices, the Performance monitor shows how long each water and lighting pass takes.
 - WaterfallLISP panels stay in the answer. Use (open "Mixer") for a separate window. Both views edit the same selected bank.
+- After you mute or pause a scene, a late audio device reset can no longer restart it. Both scenes now share a playback clock while keeping their own tempos.
+- If the browser refuses to save a session name, History frees the unused lock. Starting a new session in that state leaves the current one intact.
 
 ## 1.15.0 · Build a control panel with WaterfallLISP
 
