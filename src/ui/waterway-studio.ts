@@ -5,13 +5,15 @@ import { emit, SettingsPanel } from './fields'
 import './picture-picker'
 import './scene-glass'
 import atlas from './samples/waterway.webp'
+import { advice } from './advice'
+import focus from './styles/focus.css'
 import styles from './styles/waterway.css'
 
 const parts = ['source', 'entry', 'destination'] as const
 type Part = typeof parts[number]
 const labels = { source: 'Upstream', entry: 'Entrance', destination: 'Destination' }
 const options = { source: [...rivers, 'Hidden'], entry: entrances, destination: destinations } as const
-const fields = { source: 'waterwaySource', entry: 'waterwayEntry', destination: undefined }
+const fields = { source: 'waterwaySource', entry: 'waterwayEntry', destination: undefined } as const
 const pictures = [...entrances, ...rivers, ...destinations, 'Hidden']
 const picture = (name: string) => ({
   name,
@@ -38,7 +40,7 @@ class WaterwayStudio extends SettingsPanel {
     watchVideo: { attribute: false }, selectedPart: { state: true }, locks: { state: true },
     saved: { state: true }, message: { state: true },
   }
-  static override styles = [styles]
+  static override styles = [focus, styles]
   declare watchVideo?: VideoFeed
   declare private selectedPart: Part
   declare private locks: Set<Part>
@@ -118,6 +120,7 @@ class WaterwayStudio extends SettingsPanel {
           <part-selector .label=${labels[key]} .choice=${direct && key === 'entry'
               ? { ...picture('Hidden'), name: 'Scene intake' } : picture(current[key])} .active=${part === key}
             .locked=${this.locks.has(key)} .automatic=${r[key] === 'Match'} .field=${fields[key]}
+            .hint=${fields[key] ? advice[fields[key]] : 'Choose the landscape and basin below the waterfall.'}
             @choose-part=${() => { this.selectedPart = key }} @roll-part=${() => this.shuffle([key])}
             @lock-part=${() => this.lock(key)}></part-selector>`)}</div>
       </section>
