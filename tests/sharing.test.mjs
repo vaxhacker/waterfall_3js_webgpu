@@ -660,6 +660,31 @@ test('the radio presets keep their side streams only in earlier edits', async ()
   }
 })
 
+test('three wide falls keep the original water paths in edited links, A/B and tours', async () => {
+  const previous = {
+    'Victoria Falls': { reach: 1.01, fallSpread: 0.12, fallFlare: 0.93, fallWaist: 0.86 },
+    'Gullfoss': { lip: 1.48, reach: 0.82, fallSpread: 0.12, fallWaist: 1 },
+    'Shoshone Falls': { reach: 1, fallSpread: 0.12, fallFlare: 1.13, fallWaist: 0.86 },
+  }
+  // A bloom-only edit exported by 1.12.0 includes these Real falls controls.
+  // Without them an earlier link correctly opens on the pre-Real waterfall.
+  const saved = {
+    'Victoria Falls': {
+      realLight: 1, realAir: 0.6, realCoarsen: 0.4, realGaps: 0.4, realClumps: 0.8, realSurges: 1,
+      surgeSize: 1.2, realHeight: 108, realPlume: 0.6, realVeil: 0.5, realPace: 1, surgeKind: 'Billows',
+    },
+    'Shoshone Falls': { realSurges: 1, surgeSize: 1.1, surgeRate: 1.1, realHeight: 65, realPace: 1, surgeBetween: 0.6 },
+  }
+  for (const [name, old] of Object.entries(previous)) {
+    const now = preset(presets.findIndex(p => p.name === name))
+    assert.ok(now.reach > old.reach, name)
+    assert.ok(now.fallSpread < 0, name)
+    const legacy = readTourPatch({ $mix: 1, bloom: 41 }, name)
+    for (const [key, value] of Object.entries(old)) assert.equal(legacy[key], value, name + ' ' + key)
+    await checkEarlierScene(name, old, { reach: 1.21, fallSpread: 0.2 }, saved[name])
+  }
+})
+
 test('edited Bonus Lagoon and Executive Aquarium keep their original light and mist', async () => {
   await checkEarlierScene('Bonus Lagoon', { sun: 8 }, { sun: 19 })
   await checkEarlierScene('Executive Aquarium', { impactMist: 22, fillY: 2 }, { fillY: 3 })
@@ -691,10 +716,10 @@ test('the pier keeps both previous light positions and the new beams follow the 
   })
 })
 
-async function checkEarlierScene(name, earlier, override) {
+async function checkEarlierScene(name, earlier, override, saved = {}) {
   const index = presets.findIndex(p => p.name === name), site = 'https://example.com/'
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
-  const patch = { $mix: 1, bloom: 41 }, tuple = [name, patch, camera, 7, 6, 12, true]
+  const patch = { $mix: 1, ...saved, bloom: 41 }, tuple = [name, patch, camera, 7, 6, 12, true]
   const other = { preset: presets[0].name, patch: { $mix: 1 } }
   const mix = { a: { preset: name, patch }, b: other, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
   const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
