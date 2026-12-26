@@ -150,3 +150,23 @@ The effects run on the audio thread. Each processor is one function sent as text
 [`Sidechain`](../../src/simulation/modulation/sidechain/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/simulation/modulation/sensors/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/simulation/modulation/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
 
 To trace a silent response, start with [the detector tests](../../tests/sidechain.test.mjs). They cover input isolation, simulated contacts and signed routing.
+
+## Testing the menu and sound
+
+Use Node 24 and an installed Chrome. Run `npm ci` in each checkout first. The examples use a second checkout of 1.14.3 at `../release`.
+
+- `node --test tests/app-definitions.test.mjs tests/app-orders.test.mjs tests/app-pace.test.mjs` checks the menu data, registration and search directly. The tests include a trial app defined only in the test bundle.
+- `node build/compare-apps.mjs ../release` compares the catalog and the position of every app. It builds queries from the reference titles, IDs, tags and keywords and compares the ordered results.
+- `npm run test:audio` checks the graph, device recovery, pauses, instrument scheduling and stereo output. Chrome renders the mixer without sending sound to the speakers. The command fails if a required check skips.
+- `npm run test:audio -- --full` adds instrument and effects tests, the mixer controls, timer throttling, device interruptions and online and offline playback. The browser checks take several minutes and save mixer captures under `.cache/`.
+- Append `--against ../release` after the argument separator to compare two versions. For example, run `npm run test:audio -- --full --against ../release`.
+
+### Reading a difference
+
+The comparison renders two pairs of scenes with a fixed random seed. Each pair plays for five seconds twice, once with an edit on the playing deck and once with a cut. Both versions use their own code and recordings in the same Chrome installation at 48 kHz.
+
+A failure names the scene pair, left or right channel, offset in milliseconds, and the expected and measured RMS or peak. Each 5 ms window allows an absolute difference of 0.00001 plus 1% of the reference value. This catches brief dropouts and level changes. A polarity reversal can leave both measures unchanged. Listen to intentional changes before accepting new reference levels.
+
+To investigate routing, run `node build/compare-sound.mjs ../release 'source audio'`. This records each source's Web Audio calls, including edits, mutes and restarts. It allows independent calls to move within the same instant. Narrow the run to one source with a filter such as `'source audioWf33'`.
+
+![The desktop mixer during the Chrome control test, showing the Falls strip, both returns and the pinned Master](mixer-check.jpg)

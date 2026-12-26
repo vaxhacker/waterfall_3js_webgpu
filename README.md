@@ -278,6 +278,8 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 
+Run `npm run test:audio` for sound checks or `npm run test:audio -- --full` to include the mixer and playback tests in Chrome. [Compare the Apps menu and stereo output against a release](docs/architecture/README.md#testing-the-menu-and-sound).
+
 ## License
 
 **Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices. Meet the [Waterfall Co. staff](CREDITS.md).

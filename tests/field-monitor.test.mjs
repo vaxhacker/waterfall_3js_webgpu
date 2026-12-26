@@ -122,21 +122,22 @@ test('silent optional takes do not fetch and rapid changes cannot resurrect a st
   }
   const gain = () => ({ connect() {}, gain: {} })
   const player = m.createFieldPlayer({ ctx, gain, set() {} }, shelf, gain(), gain())
+  const update = settings => player.update(settings, ctx.currentTime, { intensity: 0, landing: 0, impact: undefined })
   const selected = { ...m.defaults, audioFieldTake: 2, audioField: 70 }
-  player.update({ ...selected, audioField: 0 })
+  update({ ...selected, audioField: 0 })
   assert.equal(player.view(), undefined)
   assert.equal(decodes, 0)
-  player.update(selected)
+  update(selected)
   const slow = player.ready
   for (let i = 0; i < 400; i++) {
     ctx.currentTime = i / 10000
-    player.update({ ...selected, audioFieldTake: 3 })
+    update({ ...selected, audioFieldTake: 3 })
   }
   assert.equal(drops, 1)
   assert.equal(decodes, 1, 'the sweep coalesces while device time is inside the edit window')
   ctx.currentTime = .1
   const live = { ...selected, audioFieldTake: 3 }
-  player.update(live)
+  update(live)
   const clip = { start: 0, buffer: { length: 8, numberOfChannels: 0, duration: 8, sampleRate: 1 } }
   downloads[1].resolve(clip)
   await player.ready
@@ -145,12 +146,12 @@ test('silent optional takes do not fetch and rapid changes cannot resurrect a st
   assert.equal(player.view().take, 3)
   for (let i = 1; i < 36000; i++) {
     ctx.currentTime = .1 + i/60
-    player.update(live)
+    update(live)
   }
   assert.equal(starts, 1)
   assert.equal(decodes, 2)
   player.close()
-  player.update(selected)
+  update(selected)
   assert.equal(decodes, 2)
 })
 
