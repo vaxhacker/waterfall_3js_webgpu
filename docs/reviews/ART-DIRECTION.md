@@ -32,8 +32,8 @@ For 1.1 the contact review included all 41 shots from The Singing Spine through 
 
 | Artist | Scenes in order | What to adjust and check | Reviewed |
 | --- | --- | --- | --- |
-| [H. R. Giger](https://www.hrgigermuseum.com/hr-giger) | The Singing Spine · Amber Lens · The Brine Organ | Let ribs, vanes and fluted pipes frame the water. Adjust **Oil film** until one rim of light follows the curve from bone to metal. | ✓ |
-| [Luan Tie (Dirty Iron)](https://www.gallerynucleus.com/detail/44559/) | Salvage Weather · Weld Light · The Last Dry Dock | Increase **Corrosion** around seams. Use the technicians for scale in daylight. Keep both inspection lamps distinct in the water at night. | ✓ |
+| [H. R. Giger](https://www.hrgigermuseum.com/hr-giger) | The Singing Spine | Let the ribs frame the water. Adjust **Oil film** until one rim of light follows the curve from bone to metal. | ✓ |
+| [Luan Tie (Dirty Iron)](https://www.gallerynucleus.com/detail/44559/) | Weld Light · The Last Dry Dock | Increase **Corrosion** around seams. Use the technicians for scale in daylight. Keep both inspection lamps distinct in the water at night. | ✓ |
 
 The search term `luaan tie` is a tentative match for Luan Tie. Gallery Nucleus confirms the alias Dirty Iron.
 
