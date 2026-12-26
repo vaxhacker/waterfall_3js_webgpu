@@ -712,6 +712,8 @@ export async function checkColorWindow(page) {
   await button('LFO A · Hue shift').click()
   assert.equal((await values('routes'))[0].eq6Shift & 1, 1)
   await button('LFO A · Hue shift').click()
+  await button('Disconnect').click()
+  assert.equal((await values('routes'))[0].eq6Shift, undefined)
   const matrix = app.locator('studio-window#sensor')
   const target = matrix.locator('input-targets[matrix]')
   await toggleSidechain(button('Sidechain · Hue shift'))
