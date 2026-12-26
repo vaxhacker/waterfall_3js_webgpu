@@ -1,0 +1,409 @@
+Three.js
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Lit, lit-element and @lit/reactive-element
+
+BSD 3-Clause License
+
+Copyright (c) 2017 Google LLC. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+lit-html
+
+BSD 3-Clause License
+
+Copyright (c) 2017 Google LLC. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Hemp Leaf High Resolution by G.prügel, Wikimedia Commons, CC0 1.0.
+https://commons.wikimedia.org/wiki/File:Hemp_Leaf_High_Resolution.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+The central leaflet supplies the outline, pigment and surface relief in
+src/materials/hemp/fan.webp. The flower layer is procedural.
+
+Mossy Rock by Rob Tuytel, Poly Haven. CC0.
+https://polyhaven.com/a/mossy_rock
+2K diffuse, OpenGL normal XY and ARM occlusion/roughness maps converted to WebP.
+The blue channels of nor_gl and arm contain cliff and moss detail respectively.
+
+Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
+https://polyhaven.com/a/rock_face_03
+Moss 001 by ambientCG. CC0.
+https://ambientcg.com/a/Moss001
+Grayscale detail derived from 4K color scans.
+
+Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Rock Face 02 by Dario Barresi
+https://polyhaven.com/a/rock_face_02
+Rock Moss Set 01 by Kless Gyzen
+https://polyhaven.com/a/rock_moss_set_01
+Fern 02 by Rico Cilliers and Rob Tuytel
+https://polyhaven.com/a/fern_02
+Shrub 02 and Shrub 03 by Rico Cilliers
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/a/shrub_03
+Forest Slope by Andreas Mischok
+https://polyhaven.com/a/forest_slope
+
+Mesh data converted to quantized indexed triangles in field.bin. Local WebP
+maps supply albedo, occlusion, normals and foliage cutouts. Fern and shrub
+color and alpha maps use 4K sources reduced to 2K or 1K. Forest Slope
+provides the two halves of the canopy panorama.
+
+Earth surface
+NASA Earth Observatory, Blue Marble Next Generation, July 2004.
+NASA image by Reto Stöckli, processed into a smaller WebP texture.
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x5400x2700.jpg
+
+Coastlines in Encascada
+Natural Earth land outlines, public domain, simplified and rounded.
+https://www.naturalearthdata.com/
+
+Sky panoramas
+Downsampled from the tonemapped JPG editions by Poly Haven, CC0.
+sky0.webp  https://polyhaven.com/a/alps_field
+sky1.webp  https://polyhaven.com/a/qwantani_sunset_puresky
+sky2.webp  https://polyhaven.com/a/snowy_park_01
+sky3.webp  https://polyhaven.com/a/rogland_clear_night
+sky4.webp  https://polyhaven.com/a/kloppenheim_06
+sky5.webp  https://polyhaven.com/a/spruit_sunrise
+
+Jupiter
+Jupiter Global Map (2019), NASA, ESA, A. Simon (Goddard Space Flight Center),
+and M.H. Wong (University of California, Berkeley). Source 3600 × 1800,
+resampled and split into two WebP atlas tiles.
+https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/
+
+Mars
+8K Mars texture by Solar System Scope, based on NASA imagery and elevation data.
+Downsampled to 4096 × 2048 and split into two WebP atlas tiles.
+https://www.solarsystemscope.com/textures/
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Earth cloud cover and night illumination
+MODIS cloud composite by Reto Stöckli, NASA Earth Observatory, The Blue Marble (2002).
+https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/
+Black Marble 2016, NASA Earth Observatory, using Suomi NPP VIIRS data.
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+The cloud and city-light masks were resampled and packed together in atmosphere.webp.
+The lighting, rotation and cloud movement are simulated. NASA does not endorse this project.
+
+Environmental audio
+
+water.wav is Flowing-water-100019.ogg by Fg2, a public domain field recording
+from August 2008. Converted to 32 kHz 16-bit PCM.
+https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg
+
+Optional Field recorder takes
+All five recordings were released by their makers under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+These stereo excerpts use the high-quality Freesound player files.
+Each was trimmed to 24 seconds, high-pass filtered at 30 Hz, level matched,
+peak limited and encoded as stereo MP3 at 48 kHz and 224 kb/s. Cascade
+blends the final 350 ms into the first 350 ms at playback.
+
+audio/field/waterfall.mp3 • River falls
+“Waterfall medium size.” by Tom_Kaszuba, 20 November 2022, 00:36–01:00
+https://freesound.org/people/Tom_Kaszuba/sounds/660254/
+https://cdn.freesound.org/previews/660/660254_11673893-hq.mp3
+
+audio/field/forest.mp3 • Mühlgraben
+“Creek/Brook with Birds and Leaves (Bavarian Forest)” by RabMusicLab,
+18 October 2022, 00:54–01:18
+https://freesound.org/people/RabMusicLab/sounds/653906/
+https://cdn.freesound.org/previews/653/653906_12441337-hq.mp3
+
+audio/field/shore.mp3 • Shore wash
+“Waves Lapping Shore.” by Tom_Kaszuba, 13 November 2022, 00:10–00:34
+https://freesound.org/people/Tom_Kaszuba/sounds/659002/
+https://cdn.freesound.org/previews/659/659002_11673893-hq.mp3
+
+audio/field/canopy.mp3 • Canopy rain
+“Light rain under canopy with raindrops” by Cinetony, 17 February 2022,
+00:46–01:10
+https://freesound.org/people/Cinetony/sounds/620488/
+https://cdn.freesound.org/previews/620/620488_5985747-hq.mp3
+
+audio/field/garden.mp3 • Garden at dawn
+“Garden at Dawn Warsaw Suburbs 2” by MaciekKubera, 4 March 2025,
+02:06–02:30 from the stereo player file. Original recorded June 2013
+with a Sony MS5 (90° front) and Zoom H4n (120° rear).
+https://freesound.org/people/MaciekKubera/sounds/790889/
+https://cdn.freesound.org/previews/790/790889_2332564-hq.mp3
+
+Nature recordings • 24-second excerpts prepared in build/nature-takes.mjs
+All takes are high-pass filtered, level matched and peak limited.
+The stereo files use MP3 at 224 kb/s. Quad files use four-channel Opus at
+240 kb/s, ordered front left, front right, rear left, rear right at playback.
+The player overlaps the first and last 350 ms of each take.
+
+Creative Commons Attribution 3.0 • https://creativecommons.org/licenses/by/3.0/
+Source recordings from radio aporee via the Internet Archive.
+
+audio/field/seran.mp3 • Séran plunge
+“Cascade de Cerveyrieu” by georgescastagne, 31 March 2014, 00:38–01:02.
+https://archive.org/details/aporee_57834_66204
+
+audio/field/keppel.mp3 • Air pockets
+“Air pockets in a creek at Cape Keppel, Salt Spring Island” by ariejvdven,
+15 December 2024, 00:15–00:39.
+https://archive.org/details/aporee_66153_76475
+
+The following six takes use CC0 1.0 recordings.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+audio/field/bako.mp3 • Bako canopy
+“Bako National Park, Borneo Island, Rain Forest Ambience daytime” by gladkiy,
+1 October 2013, 00:18–00:42.
+https://freesound.org/people/gladkiy/sounds/333225/
+https://archive.org/details/soundica-fs-333225-bako-national-park-borneo-island-rain-fo
+
+Three quad recordings assembled from synchronized front and rear pairs
+using the high-quality Vorbis player files on Freesound.
+
+audio/field/odenwald.ogg • Two streams
+“Night between the streams” by blaukreuz, 00:09–00:33.
+https://freesound.org/people/blaukreuz/sounds/212785/
+https://freesound.org/people/blaukreuz/sounds/212784/
+
+audio/field/tay.ogg • Tay at dawn
+“dawnchorus” by inchadney, 01:17–01:41. Rear channels exchanged to align
+left and right with the river-facing pair, inferred from birdsong levels.
+https://freesound.org/people/inchadney/sounds/162879/
+https://freesound.org/people/inchadney/sounds/162881/
+
+audio/field/thunder.ogg • Deer Grove
+“Thunder at Deer Grove Forest Preserve” by audible-edge, 00:24–00:48.
+https://freesound.org/people/audible-edge/sounds/69254/
+https://freesound.org/people/audible-edge/sounds/69255/
+
+audio/field/bronx.ogg • Bronx falls
+250915_001.WAV, New York Botanical Garden, 02:22–02:46.
+audio/field/sterling.ogg • Sterling dusk
+250913_005.WAV, Sterling Forest State Park, 01:19–01:43.
+Both decoded from first-order AmbiX to horizontal quad.
+Brendan Harmon, Jesse Allison, Hye Yeon Nam, Carlos Román and Joseph Brooks.
+Welikia Soundscape Recordings, version 1.0.0. Louisiana State University, 2026.
+https://repository.lsu.edu/landarch_data/1/
+https://doi.org/10.82176/landarch_data.1
+
+Night Glass FM • original sound design for WaterfallSim
+The following productions incorporate instrument sounds by Legowelt.
+https://www.legowelt.org/samples/
+The CC0 description above applies only to the original field recordings.
+
+audio/field/spillway.mp3 • Midnight spillway
+Tom Kaszuba’s River falls with JD-800, Kawai K4 and E-mu Vintage Pro.
+audio/field/cistern.mp3 • Glass cistern
+Cinetony’s Canopy rain with Jupiter-8, Electribe ER-1 and Quasimidi Sirius.
+audio/field/breakwater.mp3 • Below the pier
+Tom Kaszuba’s Shore wash with JD-800, Matrix 1000, PSS-795 and Korg Mono/Poly.
+
+audio/night-glass.mp3 • Night glass instrument layers
+Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain with Legowelt’s
+Kawai K4, Korg Mono/Poly, Drumnibus, Yamaha PSS-795, Electribe ER-1,
+Alpha Juno, Yamaha SY35, Juno 106, Jupiter-8, Matrix 1000 and JD-800 sounds.
+The Roland JV-2080 pack is by Legowelt and Elektrovolt.
+
+WF-33 • Brine
+The oscillators use measured harmonic strengths from Legowelt’s Yamaha SY35
+Gardenbird1 and DuckPond3, and Legowelt and Elektrovolt’s Roland JV-2080
+NoordzeeGong 3 and DiepzeePuls 2. The source WAVs are not included.
+https://www.legowelt.org/samples/
+
+The four room responses below come from the University of York OpenAIR library.
+Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/
+Files from https://github.com/usein-abilev/web-audio-fx/tree/main/static/impulse-responses
+Converted to stereo 32 kHz PCM and renamed. The Central Hall ambisonic
+recording was decoded to a stereo pair using the W and Y components.
+
+forest.wav • Abies Grandis Forest, Wheldrake Wood • S1R1_MS • www.openairlib.net
+https://www.openair.hosted.york.ac.uk/?page_id=1293
+church.wav • 1st Baptist Church Nashville, balcony • Adam Townsell
+https://www.openair.hosted.york.ac.uk/?page_id=406
+reactor.wav • R1 Nuclear Reactor Hall, ORTF • Audiolab, University of York and Dr Damian T. Murphy
+https://www.openair.hosted.york.ac.uk/?page_id=626
+Shortened to its first 7 seconds, with a fade over the last half second.
+hall.wav • Central Hall, University of York, centre stalls
+Alexander Vilkaitis, Ilias Antonopoulos, Joska De Langen, Xuan Liu
+https://www.openair.hosted.york.ac.uk/?page_id=435
+
+Galactic panorama
+-----------------
+Deep Star Maps 2020, NASA's Scientific Visualization Studio, Ernie Wright
+https://svs.gsfc.nasa.gov/4851/
+The Milky Way panorama was resampled to 8192 by 4096, adjusted for exposure
+and color, and converted to WebP for the galaxy and eclipse skies.
+
+Architectural reliefs
+---------------------
+The Metropolitan Museum of Art, New York. The Met marks these five works
+Public Domain and provides the photographs through its Open Access program
+under CC0 1.0. The JPEGs are unmodified. The simulator places each once
+on a modeled surface. Framing, scale, weathering and lighting are artistic.
+https://www.metmuseum.org/hubs/open-access
+https://creativecommons.org/publicdomain/zero/1.0/
+
+museum/DP-22128-001.jpg
+Column, Maya artist, Mexico, 800–900 CE. Limestone and pigment.
+The Michael C. Rockefeller Memorial Collection, Gift of Nelson A. Rockefeller, 1963.
+1978.412.88 · Object 310540
+https://www.metmuseum.org/art/collection/search/310540
+https://images.metmuseum.org/CRDImages/ao/web-large/DP-22128-001.jpg
+
+museum/DP104826.jpg
+Relief with enthroned ruler, Chakalte’ (Maya), Guatemala, 770 CE.
+Painted limestone. The Michael C. Rockefeller Memorial Collection,
+Bequest of Nelson A. Rockefeller, 1979. 1979.206.1047 · Object 313240
+https://www.metmuseum.org/art/collection/search/313240
+https://images.metmuseum.org/CRDImages/ao/web-large/DP104826.jpg
+
+museum/DP-20489-001.jpg
+Fragmentary Relief, Maya, Uxmal, Mexico, 9th–10th century CE. Stone.
+Gift of A. J. Lespinasse, 1877. 77.8 · Object 307443
+https://www.metmuseum.org/art/collection/search/307443
+https://images.metmuseum.org/CRDImages/ao/web-large/DP-20489-001.jpg
+
+museum/DT256967.jpg
+Relief Fragment with a Ship Under Sail, Egypt, ca. 2465–2458 BCE.
+Limestone with traces of paint. Rogers Fund and Edward S. Harkness Gift, 1922.
+22.1.13 · Object 543894
+https://www.metmuseum.org/art/collection/search/543894
+https://images.metmuseum.org/CRDImages/eg/web-large/DT256967.jpg
+
+museum/DP-14287-136.jpg
+Five marble architectural fragments, Roman, ca. 90–92 CE. Marble.
+Gift of J. Pierpont Morgan, 1906. 06.970a–e · Object 247174
+https://www.metmuseum.org/art/collection/search/247174
+https://collectionapi.metmuseum.org/api/collection/v1/iiif/247174/1797360/main-image
+
+APOLLO receiver · Historical audio
+NASA, Apollo 11 Audio Highlights (1969). Edited flight-day recordings and
+transcripts at https://www.nasa.gov/history/apollo-11-audio-highlights/
+Media guidelines at https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+The following times are minutes and seconds from the start of each source
+MP3, not mission elapsed time. The simulation presents historical excerpts
+in their recorded order with filtering, level adjustments, edge fades and
+mono MP3 encoding. The original radio keying tones are in these recordings.
+The receiver effects and illustrations were created for this application.
+NASA has not reviewed, sponsored or endorsed this application.
+
+Flight day 2
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-02-Highlights.mp3
+05:03–11:00  audio/apollo/monitor.mp3  Television link
+18:38–25:53  audio/apollo/flyby.mp3    Flyby data
+25:56–32:20  audio/apollo/optics.mp3   Laser tracking
+
+Flight day 3
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-03-Highlights.mp3
+00:01–05:26  audio/apollo/tunnel.mp3   Tunnel transfer
+05:51–13:08  audio/apollo/glycol.mp3   Coolant loop
+32:18–35:20  audio/apollo/check.mp3    Radio checks
+
+Flight day 5
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-05-Highlights.mp3
+00:01–03:56  audio/apollo/descent.mp3  Eagle telemetry
+
+Flight day 7
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-07-Highlights.mp3
+04:08–09:32  audio/apollo/suits.mp3    Suit systems
+20:57–24:52  audio/apollo/rates.mp3    Spacecraft rates
+25:07–33:28  audio/apollo/samples.mp3  Lunar survey
+34:42–39:52  audio/apollo/cabin.mp3    Cabin routine
+41:34–46:02  audio/apollo/coast.mp3    Homeward coast
+
+NASA, Apollo 8 Mission Audio · Christmas Eve, December 24, 1968
+https://www.nasa.gov/specials/apollo50th/audio.html
+https://www.nasa.gov/wp-content/uploads/static/apollo50th/audio/ap8_xmas_eve.mp3
+00:00–01:55.60  audio/apollo/genesis.mp3  Lunar orbit broadcast excerpt
+William Anders, Jim Lovell and Frank Borman read Genesis 1:1–10 and
+send a Christmas greeting. Source transcript and speaker credits at
+https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo8_xmas.html
+
+NASA generally permits credited, factual, educational and informational use
+of its own content in simulations under its media guidelines. Media rights
+are separate from the software license. Commercial use of identifiable voices
+may require additional publicity or privacy clearances.
+
+SCRIPTURE · Old Testament voice excerpts
+24 excerpts edited from LibriVox readings of the King James Version.
+Michael Armenta · Genesis 1 and Amos 9
+TriciaG · Amos 9
+Andrew White · Psalms 42–43
+Michael Packard · Ecclesiastes 1–3
+Recordings and source texts are in the public domain in the United States.
+Rights outside the US can vary. See the source catalog and cut sheet.
+https://librivox.org/pages/public-domain/
+https://github.com/vaxhacker/waterfall_3js_webgpu/blob/main/docs/audio/SCRIPTURE.md
