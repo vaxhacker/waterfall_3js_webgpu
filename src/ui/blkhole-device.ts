@@ -1,5 +1,5 @@
-import { html } from 'lit'
-import { blkhole, holePresets, type HoleKey } from '../sim/blkhole-design'
+import { html, type PropertyValues } from 'lit'
+import { blkhole, holeModels, holePresets, type HoleKey } from '../sim/blkhole-design'
 import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
 import { busAudible, mixKey } from '../sim/mixer'
@@ -30,6 +30,33 @@ export class BlkholeDevice extends OutputDevice {
   private reduction: HTMLElement | null = null
   private wet: HTMLElement | null = null
   private status = ''
+  private lift: (() => void) | undefined
+  private readonly release = () => {
+    if (!this.lift) return
+    this.lift()
+    this.lift = undefined
+    window.removeEventListener('blur', this.release)
+    this.requestUpdate()
+  }
+  private press(event: KeyboardEvent | PointerEvent) {
+    if (event instanceof KeyboardEvent) {
+      if (event.key !== ' ' && event.key !== 'Enter') return
+      event.preventDefault()
+      if (event.repeat) return
+    } else {
+      if (event.button || !event.isPrimary) return
+      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    }
+    const tank = this.audio?.hole(this.track)
+    if (this.lift || !tank?.hold(true)) return
+    this.lift = () => tank.hold(false)
+    window.addEventListener('blur', this.release)
+    this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    this.release()
+    super.disconnectedCallback()
+  }
   private get keys() {
     return deviceKeys(this.track)
   }
@@ -63,7 +90,8 @@ export class BlkholeDevice extends OutputDevice {
   private get active() {
     return !!this.running && !this.bypassed && !!this.settings[this.keys.audioHoleMix] && !!this.settings.audioLevel
   }
-  protected override updated() {
+  protected override updated(changed: PropertyValues<this>) {
+    if (!this.active || changed.has('track')) this.release()
     this.reduction = this.renderRoot.querySelector('.reduction')
     this.wet = this.renderRoot.querySelector('.wet')
     if (!this.active) {
@@ -88,7 +116,7 @@ export class BlkholeDevice extends OutputDevice {
     if (this.status === 'unavailable') return 'Worklet unavailable'
     if (this.status === 'loading') return 'Loading'
     if (this.status !== 'active') return 'Input closed'
-    return this.held ? 'Input closed' : 'Play a note'
+    return this.held || this.lift ? 'Input closed' : 'Play a note'
   }
   private knobs(...fields: HoleKey[]) {
     return fields.map(key => this.dial(this.keys[key], blkhole.controls[key][0]))
@@ -106,7 +134,7 @@ export class BlkholeDevice extends OutputDevice {
     const s = this.settings, k = this.keys, root = Math.round(s[k.audioHoleRoot])
     const message = this.message
     const gravity = s[k.audioHoleGravity] < 0 ? 'Inverse swell' : 'Forward'
-    const sustain = this.held ? 'Freeze · input closed' : this.infinite ?
+    const sustain = this.lift ? 'Hold · input closed' : this.held ? 'Freeze · input closed' : this.infinite ?
       (message === 'Play a note' ? 'Infinite · input open' : 'Infinite selected') : ''
     const pre = s[k.audioHolePre]
     const predelay = pre >= 1000 ? `${+(pre / 1000).toFixed(3)} s` : `${Math.round(pre)} ms`
@@ -120,6 +148,16 @@ export class BlkholeDevice extends OutputDevice {
           ${this.sustain('audioHoleHold', this.held)}
         </div>
       </device-strip>
+      <div class="vintage">
+        ${this.indexed(k.audioHoleModel, 'Vintage emulation', holeModels)}
+        <div class="hold"><button type="button" aria-label="Hold" aria-pressed=${!!this.lift}
+          ?disabled=${!this.active || this.status !== 'active'}
+          data-tip="Freeze while pressed. Release to return to the latched Freeze and Infinite settings."
+          @pointerdown=${this.press} @pointerup=${this.release} @pointercancel=${this.release}
+          @lostpointercapture=${this.release} @blur=${this.release} @keydown=${this.press}
+          @keyup=${(e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') this.release() }}>
+          <i></i>Hold</button></div>
+      </div>
       <div class="void">
         <hole-lens .track=${this.track} .settings=${this.base ?? s} .live=${s}
           .sample=${this.sample} .active=${this.active}></hole-lens>
@@ -129,7 +167,7 @@ export class BlkholeDevice extends OutputDevice {
           <span>Duck <b class="reduction">0%</b></span></div>
         <div class="wait" ?data-long=${pre >= 1000}>
           ${sustain ? html`<b>${sustain}</b>` : ''}
-          ${this.held ? 'Release to layer new sound' : gravity + ' · ' + (pre ? predelay + ' predelay' : 'No predelay')}
+          ${this.held || this.lift ? 'Release to layer new sound' : gravity + ' · ' + (pre ? predelay + ' predelay' : 'No predelay')}
         </div>
       </div>
       <div class="notes" role="group" aria-label="Excite the tail">

@@ -21,6 +21,17 @@ export function blkholeInsert(destination: AudioNode) {
   let serial = 0, level = 1
   let mix = 0, pending = false, generation = 0
   let retire: (() => void) | undefined
+  // The live pedal never changes the stored Freeze bit or the undo history.
+  let pedal = false
+  function publish() {
+    node?.port.postMessage(pedal ? { ...current, audioHoleHold: 1 } : current)
+  }
+  function hold(down: boolean) {
+    if (!node || !mix || pedal === down) return false
+    pedal = down
+    publish()
+    return true
+  }
   function adjust(parameter: AudioParam, value: number) {
     if (ctx.currentTime === 0) nodes.initialize(parameter, value)
     else nodes.set(parameter, value, .009)
@@ -30,6 +41,7 @@ export function blkholeInsert(destination: AudioNode) {
     for (const route of paths) route()
   }
   function release() {
+    pedal = false
     generation++
     retire?.()
     retire = undefined
@@ -74,6 +86,7 @@ export function blkholeInsert(destination: AudioNode) {
     }
   }
   function silence() {
+    if (pedal) hold(false)
     mix = 0
     sync()
     if (!ready || retire) return
@@ -93,11 +106,11 @@ export function blkholeInsert(destination: AudioNode) {
     }
     mix = frame.audioHoleMix / 100
     if (meters.state === 'idle' || (meters.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-    else if (node && changed) node.port.postMessage(current)
+    else if (node && changed) publish()
     sync()
   }
   function excite(semitones: number) {
-    if (!node || !mix || !level || current.audioHoleHold >= .5 || !Number.isFinite(semitones)) return false
+    if (!node || !mix || !level || pedal || current.audioHoleHold >= .5 || !Number.isFinite(semitones)) return false
     const strike = node.parameters.get('strike')
     if (!strike) return false
     // Parameter events reach the very first offline render quantum too.
@@ -123,7 +136,7 @@ export function blkholeInsert(destination: AudioNode) {
     const route = () => adjust(dry.gain, audible ? 1 - (node ? mix : 0) : 0)
     paths.add(route)
     return {
-      input, feed: send.gain, attach, update, silence, read, excite,
+      input, feed: send.gain, attach, update, silence, read, excite, hold,
       get ready() { return ready },
       get processing() { return !!node && mix > 0 },
       route(open: boolean) {
