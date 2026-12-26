@@ -3,7 +3,7 @@ import { gustAtOrigin, liquidFraction, rainStrikes } from './weather-input'
 import { riverFlow } from './discharge'
 import { forecastSample } from './forecast-cycle'
 import { growthAt } from './growth'
-import { hasMacroRoute } from './macro-dials'
+import { automated } from './moss-growth'
 import type { Simulation } from './dynamics'
 import type { Settings } from './settings'
 
@@ -31,7 +31,7 @@ export interface BranchSite {
 }
 
 export function hasBranches(s: Settings) {
-  return s.branchCover > 0 || !!s.routes.branchCover || hasMacroRoute(s, (key) => key === 'branchCover')
+  return s.branchCover > 0 || automated(s, 'branchCover')
 }
 
 /** A routed zero still needs a prepared mesh, but it cannot play a note. */

@@ -626,7 +626,7 @@ export const lockGroups = {
     'frequency',
     'pattern',
   ],
-  Modulation: [...lockedBy('Modulation'), ...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'chainLanes', 'lfoClock'],
+  Modulation: [...lockedBy('Modulation'), ...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'chainLanes', 'lfoClock', 'px24'],
   Tools: [
     ...lockedBy('Tools'),
     ...keys(pourDefaults),

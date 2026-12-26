@@ -1,0 +1,209 @@
+import { html, LitElement } from 'lit'
+import { controls, type Parameter, type Settings } from '../sim/settings'
+import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '../sim/px24'
+import { searchSettings, sliderLabel } from './catalog'
+import { emit } from './events'
+import { numberField } from './number-field'
+import './search-field'
+import './choice-keys'
+import './step-values'
+import type { StepEdit, StepValues } from './step-values'
+import { VisibleMeter } from './visible-meter'
+import styles from './styles/px24.css'
+
+const labels = ['A', 'B', 'C', 'D']
+const rates = ['1/4', '1/8', '1/8 T', '1/16', '1/16 T', '1/32']
+const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho', 'audioRoom', 'audioWidth',
+  'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
+  'vtHue', 'vtChroma', 'vtMosaic', 'vtFeedback', 'vtPaint', 'vtVideo']
+const pad = (n: number) => String(n).padStart(2, '0')
+const kinds = [{ id: 'All' }, { id: 'Audio', tint: '#ffb643' }, { id: 'Visual', tint: '#6edacf' }]
+const audio = (key: Parameter) => key.startsWith('audio')
+const starter = initialPattern()
+
+class PX24Studio extends LitElement {
+  static override styles = styles
+  static override properties = {
+    settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
+    kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
+  }
+  declare settings: Settings
+  declare readTime?: () => number
+  declare readTick?: () => number | undefined
+  declare running?: boolean
+  declare private selected: number
+  declare private step: number
+  declare private query: string | undefined
+  declare private kind: string
+  private clipboard?: readonly number[]
+
+  constructor() {
+    super()
+    this.kind = 'All'
+    this.selected = 0
+    this.step = 0
+    new VisibleMeter(this, 32, () => !!this.running && this.pattern.on, () => this.meters())
+  }
+
+  private get pattern() { return this.settings.px24 ?? starter }
+  private get time() { return this.readTime?.() ?? this.settings.lfoClock.time }
+  private patch(changes: Partial<Pattern>) {
+    emit(this, 'tune', { px24: { ...this.pattern, ...changes } })
+  }
+  private laneEdit(i: number, patch: Partial<Lane>) {
+    this.patch({ lanes: this.pattern.lanes.map((lane, j) => i === j ? { ...lane, ...patch } : lane) })
+  }
+
+  // The moving readouts never replace a step under the pointer or a focused field.
+  protected override updated() { this.meters() }
+  private meters() {
+    const p = this.pattern
+    const phase = position(p, this.settings.audioTempo, this.time, p.sync ? this.readTick?.() : undefined)
+    this.renderRoot.querySelectorAll<HTMLElement>('.lane').forEach((row, i) => {
+      const lane = p.lanes[i]
+      const bars = row.querySelector<StepValues>('step-values')
+      const meter = row.querySelector('output')
+      if (!lane || !bars || !meter) return
+      const playing = p.on && !lane.muted
+      bars.playhead = playing ? Math.floor(phase) % lane.length : -1
+      const [, , , increment, unit] = controls[lane.key]
+      const digits = String(increment).split('.')[1]?.length ?? 0
+      const value = playing ? valueAt(lane, phase) : this.settings[lane.key]
+      const text = value.toFixed(digits) + unit
+      if (meter.textContent !== text) meter.textContent = text
+    })
+  }
+
+  private selectLane(i: number) {
+    this.selected = i
+    this.query = undefined
+  }
+  private async map(i: number) {
+    this.selected = i
+    this.kind = 'All'
+    this.query = ''
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLElement>('search-field')?.focus()
+  }
+  private picker() {
+    const query = this.query ?? ''
+    const options = query.trim() ? searchSettings(query) : quick
+    const matches = options.filter(target)
+      .filter(key => this.kind === 'All' || this.kind === (audio(key) ? 'Audio' : 'Visual')).slice(0, 36)
+    return html`<section class="picker">
+      <div><strong>Map ${labels[this.selected]}</strong>
+        <search-field label="Search controls" .value=${query}
+          @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}
+          @keydown=${(e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation()
+              if (!e.defaultPrevented) this.query = undefined
+            }
+          }}></search-field>
+        <choice-keys name="Destination type" .keys=${kinds} .chosen=${this.kind}
+          @choice=${(e: CustomEvent<string>) => { this.kind = e.detail }}></choice-keys>
+        <button @click=${() => { this.query = undefined }}>Cancel</button>
+      </div>
+      <div class="matches">${matches.length ? matches.map(key => {
+        const used = this.pattern.lanes.findIndex(l => l.key === key)
+        return html`<button ?disabled=${used >= 0 && used !== this.selected} @click=${() => {
+          const [, low, high] = controls[key]
+          if (used < 0) this.laneEdit(this.selected, { key, low, high })
+          this.query = undefined
+        }}><b>${audio(key) ? 'AUD' : 'VIS'}</b> ${sliderLabel(key)} ${used >= 0 ? '· ' + labels[used] : ''}
+        <small>${key}</small></button>`
+      }) : 'No assignable controls found.'}</div>
+    </section>`
+  }
+
+  private changeStep(i: number, step: number, amount: number) {
+    const lane = this.pattern.lanes[i]
+    if (!lane) return
+    const values = [...lane.values]
+    values[step] = amount
+    this.laneEdit(i, { values })
+  }
+  private row(lane: Lane, i: number) {
+    const id = labels[i], selected = this.selected === i, label = sliderLabel(lane.key)
+    return html`<section class="lane" aria-label=${'Lane ' + id} ?data-selected=${selected}
+        ?data-audio=${audio(lane.key)} ?data-muted=${lane.muted}>
+      <div class="routing">
+        <button class="id" aria-pressed=${selected} aria-label=${'Edit lane ' + id}
+          @click=${() => this.selectLane(i)}>${id}</button>
+        <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
+          title=${'Choose destination · ' + lane.key} @click=${() => this.map(i)}>${label} ▾</button>
+        <button class="mute" aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
+          @click=${() => this.laneEdit(i, { muted: !lane.muted })}>M</button>
+        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
+      </div>
+      <step-values .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
+        @step-select=${(e: CustomEvent<number>) => { this.selectLane(i); this.step = e.detail }}
+        @step-edit=${({ detail }: CustomEvent<StepEdit>) => {
+          this.selectLane(i)
+          this.step = detail.index
+          this.laneEdit(i, { values: detail.values })
+        }}></step-values>
+    </section>`
+  }
+
+  private tools() {
+    const i = this.selected, lane = this.pattern.lanes[i]
+    if (!lane) return
+    const clipboard = this.clipboard
+    const [, min, max, increment, unit] = controls[lane.key]
+    const transform = (fn: (v: number, j: number) => number) =>
+      this.laneEdit(i, { values: lane.values.map((v, j) => j < lane.length ? fn(v, j) : v) })
+    const rotate = (by: number) => transform((_, j) => lane.values[(j + by + lane.length) % lane.length]!)
+    return html`<section class="tools">
+      <div class="fields">
+        <strong>Lane ${labels[i]}</strong>
+        ${numberField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }), true)}
+        ${numberField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment === 1)}
+        ${numberField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment === 1)}
+        ${numberField('Glide %', lane.glide, 0, 100, 'Share of the step spent moving from the previous value.', glide => this.laneEdit(i, { glide }), true)}
+        ${numberField('Step', this.step + 1, 1, steps, 'Select a step to edit.', n => { this.step = n - 1 }, true)}
+        ${numberField('Value %', lane.values[this.step]!, 0, 100, 'Height of the selected step.', n => this.changeStep(i, this.step, n), true)}
+      </div>
+      <div class="commands">
+        <button aria-label="Rotate left" @click=${() => rotate(1)}>◀</button>
+        <button aria-label="Rotate right" @click=${() => rotate(-1)}>▶</button>
+        <button @click=${() => transform(v => 100 - v)}>Invert</button>
+        <button @click=${() => transform(() => Math.round(100 * Math.random()))}>Random</button>
+        <button @click=${() => transform(() => 0)}>Clear</button>
+        <button @click=${() => { this.clipboard = lane.values; this.requestUpdate() }}>Copy</button>
+        <button ?disabled=${!clipboard} @click=${() => clipboard && this.laneEdit(i, { values: clipboard })}>Paste</button>
+      </div>
+    </section>`
+  }
+
+  protected override render() {
+    const p = this.pattern
+    return html`<article>
+      <header>
+        <h2>PX-24</h2><span>Parameter sequencer</span>
+        <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
+          ${p.on ? '■ Stop' : '▶ Run'}</button>
+        <div class="clock">
+          <button aria-label="Restart at step one" ?disabled=${!p.on || p.sync}
+            @click=${() => this.patch({ start: this.time, offset: 0 })}>|◀</button>
+          <button aria-pressed=${p.sync} title="Follow the audio transport. With sound off, follow scene time."
+            @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
+        </div>
+        ${numberField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }), true)}
+        <label>Rate<select @change=${(e: Event) => this.patch({ division: Number((e.target as HTMLSelectElement).value) })}>
+          ${divisions.map((n, i) => html`<option value=${n} .selected=${p.division === n}>${rates[i]}</option>`)}
+        </select></label>
+        ${numberField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }), true)}
+      </header>
+      <div class="matrix">
+        <div class="ruler"><strong>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>
+          <div>${Array.from({ length: steps }, (_, i) => html`<span>${pad(i + 1)}</span>`)}</div>
+        </div>
+        ${p.lanes.map((lane, i) => this.row(lane, i))}
+      </div>
+      ${this.query === undefined ? this.tools() : this.picker()}
+      <footer>Drag across a row to draw. Select its name to map a control. M mutes the lane.</footer>
+    </article>`
+  }
+}
+customElements.define('px24-studio', PX24Studio)

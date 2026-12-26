@@ -68,15 +68,16 @@ export class SettingAbout extends SettingsPanel {
     emit(this, 'reset-setting', this.field)
   }
   private edit(mover: Mover) {
-    if (mover.kind === 'macro') jumpTo(this, mover.key)
+    if (mover.kind === 'px24') emit(this, 'open-instrument', 'px24')
+    else if (mover.kind === 'macro') jumpTo(this, mover.key)
     else void this.renderRoot.querySelector<FlowSlider>('flow-slider')?.openAmount(mover.bit)
   }
   private mover(mover: Mover) {
     const { kind, name, detail } = mover
     const color = kind === 'lfo' ? lfoColors[mover.channel] : kind === 'sidechain' ? '#fa91bc' : 'var(--aqua)'
     return html`<li><button type="button" class="mover" data-kind=${kind} style=${`--signal:${color}`}
-      aria-description=${kind === 'macro' ? 'Open this macro.' : 'Edit its amount and range.'}
-      @click=${() => this.edit(mover)}><b>${name}</b><small>${detail}</small>${icon(kind === 'macro' ? 'open' : 'math', 14)}</button></li>`
+      aria-description=${kind === 'px24' ? 'Open the step sequencer.' : kind === 'macro' ? 'Open this macro.' : 'Edit its amount and range.'}
+      @click=${() => this.edit(mover)}><b>${name}</b><small>${detail}</small>${icon(kind === 'macro' || kind === 'px24' ? 'open' : 'math', 14)}</button></li>`
   }
   private choices(title: string, fields: readonly Field[]) {
     if (!fields.length) return nothing

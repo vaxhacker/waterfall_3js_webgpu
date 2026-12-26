@@ -241,6 +241,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
     'Switch between vertical forks, chained arcs, sheet glow, multi-contact strikes and cloud crawlers.',
   pattern: 'Apply a periodic deformation to the world. Increase deformation to see it.',
   ...oscillators,
+  px24: 'Draw four looping patterns to move audio and visual controls together.',
   lfoClock: 'Playhead and envelope trigger times for the four oscillators.',
   hdr: 'Use extended display range on compatible hardware. PNG saves in standard range.',
   fire: 'Light the hearth and enable heating a stick. Shelter is a separate choice.',

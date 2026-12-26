@@ -14,6 +14,7 @@ export const apps = {
   designer:'waterfall-designer',
   spectra:'spectra-scope',
   lfo:'lfo-rack',
+  px24: 'px24-studio',
   sensor:'sensor-studio',
   interface: 'interface-studio',
   metal: 'metal-studio',

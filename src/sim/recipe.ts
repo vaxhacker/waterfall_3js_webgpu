@@ -9,7 +9,7 @@ import { controls, defaults, palette, withLiquid, type Settings, type Parameter 
  * With a route present a drum or grain pattern could be driving the image.
  * Only sound controls with an explicit owner can skip the draw. */
 export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
-  if (Object.keys(s.routes).length) return false
+  if (s.px24?.on || Object.keys(s.routes).length) return false
   const keys = Object.keys(patch)
   return keys.length > 0 && keys.every((key) => Object.hasOwn(audioDefaults, key) || isInsert(key))
 }

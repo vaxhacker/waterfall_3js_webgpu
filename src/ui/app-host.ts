@@ -144,7 +144,7 @@ export class AppHost {
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}
       .watchVideo=${error ? undefined : lab.watchVideo} .watchSky=${error ? undefined : lab.watchSky}
       .watchPool=${frame && id === 'ripplez' && !error ? lab.watchPool : undefined}
-      .readTime=${id === 'lfo' || (frame && id === 'lisp') ? this.readSignalTime : this.readSimTime}
+      .readTime=${id === 'lfo' || id === 'px24' || (frame && id === 'lisp') ? this.readSignalTime : this.readSimTime}
       .readTransit=${this.readTransit} .readWasteTurn=${lab.readWasteTurn}
       .readTerrain=${this.readTerrain} .readLand=${this.readLand}
       .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}

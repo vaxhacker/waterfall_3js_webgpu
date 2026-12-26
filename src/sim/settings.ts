@@ -56,6 +56,8 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import { waterwaySettings } from './waterway'
+import type { Pattern } from './px24'
 import { placementSettings } from './moss'
 import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
@@ -158,9 +160,13 @@ const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // These dials extend older instruments. Append them after the last group
 // in 1.12.1 so future groups keep all three sets of positions intact.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T) {
-  const groups = settingGroups.map(group => group === placementSettings
-    ? { ...group[part], ...extra } : group[part])
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T
+  const groups = settingGroups.map(group => {
+    if (group === placementSettings) return { ...group[part], ...extra }
+    // PX-24 follows Waterway in shared scenes. Future groups follow it.
+    if (group === waterwaySettings && part === 'defaults') return { ...group[part], px24: null }
+    return group[part]
+  })
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { px24: null }) & T
 }
 export const motionDefaults = {
   ...moteDefaults,
@@ -1084,6 +1090,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    px24: Pattern | null
     effectChains: EffectChains
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
