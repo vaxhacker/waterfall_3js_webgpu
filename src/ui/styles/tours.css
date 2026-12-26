@@ -344,3 +344,78 @@ button:active:enabled { box-shadow: var(--sunken); }
   .shape:has(video-transition) { grid-row: 2; }
   .timing button.toaster { font-size: 12px; padding-inline: 3px; }
 }
+
+/* The keyboard surrounds a single backlit sequence display. The alternate
+   desktops supply their own keycaps and screen colors above. */
+@container editor not style(--desk-chrome: gem) {
+  @container editor not style(--desk-chrome: workbench) {
+    .desk {
+      --ink: #132635;
+      --paper: #c7e0da;
+      --face: #d8d7ce;
+      --rail: #343b46;
+      --signal: #ffd894;
+      --selection: #164c60;
+      --raised: inset 0 1px #fff9, inset 0 -2px #141b2659, 0 1px 1px #03070e80;
+      --sunken: inset 0 2px 3px #0b243140, 0 1px #fff2;
+      --desk-control: var(--face);
+      --desk-text: var(--ink);
+      --desk-face: var(--paper);
+      --ui-radius: 3px;
+      --desk-corner: 3px;
+      --ui-stroke: 1px solid #101821;
+      --ui-muted: #354751;
+      --lcd: #b9d8d4;
+      padding: 8px;
+      background: linear-gradient(115deg,#ffffff09,transparent 58%,#0002), var(--rail);
+      box-shadow: inset 0 1px #ffffff45, inset 0 -2px #111820;
+      border-radius: 5px;
+    }
+    .meta, .ends { color: #e1e6e9; }
+    .ends { --silver-ink: #e1e6e9; --aqua: #a8ebdf; --desk-inverse: #102b38; --desk-text: #e1e6e9; }
+    .meta { height: auto; min-height: 24px; }
+    .tour-status { font: 12px var(--code); }
+    .ends > * { padding: 1px 0 7px; }
+    .name, .scene-name {
+      background: linear-gradient(100deg, #bddbd3, #daebe0 55%, #b6d0cb);
+      box-shadow: var(--sunken);
+      border-radius: 3px;
+      color: var(--ink);
+    }
+    button, .actions button, .actions library-link {
+      border-radius: 4px;
+      background: linear-gradient(#e8e6da,#c7c6c0);
+      color: #1d2733;
+      box-shadow: var(--raised);
+    }
+    button:disabled { color: #656971; }
+    button:enabled:hover { background: #f9f6e8; color: #0b3349; }
+    button:enabled:active, button[aria-expanded=true] {
+      background: #1c3543;
+      color: #d3f5ec;
+      box-shadow: var(--sunken);
+    }
+    .actions .play, .actions .play:hover {
+      background: linear-gradient(#466068,#26393d);
+      color: #f2fffa;
+      box-shadow: inset 0 1px #ffffff35, inset 0 -2px #101e21;
+    }
+    .actions .play:hover { background: #285c58; }
+    .play svg { color: #94ffbd; filter: drop-shadow(0 0 3px #5bffa1aa); }
+    .step b { border-radius: 3px; background: #101b25; box-shadow: var(--sunken); }
+    .cue { gap: 7px; }
+    section {
+      background: linear-gradient(115deg,#d0d7d5,#bac6ca);
+      box-shadow: inset 0 1px #f4f8f7aa, 0 1px #ffffff2e;
+      border-radius: 4px;
+      padding: 6px;
+    }
+    .timing { gap: 5px; }
+    .timing h3 { border-radius: 2px; color: #edf2ec; background: #283440; }
+    .timing button.toaster { background: #202934; color: #ffda9b; }
+    .timing button.toaster:hover { background: #354655; }
+    .timing button.toaster[aria-expanded=true] { color: #a0ffee; }
+    .shape:has(video-transition) { padding: 3px; background: #19242f; }
+    .still { border-radius: 3px; }
+  }
+}
