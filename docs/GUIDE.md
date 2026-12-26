@@ -485,6 +485,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
 | [WATERFALL-33](audio/WATERFALL-33.md) | Press **Vapor**, **Chimes** or **Engine**, then drag the stick. Choose a path to let it move by itself. | WATERFALL-33 |
 | [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
+| PUREMOODS | Turn the disc to bring the instruments into one scale. Select **Off** or double-click the disc to hear the scene as written. | Melodic instruments |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
 | [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. Choose In time to read on the beat. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |

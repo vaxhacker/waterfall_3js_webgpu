@@ -156,7 +156,7 @@ export const wf33 = defineDials({
 })
 export type Wf33 = typeof wf33.defaults
 export type Wf33Key = keyof Wf33
-export type Wf33Settings = Wf33 & { audioRoot: number }
+export type Wf33Settings = Wf33 & { audioRoot: number; audioMood: number; writtenRoot?: number }
 
 /** A setting that an LFO moves can lie between two choices. */
 export const wf33SoundAt = (s: Wf33Settings) =>

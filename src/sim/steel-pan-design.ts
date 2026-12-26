@@ -23,7 +23,7 @@ export const steelPan = defineDials({
   ],
   audioSteelReach: [
     7, 'Steel pan reach', 0, 10, 1, '',
-    'Set how many major pentatonic steps above the root the rhythm can climb. Ten reaches two octaves. Manual notes stay chromatic.',
+    'Set how many major pentatonic steps above the root the rhythm can climb. Ten reaches two octaves. Manual notes stay chromatic with PUREMOODS off.',
   ],
 })
 

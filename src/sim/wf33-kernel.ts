@@ -35,7 +35,7 @@ const eightfold = (value: number) => 2 ** (value / 33.4)
 export function wf33Frame(s: Wf33Settings) {
   return {
     sound: wf33SoundAt(s),
-    root: wf33Low(s.audioRoot),
+    root: wf33Low(s.audioRoot, s.writtenRoot),
     x: s.audioWf33X / 100,
     y: s.audioWf33Y / 100,
     path: wf33PathAt(s),
