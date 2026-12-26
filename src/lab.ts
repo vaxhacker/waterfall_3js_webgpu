@@ -443,10 +443,14 @@ export class Lab {
   private stopPreview: (() => void) | undefined
   private previewStage: Stage | undefined
   private scrub: TourScrub | undefined
+  private scrubReady: ((drawn: boolean) => void) | undefined
   private restoreCurtain: (() => void) | undefined
   // Pointer events only replace the pending sample. The normal display
   // budget and GPU fence decide when a new view can actually be submitted.
-  readonly scrubTour = (sample?: TourPosition, screen?: HTMLCanvasElement) => {
+  readonly scrubTour = (sample?: TourPosition, screen?: HTMLCanvasElement, wait = false) => {
+    // A different sample or a cancelled gesture retires the previous fence.
+    this.scrubReady?.(false)
+    this.scrubReady = undefined
     if (!sample) {
       if (!this.scrub) return
       this.scrub.destroy()
@@ -458,7 +462,8 @@ export class Lab {
       this.invalidate()
       return
     }
-    if (!this.ready || !this.canvas || this.disposed || this.photoOpen || this.capture || this.exposure) return
+    if (!this.ready || !this.canvas || this.disposed || this.photoOpen || this.capture || this.exposure)
+      return wait ? Promise.resolve(false) : undefined
     if (!this.scrub) {
       const { style } = this.canvas
       const { clipPath, maskImage, opacity, filter } = style
@@ -469,6 +474,7 @@ export class Lab {
       this.stats.suspend()
     }
     this.scrub.pending = sample
+    if (wait) return new Promise<boolean>(resolve => { this.scrubReady = resolve })
   }
   private previewExpiry = 0
   obscured = () => false
@@ -1585,9 +1591,14 @@ export class Lab {
   private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
+    const ready = this.scrubReady
     void device.queue.onSubmittedWorkDone().then(() => {
       if (device !== this.device || this.disposed || this.failed) return
       const completed = performance.now()
+      if (ready && ready === this.scrubReady) {
+        this.scrubReady = undefined
+        ready(true)
+      }
       if (beside) {
         beside.frames++
         beside.longest = Math.max(beside.longest, completed - beside.last)

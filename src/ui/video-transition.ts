@@ -19,6 +19,12 @@ type Bank = keyof typeof banks
 const prompt: Record<Bank, string> = { Wipes: 'Choose a wipe', Moves: 'Choose a move', Layers: 'Choose a layer' }
 const bankOf = (name: Switch): Bank => isLayer(name) ? 'Layers' : videoMoves.some(n => name === n) ? 'Moves' : 'Wipes'
 
+/** Only timed playback waits for the opening and closing frames. */
+export type PreviewVideo = (
+  sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement },
+  wait?: boolean,
+) => Promise<boolean> | undefined
+
 /** A live desk takes its position and picture from the rail. A preview owns
  * a recipe and a local preview position. Nothing reaches the destination until Apply. */
 export class VideoTransitionPicker extends MixPart {
@@ -30,8 +36,8 @@ export class VideoTransitionPicker extends MixPart {
     draft: { state: true }, bank: { state: true }, position: { state: true }, warning: { state: true },
   }
   declare previewTiming?: { out: number, in: number }
-  declare private audition: number | undefined
-  declare previewVideo?: (sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement }) => void
+  declare private audition: { frame: number, loading: boolean } | undefined
+  declare previewVideo?: PreviewVideo
   declare recipe?: VideoTransition | undefined
   declare live?: () => Switcher | undefined
   declare label: string
@@ -117,30 +123,48 @@ export class VideoTransitionPicker extends MixPart {
     tiles[goal]?.focus()
   }
   private stopAudition() {
-    if (this.audition === undefined) return
-    cancelAnimationFrame(this.audition)
+    if (!this.audition) return
+    cancelAnimationFrame(this.audition.frame)
     this.audition = undefined
     this.previewVideo?.()
   }
-  private auditionOnce() {
-    if (this.audition !== undefined) return this.stopAudition()
+  private async auditionOnce() {
+    if (this.audition) return this.stopAudition()
     if (!this.previewTiming || this.pointer !== undefined) return
     const { out, in: arrival } = this.previewTiming
+    const run = { frame: 0, loading: true }
+    this.audition = run
+    this.warning = ''
+    // A cold pair can take longer to build than the entire exit. Start the
+    // cue clock only once the GPU has finished its first two-scene frame.
+    const ready = await this.move(0, true)
+    if (this.audition !== run) return
+    if (ready === false) {
+      this.warning = 'Preview unavailable. Try again when the stage is ready.'
+      return this.stopAudition()
+    }
+    run.loading = false
+    this.requestUpdate()
     const start = performance.now()
+    const finish = async () => {
+      // Keep B on screen for a paint before returning to the live scene.
+      await this.move(1, true)
+      if (this.audition === run) run.frame = requestAnimationFrame(() => this.stopAudition())
+    }
     const tick = (now: number) => {
       const clock = transitionClock({mode: 'Video transition', out, in: arrival}, Math.max(0, now - start) / 1000)
+      if (clock.complete) return void finish()
       this.move(clock.progress)
-      if (clock.complete) this.stopAudition()
-      else this.audition = requestAnimationFrame(tick)
+      run.frame = requestAnimationFrame(tick)
     }
-    this.audition = requestAnimationFrame(tick)
+    run.frame = requestAnimationFrame(tick)
   }
-  private move(value: number) {
+  private move(value: number, wait = false) {
     this.position = value
-    if ((this.pointer === undefined && this.audition === undefined) || this.mix) return
+    if ((this.pointer === undefined && !this.audition) || this.mix) return
     const video = copyVideoTransition(this.draft)
     const screen = this.renderRoot.querySelector('canvas')
-    if (video && screen) this.previewVideo?.({ video, position: value, screen })
+    if (video && screen) return this.previewVideo?.({ video, position: value, screen }, wait)
   }
   private endPreview = (event?: PointerEvent) => {
     if (this.pointer === undefined || (event && event.pointerId !== this.pointer)) return
@@ -187,8 +211,8 @@ export class VideoTransitionPicker extends MixPart {
         ${!mix && this.previewTiming ? html`<button class="audition"
           ?disabled=${!(this.previewTiming.out + this.previewTiming.in)}
           @click=${this.auditionOnce} @blur=${this.stopAudition}
-          aria-label=${this.audition === undefined ? 'Preview transition' : 'Stop preview'}>
-          ${this.audition === undefined ? '▶ Preview' : '■ Stop'}</button>` :
+          aria-label=${this.audition ? 'Stop preview' : 'Preview transition'}>
+          ${this.audition ? '■ Stop' : '▶ Preview'}</button>` :
           html`<span class="lamp" ?data-live=${!!mix}>${mix ? 'Live' : 'Preview'}</span>` }
         <button class="close" aria-label="Close TOASTER" @click=${() => emit(this, 'close-toaster', null)}>×</button>
       </header>
@@ -201,7 +225,7 @@ export class VideoTransitionPicker extends MixPart {
           <div class="readout">
             <small title=${this.label}>${this.label}</small>
             <strong>${chosen ?? prompt[this.bank]}</strong>
-            <output>${Math.round(p * 100)}% B</output>
+            <output>${this.audition?.loading ? 'Loading…' : `${Math.round(p * 100)}% B`}</output>
           </div>
         </div>
         ${mix ? nothing : this.previewPosition()}
