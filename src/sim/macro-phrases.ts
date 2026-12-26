@@ -272,8 +272,8 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   sails: [38, ['Slow sails', 'turn the sails towards a slower sweep'], ['Quick sails', 'carry the windmill into a faster turn']],
   towers: [34, ['Narrow street', 'bring the two rows of towers closer'], ['Broad street', 'open the gap between the towers']],
   ships: [38, ['Low pass', 'lower the ships into a tight formation'], ['Wide pass', 'spread the ships into a higher orbit']],
-  bounce: [40, ['Low bounce', 'shorten the arc of the ball'], ['High bounce', 'lift the ball into a wider bounce']],
-  checker: [36, ['Broad checks', 'slow the spin over broad checks'], ['Fine checks', 'spin a tighter check pattern']],
+  bounce: [40, ['Low bounce', 'shorten the arc of the ball'], ['High bounce', 'lift the ball into a slower bounce']],
+  checker: [36, ['Fine checks', 'slow the spin over fine checks'], ['Broad checks', 'spin a broader check pattern']],
   floor: [36, ['Reverse floor', 'slide the floor back through the turn'], ['Turning floor', 'slide the floor through a forward turn']],
 
   // Desktop subjects
