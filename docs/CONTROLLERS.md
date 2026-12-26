@@ -35,9 +35,15 @@ In WaterfallLISP, enter `(embed "KEYBINDINGZZZZZ")` to see the same signals and 
 | S-curve | 50% | Gentle ends and a fast middle |
 | Gate | 100% | Off below halfway, fully on at halfway |
 
+![Editing the curve and timing of a slider route](studio/bindings-slider.png)
+
+## Check a command threshold
+
 **Fire at** sets the shaped level that triggers a command. A command fires once, then rearms below 55% of its threshold. For example, a command set to 80% rearms below 44%. Keyboard repeat works for Single step.
 
-![Editing the curve and timing of a slider route](studio/bindings-slider.png)
+Select **A / Cross**, edit **Pause / resume**, choose **Late**, set **Fire at** to **72%** and save. In **Test**, raise **Test level** to 84%, then 88%. The Late curve squares the input, so those two levels become about 71% and 77%. Only the second crosses the threshold. The graph shows the command switching on while the simulation keeps its current play state. Choose **Release** to rearm it.
+
+![An 88% test input crosses the 72% threshold after the Late curve](studio/bindings-graph.png)
 
 ## Manage routes
 
