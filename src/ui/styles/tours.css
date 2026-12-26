@@ -206,9 +206,6 @@ section {
   margin: 0;
 }
 .timing :where(h3) span { color: var(--signal); font: 12px var(--code); }
-.video-exit { display: grid; gap: 8px; color: var(--ink); }
-.video-exit strong { padding: 6px; background: var(--selection); color: white; }
-.video-exit .illustration { width: 100%; max-height: 165px; background: var(--ink); }
 .timing[data-selected] h3 { background: var(--selection); }
 .still {
   min-height: 0;
@@ -337,13 +334,34 @@ button:active:enabled { box-shadow: var(--sunken); }
   .cue { --panel: 420px; }
   .meta { min-height: 36px; }
 }
-.timing button.toaster { min-height: 28px; background: #25334d; color: #ffdb97; font-weight: bold; box-shadow: inset 3px 0 #ff8751; }
-.timing button.toaster[aria-expanded=true] { color: #a0ffee; box-shadow: inset 3px 0 #60f7d6; }
-.shape:has(video-transition) { padding: 3px; }
-@container editor (width < 535px) {
-  .shape:has(video-transition) { grid-row: 2; }
-  .timing button.toaster { font-size: 12px; padding-inline: 3px; }
+@container editor (width >= 787px) {
+  .cue[data-video] { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
 }
+.timing button.toaster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  min-height: 34px;
+  background: #25334d;
+  color: #ffdb97;
+  font-weight: bold;
+  box-shadow: inset 3px 0 #ff8751;
+}
+.toaster svg { width: 30px; height: 19px; background: #101929; }
+.toaster span { margin-left: auto; color: #a0ffee; }
+dialog {
+  width: min(740px, 100dvw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: #19242f;
+  box-shadow: 0 12px 44px #0009;
+  overscroll-behavior: contain;
+}
+dialog::backdrop { background: #060d1c99; }
 
 /* The keyboard surrounds a single backlit sequence display. The alternate
    desktops supply their own keycaps and screen colors above. */
@@ -414,8 +432,6 @@ button:active:enabled { box-shadow: var(--sunken); }
     .timing h3 { border-radius: 2px; color: #edf2ec; background: #283440; }
     .timing button.toaster { background: #202934; color: #ffda9b; }
     .timing button.toaster:hover { background: #354655; }
-    .timing button.toaster[aria-expanded=true] { color: #a0ffee; }
-    .shape:has(video-transition) { padding: 3px; background: #19242f; }
     .still { border-radius: 3px; }
   }
 }
