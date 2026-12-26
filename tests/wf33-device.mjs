@@ -38,6 +38,22 @@ export async function checkWf33(page) {
     assert.deepEqual(await tuned(), [{ audioWf33: 0, audioMixWf33Solo: 0 }])
     assert.equal(await key('Engine').getAttribute('aria-pressed'), 'false')
 
+    // The physical grip is above its pivot. Touching it cannot jump the
+    // authored position, and a full throw keeps the grip inside the well.
+    const grip = synth.locator('vector-field .cap')
+    await grip.click()
+    assert.deepEqual(await tuned(), [])
+    const start = await grip.boundingBox()
+    const well = await synth.locator('vector-field').boundingBox()
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(well.x + well.width, well.y, { steps: 5 })
+    await page.mouse.up()
+    const end = await grip.boundingBox()
+    assert.ok(end.x > start.x && end.y < start.y && end.x + end.width < well.x + well.width && end.y > well.y)
+    assert.deepEqual(await view.evaluate(el => [el.settings.audioWf33X, el.settings.audioWf33Y]), [100, 100])
+    await page.mouse.click(well.x + well.width / 2, well.y + well.height / 2)
+    await tuned()
     await key('Eight').click()
     assert.deepEqual(await tuned(), [{ audioWf33Path: 2 }])
 

@@ -60,9 +60,13 @@ export class VectorField extends LitElement {
   private readonly grab = (event: PointerEvent) => {
     const before = this.own
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    // The grip travels inside the socket. Dragging it directly follows the
+    // hand. The full pad still accepts fine drags and taps at the corners.
+    const grip = event.target instanceof Element && event.target.closest('.cap')
+    const travel = grip ? .25 : .5
     this.pull.start(event, {
-      press: () => this.put(((event.clientX - box.x) / box.width) * 2 - 1, 1 - ((event.clientY - box.y) / box.height) * 2),
-      move: (across, down) => this.put(before[0] + (2 * across) / box.width, before[1] - (2 * down) / box.height),
+      press: () => !grip && this.put(((event.clientX - box.x) / box.width) * 2 - 1, 1 - ((event.clientY - box.y) / box.height) * 2),
+      move: (across, down) => this.put(before[0] + across / (travel * box.width), before[1] - down / (travel * box.height)),
       undo: () => emit<FieldPlace>(this, 'place', before),
     })
   }
@@ -71,19 +75,23 @@ export class VectorField extends LitElement {
     const { now, own, way, pull } = this
     wf33Blend(now[0], now[1], gains)
     const lights = corners.map((id, i) => `--${id}-on:${(gains[i]! ** 2).toFixed(3)}`).join(';')
-    const across = ([right]: FieldPlace) => (50 + 50 * right).toFixed(2)
-    const down = ([, up]: FieldPlace) => (50 - 50 * up).toFixed(2)
+    const across = ([right]: FieldPlace) => (50 + 25 * right).toFixed(2)
+    const down = ([, up]: FieldPlace) => (41 - 25 * up).toFixed(2)
     const track = way.map((place, i) => `${i ? 'L' : 'M'}${across(place)} ${down(place)}`).join('')
+    const x = 25 * now[0], y = -15 - 25 * now[1]
+    const shaft = `height:${Math.hypot(x, y)}%;transform:rotate(${Math.atan2(x, -y)}rad)`
     return html`<div class="well" style=${lights} aria-hidden="true" data-tip=${this.hint || nothing}
         @pointerdown=${this.grab} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}>
       ${corners.map((id) => html`<i class="light ${id}"></i>`)}
       ${this.corners.map(({ name, wave }, i) => html`<figure class=${corners[i] ?? ''}>
         <svg viewBox="0 0 100 40" preserveAspectRatio="none">${svg`<path d=${wave}/>`}</svg>
         <figcaption>${name}</figcaption></figure>`)}
+      <i class="socket"></i>
       ${track ? html`<svg class="way" viewBox="0 0 100 100">${svg`<path d=${`${track}Z`}/>`}</svg>
         <i class="own" style=${`left:${across(own)}%;top:${down(own)}%`}></i>` : nothing}
-      <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%;--lean-x:${now[0].toFixed(3)};--lean-y:${(-now[1]).toFixed(3)}`}>
-        <i class="shade"></i><i class="neck"></i><i class="cap"></i></div>
+      <i class="shaft" style=${shaft}></i>
+      <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%`}>
+        <i class="shade"></i><i class="cap"></i></div>
     </div>`
   }
 }
