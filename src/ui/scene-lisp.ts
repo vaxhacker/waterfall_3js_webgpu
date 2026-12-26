@@ -1,7 +1,12 @@
+import { placeAt } from './lisp-place'
+import { documentation, examples, topics } from './lisp-help'
+import { appNotes } from './app-notes'
+import { called, compileTour, components, librarySource, makePanel, nameOf, nativeApp, studioSyntax, transport, type Clock, type Playback } from './lisp-studio'
+import type { Tour } from '../sim/tours'
 import { readTourPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
 import { sources, type LoggedEvent } from '../sim/event-log'
-import { isEmpty, isList, isName, Lisp, Name, placeAt, Presented, read, show, steps, TakenName, UnknownName, words, type Spend, type Value } from '../sim/lisp'
+import { isEmpty, isList, isName, Lisp, Name, Presented, read, show, steps, TakenName, UnknownName, words, type Spend, type Value } from '../sim/lisp'
 import { applyPatch } from '../sim/recipe'
 import { sceneCatalog, sceneFilter, type Scene } from '../sim/scene-search'
 import { controls, preset, presets, type Parameter, type Settings } from '../sim/settings'
@@ -33,10 +38,16 @@ export interface Answer {
   readonly windows: ReadonlyMap<AppId, boolean>
   /** A step of the history to go to, as the History window asks for it. */
   readonly travel: { readonly event: 'history-go' | 'history-move'; readonly detail: number } | undefined
+  readonly playback?: Playback | undefined
+  readonly panelAction?: { action: string; id: number } | undefined
   readonly bye: boolean
 }
 /** What a line can read of the app, besides the settings. */
 export interface AppView {
+  readonly clock?: Clock | undefined
+  readonly tours?: (() => Tour[]) | undefined
+  readonly instances?: ReadonlyMap<number, string>
+  readonly instance?: Map<string, Value> | undefined
   /** Why HDR can't be turned on, when it can't. */
   readonly noHdr?: string | undefined
   readonly openApps?: ReadonlySet<AppId>
@@ -55,21 +66,8 @@ let spelled: readonly string[] | undefined
 /** Every name the prompt can finish, except the ones people made. */
 const fixedNames = () => spelled ??= [...Object.keys(commands), ...Object.keys(things), ...words, ...allFields().map(lispName)].sort((a, b) => a.localeCompare(b, 'en'))
 
-const commands: Record<string, string> = {
-  scene: '(scene "lamp street")',
-  scenes: '(scenes "rain")',
-  find: '(find "fog")',
-  describe: "(describe 'flow)",
-  forget: "(forget 'storm)",
-  open: '(open "event viewer")',
-  close: '(close "event viewer")',
-  events: '(events "scene")',
-  history: '(history)',
-  undo: '(undo)',
-  redo: '(redo)',
-  help: '(help)',
-  bye: '(bye)',
-}
+const commands: Record<string, string> = Object.fromEntries(Object.entries(examples).filter(([key]) =>
+  !words.includes(key) && !Object.hasOwn(things, key) && !['lists', 'loops', 'conditions'].includes(key)))
 const help: readonly Line[] = [
   { fill: '(flow)', text: '(flow)', note: 'Read a setting' },
   { fill: '(flow 18)', text: '(flow 18)', note: 'Change it' },
@@ -79,7 +77,7 @@ const help: readonly Line[] = [
   { fill: '(find "fog")', text: '(find "fog")', note: 'Look for settings' },
   { fill: '(scenes "rain")', text: '(scenes "rain")', note: 'Look for scenes' },
   { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
-  { fill: '(scene (car (scenes "rain")))', text: '(scene (car (scenes "rain")))', note: 'Load the first one found' },
+  { fill: '(help "topics")', text: '(help "topics")', note: 'Browse apps, layouts, scopes, tours, sound and language. Try (help "embed").' },
   { fill: '(open "Event Viewer")', text: '(open "Event Viewer")', note: 'Open an app. Also (close), (events), (history), (undo) and (redo)' },
   { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: `Your own. (storm) runs it, (describe 'storm) shows it` },
 ]
@@ -90,15 +88,6 @@ class Choice extends Error {
   constructor(readonly lines: readonly Line[]) {
     super('Which one?')
   }
-}
-/** By the whole name, by whole words of it, or by any part. Whole words go
- * first, so "gate" does not stop at Agate. */
-function called<T>(all: readonly T[], title: (item: T) => string, wanted: string) {
-  const name = wanted.trim().toLowerCase()
-  const exact = all.find((item) => title(item).toLowerCase() === name)
-  if (exact !== undefined) return [exact]
-  const whole = all.filter((item) => ` ${title(item).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${name} `))
-  return whole.length ? whole : all.filter((item) => title(item).toLowerCase().includes(name))
 }
 const titleOf = (id: AppId) => appDirectory[id].title
 const sceneLine = ({ index, name, description }: Pick<Scene, 'index' | 'name' | 'description'>): Line =>
@@ -141,6 +130,11 @@ export class SceneLisp {
   private glides = new Map<Parameter, Glide>()
   private visit: number | undefined
   private windows = new Map<AppId, boolean>()
+  private readonly library = new Map<string, Value>()
+  private playback: Answer['playback']
+  private panelAction: Answer['panelAction']
+  nextCue() { this.lisp.nextCue() }
+  endTour() { this.lisp.endTour() }
   private travel: Answer['travel']
   private lines: Line[] = []
   /** What a command lists, shown only when it is the whole command. */
@@ -152,7 +146,7 @@ export class SceneLisp {
   private program: readonly Value[] = []
   private saved: ReadonlyMap<string, string> = new Map()
   private app: AppView = {}
-  private readonly lisp = new Lisp<View>((name) => {
+  private readonly lisp: Lisp<View> = new Lisp<View>((name) => {
     const command = Object.hasOwn(commands, name)
     if (command || Object.hasOwn(things, name)) return (args, spend) => {
       this.listing = []
@@ -161,7 +155,8 @@ export class SceneLisp {
     }
     const field = fieldNamed(name)
     if (field) return (args, spend) => new Presented(this.setting(field, args, spend), args.length ? 'data' : { field })
-  }, (name) => !!fieldNamed(name) || (Object.hasOwn(things, name) && !things[name]?.use), (name) => !!fieldNamed(name))
+  }, (name) => !!fieldNamed(name) || (Object.hasOwn(things, name) && !things[name]?.use), (name) => !!fieldNamed(name),
+    (name, args) => studioSyntax(name, args, this.library, this.lisp.written))
 
   /** Called while the submission can still be rolled back. */
   constructor(private readonly persist?: (before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, written: ReadonlySet<string>) => void) {}
@@ -176,16 +171,27 @@ export class SceneLisp {
       // A damaged entry may fail after making one of several definitions.
       // Keep the earlier entries intact, then continue with the next one.
       const undo = this.lisp.state.map(snapshot)
-      try { this.lisp.restore(read(source.replace(/^\(setq /, '(defvar '))) }
+      try {
+        const program = read(source.replace(/^\(setq /, '(defvar '))
+        const first = program[0]
+        if (first && isList(first) && ['defapp', 'deftour'].includes(nameOf(first[0])))
+          studioSyntax(nameOf(first[0]), first.slice(1), this.library, this.lisp.written, true)
+        else this.lisp.restore(program)
+      }
       catch { for (const putBack of undo) putBack() }
     }
-    this.saved = this.lisp.sources
+    this.saved = this.sourcesWithLibrary()
+  }
+  private sourcesWithLibrary() {
+    const sources = new Map(this.lisp.sources)
+    for (const [key, value] of this.library) sources.set(key, librarySource(key, value))
+    return sources
   }
   /** What can't be written down, or not be made again from that, fails the line. */
   private save() {
-    const { sources } = this.lisp
+    const sources = this.sourcesWithLibrary()
     for (const [name, source] of sources) {
-      if (this.saved.get(name) === source) continue
+      if (this.saved.get(name) === source || this.library.has(name)) continue
       try { new Lisp(() => undefined).restore(read(source)) } catch { throw Error(`${name.replace(/^\w+ /, '')} got too big to save.`) }
     }
     this.persist?.(this.saved, sources, this.lisp.written)
@@ -199,6 +205,9 @@ export class SceneLisp {
   run(text: string, settings: Settings, app: AppView = {}): Answer {
     this.base = this.work = settings
     this.app = app
+    this.lisp.context(app.instance, !!app.clock?.tour)
+    this.playback = this.panelAction = undefined
+    const rollbackLibrary = snapshot(this.library)
     this.startAfresh()
     this.glides = new Map()
     this.visit = this.travel = undefined
@@ -224,6 +233,8 @@ export class SceneLisp {
         changes = this.changes
       })
       const { glides, visit, windows, travel, leaving } = this
+      if (this.playback && (visit !== undefined || travel || this.asked.size || this.altered.size || glides.size))
+        throw Error('Use playback commands on a separate line from scene edits.')
       if (travel && (this.asked.size || this.altered.size || glides.size || visit !== undefined)) throw Error('Going through the history needs a line without other changes to the scene.')
       const every = [...new Set<Field>([...this.asked, ...glides.keys()])]
       // A copy of a whole LFO or channel sets a lot that was so already.
@@ -241,10 +252,13 @@ export class SceneLisp {
       if (!leaving && result && !this.lines.some(({ text: line }) => line === result?.text)) this.lines.push(result)
       const patch = this.patch()
       this.save()
-      return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving }
+      return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving, playback: this.playback, panelAction: this.panelAction }
     } catch (error) {
       for (const putBack of undo) putBack()
+      rollbackLibrary()
       return { lines: this.complaint(error), patch: {}, glides: new Map(), visit: undefined, windows: new Map(), travel: undefined, bye: false }
+    } finally {
+      this.lisp.context()
     }
   }
   /** The scene once everything has come to where it goes. */
@@ -280,7 +294,7 @@ export class SceneLisp {
   /** (describe storm) means (describe 'storm), because it is about the name. */
   private named(form: Value): Value {
     const [head, what, ...more] = isList(form) ? form : []
-    return isName(head) && head.text === 'describe' && isName(what) && !more.length && !this.lisp.runs('describe') ? [head, [new Name('quote'), what]] : form
+    return isName(head) && ['describe', 'help', 'scope', 'source'].includes(head.text) && isName(what) && !more.length && !this.lisp.runs(head.text) ? [head, [new Name('quote'), what]] : form
   }
   private reading(key: Field): Line {
     return { text: reading(key, this.now(key)), shown: { kind: 'setting', field: key } }
@@ -408,7 +422,7 @@ export class SceneLisp {
 
   private command(name: string, args: readonly Value[], spend: Spend): Value {
     const [first] = args
-    const limit = ['help', 'bye', 'undo', 'redo'].includes(name) ? 0 : 1
+    const limit = ['bye', 'undo', 'redo', 'pause', 'resume', 'next', 'previous', 'stop', 'instances'].includes(name) ? 0 : 1
     if (args.length > limit) throw Error(`(${name}) takes ${limit ? 'one value' : 'no values'}. Try ${commands[name]}.`)
     spend(costly)
     const words = () => {
@@ -416,10 +430,95 @@ export class SceneLisp {
       if (isName(first)) return first.text
       throw Error(`Put what you are looking for in quotes: ${commands[name]}`)
     }
+    if (transport.includes(name)) {
+      const { clock } = this.app
+      if (name === 'tour' && first === undefined) {
+        this.listing.push({ text: clock?.tour?.name ?? 'No tour playing.', note: clock?.tour ? 'Cue ' + (clock.cue + 1) + ' · ' + clock.time.toFixed(1) + ' s' : '' })
+        return clock?.tour?.name ?? null
+      }
+      if (this.playback) throw Error('Use one playback command per line.')
+      if (name === 'edit-tour' || ((name === 'tour' || name === 'play') && first !== undefined)) {
+        const query = words().toLowerCase(), own = this.library.get('deftour ' + query)
+        const matches = own ? [] : called(this.app.tours?.() ?? [], tour => tour.name, query)
+        const tour = matches.length === 1 ? matches[0] : undefined
+        if (!own && !tour) throw Error('Choose a title with (tours).')
+        this.playback = { action: name, tour: own ? compileTour(query, own) : tour! }
+      } else {
+        if (!clock?.tour) throw Error('Start a tour with (tour "The Grand Tour").')
+        if (name === 'seek' && (typeof first !== 'number' || first < 0)) throw Error('Seek takes seconds from zero.')
+        this.playback = { action: name === 'play' ? 'resume' : name, ...(typeof first === 'number' && { seconds: first }) }
+      }
+      this.listing.push({ text: name, note: this.playback.tour?.name ?? clock?.tour?.name ?? '' })
+      return null
+    }
+    if (components.includes(name) || name === 'defapp' || name === 'deftour') throw Error('Use that form directly.')
     switch (name) {
       case 'help': {
-        this.listing.push(...help, ...yours(this.lisp))
+        if (first === undefined) {
+          this.listing.push(...help, ...yours(this.lisp))
+          for (const prefix of ['defapp ', 'deftour ']) {
+            const picks = this.definitions(prefix, '').map(text => ({ text, fill: "(source '" + text + ')' }))
+            if (picks.length) this.listing.push({ text: prefix.trim(), picks })
+          }
+        } else {
+          const topic = words().toLowerCase()
+          const found = fieldNamed(topic) || this.lisp.holds(topic) || this.lisp.runs(topic) ? this.describe(topic) : documentation(topic)
+          if (found.length) this.listing.push(...found)
+          else if (this.lisp.has(topic)) this.listing.push(...this.describe(topic))
+          else this.listing.push({ text: 'No matching topic. Browse all topics.', fill: '(help "topics")' })
+        }
         return null
+      }
+      case 'vars': case 'scope': {
+        const target = name === 'scope' ? words().toLowerCase() : undefined
+        const entries = name === 'vars' ? this.lisp.variables(first === undefined ? undefined : words()) :
+          this.lisp.variables().filter(v => v.name === target).slice(0, 1)
+        for (const { name: own, level } of entries) this.listing.push({ text: own, note: level, fill: "(describe '" + own + ')' })
+        if (!entries.length) this.listing.push({ text: 'No matching bindings.' })
+        return name === 'vars' ? entries.map(v => new Name(v.name)) : entries[0] ? new Name(entries[0].level) : null
+      }
+      case 'source': case 'forget-app': case 'forget-tour': {
+        const id = words().toLowerCase()
+        const keys = ['defapp ' + id, 'deftour ' + id].filter(key => this.library.has(key) && (name === 'source' || key.startsWith(name === 'forget-app' ? 'defapp ' : 'deftour ')))
+        if (!keys.length) throw Error('Choose a definition with (apps) or (tours).')
+        const sources = keys.map(key => librarySource(key, this.library.get(key)!))
+        if (name === 'source') for (const text of sources) this.listing.push({ text, fill: text })
+        else {
+          for (const key of keys) this.library.delete(key)
+          this.listing.push({ text: 'Forgot ' + id })
+        }
+        return sources
+      }
+      case 'instances': case 'focus-app': case 'detach': {
+        const all = this.app.instances ?? new Map<number, string>()
+        if (name !== 'instances') {
+          if (typeof first !== 'number' || !all.has(first)) throw Error('Choose a panel number from (instances).')
+          this.panelAction = { id: first, action: name }
+        }
+        for (const [id, title] of all) this.listing.push({ text: id + ' · ' + title, fill: '(focus-app ' + id + ')' })
+        if (!all.size) this.listing.push({ text: 'No mounted panels.' })
+        return [...all.keys()]
+      }
+      case 'apps': case 'describe-app': {
+        const query = first === undefined && name === 'apps' ? '' : words()
+        const ids = name === 'apps' ? findApps(query).ids : this.library.has('defapp ' + query.toLowerCase()) ? [] : [nativeApp(query)!]
+        const lines = ids.map(id => () => {
+          const action = id === 'lisp' || id === 'widget' ? 'open' : 'embed'
+          return { text: titleOf(id), note: appNotes[id].use, fill: '(' + action + ' ' + show(titleOf(id)) + ')' }
+        })
+        const custom = this.definitions('defapp ', query)
+        this.list([...custom.map(title => () => ({ text: title, fill: '(embed ' + show(title) + ')' })), ...lines], 'apps')
+        return [...custom, ...ids.map(titleOf)]
+      }
+      case 'embed': {
+        const value = first && isList(first) ? first : [new Name('embed'), words()]
+        return this.displayPanel(value, false)
+      }
+      case 'tours': {
+        const filter = first === undefined ? '' : words().toLowerCase()
+        const names = [...this.definitions('deftour ', filter), ...(this.app.tours?.() ?? []).map(t => t.name).filter(t => t.toLowerCase().includes(filter))]
+        this.list(names.map(text => () => ({ text, fill: '(tour ' + show(text) + ')' })), 'tours')
+        return names
       }
       case 'describe': {
         const lines = this.describe(words().toLowerCase())
@@ -441,16 +540,20 @@ export class SceneLisp {
         return found.map((scene) => scene.name)
       }
       case 'scene': return this.scene(first === undefined ? undefined : words())
-      case 'open': case 'close': return this.window(name, first === undefined ? undefined : words())
+      case 'open': case 'close':
+        if (name === 'open' && first !== undefined && this.library.has('defapp ' + words().toLowerCase()))
+          return this.displayPanel([new Name('embed'), words()], true)
+        return this.window(name, first === undefined ? undefined : words())
       case 'events': return this.events(first === undefined ? '' : words(), spend)
       case 'history': return typeof first === 'number' ? this.go(first) : this.steps(first === undefined ? '' : words(), spend)
       case 'undo': case 'redo': return this.move(name)
-      default: {
+      case 'forget': {
         const own = isName(first) || typeof first === 'string' ? (isName(first) ? first.text : first.toLowerCase()) : ''
         if (!this.lisp.forget(own)) throw Error(`You have nothing by that name to forget. It looks like ${commands[name]}`)
         this.lines.push({ text: `Forgot ${own}.` })
         return null
       }
+      default: throw Error('Unknown command ' + name)
     }
   }
   /** Everything a name stands for. What people made is first. */
@@ -481,6 +584,14 @@ export class SceneLisp {
     this.listing = [{ text: `${found.length} ${kind} fit ${show(wanted)}. Which one?` }]
     this.list(found.map((item) => () => line(item)), kind)
     throw new Choice(this.listing)
+  }
+  private definitions(prefix: string, query: string) {
+    return [...this.library.keys()].filter(n => n.startsWith(prefix)).map(n => n.slice(prefix.length)).filter(n => n.includes(query.toLowerCase()))
+  }
+  private displayPanel(value: Value, floating: boolean) {
+    const panel = makePanel(value, name => this.library.get('defapp ' + name))
+    this.listing.push({ text: panel.title, shown: { kind: 'panel', panel, floating, state: new Map() } })
+    return value
   }
   private window(name: 'open' | 'close', wanted: string | undefined): Value {
     const openApps = new Set(this.app.openApps)
@@ -579,7 +690,7 @@ export class SceneLisp {
     const own = this.lisp.runs(head ?? '')
     const next = own ? undefined : completeThing(place, settings, space)
     if (next) return next
-    const described = head === 'describe' && !args.length
+    const described = (head === 'describe' || head === 'scope') && !args.length
     if (!text && (!head || marked || described)) {
       const names = head === 'forget' ? this.own() : [...this.own(nested && !described), ...this.names(settings)]
       return completion(place, names, '', space)
@@ -606,11 +717,18 @@ export class SceneLisp {
     })
   }
   /** What goes in quotes after a name. */
-  private texts(head: string, key: Field | undefined, { openApps }: AppView): Candidate[] {
+  private texts(head: string, key: Field | undefined, { openApps, tours }: AppView): Candidate[] {
     if (key) return isChoice(key) ? choices[key][1].map((text) => ({ text })) : []
     if (head === 'events') return sources.map((text) => ({ text }))
-    if (head === 'open' || head === 'close') return (head === 'close' ? [...openApps ?? []] : findApps().ids)
-      .map((id) => ({ text: titleOf(id), note: () => appDirectory[id].group, words: `${id} ${appDirectory[id].group}` }))
+    if (head === 'help') return [...topics, ...allFields().map(lispName)].map(text => ({ text }))
+    if (head === 'tour' || head === 'play' || head === 'edit-tour') return [...this.definitions('deftour ', ''), ...(tours?.() ?? []).map(t => t.name)].map(text => ({ text }))
+    if (head === 'source') return [...this.definitions('defapp ', ''), ...this.definitions('deftour ', '')].map(text => ({ text }))
+    if (head === 'embed' || head === 'describe-app') return [...this.definitions('defapp ', ''), ...findApps().ids.filter(id => id !== 'lisp' && id !== 'widget').map(titleOf)].map(text => ({ text }))
+    if (head === 'open' || head === 'close') {
+      const ids = head === 'close' ? [...openApps ?? []] : findApps().ids
+      return [...(head === 'open' ? this.definitions('defapp ', '').map(text => ({ text })) : []),
+        ...ids.map(id => ({ text: titleOf(id), note: () => appDirectory[id].group, words: `${id} ${appDirectory[id].group}` }))]
+    }
     if (head !== 'scene') return []
     return sceneCatalog().map(({ name, description }) => ({ text: show(name).slice(1, -1), note: () => description, words: description }))
   }

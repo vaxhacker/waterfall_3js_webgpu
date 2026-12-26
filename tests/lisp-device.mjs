@@ -326,7 +326,8 @@ export async function checkLispScene(page) {
   for (const step of [['openMix'], ['fader', 1], ['fader', 0], ['finishMix', 'cancel'], ['openMix'], ['fader', 1], ['finishMix', 'apply'], ['restartRecipe']]) await stays(...step)
   await goes('load', start + 1)
   await goes('tour', scenes)
-  for (const step of [['jumpToCue', 1], ['jumpToCue', 0], ['stopTour']]) await stays(...step)
+  for (const step of [['jumpToCue', 1], ['jumpToCue', 0]]) await stays(...step)
+  await goes('stopTour')
   // Nobody tells a closed window.
   await act('toggleStudio', 'lisp')
   await act('load', start)

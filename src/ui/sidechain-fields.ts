@@ -4,7 +4,6 @@ import { isTrigger, isPictureLane, pictureTarget, scoreSource, sensorIndex, scen
 import { depthFor, display, predict } from './input-routing'
 import { foundation } from './foundation'
 import './route-amount'
-import slider from './styles/slider.css'
 import './chain-lane'
 import './route-range'
 
@@ -21,9 +20,9 @@ export class SidechainFields extends LitElement {
   declare base: Settings
   declare value: SidechainValue
   declare picturesOnly?: boolean
-  static override styles = [...foundation, slider, css`
-    :host { display: grid; gap: 8px; min-width: 0; font-size: var(--ui-detail, 12px); }
-    output { white-space: normal; line-height: 1.4; }
+  static override styles = [...foundation, css`
+    :host { display: grid; gap: 6px; min-width: 0; color: inherit; font: inherit; }
+    output { white-space: normal; font: 600 11px/1.4 ui-monospace, monospace; color: #d4e4ee; }
     small { font: inherit; opacity: .85; }
   `]
 

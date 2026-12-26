@@ -169,16 +169,28 @@ export async function checkTimeline(page, browser, bundle) {
       e.playing = true
     })
     const frames = () => el.evaluate(e => e.frames)
-    await page.waitForTimeout(200)
-    assert.ok(await frames() >= 2)
+    const waitForFrames = count => page.waitForFunction(n => document.querySelector('#timeline tour-editor').frames >= n, count)
+    await waitForFrames(2)
     await panel.getByRole('button', { name:'Fold Tour Editor' }).click()
-    await page.waitForTimeout(150)
+    // The meter stops when the browser reports the fold, which can take more than one frame.
+    await strip.evaluate(node => new Promise((resolve, reject) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) return
+        clearTimeout(timer)
+        observer.disconnect()
+        resolve()
+      })
+      const timer = setTimeout(() => {
+        observer.disconnect()
+        reject(Error('Tour sequence still visible after folding'))
+      }, 5000)
+      observer.observe(node)
+    }))
     const last = await frames()
     await page.waitForTimeout(180)
     assert.equal(await frames(),last)
     await panel.getByRole('button', { name:'Expand Tour Editor' }).click()
-    await page.waitForTimeout(180)
-    assert.ok(await frames() > last)
+    await waitForFrames(last + 1)
     console.log('Tour timeline trim, reorder, scrub, balance, history, storage, live visibility and zero holds passed')
     await panel.evaluate(w => w.remove())
     await checkVideoExits(page)

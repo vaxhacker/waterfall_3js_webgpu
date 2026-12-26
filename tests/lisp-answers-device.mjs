@@ -341,14 +341,28 @@ export async function checkLispAnswersScene(page) {
   const app = page.locator('cascade-lab')
   await app.evaluate((el) => el.openInstrument('lisp'))
   const lisp = page.locator('studio-window#lisp lisp-listener'), input = lisp.getByLabel('Lisp', { exact: true })
-  const answer = lisp.locator('command-log .entry').last().locator('lisp-answer')
-  const say = async (text) => { await input.fill(text); await input.press('Enter'); await answer.locator('.answer').waitFor() }
+  // A layout can hold further lisp-answer controls. Wait for the outer
+  // response, then check the requested editor or control inside it.
+  const answer = lisp.locator('command-log .entry').last().locator('lisp-answer').first()
+  const say = async (text) => { await input.fill(text); await input.press('Enter'); await answer.locator('.answer').first().waitFor() }
   const scene = () => app.evaluate(async (el) => {
     await el.updateComplete
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
     const { flow, routes } = el.editable
     return { flow, routed: routes.flow ?? 0, index: el.lab.index, steps: el.edits.history.size }
   })
+  // Use real editors and the same event path as a floating window.
+  for (const [title, tag] of [['Mixer', 'sound-mixer'], ['K0LORS', 'color-console'], ['Tour Editor', 'tour-editor'], ['Event Viewer', 'event-viewer']]) {
+    await say(`(embed "${title}")`)
+    await answer.locator(tag).waitFor()
+    assert.ok((await answer.locator(tag).boundingBox()).height > 0)
+  }
+  await answer.getByText('Detach', { exact: true }).click()
+  await answer.getByText('Return inline').click()
+  await say('(column (flow) (button "Set flow" (flow 17)))')
+  await answer.getByRole('button', { name: 'Set flow', exact: true }).click()
+  assert.equal((await scene()).flow, 17)
+  await app.evaluate(el => el.edits.undo())
   const start = await scene()
   await say('(flow)')
   const slider = answer.getByRole('slider', { name: 'Flow rate', exact: true })
