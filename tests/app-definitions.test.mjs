@@ -168,3 +168,11 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
     }
   }
 })
+
+test('the channel and entrance can be found from their own editors even with the river off', () => {
+  assert.equal(m.isInstrument('waterway'), false)
+  for (const [key, app] of [['waterwaySource', 'river'], ['waterwayEntry', 'designer']]) {
+    assert.equal(m.instrumentFor(key, { ...m.defaults, riverEnabled: false }), app)
+    assert.ok(m.findApps('waterway').ids.includes(app))
+  }
+})

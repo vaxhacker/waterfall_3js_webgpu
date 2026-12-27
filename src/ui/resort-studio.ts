@@ -36,7 +36,7 @@ const metres = (distance: number) => `${Number(distance.toFixed(2))} m`
 function constraint(key: Key, s: Settings, p: ResortPlan) {
   switch (key) {
     case 'resortReplace':
-      return p.indoor ? 'Gallery controls' : s.resortReplace ? 'Replace' : 'Fit to banks'
+      return p.indoor ? s.resortReplace ? 'Outdoors · Replace' : 'Outdoors · Fit' : s.resortReplace ? 'Replace' : 'Fit to banks'
     case 'resortWidth':
       if (2 * p.half < s.resortWidth) return `Fits ${metres(p.half * 2)}`
       break
@@ -175,7 +175,7 @@ export class ResortStudio extends InstrumentPanel {
       <header>
         <preset-picker instant compact subject="Pool" .settings=${this.settings}
           .bank=${appBanks.resort} .hint=${presetTip}></preset-picker>
-        <small>${s.resortEnabled ? 'Presets keep the camera and water settings.' : 'Choosing a preset turns the pool on.'}</small>
+        <small>${p.indoor ? 'Liminal Spaces sets the landscape.' : s.resortEnabled ? 'Presets keep the camera and water settings.' : 'Choosing a preset turns the pool on.'}</small>
         <div class="power">
           <device-power field="resortEnabled" label="Pool" accessible="Swimming pool"
             .enabled=${this.settings.resortEnabled} .hint=${powerTip}

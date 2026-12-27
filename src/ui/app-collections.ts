@@ -18,7 +18,7 @@ function themedFolders(): Collection[] {
       { app: 'demo', preset: 'Fine raster' },
     ] },
     { name: 'Waterfallheadz', links: [
-      ...apps('designer', 'waterway', 'headworks', 'river', 'whitewater', 'foam', 'hydro', 'flood', 'falls'),
+      ...apps('designer', 'headworks', 'river', 'whitewater', 'foam', 'hydro', 'flood', 'falls'),
       { app: 'designer', preset: 'Niagara' },
       { app: 'whitewater', preset: 'Silver veil' },
       { app: 'falls', preset: 'Ravine at dusk' },

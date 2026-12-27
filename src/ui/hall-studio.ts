@@ -2,7 +2,8 @@ import { appBanks, extraBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { entryBays, type hallKeys } from '../sim/hall-programs'
+import { entryBays, galleryPower, type hallKeys } from '../sim/hall-programs'
+import { galleryOn } from '../sim/scene-base'
 import { controls, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { icon } from './icons'
@@ -97,9 +98,7 @@ export class HallStudio extends InstrumentPanel {
   }
 
   private power(e: CustomEvent<boolean>) {
-    const patch =
-      e.detail && !this.settings.hallBays ? { hallBypass: false, hallBays: entryBays } : { hallBypass: !e.detail }
-    emit(e.currentTarget as Element, 'tune', patch)
+    emit(e.currentTarget as Element, 'tune', galleryPower(this.settings, e.detail))
   }
 
   private jump(e: Event) {
@@ -190,9 +189,9 @@ export class HallStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings
-    const powered = !s.hallBypass && s.hallBays > 0
+    const powered = galleryOn(s)
     const hint = !s.hallBays
-      ? 'Power builds the eight bays shown in the preview using the current gallery settings.'
+      ? 'Power builds the eight bays shown in the preview. Keeps the pool and river settings.'
       : powered
         ? 'Hide the building, its lights and room reflections. Keeps your gallery settings.'
         : 'Restore this gallery, its lights and room reflections in the scene.'
@@ -203,7 +202,7 @@ export class HallStudio extends InstrumentPanel {
         <div class="program">
           <preset-picker instant compact subject="Gallery" .settings=${s}
             .bank=${appBanks.hall} .hint=${roomTip}></preset-picker>
-          <small>Choosing a room turns it on</small>
+          <small>${s.resortEnabled ? powered ? 'Riveria pool inside' : 'Riveria pool outdoors' : 'Choosing a room turns it on'}</small>
         </div>
         <div class="power">
           <device-power field="hallBypass" label="Power" accessible="Liminal Spaces power"

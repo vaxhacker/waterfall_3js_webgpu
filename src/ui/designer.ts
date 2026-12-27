@@ -28,6 +28,8 @@ import { SettingsPanel, emit, type Field } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
 import { revealSetting } from './reveal'
+import { waterStyle } from './water-style'
+import stylePicker from './styles/water-style.css'
 import styles from './styles/designer.css'
 import menuStyles from './styles/designer-menu.css'
 
@@ -118,7 +120,7 @@ export class WaterfallDesigner extends SettingsPanel {
     selected: { state: true },
     preview: { state: true },
   }
-  static override styles = [...super.styles, styles, menuStyles]
+  static override styles = [...super.styles, stylePicker, styles, menuStyles]
   declare live?: Settings
   declare running?: boolean
   declare readTime?: () => number
@@ -135,7 +137,7 @@ export class WaterfallDesigner extends SettingsPanel {
 
   /** Search and keyboard navigation share a single ownership map. */
   async reveal(key: string) {
-    if (!designerKeys.some((id) => id === key)) return false
+    if (key !== 'waterwayEntry' && !designerKeys.some((id) => id === key)) return false
     const bank = banks.find((name) => designerBanks[name].some((field) => field === key))
     if (key === 'lipPlan') this.choose('Rapids')
     else if (bank) this.choose(bank)
@@ -235,6 +237,7 @@ export class WaterfallDesigner extends SettingsPanel {
       <header>
         <company-seal></company-seal>
         ${guard([s], () => [this.preset('Waterfall'), this.preset('Profile'), this.preset('Ribbons'), this.preset('Nozzle')])}
+        ${waterStyle('waterwayEntry', s, patch => this.tune(patch), live)}
       </header>
       <section class="main" aria-label="Waterfall">
         ${dial(mainDials[0], true)}${dial(mainDials[1], true)}

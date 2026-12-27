@@ -46,7 +46,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Give a channel a rhythm | In [Channel mixer](docs/audio/EFFECT-CHAINS.md), add **TURBULENCE** to a strip and click the 16 steps. Try **Bitcrusher** before and after it. |
 | Follow the falls | In **Sens0R → Water pickup**, switch off **Mix volume** and leave **Water tone** on. Fly away from the falls and listen for the change in tone. |
 | Set an exact modulation depth | Open an LFO or sidechain control. Click the digits to type a percentage. Use **Map range** to set the limits. |
-| Design a river | In [WATERWAY](docs/WATERWAY.md), lock the channel and shuffle the entrance and destination. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
+| Design a river | In [Explorer → World](docs/WATERWAY.md), add a room or pool, then set the channel and entrance independently. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
 | Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **Glass rain** and open **Microphones**. Aim a stand and watch the four pickup bars change. |
 | Mix two scenes | Press **/** to open A/B mix. Press **L** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
 | Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |

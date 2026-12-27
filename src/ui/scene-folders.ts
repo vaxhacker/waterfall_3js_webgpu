@@ -53,6 +53,7 @@ import { iceFrontBank } from './ice-front'
 import { lakeCliffBank } from './lake-cliff'
 import './pressure'
 import './river'
+import './landscape-controls'
 import './skipping'
 import './splash'
 import './wet-patterns'
@@ -159,7 +160,8 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Advanced physics', body: (p) => p.sliders('travel', 'waveK', 'phase', 'harmonic') },
     ],
     World: [
-      { body: (p) => p.control('region') },
+      { body: (p) => html`${p.control('region')}
+        <landscape-controls .settings=${p.base ?? p.settings} .live=${p.settings}></landscape-controls>` },
       { title: 'Moonfall', body: (p) => p.bank(veilBank) },
       { title: 'Checkerball & floor', body: (p) => p.bank(checkerControls(p.settings)) },
       { title: 'Particles & fog', body: (p) => html`
