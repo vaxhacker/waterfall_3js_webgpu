@@ -39,7 +39,7 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
-import { laterDefaults } from './later-settings'
+import { fittedLandscape, laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
@@ -221,6 +221,23 @@ const tourDefaults = eachScene((index) => {
   const left = leftOut(index)
   return Object.fromEntries(alwaysWritten(index).map(key => [key, left[key]]))
 })
+const laterTourDefaults = eachScene((index) =>
+  Object.fromEntries(Object.entries(tourDefaults(index)).filter(([key]) => Object.hasOwn(laterDefaults, key))))
+
+// Compact edits have no release number. Both dye scenes changed before
+// 1.13 began writing standalone foundations. Ribbon Candy also changed its
+// saved Crisp borders value from 80 to 65. Without either clue the earliest
+// settings win. Choose the same baseline when writing a patch back out.
+function patchDefaults(index: number, values: Record<string, unknown>, compact = false): Readonly<Partial<Settings>> {
+  const name = presets[index]?.name
+  if (name === 'Porcelain Eddy' || name === 'Ribbon Candy, Still Warm') {
+    const newer = (values.hallCut !== undefined && values.hallCut !== fittedLandscape.hallCut) ||
+      (values.resortReplace !== undefined && values.resortReplace !== fittedLandscape.resortReplace) ||
+      (name === 'Ribbon Candy, Still Warm' && values.dyeCrisp === 65)
+    if (newer) return compact ? laterTourDefaults(index) : laterDefaults
+  }
+  return compact ? tourDefaults(index) : leftOut(index)
+}
 /** Works something out once for each scene. A long tour asks for every stop. */
 function eachScene<T>(make: (index: number) => T) {
   const known = new Map<number, T>()
@@ -259,7 +276,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...formerScene(title) ?? leftOut(index), ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...(formerScene(title) ?? patchDefaults(index, values)), ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -302,7 +319,7 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const inherited = title === undefined ? leftOut() : formerScene(title) ?? tourDefaults(presetIndex(title))
+  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(presetIndex(title), values, true)
   const clean = { ...inherited, ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
@@ -438,7 +455,7 @@ export function sparsePatch(index: number, edits: Partial<Settings>) {
 
 const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
 function changes(index: number, settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
-  const left = leftOut(index)
+  const left = patchDefaults(index, settings)
   const values = Object.fromEntries(
     keys
       .filter((k) => {
