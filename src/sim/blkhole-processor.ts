@@ -1,11 +1,11 @@
 import type { HoleFrame } from './blkhole-design'
 
 import { createAttack } from './blkhole-attack'
-import { createTail } from './blkhole-tail'
+import { createTail, holeNetworks } from './blkhole-tail'
 
 /** Keep the worklet and direct DSP tests on the same implementation.
  * Factories are explicit parameters because the worklet loads from a blob. */
-function processor(attackStage: typeof createAttack, tailStage: typeof createTail) {
+function processor(attackStage: typeof createAttack, tailStage: typeof createTail, networks: typeof holeNetworks) {
   return function kernel(rate: number, initial: HoleFrame) {
     const size = Math.ceil(rate * 16) + 1
     const preL = new Float32Array(size), preR = new Float32Array(size)
@@ -31,7 +31,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
       return excess <= 0 ? x : Math.sign(x) * (.45 + excess / (1 + 2 * excess))
     }
     const bloom = attackStage(rate, initial)
-    const tank = tailStage(rate, initial, limit)
+    const tank = tailStage(rate, initial, limit, networks)
 
     function update(s: HoleFrame) {
       settings = s
@@ -154,7 +154,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
   }
 }
 
-export const holeKernel = processor(createAttack, createTail)
+export const holeKernel = processor(createAttack, createTail, holeNetworks)
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
@@ -195,6 +195,6 @@ function register(kernel: typeof holeKernel, name: string) {
 }
 export const holeProcessor = 'cascade-blkh0le'
 export function holeSource() {
-  const kernel = `(${processor.toString()})(${createAttack.toString()}, ${createTail.toString()})`
+  const kernel = `(${processor.toString()})(${createAttack.toString()}, ${createTail.toString()}, ${JSON.stringify(holeNetworks)})`
   return `(${register.toString()})(${kernel}, '${holeProcessor}')`
 }

@@ -1,18 +1,19 @@
 import type { HoleFrame } from './blkhole-design'
 
+// Original, close dark rack, staggered stereo rack and dense pedal.
+// All lengths fit the original 6200-frame allocation at maximum Size.
+export const holeNetworks = [
+  [1093, 1357, 1571, 1889, 2179, 2503, 2917, 3389],
+  [1289, 1447, 1613, 1831, 2063, 2221, 2357, 2551],
+  [757, 1699, 1021, 2671, 1217, 3253, 1997, 3499],
+  [499, 769, 977, 1123, 1381, 1607, 2131, 2719],
+] as const
+
 /** Eight long paths and eight short all-pass paths. Orthogonal scattering
  * in each pair changes the phase inside the tail without fractional delay
  * losses or a changing loop gain. A normalized Hadamard matrix then
  * redistributes the returns across all paths. */
-export function createTail(rate: number, initial: HoleFrame, limit: (x: number) => number) {
-  // Original, close dark rack, staggered stereo rack and dense pedal.
-  // All lengths fit the original 6200-frame allocation at maximum Size.
-  const networks = [
-    [1093, 1357, 1571, 1889, 2179, 2503, 2917, 3389],
-    [1289, 1447, 1613, 1831, 2063, 2221, 2357, 2551],
-    [757, 1699, 1021, 2671, 1217, 3253, 1997, 3499],
-    [499, 769, 977, 1123, 1381, 1607, 2131, 2719],
-  ]
+export function createTail(rate: number, initial: HoleFrame, limit: (x: number) => number, networks: typeof holeNetworks) {
   const frames = networks[0]!
   const scaled = (n: number) => Math.round(n * rate / 48000) | 1
   const capacity = 2 ** Math.ceil(Math.log2(scaled(6200) + 1))
