@@ -24,6 +24,7 @@ import { tekher } from './tekher-design'
 import { wf2080 } from './wf2080-design'
 import { wf33 } from './wf33-design'
 import { leakyPipe } from './leaky-pipe-design'
+import { beatDevil } from './beat-devil-design'
 import { mood } from './mood-design'
 import { spirit } from './spirit-design'
 import { panFord } from './pan-ford-design'
@@ -124,6 +125,7 @@ export const audioDefaults = {
   audioEcho: 0,
   ...reverbDefaults,
   ...fieldMics.defaults,
+  ...beatDevil.defaults,
 }
 
 export type AudioDesign = typeof audioDefaults
@@ -213,6 +215,7 @@ export const audioControls = {
   audioEcho: ['Dotted echo', 0, 100, 1, '%'],
   ...reverbControls,
   ...fieldMics.controls,
+  ...beatDevil.controls,
 } as const
 
 export const audioAdvice: Record<keyof AudioDesign, string> = {
@@ -304,6 +307,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioEcho: 'Add dotted repeats to the direct mix and Room sends. Return A has its own Echo timing and feedback.',
   ...reverbAdvice,
   ...fieldMics.advice,
+  ...beatDevil.advice,
 }
 
 function patch(changes: Partial<AudioDesign>): AudioDesign {

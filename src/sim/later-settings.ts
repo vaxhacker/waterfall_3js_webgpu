@@ -10,6 +10,7 @@ import { floorDials } from './hard-floor'
 import { insertDefaults, insertOwners, type Processor } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
+import { beatDevil } from './beat-devil-design'
 import { mood } from './mood-design'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
@@ -66,4 +67,5 @@ export const laterDefaults = {
   audioWaterTone: -1, audioWaterMuteLevel: 0, audioWaterMuteTone: 0,
   ...fittedLandscape,
   floorErosion, seasonStrength, seasonLength, debrisRate,
+  ...beatDevil.defaults,
 }

@@ -75,6 +75,7 @@ export const apps = {
   wf33: 'wf33-studio',
   leakypipe: 'leakypipe-studio',
   puremoods: 'puremoods-studio',
+  beatdevil: 'beat-devil-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',
   resort: 'resort-studio',

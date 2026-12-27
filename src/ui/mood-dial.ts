@@ -94,10 +94,8 @@ export class MoodDial extends LitElement {
     super.disconnectedCallback()
   }
 
-  protected override render() {
-    const { stops, value, live = value } = this
-    return html`<div class="dial" style=${`--turn:${this.rotation}deg`}>
-      ${stops.map((name, i) => {
+  protected face(live: number) {
+    return html`${this.stops.map((name, i) => {
         const a = i * this.gap * Math.PI / 180
         // At the two sides the name is wider than its gap to the lamp.
         const offset = Math.abs(Math.sin(a)) > .95 ? 3 : 0
@@ -105,7 +103,13 @@ export class MoodDial extends LitElement {
           style=${`left:${50 - 43.1 * Math.sin(a)}%;top:${50 + 45 * Math.cos(a) + offset}%`}>${name}</span>
           <i class="lamp" ?data-on=${i === live} style=${`left:${50 - 37 * Math.sin(a)}%;top:${50 + 37 * Math.cos(a)}%`}></i>`
       })}
-      <div class="skirt">${disc}</div>
+      <div class="skirt">${disc}</div>`
+  }
+
+  protected override render() {
+    const { stops, value, live = value } = this
+    return html`<div class="dial" style=${`--turn:${this.rotation}deg`}>
+      ${this.face(live)}
       <input type="range" min="0" max=${stops.length - 1} step="1" .value=${String(value)}
         data-setting=${this.setting} aria-label=${this.label} aria-valuetext=${(stops[value] ?? '') + (live === value ? '' : ` · Live ${stops[live] ?? ''}`)}
         aria-description=${this.tip} data-tip=${this.tip}
