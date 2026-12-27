@@ -695,6 +695,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private inputOpen = false
   private explorerOpen = false
   private readonly folderWindows = new FolderWindows(this, {
+    bindings: () => this.devices,
     show: async (path, field) => {
       if (!this.explorerOpen) this.toggleStudio('explorer', false)
       this.foreground = 'explorer'
@@ -3663,6 +3664,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else if (this.magnifying && !this.popup) this.toggleLoupe()
       else if (this.hiddenUI) this.hide()
       else if (this.presenting && !this.popup) this.exitPresentation()
+      else if (!this.popup && this.folderWindows.raised) return
       else if (!this.popup && this.closable) this.toggleStudio(this.closable)
       else if (!this.popup && this.fader) {
         if (!this.fader.closeOptions()) this.finishMix('cancel')
@@ -3866,7 +3868,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return html`<studio-window presets id=${id} class=${isInstrument(id) ? 'instrument' : nothing}
       ?tool=${isToolApp(id)} ?opaque=${isInstrument(id) && isOpaque(id)}
       .heading=${heading} .subtitle=${subtitle}
-      @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
+      @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${!this.folderWindows.raised && this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
       @pilot-enter=${this.pilot}
       @pilot-stop=${this.releasePath}

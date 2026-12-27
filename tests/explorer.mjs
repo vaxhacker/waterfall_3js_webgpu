@@ -21,6 +21,7 @@ const bundle = async () => (await build({
       import {html, LitElement} from 'lit'
       class PanelDesk extends LitElement {
         windows = new FolderWindows(this, {
+          bindings: () => ({ explorer: explorer().folders.keys }),
           show: async (path, field) => {
             const x = explorer()
             x.style.display = ''
@@ -1294,6 +1295,7 @@ async function panelControls(page) {
     el.tagged.tags.add('flow', 'river')
     el.folders.keys.assign('panel','F6')
     el.folders.keys.assign('window','F7')
+    el.folders.keys.assign('cancel','F8')
     await place(el, '~recent', ['~recent'])
   })
   const panel = page.locator('studio-window.folder-window').first()
@@ -1330,6 +1332,11 @@ async function panelControls(page) {
   await panel.waitFor({state:'detached'})
   assert.equal(await x.evaluate(el=>el.current),'~shared › water')
   await x.locator('[role=treeitem][data-id="~shared › water"]').press('F7')
+  await panel.waitFor()
+  await panel.locator('.handle').press('F8')
+  await panel.waitFor({state:'detached'})
+  await x.getByRole('button',{name:'Folder actions'}).click()
+  await x.getByRole('button',{name:/Open in new window/}).click()
   await panel.waitFor()
   await x.evaluate(el => place(el,'~shared › weather',['~shared']))
   await panelButton.click()

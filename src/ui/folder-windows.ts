@@ -1,6 +1,8 @@
 import { html, type LitElement, type ReactiveController } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { ref } from 'lit/directives/ref.js'
+import type { Devices } from '../controls/devices'
+import { explorerChord } from '../controls/explorer-keys'
 import type { Folders, Shortcut } from '../sim/control-folders'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
@@ -42,6 +44,7 @@ export class FolderWindows implements ReactiveController {
   private origin?: Settings
   private mine: Folders = personalFolders()
   constructor(private host: LitElement, private actions: {
+    bindings: () => Devices
     show: (path: string, field?: Field) => void
     tune: (event: CustomEvent<Partial<Settings>>) => void
     map: (event: CustomEvent) => void
@@ -50,6 +53,7 @@ export class FolderWindows implements ReactiveController {
     mixer: (event: CustomEvent<Field>) => void
   }) { host.addController(this) }
   get active() { return this.panels.length > 0 }
+  get raised() { return !!this.front && this.panels.some(p => p.id === this.front) }
   hostConnected() {
     window.addEventListener('storage', this.sync)
     this.host.addEventListener('personal-folders', this.personal)
@@ -143,6 +147,16 @@ export class FolderWindows implements ReactiveController {
             else if (index && innerWidth > 600) window.restorePosition(Math.max(.05, .96 - index * .14), .18 + index * .08)
           })
         })}
+        @keydown=${(e: KeyboardEvent) => {
+          const target = e.composedPath()[0]
+          if (e.defaultPrevented || !(target instanceof HTMLElement) || target.isContentEditable ||
+            target.matches('input:not([type=range]),textarea,select')) return
+          const device = this.actions.bindings()
+          if (device.testing || device.learn || device.explorer.lookup(explorerChord(e)) !== 'cancel') return
+          e.preventDefault()
+          e.stopPropagation()
+          if (!e.repeat) close()
+        }}
         @pointerdown=${() => this.raise(id)} @focusin=${() => this.raise(id)}
         @pointerup=${(e: PointerEvent) => {
           if (e.composedPath().some(node => node instanceof HTMLElement && node.matches('.handle')))

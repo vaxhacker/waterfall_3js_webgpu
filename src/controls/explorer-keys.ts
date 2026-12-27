@@ -13,7 +13,7 @@ export const explorerCommands = {
   select: ['Select all', 'Ctrl+A'],
   menu: ['Context menu', 'Shift+F10'],
   accept: ['Finish editing', 'Enter'],
-  cancel: ['Cancel editing', 'Escape'],
+  cancel: ['Cancel editing or close panel', 'Escape'],
 } as const
 export type ExplorerAction = keyof typeof explorerCommands
 export const explorerActions = Object.keys(explorerCommands) as ExplorerAction[]
