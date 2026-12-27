@@ -1,6 +1,7 @@
 import { indexedSelect } from './select-field'
 import { editButtons } from './edit-buttons'
 import { html, nothing, svg, type PropertyValues } from 'lit'
+import { live } from 'lit/directives/live.js'
 import {
   bandFields,
   bandID,
@@ -21,6 +22,7 @@ import {
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { RackConnection } from './rack-audio'
+import { VisibleMeter } from './visible-meter'
 import { SettingsPanel, emit } from './fields'
 import { equalizerAddress, eqScope } from './eq-address'
 import { trackName, type TrackId } from '../sim/insert-design'
@@ -138,6 +140,11 @@ export class Equalizer extends SettingsPanel {
     this.fft = this.wave = true
     this.pre = this.frozen = this.expanded = false
     this.compactSliders = true
+    // A crossfade can create or retire this deck's processor without
+    // changing any saved dials or the rack's visit.
+    new VisibleMeter(this, 120, () => this.bus === 'audio' && this.running !== false, () => {
+      if (this.view !== this.currentScope()) this.requestUpdate()
+    })
     this.addEventListener('tune', this.remember)
     this.addEventListener(
       'pointerdown',
@@ -198,13 +205,25 @@ export class Equalizer extends SettingsPanel {
   }
   private stop = () => {
     this.release()
+    this.stopMonitoring()
+  }
+  private stopMonitoring() {
     if (this.monitor) {
       this.monitor = undefined
       this.view?.monitor()
       this.requestUpdate()
     }
   }
+  private currentScope() {
+    if (this.bus === 'chain') return this.chain?.eqScope
+    return this.running === false ? undefined : eqScope(this.port.current, this.track)
+  }
   private solo(band: boolean) {
+    if (!this.isConnected || this.view !== this.currentScope()) {
+      this.stopMonitoring()
+      this.requestUpdate()
+      return
+    }
     const active = this.monitor && (this.monitor.band !== undefined) === band
     if (active) return this.stop()
     if (!this.view || this.bypass) return
@@ -229,10 +248,11 @@ export class Equalizer extends SettingsPanel {
       this.cursor = 0
       this.release()
     }
-    const view =
-      this.bus === 'chain' ? this.chain?.eqScope : this.running === false ? undefined : eqScope(this.port.current, this.track)
-    if (this.lastMode !== this.mode || this.view !== view || (this.monitor && this.bypass)) {
-      this.stop()
+    const view = this.currentScope()
+    const reset = this.lastMode !== this.mode || (this.monitor && this.bypass)
+    if (reset || this.view !== view) {
+      if (reset) this.release()
+      this.stopMonitoring()
       if (this.mode === 0 && this.lastMode > 0) this.lane = 0
       this.lastMode = this.mode
       this.view = view
@@ -394,7 +414,7 @@ export class Equalizer extends SettingsPanel {
       <div class="field listen" ?data-solo=${!!this.monitor}>
         ${this.mode ? html`<label><input type="checkbox" aria-label="Solo curve"
           aria-description="Isolate the edited stereo component. Escape restores the complete signal."
-          .checked=${monitor==='lane'} ?disabled=${!this.view || this.bypass}
+          .checked=${live(monitor==='lane')} ?disabled=${!this.view || this.bypass}
           @change=${()=>this.solo(false)}>Solo ${this.laneName}</label>` : nothing}
       </div>
       ${this.linked ? nothing : html`<div class="field history">
@@ -553,7 +573,7 @@ export class Equalizer extends SettingsPanel {
                   @change=${()=>{ this.stop(); this.change(`${id}On`,enabled?0:1) }}>Mute</label>
                 <label><input type="checkbox" aria-label=${'Solo band '+index}
                   aria-description=${this.bus==='chain'?'Isolate this frequency range for the detector.':'Hear the selected frequencies on this channel. Escape restores the mix.'}
-                  .checked=${solo} ?disabled=${!this.view || this.bypass || !!dormant}
+                  .checked=${live(solo)} ?disabled=${!this.view || this.bypass || !!dormant}
                   @change=${()=>this.solo(true)}>Solo</label>
               </div>
               ${this.routing(at(`${id}On`),'Band '+index+' enabled')}

@@ -55,7 +55,7 @@ Describe an instrument with [`defineApp`](../../src/ui/app-definition.ts). Start
 2. Import the Lit element in [instrument-studios.ts](../../src/ui/instrument-studios.ts). Keep element imports out of the definitions so the launcher can load before the editors.
 3. Include the window in [app-windows.mjs](../../tests/app-windows.mjs). Run `node tests/app-definitions.test.mjs` and `npm run test:browser -- --toolbar`. Check both the preview and the open window.
 
-Declare the inputs the editor reads in `needs`. For example, `['live', 'running', 'watchVideo']` supplies moving values, playback state and a preview feed. Use `windowRig`, `windowLive` or `windowRunning` when a preview should leave the camera alone or hold still. [AppHost](../../src/ui/app-host.ts) supplies the scene and services. [InstrumentView](../../src/ui/instrument-view.ts) binds the declared inputs. Sound instruments share a transport and meters. Editors with their own services, such as the Lisp host or the lazy encyclopedia, have dedicated bindings there.
+Declare the inputs the editor reads in `needs`. For example, `['live', 'running', 'watchVideo']` supplies moving values, playback state and a preview feed. Use `windowRig`, `windowLive` or `windowRunning` when a preview should leave the camera alone or hold still. [AppHost](../../src/ui/app-host.ts) supplies the scene and services. [InstrumentView](../../src/ui/instrument-view.ts) binds the declared inputs. Sound instruments share one template for a standalone window and a Mixer strip. A `bus` supplies its own deck’s clocks, meters, visit, saved settings and live settings. Set `voice` for a playable voice or `monitor` for a readout. Request `readField` for the recording or `watchVideo` and `camera` for an instrument with a view of the falls. Editors with their own services, such as the Lisp host or the lazy encyclopedia, have dedicated bindings there.
 
 Things to know:
 
@@ -75,6 +75,7 @@ Things to know:
 - Use [HeldSettings](../../src/ui/held-value.ts) with `SceneGesture` for a bank of native ranges. Pointer and keyboard holds light the same Manual indicator. For a custom drag, [GestureAxis](../../src/ui/gesture-axis.ts) remembers the value before each axis moved. On Escape, restore only values that the gesture still owns.
 - Get instrument meters and auditions through [RackConnection](../../src/ui/rack-audio.ts). Read `current` when you need it so an A/B swap follows the instrument being edited. The output meter and listener volume belong to the whole mix.
 - The [setting jump](../../src/ui/instrument-jump.ts) finds the registered editor. For a control behind a tab or a custom drawing, implement `reveal(field)` there. Return `false` to let the shared search find the native control.
+- Cache sliders and dial banks with `SettingsPanel.guardControls`. Pass the extra inputs the bank reads, such as a tab or selected keys. The helper already watches the visit, displayed and written settings, pins and compact layout. Reloading a scene can reuse the exact same settings object.
 - Test shared behavior in [shared-controls.test.mjs](../../tests/shared-controls.test.mjs) and [manual-hold.test.mjs](../../tests/manual-hold.test.mjs), then try the actual interaction in a browser. Include a narrow window, a scene cut during a drag and a return to a cached editor.
 
 ## An instrument

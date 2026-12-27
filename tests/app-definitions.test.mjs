@@ -137,8 +137,9 @@ test('setting and bus ownership is independent of launcher order', () => {
 
 test('an editor never asks for two sources for the same input', () => {
   const aliases = { windowLive: 'live', windowRig: 'rig', windowRunning: 'running' }
-  for (const { id, needs } of m.definedApps) {
+  for (const { id, needs, bus } of m.definedApps) {
     const inputs = needs.map(need => aliases[need] ?? need)
+    if (bus) inputs.push('running', 'scene', 'readTime', 'readTick', 'beatClock', 'meterLevels', 'readVoice')
     assert.equal(new Set(inputs).size, inputs.length, id)
   }
 })

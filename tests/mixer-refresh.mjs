@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkSourceBindings } from './source-bindings.mjs'
 
 // Count real Lit commits on the same mounted faces. A routed value can
 // stay fixed while the author changes the underlying knob.
@@ -114,6 +115,8 @@ export async function checkMixerRefresh(app) {
   assert.ok(changes.mounted)
   await checkLinkedPresetUndo(app)
   await checkRackOwnership(app)
+  await checkScopeHandoff(app)
+  await checkSourceBindings(app)
   await checkIndependentSources(app)
   await checkStereoClock(app)
 }
@@ -192,6 +195,58 @@ async function checkLinkedPresetUndo(app) {
   assert.equal(result.applied[4], 50)
   assert.deepEqual(result.restored, [0, 50, 50, 50, 25, 1])
   assert.ok(result.invalidated && result.offered && result.cut)
+}
+
+// Crossfading a deck into the mix can change its processor while its
+// rack, selected track, visit and EQ settings all stay in place.
+async function checkScopeHandoff(app) {
+  const result = await app.evaluate(async el => {
+    const eq = document.createElement('eq-studio')
+    eq.style.cssText = 'position:fixed;top:0;left:0;width:700px;max-height:90vh;overflow:auto;z-index:9999'
+    eq.track = 'Synth'
+    eq.running = true
+    eq.settings = eq.authored = {
+      ...el.lab.settings, audioMixSynthBypass: 0, audioFxSynthEqMode: 2, audioFxSynthEqMix: 70,
+    }
+    const calls = []
+    const scope = name => ({
+      sampleRate: 48000, monitor: solo => calls.push([name, !!solo]),
+      open: () => ({ read: () => false, close() {} }),
+    })
+    let current
+    const rack = { insert: id => id === 'Synth' && current ? { scope: current } : undefined }
+    eq.addEventListener('get-rack-audio', event => event.detail(() => rack))
+    document.body.append(eq)
+    try {
+      await eq.updateComplete
+      const plot = eq.shadowRoot.querySelector('eq-plot')
+      const solo = eq.shadowRoot.querySelector('[aria-label="Solo curve"]')
+      const waitForScope = async () => {
+        const end = performance.now() + 3000
+        while (plot.scope !== current && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 25))
+        if (plot.scope !== current) throw Error('EQ did not follow the deck processor')
+      }
+      const missing = solo.disabled
+      current = scope('first')
+      await waitForScope()
+      const ready = !solo.disabled
+      current = scope('second')
+      solo.click() // The last rendered checkbox still points at the first processor.
+      await eq.updateComplete
+      const ignored = !solo.checked && !calls.length && plot.scope === current
+      solo.click()
+      await eq.updateComplete
+      const listening = solo.checked
+      current = undefined
+      await waitForScope()
+      return { missing, ready, ignored, listening, stopped: solo.disabled && !solo.checked, calls }
+    } finally {
+      eq.remove()
+    }
+  })
+  assert.deepEqual(result, {
+    missing: true, ready: true, ignored: true, listening: true, stopped: true, calls: [['second', true], ['second', false]],
+  })
 }
 
 // The rack can edit a different deck from the one the detector follows.

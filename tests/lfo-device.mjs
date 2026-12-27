@@ -24,7 +24,7 @@ export async function checkLfoStudio(page) {
     updateWindowStyle(shell.style, defaults)
     const view = document.createElement('instrument-view')
     Object.assign(view, {
-      standalone: true, app: 'lfo', seconds: 1.625,
+      standalone: true, app: 'lfo', owner: {}, seconds: 1.625,
       readTime: () => view.seconds, playing: false, audible: false, edits: [],
     })
     view.renderAt = (time, base = view.base) => {
@@ -68,6 +68,27 @@ export async function checkLfoStudio(page) {
     assert.ok(bounds.height <= 620, JSON.stringify(bounds))
     assert.deepEqual(bounds.overflow, [])
     await shell.screenshot({ path: '.cache/lfo-desktop.png' })
+
+    // Reloading a visit can reuse the exact same settings and pin arrays.
+    // Even a cached row must retire the old key before another step.
+    const visitChange = await view.evaluate(async el => {
+      const rack = el.shadowRoot.querySelector('lfo-rack')
+      const depth = [...rack.shadowRoot.querySelectorAll('flow-slider')].find(node => node.param === 'depthA')
+      const input = depth.shadowRoot.querySelector('input[type=range]')
+      let signal
+      el.addEventListener('hold-setting', ({ detail }) => { signal = detail.hold.signal }, { once: true })
+      const key = { key: 'ArrowRight', bubbles: true, composed: true }
+      input.dispatchEvent(new KeyboardEvent('keydown', key))
+      const taken = !!signal && !signal.aborted
+      el.owner = {}
+      await el.updateComplete
+      await rack.updateComplete
+      await depth.updateComplete
+      const released = signal?.aborted
+      input.dispatchEvent(new KeyboardEvent('keyup', key))
+      return [taken, released, depth.isConnected, depth.scene === el.owner]
+    })
+    assert.deepEqual(visitChange, [true, true, true, true])
 
     // Navigation can reveal a hidden envelope stage but cannot power it.
     const focused = await rack.evaluate(async el => {
