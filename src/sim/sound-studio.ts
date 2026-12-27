@@ -660,6 +660,7 @@ export function createStudio(
     breakEntry: (next: SoundScene) => stopRefill === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
     get beat() { return stopRefill === undefined ? undefined : timeline.beat(ctx.currentTime) },
     readStep: () => stopRefill === undefined ? -1 : timeline.stepAt(ctx.currentTime),
+    readBeat: () => stopRefill === undefined ? undefined : timeline.beatAt(ctx.currentTime),
     readTick: () => stopRefill === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,
     eqScope: master.scope,
