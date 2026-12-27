@@ -13,11 +13,13 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
+.slot { position: relative; display: flex; flex: 1 0 105px; min-width: 0; }
+strong { flex: none; font-size: 13px; font-weight: 650; }
 button {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1 0 105px;
+  flex: 1;
   min-width: 0;
   gap: 7px;
   min-height: 36px;
@@ -28,7 +30,6 @@ button {
   font-size: 13px;
 }
 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.edit { flex: none; flex-direction: column; gap: 1px; align-items: start; background: transparent; font-weight: 650; }
 small { color: var(--desk-text, var(--aqua)); font-weight: 450; }
 button:hover, button:focus-visible { background: var(--desk-list, #ffffff2e); color: var(--desk-list-ink, white); }
 svg { flex: none; color: var(--desk-text, var(--family)); }
@@ -36,8 +37,22 @@ svg { flex: none; color: var(--desk-text, var(--family)); }
   [role='group'] { scrollbar-width: none; }
   button { min-height: 44px; }
 }
-.app > * { pointer-events: none; }
-.app[data-drop], .app[aria-pressed=true] { background: var(--desk-pick, var(--aqua)); color: var(--desk-pick-text, #061a1a); }
-.app[data-drop] svg, .app[aria-pressed=true] svg { color: inherit; }
-.app[aria-pressed=false] { background: color-mix(in srgb, var(--aqua) 13%, transparent); }
+button > * { pointer-events: none; }
+.empty { background: transparent; border: 1px dashed color-mix(in srgb, currentColor 30%, transparent); }
+.remove {
+  display: none; position: absolute; inset: 0 0 0 auto; min-height: 0;
+  padding: 0; width: 24px; color: inherit; background: transparent;
+}
+.remove svg { color: inherit; }
+.slot:is(:hover, :focus-within, [data-selected]) .remove { display: flex; }
+.slot:is(:hover, :focus-within, [data-selected]) .app { padding-inline: 5px 24px; gap: 4px; }
+.slot .remove:is(:hover, :focus-visible) { color: var(--desk-list-ink, #fff); background: var(--desk-list, #ff826a55); }
+@media (hover: none) {
+  .slot .remove { width: 36px; }
+  .slot:is(:hover, :focus-within, [data-selected]) .app { padding-inline-end: 36px; }
+}
+
+.slot[data-drop] button, button[aria-pressed=true] { background: var(--desk-pick, var(--aqua)); color: var(--desk-pick-text, #061a1a); }
+.slot[data-drop] svg, button[aria-pressed=true] svg { color: inherit; }
+
 [role=status] { max-width: 105px; font-size: 12px; }

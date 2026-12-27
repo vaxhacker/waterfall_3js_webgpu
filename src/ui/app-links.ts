@@ -4,6 +4,7 @@ import { appDirectory, families, familyOf, type AppId } from './app-directory'
 import type { AppLink } from './app-collections'
 import type { AppPreset } from './app-presets'
 import { emit } from './events'
+import { holdAction } from './hold-action'
 
 const payload = 'application/x-waterfallsim-app'
 const presetPayload = 'application/x-waterfallsim-preset'
@@ -55,28 +56,31 @@ export function previewLink(e: PointerEvent | FocusEvent, id: AppId, preset?: Ap
 interface Shortcut {
   label: string | undefined
   slot: number
-  editing: boolean
   selected: boolean
-  assign: (id: AppId) => void
   pick: () => void
 }
 
 /** Keep a real, focusable button in every slot and tree row, even while editing. */
 export function appButton(id: AppId, slot?: Shortcut) {
   const title = appDirectory[id].title
-  const name = slot?.editing ? `Shortcut ${slot.slot + 1} · ${title}` : 'Open ' + title
+  const name = slot?.selected ? `Shortcut ${slot.slot + 1} · ${title}` : 'Open ' + title
   return html`<button type="button" class="app" data-leaf=${slot ? nothing : id} draggable="true"
     style=${`--family:${families[familyOf(id)]}`} title=${title} aria-label=${name}
-    aria-pressed=${slot?.editing ? String(slot.selected) : nothing}
+    aria-pressed=${slot?.selected ? 'true' : nothing}
+    aria-keyshortcuts=${slot ? 'F2 Shift+Enter' : nothing}
+    aria-description=${slot ? 'Drop an app here to replace it. Hold, right-click or press F2 to choose another app.' : nothing}
+    ${slot ? holdAction(slot.pick) : nothing}
+    @keydown=${slot ? (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!e.repeat) slot.pick()
+      }
+    } : nothing}
     @pointerenter=${(e: PointerEvent) => previewLink(e, id)}
     @focus=${(e: FocusEvent) => previewLink(e, id)}
     @dragstart=${(e: DragEvent) => dragApp(e, id)}
-    @dragover=${slot ? acceptLink : nothing} @dragleave=${slot ? leaveLink : nothing}
-    @drop=${slot ? (e: DragEvent) => {
-      const link = dropLink(e)
-      if (link) slot.assign(link.app)
-    } : nothing}
-    @click=${(e: MouseEvent) => slot?.editing ? slot.pick() : emit(e.currentTarget as Element, 'open-app', id)}>
+    @click=${(e: MouseEvent) => slot?.selected ? slot.pick() : emit(e.currentTarget as Element, 'open-app', id)}>
       ${appIcon(id, 16)}<span>${slot?.label ?? title}</span>
   </button>`
 }
