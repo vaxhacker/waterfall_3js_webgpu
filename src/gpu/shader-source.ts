@@ -27,10 +27,8 @@ function declaration(text: string): Declaration {
 function declarations(file: string) {
   const known = parsed.get(file)
   if (known) return known
-  // Trim each file once, before the same lines go to many pipelines.
-  // Keep line breaks and the spaces that separate tokens for the driver.
-  // A comma already separates tokens. Keep newlines so diagnostics
-  // still point to the same lines, even in the largest landscape passes.
+  // Compact once per file. A comma already separates tokens. Keep the
+  // line breaks inside functions so a diagnostic can still identify a line.
   const code = file.replace(comments, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/,[ \t]+/g, ',')
   const result: Declaration[] = []
   let depth = 0
@@ -39,7 +37,9 @@ function declarations(file: string) {
     if (mark === '{' || mark === '(' || mark === '[') depth++
     else if (mark !== ';') depth--
     if (depth || (mark !== '}' && mark !== ';')) continue
-    result.push(declaration(code.slice(start, index + 1)))
+    // An omitted comment can leave many empty lines between declarations.
+    // Retain a single separator, including before attributes and directives.
+    result.push(declaration(code.slice(start, index + 1).replace(/^[\r\n]{2,}/, '\n')))
     start = index + 1
   }
   if (depth || code.slice(start).trim()) throw Error('Incomplete shader file')

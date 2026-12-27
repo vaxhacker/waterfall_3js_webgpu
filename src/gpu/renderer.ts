@@ -1198,6 +1198,10 @@ export class Renderer {
       ],
     })
     const skyKey: string = reuseSky ? this.bindings!.skyKey : ''
+    const panorama: GPUBindGroup = reuseSky ? this.bindings!.panorama : this.device.createBindGroup({
+      layout: p.panorama,
+      entries: [{ binding: 8, resource: galaxy }],
+    })
     const skyInputs: GPUBindGroup[] = reuseSky ? this.bindings!.skyInputs :
       levels.map((_, i) =>
         this.device.createBindGroup({
@@ -1228,10 +1232,7 @@ export class Renderer {
       levels,
       skyKey,
       skyInputs,
-      panorama: reuseSky ? this.bindings!.panorama : this.device.createBindGroup({
-        layout: p.panorama,
-        entries: [{ binding: 8, resource: galaxy }],
-      }),
+      panorama,
       spray: this.mist?.sunlight,
       frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
       // Neither pass needs the wave buffer. Reuse even when it flips.

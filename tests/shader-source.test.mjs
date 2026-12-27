@@ -47,6 +47,14 @@ test('shader compaction keeps line breaks and does not join identifiers', () => 
   assert.deepEqual(code.split('\n'), ['fn add(a:f32,b:f32) -> f32 {', 'let sum = a+b;', 'return sum;', '}'])
 })
 
+test('only surplus lines between declarations collapse', () => {
+  const { code } = new m.ShaderSource(device, 'Study', [
+    'const step = 2.;', '', '// A blank line before the next declaration.',
+    'fn twice(v:f32)->f32 {', '', '  return v*step;', '}',
+  ].join('\n')).module('twice')
+  assert.equal(code, 'const step = 2.;\nfn twice(v:f32)->f32 {\n\nreturn v*step;\n}')
+})
+
 test('line starts keep their breaks and no indentation reaches the driver', () => {
   const body = [
     '  fn weight() -> f32 {',
