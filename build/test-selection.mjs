@@ -53,6 +53,7 @@ export function checkTestSelection(args) {
   if (suite === '--startup') {
     exclusive(['--first-frame', '--network'])
     allow('--first-frame', '--network')
+    if (has('--network')) allow('--card')
   }
   if (suite === '--switch') allow('--opening')
   if (suite === '--webmcp') allow('--card')

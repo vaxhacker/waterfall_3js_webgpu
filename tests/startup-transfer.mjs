@@ -133,10 +133,15 @@ function measure() {
 
 export async function transferTest(root = 'dist', mbps = 24) {
   const { server, requests, url } = await serveBuild(root)
+  const card = process.argv.includes('--card')
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: true,
-    args: [
+    ignoreDefaultArgs: card ? ['--enable-unsafe-swiftshader'] : [],
+    args: card ? [
+      '--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=vulkan', '--use-vulkan=native',
+      '--enable-features=Vulkan', '--disable-vulkan-surface', '--disable-software-rasterizer', '--disable-dev-shm-usage',
+    ] : [
       '--enable-unsafe-webgpu',
       '--use-angle=swiftshader',
       '--use-vulkan=swiftshader',
@@ -144,7 +149,8 @@ export async function transferTest(root = 'dist', mbps = 24) {
     ],
   })
   try {
-    const page = await browser.newPage({ viewport: { width: 384, height: 216 } })
+    const viewport = card ? { width: 1280, height: 720 } : { width: 384, height: 216 }
+    const page = await browser.newPage({ viewport })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript(measure)
@@ -158,7 +164,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
         uploadThroughput: mbps * 125000,
       })
     }
-    console.log('Chrome', browser.version(), 'SwiftShader 384×216', mbps || 'local', 'Mbit/s')
+    console.log('Chrome', browser.version(), card ? 'Vulkan 1280×720' : 'SwiftShader 384×216', mbps || 'local', 'Mbit/s')
     for (const visit of ['cold', 'repeat']) {
       requests.length = 0
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
@@ -184,6 +190,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
           ...window.boot,
           paint: at('first-contentful-paint'),
           terrain: at('landscape-opening'),
+          adapter: el.lab.adapterLabel,
           active: el.lab.ready && !el.lab.sim.paused,
           tour: !!el.tour,
           error: el.error,
@@ -200,6 +207,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
       })
       assert.deepEqual(errors, [])
       assert.ok(!data.error, data.error)
+      if (card) assert.match(data.adapter, /^WebGPU/, 'The hardware test requires a hardware adapter')
       assert.ok(data.active && !data.tour)
       assert.ok(data.frames.at(-1).clock > data.frames[0].clock)
       assert.ok(data.terrain && data.reveal)
@@ -207,6 +215,11 @@ export async function transferTest(root = 'dist', mbps = 24) {
       assert.equal(data.workers.filter((w) => w.opened < data.reveal).length, 1)
       assert.ok(data.workers[0].opened < data.app)
       assert.ok(data.gpu.requestAdapter < data.app)
+      // Counting one request alone also passes when Lab starts the only
+      // download itself, after all the application code has arrived.
+      const mesh = data.resources.find(([name]) => name.endsWith('.bin'))
+      assert.ok(mesh && mesh[1] < data.app, 'Preload the landscape before the app starts')
+      assert.ok(!requests.some(({ path }) => path.startsWith('/assets/field-stage-')))
       assert.equal(terrainRequests.length, visit === 'cold' ? 1 : 0)
       assert.equal(requests.filter((r) => r.path.endsWith('.bin')).length, visit === 'cold' ? 1 : 0)
       assert.ok(!requests.some(r => r.path.includes('encascada-book-')), 'the book must not download at startup')

@@ -1066,6 +1066,8 @@ npm run test:browser
 
 The redwood survey shares that CPU budget. It checks every scene and tree look on a wide screen and a phone, then checks the obstruction limit once across the whole gallery. Browser device groups run in fresh Chrome contexts so a slow device check can finish alongside the others.
 
+Run `npm run test:browser -- --startup --network` to compare a cold visit and a return visit at 24 Mbit/s with 45 ms latency. It reports the first frame, the loading screen handoff and the terrain download. Add `--card` on Linux to use a Vulkan graphics card at 1280 × 720. The default uses SwiftShader at 384 × 216.
+
 On Linux with a Vulkan graphics card, try `CASCADE_INTERFACE_GPU=1 npm run play -- --test --interface`. This runs the River, Plants and Boulder groups on the card. Each reports its WebGL2 renderer and fails if hardware is unavailable. All other groups keep their usual Chrome settings. Leave the variable unset for the standard software run.
 
 With a local Dawn binding, `npm run test:gpu` runs the native WebGPU suites in separate processes, one at a time. On a machine with spare GPU memory, try `CASCADE_GPU_WORKERS=2 npm run test:gpu` or raise the count to 4. Each process needs its own device and pipeline cache. Keep the default of 1 on a software adapter or if memory is tight. See [the native setup](reviews/TEST-AUDIT-14.md) for the binding and map paths.
