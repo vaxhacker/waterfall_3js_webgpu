@@ -59,6 +59,7 @@ import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import type { Pattern } from './px24'
 import { placementSettings } from './moss'
+import { debrisSettings } from './debris-design'
 import { slabGroup } from './monolith'
 import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
@@ -172,12 +173,21 @@ const [originalAudio, pipeDefaults, spaceDefaults] = splitAudio({ ...audio, ...i
 const [originalAudioControls, pipeControls, spaceControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
-// These dials extend older instruments. Append them after the last group
-// in 1.12.1 so future groups keep all three sets of positions intact.
-function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T, pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults) {
-  const groups = settingGroups.map(group => group === placementSettings
-    ? { ...group[part], ...extra } : group === slabGroup ? { ...group[part], ...pipe } : group[part])
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & typeof pipe
+// Extensions of older instruments follow the last group in their release.
+// Keep their saved positions when a later version adds another group.
+function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
+  part: P,
+  extra: T,
+  pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
+  studio: U,
+) {
+  const groups = settingGroups.map(group => {
+    if (group === placementSettings) return { ...group[part], ...extra }
+    if (group === slabGroup) return { ...group[part], ...pipe }
+    if (group === debrisSettings) return { ...group[part], ...studio }
+    return group[part]
+  })
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & typeof pipe & U
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -1093,19 +1103,20 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls),
-  sunColumns: columnsControl,
-  audioNightBank: bankControl,
-  audioBreakKit: kitControl,
-  audioSynthWave: waveControl,
-  ...spaceControls,
-  ...rackControls,
-  bashSort: ['Pixel sort', 0, 1, .01, ''],
-  bashBus: ['Address slip', 0, 1, .01, ''],
-  bashPlane: ['Bit rotation', 0, 7, 1, 'bit'],
-  bashDither: ['Dither crush', 0, 1, .01, ''],
-  bashHold: ['Packet hold', 0, 1, .01, ''],
-  bashMosh: ['Vector smear', 0, 1, .01, ''],
+  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls, {
+    sunColumns: columnsControl,
+    audioNightBank: bankControl,
+    audioBreakKit: kitControl,
+    audioSynthWave: waveControl,
+    ...spaceControls,
+    ...rackControls,
+    bashSort: ['Pixel sort', 0, 1, .01, ''],
+    bashBus: ['Address slip', 0, 1, .01, ''],
+    bashPlane: ['Bit rotation', 0, 7, 1, 'bit'],
+    bashDither: ['Dither crush', 0, 1, .01, ''],
+    bashHold: ['Packet hold', 0, 1, .01, ''],
+    bashMosh: ['Vector smear', 0, 1, .01, ''],
+  } as const),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1330,14 +1341,15 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults),
-  sunColumns,
-  audioNightBank,
-  audioBreakKit,
-  audioSynthWave,
-  ...spaceDefaults,
-  ...videoDefaults,
-  px24: null,
+  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults, {
+    sunColumns,
+    audioNightBank,
+    audioBreakKit,
+    audioSynthWave,
+    ...spaceDefaults,
+    ...videoDefaults,
+    px24: null,
+  }),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
