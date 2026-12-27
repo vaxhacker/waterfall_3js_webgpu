@@ -386,3 +386,31 @@ for (const rate of [32000, 44100, 48000, 96000]) test(`idle and observed mic met
   live.tune(null)
   assert.equal(live.work.process([], []), false)
 })
+
+test('Headphone pair sends delayed lows to the far ear and leaves the mono sum intact', () => {
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    const s = { ...clean, audioFieldMic1Model: 12 }
+    const rig = processor(rate, s)
+    // The same capsule without crossfeed is our amplitude-only reference.
+    const reference = processor(rate, s)
+    const frame = fieldFrame(s)
+    frame.mics[0].model = { ...frame.mics[0].model, crossfeed: 0 }
+    reference.work.apply(frame, true)
+    for (const ch of [0, 1, 2, 3, 4, 5]) {
+      const pair = rig.play(ch)
+      const flat = reference.play(ch)
+      const near = pair[ch % 2], far = pair[1 - ch % 2]
+      assert.ok(near[0] > 0)
+      const onset = far.findIndex(v => v > 1e-6)
+      assert.equal(onset, Math.round(rate * .00018))
+      assert.ok(energy(far) > 1e-5 * energy(near) && energy(far) < .1 * energy(near))
+      for (let i = 0; i < near.length; i++) {
+        assert.ok(Math.abs(near[i] + far[i] - flat[0][i] - flat[1][i]) < 1e-7)
+      }
+    }
+    const [l, r] = processor(rate, { ...s, audioFieldMic1Width: 0 }).play(0)
+    assert.deepEqual(l, r)
+    assert.equal(energy(processor(rate, { ...s, audioFieldMic1Pan: -100 }).play(1)[1]), 0)
+    assert.equal(energy(processor(rate, { ...s, audioFieldMic1Model: 8 }).play(0)[1]), 0)
+  }
+})
