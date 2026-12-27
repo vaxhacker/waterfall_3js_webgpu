@@ -21,7 +21,7 @@ export const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls
 /** These sliders choose between two things, such as Seconds and Beats. They stay
  * 0 or 1, because neither one is off. */
 const eitherOr: ReadonlySet<Field> = new Set<Parameter>([
-  'audioApolloGenesis', 'audioApolloScan', 'audioBrinEnter', 'audioPadEnter',
+  'audioApolloGenesis', 'audioApolloScan', 'audioBrinEnter', 'audioNightBank', 'audioPadEnter',
   'audioPanFordSync', 'audioPanFordTail', 'audioReturnEchoMode', 'audioScriptureTiming',
   'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
   ...([...channelIds, 'Master'] as const).flatMap((id) => {

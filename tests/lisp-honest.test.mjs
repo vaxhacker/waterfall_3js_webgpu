@@ -163,7 +163,7 @@ test('every switch takes t, nil, 1 and 0', () => {
 })
 
 /** What a slider with two stops says when it is on, or off. */
-const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|natural banks|spillway wall)\b/i
+const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|input cut|natural banks|spillway wall)\b/i
 test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
