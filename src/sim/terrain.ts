@@ -108,17 +108,20 @@ export class Terrain {
       this.triangle(vertices, i, i + 8, i + 16)
     }
   }
-  // Scanned rocks use mesh-local transformed xyz positions and a shared
-  // GPU index buffer. Rasterize directly without expanding a triangle list.
-  addIndexed(coords: Float32Array, indices: Uint16Array | Uint32Array, base: number, start: number, length: number) {
+  // Scans supply packed xyz and the slide has an interleaved vertex buffer.
+  // Read positions in place without copying or expanding the triangle list.
+  addIndexed(
+    coords: Float32Array, indices: Uint16Array | Uint32Array,
+    base: number, start: number, length: number, stride = 3,
+  ) {
     this.ridges = undefined
     this.bed = undefined
     for (let i = start; i < start + length; i += 3)
       this.triangle(
         coords,
-        (indices[i]! - base) * 3,
-        (indices[i + 1]! - base) * 3,
-        (indices[i + 2]! - base) * 3,
+        (indices[i]! - base) * stride,
+        (indices[i + 1]! - base) * stride,
+        (indices[i + 2]! - base) * stride,
       )
   }
   private triangle(vertices: Float32Array, a: number, b: number, c: number) {

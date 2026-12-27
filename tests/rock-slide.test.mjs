@@ -287,6 +287,19 @@ test('water parts at the stone in the front, and little of it stays a thread whe
   assert.ok(wide(11) > 1.5 * wide(1), `${wide(11)} and ${wide(1)}`)
 })
 
+test('the collision bed reads the slide vertex buffer without repacking its positions', () => {
+  const s = falls['Sable steps']
+  const { vertices, indices } = m.slideMesh(m.slideFront(s))
+  const packed = new Float32Array(vertices.length / 8 * 3)
+  for (let i = 0, k = 0; i < vertices.length; i += 8, k += 3)
+    packed.set(vertices.subarray(i, i + 3), k)
+  const bed = () => new m.Terrain(new Float32Array(), 0, s.basin, s.depth, true)
+  const before = bed(), after = bed()
+  before.addIndexed(packed, indices, 0, 0, indices.length)
+  after.addIndexed(vertices, indices, 0, 0, indices.length, 8)
+  for (const key of ['heights', 'face', 'footing']) assert.deepEqual(after[key], before[key], key)
+})
+
 test('the pool, the drawing of the falls and the mesh agree about where the water arrives', () => {
   for (const [name, s] of Object.entries(falls)) {
     const { x, z, half } = m.slideCourse(s), shape = m.landingShape(s)

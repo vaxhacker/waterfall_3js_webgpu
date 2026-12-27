@@ -1,4 +1,4 @@
-import { type RockProfile, rockOut } from '../sim/rock-profile'
+import type { RockProfile } from '../sim/rock-profile'
 import { slideFront } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import { maxRows, SlideFlow, slideFloats, slideLanes, slideRows } from '../sim/slide-flow'
@@ -40,14 +40,15 @@ export function slideMesh(p: RockProfile) {
     across = wide - 1
   const vertices = new Float32Array(rows.count * wide * 8),
     indices = new Uint32Array((rows.count - 1) * across * 6)
-  for (let r = 0, k = 0; r < rows.count; r++)
-    for (let c = 0; c < wide; c++, k += 8) {
-      const x = places[c]!,
-        y = rows.height(r, x)
+  for (const [c, x] of places.entries()) {
+    const column = rows.column(x)
+    for (let r = 0, k = c * 8; r < rows.count; r++, k += wide * 8) {
+      const y = column.height(r)
       vertices[k] = x
       vertices[k + 1] = y
-      vertices[k + 2] = rockOut(p, x, y)
+      vertices[k + 2] = column.out(y)
     }
+  }
   for (let r = 0, k = 0; r < rows.count; r++)
     for (let c = 0; c < wide; c++, k += 8) {
       const left = k - (c ? 8 : 0),
@@ -172,11 +173,9 @@ export class RockSlide {
 
   /** The land with this rock in it, for the pool, its waves and whatever falls. */
   ground(land: Terrain, mesh = this.mesh) {
-    const terrain = land.copy(),
-      { vertices, indices } = mesh,
-      coords = new Float32Array((vertices.length / 8) * 3)
-    for (let i = 0, k = 0; i < coords.length; i += 3, k += 8) coords.set(vertices.subarray(k, k + 3), i)
-    terrain.addIndexed(coords, indices, 0, 0, indices.length)
+    const terrain = land.copy()
+    const { vertices, indices } = mesh
+    terrain.addIndexed(vertices, indices, 0, 0, indices.length, 8)
     terrain.face = undefined
     terrain.behind = land.face
     terrain.bare = land
