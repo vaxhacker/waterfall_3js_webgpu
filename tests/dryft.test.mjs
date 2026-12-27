@@ -432,6 +432,12 @@ if (process.env.CASCADE_DAWN) {
         ['wind and eddies', { wind: 1.4, moteTurbulence: 1.8, moteSeed: 77, mistTwist: 1.5, emberBurst: 1.5, flow: 12 }, 14],
         ['split falls', { sideJets: 1, waterfallShape: 'Horseshoe', flow: 24, wind: -.8 }, 11],
         ['just doused', { wind: .3 }, 12, 1],
+        ['frayed curtains', {
+          fallBands: 7, fallGap: -34, fallIrregularity: 64, fallNotch: 113, fallFray: 100, fallTrickle: 22, wind: .3,
+        }, 12, 1],
+        ['smooth curtains', {
+          fallBands: 7, fallGap: -35, fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0, wind: .3,
+        }, 12, 1],
         ['every speed moved', { wind: .8, ashFall: 1, pollenFall: .3, fogSpeed: 1.2, mistLife: 2, emberLife: 2.6, emberBurst: 1.1, ashFlutter: .8, glitterFall: .5, glitterHeight: 4.8, flySpeed: .7, flyBlink: 1 }, 14],
       ]) {
         const s = m.validateSettings({ ...base, ...patch }), sim = new Simulation()
