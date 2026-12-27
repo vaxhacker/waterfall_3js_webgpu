@@ -133,9 +133,23 @@ export async function checkSkyboxDevice(page) {
     await page.mouse.move(x + width * 0.4, y + height * 0.3, { steps: 5 })
     assert.equal(await read('skyRise'), 0.12)
     await page.mouse.up()
+    await host.evaluate(el => { el.settings = { ...el.settings, gravity: 4.2 } })
     await undo.click()
+    assert.equal(await read('gravity'), 4.2, 'panorama Undo leaves unrelated edits in place')
     assert.equal(await read('skyYaw'), 138)
     assert.equal(await read('skyRise'), 0)
+    for (const yaw of [84, 27]) {
+      await page.mouse.move(x + width * .25, y + height * .5)
+      await page.mouse.down()
+      await page.mouse.move(x + width * .4, y + height * .3, { steps: 3 })
+      await page.mouse.up()
+      assert.deepEqual([await read('skyYaw'), await read('skyRise')], [84, .12])
+      assert.ok(await undo.isEnabled())
+      await host.evaluate((el, skyYaw) => { el.scene = {}; el.settings = { ...el.settings, skyYaw } }, yaw)
+      assert.ok(await undo.isDisabled())
+      assert.deepEqual([await read('skyYaw'), await read('skyRise')], [yaw, .12])
+      await host.evaluate(el => { el.scene = {}; el.settings = { ...el.settings, skyYaw: 138, skyRise: 0, gravity: 1.62 } })
+    }
     // A different control can send a tune while the panorama has capture.
     // Only moves from the same control belong to a single drag in Undo.
     const drift = await read('skyDrift')

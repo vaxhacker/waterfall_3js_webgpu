@@ -116,6 +116,29 @@ async function checkPalettePreview(page) {
 }
 
 async function checkEditorFrames(page) {
+  const hall = await mount(page, 'hall', { hallBays: 3, hallBypass: false })
+  const undo = hall.getByRole('button', { name: 'Undo gallery edit' })
+  const bays = hall.getByRole('slider', { name: 'Gallery bays', exact: true })
+  for (const standalone of [true, false]) {
+    await hall.evaluate((el, standalone) => { el.standalone = standalone }, standalone)
+    for (const incoming of [null, 6, 7]) {
+      await hall.evaluate(el => { el.owner = {}; el.base = { ...el.base, hallBays: 3, surfaceHue: 12 }; el.show() })
+      await settle(page)
+      await bays.evaluate(el => { el.valueAsNumber = 6; el.dispatchEvent(new Event('input')) })
+      assert.equal(await hall.evaluate(el => el.base.hallBays), 6)
+      assert.ok(await undo.isEnabled())
+      await hall.evaluate((el, incoming) => {
+        if (incoming) el.owner = {}
+        el.base = { ...el.base, hallBays: incoming ?? 6, surfaceHue: 23 }
+        el.show()
+      }, incoming)
+      await settle(page)
+      if (!incoming) await undo.click()
+      assert.ok(await undo.isDisabled())
+      assert.deepEqual(await hall.evaluate(el => [el.base.hallBays, el.base.surfaceHue]), [incoming ?? 3, 23])
+    }
+  }
+
   const mood = await mount(page, 'puremoods', { audioMood: 1 })
   for (const standalone of [true, false]) {
     await mood.evaluate((view, standalone) => { view.standalone = standalone }, standalone)

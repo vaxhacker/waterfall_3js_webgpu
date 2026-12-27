@@ -195,7 +195,28 @@ export async function checkBrin(page) {
     const dragged = await ridge('Felt')
     await device.locator('.phrase.Felt').getByRole('slider',{name:'Mix'}).press('Home')
     assert.notEqual(await ridge('Felt'), dragged, 'Muted controls redraw the corresponding voice')
+    const bows = () => host.evaluate(el => [el.settings.audioBrinBows, el.settings.audioBrinBowsCycle, el.settings.audioBrin])
+    const cover = device.locator('.cover')
+    const initial = await bows()
+    for (const cut of [false, true]) {
+      const beat = device.locator('.voice-Bows .beat').first()
+      await beat.scrollIntoViewIfNeeded()
+      const box = await beat.boundingBox()
+      const x = box.x + box.width / 2, y = box.y + box.height / 2
+      await cover.evaluate(el => el.addEventListener('pointerdown', e => { el.finger = e.pointerId }, { once: true }))
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 48, y - 20, { steps: 3 })
+      const moved = await bows()
+      assert.ok(moved[0] > initial[0] && moved[1] > initial[1] && moved[2] === 0)
+      if (cut) await host.evaluate(el => { el.scene = {}; el.settings = { ...el.settings } })
+      await cover.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel',
+        { pointerId: el.finger, bubbles: true, composed: true })))
+      await page.mouse.up()
+      assert.deepEqual(await bows(), cut ? moved : initial)
+    }
     await preset.selectOption('Orchard')
+    assert.deepEqual((await bows()).slice(0, 2), [initial[0], 34])
     assert.ok(await value('audioBrin') > 0, 'a chosen sound can be heard')
     assert.equal(await value('audioPad'), 22)
     const volume = device.getByRole('slider', { name: 'Level', exact: true })

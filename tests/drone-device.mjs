@@ -181,15 +181,17 @@ export async function checkDrone(page) {
     await page.mouse.up()
     assert.deepEqual(await pair(), [20, 46])
     // A second editor can take Detune while this hand keeps moving Drift.
-    // An identical scene reload instead retires the entire gesture.
-    for (const reload of [false, true]) {
+    // A new visit retires both axes even if one or both still match.
+    for (const mode of ['edit', 'same', 'detune']) {
+      await host.evaluate(el => { el.settings = { ...el.base, audioDetune: 8, audioDrift: 30 } })
       await page.mouse.move(x(.75), y(.5))
       await page.mouse.down()
       await page.mouse.move(x(.92), y(.2))
       const [spread, period] = await pair()
       assert.ok(spread > 30 && period > 65)
+      const reload = mode !== 'edit', next = mode === 'same' ? spread : 7
       if (reload) await host.evaluate(el => { el.scene = {} })
-      else await patch({ audioDetune: 7 })
+      await patch({ audioDetune: next })
       const edits = await count()
       await page.mouse.move(x(.92), y(.3))
       if (!reload) {
@@ -199,7 +201,7 @@ export async function checkDrone(page) {
       }
       await page.keyboard.press('Escape')
       await page.mouse.up()
-      assert.deepEqual(await pair(), reload ? [spread, period] : [7, 46])
+      assert.deepEqual(await pair(), [next, reload ? period : 46])
       if (reload) assert.equal(await count(), edits)
       await patch({ audioDetune: 20, audioDrift: 46 })
     }

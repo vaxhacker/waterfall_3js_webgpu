@@ -201,8 +201,8 @@ export async function checkSpirit(page) {
     await page.mouse.up()
     assert.ok(await read('audioSpiritWidth') > 50)
     await host.evaluate(el => {
-      el.base = { ...el.settings, audioSpiritShape: 20 }
-      el.settings = { ...el.settings, audioSpiritShape: 50 }
+      el.base = { ...el.settings, audioSpiritShape: 20, routes: { ...el.settings.routes, audioSpiritShape: 1 } }
+      el.settings = { ...el.base, audioSpiritShape: 50 }
     })
     const shape = slider('Swell contour')
     await shape.scrollIntoViewIfNeeded()
@@ -222,11 +222,16 @@ export async function checkSpirit(page) {
       await page.mouse.up()
       assert.equal(await written(), competing ? 17 : 20)
       assert.equal(await shape.evaluate(el => el.hasAttribute('data-manual-hold')), false)
+      if (!competing) {
+        await host.evaluate(el => { el.settings = { ...el.base, routes: {} } })
+        assert.equal(await read('audioSpiritShape'), 20)
+        await host.evaluate(el => { el.settings = { ...el.base, audioSpiritShape: 50 } })
+        await shape.press('ArrowRight')
+        assert.equal(await written(), 21)
+        assert.equal(await read('audioSpiritShape'), 51)
+      }
     }
-    await shape.press('ArrowRight')
-    assert.equal(await written(), 18)
-    assert.equal(await read('audioSpiritShape'), 48)
-    await host.evaluate(el => { el.settings = el.base; el.base = undefined })
+    await host.evaluate(el => { el.settings = { ...el.base, routes: {} }; el.base = undefined })
     await shape.press('End')
     assert.equal(await read('audioSpiritShape'), 100)
     await slider('Shape').dblclick()
