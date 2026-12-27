@@ -7,7 +7,14 @@ import { patience, type Clearing, type RedwoodGrove } from './redwoods/grove'
 import type { Redwood } from './redwoods/sites'
 import fogShader from './redwoods/window.wgsl'
 import { FLOAT } from './vertex-layouts'
-import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import {
+  daylight,
+  fastest,
+  samplePrint,
+  type WindowFrame,
+  type WindowLight,
+  WindowStage,
+} from './window-stage'
 import fragment from './monitors/redwood.wgsl'
 
 interface RedwoodSize {
@@ -54,37 +61,90 @@ const near = 12.5
 /** So far away that the whole tree shows without perspective. */
 const away = 900
 /** Low light from the left rakes across the ridges of the bark. */
-const raking: WindowLight = { ...daylight, sun: [-.74, .50, .45] }
+const raking: WindowLight = { ...daylight, sun: [-0.74, 0.5, 0.45] }
 /** At the foot it comes through the crowns of the forest behind the fog. */
-const filtered: WindowLight = { ...raking, day: .52, forest: .9 }
-const facing = Math.PI / 2, widest = 4096
+const filtered: WindowLight = { ...raking, day: 0.52, forest: 0.9 }
+const facing = Math.PI / 2,
+  widest = 4096
 /** Milliseconds of a frame for a tree that grows. */
 const share = 5
 
 /** All that one tree is drawn from, and the way the scene is painted. */
-const looks = ['redwoodKind', 'redwoodHeight', 'redwoodGirth', 'redwoodLimbs', 'redwoodCrown', 'redwoodLean', 'redwoodFlare', 'redwoodHollow',
-  'redwoodBark', 'redwoodColor', 'redwoodMoss', 'redwoodFerns', 'redwoodFog', 'frost', 'look'] as const satisfies readonly (keyof Settings)[]
+const looks = [
+  'redwoodKind',
+  'redwoodHeight',
+  'redwoodGirth',
+  'redwoodLimbs',
+  'redwoodCrown',
+  'redwoodLean',
+  'redwoodFlare',
+  'redwoodHollow',
+  'redwoodBark',
+  'redwoodColor',
+  'redwoodMoss',
+  'redwoodFerns',
+  'redwoodFog',
+  'frost',
+  'look',
+] as const satisfies readonly (keyof Settings)[]
 
 /** What the example grows from. Everything else only paints it. */
-const shape = ['redwoodHeight', 'redwoodGirth', 'redwoodLean', 'redwoodHollow', 'redwoodLimbs'] as const satisfies readonly (keyof Settings)[]
+const shape = [
+  'redwoodHeight',
+  'redwoodGirth',
+  'redwoodLean',
+  'redwoodHollow',
+  'redwoodLimbs',
+] as const satisfies readonly (keyof Settings)[]
 
 /** One redwood as the settings grow it, the same in every scene. */
 function exampleTree(s: Settings, sequoia: boolean): Redwood[] {
-  const radius = s.redwoodGirth / 2, height = s.redwoodHeight, top = redwoodTop(1, true), tilt = .045 * s.redwoodLean * (sequoia ? .5 : 1)
+  const radius = s.redwoodGirth / 2,
+    height = s.redwoodHeight,
+    top = redwoodTop(1, true),
+    tilt = 0.045 * s.redwoodLean * (sequoia ? 0.5 : 1)
   const norm = Math.hypot(tilt, 1)
-  const tree: Redwood = { wood: 'tree', ...field, axis: [tilt / norm, 1 / norm, 0], radius, height, length: height * top.share, broken: top.broken,
-    column: sequoia, seed: .69, folds: Math.max(4, Math.min(9, Math.round(4.4 + 1.5 * radius))), scar: facing - .45, hollow: s.redwoodHollow,
-    bend: .45 * s.redwoodLean, ground: Array(8).fill(0), deep: 1.9 }
+  const tree: Redwood = {
+    wood: 'tree',
+    ...field,
+    axis: [tilt / norm, 1 / norm, 0],
+    radius,
+    height,
+    length: height * top.share,
+    broken: top.broken,
+    column: sequoia,
+    seed: 0.69,
+    folds: Math.max(4, Math.min(9, Math.round(4.4 + 1.5 * radius))),
+    scar: facing - 0.45,
+    hollow: s.redwoodHollow,
+    bend: 0.45 * s.redwoodLean,
+    ground: Array(8).fill(0),
+    deep: 1.9,
+  }
   return [tree, ...crownWood(s, [tree], () => field.y)]
 }
 
 const fogs = new WeakMap<GPUDevice, GPURenderPipeline>()
 function fogPipeline(device: GPUDevice) {
   const module = device.createShaderModule({ label: 'Fog round a redwood', code: fogShader })
-  return device.createRenderPipeline({ label: 'Fog round a redwood', layout: 'auto', vertex: { module, entryPoint: 'vertex' },
-    fragment: { module, entryPoint: 'fragment', targets: [{ format: FLOAT, blend: {
-      color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' },
-    } }] } })
+  return device.createRenderPipeline({
+    label: 'Fog round a redwood',
+    layout: 'auto',
+    vertex: { module, entryPoint: 'vertex' },
+    fragment: {
+      module,
+      entryPoint: 'fragment',
+      targets: [
+        {
+          format: FLOAT,
+          blend: {
+            color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+            alpha: { srcFactor: 'zero', dstFactor: 'one' },
+          },
+        },
+      ],
+    },
+  })
 }
 
 /** An example redwood for a window, drawn by the pipelines of the scene on
@@ -113,10 +173,17 @@ export class RedwoodMonitor {
   /** A picture is due that has to wait for a later frame. */
   deferred = false
 
-  constructor(canvas: HTMLCanvasElement, private readonly shot: RedwoodShot) {
-    const foot = shot.redwood === 'foot', name = foot ? 'foot of a redwood' : 'whole redwood'
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly shot: RedwoodShot,
+  ) {
+    const foot = shot.redwood === 'foot',
+      name = foot ? 'foot of a redwood' : 'whole redwood'
     this.camera.coordinateSystem = WebGPUCoordinateSystem
-    this.display = new InstrumentDisplay(canvas, `The ${name}`, shader, { transparent: !foot, constants: { whole: +!foot } })
+    this.display = new InstrumentDisplay(canvas, `The ${name}`, shader, {
+      transparent: !foot,
+      constants: { whole: +!foot },
+    })
     this.stage = new WindowStage(name)
   }
 
@@ -128,14 +195,19 @@ export class RedwoodMonitor {
   }
 
   /** Whether it has shown its tree. */
-  get drawn() { return this.last > -Infinity }
+  get drawn() {
+    return this.last > -Infinity
+  }
   /** The answer is whether it drew a new picture. */
   paint(device: GPUDevice, frame: RedwoodFrame, force: boolean) {
     if (this.stopped) return
-    const { across, down, density, metres, left, room } = this.shot.size(), { s, sequoia, fine } = frame, foot = this.shot.redwood === 'foot'
+    const { across, down, density, metres, left, room } = this.shot.size(),
+      { s, sequoia, fine } = frame,
+      foot = this.shot.redwood === 'foot'
     this.deferred = false
     if (!(across > 0 && down > 0)) return
-    const key = [across, down, density, metres, left, room, fine, ...looks.map((name) => s[name])].join(), same = key === this.key
+    const key = [across, down, density, metres, left, room, fine, ...looks.map(name => s[name])].join(),
+      same = key === this.key
     this.waited++
     // The whole tree stands still. So does the foot, unless the wind reaches its ferns.
     if (same && !force && !(foot && s.redwoodSway > 0) && this.device === device) {
@@ -143,12 +215,14 @@ export class RedwoodMonitor {
       return
     }
     try {
-      if (this.device !== device || this.grove?.fine !== fine || this.grove.sequoia !== sequoia) this.release()
+      if (this.device !== device || this.grove?.fine !== fine || this.grove.sequoia !== sequoia)
+        this.release()
       this.device = device
       this.grove ??= frame.clear()
       if (force) this.next = undefined
       this.next ??= this.order(key, s, sequoia, room < metres ? room : undefined)
-      const { camera, stage, grove, next } = this, { look } = next
+      const { camera, stage, grove, next } = this,
+        { look } = next
       const plant = (haste: number) => grove.plant(look, this.land, 'window', haste, next.tree)
       // A tree grows a little in every frame, or a slider would hold up the falls. The last picture
       // stays until it stands, and whatever the sliders do meanwhile is for the one after it.
@@ -157,22 +231,49 @@ export class RedwoodMonitor {
         do plant(patience.running)
         while (grove.growing && performance.now() < end)
       }
-      this.deferred = !force && (grove.growing || performance.now() - this.last < 1000 / fastest || this.waited < 3)
+      this.deferred =
+        !force && (grove.growing || performance.now() - this.last < 1000 / fastest || this.waited < 3)
       if (this.deferred) return
       plant(patience.picture)
       this.waited = 0
       const scale = Math.min(foot ? 2 / density : 2, widest / Math.max(across, down))
-      const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const shown = foot ? this.stand(across / down, look.redwoodHeight) : this.stepBack(across / down, metres, left, look.redwoodHeight)
+      const width = Math.max(1, Math.round(across * scale)),
+        height = Math.max(1, Math.round(down * scale))
+      const shown = foot
+        ? this.stand(across / down, look.redwoodHeight)
+        : this.stepBack(across / down, metres, left, look.redwoodHeight)
       camera.aspect = across / down
       camera.updateProjectionMatrix()
-      stage.light(frame, camera, width, height, { ...foot ? filtered : { ...raking, forest: .45 }, still: !foot || !s.redwoodSway })
+      stage.light(frame, camera, width, height, {
+        ...(foot ? filtered : { ...raking, forest: 0.45 }),
+        still: !foot || !s.redwoodSway,
+      })
       this.key = next.key
       this.next = undefined
-      const color = stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
-        grove.aim('camera', look, stage.vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2, foot ? 'hard' : 'plain')
-        grove.draw(pass, 'camera', frame.pipeline)
-      }, undefined, foot ? (cmd, numbers, images) => this.layFog(device, cmd, numbers, images.color, images.depth, s.redwoodFog) : undefined)
+      const color = stage.draw(
+        device,
+        frame,
+        width,
+        height,
+        [0, 0, 0, 0],
+        pass => {
+          grove.aim(
+            'camera',
+            look,
+            stage.vp,
+            camera.position,
+            height / 2 / Math.tan((camera.fov * Math.PI) / 360),
+            2,
+            foot ? 'hard' : 'plain',
+          )
+          grove.draw(pass, 'camera', frame.pipeline)
+        },
+        undefined,
+        foot
+          ? (cmd, numbers, images) =>
+              this.layFog(device, cmd, numbers, images.color, images.depth, s.redwoodFog)
+          : undefined,
+      )
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
       this.tell(shown)
@@ -187,20 +288,34 @@ export class RedwoodMonitor {
 
   /** What the next picture shows. `room` is where the leaves of a whole tree have to end, in metres. */
   private order(key: string, s: Settings, sequoia: boolean, room?: number) {
-    const foot = this.shot.redwood === 'foot', grown = shape.map((name) => s[name]).join()
-    if (!this.tree || grown !== this.grown) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0, wall: 0 }
+    const foot = this.shot.redwood === 'foot',
+      grown = shape.map(name => s[name]).join()
+    if (!this.tree || grown !== this.grown)
+      this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0, wall: 0 }
     this.grown = grown
     // The leaves stand out from the limbs by about a metre.
     this.tree.wall = room === undefined ? 0 : field.x + room - 1.2
-    return { key, tree: this.tree, look: Object.assign(draftFrame(s), { redwoods: 1, redwoodSeed: 0, redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }) }
+    return {
+      key,
+      tree: this.tree,
+      look: Object.assign(draftFrame(s), {
+        redwoods: 1,
+        redwoodSeed: 0,
+        redwoodFog: 0,
+        ...(foot ? {} : { redwoodFerns: 0 }),
+      }),
+    }
   }
 
   /** Stand before the foot. A tall picture looks up the trunk, a wide one shows
    * the ground around it. The answer is the metres of the trunk in sight. */
   private stand(shape: number, height: number) {
-    const { camera } = this, rise = Math.min(.95, Math.max(.34, .66 / shape)), pitch = Math.atan(rise * (shape < 1 ? .62 : .45)), eye = 1.7
-    camera.fov = 2 * Math.atan(rise) * 180 / Math.PI
-    camera.near = .2
+    const { camera } = this,
+      rise = Math.min(0.95, Math.max(0.34, 0.66 / shape)),
+      pitch = Math.atan(rise * (shape < 1 ? 0.62 : 0.45)),
+      eye = 1.7
+    camera.fov = (2 * Math.atan(rise) * 180) / Math.PI
+    camera.near = 0.2
     camera.far = 400
     camera.position.set(field.x, field.y + eye, field.z + near)
     camera.lookAt(field.x, field.y + eye + near * Math.tan(pitch), field.z)
@@ -209,25 +324,49 @@ export class RedwoodMonitor {
   /** The whole tree without perspective. */
   private stepBack(shape: number, metres: number, left: number, height: number) {
     const { camera } = this
-    camera.fov = 2 * Math.atan(metres / 2 / away) * 180 / Math.PI
+    camera.fov = (2 * Math.atan(metres / 2 / away) * 180) / Math.PI
     camera.near = away - 60
     camera.far = away + 60
-    camera.position.set(field.x + (.5 - left) * metres * shape, field.y + metres / 2, field.z + away)
+    camera.position.set(field.x + (0.5 - left) * metres * shape, field.y + metres / 2, field.z + away)
     camera.rotation.set(0, 0, 0)
     return height
   }
 
-  private layFog(device: GPUDevice, cmd: GPUCommandEncoder, numbers: GPUBuffer, color: GPUTexture, depth: GPUTexture, much: number) {
+  private layFog(
+    device: GPUDevice,
+    cmd: GPUCommandEncoder,
+    numbers: GPUBuffer,
+    color: GPUTexture,
+    depth: GPUTexture,
+    much: number,
+  ) {
     const pipeline = fogs.get(device) ?? fogPipeline(device)
     fogs.set(device, pipeline)
     if (this.fog?.depth !== depth) {
-      const uniform = this.fog?.uniform ?? device.createBuffer({ label: 'Fog round a redwood', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
-      this.fog = { uniform, depth, group: device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
-        { binding: 0, resource: { buffer: numbers } }, { binding: 1, resource: { buffer: uniform } }, { binding: 2, resource: depth.createView() },
-      ] }) }
+      const uniform =
+        this.fog?.uniform ??
+        device.createBuffer({
+          label: 'Fog round a redwood',
+          size: 16,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        })
+      this.fog = {
+        uniform,
+        depth,
+        group: device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: numbers } },
+            { binding: 1, resource: { buffer: uniform } },
+            { binding: 2, resource: depth.createView() },
+          ],
+        }),
+      }
     }
     device.queue.writeBuffer(this.fog.uniform, 0, new Float32Array([field.y, near, much, 0]))
-    const pass = cmd.beginRenderPass({ colorAttachments: [{ view: color.createView(), loadOp: 'load', storeOp: 'store' }] })
+    const pass = cmd.beginRenderPass({
+      colorAttachments: [{ view: color.createView(), loadOp: 'load', storeOp: 'store' }],
+    })
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, this.fog.group)
     pass.draw(3)

@@ -9,7 +9,7 @@ export type GlassFeed = (monitor: GlassMonitor) => () => void
 // Sample in display space, just like the CSS blur this replaces.
 function frost() {
   const ring = Array.from({ length: 32 }, (_, i) => {
-    const radius = 2 * Math.sqrt(-2 * Math.log(1 - (i + .5) / 32))
+    const radius = 2 * Math.sqrt(-2 * Math.log(1 - (i + 0.5) / 32))
     const angle = Math.PI * (3 - Math.sqrt(5)) * i
     const x = (radius * Math.cos(angle)).toFixed(6)
     const y = (radius * Math.sin(angle)).toFixed(6)
@@ -26,7 +26,10 @@ export class GlassMonitor {
   private width = 0
   private height = 0
 
-  constructor(canvas: HTMLCanvasElement, private readonly reveal: (ok: boolean) => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly reveal: (ok: boolean) => void,
+  ) {
     this.display = new InstrumentDisplay(canvas, 'Studio frost', frost())
   }
 
@@ -43,7 +46,8 @@ export class GlassMonitor {
 
   paint(device: GPUDevice, output: GPUTexture, now: number, force: boolean) {
     if (this.state === 'closed') return
-    this.deferred = !force && this.last !== -Infinity && (this.state === 'pending' || now - this.last < 1000 / 24)
+    this.deferred =
+      !force && this.last !== -Infinity && (this.state === 'pending' || now - this.last < 1000 / 24)
     if (this.deferred) return
     try {
       this.display.draw(device, output, this.width, this.height, false)
@@ -52,11 +56,14 @@ export class GlassMonitor {
         this.state = 'pending'
         // Keep the native filter until the first sample is actually ready.
         // Closing or switching themes can retire this surface in the meantime.
-        void device.queue.onSubmittedWorkDone().then(() => {
-          if (this.state !== 'pending') return
-          this.state = 'active'
-          this.reveal(true)
-        }, () => this.close())
+        void device.queue.onSubmittedWorkDone().then(
+          () => {
+            if (this.state !== 'pending') return
+            this.state = 'active'
+            this.reveal(true)
+          },
+          () => this.close(),
+        )
       }
     } catch {
       // A separate presentation surface is optional. Leave the scene usable

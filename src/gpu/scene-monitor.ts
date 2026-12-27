@@ -7,7 +7,7 @@ import shader from './monitors/scene.wgsl'
 export interface SceneView {
   /** The part of the frame, and the size of the canvas in device pixels.
    * Nothing is drawn without a size. */
-  cut(): SceneCrop & { across: number, down: number }
+  cut(): SceneCrop & { across: number; down: number }
   /** Most pictures in a second while the scene plays. */
   readonly rate: number
   drawn?(): void
@@ -29,14 +29,17 @@ export class SceneMonitor {
   /** A resting scene owes this window its final frame. */
   deferred = false
 
-  constructor(canvas: HTMLCanvasElement, private readonly view: SceneView) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly view: SceneView,
+  ) {
     this.display = new InstrumentDisplay(canvas, 'Scene window', shader)
   }
 
   paint(device: GPUDevice, texture: GPUTexture, force: boolean, paused: boolean) {
     if (this.stopped) return
     // A slow window still follows a camera or an edit in a paused scene.
-    const rate = paused ? fastest : Math.min(fastest, Math.max(.05, this.view.rate))
+    const rate = paused ? fastest : Math.min(fastest, Math.max(0.05, this.view.rate))
     this.deferred = !force && performance.now() - this.last < 1000 / rate
     if (this.deferred) return
     try {
@@ -44,7 +47,14 @@ export class SceneMonitor {
       if (!(across > 0 && down > 0)) return
       const scale = Math.min(1, longest / Math.max(across, down))
       this.params.set([x, y, width, height])
-      this.display.draw(device, texture, Math.max(1, Math.round(across * scale)), Math.max(1, Math.round(down * scale)), false, { params: this.params })
+      this.display.draw(
+        device,
+        texture,
+        Math.max(1, Math.round(across * scale)),
+        Math.max(1, Math.round(down * scale)),
+        false,
+        { params: this.params },
+      )
       this.last = performance.now()
       this.view.drawn?.()
     } catch (error) {

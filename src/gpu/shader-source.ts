@@ -17,7 +17,9 @@ function declaration(text: string): Declaration {
   // WGSL functions can only be called. A local named "finish" in bloom,
   // for example, must not bring in the whole final color pass.
   return {
-    text, name: head?.[2], fn: !!head?.[1],
+    text,
+    name: head?.[2],
+    fn: !!head?.[1],
     uses: new Set(text.match(/(?<![\w.])[A-Za-z_]\w*/g)),
     calls: new Set(text.match(/\b[A-Za-z_]\w*(?=\s*\()/g)),
   }
@@ -46,8 +48,18 @@ function declarations(file: string) {
 }
 
 /** Features omitted from a shader when the pass cannot use them. */
-export type Part = 'stain' | 'slide' | LandPart | 'flooding' | 'drawing' | 'realSheet' | 'surges'
-  | 'sky' | 'lighting' | 'water' | 'spray'
+export type Part =
+  | 'stain'
+  | 'slide'
+  | LandPart
+  | 'flooding'
+  | 'drawing'
+  | 'realSheet'
+  | 'surges'
+  | 'sky'
+  | 'lighting'
+  | 'water'
+  | 'spray'
 
 /** Keep the definition in the original position, including when another
  * declaration still calls it from outside the guarded blocks. */
@@ -190,7 +202,13 @@ export class ShaderSource {
       const text = this.reach(entries, left)
       module = this.device.createShaderModule({ label: this.label, code: text })
       this.modules.set(key, module)
-      if (left.length) twins.set(module, (...parts) => this.without(left.filter((other) => !parts.includes(other)), ...entries))
+      if (left.length)
+        twins.set(module, (...parts) =>
+          this.without(
+            left.filter(other => !parts.includes(other)),
+            ...entries,
+          ),
+        )
     }
     return module
   }
@@ -199,7 +217,7 @@ export class ShaderSource {
     // definitions. Strip disabled parts only as we reach each declaration.
     if (!this.index) {
       const all = this.files.flatMap(declarations)
-      this.index = { all, named: new Map(all.map((item) => [item.name, item])) }
+      this.index = { all, named: new Map(all.map(item => [item.name, item])) }
     }
     const { all, named } = this.index
     const kept = new Map<Declaration, string>()
@@ -218,6 +236,6 @@ export class ShaderSource {
     }
     // Directives and assertions have no name and always apply.
     for (const item of all) if (!item.name) keep(item)
-    return all.map((item) => kept.get(item)).join('')
+    return all.map(item => kept.get(item)).join('')
   }
 }

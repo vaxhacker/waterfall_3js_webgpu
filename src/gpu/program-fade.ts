@@ -16,12 +16,22 @@ function fadePipeline(device: GPUDevice, format: GPUTextureFormat) {
       code,
     })
     pipeline = device.createRenderPipeline({
-      label: 'Program fade', layout: 'auto',
+      label: 'Program fade',
+      layout: 'auto',
       vertex: { module, entryPoint: 'cover' },
-      fragment: { module, entryPoint: 'black', targets: [{ format, blend: {
-        color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
-        alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
-      } }] },
+      fragment: {
+        module,
+        entryPoint: 'black',
+        targets: [
+          {
+            format,
+            blend: {
+              color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+              alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+            },
+          },
+        ],
+      },
     })
     library.set(format, pipeline)
   }
@@ -34,8 +44,14 @@ export function shadeProgram(device: GPUDevice, cmd: GPUCommandEncoder, target: 
   const solid = opacity >= 1
   const pass = cmd.beginRenderPass({
     label: 'Fade program to black',
-    colorAttachments: [{ view: target.createView(), loadOp: solid ? 'clear' : 'load',
-      clearValue: [0, 0, 0, 1], storeOp: 'store' }],
+    colorAttachments: [
+      {
+        view: target.createView(),
+        loadOp: solid ? 'clear' : 'load',
+        clearValue: [0, 0, 0, 1],
+        storeOp: 'store',
+      },
+    ],
   })
   if (!solid) {
     pass.setPipeline(fadePipeline(device, target.format))

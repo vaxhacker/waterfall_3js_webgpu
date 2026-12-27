@@ -15,12 +15,13 @@ export interface MaterialWeight {
  * The same normalization as coverageAt in post.wgsl keeps tiny rounding
  * residuals at transparent edges from overstating coverage. */
 export function readZoneWeights(dry: Uint8Array, wet: Uint8Array): MaterialWeight[] {
-  const bytes=[...dry.subarray(0,3),...wet.subarray(0,3)]
-  const total=bytes.reduce((a,b)=>a+b,0)
-  bytes.push(Math.max(0,255-total))
-  return zones.map((zone,i)=>({zone,amount:bytes[i]!/Math.max(255,total)}))
-    .filter(item=>item.amount>0)
-    .sort((a,b)=>b.amount-a.amount)
+  const bytes = [...dry.subarray(0, 3), ...wet.subarray(0, 3)]
+  const total = bytes.reduce((a, b) => a + b, 0)
+  bytes.push(Math.max(0, 255 - total))
+  return zones
+    .map((zone, i) => ({ zone, amount: bytes[i]! / Math.max(255, total) }))
+    .filter(item => item.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
 }
 
 export interface Reading extends ProbeRequest {
@@ -43,34 +44,67 @@ export interface Reading extends ProbeRequest {
 // the spacecraft and sphere & box sculptures use the props grade.
 export function zoneForTag(id: number): Zone {
   if (id === 109) return 'Spray'
-  if ((id >= 11 && id <= 40) || id === 95 || (id >= 113 && id <= 115) || id === 120 || id === 121) return 'Plants'
-  if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102 || id === 111 || id === 122) return 'Stone'
+  if ((id >= 11 && id <= 40) || id === 95 || (id >= 113 && id <= 115) || id === 120 || id === 121)
+    return 'Plants'
+  if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102 || id === 111 || id === 122)
+    return 'Stone'
   if (id === 123) return 'Pool'
   return 'Props'
 }
 export const zoneTint = {
-  Sky: 'Sky', Stone: 'Stone', Plants: 'Plants', Pool: 'Water',
-  Sheet: 'Water', Spray: 'Water', Props: 'Midtones',
+  Sky: 'Sky',
+  Stone: 'Stone',
+  Plants: 'Plants',
+  Pool: 'Water',
+  Sheet: 'Water',
+  Spray: 'Water',
+  Props: 'Midtones',
 } as const
 
-export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'detail' | 'target' | 'audio'> | undefined {
-  if (id === 38) return { label: 'Lily pad', detail: `${s.lilyDiameter} cm · ${s.lilyHue}°`, target: 'Plants' }
-  if (id === 39) return { label: 'Water lily', detail: `${s.lilySize} cm · ${Math.round(s.lilyOpen * 100)}% open`, target: 'Plants' }
-  if (id === 40) return { label: s.duckweed ? s.pondScum ? 'Duckweed & pond scum' : 'Duckweed' : 'Pond scum',
-    detail: `Duckweed ${s.duckweed}% · Algae ${s.pondScum}%`, target: 'Plants' }
-  if (id === 48) return { label: 'Frog', detail: `${s.frogLength} cm · ${s.frogHops ? 'Hop interval ' + s.frogHops + ' s' : 'Resting'}` }
+export function identify(
+  id: number,
+  s: Settings,
+): Pick<Reading, 'label' | 'detail' | 'target' | 'audio'> | undefined {
+  if (id === 38)
+    return { label: 'Lily pad', detail: `${s.lilyDiameter} cm · ${s.lilyHue}°`, target: 'Plants' }
+  if (id === 39)
+    return {
+      label: 'Water lily',
+      detail: `${s.lilySize} cm · ${Math.round(s.lilyOpen * 100)}% open`,
+      target: 'Plants',
+    }
+  if (id === 40)
+    return {
+      label: s.duckweed ? (s.pondScum ? 'Duckweed & pond scum' : 'Duckweed') : 'Pond scum',
+      detail: `Duckweed ${s.duckweed}% · Algae ${s.pondScum}%`,
+      target: 'Plants',
+    }
+  if (id === 48)
+    return {
+      label: 'Frog',
+      detail: `${s.frogLength} cm · ${s.frogHops ? 'Hop interval ' + s.frogHops + ' s' : 'Resting'}`,
+    }
   if (id === 109) return { label: s.liquid + ' drop', detail: 'Refracting droplet', audio: 'Falls' }
   if (id === 108) return { label: 'Suspended crystal', detail: `${s.shardLength} m · ${s.shardHue}°` }
-  if (id>=105&&id<=107){
-    const lamp = (['key','fill','rim'] as const)[id-105]!
-    return {label: ['Key tube','Fill tube','Rim tube'][id-105]!,detail:`${s[`${lamp}Kelvin`]} K · ${s[`${lamp}Bar`]} m`}
+  if (id >= 105 && id <= 107) {
+    const lamp = (['key', 'fill', 'rim'] as const)[id - 105]!
+    return {
+      label: ['Key tube', 'Fill tube', 'Rim tube'][id - 105]!,
+      detail: `${s[`${lamp}Kelvin`]} K · ${s[`${lamp}Bar`]} m`,
+    }
   }
-  if (id === 104)
-    return {label: 'CRT monitor',detail: `${s.crtLines} lines · ${s.crtPower}× phosphor`}
+  if (id === 104) return { label: 'CRT monitor', detail: `${s.crtLines} lines · ${s.crtPower}× phosphor` }
   if (id === 103 || id === 110) {
     const { ior, mirror } = sphereOptics(s)
     return {
-      label: id === 103 ? 'Suspended sphere' : Math.round(s.orbHalfTurns) % 2 ? 'Möbius band' : s.orbHalfTurns ? 'Twisted ribbon' : 'Liquid hoop',
+      label:
+        id === 103
+          ? 'Suspended sphere'
+          : Math.round(s.orbHalfTurns) % 2
+            ? 'Möbius band'
+            : s.orbHalfTurns
+              ? 'Twisted ribbon'
+              : 'Liquid hoop',
       audio: 'Falls',
       detail: `IOR ${ior.toFixed(3)} · ${Math.round(mirror * 100)}% silver`,
       target: 'Water',
@@ -95,9 +129,18 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     return { label: 'City works', detail, target: 'Stone' }
   }
   if (id === 87)
-    return { audio: 'Fire', label: 'Steel drum', detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`, target: 'Fire' }
+    return {
+      audio: 'Fire',
+      label: 'Steel drum',
+      detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`,
+      target: 'Fire',
+    }
   if (id === 93)
-    return { label: 'Swimming pool', detail: `Riveria · ${s.resortPitch} m tiles · ${s.resortLamps} lamp pairs`, target: 'Stone' }
+    return {
+      label: 'Swimming pool',
+      detail: `Riveria · ${s.resortPitch} m tiles · ${s.resortLamps} lamp pairs`,
+      target: 'Stone',
+    }
   if (id === 88)
     return { label: 'Gallery', detail: `${s.hallBays} bays · ${s.tileWidth} m tiles`, target: 'Stone' }
   if (id === 89) return { label: 'Gallery light', detail: `${s.tubeKelvin} K · ${s.tubePower}×` }
@@ -107,8 +150,14 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
       detail: 'Machine Garden',
       target: 'Stone',
     }
-  if (id === 111) return { label: 'Observatory', detail: `${s.palaceSpan} m gate · ${s.palaceBays} bays`, target: 'Stone' }
-  if (id === 122) return { label: 'Ice front', detail: `${s.frontHeight} m high · ${s.frontDistance} m away`, target: 'Stone' }
+  if (id === 111)
+    return { label: 'Observatory', detail: `${s.palaceSpan} m gate · ${s.palaceBays} bays`, target: 'Stone' }
+  if (id === 122)
+    return {
+      label: 'Ice front',
+      detail: `${s.frontHeight} m high · ${s.frontDistance} m away`,
+      target: 'Stone',
+    }
   if (id === 123) return { label: 'Sea', detail: 'In front of the ice', target: 'Water' }
   if (id === 94) {
     const teeth = Math.round(s.maskFangs) + (s.maskJaw && s.maskTusks ? 6 : 0)
@@ -186,7 +235,8 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
   if (id === 116) return { label, detail: 'Power station' }
   if (id === 119) return { label, detail: s.xmasTheme }
   if (id === 118) return { label, detail: `${s.deerKind} · ${s.deer} on the bank` }
-  if (id === 43) return { audio: 'Fire', label, detail: s.fire ? 'Hearth · ' + s.warmth + ' K' : 'Wood', target: 'Fire' }
+  if (id === 43)
+    return { audio: 'Fire', label, detail: s.fire ? 'Hearth · ' + s.warmth + ' K' : 'Wood', target: 'Fire' }
   return {
     label,
     ...(id === 41 ? { audio: 'Birds' as const } : {}),

@@ -11,8 +11,11 @@ const shapes = altarMarks.map((mark, id) => {
   const { lines, rings } = inscriptions[mark]
   const carve = (distance: string) => `d=min(d,${distance});`
   return `case ${id}: {
-    ${rings.slice(1).map(([x, y, r]) => carve(`abs(length(p-${point(x, y)})-${r})`)).join('\n')}
-    ${lines.map(([a,b]) => carve(`altarLine(p-${point(...a)},${point(b[0] - a[0], b[1] - a[1])})`)).join('\n')}
+    ${rings
+      .slice(1)
+      .map(([x, y, r]) => carve(`abs(length(p-${point(x, y)})-${r})`))
+      .join('\n')}
+    ${lines.map(([a, b]) => carve(`altarLine(p-${point(...a)},${point(b[0] - a[0], b[1] - a[1])})`)).join('\n')}
   }`
 })
 

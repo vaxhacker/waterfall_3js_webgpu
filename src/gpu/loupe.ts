@@ -29,12 +29,20 @@ export class LoupeMonitor {
   private paused?: GPUTexture
   private failed = false
 
-  constructor(canvas: HTMLCanvasElement, private readonly feed: LoupeFeed) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly feed: LoupeFeed,
+  ) {
     this.display = new InstrumentDisplay(canvas, 'Magnifying glass', shader)
   }
 
   private save(device: GPUDevice, frame: GPUTexture, target?: GPUTexture) {
-    if (!target || target.width !== frame.width || target.height !== frame.height || target.format !== frame.format) {
+    if (
+      !target ||
+      target.width !== frame.width ||
+      target.height !== frame.height ||
+      target.format !== frame.format
+    ) {
       target?.destroy()
       target = device.createTexture({
         label: 'Loupe reference',
@@ -71,7 +79,9 @@ export class LoupeMonitor {
   private readonly refresh = () => {
     try {
       this.show(this.feed.view(), this.paused)
-    } catch { this.error() }
+    } catch {
+      this.error()
+    }
   }
 
   paint(device: GPUDevice, texture: GPUTexture, _force: boolean, paused: boolean) {
@@ -92,7 +102,9 @@ export class LoupeMonitor {
       // A held picture needs no per-frame submission while the world runs.
       if (!resumed && view.mode === 'Freeze' && this.reference) return
       this.show(view, texture)
-    } catch { this.error() }
+    } catch {
+      this.error()
+    }
   }
 
   private error() {

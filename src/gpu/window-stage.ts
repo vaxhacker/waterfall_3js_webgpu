@@ -40,7 +40,7 @@ export interface WindowLight {
   readonly still: boolean
 }
 /** Plain daylight from the left. */
-export const daylight: WindowLight = { sun: [-.48, .62, .62], day: .72, forest: 0, still: false }
+export const daylight: WindowLight = { sun: [-0.48, 0.62, 0.62], day: 0.72, forest: 0, still: false }
 
 type Images = Record<'color' | 'depth', GPUTexture>
 
@@ -53,7 +53,21 @@ export const fastest = 24
 export const aloft = 60
 // Where the shaders keep each number that a second picture changes. Those near
 // the end move with every number that is put in before them, so they count from the print.
-const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, hazeAt = 271, blendAt = 299, softAt = 573, blurAt = 782, placementAt = 1315
+const lightAt = 32,
+  eyeAt = 48,
+  sunAt = 52,
+  skyAt = 69,
+  bendAt = 70,
+  detailAt = 80,
+  screenAt = 92,
+  dayAt = 111,
+  barsAt = 154,
+  patternAt = 180,
+  hazeAt = 271,
+  blendAt = 299,
+  softAt = 573,
+  blurAt = 782,
+  placementAt = 1315
 const smoothFrom = 11
 
 /** Draws a few things of a scene for a window, with the passes of the scene
@@ -76,7 +90,14 @@ export class WindowStage {
   /** Sets the camera and daylight, so the things read the same in every scene.
    * Without `shade` nothing is in the shade.
    * False when the last picture had the very same numbers. */
-  light(frame: WindowFrame, camera: Camera, width: number, height: number, { sun, day, forest, still } = daylight, shade?: WindowShade) {
+  light(
+    frame: WindowFrame,
+    camera: Camera,
+    width: number,
+    height: number,
+    { sun, day, forest, still } = daylight,
+    shade?: WindowShade,
+  ) {
     const { values, vp } = this
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -119,17 +140,31 @@ export class WindowStage {
   /** Draws in the light that was set, and gives the picture back. `before`
    * may place things for this camera or draw their shade, and `after` may
    * draw over them by their depth. */
-  draw(device: GPUDevice, frame: WindowFrame, width: number, height: number, clearValue: GPUColor, things: (pass: GPURenderPassEncoder) => void,
-    before?: (cmd: GPUCommandEncoder, camera: GPUBuffer) => void, after?: (cmd: GPUCommandEncoder, camera: GPUBuffer, images: Images) => void) {
+  draw(
+    device: GPUDevice,
+    frame: WindowFrame,
+    width: number,
+    height: number,
+    clearValue: GPUColor,
+    things: (pass: GPURenderPassEncoder) => void,
+    before?: (cmd: GPUCommandEncoder, camera: GPUBuffer) => void,
+    after?: (cmd: GPUCommandEncoder, camera: GPUBuffer, images: Images) => void,
+  ) {
     const { color, depth, uniform } = this.images(device, width, height)
     this.shown.set(this.values)
     device.queue.writeBuffer(uniform, 0, this.values)
-    if (this.bound?.from !== frame.bind) this.bound = { from: frame.bind, group: frame.bind(uniform, this.shade?.map) }
+    if (this.bound?.from !== frame.bind)
+      this.bound = { from: frame.bind, group: frame.bind(uniform, this.shade?.map) }
     const cmd = device.createCommandEncoder({ label: `A window with ${this.things}` })
     before?.(cmd, uniform)
     const pass = cmd.beginRenderPass({
       colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue }],
-      depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: after ? 'store' : 'discard' },
+      depthStencilAttachment: {
+        view: depth.createView(),
+        depthLoadOp: 'clear',
+        depthClearValue: 1,
+        depthStoreOp: after ? 'store' : 'discard',
+      },
     })
     pass.setBindGroup(0, this.bound.group)
     things(pass)
@@ -143,15 +178,22 @@ export class WindowStage {
     const { held } = this
     if (held?.device === device && held.color.width === width && held.color.height === height) return held
     this.release()
-    const image = (label: string, format: GPUTextureFormat) => device.createTexture({
-      label, format, size: [width, height],
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    const image = (label: string, format: GPUTextureFormat) =>
+      device.createTexture({
+        label,
+        format,
+        size: [width, height],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      })
     this.held = {
       device,
       color: image(`Window with ${this.things}`, FLOAT),
       depth: image(`Depth of the ${this.things}`, DEPTH),
-      uniform: device.createBuffer({ label: `Camera on the ${this.things}`, size: this.values.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      uniform: device.createBuffer({
+        label: `Camera on the ${this.things}`,
+        size: this.values.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      }),
     }
     return this.held
   }

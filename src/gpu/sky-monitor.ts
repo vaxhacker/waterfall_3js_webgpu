@@ -32,7 +32,11 @@ export class SkyMonitor {
   constructor(
     canvas: HTMLCanvasElement,
     private readonly update: (frame?: SkyFrame) => void,
-  ) { this.display = new InstrumentDisplay(canvas, 'Sky monitor', shader, { constants: { skyScale: skySpan / 180 } }) }
+  ) {
+    this.display = new InstrumentDisplay(canvas, 'Sky monitor', shader, {
+      constants: { skyScale: skySpan / 180 },
+    })
+  }
 
   paint(device: GPUDevice, texture: GPUTexture, frame: SkyFrame, force: boolean) {
     if (this.failed) return

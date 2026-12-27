@@ -15,7 +15,24 @@ import type { TankShot } from './tank-monitor'
 import { InstrumentDisplay } from './instrument-display'
 import shader from './monitors/video.wgsl'
 
-export type VideoFeed = (canvas: HTMLCanvasElement, view?: LoupeFeed | SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot) => () => void
+export type VideoFeed = (
+  canvas: HTMLCanvasElement,
+  view?:
+    | LoupeFeed
+    | SceneView
+    | PoppyShot
+    | PalmShot
+    | MossShot
+    | DeerShot
+    | RedwoodShot
+    | TreeShot
+    | MoonfallShot
+    | FaceShot
+    | ShroomShot
+    | TankShot
+    | MudShot
+    | OutfallShot,
+) => () => void
 
 // The input has already gone through the camera, grade, sensor and film.
 // Wide scopes letterbox internally. A responsive viewfinder keeps the
@@ -25,8 +42,13 @@ export class VideoMonitor {
   private last = -Infinity
   private failed = false
   deferred = false
-  constructor(canvas: HTMLCanvasElement, private readonly shape: 'wide' | 'source' = 'wide') {
-    this.display = new InstrumentDisplay(canvas, 'Stage video', shader, { constants: { wide: +(shape === 'wide') } })
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly shape: 'wide' | 'source' = 'wide',
+  ) {
+    this.display = new InstrumentDisplay(canvas, 'Stage video', shader, {
+      constants: { wide: +(shape === 'wide') },
+    })
   }
   paint(device: GPUDevice, texture: GPUTexture, force: boolean) {
     if (this.failed) return

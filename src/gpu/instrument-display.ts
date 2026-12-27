@@ -89,20 +89,35 @@ export class InstrumentDisplay {
     ]
     if (crop) entries.push({ binding: 2, resource: { buffer: crop } })
     if (reference) entries.push({ binding: 3, resource: reference.createView() })
-    const group = device.createBindGroup({ label: this.label, layout: pipeline.getBindGroupLayout(0), entries })
+    const group = device.createBindGroup({
+      label: this.label,
+      layout: pipeline.getBindGroupLayout(0),
+      entries,
+    })
     // A presentation texture expires at the end of the current frame.
     if (reusable) this.binding = { source, reference, group }
     else delete this.binding
     return group
   }
 
-  draw(device: GPUDevice, texture: GPUTexture, width: number, height: number, reusable: boolean, view?: Comparison) {
+  draw(
+    device: GPUDevice,
+    texture: GPUTexture,
+    width: number,
+    height: number,
+    reusable: boolean,
+    view?: Comparison,
+  ) {
     const { canvas, label } = this
     if (width !== canvas.width) canvas.width = width
     if (height !== canvas.height) canvas.height = height
     const hdr = !!view && texture.format === 'rgba16float'
     const bytes = view?.params.byteLength ?? 0
-    if (this.connection?.device !== device || this.connection.hdr !== hdr || this.connection.bytes !== bytes) {
+    if (
+      this.connection?.device !== device ||
+      this.connection.hdr !== hdr ||
+      this.connection.bytes !== bytes
+    ) {
       this.close()
       this.connection = this.connect(device, hdr, bytes)
     }
@@ -112,7 +127,9 @@ export class InstrumentDisplay {
     const cmd = device.createCommandEncoder({ label })
     const output = cmd.beginRenderPass({
       label,
-      colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }],
+      colorAttachments: [
+        { view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' },
+      ],
     })
     output.setPipeline(pipeline)
     output.setBindGroup(0, group)

@@ -32,5 +32,7 @@ export const poppyLayout: GPUVertexBufferLayout = {
 
 /** One number for each thing drawn: part, detail and which palm it belongs to. */
 export const groveLayout: GPUVertexBufferLayout = {
-  arrayStride: 4, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }],
+  arrayStride: 4,
+  stepMode: 'instance',
+  attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }],
 }

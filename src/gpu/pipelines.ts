@@ -27,13 +27,38 @@ const blend: GPUBlendState = {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
-type Effect = 'shadow' | 'scanShadow' | 'realCurtain' | 'realGlisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight' | 'highlights' | 'horizontalGlow'
+type Effect =
+  | 'shadow'
+  | 'scanShadow'
+  | 'realCurtain'
+  | 'realGlisten'
+  | 'leafEdges'
+  | 'poolLeaves'
+  | 'weather'
+  | 'rayLight'
+  | 'highlights'
+  | 'horizontalGlow'
 /** The sun reaches every scene. The rest belongs to the scene of a plain visit. */
 export const commonEffects: readonly Effect[] = ['shadow', 'scanShadow']
-export const openingEffects: readonly Effect[] = ['realCurtain', 'realGlisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight', 'highlights', 'horizontalGlow']
+export const openingEffects: readonly Effect[] = [
+  'realCurtain',
+  'realGlisten',
+  ...commonEffects,
+  'weather',
+  'leafEdges',
+  'poolLeaves',
+  'rayLight',
+  'highlights',
+  'horizontalGlow',
+]
 
 /** Begin the shared passes, then whatever the opening scene is known to add. */
-export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects, plain = effects === openingEffects) {
+export function startPlan(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  effects = commonEffects,
+  plain = effects === openingEffects,
+) {
   // The early hints and the renderer choose the sheet as the scene becomes known.
   const plan = pipelinePlan(device, format, plain, null)
   const shared = plan.prepare(false, effects)
@@ -47,7 +72,10 @@ export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects =
 const clearFalls = { Real: 'real', Surge: 'surge', Kinds: 'kinds' } as const
 /** What the shader of each look of the falls leaves out. */
 const fallsWithout: Record<FallsLook, Record<string, number>> = {
-  '': { realFalls: 0, surgeKinds: 0 }, Real: { surges: 0, surgeKinds: 0 }, Surge: { surgeKinds: 0 }, Kinds: {},
+  '': { realFalls: 0, surgeKinds: 0 },
+  Real: { surges: 0, surgeKinds: 0 },
+  Surge: { surgeKinds: 0 },
+  Kinds: {},
 }
 /** The falls come in two parts: the sheet that writes depth, then the strands in front. */
 type Part = 'Curtain' | 'Glisten'
@@ -69,11 +97,16 @@ const landForms: readonly (readonly LandPart[])[] = [['lake'], ['objects'], ever
 // Only a plain visit predicts the first scene. Each pass has at most one
 // additional version, even if several effects become active together.
 const firstParts = {
-  sky: ['sky', 'lake'], captureSky: ['sky'],
-  rocks: ['lighting'], scanned: ['lighting'],
-  curtain: ['water', 'lighting'], glisten: ['water', 'lighting'],
-  realCurtain: ['water', 'lighting'], realGlisten: ['water', 'lighting'],
-  spray: ['spray', 'water', 'lighting'], pool: ['water', 'lighting'],
+  sky: ['sky', 'lake'],
+  captureSky: ['sky'],
+  rocks: ['lighting'],
+  scanned: ['lighting'],
+  curtain: ['water', 'lighting'],
+  glisten: ['water', 'lighting'],
+  realCurtain: ['water', 'lighting'],
+  realGlisten: ['water', 'lighting'],
+  spray: ['spray', 'water', 'lighting'],
+  pool: ['water', 'lighting'],
 } as const satisfies Record<string, readonly ShaderPart[]>
 type FirstPass = keyof typeof firstParts
 const firstPasses = Object.keys(firstParts) as FirstPass[]
@@ -85,9 +118,14 @@ export function poolFrameBinding({ binding }: { binding: number }) {
   return binding !== 8 && binding !== 11 && binding !== 14
 }
 
-export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain = false, initialLook: FallsLook | null = '') {
+export function pipelinePlan(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  plain = false,
+  initialLook: FallsLook | null = '',
+) {
   const firstCurtain = initialLook === null ? undefined : fallsPass('Curtain', 'clear', initialLook)
-  const initial = (key: FirstPass, ...omit: ShaderPart[]) => plain ? [...omit, ...firstParts[key]] : omit
+  const initial = (key: FirstPass, ...omit: ShaderPart[]) => (plain ? [...omit, ...firstParts[key]] : omit)
   const F = GPUShaderStage.FRAGMENT,
     V = GPUShaderStage.VERTEX
   const texture = (binding: number, depth = false, visibility: number = F): GPUBindGroupLayoutEntry => ({
@@ -110,7 +148,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { binding: 4, visibility: F, sampler: { type: 'comparison' } },
   ]
   const atlas: GPUBindGroupLayoutEntry = {
-    binding: 7, visibility: F, texture: { sampleType: 'float', viewDimension: '2d-array' },
+    binding: 7,
+    visibility: F,
+    texture: { sampleType: 'float', viewDimension: '2d-array' },
   }
   // Grading has eight inputs in group 1. Avoid filling all sixteen
   // fragment texture slots with unrelated geometry and surface maps.
@@ -145,7 +185,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { ...atlas, binding: 15 },
     { ...atlas, binding: 16 },
   ])
-  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true),
+  const water = layoutFor(device, [
+    storage(0),
+    texture(1),
+    texture(2, true),
+    texture(3),
+    texture(4),
+    storage(5),
+    texture(6, true),
     { ...storage(7), visibility: F },
     { binding: 8, visibility: F, buffer: { type: 'storage' } },
     { binding: 9, visibility: F, texture: { viewDimension: 'cube' } },
@@ -158,31 +205,53 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   /** What stands behind drifting spray, so that it fades out before it. */
   const airDepth = layoutFor(device, [texture(2, true)])
   const curtainInputs = layoutFor(device, [
-    texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } }, texture(2, true),
+    texture(0),
+    { binding: 1, visibility: F, texture: { viewDimension: 'cube' } },
+    texture(2, true),
   ])
   const sphereInputs = layoutFor(device, [
-    texture(0), { binding: 1, visibility: F | V, buffer: {} },
-    {binding:2,visibility:F,texture:{viewDimension:'cube'}},
+    texture(0),
+    { binding: 1, visibility: F | V, buffer: {} },
+    { binding: 2, visibility: F, texture: { viewDimension: 'cube' } },
   ])
   const bright = layoutFor(device, [texture(0), texture(5), texture(6), texture(7)])
-  const finish = layoutFor(device, [texture(0, false, F | V), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
+  const finish = layoutFor(device, [
+    texture(0, false, F | V),
+    texture(1, true),
+    texture(2),
+    texture(3),
+    texture(4),
+    texture(5),
+    texture(6),
+    texture(7),
+  ])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
-  const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
-  const strandFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }, storage(2)])
+  const mossFrame = layoutFor(device, [
+    { binding: 0, visibility: F | V, buffer: {} },
+    { ...atlas, binding: 1 },
+  ])
+  const strandFrame = layoutFor(device, [
+    { binding: 0, visibility: F | V, buffer: {} },
+    { ...atlas, binding: 1 },
+    storage(2),
+  ])
   // A herd of deer: the joints and the look of each animal.
   const deerFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   // One grove of redwoods: its trees, its bark and its leaves.
   const redwoodEntries: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility: F | V, buffer: {} },
     { binding: 1, visibility: F | V, sampler: {} },
-    ...[2, 3, 4].map((binding) => ({ ...atlas, binding, visibility: F | V })),
+    ...[2, 3, 4].map(binding => ({ ...atlas, binding, visibility: F | V })),
     texture(5, true),
   ]
   const redwoodFrame = layoutFor(device, redwoodEntries)
   // Its passes that blend over the finished picture also read the fog in front of them.
-  const redwoodHaze = layoutFor(device, [...redwoodEntries,
-    { binding: 6, visibility: F, texture: { viewDimension: '3d' } }, { binding: 7, visibility: F, sampler: {} }])
+  const redwoodHaze = layoutFor(device, [
+    ...redwoodEntries,
+    { binding: 6, visibility: F, texture: { viewDimension: '3d' } },
+    { binding: 7, visibility: F, sampler: {} },
+  ])
   const redwoodShapes = layoutFor(device, [{ binding: 0, visibility: V, buffer: {} }])
   // The Christmas trees and everything on them.
   const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
@@ -199,7 +268,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const strandSteps = () => (strands ??= strandPlan(device, shaders.moss()))
   function mossCoat(plant: CoatPlant, support: CoatSupport) {
     const scanned = support === 'Scan'
-    return descriptor(shaders.moss(), `${plant}${support}VS`, `${plant}FS`, { without: support === 'Slide' ? [] : ['slide'], geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
+    return descriptor(shaders.moss(), `${plant}${support}VS`, `${plant}FS`, {
+      without: support === 'Slide' ? [] : ['slide'],
+      geometry: !scanned,
+      scanned,
+      depth: 'write',
+      transparent: true,
+      extra: mossFrame,
+    })
   }
 
   let forestAir: ReturnType<typeof airPlan> | undefined
@@ -247,8 +323,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       output?: GPUTextureFormat
     } = {},
   ): GPURenderPipelineDescriptor {
-    const frame = source === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame
-      : fs === 'poolFS' ? poolFrame : globals
+    const frame =
+      source === grade
+        ? postFrame
+        : fs === 'captureSky' || fs === 'filterSky'
+          ? skyFrame
+          : fs === 'poolFS'
+            ? poolFrame
+            : globals
     const omit = [...(opts.without ?? [])]
     if (!opts.flooding && (fs === 'rockFS' || fs === 'scanFS' || fs === 'builtFS')) omit.push('flooding')
     if (!opts.drawing && fs === 'finish') omit.push('drawing')
@@ -261,7 +343,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.vertices ? [opts.vertices].flat() : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices
+          ? [opts.vertices].flat()
+          : opts.rows
+            ? [rowLayout(opts.rows)]
+            : opts.stems
+              ? [poppyLayout, instanceLayout]
+              : opts.scanned
+                ? [geo, instanceLayout]
+                : opts.geometry
+                  ? [geo]
+                  : [],
       },
       fragment: {
         module,
@@ -277,7 +369,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
             ...(opts.transparent
               ? {
                   blend:
-                    opts.glow || fs === 'forgeSparkFS' || fs === 'boltFS' || fs === 'rayFS' || fs === 'shardGlowFS'
+                    opts.glow ||
+                    fs === 'forgeSparkFS' ||
+                    fs === 'boltFS' ||
+                    fs === 'rayFS' ||
+                    fs === 'shardGlowFS'
                       ? { ...blend, color: { operation: 'add', srcFactor: 'one', dstFactor: 'one' } }
                       : fs === 'fallsFS' && opts.depth === 'write'
                         ? { ...blend, alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'zero' } }
@@ -301,13 +397,23 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   }
   const sheet = (source: ShaderSource, depth: 'write' | 'read', look: FallsLook = '') =>
     descriptor(source, 'fallsVS', 'fallsFS', {
-      falls: look, depth, transparent: true, extra: curtainInputs,
-      without: source !== drops || look === 'Surge' || look === 'Kinds' ? ['stain']
-        : look === 'Real' ? initial(depth === 'write' ? 'realCurtain' : 'realGlisten', 'stain')
-        : initial(depth === 'write' ? 'curtain' : 'glisten', 'stain'),
+      falls: look,
+      depth,
+      transparent: true,
+      extra: curtainInputs,
+      without:
+        source !== drops || look === 'Surge' || look === 'Kinds'
+          ? ['stain']
+          : look === 'Real'
+            ? initial(depth === 'write' ? 'realCurtain' : 'realGlisten', 'stain')
+            : initial(depth === 'write' ? 'curtain' : 'glisten', 'stain'),
     })
   const veiledSpray = (rock: Rock) =>
-    descriptor(shaders.mist(rock), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(rock).spray })
+    descriptor(shaders.mist(rock), 'sprayVS', 'mistSprayFS', {
+      depth: 'read',
+      transparent: true,
+      extra: mist(rock).spray,
+    })
   const variants = new CoveragePipelines(device)
   function shadowDescriptor(scan: boolean): GPURenderPipelineDescriptor {
     const module = scan ? env.module('scanSun', 'cutout') : env.module('shadowVS')
@@ -358,31 +464,33 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     variants.named?.add(key)
     let pending = compiling.get(key)
     if (!pending) {
-      pending = variants.begin(key, () => variants.paced(async () => {
-        // While this one waited for its turn, a frame may have built it.
-        if (cache.has(key)) {
-          compiling.delete(key)
-          return cache.get(key)
-        }
-        const spec = make()
-        return variants.compile(spec).then(
-          (result) => {
+      pending = variants.begin(key, () =>
+        variants.paced(async () => {
+          // While this one waited for its turn, a frame may have built it.
+          if (cache.has(key)) {
             compiling.delete(key)
-            variants.broken.delete(key)
-            if (!cache.has(key)) cache.set(key, track(key, variants.remember(result, spec)))
             return cache.get(key)
-          },
-          () => {
-            compiling.delete(key)
-            variants.broken.add(key)
-            return undefined
-          },
-        )
-      }))
+          }
+          const spec = make()
+          return variants.compile(spec).then(
+            result => {
+              compiling.delete(key)
+              variants.broken.delete(key)
+              if (!cache.has(key)) cache.set(key, track(key, variants.remember(result, spec)))
+              return cache.get(key)
+            },
+            () => {
+              compiling.delete(key)
+              variants.broken.add(key)
+              return undefined
+            },
+          )
+        }),
+      )
       if (!pending) return
       compiling.set(key, pending)
     }
-    const job = shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped))
+    const job = shaped === undefined ? pending : pending.then(p => p && variants.warm(p, shaped))
     variants.queue(job)
     return job
   }
@@ -396,7 +504,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
         ? shaders.breakfast()
         : item.module === 'landscape'
           ? env
-          : item.module === 'pond' ? shaders.pond() : drops,
+          : item.module === 'pond'
+            ? shaders.pond()
+            : drops,
       item.vertex,
       item.fragment,
       {
@@ -428,16 +538,28 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       label: 'Tree root sun shadow',
       vertex: { module: env.module('treeSun'), entryPoint: 'treeSun', buffers: [geo] },
     }),
-    poppies: () => descriptor(shaders.poppies(), 'poppyVS', 'poppyFS', { stems: true, depth: 'write', extra: poppyFrame }),
+    poppies: () =>
+      descriptor(shaders.poppies(), 'poppyVS', 'poppyFS', { stems: true, depth: 'write', extra: poppyFrame }),
     poppyShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Poppy sun shadow',
       layout: layout(sunFrame, poppyFrame),
-      vertex: { module: shaders.poppies().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
+      vertex: {
+        module: shaders.poppies().module('poppySun'),
+        entryPoint: 'poppySun',
+        buffers: [poppyLayout, instanceLayout],
+      },
     }),
-    icicles: () => descriptor(shaders.iceCone(), 'icicleVS', 'icicleFS', { vertices: instanceLayout, depth: 'write', extra: poppyFrame }),
-    iceGround: () => descriptor(shaders.iceCone(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: poppyFrame }),
-    iceShell: () => descriptor(shaders.iceCone(), 'iceShellVS', 'iceShellFS', { depth: 'write', extra: poppyFrame }),
+    icicles: () =>
+      descriptor(shaders.iceCone(), 'icicleVS', 'icicleFS', {
+        vertices: instanceLayout,
+        depth: 'write',
+        extra: poppyFrame,
+      }),
+    iceGround: () =>
+      descriptor(shaders.iceCone(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: poppyFrame }),
+    iceShell: () =>
+      descriptor(shaders.iceCone(), 'iceShellVS', 'iceShellFS', { depth: 'write', extra: poppyFrame }),
     iceShellShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Ice column sun shadow',
@@ -448,7 +570,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       ...shadowDescriptor(false),
       label: 'Icicle sun shadow',
       layout: layout(sunFrame, poppyFrame),
-      vertex: { module: shaders.iceCone().module('icicleSun'), entryPoint: 'icicleSun', buffers: [instanceLayout] },
+      vertex: {
+        module: shaders.iceCone().module('icicleSun'),
+        entryPoint: 'icicleSun',
+        buffers: [instanceLayout],
+      },
     }),
     iceGroundShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
@@ -456,20 +582,49 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: shaders.iceCone().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
     }),
-    frontIce: () => descriptor(shaders.iceFront(), 'frontIceVS', 'frontIceFS', { depth: 'write', extra: poppyFrame }),
-    frontSea: () => descriptor(shaders.iceFront(), 'frontSeaVS', 'frontSeaFS', { depth: 'write', extra: poppyFrame }),
-    frontBerg: () => descriptor(shaders.iceFront(), 'frontBergVS', 'frontBergFS', { depth: 'write', extra: poppyFrame }),
-    frontFall: () => descriptor(shaders.iceFront(), 'frontFallVS', 'frontFallFS', { depth: 'read', transparent: true, extra: poppyFrame }),
-    frontMist: () => descriptor(shaders.iceFront(), 'frontMistVS', 'frontMistFS', { depth: 'read', transparent: true, extra: poppyFrame }),
-    grove: () => descriptor(shaders.grove(), 'groveVS', 'groveFS', { vertices: groveLayout, depth: 'write', extra: poppyFrame }),
+    frontIce: () =>
+      descriptor(shaders.iceFront(), 'frontIceVS', 'frontIceFS', { depth: 'write', extra: poppyFrame }),
+    frontSea: () =>
+      descriptor(shaders.iceFront(), 'frontSeaVS', 'frontSeaFS', { depth: 'write', extra: poppyFrame }),
+    frontBerg: () =>
+      descriptor(shaders.iceFront(), 'frontBergVS', 'frontBergFS', { depth: 'write', extra: poppyFrame }),
+    frontFall: () =>
+      descriptor(shaders.iceFront(), 'frontFallVS', 'frontFallFS', {
+        depth: 'read',
+        transparent: true,
+        extra: poppyFrame,
+      }),
+    frontMist: () =>
+      descriptor(shaders.iceFront(), 'frontMistVS', 'frontMistFS', {
+        depth: 'read',
+        transparent: true,
+        extra: poppyFrame,
+      }),
+    grove: () =>
+      descriptor(shaders.grove(), 'groveVS', 'groveFS', {
+        vertices: groveLayout,
+        depth: 'write',
+        extra: poppyFrame,
+      }),
     groveShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Palm grove sun shadow',
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: shaders.grove().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
     }),
-    vines: () => descriptor(shaders.vines(), 'vineVS', 'vineFS', { vertices: vineLayout, depth: 'write', extra: poppyFrame }),
-    vineLee: () => descriptor(shaders.vines(), 'vineLeeVS', 'vineLeeFS', { vertices: leeLayout, depth: 'read', transparent: true, extra: poppyFrame }),
+    vines: () =>
+      descriptor(shaders.vines(), 'vineVS', 'vineFS', {
+        vertices: vineLayout,
+        depth: 'write',
+        extra: poppyFrame,
+      }),
+    vineLee: () =>
+      descriptor(shaders.vines(), 'vineLeeVS', 'vineLeeFS', {
+        vertices: leeLayout,
+        depth: 'read',
+        transparent: true,
+        extra: poppyFrame,
+      }),
     vineShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Vine sun shadow',
@@ -486,20 +641,53 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     lichenRoot: () => mossCoat('lichen', 'Root'),
     lichenSlide: () => mossCoat('lichen', 'Slide'),
     lichenBeside: () => mossCoat('lichen', 'Beside'),
-    mossStrands: () => descriptor(shaders.moss(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
-    deer: () => descriptor(shaders.deer(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
-    deerHead: () => descriptor(shaders.deer(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
-    deerHair: () => descriptor(shaders.deer(), 'deerHairVS', 'deerHairFS', { vertices: hairLayout, strip: true, depth: 'write', extra: deerFrame }),
-    deerFur: () => descriptor(shaders.deer(), 'deerFurVS', 'deerFurFS', { vertices: furLayout, strip: true, depth: 'write', extra: deerFrame }),
-    deerGround: () => descriptor(shaders.deer(), 'deerGroundVS', 'deerGroundFS', { depth: 'read', transparent: true, extra: deerFrame }),
+    mossStrands: () =>
+      descriptor(shaders.moss(), 'strandVS', 'strandFS', {
+        depth: 'write',
+        transparent: true,
+        extra: strandFrame,
+      }),
+    deer: () =>
+      descriptor(shaders.deer(), 'deerVS', 'deerFS', {
+        vertices: deerLayout,
+        depth: 'write',
+        extra: deerFrame,
+      }),
+    deerHead: () =>
+      descriptor(shaders.deer(), 'deerHeadVS', 'deerHeadFS', {
+        vertices: skinLayout,
+        depth: 'write',
+        extra: deerFrame,
+      }),
+    deerHair: () =>
+      descriptor(shaders.deer(), 'deerHairVS', 'deerHairFS', {
+        vertices: hairLayout,
+        strip: true,
+        depth: 'write',
+        extra: deerFrame,
+      }),
+    deerFur: () =>
+      descriptor(shaders.deer(), 'deerFurVS', 'deerFurFS', {
+        vertices: furLayout,
+        strip: true,
+        depth: 'write',
+        extra: deerFrame,
+      }),
+    deerGround: () =>
+      descriptor(shaders.deer(), 'deerGroundVS', 'deerGroundFS', {
+        depth: 'read',
+        transparent: true,
+        extra: deerFrame,
+      }),
     deerShadow: () => deerSun('deerSun', deerLayout),
     deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
     sphere: () => sphereDescriptor('sphereVS', 'sphereFS'),
     drips: () => sphereDescriptor('dripVS', 'dripFS'),
-    probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:probeInputs}),
+    probePool: () => descriptor(surface, 'poolVS', 'probePoolFS', { depth: 'write', extra: probeInputs }),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
     reflectedColumns: () => descriptor(grade, 'quad', 'reflectedColumnsFS', { extra: poolCover }),
-    addColumns: () => descriptor(grade, 'quad', 'addColumnsFS', { extra: poolCover, transparent: true, glow: true }),
+    addColumns: () =>
+      descriptor(grade, 'quad', 'addColumnsFS', { extra: poolCover, transparent: true, glow: true }),
     highlights: () => descriptor(grade, 'quad', 'highlightsFS', { extra: bright }),
     horizontalGlow: () => descriptor(grade, 'quad', 'horizontalGlowFS', { extra: lens }),
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
@@ -507,10 +695,24 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
     poolLeaves: () =>
       descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
-    bambooRim: () => descriptor(shaders.bamboo(), 'bambooEdgesVS', 'bambooRimFS',
-      { without: ['lake'], geometry: true, transparent: true, depth: 'write', extra: bankPhase, flooding: true }),
-    bambooWisp: () => descriptor(shaders.bamboo(), 'bambooEdgesVS', 'bambooWispFS',
-      { without: ['lake'], geometry: true, transparent: true, depth: 'read', extra: bankPhase, flooding: true }),
+    bambooRim: () =>
+      descriptor(shaders.bamboo(), 'bambooEdgesVS', 'bambooRimFS', {
+        without: ['lake'],
+        geometry: true,
+        transparent: true,
+        depth: 'write',
+        extra: bankPhase,
+        flooding: true,
+      }),
+    bambooWisp: () =>
+      descriptor(shaders.bamboo(), 'bambooEdgesVS', 'bambooWispFS', {
+        without: ['lake'],
+        geometry: true,
+        transparent: true,
+        depth: 'read',
+        extra: bankPhase,
+        flooding: true,
+      }),
     extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
@@ -530,18 +732,43 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     lavaFlame: () => descriptor(drops, 'lavaFlameVS', 'lavaFlameFS', { depth: 'read', transparent: true }),
     lavaMap: () => descriptor(drops, 'lavaMapVS', 'lavaMapFS'),
     lavaBoxes: () => descriptor(drops, 'lavaMapVS', 'lavaBoxFS', { extra: fireMapInput }),
-    lavaBlaze: () => descriptor(drops, 'lavaBlazeVS', 'lavaBlazeFS', { depth: 'read', transparent: true, extra: fireInputs }),
-    lavaStrands: () => descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', transparent: true }),
+    lavaBlaze: () =>
+      descriptor(drops, 'lavaBlazeVS', 'lavaBlazeFS', {
+        depth: 'read',
+        transparent: true,
+        extra: fireInputs,
+      }),
+    lavaStrands: () =>
+      descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', transparent: true }),
     plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
-    rainContacts: () => descriptor(drops, 'rainContactVS', 'rainContactFS', { rows: 1, depth: 'read', transparent: true }),
-    floor: () => descriptor(env, 'floorVS', 'rockFS', { without: everyPart, depth: 'write', extra: bankPhase }),
+    rainContacts: () =>
+      descriptor(drops, 'rainContactVS', 'rainContactFS', { rows: 1, depth: 'read', transparent: true }),
+    floor: () =>
+      descriptor(env, 'floorVS', 'rockFS', { without: everyPart, depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     floodRocks: () =>
-      descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+      descriptor(env, 'rockVS', 'rockFS', {
+        without: everyPart,
+        geometry: true,
+        depth: 'write',
+        extra: bankPhase,
+        flooding: true,
+      }),
     floodBuilt: () =>
-      descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
-    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', extra: bankPhase, flooding: true }),
+      descriptor(env, 'rockVS', 'builtFS', {
+        geometry: true,
+        depth: 'write',
+        extra: bankPhase,
+        flooding: true,
+      }),
+    floodScanned: () =>
+      descriptor(env, 'scanVS', 'scanFS', {
+        scanned: true,
+        depth: 'write',
+        extra: bankPhase,
+        flooding: true,
+      }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     curtain: () => sheet(drops, 'write'),
     glisten: () => sheet(drops, 'read'),
@@ -568,11 +795,33 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     partedSurgeGlisten: () => sheet(shaders.parted(), 'read', 'Surge'),
     partedKindsCurtain: () => sheet(shaders.parted(), 'write', 'Kinds'),
     partedKindsGlisten: () => sheet(shaders.parted(), 'read', 'Kinds'),
-    struckSpray: () => descriptor(shaders.struck(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
-    partedSpray: () => descriptor(shaders.parted(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
-    mistLayer: () => descriptor(shaders.mist('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
-    boilLayer: () => descriptor(shaders.steam(), 'mistLayerVS', 'boilLayerFS', { transparent: true, extra: boilingMist().view }),
-    redwoodAir: () => descriptor(shaders.forestFog(), 'redAirVS', 'redAirFS', { transparent: true, extra: redwoodAir().view }),
+    struckSpray: () =>
+      descriptor(shaders.struck(), 'sprayVS', 'particleFS', {
+        depth: 'read',
+        transparent: true,
+        extra: airDepth,
+      }),
+    partedSpray: () =>
+      descriptor(shaders.parted(), 'sprayVS', 'particleFS', {
+        depth: 'read',
+        transparent: true,
+        extra: airDepth,
+      }),
+    mistLayer: () =>
+      descriptor(shaders.mist('clear'), 'mistLayerVS', 'mistLayerFS', {
+        transparent: true,
+        extra: mist('clear').view,
+      }),
+    boilLayer: () =>
+      descriptor(shaders.steam(), 'mistLayerVS', 'boilLayerFS', {
+        transparent: true,
+        extra: boilingMist().view,
+      }),
+    redwoodAir: () =>
+      descriptor(shaders.forestFog(), 'redAirVS', 'redAirFS', {
+        transparent: true,
+        extra: redwoodAir().view,
+      }),
     redwoodFar: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Redwoods from the sun',
@@ -583,23 +832,71 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     struckMistSpray: () => veiledSpray('struck'),
     partedMistSpray: () => veiledSpray('parted'),
     // The placed rocks, the water over them and the water that leaves them.
-    placedStone: () => descriptor(shaders.placed(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', extra: bankPhase }),
+    placedStone: () =>
+      descriptor(shaders.placed(), 'scanVS', 'placedStoneFS', {
+        scanned: true,
+        depth: 'write',
+        extra: bankPhase,
+      }),
     floodPlacedStone: () =>
-      descriptor(shaders.placed(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', extra: bankPhase, flooding: true }),
-    rockSheet: () => descriptor(shaders.wetRock(), 'rockSheetVS', 'rockSheetFS', { depth: 'read', transparent: true }),
+      descriptor(shaders.placed(), 'scanVS', 'placedStoneFS', {
+        scanned: true,
+        depth: 'write',
+        extra: bankPhase,
+        flooding: true,
+      }),
+    rockSheet: () =>
+      descriptor(shaders.wetRock(), 'rockSheetVS', 'rockSheetFS', { depth: 'read', transparent: true }),
     rockWater: () =>
-      descriptor(shaders.wetRock(), 'rockWaterVS', 'rockWaterFS', { scanned: true, transparent: true, depth: 'read' }),
-    rockSplash: () => descriptor(shaders.wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
+      descriptor(shaders.wetRock(), 'rockWaterVS', 'rockWaterFS', {
+        scanned: true,
+        transparent: true,
+        depth: 'read',
+      }),
+    rockSplash: () =>
+      descriptor(shaders.wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     mistRockSplash: () =>
-      descriptor(shaders.wetRock(), 'rockSplashVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('parted').spray }),
-    slideStone: () => descriptor(shaders.slideRock(), 'slideStoneVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase }),
+      descriptor(shaders.wetRock(), 'rockSplashVS', 'mistRockSplashFS', {
+        depth: 'read',
+        transparent: true,
+        extra: mist('parted').spray,
+      }),
+    slideStone: () =>
+      descriptor(shaders.slideRock(), 'slideStoneVS', 'rockFS', {
+        without: everyPart,
+        geometry: true,
+        depth: 'write',
+        extra: bankPhase,
+      }),
     floodSlideStone: () =>
-      descriptor(shaders.slideRock(), 'slideStoneVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
-    slideSheet: () => descriptor(shaders.slideWater(), 'slideVS', 'slideFS', { without: ['stain'], depth: 'read', transparent: true }),
-    slideOver: () => descriptor(shaders.slideWater(), 'slideVS', 'slideOverFS', { without: ['stain'], depth: 'read', transparent: true, extra: poolCover }),
-    slideSpray: () => descriptor(shaders.slideWater(), 'slideSprayVS', 'slideSplashFS', { depth: 'read', transparent: true }),
+      descriptor(shaders.slideRock(), 'slideStoneVS', 'rockFS', {
+        without: everyPart,
+        geometry: true,
+        depth: 'write',
+        extra: bankPhase,
+        flooding: true,
+      }),
+    slideSheet: () =>
+      descriptor(shaders.slideWater(), 'slideVS', 'slideFS', {
+        without: ['stain'],
+        depth: 'read',
+        transparent: true,
+      }),
+    slideOver: () =>
+      descriptor(shaders.slideWater(), 'slideVS', 'slideOverFS', {
+        without: ['stain'],
+        depth: 'read',
+        transparent: true,
+        extra: poolCover,
+      }),
+    slideSpray: () =>
+      descriptor(shaders.slideWater(), 'slideSprayVS', 'slideSplashFS', { depth: 'read', transparent: true }),
     mistSlideSpray: () =>
-      descriptor(shaders.slideWater(), 'slideSprayVS', 'mistSlideSplashFS', { depth: 'read', transparent: true, extra: mist('clear').spray }),
+      descriptor(shaders.slideWater(), 'slideSprayVS', 'mistSlideSplashFS', {
+        depth: 'read',
+        transparent: true,
+        extra: mist('clear').spray,
+      }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -612,42 +909,83 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const effect = (key: keyof typeof effects) => optional(key, effects[key])
   const redwood = (key: string) => {
     const { vertex, fragment, rows, blend: transparent = false } = redwoodPasses.get(key)!
-    return () => descriptor(shaders.redwoods(), vertex, fragment, { rows, depth: transparent ? 'read' : 'write', transparent, extra: transparent ? redwoodHaze : redwoodFrame })
+    return () =>
+      descriptor(shaders.redwoods(), vertex, fragment, {
+        rows,
+        depth: transparent ? 'read' : 'write',
+        transparent,
+        extra: transparent ? redwoodHaze : redwoodFrame,
+      })
   }
   const redwoodSun = (key: string) => {
     const { sun = '', sunCut, rows } = redwoodPasses.get(key)!
-    const module = shaders.redwoods().module(...sunCut ? [sun, sunCut] : [sun])
+    const module = shaders.redwoods().module(...(sunCut ? [sun, sunCut] : [sun]))
     return (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: `Redwood shadow, ${key}`,
       layout: layout(sunFrame, redwoodFrame),
       vertex: { module, entryPoint: sun, buffers: [rowLayout(rows)] },
-      ...sunCut ? { fragment: { module, entryPoint: sunCut, targets: [] } } : {},
+      ...(sunCut ? { fragment: { module, entryPoint: sunCut, targets: [] } } : {}),
     })
   }
-  const redwoodShadows = () => [() => warm('redwoodFar', effects.redwoodFar),
-    ...[...redwoodPasses].flatMap(([key, { sun }]) => sun ? [() => warm(`redwood sun ${key}`, redwoodSun(key))] : [])]
+  const redwoodShadows = () => [
+    () => warm('redwoodFar', effects.redwoodFar),
+    ...[...redwoodPasses].flatMap(([key, { sun }]) =>
+      sun ? [() => warm(`redwood sun ${key}`, redwoodSun(key))] : [],
+    ),
+  ]
   // Queue the large water and bank shaders first. Build exactly the same
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
-    pool: descriptor(surface, 'poolVS', 'poolFS', { without: initial('pool', 'stain', 'lake'), extra: water }),
-    rocks: descriptor(env, 'rockVS', 'rockFS', { without: initial('rocks', ...everyPart), geometry: true, depth: 'write', extra: bankPhase }),
-    spray: descriptor(drops, 'sprayVS', 'particleFS', { without: initial('spray'), depth: 'read', transparent: true, extra: airDepth }),
+    pool: descriptor(surface, 'poolVS', 'poolFS', {
+      without: initial('pool', 'stain', 'lake'),
+      extra: water,
+    }),
+    rocks: descriptor(env, 'rockVS', 'rockFS', {
+      without: initial('rocks', ...everyPart),
+      geometry: true,
+      depth: 'write',
+      extra: bankPhase,
+    }),
+    spray: descriptor(drops, 'sprayVS', 'particleFS', {
+      without: initial('spray'),
+      depth: 'read',
+      transparent: true,
+      extra: airDepth,
+    }),
     sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read', extra: panorama }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
     captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky'), extra: panorama }),
-    scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write', extra: bankPhase }),
+    scanned: descriptor(env, 'scanVS', 'scanFS', {
+      without: initial('scanned'),
+      scanned: true,
+      depth: 'write',
+      extra: bankPhase,
+    }),
     filterSky: descriptor(env, 'quad', 'filterSky', { extra: panorama }),
     bloom: descriptor(grade, 'quad', 'bloomFS', { extra: poolCover }),
   }
   /** The same pass with a part of its shaders that it is usually compiled without. */
-  function twin({ fragment, ...spec }: GPURenderPipelineDescriptor, parts: readonly ShaderPart[], name: string, constants = {}): GPURenderPipelineDescriptor {
+  function twin(
+    { fragment, ...spec }: GPURenderPipelineDescriptor,
+    parts: readonly ShaderPart[],
+    name: string,
+    constants = {},
+  ): GPURenderPipelineDescriptor {
     const module = withPart(spec.vertex.module, ...parts)
-    return { ...spec, label: `${spec.label} ${name}`, vertex: { ...spec.vertex, module },
-      ...(fragment ? { fragment: { ...fragment, module, constants: { ...fragment.constants, ...constants } } } : {}) }
+    return {
+      ...spec,
+      label: `${spec.label} ${name}`,
+      vertex: { ...spec.vertex, module },
+      ...(fragment
+        ? { fragment: { ...fragment, module, constants: { ...fragment.constants, ...constants } } }
+        : {}),
+    }
   }
   const stainedSpec = (pass: StainedPass) => () =>
-    twin(pass === 'pool' ? core[pass] : effects[pass](), ['stain', 'water', 'lighting'], 'stained', { stainedWater: 1 })
+    twin(pass === 'pool' ? core[pass] : effects[pass](), ['stain', 'water', 'lighting'], 'stained', {
+      stainedWater: 1,
+    })
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
   /** The falls while they boil away in mid-air. */
   const boilingSpec = (part: Part, rock: Rock, look: FallsLook, stain: boolean) => () => {
@@ -658,10 +996,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     `boiling ${stain ? 'stained ' : ''}${fallsPass(part, rock, look)}`
   const xmas = (key: string) => () => {
     const { vertex, fragment, rows, blend } = xmasPasses.get(key)!
-    return descriptor(shaders.christmas(), vertex, fragment, { vertices: rowLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
+    return descriptor(shaders.christmas(), vertex, fragment, {
+      vertices: rowLayout(rows),
+      depth: blend ? 'read' : 'write',
+      transparent: !!blend,
+      glow: blend === 'glow',
+      extra: xmasFrame,
+    })
   }
   const xmasSun = (key: string) => (): GPURenderPipelineDescriptor => {
-    const { sun = '', sunCut, rows } = xmasPasses.get(key)!, module = shaders.christmas().module(...sunCut ? [sun, sunCut] : [sun])
+    const { sun = '', sunCut, rows } = xmasPasses.get(key)!,
+      module = shaders.christmas().module(...(sunCut ? [sun, sunCut] : [sun]))
     return {
       ...shadowDescriptor(false),
       label: `Christmas shadow, ${key}`,
@@ -671,12 +1016,23 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     }
   }
   const landSpec = (pass: LandPass, own: readonly LandPart[]) => () =>
-    own.reduce((spec, part) => twin(spec, [part, 'water', 'lighting'], landNames[part]),
-      pass === 'stained pool' ? stainedSpec('pool')() : pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass]())
+    own.reduce(
+      (spec, part) => twin(spec, [part, 'water', 'lighting'], landNames[part]),
+      pass === 'stained pool'
+        ? stainedSpec('pool')()
+        : pass === 'pool' || pass === 'rocks'
+          ? core[pass]
+          : effects[pass](),
+    )
   const lands = new Map<string, Promise<void> | undefined>()
   const detailed = (pass: FirstPass) => () =>
-    twin(pass === 'curtain' || pass === 'glisten' || pass === 'realGlisten' || pass === 'realCurtain' ? effects[pass]() : core[pass],
-      firstParts[pass], 'complete')
+    twin(
+      pass === 'curtain' || pass === 'glisten' || pass === 'realGlisten' || pass === 'realCurtain'
+        ? effects[pass]()
+        : core[pass],
+      firstParts[pass],
+      'complete',
+    )
   const opening = new WeakMap<GPURenderPipeline, FirstPass>()
   function track(key: string, pipeline: GPURenderPipeline) {
     if (plain && Object.hasOwn(firstParts, key)) opening.set(pipeline, key as FirstPass)
@@ -686,14 +1042,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     format,
     plain,
     warmDetails(needs: OpeningDetails, shaped?: boolean) {
-      for (const key of firstPasses) if (needs[key])
-        warm(`complete ${key}`, detailed(key), key === 'captureSky' ? undefined : shaped)
+      for (const key of firstPasses)
+        if (needs[key]) warm(`complete ${key}`, detailed(key), key === 'captureSky' ? undefined : shaped)
     },
     /** Resolve the material before choosing the matching mask attachments.
      * A second renderer or a reflection may use a different scene this frame. */
     forView(needs: OpeningDetails | undefined, target: Variant = ordinary): Variant {
-      if (!needs || !firstPasses.some((key) => needs[key])) return target
-      return (pipeline) => {
+      if (!needs || !firstPasses.some(key => needs[key])) return target
+      return pipeline => {
         const key = opening.get(pipeline)
         return target(key && needs[key] ? optional(`complete ${key}`, detailed(key)) : pipeline)
       }
@@ -704,23 +1060,31 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
     gather: (hints: () => void, paced?: boolean) => variants.gather(hints, paced),
-    get compiling() { return variants.busy },
+    get compiling() {
+      return variants.busy
+    },
     lookAhead: (hints: () => void) => variants.lookAhead(hints),
     /** A grove of redwoods compiles dozens of passes, so looking ahead leaves it alone. */
-    get lookingAhead() { return variants.ahead },
+    get lookingAhead() {
+      return variants.ahead
+    },
     /** A phone compiles one after another, and nothing ahead. */
-    get oneByOne() { return variants.oneByOne },
+    get oneByOne() {
+      return variants.oneByOne
+    },
     ready: (hints: () => void) => variants.ready(hints),
     /** Compile passes that keep their own pipelines. */
     warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
-      const job = variants.begin(key, () => start((step) => variants.paced(() => variants.inTurn(step))))
+      const job = variants.begin(key, () => start(step => variants.paced(() => variants.inTurn(step))))
       if (job) variants.need(job)
     },
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     rays,
     sphereInputs,
-    get probePool(){return effect('probePool')},
+    get probePool() {
+      return effect('probePool')
+    },
     get sphere() {
       return effect('sphere')
     },
@@ -733,17 +1097,29 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     },
     warmRayGrid() {
       if (rayGrid || !device.createComputePipelineAsync) return
-      preparingRays ??= variants.begin('rayGrid', () => variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
-        (pipeline) => { rayGrid ??= pipeline },
-        () => { preparingRays = undefined },
-      ))
+      preparingRays ??= variants.begin('rayGrid', () =>
+        variants
+          .inTurn(() => device.createComputePipelineAsync(rayGridSpec))
+          .then(
+            pipeline => {
+              rayGrid ??= pipeline
+            },
+            () => {
+              preparingRays = undefined
+            },
+          ),
+      )
       if (preparingRays) variants.queue(preparingRays)
     },
     get rayLight() {
       return effect('rayLight')
     },
-    get reflectedColumns() { return effect('reflectedColumns') },
-    get addColumns() { return effect('addColumns') },
+    get reflectedColumns() {
+      return effect('reflectedColumns')
+    },
+    get addColumns() {
+      return effect('addColumns')
+    },
     get highlights() {
       return effect('highlights')
     },
@@ -820,8 +1196,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     strandSteps,
     /** What moss draws and computes before its first frame, and before it stands up. */
     warmMossWork(stands: boolean) {
-      this.warmOwn('moss tiles', (inTurn) => warmMossTiles(device, inTurn))
-      if (stands) this.warmOwn('moss strand steps', (inTurn) => strandSteps().warm(inTurn))
+      this.warmOwn('moss tiles', inTurn => warmMossTiles(device, inTurn))
+      if (stands) this.warmOwn('moss strand steps', inTurn => strandSteps().warm(inTurn))
     },
     get mossStrands() {
       return effect('mossStrands')
@@ -847,12 +1223,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
         return
       }
       // All at once would hold up the picture, and one by one takes longer than three together.
-      const inThrees = (all: typeof starts) => variants.spread(
-        Array.from({ length: Math.ceil(all.length / 3) }, (_, i) => all.slice(3 * i, 3 * i + 3)).map((three) => () => {
-          const jobs = three.flatMap((begin) => begin() ?? [])
-          return jobs.length ? Promise.allSettled(jobs) : undefined
-        }),
-      )
+      const inThrees = (all: typeof starts) =>
+        variants.spread(
+          Array.from({ length: Math.ceil(all.length / 3) }, (_, i) => all.slice(3 * i, 3 * i + 3)).map(
+            three => () => {
+              const jobs = three.flatMap(begin => begin() ?? [])
+              return jobs.length ? Promise.allSettled(jobs) : undefined
+            },
+          ),
+        )
       if (bareFirst) variants.queue(inThrees(firPasses.map(start)).then(() => inThrees(starts)))
       else void inThrees(starts)
     },
@@ -901,7 +1280,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
         if (only === (alone ? 'scene' : 'window')) continue
         starts.push(() => warm(`redwood ${key}`, redwood(key), shaped))
       }
-      if (!alone) starts.push(...redwoodAir().warm(inTurn), () => warm('redwoodAir', effects.redwoodAir, shaped))
+      if (!alone)
+        starts.push(...redwoodAir().warm(inTurn), () => warm('redwoodAir', effects.redwoodAir, shaped))
       return variants.spread(starts)
     },
     /** The same for their shadows alone. */
@@ -922,13 +1302,23 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       return effect('bambooWisp')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
-    async warmFlood(built: boolean, stones: boolean, slide: boolean, own: readonly LandPart[], shaped?: boolean) {
+    async warmFlood(
+      built: boolean,
+      stones: boolean,
+      slide: boolean,
+      own: readonly LandPart[],
+      shaped?: boolean,
+    ) {
       if (!device.createRenderPipelineAsync) return
       await variants.ready(() => {
-        const banks = ['floodRocks', ...(slide ? ['floodSlideStone'] as const : [])] as const
+        const banks = ['floodRocks', ...(slide ? (['floodSlideStone'] as const) : [])] as const
         if (own.length) for (const pass of banks) library.warmLand(pass, own, shaped)
-        for (const key of [...(own.length ? [] : banks), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
-          ...(stones ? ['floodPlacedStone'] as const : [])] as const)
+        for (const key of [
+          ...(own.length ? [] : banks),
+          'floodScanned',
+          ...(built ? (['floodBuilt'] as const) : []),
+          ...(stones ? (['floodPlacedStone'] as const) : []),
+        ] as const)
           warm(key, effects[key], shaped)
       })
     },
@@ -1061,19 +1451,27 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     },
     /** The pool, or the lake below a cliff. */
     poolWater(lake: boolean, stain: boolean) {
-      if (lake) return optional(`lake ${stain ? 'stained pool' : 'pool'}`, landSpec(stain ? 'stained pool' : 'pool', ['lake']))
+      if (lake)
+        return optional(
+          `lake ${stain ? 'stained pool' : 'pool'}`,
+          landSpec(stain ? 'stained pool' : 'pool', ['lake']),
+        )
       return stain ? stained('pool') : built.pool
     },
     warmLand(pass: LandPass, own: readonly LandPart[], shaped?: boolean) {
-      if (own.length || (pass !== 'rocks' && pass !== 'pool')) warm([...own, pass].join(' '), landSpec(pass, own), shaped)
+      if (own.length || (pass !== 'rocks' && pass !== 'pool'))
+        warm([...own, pass].join(' '), landSpec(pass, own), shaped)
       else if (shaped !== undefined) variants.warm(built[pass], shaped)
     },
     /** A land with parts was drawn with its own form of this pass, and the plain one is missing. */
     displaced(pass: LandPass, shaped?: boolean) {
       const plain = pass === 'rocks' || pass === 'pool' ? built[pass] : cache.get(pass)
-      return landForms.some((own) => {
+      return landForms.some(own => {
         const form = cache.get([...own, pass].join(' '))
-        return !!form && (!plain || (shaped !== undefined && variants.has(form, shaped) && !variants.has(plain, shaped)))
+        return (
+          !!form &&
+          (!plain || (shaped !== undefined && variants.has(form, shaped) && !variants.has(plain, shaped)))
+        )
       })
     },
     missing(pass: 'built' | 'floodBuilt', shaped?: boolean) {
@@ -1083,7 +1481,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     /** Compile what a land is drawn with that others are not, and give nothing
      * once it is there. What failed is built when it is drawn. */
     land(key: string, hints: () => void) {
-      if (!lands.has(key)) lands.set(key, variants.ready(hints).then(() => { lands.set(key, undefined) }))
+      if (!lands.has(key))
+        lands.set(
+          key,
+          variants.ready(hints).then(() => {
+            lands.set(key, undefined)
+          }),
+        )
       return lands.get(key)
     },
     slideSheet(stain: boolean) {
@@ -1102,7 +1506,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get mistRockSplash() {
       return effect('mistRockSplash')
     },
-    get curtain() { return effect('curtain') },
+    get curtain() {
+      return effect('curtain')
+    },
     falls(part: Part, rock: Rock, look: FallsLook, stain = false, boil = false) {
       if (boil) return optional(boilingKey(part, rock, look, stain), boilingSpec(part, rock, look, stain))
       const pass = fallsPass(part, rock, look)
@@ -1112,35 +1518,47 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     /** Whether the strands in front of these falls can be drawn without compiling anything. */
     hasGlisten(rock: Rock, look: FallsLook, stain: boolean, boil: boolean, shaped?: boolean) {
       const pass = fallsPass('Glisten', rock, look)
-      const known = cache.get(boil ? boilingKey('Glisten', rock, look, stain) : stain ? `stained ${pass}` : pass)
+      const known = cache.get(
+        boil ? boilingKey('Glisten', rock, look, stain) : stain ? `stained ${pass}` : pass,
+      )
       return !!known && (shaped === undefined || variants.has(known, shaped))
     },
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
-    warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, lake: boolean, shaped?: boolean) {
+    warmStained(
+      looks: Iterable<FallsLook>,
+      rock: Rock,
+      glisten: boolean,
+      slide: boolean,
+      lake: boolean,
+      shaped?: boolean,
+    ) {
       const passes = new Set<StainedPass>(slide ? ['slideSheet', 'slideOver'] : [])
       if (lake) library.warmLand('stained pool', ['lake'], shaped)
       else passes.add('pool')
-      for (const look of looks) for (const kind of ['clear', rock] as const) {
-        passes.add(fallsPass('Curtain', kind, look))
-        if (glisten) passes.add(fallsPass('Glisten', kind, look))
-      }
+      for (const look of looks)
+        for (const kind of ['clear', rock] as const) {
+          passes.add(fallsPass('Curtain', kind, look))
+          if (glisten) passes.add(fallsPass('Glisten', kind, look))
+        }
       for (const pass of passes) warm(`stained ${pass}`, stainedSpec(pass), shaped)
     },
     /** Falls that boil, in each of these looks. */
     warmBoiling(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, stain: boolean, shaped?: boolean) {
-      for (const look of looks) for (const part of glisten ? ['Curtain', 'Glisten'] as const : ['Curtain'] as const)
-        for (const kind of new Set<Rock>(['clear', rock]))
-          warm(boilingKey(part, kind, look, stain), boilingSpec(part, kind, look, stain), shaped)
+      for (const look of looks)
+        for (const part of glisten ? (['Curtain', 'Glisten'] as const) : (['Curtain'] as const))
+          for (const kind of new Set<Rock>(['clear', rock]))
+            warm(boilingKey(part, kind, look, stain), boilingSpec(part, kind, look, stain), shaped)
     },
-    mist: (rock: Rock, boil = false) => boil ? boilingMist() : mist(rock),
+    mist: (rock: Rock, boil = false) => (boil ? boilingMist() : mist(rock)),
     /** Everything the first frame with mist will ask for. */
     warmMist(rock: Rock, boil: boolean, shaped?: boolean) {
       const job = variants.begin(boil ? 'mist:boiling' : 'mist:' + rock, () =>
-        library.mist(rock, boil).warm((start) => variants.paced(() => variants.inTurn(start))))
+        library.mist(rock, boil).warm(start => variants.paced(() => variants.inTurn(start))),
+      )
       if (job) variants.queue(job)
       const layer = boil ? 'boilLayer' : 'mistLayer'
       warm(layer, effects[layer], shaped)
-      const spray = rock === 'clear' ? 'mistSpray' : `${rock}MistSpray` as const
+      const spray = rock === 'clear' ? 'mistSpray' : (`${rock}MistSpray` as const)
       warm(spray, effects[spray], shaped)
     },
     mistLayer: (boil: boolean) => effect(boil ? 'boilLayer' : 'mistLayer'),
@@ -1158,9 +1576,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get crown() {
       return effect('crown')
     },
-    get dataBus() { return effect('dataBus') },
-    get rack() { return effect('rack') },
-    get rescan() { return effect('rescan') },
+    get dataBus() {
+      return effect('dataBus')
+    },
+    get rack() {
+      return effect('rack')
+    },
+    get rescan() {
+      return effect('rescan')
+    },
     get display() {
       return effect('display')
     },
@@ -1207,7 +1631,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
         for (const pass of passes) await build(pass)
         await buildCurtain()
       } else {
-        const shared = passes.map((pass) => {
+        const shared = passes.map(pass => {
           const job = build(pass)
           if (pass === 'pool') for (const key of hints) warm(key, effects[key])
           return job

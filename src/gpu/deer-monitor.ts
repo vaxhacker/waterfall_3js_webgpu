@@ -9,7 +9,7 @@ import fragment from './monitors/deer.wgsl'
 
 /** Finds a point of the standing animal in the picture that was just drawn,
  * from 0 to 1 across and down, if it moves with this joint. */
-export type DeerFinder = (id: number, joint: Joint, point: Point3) => { x: number, y: number }
+export type DeerFinder = (id: number, joint: Joint, point: Point3) => { x: number; y: number }
 
 /** What a window asks for with every picture of its deer. */
 export interface DeerShot {
@@ -27,7 +27,7 @@ export interface DeerShot {
   readonly rate?: number
   /** The canvas in device pixels, and how many of them make a CSS pixel.
    * Nothing is drawn without a size. */
-  size(): { across: number, down: number, density: number }
+  size(): { across: number; down: number; density: number }
   drawn?(find: DeerFinder): void
   failed(): void
   /** Provided while attached. A resting scene draws once more. */
@@ -46,7 +46,11 @@ function sameSettings(a: Settings, b: Settings) {
   for (const key in a) if (a[key as keyof Settings] !== b[key as keyof Settings]) return false
   return true
 }
-const lifted = (deer: Deer): Deer => ({ ...deer, y: aloft, ground: (x, z) => aloft + deer.ground(x, z) - deer.y })
+const lifted = (deer: Deer): Deer => ({
+  ...deer,
+  y: aloft,
+  ground: (x, z) => aloft + deer.ground(x, z) - deer.y,
+})
 
 /** Deer drawn for a window by the pipelines of the scene, on their own and in
  * the same light everywhere. The page shows through around them. */
@@ -62,13 +66,19 @@ export class DeerMonitor {
   /** They changed since the last picture, or got a finer skin. */
   private stale = false
   /** What the last picture was drawn from, besides the deer. */
-  private shown: { s: Settings, bind: DeerFrame['bind'], view: string } | undefined
+  private shown: { s: Settings; bind: DeerFrame['bind']; view: string } | undefined
   private last = -Infinity
   private stopped = false
   deferred = false
 
-  constructor(canvas: HTMLCanvasElement, private readonly shot: DeerShot) {
-    this.display = new InstrumentDisplay(canvas, 'Deer', shader, { transparent: true, entryPoint: shot.outlined ? 'outlined' : 'fading' })
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly shot: DeerShot,
+  ) {
+    this.display = new InstrumentDisplay(canvas, 'Deer', shader, {
+      transparent: true,
+      entryPoint: shot.outlined ? 'outlined' : 'fading',
+    })
   }
 
   /** Ask for the skins before the passes are there. */
@@ -86,19 +96,32 @@ export class DeerMonitor {
     if (this.stopped) return
     // A deer that somebody drags follows the hand.
     const rate = this.shot.herd() === this.standing ? this.shot.rate || fastest : 60
-    this.deferred = !force && performance.now() - this.last + .5 < 1000 / rate
+    this.deferred = !force && performance.now() - this.last + 0.5 < 1000 / rate
     const { across, down, density } = this.shot.size()
     if (this.deferred || !(across > 0 && down > 0)) return
     try {
       const herd = this.bring(device, frame.layout)
       if (!this.dressed) return
-      const camera = this.shot.camera(across / down), scale = 2 / density
+      const camera = this.shot.camera(across / down),
+        scale = 2 / density
       camera.coordinateSystem = WebGPUCoordinateSystem
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
-      const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const view = [...camera.projectionMatrix.elements, ...camera.matrixWorld.elements, width, height].join(), { shown } = this
-      const same = !force && !this.stale && view === shown?.view && frame.bind === shown.bind && sameSettings(frame.s, shown.s)
+      const width = Math.max(1, Math.round(across * scale)),
+        height = Math.max(1, Math.round(down * scale))
+      const view = [
+          ...camera.projectionMatrix.elements,
+          ...camera.matrixWorld.elements,
+          width,
+          height,
+        ].join(),
+        { shown } = this
+      const same =
+        !force &&
+        !this.stale &&
+        view === shown?.view &&
+        frame.bind === shown.bind &&
+        sameSettings(frame.s, shown.s)
       this.last = performance.now()
       // The clock of the scene goes on, but a picture of deer that hold still would be the same.
       if (same && !(this.standing?.length && frame.s.deerMovement)) return
@@ -106,12 +129,14 @@ export class DeerMonitor {
       if (same && !moved) return
       this.shown = { s: frame.s, bind: frame.bind, view }
       this.stage.light(frame, camera, width, height)
-      const color = this.stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => herd.draw(pass, frame.pipes, false, () => this.shot.level))
+      const color = this.stage.draw(device, frame, width, height, [0, 0, 0, 0], pass =>
+        herd.draw(pass, frame.pipes, false, () => this.shot.level),
+      )
       this.display.draw(device, color, across, down, true)
       this.stale = false
       this.shot.drawn?.((id, joint, point) => {
         const { x, y } = herd.where(id, joint, point).project(camera)
-        return { x: .5 + .5 * x, y: .5 - .5 * y }
+        return { x: 0.5 + 0.5 * x, y: 0.5 - 0.5 * y }
       })
       this.await(herd.building)
     } catch (error) {
