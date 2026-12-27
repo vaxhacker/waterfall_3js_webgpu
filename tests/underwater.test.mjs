@@ -42,16 +42,17 @@ if (process.env.CASCADE_DAWN) test('warm scatter stays warm and a large grain ha
   const tone = m.waterTint({ ...m.defaults, ...patch })
   // Aim just along the x = 0 face. Put the grain in the second cell at
   // the extreme left of its random range. A midpoint lookup cuts it in half.
+  // Select just that cell (seed 73.5) through its density draw at seed + 92.
   const code = await withParts(`
     struct Sample { eye: vec3f, subTravel: vec3f, subDust: vec4f, diveGlass: vec3f }
     var<private> g: Sample;
-    fn hash(x:f32)->f32 { return select(.5, .001, x==73.5); }
+    fn hash(x:f32)->f32 { return select(.5, .001, x==73.5 || x==73.5+92.); }
     @group(0) @binding(0) var<storage, read_write> data: array<vec4f>;
     @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
       let slope=(f32(id.x)-512.)/1600.;
       let ray=normalize(vec3f(slope,0.,1.));
       g.eye=vec3f(0.,.5,.25)/4.;
-      g.subDust=vec4f(1.,4.,0.,10.);
+      g.subDust=vec4f(.25,4.,0.,10.);
       let tinted=tintScatter(vec3f(.01,.08,.09),vec3f(${tone.join(',')}));
       data[id.x]=vec4f(tinted,suspendedLight(ray,.45));
     }`, 'dive-optics')
@@ -59,8 +60,8 @@ if (process.env.CASCADE_DAWN) test('warm scatter stays warm and a large grain ha
   assert.ok(data[0] > data[1] && data[1] > data[2], 'mud should be brown in a turquoise pool')
   const profile = data.filter((_, index) => index % 4 === 3)
   assert.ok(Math.max(...profile) > .95)
-  assert.ok(profile[0] < .01 && profile.at(-1) < .01)
-  for (let i = 1; i < profile.length; i++) assert.ok(Math.abs(profile[i] - profile[i-1]) < .025, 'cut at ' + i)
+  assert.ok(profile[0] < .01 && profile.at(-1) < .01, 'edges ' + [profile[0], profile.at(-1)])
+  for (let i = 1; i < profile.length; i++) assert.ok(Math.abs(profile[i] - profile[i - 1]) < .025, 'cut at ' + i)
 })
 
 test('each water look is complete, in range, camera-independent and assignable', async () => {

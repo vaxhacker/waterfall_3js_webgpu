@@ -20,8 +20,9 @@ export const waterLooks: readonly { name: string, patch: Optics }[] = [
   } },
   { name: 'Muddy Flood', patch: {
     ...original, clearWater: 1.05, caustics: .1, causticSharpness: .5, diveBubbles: 78, diveParticles: 92,
-    diveParticleSize: 1.25, diveDrift: 1.8, diveTurbulence: 2.4, diveShafts: 22, divePenetration: .4,
-    diveAbsorption: 1.35, diveScatter: 1.22, diveVisibility: 3.5, diveHue: 31, diveTint: 96, diveSediment: 2.6,
+    diveParticleSize: .85, diveDrift: 1.8, diveTurbulence: 2.4, diveShafts: 22, divePenetration: .4,
+    diveAbsorption: 1.35, diveScatter: 1.22, diveVisibility: 3.5, diveHue: 34, diveTint: 84,
+    diveAmbient: .8, diveSediment: 2.6,
   } },
   { name: 'Tropical Lagoon', patch: {
     ...original, clearWater: 2.45, caustics: 2.25, causticSharpness: 1.45, causticPace: 1.25,

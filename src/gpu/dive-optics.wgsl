@@ -180,7 +180,9 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
       lightColor()*vec3f(.19,.77,.99)*floor;
     if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),stainPool());}
   }
-  let grains=suspendedLight(direction,path)*(.045*skyTint()+.12*head*lightColor())*floor;
+  // The same visibility loss dims light reaching the grains from above.
+  let haze=exp(-g.subWater.z*max(0.,level-g.eye.y));
+  let grains=suspendedLight(direction,path)*(.045*skyTint()+.12*head*lightColor())*floor*haze;
   let tone=g.subTone.rgb;
   let scattered=tintScatter(scatter,tone)*light*g.subTone.w*g.subWater.y;
   let color=c*trans+(1.-trans)*(scattered+shafts*tone)+grains*tone;
