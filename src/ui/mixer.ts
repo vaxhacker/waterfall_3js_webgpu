@@ -305,9 +305,10 @@ export class SoundMixer extends AudioPanel {
     const id=this.track
     if(id==='Master')return nothing
     const name=trackName(id)
-    const sends=isReturn(id)?mixerBuses.map(bus=>mixKey(bus.id,id)):[]
+    const sends=isReturn(id)?mixerBuses.map(bus=>mixKey(bus.id,id)) : []
+    const saved = this.base ?? this.settings
     return html`<div class="strip-tools">
-      ${sends.some(key=>this.settings[key]>-60)?html`<button
+      ${sends.some(key=>saved[key]>-60)?html`<button
         aria-description=${'Turn off every send to '+name+'. Keep other sends and faders.'}
         @click=${()=>this.utility(Object.fromEntries(sends.map(key=>[key,-60])))}>Clear sends to ${name}</button>`:nothing}
       <button @click=${this.restoreChannel} aria-label=${'Reset '+name+' strip'}
@@ -316,12 +317,12 @@ export class SoundMixer extends AudioPanel {
     </div>`
   }
   private header(empty: boolean){
-    const s=this.settings
+    const s = this.base ?? this.settings
     const solo=anySolo(s)||s.audioTapeASolo>=.5||s.audioTapeBSolo>=.5
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
       <div class="choices">
-        <preset-picker instant compact subject="Sound" .recipes=${soundPrograms} .settings=${this.base??s}></preset-picker>
+        <preset-picker instant compact subject="Sound" .recipes=${soundPrograms} .settings=${s}></preset-picker>
         <label class="source-filter" data-tip=${sourceHint}>Sources
           <select aria-label="Mixer sources" aria-description=${sourceHint}
             @change=${(e: Event) => { this.showAll = (e.currentTarget as HTMLSelectElement).value === 'All' }}>
@@ -334,10 +335,10 @@ export class SoundMixer extends AudioPanel {
         ${empty ? html`<span class="empty-hint">No active sources</span>` : nothing}
         ${this.restore?html`<button type="button" @click=${()=>{if(this.restore)this.tune(this.restore);this.restore=undefined}}>Undo change</button>`:nothing}
         <button type="button" class="solo" ?disabled=${!solo}
-          aria-description="Clear all source and return solos. Muted channels stay muted."
+          aria-description="Clear saved source and return solos. Keep mutes and automation."
           @click=${()=>this.resetSwitches('Solo')}>Clear solos</button>
         <button type="button" ?disabled=${!muted}
-          aria-description="Unmute all sources and returns. Keep solos and levels."
+          aria-description="Clear saved source and return mutes. Keep solos, levels and automation."
           @click=${()=>this.resetSwitches('Mute')}>Clear mutes</button>
       </div>
       <div class="routing">

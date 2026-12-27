@@ -160,6 +160,32 @@ export async function checkAnalogUI(page) {
     await mixer.getByRole('button',{name:'Undo change'}).click()
     assert.equal(await dial(horizontal,'Model').innerText(),'Passive')
 
+    const tools = await mixer.evaluate(async el => {
+      const { track, base, settings } = el
+      const clean = { ...base, audioTapeAMute: 0, audioTapeASolo: 0, audioTapeBMute: 0, audioTapeBSolo: 0 }
+      for (const { id } of window.model.mixerBuses) {
+        clean['audioMix' + id + 'Mute'] = clean['audioMix' + id + 'Solo'] = 0
+        clean['audioMix' + id + 'TapeB'] = -60
+      }
+      const changed = { ...clean, audioTapeBMute: 1, audioMixDroneSolo: 1, audioMixDroneTapeB: -6 }
+      const read = async (written, live) => {
+        el.base = written
+        el.settings = live
+        await el.updateComplete
+        const buttons = [...el.shadowRoot.querySelectorAll('button')]
+        return ['Clear solos', 'Clear mutes', 'Clear sends to'].map(text =>
+          buttons.some(button => button.textContent.trim().startsWith(text) && !button.disabled))
+      }
+      try {
+        el.track = 'TapeB'
+        return [await read(clean, changed), await read(changed, clean)]
+      } finally {
+        Object.assign(el, { track, base, settings })
+        await el.updateComplete
+      }
+    })
+    assert.deepEqual(tools, [[false, false, false], [true, true, true]])
+
     // Live switches can disagree with the saved ones on either side of the rack.
     const saved = { audioMixDroneMute: 0, audioMixDroneSolo: 0, audioTapeBMute: 0, audioTapeBSolo: 0,
       audioToneDroneModel: 1, audioToneDroneBypass: 0 }
