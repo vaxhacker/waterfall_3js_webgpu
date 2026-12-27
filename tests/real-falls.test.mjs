@@ -1368,3 +1368,21 @@ if (process.env.CASCADE_DAWN)
       }
     }
   })
+
+test('falling water sheds fixed bands below the lip while retaining moving detail', async () => {
+  const streak = shaderFunction(await wgsl('falls'), 'sheetStreak')
+  const old = lip => builtin.smoothstep(.25, .61, lip)
+  for (const lip of [.05, .3, .43, .55, .9]) {
+    for (const age of [0, .05, .35, .6, .8, 1]) {
+      assert.equal(streak({}, lip, .1, .9, age, 0), old(lip), 'nonwater')
+      if (age <= .05) assert.equal(streak({}, lip, .9, .2, age, 1), old(lip), 'lip')
+    }
+  }
+  const contrast = t => streak({}, .72, .43, .51, t, 1) - streak({}, .18, .43, .51, t, 1)
+  const bands = [0, .23, .52, .65, .8, 1].map(contrast)
+  assert.ok(bands[0] > .95 && bands[2] < bands[1] && bands[3] < bands[2])
+  assert.ok(bands.at(-1) < .01)
+  // Dark and bright patches must still pass the same place downstream.
+  assert.ok(streak({}, .1, .7, .45, .8, 1) - streak({}, .1, .22, .45, .8, 1) > .75)
+  assert.ok(streak({}, .8, .39, .78, .8, 1) - streak({}, .8, .39, .25, .8, 1) > .6)
+})
