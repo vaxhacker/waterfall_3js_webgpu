@@ -26,6 +26,7 @@ export class GrainStudio extends InstrumentPanel {
   private audio?: FallsAudio
   private release: (() => void) | undefined
   private tap = 0
+  private owner: string | number | undefined
 
   override connectedCallback() {
     super.connectedCallback()
@@ -53,17 +54,22 @@ export class GrainStudio extends InstrumentPanel {
     clearTimeout(this.tap)
     this.release?.()
     this.release = undefined
+    this.owner = undefined
     this.pressed = undefined
   }
-  private start(pitch: number) {
+  private start(pitch: number, owner?: string | number) {
     if (!this.playable) return
     this.stop()
     this.release = this.audio?.holdGrain(pitch)
-    if (this.release) this.pressed = pitch
+    if (this.release) {
+      this.owner = owner
+      this.pressed = pitch
+    }
   }
   private pad(pitch: number) {
     const label = pitch ? `+${pitch}` : '0'
     const release = () => { if (this.pressed === pitch) this.stop() }
+    const pointerUp = (e: PointerEvent) => { if (this.owner === e.pointerId) release() }
     const hint = 'Hold for a tuned roll above Transpose. Release to return to the figure.'
     return html`<button type="button" class="pad" ?disabled=${!this.playable}
       aria-label=${`Play grain · ${label} semitones`}
@@ -73,9 +79,9 @@ export class GrainStudio extends InstrumentPanel {
         const button = e.currentTarget as HTMLButtonElement
         button.focus({ preventScroll: true })
         button.setPointerCapture(e.pointerId)
-        this.start(pitch)
+        this.start(pitch, e.pointerId)
       }}
-      @pointerup=${release} @pointercancel=${release} @lostpointercapture=${release} @blur=${release}
+      @pointerup=${pointerUp} @pointercancel=${pointerUp} @lostpointercapture=${pointerUp} @blur=${release}
       @keydown=${(e: KeyboardEvent) => {
         if (e.key === 'Escape' && this.pressed === pitch) {
           e.stopPropagation()
@@ -85,13 +91,13 @@ export class GrainStudio extends InstrumentPanel {
         if (e.key !== ' ' && e.key !== 'Enter') return
         e.preventDefault()
         e.stopPropagation()
-        if (!e.repeat) this.start(pitch)
+        if (!e.repeat) this.start(pitch, e.code || e.key)
       }}
       @keyup=${(e: KeyboardEvent) => {
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault()
           e.stopPropagation()
-          release()
+          if (this.owner === (e.code || e.key)) release()
         }
       }}
       @click=${(e: MouseEvent) => {
@@ -153,7 +159,7 @@ export class GrainStudio extends InstrumentPanel {
       <div class="monitor">
         ${this.dial('audioGrains', 'Grain level')}
         ${this.dial('audioGrainLive', 'Live waterfall')}
-        <grain-display .score=${s} .running=${this.running} .status=${this.status}
+        <grain-display .score=${s} .authored=${this.own.audioPlayhead} .running=${this.running} .status=${this.status}
           .reader=${this.audio?.grainMeter} .levels=${this.audio?.meterLevels}></grain-display>
       </div>
       <div class="banks">

@@ -3,6 +3,7 @@ import { grainFigure, grainRate } from '../sim/grain-score'
 import type { AudioDesign } from '../sim/audio-design'
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
+import { HeldSettings } from './held-value'
 import { drawCloud } from './grain-cloud'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/grain-display.css'
@@ -37,11 +38,13 @@ type Scrub = { target: HTMLElement; id: number; original: number; span: number }
  * the channel meters and the figure stops independently on scroll. */
 class GrainDisplay extends LitElement {
   static override properties = {
-    score: { attribute: false }, running: { type: Boolean }, status: {},
+    score: { attribute: false }, authored: { attribute: false }, running: { type: Boolean }, status: {},
     reader: { attribute: false }, levels: { attribute: false },
   }
   static override styles = styles
   declare score: AudioDesign
+  declare authored: number
+  private readonly hands = new HeldSettings(this)
   declare running: boolean
   declare status: string
   declare reader?: FallsAudio['grainMeter']
@@ -89,24 +92,27 @@ class GrainDisplay extends LitElement {
 
   private setPosition(value: number) {
     const audioPlayhead = Math.min(100, Math.max(0, Math.round(value)))
-    if (audioPlayhead !== this.score.audioPlayhead) emit(this, 'tune', { audioPlayhead })
+    this.hands.move('audioPlayhead', audioPlayhead)
+    if (audioPlayhead !== this.authored) emit(this, 'tune', { audioPlayhead })
   }
 
   private readonly finish = (event?: Event) => {
     const drag = this.drag
     if (!drag || (event instanceof PointerEvent && event.pointerId !== drag.id)) return
     delete this.drag
+    this.hands.end('audioPlayhead')
     if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
     window.removeEventListener('blur', this.finish)
   }
 
   private scrub(event: PointerEvent, span: number) {
     if (event.type === 'pointerdown') {
-      if (!event.isPrimary || event.button !== 0 || this.drag || span >= 1) return
+      if (!event.isPrimary || event.button !== 0 || event.ctrlKey || this.drag || span >= 1) return
       const target = event.currentTarget as HTMLElement
       target.focus({ preventScroll: true })
       target.setPointerCapture(event.pointerId)
-      this.drag = { id: event.pointerId, original: this.score.audioPlayhead, target, span }
+      this.drag = { id: event.pointerId, original: this.authored, target, span }
+      this.hands.press(event, 'audioPlayhead', this.score.audioPlayhead)
       window.addEventListener('blur', this.finish)
     }
     const drag = this.drag
@@ -122,10 +128,13 @@ class GrainDisplay extends LitElement {
     if (e.key === 'Escape' && this.drag) {
       const { original } = this.drag
       this.finish()
-      this.setPosition(original)
+      // Restore the exact scene value, including any fractional edit. The
+      // live readout already includes the modulation that will resume.
+      emit(this, 'tune', { audioPlayhead: original })
     } else {
       if (full || e.altKey || e.ctrlKey || e.metaKey) return
-      const value = this.score.audioPlayhead
+      const value = this.hands.value('audioPlayhead', this.score.audioPlayhead)
+      this.hands.key(e, 'audioPlayhead', value)
       switch (e.key) {
         case 'ArrowUp':
         case 'ArrowRight': this.setPosition(value + 1); break
