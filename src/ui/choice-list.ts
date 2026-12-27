@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from './events'
 import { glyph, type Glyph } from './console-glyphs'
+import { pageControls } from './page-controls'
 import './slide-switch'
 import { times } from './round-parts'
 import part from './styles/console-part.css'
@@ -59,9 +60,6 @@ export class ChoiceList extends LitElement {
     }
     this.page = Math.min(this.page, this.pages - 1)
   }
-  private turn(by: number) {
-    this.page = (this.page + by + this.pages) % this.pages
-  }
   protected override updated(changed: PropertyValues) {
     if (changed.has('page')) emit(this, 'page-change', this.page)
   }
@@ -92,11 +90,7 @@ export class ChoiceList extends LitElement {
         })}
         ${/* A short last page keeps the pager in its place. */ pages > 1 ? times(this.size - shown.length, () => html`<i></i>`) : nothing}
       </div>
-      ${pages > 1 ? html`<div class="pager" role="group" aria-label="Pages">
-        <button type="button" class="lit" aria-label="Previous page" @click=${() => this.turn(-1)}>${glyph('previous')}</button>
-        <output aria-live="off">${page + 1} of ${pages}</output>
-        <button type="button" class="lit" aria-label="Next page" @click=${() => this.turn(1)}>${glyph('next')}</button>
-      </div>` : nothing}`
+      ${pageControls(page, pages, next => { this.page = next })}`
   }
 }
 customElements.define('choice-list', ChoiceList)

@@ -2,6 +2,7 @@ import { grainKeys } from '../sim/grain-studies'
 import { metalDials } from '../sim/metal-design'
 import { spirit } from '../sim/spirit-design'
 import { defineApp } from './app-definition'
+import { beatDevilApp } from './beat-devil-app'
 import { puremoodsApp } from './puremoods-app'
 
 export const soundApps = [
@@ -67,4 +68,5 @@ export const soundApps = [
     lore: 'The dial has one extra station after midnight.',
   }),
   puremoodsApp,
+  beatDevilApp,
 ] as const

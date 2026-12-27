@@ -34,7 +34,7 @@ export class ColorMeasurements extends LitElement {
   declare reader?: ScopeReader
   declare feed: ScopeFeed
   declare picture?: boolean
-  declare sceneKey?: string | number
+  declare sceneKey?: object | string | number
   declare reading: ScopeReading | undefined
   declare private unavailable?: boolean
   declare private frozen?: boolean

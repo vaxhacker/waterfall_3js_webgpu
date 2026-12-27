@@ -3,7 +3,6 @@ import { guard } from 'lit/directives/guard.js'
 import type { AreaResponse } from '../sim/environmental-acoustics'
 import { delayTimes } from '../sim/reverb'
 import { rooms, type ReverbSettings } from '../sim/reverb-design'
-import type { Sidechain } from '../sim/sidechain'
 import { profiles } from './reverb-profiles'
 import { VisibleMeter } from './visible-meter'
 import style from './styles/reverb-scope.css'
@@ -82,24 +81,23 @@ class ReverbScope extends LitElement {
   static override properties = {
     settings: { attribute: false },
     local: { type: Boolean },
-    chain: { attribute: false },
+    readArea: { attribute: false },
   }
   static override styles = style
   declare local?: boolean
   declare settings: Timing
-  declare chain?: Sidechain
+  declare readArea?: (local?: Timing) => AreaResponse | undefined
 
   constructor() {
     super()
-    new VisibleMeter(this, 120, () => this.settings.audioArea > 0 && !!this.chain)
+    new VisibleMeter(this, 120, () => this.settings.audioArea > 0 && !!this.readArea)
   }
 
   protected override render() {
     const s = this.settings
     const [left, right] = delayTimes(s)
     const start = Math.min(left, right)
-    const world = s.audioArea ? this.chain?.area : undefined
-    const area = this.local ? world?.forReverb(s) : world
+    const area = s.audioArea ? this.readArea?.(this.local ? s : undefined) : undefined
     return html`
       ${guard([s.audioRoom, s.audioSize, start, s.audioTail, s.audioArea, area], () =>
         preview(s, start, area))}

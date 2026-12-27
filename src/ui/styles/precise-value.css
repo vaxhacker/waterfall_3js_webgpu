@@ -36,6 +36,9 @@ input {
 input:invalid {
   border-color: #fa9090;
 }
+input[data-manual-hold] {
+  box-shadow: inset 0 -3px var(--hold-color, #f5b64b);
+}
 /* RiPPLEZ prints its numbers in white on black tape. */
 @container style(--control-chrome: crossfader) {
   button, input { color: #fff; background: #08090b; border-color: #35383b; border-radius: 0; font-family: var(--desk-font); font-weight: 700; }

@@ -3,7 +3,8 @@ import type { AudioDesign } from './audio-design'
 import { players, partKey, type Player } from './sankyoku-design'
 import { modelRate, renderLayer, type Layer } from './sankyoku-kernel'
 import { flutePhrase } from './sankyoku-phrase'
-import { cycleSteps, kotoPitch, pulseTime, sankyokuPattern, sounds, swungSpan } from './sankyoku-rhythm'
+import { cycleSteps, kotoPitch, pulseTime, sankyokuPattern, sounds } from './sankyoku-rhythm'
+import { swungSpan } from './pulse-clock'
 import type { VoiceBuilder, VoiceReading } from './voice'
 
 type Strike = {
@@ -224,6 +225,27 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
     if (reattack < end) damp(hit, reattack)
   }
 
+  function pulse(s: AudioDesign, step: number, when: number, tick: number, clockTime = when) {
+    if (!current || !s.audioSankyoku || step < 0) return
+    const length = cycleSteps(s)
+    const cycle = Math.floor(step / length)
+    const span = swungSpan(step, tick, s.audioSwing)
+    clock.push({ at: when, span, step, length })
+    if (clock.length > 8) clock.shift()
+    for (const id of players) {
+      if (!s[partKey(id, 'Mix')]) continue
+      const pattern = sankyokuPattern(s, id, cycle)
+      for (const pulse of pattern) {
+        if (pulse.step !== step % length || !sounds(pulse)) continue
+        const gap = tick * length / pattern.length
+        const at = pulseTime(pulse, when, span, gap)
+        if (at < clockTime) continue
+        const touch = 2 * pulse.delay - s.audioSankyokuHuman / 100
+        strike(s, id, at, pulse.string, pulse.velocity, pulse.position, gap, touch)
+      }
+    }
+  }
+
   return {
     update(s) {
       if (closed) return
@@ -247,25 +269,8 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
       set(output.gain, s.audioSankyoku / 100, 0.009)
       current = s
     },
-    pulse(s, step, when, tick) {
-      if (!current || !s.audioSankyoku || step < 0) return
-      const length = cycleSteps(s)
-      const cycle = Math.floor(step / length)
-      const span = swungSpan(step, tick, s.audioSwing)
-      clock.push({ at: when, span, step, length })
-      if (clock.length > 8) clock.shift()
-      for (const id of players) {
-        if (!s[partKey(id, 'Mix')]) continue
-        const pattern = sankyokuPattern(s, id, cycle)
-        for (const pulse of pattern) {
-          if (pulse.step !== step % length || !sounds(pulse)) continue
-          const gap = tick * length / pattern.length
-          const at = pulseTime(pulse, when, span, gap)
-          const touch = 2 * pulse.delay - s.audioSankyokuHuman / 100
-          strike(s, id, at, pulse.string, pulse.velocity, pulse.position, gap, touch)
-        }
-      }
-    },
+    pulse,
+    recover: pulse,
     play(note, velocity) {
       if (!current || !Number.isInteger(note) || note < 0 || note >= 13 || !Number.isFinite(velocity) || velocity <= 0) return
       // Several crossed strings may arrive in a single pointer event. Give

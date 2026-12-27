@@ -1,7 +1,7 @@
-import { chordOf, chordPitch } from './mood-design'
+import { chordOf } from './mood-design'
 import { atAudioTime } from './audio-timing'
 import type { City } from './city-design'
-import { crossing, streetClock, voicing, type Car } from './city-traffic'
+import { citySteps, crossing, streetClock, voicing, type Car } from './city-traffic'
 import { draw } from './note'
 import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
 
@@ -45,9 +45,10 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
   const clock = streetClock(start)
   const sources = new Set<AudioScheduledSourceNode>()
   const events = new Set<Car>()
-  const notes = new Map<OscillatorNode, { cents: number, pitch: number }>()
+  type Pad = { written: number[], pitches: number[] }
+  const notes = new Map<OscillatorNode, { cents: number, pad: Pad, index: number }>()
   const calls = new Set<{ start: number, duration: number }>()
-  const chords = new Map<number, number[]>()
+  const chords = new Map<number, Pad>()
   let mix = settings
   let lastRoot = settings.audioRoot
   let lastMood = settings.audioMood
@@ -199,13 +200,13 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
     envelope.connect(filter('lowpass', 935)).connect(position).connect(sirens)
   }
 
-  function tune(source: OscillatorNode, pitch: number, cents: number) {
-    set(source.frequency, chordPitch(mix, mix.audioRoot * 2 ** (pitch / 12)), 0.18)
-    set(source.detune, cents * mix.audioCityDetune, 0.15)
+  function frequencies(written: number[]) {
+    return citySteps(mix, written).map(step => mix.audioRoot * 2 ** (step / 12))
   }
   function pad(time: number, duration: number, index: number) {
-    const pitches = voicing(index)
-    chords.set(time, pitches)
+    const written = voicing(index)
+    const shape = { written, pitches: frequencies(written) }
+    chords.set(time, shape)
     const tail = 11
     const end = time + duration + tail
     const chord = gain(0)
@@ -215,16 +216,16 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
       return 0.036 * Math.sin(part * Math.PI * 0.5)
     })
     chord.connect(filter('lowpass', 1520)).connect(synth)
-    for (const [i, pitch] of pitches.entries()) {
+    for (const [i, pitch] of shape.pitches.entries()) {
       const note = gain([1.0, 0.68, 0.6, 0.63, 0.44][i]!)
       note.connect(chord)
       for (const side of [-1, 1]) {
         const voice = ctx.createOscillator()
         voice.setPeriodicWave(velvet)
-        voice.frequency.value = chordPitch(mix, mix.audioRoot * 2 ** (pitch / 12))
+        voice.frequency.value = pitch
         const cents = side * (0.62 + 0.36 * draw(2815, i, 44))
         voice.detune.value = cents * mix.audioCityDetune
-        notes.set(voice, { pitch, cents })
+        notes.set(voice, { pad: shape, index: i, cents })
         voice.connect(pan(side * (i ? 0.76 : 0.25))).connect(note)
         voice.start(time + draw(2815, index + i, side) * 0.4)
         track(voice, end)
@@ -243,7 +244,12 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
       lastMood = s.audioMood
       lastChord = chordOf(s)
       lastDetune = s.audioCityDetune
-      for (const [source, { pitch, cents }] of notes) tune(source, pitch, cents)
+      for (const shape of chords.values()) shape.pitches = frequencies(shape.written)
+      for (const [source, { pad, index, cents }] of notes) {
+        const pitch = pad.pitches[index]
+        if (pitch !== undefined) set(source.frequency, pitch, 0.18)
+        set(source.detune, cents * mix.audioCityDetune, 0.15)
+      }
     }
     const attenuation = 1 / Math.sqrt(1 + (s.audioCityDistance - 4) * 0.048)
     const traffic = s.audioCityTraffic ? attenuation : 0
@@ -281,8 +287,8 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
         if (t >= 0 && t <= 1) siren = Math.sin(t * Math.PI) ** 2
       }
       let latest: number[] = []
-      for (const [start, tones] of chords) if (start <= time) latest = tones
-      const pitches = mix.audioCityChords ? latest.map(p => chordPitch(mix, mix.audioRoot * 2 ** (p / 12))) : []
+      for (const [start, tones] of chords) if (start <= time) latest = tones.pitches
+      const pitches = mix.audioCityChords ? latest.slice() : []
       return { time, cars, siren, pitches }
     },
     release() {

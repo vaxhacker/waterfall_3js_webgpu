@@ -55,7 +55,7 @@ Describe an instrument with [`defineApp`](../../src/ui/app-definition.ts). Start
 2. Import the Lit element in [instrument-studios.ts](../../src/ui/instrument-studios.ts). Keep element imports out of the definitions so the launcher can load before the editors.
 3. Include the window in [app-windows.mjs](../../tests/app-windows.mjs). Run `node tests/app-definitions.test.mjs` and `npm run test:browser -- --toolbar`. Check both the preview and the open window.
 
-Declare the inputs the editor reads in `needs`. For example, `['live', 'running', 'watchVideo']` supplies moving values, playback state and a preview feed. Use `windowRig`, `windowLive` or `windowRunning` when a preview should leave the camera alone or hold still. [AppHost](../../src/ui/app-host.ts) supplies the scene and services. [InstrumentView](../../src/ui/instrument-view.ts) binds the declared inputs. Sound instruments share a transport and meters. Editors with their own services, such as the Lisp host or the lazy encyclopedia, have dedicated bindings there.
+Declare the inputs the editor reads in `needs`. For example, `['live', 'running', 'watchVideo']` supplies moving values, playback state and a preview feed. Use `windowRig`, `windowLive` or `windowRunning` when a preview should leave the camera alone or hold still. [AppHost](../../src/ui/app-host.ts) supplies the scene and services. [InstrumentView](../../src/ui/instrument-view.ts) binds the declared inputs. Sound instruments share one template for a standalone window and a Mixer strip. A `bus` supplies its own deck’s clocks, meters, visit, saved settings and live settings. Set `voice` for a playable voice or `monitor` for a readout. Request `readField` for the recording or `watchVideo` and `camera` for an instrument with a view of the falls. Editors with their own services, such as the Lisp host or the lazy encyclopedia, have dedicated bindings there.
 
 Things to know:
 
@@ -70,7 +70,17 @@ Things to know:
 - Use a Lit template for controls that share their owner's labels, focus order, styles and event handlers. [Select fields](../../src/ui/select-field.ts), [toggle buttons](../../src/ui/toggle-button.ts), [sequence controls](../../src/ui/sequence-controls.ts) and the [sortable grid](../../src/ui/record-grid.ts) keep native elements in that shadow root. Pass current values and callbacks. The editor decides what an edit changes.
 - Use a controller when the same behavior needs to follow different elements. Install [observeSize](../../src/ui/observe-size.ts) or [videoPreview](../../src/ui/video-preview.ts) once in the constructor. Both follow a replaced target and reconnect when Lit restores a cached window.
 - Use a Lit element when a control owns state, interaction or a drawing of its own. For a drawn slider, extend [SettingHandle](../../src/ui/setting-handle.ts) and supply the artwork and gesture mapping. The base handles keyboard steps, accessible values and pointer events.
-- Test shared behavior in [shared-controls.test.mjs](../../tests/shared-controls.test.mjs) and the actual interaction in a browser. Include a narrow window and a return to a cached editor.
+- For an XY control, [PadControl](../../src/ui/pad-control.ts) takes a projection from pointer coordinates to setting values and a keyboard step. Use [MotionPad](../../src/ui/motion-pad.ts) if the control also needs a metered canvas. Each axis starts its own hold when it first moves.
+- For another shape, [ScenePart](../../src/ui/scene-part.ts) supplies the [gesture lifecycle](../../src/ui/scene-gesture.ts) and `SceneHands`. Its [ControlScene](../../src/ui/control-scene.ts) connection follows the loaded scene through nested editors and reconnects after a window is cached. Pass `.scene` explicitly when showing a particular deck. Retire a gesture when the control changes its parameter, even within one scene.
+- Use [HeldSettings](../../src/ui/held-value.ts) with `SceneGesture` for a bank of native ranges. Pointer and keyboard holds light the same Manual indicator. For a custom drag, [GestureAxis](../../src/ui/gesture-axis.ts) remembers the value before each axis moved. On Escape, restore only values that the gesture still owns.
+- Get instrument meters and auditions through [RackConnection](../../src/ui/rack-audio.ts). Read `current` when you need it so an A/B swap follows the instrument being edited. The output meter and listener volume belong to the whole mix.
+- The [setting jump](../../src/ui/instrument-jump.ts) finds the registered editor. For a control behind a tab or a custom drawing, implement `reveal(field)` there. Return `false` to let the shared search find the native control.
+- Give each native range or rotary control its own [DialGesture](../../src/ui/dial-gesture.ts). Share the panel’s [SceneGesture](../../src/ui/scene-gesture.ts) for retirement on a visit change. A late pointer release must leave the next hand alone.
+- Use [PreciseValue](../../src/ui/precise-value.ts) for an editable reading. A relative dial starts at a valid number typed into its own field. Give `DialGesture` the conversion from setting units to range coordinates for a logarithmic dial. Custom numeric fields should use [afterInputBlur](../../src/ui/concealed.ts) and check that the original edit is still current. Chrome can blur a field while removing it.
+- Cache sliders and dial banks with `SettingsPanel.guardControls`. Pass the extra inputs the bank reads, such as a tab or selected keys. The helper already watches the visit, displayed and written settings, pins and compact layout. Reloading a scene can reuse the exact same settings object.
+- Use [sourcePower](../../src/sim/arrival.ts) to switch a strip off and on. Pass its saved settings and visit token. A linked view can restore the exact balance, including secondary sounds on the same strip. The shell calls `followParkedLevels` on the written settings for both decks even when every editor is closed. A standalone preview can pass the old and new settings to `copyParkedLevels`. Raising a source ends that memory, including a mute remembered by its own instrument switch. A manual fade to zero starts fresh.
+- For a preset with its own Undo button, capture [levelUndo](../../src/sim/arrival.ts) with the visit and outgoing patch before the shell receives the edit. Apply the returned function to the final inverse and pass that object to `tune`. The shell can then restore a fitted level or a parked strip without overwriting newer choices elsewhere.
+- Test shared behavior in [shared-controls.test.mjs](../../tests/shared-controls.test.mjs) and [manual-hold.test.mjs](../../tests/manual-hold.test.mjs), then try the actual interaction in a browser. Include a narrow window, a scene cut during a drag and a return to a cached editor.
 
 ## An instrument
 
@@ -89,7 +99,7 @@ Rules the code relies on:
 
 ## An effect
 
-An effect that goes on every strip is the most expensive thing to add: about 40 places in 13 files. Search for `blkhole`, in any case, to find them all. Two are quiet. [insert-path.ts](../../src/sim/insert-path.ts) treats an effect it does not know as the Converter, and `crossesFader` in [sound-morph.ts](../../src/sim/sound-morph.ts) decides which side of the crossfader it is on. Each dial is multiplied by 31 tracks.
+An effect that goes on every strip is the most expensive thing to add: about 40 places in 13 files. Search for `blkhole`, in any case, to find them all. Handle each effect explicitly in [insert-path.ts](../../src/sim/insert-path.ts). TypeScript checks that the builder covers every rack effect. Check the routing separately. The function `crossesFader` in [sound-morph.ts](../../src/sim/sound-morph.ts) decides which side of the crossfader it is on. Each dial is multiplied by 31 tracks.
 
 The sound part has a short way. Write a kernel with `process`, `update` and `meter`, and give it to [strip-worklet.ts](../../src/sim/strip-worklet.ts), as [fumarole.ts](../../src/sim/fumarole.ts) does. It loads the worklet when the effect is first heard, lets the dry sound pass until then and closes it again. Add the name to `laterEffects` in [later-settings.ts](../../src/sim/later-settings.ts), or every saved scene grows. For an effect that keeps time, [score-beat.ts](../../src/sim/score-beat.ts) knows where the bar is.
 
@@ -122,7 +132,12 @@ Every one needs its own **material number**, which the shader writes for the Pro
 2. Add the value at the same place in the array in `Renderer.render`. Three pieces follow the array: phase, real falls and surges.
 3. Look for fixed positions. [poppy-monitor.ts](../../src/gpu/poppy-monitor.ts) and [local-reflection.ts](../../src/gpu/local-reflection.ts) read some fields by number, and a field inserted before them moves those **quietly**.
 
-Tests check the total length only. Two swapped fields of the same size pass.
+A length check misses two swapped values of the same size. Before reorganizing the writer, run
+`node build/compare-shader-numbers.mjs ../reference` from the project root. Use a trusted checkout
+of the same release with dependencies installed on both sides. The command checks the names,
+types and byte offsets in Globals, then compares each upload for a live frame, a reflection
+with four orbs and a photo of each preset. To split the work four ways, append `0/4`, `1/4`,
+`2/4` or `3/4` and run all four. The audit records commands. Use the native suite for pixels.
 
 If the number can move a shadow, change the sky or switch on a pipeline, it also belongs in `shadowKey`, in `staticSkyKey` in [static-sky.ts](../../src/gpu/static-sky.ts), or in `hint`. Without it the picture is stale, or freezes once. Both are **quiet**.
 
@@ -131,6 +146,12 @@ If the number can move a shadow, change the sky or switch on a pipeline, it also
 State outside the settings has to be in four places that nothing compares: `sceneJSON` and `restoreScene` in [config.ts](../../src/sim/config.ts), and `clear` and `forkForPhoto` in [dynamics.ts](../../src/sim/dynamics.ts). Links have a fifth, in [share.ts](../../src/sim/share.ts). A clock has to be capped or wrapped when it is saved, because scenes are left running for weeks.
 
 ## Before the pull request
+
+When moving an existing editor, run `node build/compare-apps.mjs ../reference`
+from the changed checkout. Use two trusted checkouts with dependencies installed.
+The reference should be the same version before the move. Compare menu order,
+notes, keywords, search results, setting paths and the controls that must be
+enabled before a jump. Run the browser checks as well for focus and layout.
 
 - Open an old link and an old file.
 - Put an LFO on the new setting and edit the one beside it.

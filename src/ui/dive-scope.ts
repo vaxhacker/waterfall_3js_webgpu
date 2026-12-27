@@ -28,6 +28,7 @@ class DiveScope extends MotionPad {
   private scale = 30
   private last = ''
   protected watch() { return !!this.rig && (this.live ?? this.settings).diveEnabled }
+  protected override get padMode() { return this.settings.diveLoop }
 
   protected drag(x: number, y: number, w: number) {
     const start = this.settings, scale = this.scale
@@ -36,7 +37,9 @@ class DiveScope extends MotionPad {
     return (px: number, py: number) => {
       if (!moved && Math.hypot(px - x, py - y) < 2) return
       moved = true
-      return adjust(start, seconds * (px - x) / w, (y - py) / scale, !!this.rig?.reducedMotion)
+      const timing = start.diveLoop ? 'divePeriod' : 'diveEase'
+      return { diveHeight: start.diveHeight, [timing]: start[timing],
+        ...adjust(start, seconds * (px - x) / w, (y - py) / scale, !!this.rig?.reducedMotion) }
     }
   }
   protected nudge(dx: number, dy: number) {

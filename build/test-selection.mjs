@@ -39,7 +39,14 @@ export function checkTestSelection(args) {
   }
   if (has('--background')) allow('--two-cores')
   if (runUI) allow(...ui)
-  if (suite === '--interface' && !ui.some(has)) allow('--tension')
+  if (suite === '--interface' && !ui.some(has)) {
+    exclusive(['--tension', '--sidechain'])
+    allow('--tension', '--sidechain')
+  }
+  if (suite === '--toolbar') {
+    exclusive(['--sidechain', '--window-titles'])
+    allow('--sidechain', '--window-titles')
+  }
   if (runSmoke) {
     allow('--compact')
     if (journey === '--capture') allow('--pin')

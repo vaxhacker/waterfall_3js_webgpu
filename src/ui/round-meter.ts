@@ -1,5 +1,6 @@
-import { html, LitElement, nothing, svg, type SVGTemplateResult } from 'lit'
+import { html, nothing, svg, type SVGTemplateResult } from 'lit'
 import { valueScale, type ValueScale } from '../sim/value-scale'
+import { ConsoleControl } from './console-control'
 import { emit } from './events'
 import { arc, diamond, jewel, metals, polar, rotate, ticks, times } from './round-parts'
 import part from './styles/console-part.css'
@@ -18,11 +19,12 @@ const limit = (a: number) => Math.min(sweep, Math.max(-sweep, a))
  * press the scale to go there, or press the middle to use the value without
  * changing it. `face` replaces the hand with a drawing of the value. Fires
  * the same events as a drag-value. */
-export class RoundMeter extends LitElement {
+export class RoundMeter extends ConsoleControl {
   static override properties = {
+    ...super.properties,
     label: {}, value: { type: Number }, text: {}, help: {}, scale: { attribute: false }, face: { attribute: false }, active: { type: Boolean, reflect: true },
   }
-  static override styles = [part, styles]
+  static override styles = [...super.styles, ...part, ...styles]
   declare label: string
   declare value: number
   declare text: string
@@ -48,19 +50,10 @@ export class RoundMeter extends LitElement {
   }
   private down(e: PointerEvent) {
     e.preventDefault()
-    if (this.grab || !e.isPrimary || e.button !== 0) return
     const target = e.currentTarget as HTMLElement, p = this.at(e)
-    if (p.r > 62) return
+    if (p.r > 62 || !this.press(e)) return
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
     this.grab = { id: e.pointerId, last: p.angle, at: this.scale.to(this.value), start: { x: e.clientX, y: e.clientY }, inside: p.r < 22, moved: false }
-    window.addEventListener('keydown', this.escape, true)
-  }
-  private readonly escape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !this.grab) return
-    e.preventDefault()
-    e.stopImmediatePropagation()
-    this.stop(true)
   }
   private move(e: PointerEvent) {
     const g = this.grab
@@ -101,26 +94,22 @@ export class RoundMeter extends LitElement {
       else this.set(this.scale.round(this.scale.from((limit(p.angle) + sweep) / (2 * sweep))))
     }
   }
-  private stop(cancel = false) {
+  protected override stop(cancel = false) {
     const g = this.grab
     if (!g) return
     delete this.grab
-    window.removeEventListener('keydown', this.escape, true)
-    if (g.moved) emit(this, cancel ? 'drag-cancel' : 'drag-end', undefined)
+    this.release(g.moved, cancel)
   }
   private key(e: KeyboardEvent) {
-    const move = +(e.key === 'ArrowRight' || e.key === 'ArrowUp') - +(e.key === 'ArrowLeft' || e.key === 'ArrowDown')
+    const page = +(e.key === 'PageUp') - +(e.key === 'PageDown')
+    const move = 10 * page + +(e.key === 'ArrowRight' || e.key === 'ArrowUp') - +(e.key === 'ArrowLeft' || e.key === 'ArrowDown')
     const end = e.key === 'Home' ? this.scale.min : e.key === 'End' ? this.scale.max : undefined
     if (e.ctrlKey || e.altKey || e.metaKey || !move && end === undefined && e.key !== 'Enter' && e.key !== ' ') return
-    e.preventDefault()
-    e.stopPropagation()
-    if (!move && end === undefined) return emit(this, this.active ? 'value-done' : 'value-use', undefined)
-    emit(this, 'value-use', undefined)
-    this.set(end ?? this.scale.round(this.value + move * this.scale.step * (e.shiftKey ? 10 : 1)))
-  }
-  override disconnectedCallback() {
-    this.stop()
-    super.disconnectedCallback()
+    this.keyStep(e, () => {
+      if (!move && end === undefined) return emit(this, this.active ? 'value-done' : 'value-use', undefined)
+      emit(this, 'value-use', undefined)
+      this.set(end ?? this.scale.round(this.value + move * this.scale.step * (e.shiftKey && !page ? 10 : 1)))
+    })
   }
   protected override render() {
     const at = this.scale.to(this.value), turn = (2 * at - 1) * sweep
@@ -133,10 +122,9 @@ export class RoundMeter extends LitElement {
         <path d=${diamond(4, 6)} fill="url(#polish)" transform=${`translate(${tip.x.toFixed(2)} ${tip.y.toFixed(2)}) ${rotate(turn)}`}/>
       </svg>
       <input type="range" min="0" max="1" step="any" .value=${String(at)} aria-label=${this.label} aria-valuetext=${this.text}
-        aria-description=${this.help ?? 'Drag around the dial or press the scale. Arrow keys step it and Shift takes ten steps.'} data-tip=${this.help ?? nothing}
-        @input=${(e: Event) => this.set(this.scale.round(this.scale.from((e.currentTarget as HTMLInputElement).valueAsNumber)))}
-        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up}
-        @pointercancel=${() => this.stop(true)} @lostpointercapture=${() => this.stop()} @keydown=${this.key}>`
+        aria-description=${this.describe(this.help ?? 'Drag around the dial or press the scale. Arrow keys step it and Shift takes ten steps.')} data-tip=${this.help ?? nothing}
+        @input=${(e: Event) => !this.grab && this.set(this.scale.round(this.scale.from((e.currentTarget as HTMLInputElement).valueAsNumber)))}
+        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @keydown=${this.key}>`
   }
 }
 customElements.define('round-meter', RoundMeter)

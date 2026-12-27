@@ -98,6 +98,35 @@ export async function checkLauncher(root, page, apps) {
   await page.setViewportSize({ width: 1420, height: 810 })
   const preview = dialog.locator('app-preview')
   const previewGlass = preview.locator('.screen')
+  await search.fill('widget')
+  await dialog.locator('[data-app="widget"]').hover()
+  const clock = preview.locator('.widget-preview dl div').filter({ hasText: 'LFO tempo' })
+  await clock.waitFor()
+  assert.equal(await clock.locator('dd').textContent(), await root.evaluate(el => Math.round(el.lab.live.tempo) + ' BPM'))
+  // The compact face must follow the same clock as the pinned monitor,
+  // including while the simulation is paused and only one tempo changes.
+  const clocks = await root.evaluate(async ({ lab, shadowRoot }) => {
+    const card = shadowRoot.querySelector('.utilities instrument-menu').shadowRoot.querySelector('app-preview')
+    const before = lab.settings, paused = lab.sim.paused, readings = []
+    try {
+      lab.sim.paused = true
+      for (const [tempo, audioTempo] of [[120,85], [120,150], [94,150]]) {
+        lab.settings = { ...before, tempo, audioTempo, routes: {} }
+        card.requestUpdate()
+        await card.updateComplete
+        const face = card.shadowRoot.querySelector('.widget-preview')
+        const label = [...face.querySelectorAll('dt')].find(el => el.textContent === 'LFO tempo')
+        readings.push([face.querySelector('.widget-speed b').textContent, label.nextElementSibling.textContent])
+      }
+      return readings
+    } finally {
+      lab.settings = before
+      lab.sim.paused = paused
+      card.requestUpdate()
+      await card.updateComplete
+    }
+  })
+  assert.deepEqual(clocks, [['Paused', '120 BPM'], ['Paused', '120 BPM'], ['Paused', '94 BPM']])
   await search.fill('cliffs')
   await dialog.locator('[data-app="cliffz"]').hover()
   const cliffs = preview.locator('cliffz-studio')

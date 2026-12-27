@@ -1,3 +1,4 @@
+import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
@@ -27,8 +28,8 @@ function pitch(hz: number) {
 interface Gesture {
   id: number
   startY: number
-  mouth: number
-  register: number
+  mouth: GestureAxis
+  register: GestureAxis
   rail: boolean
   transposed: boolean
 }
@@ -119,24 +120,35 @@ export class ChantStudio extends InstrumentPanel {
     }
   }
 
-  private shape(mouth?: number, register?: number) {
+  private shape(mouth?: number, register?: number, event?: PointerEvent | KeyboardEvent) {
     const changes: { audioChantMouth?: number; audioChantRegister?: number } = {}
-    if (mouth !== undefined) changes.audioChantMouth = Math.max(0, Math.min(100, mouth))
-    if (register !== undefined) changes.audioChantRegister = Math.max(-12, Math.min(12, register))
+    if (mouth !== undefined) {
+      const value = Math.max(0, Math.min(100, mouth))
+      changes.audioChantMouth = this.drag?.mouth.move(value, this.own.audioChantMouth) ?? value
+    }
+    if (register !== undefined) {
+      const value = Math.max(-12, Math.min(12, register))
+      changes.audioChantRegister = this.drag?.register.move(value, this.own.audioChantRegister) ?? value
+    }
+    if (event) for (const key of ['audioChantMouth', 'audioChantRegister'] as const) {
+      const value = changes[key]
+      if (value === undefined || value === this.own[key]) continue
+      if (!this.manual.begin(event, key, this.own[key])) return
+      this.manual.move(key, value)
+    }
     this.editOwn(changes)
   }
   private start(event: PointerEvent) {
     if (this.drag || event.button !== 0 || !event.isPrimary) return
     const pad = event.currentTarget as HTMLElement
     pad.focus({ preventScroll: true })
-    this.gestures.capture(event, () => this.release())
+    this.gestures.capture(event, () => this.release(), this.cancel)
     this.drag = {
       id: event.pointerId, startY: event.clientY,
-      mouth: this.own.audioChantMouth, register: this.own.audioChantRegister,
+      mouth: new GestureAxis(this.own.audioChantMouth), register: new GestureAxis(this.own.audioChantRegister),
       rail: !!(event.target as Element).closest('.ruler'),
       transposed: false,
     }
-    window.addEventListener('blur', this.cancel)
     this.move(event)
   }
   private move(event: PointerEvent) {
@@ -148,12 +160,15 @@ export class ChantStudio extends InstrumentPanel {
     const vowel = 100 * (event.clientX - track.left) / track.width
     const delta = drag.rail ? 0 : Math.trunc((drag.startY - event.clientY) / 10)
     if (delta) drag.transposed = true
-    this.shape(Math.round(vowel), drag.transposed ? Math.round(drag.register + delta) : undefined)
+    this.shape(Math.round(vowel), drag.transposed ? Math.round(drag.register.start + delta) : undefined, event)
   }
   private release() {
     const drag = this.drag
+    if (drag) {
+      this.manual.end('audioChantMouth')
+      if (drag.transposed) this.manual.end('audioChantRegister')
+    }
     this.drag = undefined
-    window.removeEventListener('blur', this.cancel)
     const pad = this.renderRoot.querySelector('.pad')
     if (drag && pad?.hasPointerCapture(drag.id)) pad.releasePointerCapture(drag.id)
   }
@@ -161,7 +176,7 @@ export class ChantStudio extends InstrumentPanel {
     if (!this.drag) return
     const { mouth, register, transposed } = this.drag
     this.release()
-    this.shape(mouth, transposed ? register : undefined)
+    this.shape(mouth.cancel(this.own.audioChantMouth), transposed ? register.cancel(this.own.audioChantRegister) : undefined)
   }
   private end(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return
@@ -187,7 +202,7 @@ export class ChantStudio extends InstrumentPanel {
     }
     event.preventDefault()
     event.stopPropagation()
-    if (event.key !== 'Escape') this.shape(mouth, register)
+    if (!this.drag && event.key !== 'Escape') this.shape(mouth, register, event)
   }
 
   private pad() {

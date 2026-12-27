@@ -24,7 +24,7 @@ export async function checkLfoStudio(page) {
     updateWindowStyle(shell.style, defaults)
     const view = document.createElement('instrument-view')
     Object.assign(view, {
-      standalone: true, app: 'lfo', seconds: 1.625,
+      standalone: true, app: 'lfo', owner: {}, seconds: 1.625,
       readTime: () => view.seconds, playing: false, audible: false, edits: [],
     })
     view.renderAt = (time, base = view.base) => {
@@ -53,6 +53,14 @@ export async function checkLfoStudio(page) {
     await rack.waitFor()
     assert.equal(await rack.locator('.scope:visible').count(), 4)
     assert.equal(await view.evaluate(el => el.edits.length), 0)
+    const checkRate = async (id, text) => {
+      const lane = voice(id)
+      assert.equal(await lane.locator('.scope .readout b').innerText(), text)
+      assert.equal(await lane.locator('.rate precise-value output').innerText(), text)
+      assert.equal(await slider('Rate', lane).getAttribute('aria-valuetext'), text)
+    }
+    await checkRate('D', '0.075 Hz')
+    await checkRate('A', '0.25 Hz')
     const layout = async () => rack.evaluate(el => {
       const root = el.shadowRoot
       const patch = root.querySelector('lfo-patch').shadowRoot
@@ -68,6 +76,27 @@ export async function checkLfoStudio(page) {
     assert.ok(bounds.height <= 620, JSON.stringify(bounds))
     assert.deepEqual(bounds.overflow, [])
     await shell.screenshot({ path: '.cache/lfo-desktop.png' })
+
+    // Reloading a visit can reuse the exact same settings and pin arrays.
+    // Even a cached row must retire the old key before another step.
+    const visitChange = await view.evaluate(async el => {
+      const rack = el.shadowRoot.querySelector('lfo-rack')
+      const depth = [...rack.shadowRoot.querySelectorAll('flow-slider')].find(node => node.param === 'depthA')
+      const input = depth.shadowRoot.querySelector('input[type=range]')
+      let signal
+      el.addEventListener('hold-setting', ({ detail }) => { signal = detail.hold.signal }, { once: true })
+      const key = { key: 'ArrowRight', bubbles: true, composed: true }
+      input.dispatchEvent(new KeyboardEvent('keydown', key))
+      const taken = !!signal && !signal.aborted
+      el.owner = {}
+      await el.updateComplete
+      await rack.updateComplete
+      await depth.updateComplete
+      const released = signal?.aborted
+      input.dispatchEvent(new KeyboardEvent('keyup', key))
+      return [taken, released, depth.isConnected, depth.scene === el.owner]
+    })
+    assert.deepEqual(visitChange, [true, true, true, true])
 
     // Navigation can reveal a hidden envelope stage but cannot power it.
     const focused = await rack.evaluate(async el => {
@@ -101,6 +130,7 @@ export async function checkLfoStudio(page) {
     await rack.getByLabel('Exact value · Rate').fill('0.625')
     await rack.getByLabel('Exact value · Rate').press('Enter')
     assert.equal(await state('rateA'), 0.625)
+    await checkRate('A', '0.625 Hz')
     await button('Pin Rate', voice('A')).click()
     assert.ok(await view.evaluate(el => el.pins.includes('rateA')))
     await button('Unpin Rate', voice('A')).click()
@@ -146,6 +176,8 @@ export async function checkLfoStudio(page) {
     const rate = button('LFO A · Rate', voice('B'))
     await rate.click()
     assert.equal((await state('routes')).rateB, 1)
+    const b = voice('B')
+    assert.equal(await b.locator('.rate .live').innerText(), (await b.locator('.scope .readout b').innerText()).replace(' ', ''))
     await button('LFO C · Phase', voice('A')).click()
     assert.equal((await state('routes')).phaseA, 4)
     const rectA = await rate.boundingBox()
@@ -249,16 +281,103 @@ export async function checkLfoStudio(page) {
     await page.waitForTimeout(120)
     assert.equal(await screen(), still)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await rack.locator('.scope circle').first().waitFor({ state: 'attached' })
+    await profileDestinations(rack, false)
     await button('Fold LFO Studio', shell).click()
     await page.waitForTimeout(100)
     const hidden = await screen()
     await view.evaluate(el => { el.seconds = 6 })
     await page.waitForTimeout(120)
     assert.equal(await screen(), hidden)
+    await profileDestinations(rack, true)
+    // A live frame and a new settings object can arrive together. The
+    // folded rack should skip both and pick up the latest route on reveal.
+    const updates = await rack.evaluate(async el => {
+      let count = 0
+      const hook = { hostUpdated() { count++ } }
+      el.addController(hook)
+      try {
+        for (const routes of [{ mist: 1 }, { mist: 2 }]) {
+          el.settings = { ...el.settings, routes }
+          el.live = { ...el.settings, mist: 21 }
+          await el.updateComplete
+        }
+        return count
+      } finally {
+        el.removeController(hook)
+      }
+    })
+    assert.equal(updates, 0)
+    assert.equal(await rack.locator('.route').count(), 0)
+    await rack.evaluate(el => {
+      const patch = el.shadowRoot.querySelector('lfo-patch')
+      const first = { hostUpdated() {
+        patch.removeController(first)
+        el.firstRows = [...patch.shadowRoot.querySelectorAll('.route')].map(button => button.ariaLabel)
+      } }
+      patch.addController(first)
+    })
+    await shell.evaluate(el => el.expand())
+    await rack.getByRole('button', { name: /Go to Mist density · LFO B/ }).waitFor()
+    assert.deepEqual(await rack.evaluate(el => el.firstRows), ['Go to Mist density · LFO B +100%'])
+    assert.equal(await rack.locator('.route').count(), 1)
     console.log('LFO Studio · four scopes, knobs, ADSR, pinning, routing, clock and narrow layouts passed')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(viewport)
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
   }
+}
+
+// A reused button alone cannot prove that its destination was not rebuilt.
+// Count reads of one mapping alongside actual rack renders, without timing gates.
+async function profileDestinations(rack, folded) {
+  const rows = await rack.evaluate(async el => {
+    const patch = el.shadowRoot.querySelector('lfo-patch')
+    const before = { settings: el.settings, live: el.live }
+    const others = window.mappable.filter(k => k !== 'flow').slice(0, 47)
+    let reads = 0, renders = 0
+    const hook = { hostUpdated() { renders++ } }
+    const routeRanges = new Proxy({}, { get(_, key) { if (key === 'flow') reads++ } })
+    const update = async (settings, n) => {
+      el.settings = settings
+      el.live = { ...settings, flow: n }
+      await el.updateComplete
+      await patch.updateComplete
+    }
+    const rows = []
+    el.addController(hook)
+    try {
+      for (const count of [0, 48]) {
+        const routes = count ? { flow: 1, ...Object.fromEntries(others.map(k => [k, 2])) } : {}
+        let settings = { ...window.model.defaults, routes, routeRanges }
+        await update(settings, 0)
+        for (const type of ['live', 'unrelated', 'routing']) {
+          reads = renders = 0
+          const start = performance.now()
+          for (let n = 1; n <= 4; n++) {
+            if (type === 'unrelated') settings = { ...settings, audioPad: n }
+            if (type === 'routing') settings = { ...settings, routes: n % 2 ? { ...routes, flow: 4 } : routes }
+            await update(settings, n)
+          }
+          rows.push({ count, type, reads, renders, ms: performance.now() - start,
+            shown: patch.shadowRoot.querySelectorAll('.route').length })
+        }
+      }
+      return rows
+    } finally {
+      el.removeController(hook)
+      Object.assign(el, before)
+      await el.updateComplete
+      await patch.updateComplete
+    }
+  })
+  for (const row of rows) {
+    const reason = JSON.stringify({ folded, ...row })
+    assert.equal(row.renders, folded ? 0 : 4, reason)
+    assert.equal(row.reads, folded || row.type !== 'routing' ? 0 : row.count ? 4 : 2, reason)
+    assert.equal(row.shown, folded ? 0 : row.count, reason)
+  }
+  console.log('LFO', folded ? 'folded' : 'visible',
+    rows.map(r => r.type + '/' + r.count + ' ' + r.ms.toFixed(1) + 'ms').join(' · '))
 }

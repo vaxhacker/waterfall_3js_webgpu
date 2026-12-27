@@ -28,6 +28,16 @@ export type SpectraPalette = keyof typeof palettes
 type Ink = CanvasRenderingContext2D
 type Ramp = typeof palettes[SpectraPalette]
 export type Probe = { x: number, y: number }
+
+/** The trace excludes the axis labels. Use layout pixels for both painting
+ * and picking, even when the window is being scaled on screen. */
+export function plotArea(canvas: HTMLCanvasElement) {
+  const width = canvas.clientWidth, height = canvas.clientHeight
+  const x0 = 40, y0 = 12
+  const w = width - x0 - 19, h = height - y0 - 29
+  return { width, height, x0, y0, w, h, visible: w > 0 && h > 0 }
+}
+
 // Concentrate colour changes in the narrowband range of ordinary mixes.
 // The on-screen legend uses these same dB positions.
 const stops = [0, .37, .54, .64, .74, 1]
@@ -124,10 +134,10 @@ export class SpectraPlot {
     return this.raster
   }
 
-  draw(canvas: HTMLCanvasElement, view: SpectraView, palette: SpectraPalette, frame?: SpectraFrame,
-    probe?: Probe, reduced = false) {
+  draw(canvas: HTMLCanvasElement, area: ReturnType<typeof plotArea>, view: SpectraView,
+    palette: SpectraPalette, frame?: SpectraFrame, probe?: Probe, reduced = false) {
     const c = canvas.getContext('2d')!
-    const width = canvas.clientWidth, height = canvas.clientHeight
+    const { width, height, x0, y0, w, h } = area
     if (!width || !height) return ''
     const ratio = Math.min(2, devicePixelRatio || 1)
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -136,12 +146,11 @@ export class SpectraPlot {
     }
     c.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
     c.clearRect(0, 0, width, height)
+    if (!area.visible) return ''
     c.font = '11px ui-monospace, monospace'
     c.lineJoin = 'round'
     c.textBaseline = 'middle'
     const ink = palettes[palette], left = ink[3], right = ink[4]
-    const x0 = 40, y0 = 12
-    const w = width - x0 - 19, h = height - y0 - 29
     const rows = frame?.history.rows(steps, reduced ? .17 : .066)
     const a = probe?.x ?? .5, b = probe?.y ?? .5
     const bin = Math.min(bands - 1, Math.floor(a * bands))

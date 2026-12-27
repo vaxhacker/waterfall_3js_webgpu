@@ -24,11 +24,14 @@ export class TextureStudio extends InstrumentPanel {
   declare watchVideo?: VideoFeed
   declare live?: Settings
   private displayed: Parameter[] = []
-  private drag?: { id: number; look: Settings['look']; layout: ReturnType<typeof textureDials> }
+  private drag?: { ids: Set<number>; look: Settings['look']; layout: ReturnType<typeof textureDials> }
 
   constructor() {
     super()
     videoPreview(this)
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene') || this.drag && this.drag.look !== this.settings?.look) delete this.drag
   }
   override disconnectedCallback() {
     delete this.drag
@@ -48,12 +51,14 @@ export class TextureStudio extends InstrumentPanel {
   // gesture has finished, so the knob being turned stays under the pointer.
   private holdLayout(e: PointerEvent) {
     const input = e.composedPath()[0]
-    if (!e.isPrimary || e.button !== 0 || !(input instanceof HTMLInputElement) || input.type !== 'range') return
-    this.drag = { id: e.pointerId, look: this.settings.look, layout: textureDials(this.settings) }
+    if (!(input instanceof HTMLInputElement) || input.type !== 'range' || !input.hasPointerCapture(e.pointerId)) return
+    this.drag ??= { ids: new Set(), look: this.settings.look, layout: textureDials(this.settings) }
+    this.drag.ids.add(e.pointerId)
+    this.gestures.watch(e, () => this.releaseLayout(e))
   }
 
   private releaseLayout(e: PointerEvent) {
-    if (this.drag?.id !== e.pointerId) return
+    if (!this.drag?.ids.delete(e.pointerId) || this.drag.ids.size) return
     delete this.drag
     this.requestUpdate()
   }
@@ -111,7 +116,7 @@ export class TextureStudio extends InstrumentPanel {
                 if (e.detail !== s.look) this.tune({ look: e.detail })
               }}></face-picker>
           </div>
-          <preset-picker instant compact subject="Texture" .settings=${s} .bank=${appBanks.textures}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject="Texture" .settings=${s} .bank=${appBanks.textures}></preset-picker>
           ${materialStrip(live)}
           <button class="cinematic" type="button" title="Open Cinematic in Performance"
             @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
@@ -119,7 +124,7 @@ export class TextureStudio extends InstrumentPanel {
         <figure class="surface">
           <figcaption>Surface <span>↔ Scale ${live.textureScale.toFixed(2)}× &nbsp; ↕ Relief ${live.relief.toFixed(2)}×</span></figcaption>
           <div class="glass-tube">
-            <texture-sample .settings=${live} .scale=${s.textureScale} .relief=${s.relief}></texture-sample>
+            <texture-sample .scene=${this.scene} .settings=${live} .scale=${s.textureScale} .relief=${s.relief}></texture-sample>
           </div>
         </figure>
         <figure class="result" data-tip=${stage

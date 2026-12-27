@@ -6,7 +6,8 @@ import { audiowarmer } from './audiowarmer-design'
 import { color, colorMix, colorPower, isColor } from './color-design'
 import { gate } from './gate-design'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
-import { defaults, type Settings } from './settings'
+import { automated } from './macros'
+import { defaults, type Parameter, type Settings } from './settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
 
@@ -21,7 +22,7 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
   const saved = s.effectChains?.[id]
   if (saved) return saved
   const keys = deviceKeys(id)
-  const routed = (key: keyof Settings) => !!s.routes?.[key as keyof Settings['routes']]
+  const routed = (key: Parameter) => automated(s, key)
   return effectOrder(s, id).filter((effect) => {
     switch (effect) {
       case 'Tape':

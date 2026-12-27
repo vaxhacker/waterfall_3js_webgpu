@@ -485,3 +485,94 @@ test('Undo after Cancel cannot raise the master to the level in a muted shared s
     assert.deepEqual([app.base.audioLevel, lab.ownLevel], [0, 0])
   }
 })
+
+test('a glide keeps its control when an A/B preview is cancelled in the same frame', () => {
+  for (const wait of [false, true]) {
+    const app = launch(m)
+    const { shell, lab } = app
+    const before = app.base.bloom
+    shell.glides.start(new Map([['bloom', { to: 143, seconds: .4 }]]))
+    const held = () => shell.drivers.above('tour')?.has('bloom') ?? false
+    assert.ok(held())
+    shell.openMix()
+    lab.crossfader.seek(.7)
+    shell.syncMix()
+    app.tune({ mist: 12 })
+    assert.ok(!held(), 'the glide must stay off the preview deck')
+    if (wait) app.tick(.1)
+    shell.finishMix('cancel')
+    assert.equal(held(), !wait)
+    app.run(.6, .05)
+    assert.equal(app.base.bloom, wait ? before : 143)
+    assert.ok(!held())
+  }
+})
+
+test('a routed slider held across tour stops still owns the final scene until release', () => {
+  const tour = trial(m, { hold: 1, out: 0, back: 0, loop: false, more: { routes: { mist: 1 } } })
+  const app = launch(m, { tour })
+  const hand = app.grab('mist')
+  app.shell.jumpToCue(1)
+  app.update()
+  hand.move(158)
+  app.run(2.2, .05)
+  assert.equal(app.tour, null)
+  assert.ok(hand.held)
+  assert.equal(app.base.mist, 158)
+  assert.ok(app.shell.inHand?.has('mist'))
+  assert.equal(m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain).mist, 158)
+  hand.release()
+  assert.ok(!app.shell.inHand?.has('mist'))
+})
+
+test('cancelling a requested scene before it draws cannot revive a previous glide', () => {
+  for (const action of ['edit', 'stop']) {
+    const app = launch(m)
+    const { shell } = app
+    const original = app.base.bloom
+    shell.glides.start(new Map([['bloom', { to: 143, seconds: .4 }]]))
+    const held = () => shell.drivers.above('tour')?.has('bloom') ?? false
+    assert.ok(held())
+    shell.morphTo(2, options)
+    app.update()
+    assert.equal(held(), false)
+    if (action === 'stop') shell.stopTour()
+    else app.tune({ mist: 12 })
+    app.update()
+    assert.equal(held(), false, action)
+    app.run(.6, .05)
+    assert.equal(app.base.bloom, original, action)
+    assert.equal(shell.glides.targets.size, 0)
+  }
+})
+
+test('Undo on a replacement tour never brings a glide from the previous player back', () => {
+  const app = launch(m, { tour: trial(m) })
+  const { shell } = app
+  shell.glides.start(new Map([['bloom', { to: 143, seconds: 2 }]]))
+  app.run(.1, .05)
+  const before = app.base.bloom
+  const other = { ...trial(m, { scenes: [11, 12, 13] }), name: 'New tour' }
+  shell.playTour(other)
+  app.update()
+  assert.equal(app.tour.tour.name, other.name)
+  assert.equal(shell.drivers.above('tour')?.has('bloom') ?? false, false)
+  app.undo()
+  assert.equal(app.tour, null)
+  assert.equal(shell.drivers.above('tour')?.has('bloom') ?? false, false)
+  app.run(2.2, .1)
+  assert.equal(app.base.bloom, before)
+})
+
+test('Undo that only stops a tour keeps a glide begun in that tour', () => {
+  const app = launch(m)
+  const { shell } = app
+  shell.playTour(trial(m))
+  app.update()
+  shell.glides.start(new Map([['bloom', { to: 143, seconds: .4 }]]))
+  app.undo()
+  assert.equal(app.tour, null)
+  assert.ok(shell.drivers.above('tour')?.has('bloom'))
+  app.run(.6, .05)
+  assert.equal(app.base.bloom, 143)
+})

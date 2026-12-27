@@ -1,7 +1,7 @@
 import { PanelOutput } from './panel-output'
 import { html, nothing, type TemplateResult } from 'lit'
 import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
-import { busAudible, mixKey } from '../sim/mixer'
+import { insertBlock } from './channel-status'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import './face-picker'
@@ -56,11 +56,7 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
     if (isReturn(id)) {
       const reason = returnStatus(s, id)
       if (reason && reason !== 'Sources off' && reason !== 'No open sends') return reason
-    } else if (id !== 'Master') {
-      if (!busAudible(s, id)) return s[mixKey(id, 'Mute')] >= .5 ? 'Strip muted' : 'Other strip soloed'
-      if (Math.max(s[mixKey(id, 'Dry')], s[mixKey(id, 'TapeA')], s[mixKey(id, 'TapeB')]) <= -60)
-        return 'Dry and sends off'
-    }
+    } else return insertBlock(s, id)
     return ''
   }
 
@@ -84,7 +80,7 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
       if (index >= 0) this.pick(key, index)
     }
     return html`<face-picker .label=${label} .setting=${field} .hint=${this.design.advice[key]}
-      .value=${options[Math.round(this.settings[field])]?.id} .options=${options} .preview=${preview}
+      .value=${options[Math.round(this.writtenDials[field])]?.id} .options=${options} .preview=${preview}
       @focusin=${() => emit(this, 'focus-mix', field)} @choose=${choose}></face-picker>`
   }
   protected model<T extends string>(key: Key, menu: ModelMenu<T>) {
@@ -95,7 +91,7 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
     </div>`
   }
   protected pictures(key: Key, options: readonly PictureOption[],
-    value = String(Math.round(this.settings[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {
+    value = String(Math.round(this.writtenDials[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {
     const field = this.keys[key], label = this.design.controls[key][0]
     return html`<div class="pictures">
       <picture-choice .options=${options} .value=${value} .label=${label}
@@ -106,7 +102,7 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
   }
   protected latch(key: Key, route?: string) {
     const field = this.keys[key], label = this.design.controls[key][0], hint = this.design.advice[key]
-    const on = this.settings[field] >= .5
+    const on = this.writtenDials[field] >= .5
     return html`<div class="latch">
       <button type="button" data-setting=${field} aria-pressed=${on} aria-label=${label}
         data-tip=${hint} aria-description=${hint} @click=${() => this.pick(key, +!on)}>${label}</button>
@@ -115,7 +111,7 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
   }
   protected strip(label: string, presets?: Programs, end: TemplateResult | typeof nothing = nothing) {
     const key = this.powerKey, field = this.keys[key]
-    return html`<device-strip .label=${label} .field=${field} .enabled=${!this.bypassed}
+    return html`<device-strip .label=${label} .field=${field} .enabled=${this.writtenDials[field] < .5}
       .hint=${this.design.advice[key]} .settings=${this.base ?? this.settings}
       .recipes=${presets && programsFor(this.track, presets)}
       @power-change=${(e: CustomEvent<boolean>) => this.pick(key, +!e.detail)}>
