@@ -52,7 +52,7 @@ header {
   grid-column: 2;
   min-width: 0;
   display: grid;
-  gap: 11px;
+  gap: 6px;
 }
 h2 {
   font: 700 20px/1 var(--mono);
@@ -227,6 +227,7 @@ output {
   color: var(--aqua);
 }
 @container textures (min-width: 890px) {
+  .material :where(.controls:has(> :nth-child(8))) .dial { --knob: 50px; }
   .panel[data-short] { flex-direction: row; }
   .panel[data-short] .dial { --knob: 38px; }
   .panel:not([data-short]) .material { --label-height: 29px; }

@@ -172,7 +172,7 @@ export async function checkTextureDevice(page) {
     assert.equal(await read('gravity'), 6.7)
     assert.equal((await read('routes')).textureScale, 17)
 
-    for (const width of [900, 880, 765, 650, 555, 468, 390, 320, 270, 245]) {
+    for (const width of [900, 890, 880, 765, 761, 656, 650, 555, 468, 446, 390, 341, 320, 270, 245]) {
       const result = await host.evaluate(async (view, width) => {
         view.style.width = `${width}px`
         view.theme(width <= 650 ? 'Windows 3.11' : 'Lagoon')
@@ -180,8 +180,10 @@ export async function checkTextureDevice(page) {
         const root = panel.shadowRoot
         const failures = []
         let height = 0
-        for (const look of ['Ultra photorealistic','Elden Ring','Pulse','Anime','Comic ink','N64']) {
-          view.settings = view.base = {...view.base, look}
+        const bed = view.base.bed
+        const looks = ['Ultra photorealistic','Photorealistic','Elden Ring','PlayStation','Voxel','Pulse','Anime','Comic ink','N64']
+        for (const look of looks) {
+          view.settings = view.base = { ...view.base, look, bed: look === 'Photorealistic' ? 'Glacial ice' : bed }
           await view.updateComplete
           await panel.updateComplete
           const dials = [...root.querySelectorAll('flow-slider')]

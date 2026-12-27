@@ -134,7 +134,7 @@ export class TextureStudio extends InstrumentPanel {
           </div>
         </figure>
       </div>
-      <div class="panel" ?data-short=${mode.length > 0 && mode.length <= 3}
+      <div class="panel" ?data-short=${mode.length > 0 && mode.length <= 3 && finish.length + mode.length <= 9}
         @focusin=${this.revealFocus} @pointerdown=${this.holdLayout}
         @lostpointercapture=${this.releaseLayout} @pointercancel=${this.releaseLayout} @pointerup=${this.releaseLayout}>
         ${this.bank('Material finish', finish, 'material')}
