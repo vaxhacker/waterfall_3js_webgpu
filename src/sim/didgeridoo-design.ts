@@ -80,11 +80,14 @@ export function tongueBand(vowel: number) {
   return 950 + 12 * vowel
 }
 
-/** Normalized vowel and lip controls. A soft knee above 17.5 dB keeps
- * the upper ee resonance moving without letting it whistle over the bore. */
+/** Normalized vowel and lip controls. Keep the uncompressed presets
+ * through Cheek swell (18.03 dB). Ease the upper ee boost towards 19 dB
+ * with unit slope at the knee and usable travel even at full lip tension. */
 export function tongueBoost(vowel: number, lips: number) {
   const db = 11 + 10 * vowel + 3 * lips
-  return db <= 17.5 ? db : 17.5 + 1.5 * Math.tanh((db - 17.5) / 1.5)
+  const knee = 18.1, room = 19 - knee
+  const excess = db - knee
+  return excess <= 0 ? db : knee + room * excess / (room + excess)
 }
 
 /** Even spacing with a changing stress pattern. Use absolute sixteenths so
