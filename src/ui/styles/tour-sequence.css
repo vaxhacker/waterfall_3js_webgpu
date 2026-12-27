@@ -258,6 +258,12 @@ scene-thumb {
   padding-inline: 3px;
   border-inline: 2px solid #103946;
 }
+.camera span.recorded {
+  inset-inline: 0;
+  background: #0b4439;
+  color: #baffd6;
+  letter-spacing: .06em;
+}
 .join,.tail {
   bottom: 0;
   height: var(--lane);

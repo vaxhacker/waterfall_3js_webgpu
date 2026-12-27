@@ -1,4 +1,5 @@
 import { ControlFrame } from './controls/control-frame'
+import { PathClock } from './sim/path-clock'
 import { navigate } from './controls/navigation'
 import { GeometryBudget, loadGeometry, originalScale, saveGeometry, type GeometryOptions } from './sim/geometry-detail'
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
@@ -244,6 +245,8 @@ export class Lab {
   index = 0
   crossfader: Crossfader | undefined
   readonly keys = new Map<string, number>()
+  readonly paths = new PathClock()
+  releasePath = () => {}
   pilot?: import('./sim/pathfinder').Flight
   readControls?: (now: number) => void
   json() {
@@ -1807,8 +1810,11 @@ export class Lab {
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
+      if (this.paths.current && (this.keys.size || this.camera.auto)) this.releasePath()
       const pilot = this.pilot
-      const moving = pilot ? pilot.advance(elapsed, this.sim.terrain) : navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
+      const playback = this.paths.current
+      const moving = pilot ? pilot.advance(elapsed, this.sim.terrain)
+        : !playback && navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1849,7 +1855,8 @@ export class Lab {
         // The LFO may have got there in these steps.
         this.keepLand(live)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
-        pilot?.project(this.camera)
+        const shot = pilot ?? playback
+        shot?.project(this.camera)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
         if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
@@ -2073,6 +2080,7 @@ export class Lab {
     this.pointers.get(e.pointerId)!.set(e.clientX, e.clientY, 0)
     if (this.pointers.size >= 2) {
       const dist = this.distance()
+      this.releasePath()
       this.view.zoom((this.pinch - dist) * 3)
       this.pinch = dist
     } else if (this.drag) {
@@ -2082,6 +2090,7 @@ export class Lab {
       if (drag.action === 'Orbit' || drag.action === 'pan') {
         const dx = e.clientX - drag.x,
           dy = e.clientY - drag.y
+        this.releasePath()
         if (drag.action === 'Orbit') this.view.orbitBy(dx, dy)
         else this.view.panBy(dx, dy)
         drag.x = e.clientX
@@ -2170,6 +2179,7 @@ export class Lab {
     // A trackpad pinch arrives as Ctrl and small wheel steps. Follow the
     // fingers, but never by more than one notch of a wheel at a time.
     const pinch = e.ctrlKey && Math.abs(e.deltaY) < 100
+    this.releasePath()
     this.view.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
     this.invalidate()
   }

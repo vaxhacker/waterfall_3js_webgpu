@@ -5,13 +5,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/sim/pathfinder'
+    export { pathPending, savedPath, scenePath } from './src/path-store'
+    export { PathClock } from './src/sim/path-clock'
     export { PilotControls } from './src/controls/pilot'
     export { CameraRig } from './src/sim/camera'
     export { defaults } from './src/sim/settings'` },
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
+const { pathPending, savedPath, scenePath, PathClock, CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const start = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
@@ -131,4 +133,65 @@ test('pilot input waits for neutral, fires once, learns swaps and releases an un
   p.device.release({key:'r',code:'KeyR'})
   sample()
   assert.deepEqual(events, ['Record','Record'])
+})
+
+test('the tour clock seeks both directions and holds the end of short recordings', () => {
+  const clock = new PathClock(), visit = {}
+  const path = [start, { ...start, x: 4, t: 2 }]
+  for (const t of [0, 1.75, 1.75, .25, 12]) {
+    clock.update(visit, path, 100, t)
+    assert.equal(clock.current.eye.x, Math.min(4, t * 2))
+    assert.equal(clock.current.time, Math.min(t, 2))
+  }
+})
+
+test('early exit holds the frame reached and starts the other camera at zero, even on a repeat', () => {
+  const clock = new PathClock(), path = [start, { ...start, x: 4, t: 2 }]
+  clock.update({}, path, 0, .25)
+  const left = clock.current.eye
+  assert.equal(left.x, .5)
+  const right = clock.transition(path, false)
+  assert.deepEqual(right, start)
+  assert.equal(clock.current.eye, left)
+  assert.deepEqual(clock.transition(undefined, true), start)
+  assert.deepEqual(clock.current.eye, start)
+  clock.update({}, path, 1, .01)
+  assert.equal(clock.current.time, .01)
+  assert.equal(clock.transition(undefined, false), undefined)
+  clock.transition(undefined, true)
+  assert.equal(clock.current, undefined)
+})
+
+test('a standalone path loops until manual input, then starts afresh on a new visit', () => {
+  const clock = new PathClock(), visit = {}
+  const path = [start, { ...start, x: 4, t: 2 }]
+  clock.update(visit, path, 3)
+  assert.equal(clock.current.time, 0)
+  clock.update(visit, path, 2.25)
+  assert.equal(clock.current.time, .25)
+  clock.release(visit)
+  clock.update(visit, path, .1)
+  assert.equal(clock.current, undefined)
+  clock.update({}, path, .1)
+  assert.equal(clock.current.time, 0)
+})
+
+test('a stalled local read releases the tour and cannot take over when it finally completes', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  const tx = { objectStore: () => ({ get: () => ({ result: [start, { ...start, t: 2 }] }) }) }
+  const open = { result: { transaction: () => tx, close() {} } }
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open: () => open } })
+  try {
+    const read = scenePath('Stalled')
+    assert.equal(pathPending('Stalled'), true)
+    await assert.rejects(read, /timed out/)
+    assert.equal(pathPending('Stalled'), false)
+    open.onsuccess()
+    tx.oncomplete()
+    await Promise.resolve()
+    assert.equal(savedPath('Stalled'), undefined)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'indexedDB', previous)
+    else delete globalThis.indexedDB
+  }
 })

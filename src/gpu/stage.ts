@@ -3,6 +3,7 @@ import type { Exposure } from '../sim/photo'
 import type { DisplayPass } from './reconstruction'
 import { DeviceBudget } from '../sim/device-budget'
 import { incomingDimensions } from '../sim/performance'
+import { projectFrame, type Frame as CameraFrame } from '../sim/pathfinder'
 import { CameraRig } from '../sim/camera'
 import { Simulation } from '../sim/dynamics'
 import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
@@ -35,6 +36,7 @@ export class Stage {
   scored = false
   fixedRays = false
   constructor(private readonly budget = new DeviceBudget()) {}
+  incomingPose: CameraFrame | undefined
   camera = new CameraRig()
   sim = new Simulation()
   // Both visible worlds read the same detector. Only the active simulation
@@ -474,6 +476,7 @@ export class Stage {
         next.camera.advance(elapsed, state, stationary)
         next.camera.update(destination.width / destination.height, state.fov, offset, state, partner.terrain, partner)
       }
+      if (this.incomingPose) projectFrame(next.camera, this.incomingPose)
       const secondCamera = film ? next.camera.exposure(film.plan,film.offset) : next.camera
       if (frame.coverage) {
         if (this.near) this.releaseSwitcher()

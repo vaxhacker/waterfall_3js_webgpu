@@ -8,7 +8,7 @@ import { Flight, centered, duration, neutral, type Sticks, type Track } from '..
 import { emit } from './events'
 import type { Terrain } from '../sim/terrain'
 import { FlightChart } from './flight-chart'
-import { scenePath } from './path-store'
+import { scenePath } from '../path-store'
 import type { StudioWindow } from './studio-window'
 import panel from './samples/pilot.webp'
 import style from './styles/pathfinder.css'
@@ -28,8 +28,9 @@ export type PilotSession = {
 class PathfinderStudio extends LitElement {
   static override styles = style
   static override properties = {
-    rig: { attribute: false }, readTerrain: { attribute: false }, sceneName: {}, preview: { type: Boolean },
+    pathClock: { attribute: false }, rig: { attribute: false }, readTerrain: { attribute: false }, sceneName: {}, preview: { type: Boolean },
   }
+  declare pathClock?: import('../sim/path-clock').PathClock
   declare rig?: CameraRig
   declare readTerrain?: () => Terrain
   private readonly chart = new FlightChart()
@@ -46,8 +47,17 @@ class PathfinderStudio extends LitElement {
   private elapsed = 0
   private pilotEnabled = true
   private get flight() { return this.session?.flight }
+  private get display() { return this.flight ?? this.pathClock?.current }
+  private refresh = () => {
+    if (this.checkVisibility()) this.requestUpdate()
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.pathClock) this.pathClock.watch = this.refresh
+  }
 
   protected override willUpdate(changes: Map<PropertyKey, unknown>) {
+    if (changes.has('pathClock') && this.pathClock) this.pathClock.watch = this.refresh
     if (changes.has('sceneName') && !this.preview) {
       this.exit()
       this.scene = this.sceneName ?? ''
@@ -100,6 +110,10 @@ class PathfinderStudio extends LitElement {
     this.requestUpdate()
     return flight
   }
+  private exitAuto() {
+    emit(this, 'pilot-stop', null)
+    this.requestUpdate()
+  }
   private exit() {
     if (!this.session) return
     this.session.flight.stop()
@@ -113,6 +127,7 @@ class PathfinderStudio extends LitElement {
   }
   override disconnectedCallback() {
     this.exit()
+    if (this.pathClock?.watch === this.refresh) delete this.pathClock.watch
     super.disconnectedCallback()
   }
   private readonly updatePilot = (dt: number, enabled: boolean, zone: number) => {
@@ -138,6 +153,10 @@ class PathfinderStudio extends LitElement {
     }
   }
   private command = (a: PilotAction) => {
+    if (a === 'Brake' && !this.flight && this.pathClock?.current) {
+      this.exitAuto()
+      return
+    }
     const f = this.flight ?? this.enter()
     if (!f) return
     switch (a) {
@@ -183,14 +202,15 @@ class PathfinderStudio extends LitElement {
     return true
   }
   private instruments() {
-    const f = this.flight, p = f?.eye
+    const f = this.display, p = f?.eye
     const ground = this.preview ? undefined : this.readTerrain?.()
     const degrees = 180 / Math.PI
     const heading = Math.round(360 - (p?.yaw ?? 0) * degrees) % 360
-    const time = f?.take || f?.playing ? f.time : duration(this.track)
+    const length = duration(f?.track ?? this.track)
+    const time = f?.take || f?.playing ? f.time : length
     const mode = f?.take ? '● REC' : f?.playing ? '▶ PLAY' : f ? 'FLY' : 'STBY'
     return html`<div class="hud">
-      <div class="survey">${ground ? this.chart.draw(ground, f, this.track) : nothing}</div>
+      <div class="survey">${ground ? this.chart.draw(ground, f, f?.track ?? this.track) : nothing}</div>
       <div class="data">
         <strong class=${f?.take ? 'hot' : ''}>${mode}</strong>
         <output>${timecode(time)}</output>
@@ -198,7 +218,7 @@ class PathfinderStudio extends LitElement {
         <span>ALT <b>${p ? p.y.toFixed(1) : '—'} m</b></span>
         <span>FOV <b>${p ? Math.round(p.fov) : '—'}°</b></span>
       </div>
-      <div class="tape"><i style="width:${f?.take ? time/3 : this.track ? time/duration(this.track)*100 : 0}%"></i></div>
+      <div class="tape"><i style="width:${f?.take ? time/3 : length ? time/length*100 : 0}%"></i></div>
     </div>`
   }
   private meter() {
@@ -270,30 +290,31 @@ class PathfinderStudio extends LitElement {
     </div>`
   }
   protected override render() {
-    const f = this.flight, testing = this.pad.testing
+    const f = this.display, testing = this.pad.testing
+    const touring = !!this.pathClock?.touring
     const replay = !!f?.playing
     const sticks = (replay ? f?.eye.sticks : f?.sticks) ?? centered
-    const busy = !!(f?.take || f?.playing)
+    const busy = touring || !!(this.flight?.take || this.flight?.playing)
     return html`<article>
       <div class="panel" style="background-image:url(${panel})">
         <div class="screen">${testing ? this.controls() : this.instruments()}</div>
         <div class="modes">
-          <button aria-pressed=${!!f && !testing} ?disabled=${busy}
+          <button aria-pressed=${!!this.flight && !testing} ?disabled=${busy}
             @click=${() => testing ? this.command('Controls') : this.enter()}>Fly</button>
           <button aria-label="Pilot controls" aria-pressed=${testing} ?disabled=${busy}
             @click=${() => this.command('Controls')}>Pad</button>
-          <button aria-label="Release camera" ?disabled=${!f || busy} @click=${this.exit}>Off</button>
+          <button aria-label="Release camera" ?disabled=${!f || busy} @click=${() => this.flight ? this.exit() : this.exitAuto()}>Off</button>
         </div>
         <div class="transport">
           <button class="rec" aria-label="Record flight" aria-pressed=${!!f?.take}
-            ?disabled=${testing || !!f?.playing} @click=${() => this.command('Record')}>● Rec</button>
-          <button ?disabled=${!busy} @click=${() => this.command('Brake')}>■ Stop</button>
+            ?disabled=${touring || testing || !!this.flight?.playing} @click=${() => this.command('Record')}>● Rec</button>
+          <button ?disabled=${touring || !(f?.playing || f?.take)} @click=${() => this.command('Brake')}>■ Stop</button>
           <button ?disabled=${testing || !this.track || busy} @click=${() => this.command('Play')}>▶ Play</button>
         </div>
       </div>
       ${testing ? this.padSettings() : html`
         <div class="legend" role="status">${f?.take ? 'Recording · Stop to save this scene’s path' :
-          f?.playing ? 'Playing recorded path' : this.status || (this.track ? 'REC replaces this scene’s path' : 'Fly to explore · REC to start a path')}</div>
+          touring ? (f ? 'Tour · PATHFINDER' : 'Tour · Scene camera') : f?.playing ? 'Playing recorded path' : this.status || (this.track ? 'REC replaces this scene’s path' : 'Fly to explore · REC to start a path')}</div>
         ${f ? html`<div class="sticks" ?data-replay=${replay}>
           ${this.joystick(false, sticks, replay)}<b>MOVE</b>
           <div>${(['Climb','Descend'] as const).map((action, i) => html`<button aria-label=${action} ?disabled=${replay} ?data-active=${i ? sticks[4] < 0 : sticks[4] > 0}

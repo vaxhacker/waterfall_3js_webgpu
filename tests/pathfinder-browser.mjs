@@ -1,5 +1,6 @@
 // Run after npm run build. Use --headed on machines where headless Chrome
 // cannot composite a WebGPU canvas into a screenshot.
+import { checkPathTours } from './pathfinder-tours.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
@@ -129,7 +130,9 @@ try {
   await page.evaluate(() => { window.pad.axes[2] = 0 })
   await button('Fly').click()
   await button('Record flight').click()
-  await pilot(el => el.flight.time > .25)
+  await page.keyboard.down('d')
+  await pilot(el => el.flight.time > .45)
+  await page.keyboard.up('d')
   await button('■ Stop').click()
   await pilot(el => el.status.startsWith('Path saved'))
   const replacement = await ui.evaluate(el => el.track)
@@ -155,6 +158,7 @@ try {
   await app.getByRole('button', { name: 'Next preset', exact: true }).first().click()
   await pilot(el => el.scene !== 'Hidden Sanctuary')
   assert.equal(await ui.evaluate(el => el.track), undefined)
+  const second = await ui.evaluate(el => el.scene)
   await button('Record flight').click()
   await pilot(el => el.flight?.time > .2)
   await button('■ Stop').click()
@@ -162,11 +166,12 @@ try {
   await app.getByRole('button', { name: 'Previous preset', exact: true }).first().click()
   await pilot(el => el.scene === 'Hidden Sanctuary' && el.track && !el.flight)
   assert.deepEqual(await ui.evaluate(el => el.track), replacement)
+  await checkPathTours(page, app, shell, shot, second)
   assert.deepEqual(errors, [])
   console.log('PATHFINDER passed')
 } catch (error) {
   await shot('failure')
-  console.log(await ui.evaluate(el => [el.status, el.scene, !!el.flight, el.pad.device.status]).catch(() => errors))
+  console.log(await app.evaluate(el => [el.lab.index, el.tour?.position, el.tour?.elapsedHold, el.lab.paths.current?.time, el.track.active, el.lab.sim.paused]).catch(() => errors))
   throw error
 } finally {
   await browser.close()

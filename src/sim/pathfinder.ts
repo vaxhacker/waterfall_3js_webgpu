@@ -24,6 +24,7 @@ export function validTrack(v: unknown): v is Track {
     p && [p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.t, p.fov].every(Number.isFinite) &&
     (p.sticks === undefined || (Array.isArray(p.sticks) && p.sticks.length === 5 &&
       p.sticks.every((v: number) => Number.isFinite(v) && Math.abs(v) <= 1))) &&
+    Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1000 && p.t <= 300 &&
     p.fov > 0 && p.fov < 180 && (i ? p.t > v[i - 1].t : p.t === 0))
 }
 
@@ -58,16 +59,7 @@ export class Flight {
 
   constructor(public eye: Frame, public track?: Track) {}
 
-  project(rig: CameraRig) {
-    const { camera } = rig
-    const p = this.eye
-    camera.position.set(p.x, p.y, p.z)
-    camera.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ')
-    camera.fov = p.fov
-    camera.updateMatrixWorld()
-    camera.updateProjectionMatrix()
-    rig.shiftFilm(1, 0, 0)
-  }
+  project(rig: CameraRig) { projectFrame(rig, this.eye) }
   play() {
     if (this.take || !this.track) return
     this.time = 0
@@ -119,4 +111,14 @@ export class Flight {
     }
     return dirty || moving
   }
+}
+
+export function projectFrame(rig: CameraRig, p: Frame) {
+  const { camera } = rig
+  camera.position.set(p.x, p.y, p.z)
+  camera.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ')
+  camera.fov = p.fov
+  camera.updateMatrixWorld()
+  camera.updateProjectionMatrix()
+  rig.shiftFilm(1, 0, 0)
 }

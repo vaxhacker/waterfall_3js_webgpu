@@ -40,6 +40,7 @@ export type AppNeed =
   | 'windowRunning'
   | 'scene'
   | 'sceneName'
+  | 'pathClock'
   | 'watchVideo'
   | 'black'
 
