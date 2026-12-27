@@ -352,7 +352,7 @@ async function browsing(page, still) {
     if (!expected.length) continue
     await filter.selectOption(group)
     assert.deepEqual(await ids(), everyTest.filter(id => expected.includes(id)))
-    expected.forEach(id => specialized.add(id))
+    for (const id of expected) specialized.add(id)
   }
   await filter.selectOption('scenes')
   assert.deepEqual(await ids(), everyTest.filter(id => !specialized.has(id)))
