@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { tabletRendered } from './phone-browser.mjs'
 import { reportPhoneSteps } from './phone-progress.mjs'
 
 function fixture() {
@@ -73,3 +74,34 @@ for (const mode of ['throw', 'reject']) {
     assert.equal(rows.some(row => row.step === 'touch zoom' && row.status === 'finished'), false)
   })
 }
+
+function tablet(detail, finish = () => {}) {
+  const lab = { ready: true, dirty: false, device: { queue: { onSubmittedWorkDone: () => finish(app) } } }
+  const app = { lab }
+  const root = { querySelector: () => app }
+  const timeline = { getEntriesByName: () => detail === undefined ? [] : [{ detail }] }
+  return { app, check: () => tabletRendered({ root, timeline }) }
+}
+
+test('tablet waits for the material mark and any queued redraw', async () => {
+  assert.equal(await tablet().check(), false)
+  const pending = tablet(0xfff, () => assert.fail('No fence before the draw'))
+  pending.app.lab.dirty = true
+  assert.equal(await pending.check(), false)
+  assert.equal(await tablet(0xfff, app => { app.lab.dirty = true }).check(), false)
+  assert.equal(await tablet(0x1fff).check(), true)
+})
+
+test('a final incomplete atlas reports the missing layers even when a redraw is pending', async () => {
+  const failed = tablet(0x7fe, () => assert.fail('A failed texture cannot reach the fence'))
+  failed.app.lab.dirty = true
+  await assert.rejects(failed.check(), /Missing compact layers 0, 11 \(mask 0x801\)/)
+})
+
+test('tablet fails on an opening error or a device change during readback', async () => {
+  const failed = tablet()
+  failed.app.error = 'shader error'
+  await assert.rejects(failed.check(), /shader error/)
+  await assert.rejects(tablet(0xfff, app => { app.error = 'device lost' }).check(), /device lost/)
+  await assert.rejects(tablet(0xfff, app => { app.lab.device = {} }).check(), /device changed/)
+})

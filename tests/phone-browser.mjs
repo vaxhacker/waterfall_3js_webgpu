@@ -18,6 +18,7 @@ async function checkLayouts(page, begin) {
     const browser = page.context().browser()
     begin('open phone')
     await phoneScenario(page, url, begin)
+    begin('close phone')
     await page.close()
     // Exercise iPadOS with a desktop user agent and primary mouse, using
     // the real Chromium GPU. This is a policy test, not a Metal benchmark.
@@ -29,9 +30,15 @@ async function checkLayouts(page, begin) {
     })
     // This is a separate page. Use the same SwiftShader timeout as the phone.
     tablet.setDefaultTimeout(120000)
+    const errors = []
+    tablet.on('pageerror', error => errors.push(error.message))
+    tablet.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
     try {
       await tablet.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 }))
       await tablet.goto(url, { timeout: 60000 })
+      const deadline = performance.now() + openingMs
       await firstFrame(tablet)
       const result = await tablet.locator('cascade-lab').evaluate(({ lab, error }) => {
         if (error) throw Error(error)
@@ -46,26 +53,47 @@ async function checkLayouts(page, begin) {
       assert.deepEqual(result, {
         touch: true, compact: true, atlas: 512, size: 960, limit: 2, recovery: null, queries: false, saved: null,
       })
-      // First frame readiness only covers the starter atlas. Wait for the
-      // replacement textures and their draw before asking Chrome for pixels.
+      // Both readiness checks share the existing opening deadline. Keep
+      // the original capture timeout and full device pixel ratio.
       begin('render tablet materials')
-      await tablet.waitForFunction(async () => {
-        const app = document.querySelector('cascade-lab')
-        if (app?.error) throw Error(app.error)
-        const materials = performance.getEntriesByName('cascade:materials').at(-1)
-        if (!app?.lab?.ready || app.lab.dirty || !materials || (materials.detail & 0xfff) !== 0xfff) return false
-        await app.lab.device.queue.onSubmittedWorkDone()
-        return !app.lab.dirty
-      }, undefined, { polling: 250 })
+      const remaining = deadline - performance.now()
+      assert.ok(remaining > 0, 'Tablet opening deadline reached')
+      await tablet.waitForFunction(tabletRendered, undefined, { polling: 250, timeout: Math.min(remaining, 120000) })
       begin('capture tablet')
       await tablet.screenshot({ path: '.cache/tablet-opening.png' })
+      assert.deepEqual(errors, [])
+      begin('close tablet')
     } finally {
       await tablet.close()
     }
+    begin('stop server')
   } finally {
     await server.dispose()
   }
 }
+
+// Runs inside the browser. A material mark is emitted exactly once per
+// stream, including when a layer has already exhausted its retry.
+export async function tabletRendered({ root = document, timeline = performance } = {}) {
+  const app = root.querySelector('cascade-lab')
+  if (app?.error) throw Error(app.error)
+  const mark = timeline.getEntriesByName('cascade:materials').at(-1)
+  if (!mark) return false
+  const missing = ~mark.detail & 0xfff
+  if (missing) {
+    const layers = Array.from({ length: 12 }, (_, i) => i).filter(i => missing & (1 << i))
+    throw Error(`Missing compact layers ${layers.join(', ')} (mask 0x${missing.toString(16)})`)
+  }
+  const lab = app?.lab
+  if (!lab?.ready || lab.dirty) return false
+  const device = lab.device
+  await device.queue.onSubmittedWorkDone()
+  if (app.error) throw Error(app.error)
+  if (app.lab !== lab || lab.device !== device || !lab.ready) throw Error('Tablet device changed while rendering')
+  return !lab.dirty
+}
+
+const openingMs = 240000
 
 // A rejected adapter, shader failure or device loss has its own error.
 // Report it immediately instead of waiting for a frame that cannot arrive.
@@ -78,7 +106,7 @@ async function firstFrame(page) {
     // Node can otherwise let another expensive animation frame start.
     app.lab.sim.paused = true
     return true
-  }, undefined, { timeout: 240000, polling: 250 })
+  }, undefined, { timeout: openingMs, polling: 250 })
 }
 
 async function phoneScenario(page, url, begin) {
