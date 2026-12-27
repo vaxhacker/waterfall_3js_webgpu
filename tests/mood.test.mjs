@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: "export { presets, presetView } from './src/sim/settings'\nexport { MoodDial } from './src/ui/mood-dial'\n" + ['mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
-      'wf33-design', 'wf33-score', 'wf33-kernel', 'brin-score', 'didgeridoo-design', 'pan-ford-score', 'wf2080-score', 'wf2080-design']
+      'wf33-design', 'wf33-score', 'wf33-kernel', 'brin-score', 'didgeridoo-design', 'pan-ford-score', 'pan-ford-notes', 'wf2080-score', 'wf2080-design']
       .map((name) => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.wgsl': 'text' },
@@ -225,6 +225,56 @@ function players() {
   const nodes = { ctx, gain: node, pan: node, set() {}, filter(_, hz) { bands.push(hz); return node() } }
   return { nodes, node, starts, bands, rates }
 }
+
+test('free grains retain their octave when the mood crosses a recording bank boundary', t => {
+  t.mock.method(Math, 'random', () => 0) // First harmonic in the bank.
+  for (const [audioRoot, audioPitch] of [[55, -12], [110, 0], [220, 12], [120, 0]]) {
+    for (const audioMood of [0, 1, 7]) {
+      const s = m.inMood(scene({ audioMood, audioRoot, audioPitch, audioGrains: 65, audioGrainBurst: 0,
+        audioGrainLive: 0, audioResonance: 100, audioReverse: 0 }))
+      const { nodes, node, bands, rates } = players()
+      const grains = m.createGrains(nodes, node(), node(), () => ({ duration: 4 }), {})
+      grains.schedule(s, 0, 0.001)
+      assert.deepEqual(rates, [2 ** (audioPitch / 12)])
+      assert.deepEqual(bands, [s.audioRoot * (audioRoot === 120 ? 3 : 6)])
+    }
+  }
+})
+
+test('ringing and queued PAN•FORD notes track the mood and phrase root without a new attack', () => {
+  const tones = []
+  const param = () => ({ setValueAtTime() {}, setTargetAtTime() {} })
+  const node = () => ({
+    connect: target => target, gain: param(), frequency: param(), detune: {}, Q: {},
+    start() {}, stop() {}, setPeriodicWave() {}, addEventListener() {},
+  })
+  const ctx = {
+    currentTime: 1, createPeriodicWave() {},
+    createOscillator() {
+      const source = node()
+      tones.push(source)
+      return source
+    },
+  }
+  const nodes = { ctx, gain: node, filter: node, track: x => x, slowly: x => x, set(p, v) { p.value = v } }
+  const notes = m.createNotes(nodes, 110, node(), node())
+  const base = scene({ audioRoot: 110, audioPanFordRoot: 0 })
+  notes.strike(base, 0.6, 5, 1, 1)
+  notes.strike(base, 1.1, -3, 1, 1)
+  for (const [audioMood, audioPanFordRoot] of [[3, 0], [3, 1], [7, -3], [0, 0]]) {
+    const s = m.inMood({ ...base, audioMood, audioPanFordRoot })
+    notes.update(s)
+    assert.equal(tones.length, 10)
+    for (const [i, step] of [5, -3].entries()) {
+      const expected = m.fordPitch(s, step) / m.fordPitch(s)
+      for (const [j, tone] of tones.slice(i * 5 + 1, i * 5 + 5).entries()) {
+        const cents = j < 2 ? -2.5 : 2.5
+        const ratio = tone.frequency.value / 110 * 2 ** ((tone.detune.value - cents) / 1200)
+        assert.ok(Math.abs(ratio - expected) < 1e-10)
+      }
+    }
+  }
+})
 
 test('Glass and Sonar fit after the lane shift, leaving the glass transient and frame drum intact', () => {
   const score = m.moodScore()

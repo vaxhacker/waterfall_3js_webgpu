@@ -1,4 +1,4 @@
-import { moodStep, writtenRoot } from './mood-design'
+import { writtenRoot } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import { stereoAnalysers } from './audio-nodes'
 import { createHum } from './pan-ford-hum'
@@ -60,9 +60,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
     initialized ? set(param, value, constant) : initialize(param, value)
 
   function strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, escaping: boolean) {
-    // The strings are tuned to the phrase's own root, so a note goes to them as its distance from there.
-    const fitted = moodStep(s, s.audioPanFordRoot + semitone) - moodStep(s, s.audioPanFordRoot)
-    const { end } = notes.strike(s, at, fitted, velocity, length)
+    const { end } = notes.strike(s, at, semitone, velocity, length)
     const now = ctx.currentTime, last = sent(now), later = sends.filter(note => note.at > at)
     const from = { at, end, escaping }
     sends = [...sends.filter(note => note === last || note.at > now && note.at <= at), from, ...later]

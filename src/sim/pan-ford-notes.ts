@@ -1,4 +1,5 @@
 import type { AudioDesign } from './audio-design'
+import { moodStep } from './mood-design'
 import { fordFade } from './pan-ford-score'
 import type { VoiceNodes } from './voice'
 
@@ -53,16 +54,24 @@ export function createNotes(
       const body = gain(deep), edge = gain(reed)
       body.connect(low)
       edge.connect(low)
+      // The shared pitch follows the phrase root. Only bend each string
+      // by the extra distance its own note must move to fit the scale.
+      const bend = (scene: AudioDesign) => {
+        const root = scene.audioPanFordRoot
+        return 100 * (moodStep(scene, root + semitone) - moodStep(scene, root) - semitone)
+      }
+      let shift = bend(s)
       const tones = [-2.5, 2.5].flatMap(cents => [body, edge].map(into => {
         const tone = slowly(track(ctx.createOscillator()), 'frequency', 'detune')
         if (into === edge) tone.setPeriodicWave(overtones)
         tone.frequency.value = reference * 2 ** (semitone / 12)
-        tone.detune.value = cents
+        tone.detune.value = cents + shift
         pitch.connect(tone.detune)
         tone.connect(into)
-        return tone
+        return { tone, cents }
       }))
-      for (const source of [swing, ...tones]) {
+      const sources = [swing, ...tones.map(({ tone }) => tone)]
+      for (const source of sources) {
         source.start(at)
         source.stop(end + 10 * fade)
       }
@@ -70,6 +79,12 @@ export function createNotes(
       const note: Ringing = {
         at, until: end + 2.3 * fade,
         tune(next) {
+          const target = bend(next)
+          if (target !== shift) {
+            shift = target
+            // Match the glide of the shared pitch without restarting the note.
+            for (const { tone, cents } of tones) set(tone.detune, cents + shift, 0.03)
+          }
           const { deep, reed, sway } = levels(next)
           set(body.gain, deep)
           set(edge.gain, reed)
@@ -83,13 +98,13 @@ export function createNotes(
           ringing.delete(note)
           envelope.gain.cancelScheduledValues(when)
           envelope.gain.setTargetAtTime(0, when, constant)
-          for (const source of [swing, ...tones]) source.stop(when + 12 * constant)
+          for (const source of sources) source.stop(when + 12 * constant)
         },
       }
       ringing.add(note)
-      tones[0]!.addEventListener('ended', () => {
+      tones[0]!.tone.addEventListener('ended', () => {
         ringing.delete(note)
-        for (const tone of tones) pitch.disconnect(tone.detune)
+        for (const { tone } of tones) pitch.disconnect(tone.detune)
         tremolo.disconnect()
       }, { once: true })
       return { end: end + 5 * fade }
