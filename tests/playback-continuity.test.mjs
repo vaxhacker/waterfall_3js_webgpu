@@ -485,3 +485,42 @@ test('Undo after Cancel cannot raise the master to the level in a muted shared s
     assert.deepEqual([app.base.audioLevel, lab.ownLevel], [0, 0])
   }
 })
+
+test('a glide keeps its control when an A/B preview is cancelled in the same frame', () => {
+  for (const wait of [false, true]) {
+    const app = launch(m)
+    const { shell, lab } = app
+    const before = app.base.bloom
+    shell.glides.start(new Map([['bloom', { to: 143, seconds: .4 }]]))
+    const held = () => shell.drivers.above('tour')?.has('bloom') ?? false
+    assert.ok(held())
+    shell.openMix()
+    lab.crossfader.seek(.7)
+    shell.syncMix()
+    app.tune({ mist: 12 })
+    assert.ok(!held(), 'the glide must stay off the preview deck')
+    if (wait) app.tick(.1)
+    shell.finishMix('cancel')
+    assert.equal(held(), !wait)
+    app.run(.6, .05)
+    assert.equal(app.base.bloom, wait ? before : 143)
+    assert.ok(!held())
+  }
+})
+
+test('a routed slider held across tour stops still owns the final scene until release', () => {
+  const tour = trial(m, { hold: 1, out: 0, back: 0, loop: false, more: { routes: { mist: 1 } } })
+  const app = launch(m, { tour })
+  const hand = app.grab('mist')
+  app.shell.jumpToCue(1)
+  app.update()
+  hand.move(158)
+  app.run(2.2, .05)
+  assert.equal(app.tour, null)
+  assert.ok(hand.held)
+  assert.equal(app.base.mist, 158)
+  assert.ok(app.shell.inHand?.has('mist'))
+  assert.equal(m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain).mist, 158)
+  hand.release()
+  assert.ok(!app.shell.inHand?.has('mist'))
+})
