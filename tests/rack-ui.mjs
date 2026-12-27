@@ -21,7 +21,8 @@ async function checkEffectPreviews(page, picker, trigger) {
       await page.setViewportSize({ width, height })
       await trigger.click()
       const sample = picker.locator('app-preview')
-      const menu = picker.locator('#picker')
+      // The preview can contain its own closed model pickers.
+      const menu = picker.locator('#picker:popover-open')
       const panel = await menu.boundingBox()
       const anchor = await trigger.boundingBox()
       assert.ok(
@@ -138,6 +139,8 @@ async function checkStripUpdates(mixer) {
 export async function checkSpaceInserts(mixer) {
   const face = id => mixer.locator(`rack-device[data-device="${id}"] space-device`)
   const dub = face('SPACEDUB'), comb = face('Comb')
+  const bank = await dub.locator('device-strip').evaluateHandle(strip => strip.recipes)
+  const sameBank = device => device.locator('device-strip').evaluate((strip, original) => strip.recipes === original, bank)
   const power = dub.getByRole('switch', { name: 'SPACEDUB', exact: true })
   const cut = dub.getByRole('button', { name: 'Input cut', exact: true })
   const settings = () => mixer.evaluate(({ settings: s }) => [
@@ -183,6 +186,9 @@ export async function checkSpaceInserts(mixer) {
   await dub.getByRole('combobox', { name: 'SPACEDUB preset' }).selectOption({ label: '201 · Sound system' })
   await comb.getByRole('combobox', { name: 'Comb filter preset' }).selectOption({ label: 'Minor rain' })
   assert.deepEqual(await settings(), [0, 0, 2, 8, 0, 45, 0, 57])
+  assert.equal(await sameBank(dub), true, 'Dial and model changes reuse the existing preset bank')
+  assert.equal(await sameBank(comb), false, 'The shared panel keeps independent banks')
+  await bank.dispose()
 }
 
 export async function checkRack(page) {
@@ -282,10 +288,10 @@ export async function checkRack(page) {
     const trigger = picker.getByRole('combobox', { name: 'Add effect to Falls' })
     await checkEffectPreviews(page, picker, trigger)
     await trigger.click()
-    const menuList = picker.locator('#list')
+    const menuList = picker.locator('#picker:popover-open > #list')
     const beforeScroll = await mixer.locator('.editor').evaluate(el => el.scrollTop)
     await menuList.evaluate(el => { el.scrollTop = 0 })
-    await picker.locator('#picker').dispatchEvent('wheel', { deltaY: 180, cancelable: true })
+    await picker.locator('#picker:popover-open').dispatchEvent('wheel', { deltaY: 180, cancelable: true })
     assert.ok(await menuList.evaluate(el => el.scrollTop > 0))
     assert.equal(await mixer.locator('.editor').evaluate(el => el.scrollTop), beforeScroll)
     await trigger.press('Escape')
