@@ -255,7 +255,7 @@ small {
 /* The chart of the pool runs from edge to edge, at one height for all of it. */
 /* Keep the submerged view in reach only when the scroll area can fit
    a preview and a row of controls below it, including a resized window. */
-:host(#underwater) section:has(#content:not([hidden])) { height: min(800px, var(--window-height)); }
+:host(#underwater) section:has(#content:not([hidden])) { height: min(864px, var(--window-height)); }
 :host(#underwater) #content:not([hidden]) {
   flex: 1;
   padding: 0;
