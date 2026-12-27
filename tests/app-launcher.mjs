@@ -961,5 +961,28 @@ export async function checkCustomFolders(root, page) {
   await editor.getByRole('button', { name: 'Confirm delete folder' }).click()
   assert.equal(await named('Morning').count(), 0)
   assert.equal(await agate.locator('preset-picker select').inputValue(), 'Four floor')
+  // Another tab changed the shortcuts after we opened Apps.
+  const slots = dialog.locator('app-shortcuts .slot')
+  const saved = JSON.stringify(['agate', null, null, null, null, null, null, null])
+  await page.evaluate(raw => localStorage.setItem('waterfallsim.app-start.v1', raw), saved)
+  await slots.first().hover()
+  await slots.first().locator('.remove').click()
+  assert.equal(await page.evaluate(() => localStorage.getItem('waterfallsim.app-start.v1')), saved)
+  await trigger.click()
+  await trigger.click()
+  assert.equal(await slots.first().locator('.app').getAttribute('title'), 'Agate')
+  await trigger.click()
+
+  // Damaged files must not look like a newly installed list of examples.
+  await page.evaluate(() => {
+    localStorage.setItem('waterfallsim.app-folders.v2', '{')
+    localStorage.setItem('waterfallsim.app-start.v1', '{')
+  })
+  await trigger.click()
+  await tree.getByText('Could not read your folders.').waitFor()
+  await dialog.getByText('Could not read shortcuts.').waitFor()
+  assert.equal(await tree.locator('.personal').count(), 0)
+  assert.equal(await slots.count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('waterfallsim.app-start.v1')), '{')
   console.log('Custom folders, drag and drop, storage and direct launch into a preset passed')
 }
