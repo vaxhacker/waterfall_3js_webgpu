@@ -33,12 +33,5 @@
       { "name": "aerial_beach_01_diff_1k", "x": 0, "y": 0, "side": 1024 },
       { "name": "bruneau-sand", "x": 115, "y": 92, "side": 580 }
     ]
-  },
-  {
-    "bed": "Shell beach", "rock": "shell_floor_01",
-    "patches": [
-      { "name": "shell_floor_01_diff_1k", "x": 0, "y": 0, "side": 1024 },
-      { "name": "noosa-shells", "x": 120, "y": 0, "side": 720 }
-    ]
   }
 ]

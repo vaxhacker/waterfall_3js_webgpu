@@ -96,7 +96,6 @@ export const surfaceResponse: Record<Settings['bed'], readonly [number, number]>
   Malachite: [0.48, 0.88],
   'Blue agate': [0.57, 0.93],
   'Rippled sand': [0.11, 0.59],
-  'Shell beach': [0.19, 0.62],
 }
 export const solidDensity = {
   stone: 2650,

@@ -105,7 +105,6 @@ function materialLoss(s: Settings) {
   switch (s.bed) {
     case 'Sand':
     case 'Rippled sand':
-    case 'Shell beach':
     case 'Clay':
       return 0.38
     case 'Lava rock':

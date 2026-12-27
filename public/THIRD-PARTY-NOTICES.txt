@@ -147,11 +147,11 @@ GemSpecimens, CC0
 https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_from_Malawi.jpg
 https://creativecommons.org/publicdomain/zero/1.0/deed.en
 
-Coastal surfaces, Poly Haven, CC0.
+Rippled sand, Poly Haven, CC0.
 https://creativecommons.org/publicdomain/zero/1.0/
-Each 1K diffuse image uses its own normal, ARM and displacement maps.
+The 1K diffuse image uses matching normal, ARM and displacement maps.
 The shader blends in a region of the listed photograph, changing its
-scale, color, lighting and coverage by slope and wetness.
+scale, color and lighting with the ripple detail and wetness.
 
 Aerial Beach 01 by Rob Tuytel, CC0
 https://polyhaven.com/a/aerial_beach_01
@@ -160,16 +160,6 @@ bruneau-sand.jpg — Asymmetrically-rippled sand (Bruneau Sand Dunes, Snake Rive
 James St. John, CC BY 2.0
 https://commons.wikimedia.org/wiki/File:Asymmetrically-rippled_sand_(Bruneau_Sand_Dunes,_Snake_River_Plain,_Idaho,_USA).jpg
 https://creativecommons.org/licenses/by/2.0
-
-Shell Floor 01 by Rob Tuytel, CC0
-https://polyhaven.com/a/shell_floor_01
-shell_floor_01_diff_1k.jpg
-noosa-shells.jpg — Shells on Noosa North Shore beach, Queensland, 2026, 01.jpg
-Chris Olszewski, CC BY-SA 4.0
-https://commons.wikimedia.org/wiki/File:Shells_on_Noosa_North_Shore_beach,_Queensland,_2026,_01.jpg
-https://creativecommons.org/licenses/by-sa/4.0
-The photograph is included unchanged. Its square crop, color adjustments
-and blend with the CC0 shell floor are also available under CC BY-SA 4.0.
 
 Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
 https://polyhaven.com/a/rock_face_03

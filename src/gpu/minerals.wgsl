@@ -35,7 +35,6 @@ fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f
   let salt=fbm(u.zy*3.4+u.x*.7);
   let damp=sat(wet);
   let depth=g.finishDetail.x;
-  var shellRim=0.;
   // These are display scales, independent of the surveyed relief spans.
   // Grains merge at a distance while the larger nodules remain visible.
   var span=.68;
@@ -45,7 +44,6 @@ fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f
   if(bed==24){span=.64;color=vec3f(.047,.231,.134);rough=.38;}
   if(bed==25){span=.82;color=vec3f(.37,.436,.55);rough=.32;}
   if(bed==26){span=.26;color=vec3f(.47,.365,.25);rough=.84;}
-  if(bed==27){span=.44;color=vec3f(.42,.33,.244);rough=.71;}
   var normal=n;
   var cavity=1.;
   var relief=.5;
@@ -53,7 +51,6 @@ fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f
     var survey=select(select(2.,2.55,bed==23),1.5,bed==22);
     // Compress the 30 m aerial survey so several full ripples fit a bank.
     if(bed==26){survey=6.;}
-    if(bed==27){survey=1.2;}
     let px=max(.00001,footprint*g.style.z);
     let texels=px*f32(textureDimensions(mineralMaps).x);
     let lod=log2(max(1.,texels/survey));
@@ -70,46 +67,21 @@ fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f
     // mirror lines without stretching a cut face across a whole cliff.
     let warp=vec3f(noise(u.yz*1.51),noise(u.zx*1.19),noise(u.xy*1.33))-.5;
     let a=at/span+.29*warp;
-    var b=(at.zxy*vec3f(.84,1.21,.74))/span+vec3f(.38,.76,.17)-.23*warp;
-    var patchWeights=w.zxy;
-    if(bed==27){
-      // Keep the overhead shells round. The stone projection stretches
-      // one axis to break up long veins and would distort the valves.
-      b=at/span+.5+.064*warp;
-      patchWeights=w;
-    }
-    // Coastal layer zero is the seamless albedo registered to the scan.
-    // Keep its shell edges, depressions and ridges aligned in all views.
+    let b=(at.zxy*vec3f(.84,1.21,.74))/span+vec3f(.38,.76,.17)-.23*warp;
+    // Use the seamless sand albedo in register with the ripple relief.
     var first:vec3f;
-    if(bed>=26){first=mineralTile(at/survey,w,0,lod);}
+    if(bed==26){first=mineralTile(at/survey,w,0,lod);}
     else{first=mineralPatch(a,w,0,texels/span);}
-    let second=mineralPatch(b,patchWeights,1,texels/span);
+    let second=mineralPatch(b,w.zxy,1,texels/span);
     let mask=field+.5*(relief-.5)+.38*(salt-.5);
-    let boundary=mineralEdge(b,patchWeights);
+    let boundary=mineralEdge(b,w.zxy);
     let seam=mineralEdge(a,w)-boundary;
     let raw=smoothstep(.39,.62,mask+.32*seam);
     var photo=mix(first,second,raw);
-    var reliefNormal=bump;
     if(bed==26){
       // Fine grains break up the broad ripple field near the lens.
       let grains=(second.g-.75)*(1.-.68*boundary);
       photo=first*vec3f(1.21,1.13,1.01)+grains*.68;
-    }else if(bed==27){
-      // The wash leaves dense clusters on shelves and sparser deposits
-      // on steep banks. Fade the repeat at the edge of the photo crop.
-      let shelf=smoothstep(.04,.74,face.y);
-      let lightness=dot(second,vec3f(.21,.72,.07));
-      let rim=smoothstep(.48,.86,lightness);
-      let deposit=field+.16*(salt-.5)+.10*rim+.16*shelf;
-      let cover=smoothstep(.29,.56,deposit)*(1.-smoothstep(.18,.95,boundary));
-      let shells=cover*mix(.57,1.,shelf);
-      shellRim=shells*rim;
-      // The shell photograph already contains deep contact shadows.
-      // Lift those shadows and suppress the unrelated grit beneath it.
-      photo=mix(first,second*.86+.085,shells);
-      reliefNormal*=1.-.78*shells;
-      relief=mix(relief,.28+.47*rim,shells);
-      rough-=.23*shellRim;
     }
     // The JPEGs are encoded for display. Lighting operates in linear RGB.
     color=pow(clamp(photo,vec3f(0.),vec3f(1.)),vec3f(2.2));
@@ -127,14 +99,12 @@ fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f
       // give it a different response to light from the quartz around it.
       color=mix(color,vec3f(value),.24*raw);
       rough-=.16*(1.-smoothstep(.023,.11,value));
-    }else if(bed>=26){
-      // Water pools in the low parts first. A wet shell still catches
-      // the sun above the darker grains surrounding it.
+    }else if(bed==26){
+      // Water pools in the low parts of the ripples first.
       let low=sat(damp*(1.55-relief));
       color*=1.-.31*low;
       rough-=.21*low;
-      if(bed==27){color*=1.+.31*damp*shellRim;}
-      if(bed==26){gain=.94;}
+      gain=.94;
     }else{
       // Lower the sheen on the uncut material and expose some neutral
       // matrix where the veins peter out. No repeated synthetic bands.
@@ -144,7 +114,7 @@ fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f
       rough=mix(rough+.15*raw,.69,host);
       gain=mix(.22,.57,raw);
     }
-    let slope=reliefNormal-n*dot(reliefNormal,n);
+    let slope=bump-n*dot(bump,n);
     normal=normalize(n+gain*depth*(1.-smoothstep(3.,7.,lod))*slope);
     cavity=mix(.28,1.,arm.r);
     rough+=.42*(arm.g-.65);
@@ -153,7 +123,7 @@ fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f
   }
   let detail=clamp(1.+.47*(relief-.5)+.24*(salt-.5)+.19*(field-.5),.52,1.35);
   let skin=color*detail*cavity*(1.-.31*damp);
-  let gloss=select(.137,.27+.13*relief,bed>=26)-.16*shellRim;
+  let gloss=select(.137,.27+.13*relief,bed==26);
   let finish=mix(clamp(rough,.18,.97),gloss,damp);
   return MineralSkin(skin,normal,clamp(finish+g.finish.w,.06,1.));
 }

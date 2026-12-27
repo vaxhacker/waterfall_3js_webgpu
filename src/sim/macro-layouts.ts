@@ -2557,12 +2557,4 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['stone', 'crest', 'fan', 'shade', 'lowsun', 'grade', 'flow', 'glow'],
     'duet', { flow: 'surge', crest: 'balance', shade: 'hall' },
   ),
-  'The Last High Tide': cast(
-    ['polish', 'shore', 'pool', 'flow', 'crest', 'shade', 'sunhour', 'glow'],
-    'surge', { flow: 'surge', shore: 'bubbles', shade: 'hall' },
-  ),
-  'Pink Half Moons': cast(
-    ['polish', 'shore', 'ripples', 'white', 'shade', 'lowsun', 'grade', 'glow'],
-    'breath', { white: 'balance', shore: 'bubbles', shade: 'hall' },
-  ),
 }

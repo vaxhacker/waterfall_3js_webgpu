@@ -665,7 +665,7 @@ The [illustration guide](reviews/ART-DIRECTION.md) connects each visual referenc
 
 ![Ice Cathedral, Obsidian Forge, First Snow and Sunken Keep](../renders/Ice-and-fire.webp)
 
-**World → Surface** changes the bounce and slide of an object hitting a ledge. There are 28 surfaces. To compare the six photographic surfaces, pause **Hidden Sanctuary** and switch between them. Adjust **Apps → Textures → Texture scale** to change the size of the markings.
+**World → Surface** changes the bounce and slide of an object hitting a ledge. There are 27 surfaces. To compare the five photographic surfaces, pause **Hidden Sanctuary** and switch between them. Adjust **Apps → Textures → Texture scale** to change the size of the markings.
 
 | Surface | What to look for |
 | --- | --- |
@@ -674,11 +674,10 @@ The [illustration guide](reviews/ART-DIRECTION.md) connects each visual referenc
 | Malachite | Concentric green rings give way to clusters of rough malachite. |
 | Blue agate | Milky seams cross pale blue bands and patches of grey rock. |
 | Rippled sand | Fine grains break up the long ridges of sand. The original **Sand** remains available. |
-| Shell beach | Look for pale shell fragments gathered in pockets along flatter ledges. |
 
-In **Tours**, choose **The River Collects Rocks** for an 80-second loop. Compare the two close-ups near the spring, then the two at the foot of the arch. Each pair keeps the light, lens and camera position fixed. **Where the Tide Turns** spends 20 seconds each on rippled sand and shells. Pause the second shot in each pair and change **Wetness** to see which details survive the shine.
+In **Tours**, choose **The River Collects Rocks** for an 80-second loop. Compare the two close-ups near the spring, then the two at the foot of the arch. Each pair keeps the light, lens and camera position fixed. **Where the Tide Turns** moves from a wide view of rippled sand to a close-up in a 20-second loop. Pause the close-up and change **Wetness** to see which details survive the shine.
 
-The two coastal surfaces use matching color, normal, occlusion, roughness and height maps from Poly Haven. A second photograph adds dune grains or shell deposits. The shells come from a close-up of Noosa North Shore in Queensland. They follow the existing terrain.
+Rippled sand uses matching color, normal, occlusion, roughness and height maps from Poly Haven. A photograph from the Bruneau dunes adds fine grain between the ridges.
 
 Each stone blends two [specimen photographs](../public/THIRD-PARTY-NOTICES.txt) with a [Poly Haven](https://polyhaven.com/license) rock surface. Travertine uses Rock 06, rose granite uses Tiger Rock, and both banded stones use Marble Rock 01. These maps supply relief, shadows in pits and variations in gloss. Height shifts surface detail with the camera and leaves the collision shape unchanged. While the images load, the bank keeps its base color and existing relief. The photographs show small specimens, so the banded stones exaggerate the size of the mineral deposits to make them visible from the pool.
 

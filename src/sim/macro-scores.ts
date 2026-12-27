@@ -676,6 +676,4 @@ export const scores: Readonly<Record<string, Score>> = {
   // Where the Tide Turns
   'Before the Footprints': ['First light on sand', 6, 1, -4, 3, 7, 2, -5, 8],
   'Each Grain Casts a Shadow': ['Edge of the shadow', 1, 5, -3, 7, 4, 2, -6, 8],
-  'The Last High Tide': ['Last reach of foam', 2, 1, -4, 3, 7, 6, -5, 8],
-  'Pink Half Moons': ['Wet shell glint', 1, 3, -6, 2, 7, 4, -5, 8],
 }

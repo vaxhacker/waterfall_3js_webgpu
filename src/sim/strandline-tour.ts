@@ -1,9 +1,8 @@
 import { shoot } from './shoot'
 
-// Forty seconds from the dunes to the shell line. Use straight cuts into
-// the details so a moving transition never obscures the size of the grains.
+// Cut straight to the detail so the scale of the grains is easy to compare.
 const coast = shoot({
-  region: 'Sea arch', sky: 'Sunlight', backdrop: 'Open fields', foliage: false,
+  sky: 'Sunlight', backdrop: 'Open fields', foliage: false,
   grain: 0, bloom: 6, shafts: 8, haze: 0.16, skyPower: 0.74, ambient: 1.12,
   exposure: -0.35, sunlight: 1.15, vibrance: 98, wind: 0.1, sideJets: 0,
   fallGather: 76, lip: 0.66, flow: 5.6, mist: 9, spray: 24, foam: 32, pulse: 0,
@@ -19,10 +18,7 @@ const sand = {
   bed: 'Rippled sand', region: 'Open highlands', terrainSeed: 6883, waterfallShape: 'Veil',
   sun: 93, elevation: 14, textureScale: 1.15, wetness: 18, rockHeight: 0.54,
 } as const
-const strand = {
-  bed: 'Shell beach', terrainSeed: 3162, waterfallShape: 'Horsetail',
-  sun: -122, elevation: 34, textureScale: 0.9, wetness: 62, shoreFoam: 0.57,
-} as const
+
 export const strandlineScenes = [
   coast('Before the Footprints', 'Rippled sand · First light',
     'Follow the ridges along the bank until their shadows disappear into the spray.', 'Falls',
@@ -32,12 +28,4 @@ export const strandlineScenes = [
     'Low light crosses the sand from the side. Look for separate grains between the shallow crests.', 'Falls',
     { ...sand, path: 'Manual', frameX: 0.88, frameY: 6.1, frameZ: -2.95, frameYaw: 11,
       framePitch: 22, frameRadius: 2.3, fov: 34, focus: 2.3 }, fade, ['sand', 'close-up']),
-  coast('The Last High Tide', 'Shell beach · Sea arch',
-    'The water has sorted the shells into little pockets. Follow the right bank down to the wash.', 'Falls',
-    { ...strand, frameX: 0.35, frameY: 1.65, frameZ: -0.56, frameYaw: -18,
-      framePitch: 16, frameRadius: 9.2, fov: 49 }, cut, ['shells', 'wide view']),
-  coast('Pink Half Moons', 'Shell beach · Waterline',
-    'Watch one pale shell as the water comes and goes. Its edge should stay sharp against the darker wet gravel.', 'Falls',
-    { ...strand, path: 'Manual', frameX: 1.73, frameY: 0.36, frameZ: -0.91, frameYaw: -43,
-      framePitch: 43, frameRadius: 1.65, fov: 30, focus: 1.7 }, fade, ['shells', 'close-up']),
 ]
