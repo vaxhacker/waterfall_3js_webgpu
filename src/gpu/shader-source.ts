@@ -1,3 +1,4 @@
+import { compactShader } from './shader-text'
 import type { LandPart } from '../sim/land-parts'
 
 interface Declaration {
@@ -8,7 +9,6 @@ interface Declaration {
   calls: ReadonlySet<string>
 }
 
-const comments = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g
 const heading = /^\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:(fn)|struct|const|override|alias|var(?:<[^>]*>)?)\s+(\w+)/
 const parsed = new Map<string, readonly Declaration[]>()
 
@@ -27,9 +27,7 @@ function declaration(text: string): Declaration {
 function declarations(file: string) {
   const known = parsed.get(file)
   if (known) return known
-  // Compact once per file. A comma already separates tokens. Keep the
-  // line breaks inside functions so a diagnostic can still identify a line.
-  const code = file.replace(comments, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/,[ \t]+/g, ',')
+  const code = compactShader(file)
   const result: Declaration[] = []
   let depth = 0
   let start = 0
@@ -63,31 +61,34 @@ function replacements(...bodies: string[]) {
   return values
 }
 
-/** Where a shader asks for each part, always as `if(…){…}`, and what the
- * question becomes without it. Fixed there, so that no pipeline has to set a
- * switch that its shader may not reach any more. */
-const parts: Record<Part, { asks: RegExp; replace?: ReadonlyMap<string, Declaration> }> = {
-  stain: { asks: /\bif\((?=stained\w*\(\)\)\{)/, replace: replacements('const stainedWater=false;') },
-  lake: { asks: /\bif\((?=atLake\(\)(?:&&|\)\{))/, replace: replacements('fn atLake()->bool{return false;}') },
-  objects: { asks: /\bif\((?=hasObjects\(\)(?:&&|\)\{))/, replace: replacements('fn hasObjects()->bool{return false;}') },
-  slide: { asks: /\bif\((?=bySlide\(\)\)\{)/, replace: replacements('fn bySlide()->bool{return false;}') },
-  // Fixed by the pipeline descriptor. Keep overrides that expressions
-  // outside the guarded blocks still use.
-  flooding: { asks: /\bif\((?=flooding&&)/ },
-  drawing: { asks: /\bif\((?=drawing(?:&&|\)\{))/ },
-  realSheet: { asks: /\bif\((?=realFalls&&)/ },
-  surges: { asks: /\bif\((?=surges&&)/ },
+// Each gate is the first term of an if condition. A later declaration can
+// still refer to a disabled feature outside its gate, so provide a fallback.
+interface Feature {
+  gates: readonly string[]
+  replace?: ReadonlyMap<string, Declaration>
+}
+
+const parts: Record<Part, Feature> = {
+  stain: { gates: ['stained()', 'stainedPool()'], replace: replacements('const stainedWater=false;') },
+  lake: { gates: ['atLake()'], replace: replacements('fn atLake()->bool{return false;}') },
+  objects: { gates: ['hasObjects()'], replace: replacements('fn hasObjects()->bool{return false;}') },
+  slide: { gates: ['bySlide()'], replace: replacements('fn bySlide()->bool{return false;}') },
+  // Pipeline constants can have uses outside the conditional.
+  flooding: { gates: ['flooding'] },
+  drawing: { gates: ['drawing'] },
+  realSheet: { gates: ['realFalls'] },
+  surges: { gates: ['surges'] },
   // See openingDetails in renderer.ts for the matching scene conditions.
-  sky: { asks: /\bif\((?=otherSkies\(\)\)\{)/ },
-  spray: { asks: /\bif\((?=otherSpray\(\)(?:&&|\)\{))/ },
+  sky: { gates: ['otherSkies()'] },
+  spray: { gates: ['otherSpray()'] },
   lighting: {
-    asks: /\bif\((?=otherLights\(\)\)\{|g\.style\.x==N64&&id<10\)\{)/,
+    gates: ['otherLights()', 'g.style.x==N64&&id<10'],
     replace: replacements('fn warp(source:vec3f)->vec3f{return source;}'),
   },
   // The unblended first inlet is water. There is exactly one optical
   // layer with its original tint. The solver still supplies every wet pixel.
   water: {
-    asks: /\bif\((?=(?:otherLiquids|poolExtras)\(\)(?:&&|\)\{))/,
+    gates: ['otherLiquids()', 'poolExtras()'],
     replace: replacements(
       'fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec4f{return vec4f(base,1.);}',
       'fn dosed()->bool{return false;}',
@@ -112,26 +113,48 @@ function closing(text: string, at: number) {
   throw Error('Unclosed shader block')
 }
 
-/** The text without a part. Code that a constant turns off can still change
- * how a driver rounds the rest, and it takes as long to compile. */
+// Remove a branch only when disabling a feature makes the whole condition
+// false. An alternative outside parentheses may still be true.
+function guardedBy(condition: string, gates: readonly string[]) {
+  while (condition.startsWith('(') && closing(condition, 1) === condition.length) {
+    condition = condition.slice(1, -1)
+  }
+  for (const gate of gates) {
+    if (condition === gate) return true
+    if (!condition.startsWith(gate + '&&')) continue
+    for (let i = gate.length + 2; i < condition.length; i++) {
+      if (condition[i] === '(' || condition[i] === '[') i = closing(condition, i + 1) - 1
+      else if (condition.startsWith('||', i)) return false
+    }
+    return true
+  }
+  return false
+}
+
+/** A constant branch can still affect driver rounding and compilation time.
+ * Remove it before resolving the functions called by this declaration. */
 function without(part: Part, item: Declaration) {
-  const { asks, replace } = parts[part]
+  const { gates, replace } = parts[part]
   const substitute = item.name && replace?.get(item.name)
   if (substitute) return substitute
-  if (!asks.test(item.text)) return item
+  if (!item.fn || !gates.some(gate => item.text.includes(gate))) return item
   const known = lighter.get(item) ?? {}
   if (known[part]) return known[part]
   let { text } = item
-  for (let found = asks.exec(text); found; found = asks.exec(text)) {
-    let body = closing(text, found.index + found[0].length)
-    while (/\s/.test(text.charAt(body))) body++
-    if (text[body] !== '{') throw Error(`Expected a block for ${part} in ${item.name}`)
-    const end = closing(text, body + 1)
-    const before = text.slice(0, found.index), after = text.slice(end), other = /^\s*else\b/.exec(after)
-    // What an else held on either side stays, without its else.
-    text = other ? before + after.slice(other[0].length) : before.replace(/\belse\s*$/, '') + after
+  const branch = /\bif\b([^;{}]+)\{/g
+  for (let found = branch.exec(text); found; found = branch.exec(text)) {
+    if (!guardedBy(found[1]!.trim(), gates)) continue
+    const end = closing(text, branch.lastIndex)
+    const before = text.slice(0, found.index)
+    const after = text.slice(end)
+    const other = /^\s*else\b/.exec(after)
+    // Keep the fallback of a chain. If this was the last else-if, also
+    // remove the else that introduced it.
+    const kept = other ? before : before.replace(/\belse\s*$/, '')
+    text = kept + after.slice(other?.[0].length ?? 0)
+    branch.lastIndex = kept.length
   }
-  const plain = declaration(text)
+  const plain = text === item.text ? item : declaration(text)
   known[part] = plain
   lighter.set(item, known)
   return plain

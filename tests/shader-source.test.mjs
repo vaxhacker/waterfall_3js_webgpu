@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
+import { compactShader } from '../build/shader-text.mjs'
 import { deviceForAudit, m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 import { everyModule } from './shader-modules.mjs'
@@ -44,7 +45,7 @@ test('shader compaction keeps line breaks and does not join identifiers', () => 
     '}',
   ]
   const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('add')
-  assert.deepEqual(code.split('\n'), ['fn add(a:f32,b:f32) -> f32 {', 'let sum = a+b;', 'return sum;', '}'])
+  assert.deepEqual(code.split('\n'), ['fn add(a:f32,b:f32)->f32{', 'let sum=a+b;', 'return sum;', '}'])
 })
 
 test('only surplus lines between declarations collapse', () => {
@@ -52,7 +53,7 @@ test('only surplus lines between declarations collapse', () => {
     'const step = 2.;', '', '// A blank line before the next declaration.',
     'fn twice(v:f32)->f32 {', '', '  return v*step;', '}',
   ].join('\n')).module('twice')
-  assert.equal(code, 'const step = 2.;\nfn twice(v:f32)->f32 {\n\nreturn v*step;\n}')
+  assert.equal(code, 'const step=2.;\nfn twice(v:f32)->f32{\n\nreturn v*step;\n}')
 })
 
 test('line starts keep their breaks and no indentation reaches the driver', () => {
@@ -64,7 +65,64 @@ test('line starts keep their breaks and no indentation reaches the driver', () =
   ]
   const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('weight')
   assert.deepEqual(code.split('\n').map(line => line.trimEnd()),
-    ['fn weight() -> f32 {', 'let x = 2.;', 'return x;', '}'])
+    ['fn weight()->f32{', 'let x=2.;', 'return x;', '}'])
+})
+
+test('line wrapping and nested comments preserve WGSL token boundaries', () => {
+  const compact = compactShader(`
+    fn value(a: f32) -> f32 {
+      let /* nested /* comment */ and // */ b = a - -2.;
+      let λ = .5;
+      return
+        b + λ;
+    }
+  `)
+  assert.equal(compact.trim(), 'fn value(a:f32)->f32{\nlet b=a- -2.;\nlet λ=.5;\nreturn b+λ;\n}')
+  assert.equal(compactShader(compact), compact)
+  assert.equal(compactShader('p / *q'), 'p/ *q')
+  assert.equal(compactShader('n /* ... */ - -v'), 'n- -v')
+  assert.equal(compactShader('let n: array<f32, 4> = a;'), 'let n:array<f32,4> =a;')
+  assert.throws(() => compactShader('/* missing end'), /Unclosed WGSL comment/)
+})
+
+test('shader features survive changes of spacing, comments and line wrapping', () => {
+  const gates = {
+    stain: 'stainedPool ( )', lake: 'atLake()', objects: 'hasObjects()', slide: 'bySlide()',
+    flooding: 'flooding', drawing: 'drawing', realSheet: 'realFalls', surges: 'surges',
+    sky: 'otherSkies()', spray: 'otherSpray()', lighting: 'otherLights()', water: 'poolExtras()',
+  }
+  for (const [part, gate] of Object.entries(gates)) {
+    for (const check of [`(${gate})`, `(\n ${gate} /* comment */ &&\n (a || b)\n )`, gate]) {
+      const source = new m.ShaderSource(device, part, `
+        fn rare() -> f32 { return 1.; }
+        fn main() -> f32 {
+          if /* why */ ${check}
+          { return rare(); }
+          else { return 0.; }
+        }
+      `)
+      const plain = source.without([part], 'main')
+      assert.doesNotMatch(plain.code, /rare|else/, check)
+      assert.match(plain.code, /return 0\.;/, check)
+      assert.match(source.module('main').code, /fn rare\(/, check)
+      assert.equal(m.withPart(plain, part), source.module('main'))
+    }
+  }
+})
+
+test('a feature may be absent while a different condition still takes the branch', () => {
+  const source = new m.ShaderSource(device, 'Either', `
+    fn atLake()->bool { return true; }
+    fn rare() -> f32 { return 1.; }
+    fn main(a: bool, b: bool) -> f32 {
+      if (atLake() || a) { return rare(); }
+      if ((atLake() && a) || b) { return rare(); }
+      return 0.;
+    }
+  `)
+  const plain = source.without(['lake'], 'main').code
+  assert.equal(plain.match(/return rare\(\)/g)?.length, 2)
+  assert.match(plain, /fn atLake\(\)->bool\{return false;\}/)
 })
 
 test('member names and locals do not pull unrelated functions into a shader', () => {
