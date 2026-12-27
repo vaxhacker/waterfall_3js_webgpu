@@ -1661,6 +1661,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await checkEffectChains(page)
           await (await import('./rack-levels.mjs')).checkRackLevels(page, source)
           await checkEqualizer(page, source)
+          await (await import('./delay-bypass-render.mjs')).checkDelayBypass(page)
           await checkChannelTone(page, source, mixerBuses)
           await (await import('./analog-render.mjs')).checkAnalogRender(page, source)
           await checkProbeAudio(page,source)

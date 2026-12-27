@@ -11,6 +11,20 @@ function make(effect: ColorEffect) {
   return stripWorklet<ColorFrame>({
     processor, readings: 1, lasts: effect === 'Peak',
     source: () => stripProcessor(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
+    // A quick comparison should leave at least one pass through the delay
+    // in memory. Bypass still fades to dry immediately.
+    bypassHold(s) {
+      if (effect === 'Dotted') return 45 / Math.max(24, s.audioTempo)
+      if (effect === 'Trails') return 1.37 * (s.audioTrailTime ?? 0) / 1000
+      if (effect === 'Spectrum') {
+        let longest = 0
+        for (const k of colorFields.Spectrum) {
+          if (k.startsWith('audioPrismBand')) longest = Math.max(longest, s[k] ?? 0)
+        }
+        return longest / 1000
+      }
+      return 0
+    },
     heard: s => s[colorPower[effect]]! < .5 && (!mix || s[mix]! > 0),
   })
 }
