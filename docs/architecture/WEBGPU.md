@@ -8,7 +8,13 @@ The first picture can start compiling before the rest of the app loads. Keep the
 
 ## Where a frame lives
 
-[Renderer.render](../../src/gpu/renderer.ts) coordinates one view. Follow the data through these boundaries.
+[Renderer.render](../../src/gpu/renderer.ts) coordinates one view. Start there to follow the order of a frame.
+
+1. `prepareView` chooses the targets. `advanceWater` advances the live grid or the photo's copy. The world, reflections and environment use that same sample.
+2. `writeCameras` packs the camera and mirror uniforms. `encodeLighting` and `prepareDraws` choose the lighting and geometry for those views.
+3. `captureProbe` and `drawViews` record the local reflections, mirror and camera in sampling order. `finishFrame` composites the pool, overlays and post effects, then submits the command buffer.
+
+The renderer reuses its camera storage. [Scene windows](../../src/gpu/scene-windows.ts) can read the live camera again once `queue.submit` returns. During a failed draw or a target transfer the monitors keep their own pictures. The color meter and pixel inspector wait for a submitted view.
 
 | Question | Where to look |
 | --- | --- |

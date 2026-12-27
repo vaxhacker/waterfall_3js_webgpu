@@ -44,6 +44,31 @@ test('the checker has one mesh per view without displacing packed solids or drop
   assert.equal(device.log.live, 0)
 })
 
+test('a splash crown lasts a second in both views, even in the last ring slot', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({ reflection: 100, crown: 1 })
+  function crowns(time, crown = 1) {
+    sim.time = time
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, crown }, 0)
+    return device.log.draws.filter(([name]) => name === 'crownVS').length
+  }
+  try {
+    // Each ring holds x, z, start time and size. Ignore recent empty slots.
+    sim.rings.set([3, 4, 2, 0])
+    assert.equal(crowns(2), 0)
+    sim.rings.set([3, 4, 2, 0.5], sim.rings.length - 4)
+    assert.equal(crowns(2), 2)
+    assert.equal(crowns(2.5, 0), 0)
+    assert.equal(crowns(2.99), 2)
+    assert.equal(crowns(3), 0)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('shutting off the feed drains the curtain instead of erasing it', () => {
   const { s, device, maps, output, rig, sim, renderer } = setup({
     riverEnabled: false,

@@ -17,11 +17,11 @@ function close({ renderer, maps, output, device }) {
   assert.equal(device.log.live, 0)
 }
 
-// Throw at the allocation boundary, before WebGPU returns a complete resource.
+// Throw at a WebGPU call boundary, before allocation or submission.
 // Every attempt runs against the same device so missing cleanup accumulates.
 function interrupt(owner, method, when, run) {
   const make = owner[method]
-  const error = Error('interrupted ' + method)
+  const error = Error(`interrupted ${method}`)
   owner[method] = function (...args) {
     if (when(...args)) throw error
     return make.apply(this, args)
@@ -32,6 +32,44 @@ function interrupt(owner, method, when, run) {
     owner[method] = make
   }
 }
+
+test('monitors and probes only see submitted scene data', () => {
+  const state = setup()
+  const { device, renderer, output, rig, sim, s } = state
+  const draw = () => renderer.render(output, rig, sim, s, 0)
+  function checkMonitors(expected) {
+    const painted = []
+    renderer.paintSky({ paint: () => painted.push('sky') }, rig)
+    renderer.paintPool({ paint: () => painted.push('pool') })
+    assert.deepEqual(painted, expected)
+  }
+  function unavailable() {
+    checkMonitors([])
+    assert.equal(renderer.windowFrame, undefined)
+    assert.equal(renderer.sheetSize, undefined)
+    assert.equal(renderer.readColorScope(), undefined)
+    assert.equal(renderer.inspect({ x: 0.5, y: 0.5 }, output, rig, s, sim), undefined)
+  }
+  try {
+    unavailable()
+    draw()
+    checkMonitors(['sky', 'pool'])
+    assert.equal(renderer.windowFrame.time, sim.time)
+    sim.time += 1
+    interrupt(device.queue, 'submit', () => true, draw)
+    // The previous camera buffer has already been overwritten. A waiting
+    // monitor must keep its own picture until the next successful draw.
+    unavailable()
+    draw()
+    checkMonitors(['sky', 'pool'])
+    assert.equal(renderer.windowFrame.time, sim.time)
+    assert.equal(renderer.sheetSize, renderer.windowFrame.mesh)
+    renderer.releaseTargets()
+    unavailable()
+  } finally {
+    close(state)
+  }
+})
 
 test('interrupted shared uploads leave only the borrowed atlas', () => {
   const device = deviceForAudit()

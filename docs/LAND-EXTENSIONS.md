@@ -73,7 +73,7 @@ Run the cycle on simulation time. Add a delayed pulse from active rain, drain un
 
 ## Engineering choices and release order
 
-**Use stitched terrain patches with lightweight outer water.** Enlarging the pool would spread the [fixed wave grid](../src/gpu/renderer.ts#L968) over more land. The skyline supplies no ground for shadows or roots. Consider separate simulation tiles later if distant interaction warrants their cost.
+**Use stitched terrain patches with lightweight outer water.** Enlarging the pool would spread the [fixed wave grid](../src/gpu/renderer.ts#L974) over more land. The skyline supplies no ground for shadows or roots. Consider separate simulation tiles later if distant interaction warrants their cost.
 
 1. **Build dry land first.** Keep join rows fixed, stitch progressively coarser rows at 2∶1 spacing and blend toward the horizon before the 160 m far plane. Borrow the transition principle from [geometry clipmaps](https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-2-terrain-rendering-using-gpu-based-geometry). Freeze detail across Photo samples. Start with a combined target of 40,000 extra triangles on High and 12,000 on Low.
 2. **Connect the river and outlet.** Keep structural inputs in [geometry keys](../src/gpu/field.ts#L33), account for worker buffers in the [160 MiB cache](../src/gpu/cache.ts#L36) and leave animation out of rebuilds. Measure frame time, memory and draw counts for preview, reflection, shadows and two worlds.
