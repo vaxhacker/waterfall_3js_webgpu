@@ -52,11 +52,16 @@ export class EchoDevice extends OutputDevice {
     let left = 1, right = 1 - 0.75 * cross
     const dots = divisions.slice(1).map(i => {
       const x = 25 + i * 44
+      // Height encodes the square root of amplitude. The first right repeat at
+      // full bounce gets ¼ amplitude and draws half as tall as the left.
       const a = 44 - Math.sqrt(left) * 30, b = 48 + Math.sqrt(right) * 30
       const pair = svg`<g>
         <path class="left" d=${`M${x} 44V${a}`} />
         <path class="right" d=${`M${x} 48V${b}`} />
       </g>`
+      // Adding the next two amplitudes multiplies L+R by feedback. Subtracting
+      // multiplies L−R by feedback × (1−2 × cross). At 50% the sides agree on the
+      // second pair. Above that they take turns leading.
       const next = feedback * ((1 - cross) * left + cross * right)
       right = feedback * ((1 - cross) * right + cross * left)
       left = next

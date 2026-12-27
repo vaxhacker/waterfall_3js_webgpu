@@ -51,6 +51,8 @@ export function resetReturn(id: TapeReturn) {
     : { ...returnReverb.defaults, audioTapeBHeadBypass: returnHeads.defaults.audioTapeBHeadBypass }
 }
 
+// Eight 32nds fit in a quarter. Each lasts (60/8)/BPM seconds. Six at 120 BPM plus
+// 10 ms gives 385 ms. The 20 ms floor applies once to the sum.
 export const echoTime = (s: EchoDesign & { audioTempo: number }) =>
   Math.max(0.02, s.audioReturnEchoMs / 1000 + 7.5 * s.audioReturnEchoBeats / s.audioTempo)
 

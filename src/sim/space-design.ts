@@ -5,6 +5,9 @@ export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluste
 export const combChords = [[0], [0, 7, 12, 19, 24, 31], [0, 3, 7, 10, 14, 19], [0, 1, 6, 11, 16, 23]] as const
 export const echoClocks = ['Free', '1/16', '1/8 triplet', '1/8', 'Dotted 1/8', '1/4'] as const
 // One transport description for the serialized worklet and passive model previews.
+// In motion(), the fast wobble has only 5.2% of the displacement. Differentiating
+// with respect to phase gives it 17 × 0.052 = 0.884 of the slow wobble’s speed
+// amplitude. Speed is what bends the pitch of a delayed tone.
 export function echoTransport() {
   return {
     masks: [1, 2, 4, 6, 1, 2, 4, 3, 6, 5, 7, 0] as const,
@@ -18,6 +21,8 @@ export function echoTransport() {
 }
 export const transport = echoTransport()
 export const echoMasks = transport.masks
+// Bits 0, 1 and 2 select delays of one, two and three head intervals. A mask of 5
+// leaves a gap in the first pass, though feedback can fill it on the next.
 export const echoHeads = (i: number) => [1, 2, 3].filter(n => (echoMasks[i] ?? 0) & (1 << (n - 1)))
 export const echoModes = echoMasks.map((_, i) => i < 11
   ? (i + 1) + ' · ' + echoHeads(i).join(' + ') + (i >= 4 ? ' + spring' : '')
@@ -25,6 +30,8 @@ export const echoModes = echoMasks.map((_, i) => i < 11
 
 // Shared by the panel and the serialized worklet. Times are for the first head.
 export function echoTime(ms: number, clock: number, tempo: number) {
+  // At 120 BPM a quarter lasts 500 ms. Dotted eighths use ¾ of that for the first
+  // head, putting the other two at 750 and 1125 ms when all are active.
   const beats = [0, .25, 1 / 3, .5, .75, 1][Math.round(clock)]
   return beats ? beats * 60000 / Math.max(40, tempo) : ms
 }
