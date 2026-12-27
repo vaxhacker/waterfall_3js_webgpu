@@ -56,9 +56,12 @@ function report({ files, pattern }, output, code, signal) {
 }
 
 async function runJob(job) {
+  const imports = job.files.map((file) => `import ${JSON.stringify(`./${file}`)}`).join('\n')
+  const hook = new URL('./worker-ready.mjs', import.meta.url).href
+  const script = job.files.length === 1 ? imports : `import { start } from ${JSON.stringify(hook)}\n${imports}\nstart()`
   const child = spawn(process.execPath, [
     ...process.execArgv, '--test-reporter=tap', ...(job.pattern ? [`--test-name-pattern=${job.pattern}`] : []),
-    '--input-type=module', '--eval', job.files.map((file) => `import ${JSON.stringify(`./${file}`)}`).join('\n'),
+    '--input-type=module', '--eval', script,
   ], { stdio: ['ignore', 'pipe', 'inherit'] })
   running.add(child)
   const start = performance.now()

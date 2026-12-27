@@ -53,8 +53,10 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   assert.equal(new Set(entries).size, entries.length, 'A test group is listed twice')
   const browser = scripts['test:browser'].match(/^node (\S+\.mjs) .*--test\b/)?.[1]
   assert.ok(browser, 'Identify the browser test entry point')
+  // The launcher imports this hook from the worker's generated entry.
+  const hook = 'tests/worker-ready.mjs'
   const { metafile } = await build({
-    entryPoints: [...entries, browser, ...studies], bundle: true, platform: 'node', format: 'esm',
+    entryPoints: [...entries, browser, hook, ...studies], bundle: true, platform: 'node', format: 'esm',
     packages: 'external', write: false, metafile: true, outdir: 'out',
   })
   function reachable(roots, dynamic) {
@@ -110,7 +112,7 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   // Browser and review scripts load helpers on demand. Include the ES
   // modules in browser fixture strings which are bundled a second time.
-  const helpers = reachable([...entries, browser, ...studies], true)
+  const helpers = reachable([...entries, browser, hook, ...studies], true)
   for (const file of [...helpers]) {
     const source = await readFile(file, 'utf8')
     for (const [, fixture] of source.matchAll(/^\s*import [^\n]+ from ['"]\.\/(tests\/[^'"]+\.mjs)['"]/gm))
@@ -319,4 +321,37 @@ test('a failed CPU group still reports the other groups and leaves timing checks
   assert.match(run.stdout, /^# pass 2$/m)
   assert.match(run.stdout, /^# fail 1$/m)
   assert.match(run.stdout, /^# skipped 0$/m)
+})
+
+test('shared workers finish asynchronous module imports before tests can install a partial document', async t => {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/import-order-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await mkdir(cwd + '/tests')
+  // One lane makes two batches. A synchronous registration and a late
+  // import share each batch, just as in the World test that lost 26 cases.
+  const files = ['writer1', 'writer2', 'reader1', 'reader2']
+  await writeFile(cwd + '/tests/group.mjs', files.map(name => `import './${name}.test.mjs'`).join('\n'))
+  for (const name of files) {
+    const source = name.startsWith('writer')
+      ? `test('${name}', t => {
+          globalThis.document = {}
+          t.after(() => { delete globalThis.document })
+          assert.equal(globalThis.ready, true)
+        })`
+      : `await new Promise(resolve => setTimeout(resolve, 25))
+        assert.equal(globalThis.document, undefined)
+        globalThis.ready = true
+        test('${name}', () => assert.equal(globalThis.document, undefined))`
+    await writeFile(cwd + '/tests/' + name + '.test.mjs',
+      "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\n" + source)
+  }
+  const env = { ...process.env, CASCADE_TEST_WORKERS: '1' }
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN']) delete env[key]
+  const cli = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
+  const run = spawnSync(process.execPath, [cli, '--cpu', 'tests/group.mjs'], { cwd, env, encoding: 'utf8', timeout: 30000 })
+  assert.equal(run.status, 0, run.stderr + run.stdout)
+  assert.match(run.stdout, /^# pass 4$/m)
+  assert.match(run.stdout, /^# skipped 0$/m)
+  for (const name of files) assert.match(run.stdout, new RegExp('^ok [0-9]+ - ' + name + '$', 'm'))
 })
