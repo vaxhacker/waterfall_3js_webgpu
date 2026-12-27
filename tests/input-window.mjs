@@ -83,6 +83,7 @@ export async function checkInputWindow(app, page) {
   await grid.locator('[data-lane="8"]').click()
   await button(grid,'Map Wind level').click()
   await showSpray()
+  await banner.screenshot({path:'.cache/sc-mapping.png'})
   await page.screenshot({path:'.cache/sc-armed.png'})
   await spray.click({position:{x:4,y:6}})
   const local = explorer.locator('sidechain-fields')
@@ -95,6 +96,16 @@ export async function checkInputWindow(app, page) {
   await local.getByText('Wind level',{exact:true}).waitFor()
   assert.equal(linked.lanes.spray,8)
   assert.equal(await sensor.getAttribute('front'),null)
+  await app.evaluate(el => {
+    // This fixture has no render loop. Advance one real sensor interval.
+    const {chain,sim} = el.lab
+    chain.syncWater(sim,el.editable)
+    sim.advance(.08,el.editable)
+  })
+  await local.locator('.readout').filter({hasText:/Reading [0-9]+%/}).waitFor()
+  await page.mouse.move(1,1)
+  await page.screenshot({path:'.cache/sc-at-dial.png'})
+  await explorer.locator('.amount:visible').screenshot({path:'.cache/sc-spray.png'})
   await page.keyboard.press('Escape')
   await button(sensor,'Fluid › Splash patterns · Spray').press('Enter')
   await button(sensor,'Close Sens0R').click()
@@ -225,6 +236,15 @@ export async function checkClickMapping(app, page) {
   await app.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   assert.deepEqual(await read(),{...initial,source:33,mask:17,amount:.4})
   await panel.getByText('Light level',{exact:true}).waitFor()
+  // The toolbar harness has no GPU loop. Feed a gray frame to the
+  // production picture detector so the socket must show live numbers.
+  await app.evaluate(el => {
+    const {chain,sim} = el.lab
+    chain.syncWater(sim,el.editable)
+    chain.scene.picture.receive(new Uint8Array(64*36*4).fill(128),el.editable)
+    sim.advance(.08,el.editable)
+  })
+  await panel.locator('.readout').filter({hasText:/Reading 50%.*Envelope [1-9]/}).waitFor()
   await panel.getByRole('slider',{name:'Sidechain amount · Texture scale'}).press('Home')
   await panel.locator('summary').filter({hasText:'Envelope'}).click()
   await panel.getByRole('slider',{name:'Follower attack'}).press('ArrowRight')

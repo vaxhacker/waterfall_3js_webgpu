@@ -130,7 +130,7 @@ export class InputTargets extends SettingsPanel {
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>
-        <small>${lane < 4 && !this.chain?.mode ? 'No input' : read + ' ' + measured(level)}</small>
+        <small>${lane < 4 && !this.chain?.mode ? 'Saved mapping' : read + ' ' + measured(level)}</small>
         ${level === undefined ? nothing : html`<meter min="0" max="1" .value=${level} aria-label="Envelope level"></meter>`}
       </div>
       <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
