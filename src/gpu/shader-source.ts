@@ -1,5 +1,5 @@
-import { compactShader } from './shader-text'
 import type { LandPart } from '../sim/land-parts'
+import { compactShader } from './shader-text'
 
 interface Declaration {
   text: string
@@ -90,7 +90,7 @@ const parts: Record<Part, Feature> = {
   drawing: { gates: ['drawing'] },
   realSheet: { gates: ['realFalls'] },
   surges: { gates: ['surges'] },
-  // See openingDetails in renderer.ts for the matching scene conditions.
+  // See openingDetails in opening.ts for the matching scene conditions.
   sky: { gates: ['otherSkies()'] },
   spray: { gates: ['otherSpray()'] },
   lighting: {
