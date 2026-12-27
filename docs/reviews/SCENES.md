@@ -195,7 +195,7 @@ Watch how the water passes the teeth, check the pools under the masks and compar
 
 ![A Place for the Mist, 1.1.2 on the left and 1.2 on the right](comparisons/343.webp)
 
-**347 · [A Lantern in the Rain](https://thewaterfall.co/#p=hojvsg)**
+**347 · [A Lantern in the Rain](https://thewaterfall.co/#p=fomxv0)**
 
 ![A Lantern in the Rain, 1.1.2 on the left and 1.2 on the right](comparisons/347.webp)
 
@@ -348,7 +348,7 @@ Look for a connected crest, a clear plunge and a readable pool. The last shots p
 
 ![In the White Room, 1.1.2 on the left and 1.2 on the right](comparisons/358.webp)
 
-**359 · [The Downstream Side](https://thewaterfall.co/#p=1fs7da5)**
+**359 · [The Downstream Side](https://thewaterfall.co/#p=fhmmmj)**
 
 ![The Downstream Side, 1.1.2 on the left and 1.2 on the right](comparisons/359.webp)
 

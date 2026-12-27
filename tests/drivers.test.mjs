@@ -714,6 +714,33 @@ test('Reset knows the tour’s own value after a scene arrives with a changed on
   assert.equal(loadedScenes.known(sceneOwner).mist, 80)
 })
 
+test('a master volume drag keeps Agate playing through a manual transition', () => {
+  for (const mode of ['Match', 'Soft morph', 'Cascade morph', 'Fade']) {
+    const app = start()
+    const { lab, shell } = app
+    lab.audio.enabled = true
+    lab.settings = { ...lab.settings, audioEuclid: 0, audioLevel: 55 }
+    const target = { ...m.preset(1), audioEuclid: 68, audioLevel: 55 }
+    shell.startMorph(1, target, { mode, hold: 0, out: 2, in: 2 })
+    let cancelled = 0, retargeted
+    lab.audio.cancelTransition = () => { cancelled++ }
+    lab.audio.retarget = (from, to) => { retargeted = [from, to] }
+    app.run(1)
+    for (const audioLevel of [54, 28, 0, 12]) {
+      app.tune({ audioLevel })
+      assert.equal(cancelled, 0, mode)
+      assert.ok(shell.track.active, mode)
+      assert.equal(app.base.audioLevel, audioLevel)
+      assert.equal(retargeted[1].audioEuclid, 68)
+      assert.equal(retargeted[1].audioLevel, audioLevel)
+      if (!shell.track.arriving) assert.equal(retargeted[0].audioLevel, audioLevel)
+      app.run(.5)
+    }
+    app.run(1.2)
+    assert.deepEqual([shell.track.active, lab.index, app.base.audioEuclid, app.base.audioLevel], [false, 1, 68, 12], mode)
+  }
+})
+
 test('an edit still ends a morph between two scenes, and a new clock still ends a tour', () => {
   const app = start()
   app.shell.morphTo(1)

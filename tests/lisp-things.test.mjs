@@ -124,7 +124,14 @@ test('every word of a channel moves the knob beside that word in the mixer', () 
     }
   }
   assert.deepEqual([says("(channel 'drone :model \"class a\")"), says("(channel 'drone :model)", { ...still, audioToneDroneModel: 2 })], ['drone :model "Class A"', '"Class A"'])
-  refuses("(channel 'drone :model \"Tube\")", /^drone :model takes "Clean", "Passive", "Class A", "Discrete"\. Nothing changed\.$/)
+  refuses("(channel 'drone :model \"Tube\")", /^drone :model takes "Clean", "Passive", "Class A", "Discrete", "Program", "Broadcast", "Cinema", "Air Coil"\. Nothing changed\.$/)
+  for (const [index, model] of ['Program', 'Broadcast', 'Cinema', 'Air Coil'].entries()) {
+    for (const [name, words] of Object.entries(fader)) {
+      const key = words[':model']
+      assert.deepEqual(run(`(channel '${name} :model "${model.toLowerCase()}")`).patch, { [key]: index + 4 })
+      assert.equal(says(`(channel '${name} :model)`, { ...still, [key]: index + 4 }), JSON.stringify(model))
+    }
+  }
   // What was typed last says what it is called.
   assert.deepEqual(texts("(channel 'drone :dry -9) (audio-mix-drone-dry -12)"), ['audio-mix-drone-dry -12 dB'])
   assert.deepEqual(texts("(audio-mix-drone-dry -12) (channel 'drone :dry -9 :over 3)"), ['drone :dry -9 dB'])
@@ -469,7 +476,7 @@ test('the prompt completes the names, words and choices of a thing', () => {
   assert.deepEqual(at("(lfo '|").names, ['a', 'b', 'c', 'd'])
   assert.equal(at("(channel '|").names.length, m.mixerBuses.length + 3)
   assert.deepEqual(at("(channel 'drone :mute |").names, ['t', 'nil'])
-  assert.deepEqual(at("(channel 'drone :model |").names, ['Clean', 'Passive', 'Class A', 'Discrete'])
+  assert.deepEqual(at("(channel 'drone :model |").names, ['Clean', 'Passive', 'Class A', 'Discrete', 'Program', 'Broadcast', 'Cinema', 'Air Coil'])
   assert.ok(['Sine', 'Saw', 'Hold'].every((shape) => at("(lfo 'a :shape |").names.includes(shape)))
   assert.deepEqual(at("(lfo 'a |").names.slice(0, 5), [':rate', ':depth', ':phase', ':division', ':shape'])
   assert.ok(!at("(lfo 'a :rate 2 |").names.includes(':rate') && at("(lfo 'a :rate 2 |").names.includes(':over') && !at("(lfo 'a :shape \"Saw\" |").names.includes(':over'))
@@ -494,7 +501,7 @@ test('the prompt completes the names, words and choices of a thing', () => {
 test('the prompt says what a part is and what it takes', () => {
   const lisp = new m.SceneLisp()
   for (const [line, hint] of [
-    ["(lfo 'a :rate ", `${still.rateA} Hz now, takes 0.01 to 12 Hz`], ["(lfo 'a :rate 2 :depth ", `${still.depthA}% now, takes 0 to 100%`], ["(channel 'drone :mute ", 'off now, takes t or nil'], ["(channel 'drone :tone ", 'on now, takes t or nil'], ["(channel 'drone :model ", 'Clean now, takes "Clean", "Passive", "Class A", "Discrete"'],
+    ["(lfo 'a :rate ", `${still.rateA} Hz now, takes 0.01 to 12 Hz`], ["(lfo 'a :rate 2 :depth ", `${still.depthA}% now, takes 0 to 100%`], ["(channel 'drone :mute ", 'off now, takes t or nil'], ["(channel 'drone :tone ", 'on now, takes t or nil'], ["(channel 'drone :model ", 'Clean now, takes "Clean", "Passive", "Class A", "Discrete", "Program", "Broadcast", "Cinema", "Air Coil"'],
     ['(lfo ', "'a, 'b, 'c, 'd"], ["(lfo 'a ", ':rate, :depth, :phase, :division and 10 more'], ["(lfo 'a :rate 2 :over ", 'seconds, up to 600'], ["(lfo 'a :moves ", "nothing now, takes a list such as '(flow (mist :amount -40))"],
     ["(lfo 'a :moves '(flow ", ''], ["(lfo 'a :moves '((flow ", ':amount, :min, :max, :curve, :scale'], ["(lfo 'a :moves '((flow :min ", 'takes 0 to 24'], ["(lfo 'a :moves '((flow :min 2 ", ''], ["(lfo 'a :moves '((sky ", ''], ["(list '(flow ", ''],
     ["(lfo x :rate ", 'takes 0.01 to 12 Hz'], ["(lfo 'b (lfo 'a) :phase ", `${still.phaseB}° now, takes 0 to 360°`], ["(lfo '", ''], ["(lfo 'b (lfo 'a) ", ''], ["(lfo 'a :rate 2 ", ''], ["(lfo 'a :speed ", ''], ["(lfo 'a :rate 2", ''], ["(lfo 'a :shape \"", ''],

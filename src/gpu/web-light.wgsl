@@ -21,7 +21,9 @@ fn webShip(i:f32)->WebCraft{
  let phi=2.*PI*(i+.09)/max(1.,round(g.webOrbit.x));
  let a=2.*PI*g.eye.w*g.webOrbit.z+phi;
  let center=vec3f(g.webOrbit.y*cos(a)-.72,g.webOrbit.w+.73*sin(phi*2.+a),-1.+.74*g.webOrbit.y*sin(a));
- return WebCraft(center,a,g.webStudy.x*(.78+.22*cos(3.*phi)));
+ // The aircraft nose follows the tangent of the elliptical orbit.
+ let yaw=select(a,atan2(.74*cos(a),-sin(a))+select(0.,PI,g.webOrbit.z<0.),g.webForm.z>0.);
+ return WebCraft(center,yaw,g.webStudy.x*(.78+.22*cos(3.*phi)));
 }
 
 // The broad pools of light interpolate over the simulation mesh. Even a
@@ -107,14 +109,23 @@ fn webPool(p:vec3f,n:vec3f,view:vec3f,beacons:f32,inputColor:vec3f)->vec3f{
  if(g.webShrine.z>0.){
    let s=g.webShrine.z;
    let q=(p.xz-g.webShrine.xy)/s;
-   let base=1.-smoothstep(1.72,2.38,length(q));
-   let roof=1.-smoothstep(1.48,2.22,length(q+3.75*sun));
+   let local=abs(webTurn(-g.webMotion.w)*q);
+   let footprint=select(length(q),max(local.x,local.y),g.webForm.x>0.);
+   let base=1.-smoothstep(1.72,2.38,footprint);
+   let eaves=abs(webTurn(-g.webMotion.w)*(q+3.75*sun));
+   let roof=1.-smoothstep(1.48,2.22,select(length(eaves),max(eaves.x,eaves.y),g.webForm.x>0.));
    shade=max(shade,.63*max(base,.53*roof*daylight));
    let ray=(webOrb()-p)/s;
    let shine=pow(sat(dot(reflect(-view,n),normalize(ray+vec3f(.0001)))),26.);
    glow+=g.webMotion.x*g.webShrine.w*(.54+2.7*shine)/(1.+dot(ray,ray));
  }
  if(g.webStudy.y>0.){
+   if(g.webForm.y>0.){
+     let local=webTurn(-g.webMotion.w-webSpin())*(p.xz-webStudy().xz)/g.webStudy.y;
+     let stair=max(abs(local.x)-.73,abs(local.y-.1)-.6);
+     shade=max(shade,.52*(1.-smoothstep(-.16,.19,stair)));
+     glow+=.34*g.webInk.y/(1.+dot(local,local)*2.);
+   }else{
    let span=webTurn(g.webMotion.w+webSpin())*vec2f(.91*g.webStudy.y,0.);
    let q=p.xz-webStudy().xz;
    let center=q+sun*(g.webStudy.z-p.y);
@@ -126,13 +137,14 @@ fn webPool(p:vec3f,n:vec3f,view:vec3f,beacons:f32,inputColor:vec3f)->vec3f{
    let drop=1.-smoothstep(.74*width,width+softness,dist);
    let ambient=exp(-.54*g.webStudy.z-contact*contact/max(.0001,2.*width*width));
    shade=max(shade,(.5*drop*daylight+.49*ambient)*smoothstep(0.,.21,width));
+   }
  }
  if(g.webMill.w>0.){
    let row=clamp(round((p.z-g.webCity.w)/g.webInk.w),0.,max(0.,round(g.webMill.w)-1.));
    let side=select(-1.,1.,p.x>=-.52);
    let center=vec2f(side*g.webCity.y-.52,g.webCity.w+row*g.webInk.w);
    let q=abs(webTurn(-.14*row-g.webMotion.w)*(p.xz-center))/g.webCity.z;
-   shade=max(shade,.65*(1.-smoothstep(.66,1.23,max(q.x,q.y))));
+   shade=max(shade,.65*(1.-smoothstep(.66,1.23,select(max(q.x,q.y),length(q),g.webForm.w>0.))));
  }
  var bounce=vec3f(0.);
  if(g.crt.x>0.){

@@ -5,7 +5,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/field-mic-design'
-      export * from './src/sim/field-room-processor'`,
+      export * from './src/audio/field/pickup'
+      export * from './src/audio/field/room-processor'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -108,7 +109,7 @@ test('the recording spaces follow the scene or a named room', () => {
   }
 })
 
-function processor(rate, s) {
+function processor(rate, s, live = false) {
   let Processor
   const levels = []
   class Worklet {
@@ -120,7 +121,7 @@ function processor(rate, s) {
   }
   // Exercise the same registered worklet as the live scene, including its port.
   new Function('sampleRate', 'AudioWorkletProcessor', 'registerProcessor', fieldRoomSource())(rate, Worklet, register)
-  const work = new Processor({ processorOptions: fieldFrame(s) })
+  const work = new Processor({ processorOptions: { ...fieldFrame(s), live } })
   return {
     work, levels,
     tune: next => work.port.onmessage({ data: next && fieldFrame(next) }),
@@ -327,3 +328,61 @@ for (const rate of [32000, 44100, 48000, 96000]) {
     assert.equal(p.work.room.reflections, true)
   })
 }
+
+test('stand pickup matches the audio worklet across every capsule, channel and polar pattern', () => {
+  for (let model = 1; model < capsules.length; model++) {
+    for (const angle of [-135, -45, 0, 45, 135]) {
+      const mix = { ...clean, audioFieldMic1Model: model, audioFieldMic1Aim: angle,
+        audioFieldMic1Tilt: 11, audioFieldMic1Across: 73, audioFieldMic1Pan: -19 }
+      const row = processor(48000, mix).work.m[0].target
+      const mic = api.standMic(mix, 1)
+      for (const channels of [2, 4]) {
+        const values = api.pickupWeights(mic, channels)
+        const start = channels === 4 ? 0 : 8
+        assert.equal(values.length, channels)
+        values.forEach((weight, i) => {
+          close(weight, Math.hypot(row[start+i], row[start+channels+i]))
+          assert.ok(weight >= 0 && weight < 1.2)
+        })
+      }
+    }
+  }
+})
+
+test('a silent or bypassed stand still previews direction and an empty stand has no pickup', () => {
+  const s = { ...clean, audioFieldRigEnable: 0, audioFieldMic1Mute: 1, audioFieldMic1Level: -60, audioFieldMic1Model: 6 }
+  for (const [corner, angle] of [-45, 45, -135, 135].entries()) {
+    const mic = api.standMic({ ...s, audioFieldMic1Aim: angle }, 1)
+    const values = api.pickupWeights(mic, 4)
+    assert.equal(values.indexOf(Math.max(...values)), corner)
+    assert.equal(api.pickupWeights(mic, 2).length, 2)
+  }
+  assert.deepEqual(api.pickupWeights(api.standMic(s, 2), 4), [0,0,0,0])
+})
+
+for (const rate of [32000, 44100, 48000, 96000]) test(`idle and observed mic meters produce identical audio at ${rate} Hz`, () => {
+  const live = processor(rate, arrange(0), true)
+  const reference = processor(rate, arrange(0))
+  const run = frames => assert.deepEqual(live.play(0, frames, .2, true), reference.play(0, frames, .2, true))
+  run(4096)
+  assert.equal(live.levels.length, 0)
+  const watch = () => live.work.port.onmessage({ data: 'watch' })
+  watch()
+  run(128)
+  assert.equal(live.levels.length, 1)
+  assert.ok(Math.max(...live.levels[0]) > 0)
+  live.tune(arrange(1))
+  reference.tune(arrange(1))
+  run(Math.ceil(rate / 256) * 128)
+  const reports = live.levels.length
+  assert.ok(reports > 1)
+  const before = reference.levels.length
+  run(8192)
+  assert.ok(reference.levels.length > before)
+  assert.equal(live.levels.length, reports)
+  watch()
+  run(128)
+  assert.equal(live.levels.length, reports + 1)
+  live.tune(null)
+  assert.equal(live.work.process([], []), false)
+})

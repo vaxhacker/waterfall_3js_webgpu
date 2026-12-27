@@ -53,7 +53,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Quiet Brush](https://thewaterfall.co/#t=3121ck) | 1 min 10 s | 2 | The Last Warm Light | A Place for the Mist |
 | [Light in Transit](https://thewaterfall.co/#t=1inaott) | 1 min 11 s | 3 | Parrot Patrol | Tide at Daybreak |
 | [Disk Two](https://thewaterfall.co/#t=140cx1i) | 2 min 3 s | 5 | The Mill Without a Key | After the Test Card |
-| [Headwaters](https://thewaterfall.co/#t=1aa6fur) | 1 min 53 s | 5 | The Last Bend | Ice in the Blue Hour |
+| [Headwaters](https://thewaterfall.co/#t=1aa6fur) | 2 min 13 s | 6 | The Last Bend | Ice in the Blue Hour |
 | [Sugar House](https://thewaterfall.co/#t=miaotl) | 1 min 39 s | 4 | First Draw | Blackstrap Nocturne |
 | [The Last Starwood](https://thewaterfall.co/#t=8upzrt) | 1 min 31 s | 3 | Before the First Road | The Red Mountain |
 | [Worlds on a Wire](https://thewaterfall.co/#t=weotl3) | 1 min 31 s | 4 | Annex D | Space Two |
@@ -61,7 +61,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Julia After Rain](https://thewaterfall.co/#t=pmtuxe) | 1 min 35 s | 5 | A Vein of Glass | Three Mouths of the River |
 | [Second Shift](https://thewaterfall.co/#t=knkw0d) | 1 min 34 s | 4 | Flood Control Room | Chromium Test Chamber |
 | [Sound into Light](https://thewaterfall.co/#t=4rvi) | 2 min | 6 | Signal Check | Hot Master |
-| [Inside the Drop](https://thewaterfall.co/#t=16c248b) | 1 min 52 s | 8 | One Step from the Edge | A Bow by Moonlight |
+| [Inside the Drop](https://thewaterfall.co/#t=16c248b) | 2 min 6 s | 9 | One Step from the Edge | A Bow by Moonlight |
 | [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) | 52 s | 3 | Catchment | Twelve Places at Midnight |
 | [After Rain](https://thewaterfall.co/#t=1iw4ddd) | 1 min 36 s | 4 | Double Rainbow All the Way | Moon Crossing the Spray |
 | [The Rain Camera](https://thewaterfall.co/#t=6vopf1) | 4 min | 8 | Milkweed at Noon | Blue Until Morning |
@@ -85,7 +85,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | 2 min | 8 | Sodium Over the Cut | No Clocks Downstairs |
 | [The Night the Sun Went Missing](https://thewaterfall.co/#t=puh7jv) | 3 min 25 s | 12 | All the Gold Ran Out | Flowers for the Blue One |
 | [Twelve Reels Home](https://thewaterfall.co/#t=10hlenw) | 5 min 20 s | 12 | Everyone You Know, in Frame | Blue Sky, Moon Still Up |
-| [The Water Does Impressions](https://thewaterfall.co/#t=mep7f6) | 3 min 16 s | 11 | The River Practices Its Loops | Make a Wish |
+| [The Water Does Impressions](https://thewaterfall.co/#t=mep7f6) | 2 min 39 s | 9 | The River Practices Its Loops | Make a Wish |
 | [The Long Way to Grand Marais](https://thewaterfall.co/#t=hdhzaj) | 2 min 30 s | 9 | Munising Falls · Winter | Sable Falls |
 | [Lost Property](https://thewaterfall.co/#t=1iuz8f0) | 1 min 59 s | 5 | Open All Winter | Someone Is Keeping Count |
 | [A Week in December](https://thewaterfall.co/#t=1adoium) | 1 min 15 s | 4 | The Lights Stay On Tonight | Nobody Lives Out Here |
@@ -97,6 +97,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Follow the Water](https://thewaterfall.co/#t=14rfqxo) | 1 min 17 s | 4 | Check In at the Weir | First Shift at the Baths |
 | [The River Is the Pickup](https://thewaterfall.co/#t=rk7zln) | 9 min | 13 | The Windows Hum in Fifths | Two Aisles of Water |
 | [APOLLO · Open Channel](https://thewaterfall.co/#t=1vd8g52) | 4 min 33 s | 8 | Five by Five | Blue Sky, Moon Still Up |
+| [Afterimages](https://thewaterfall.co/#t=1qokanb) | 7 min 48 s | 12 | The Mouth of Ultraviolet | The Last Disc in the Pool |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -107,7 +108,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 498 scenes across 91 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 510 scenes across 92 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -604,337 +605,337 @@ Use Find in your browser to search 498 scenes across 91 collections. Numbers mat
 | 254 | [The Last Bend](https://thewaterfall.co/#p=dx9o7b) | Water | Ultra photorealistic | Follow the S-bend between mossy ledges to the pale fan of foam below. |
 | 255 | [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) | Water | Ultra photorealistic | Watch the dark rock bend through the clear water just before the drop. |
 | 256 | [In the White Room](https://thewaterfall.co/#p=1ca8sav) | Water | Ultra photorealistic | Spray hangs above the pool for a moment before falling back through its reflection. |
-| 257 | [Rain at the Narrows](https://thewaterfall.co/#p=xato77) | Water | Ultra photorealistic | Rain stipples the pool while the setting sun catches the tips of the leaves. |
-| 258 | [Ice in the Blue Hour](https://thewaterfall.co/#p=ouck1i) | Water | Ultra photorealistic | A narrow strip of open water catches the first light between the ice shelves. |
+| 257 | [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) | Water | Ultra photorealistic | At water level, each ripple breaks the long reflection of the falls. |
+| 258 | [Rain at the Narrows](https://thewaterfall.co/#p=xato77) | Water | Ultra photorealistic | Rain stipples the pool while the setting sun catches the tips of the leaves. |
+| 259 | [Ice in the Blue Hour](https://thewaterfall.co/#p=ouck1i) | Water | Ultra photorealistic | A narrow strip of open water catches the first light between the ice shelves. |
 
 ### Sugar House
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 259 | [First Draw](https://thewaterfall.co/#p=jayj0h) | Maple syrup | Ultra photorealistic | The first pour runs warm. Watch the sun catch the thin edges as the maple stretches over the rock. |
-| 260 | [Maple After Rain](https://thewaterfall.co/#p=1l4doxy) | Maple syrup | Ultra photorealistic | A darker pour turns copper at the lip. The wet stone shows through the thinnest folds. |
-| 261 | [Heather Honey](https://thewaterfall.co/#p=vfmdk9) | Honey | Ultra photorealistic | A slow turn at the foot of each strand leaves a fold in the pool. Tiny air bubbles drift out from the landing. |
-| 262 | [Blackstrap Nocturne](https://thewaterfall.co/#p=1xu5r64) | Molasses | Ultra photorealistic | One heavy thread gathers under the ledge. A line of light winds around its dark centre. |
+| 260 | [First Draw](https://thewaterfall.co/#p=jayj0h) | Maple syrup | Ultra photorealistic | The first pour runs warm. Watch the sun catch the thin edges as the maple stretches over the rock. |
+| 261 | [Maple After Rain](https://thewaterfall.co/#p=1l4doxy) | Maple syrup | Ultra photorealistic | A darker pour turns copper at the lip. The wet stone shows through the thinnest folds. |
+| 262 | [Heather Honey](https://thewaterfall.co/#p=vfmdk9) | Honey | Ultra photorealistic | A slow turn at the foot of each strand leaves a fold in the pool. Tiny air bubbles drift out from the landing. |
+| 263 | [Blackstrap Nocturne](https://thewaterfall.co/#p=1xu5r64) | Molasses | Ultra photorealistic | One heavy thread gathers under the ledge. A line of light winds around its dark centre. |
 
 ### The Last Starwood
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 263 | [Before the First Road](https://thewaterfall.co/#p=h3btxf) | Water | Ultra photorealistic | Before anyone named the river, the fireflies marked its banks. Follow their lights into the oldest wood. |
-| 264 | [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) | Water | Ultra photorealistic | The flood reached the casting floor a hundred winters ago. Far under the mountain the bellows still breathe, and the river still swings the hammer. |
-| 265 | [The Red Mountain](https://thewaterfall.co/#p=qywhsm) ⚡ | Magma | Ultra photorealistic | At the spring where the river was born, the rock splits open. Fire pours down the old watercourse. |
+| 264 | [Before the First Road](https://thewaterfall.co/#p=h3btxf) | Water | Ultra photorealistic | Before anyone named the river, the fireflies marked its banks. Follow their lights into the oldest wood. |
+| 265 | [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) | Water | Ultra photorealistic | The flood reached the casting floor a hundred winters ago. Far under the mountain the bellows still breathe, and the river still swings the hammer. |
+| 266 | [The Red Mountain](https://thewaterfall.co/#p=qywhsm) ⚡ | Magma | Ultra photorealistic | At the spring where the river was born, the rock splits open. Fire pours down the old watercourse. |
 
 ### Worlds on a Wire
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 266 | [Annex D](https://thewaterfall.co/#p=10oyxih) | Water | SGI VRML | A blue box and a red sphere turn in front of the falls. Watch their reflections trade places. |
-| 267 | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Water | SGI VRML | A ring of columns repeats around one point of light. The narrow bands above the water turn with the orb. |
-| 268 | [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) | Water | SGI VRML | Four matching pairs of towers line the spillway. Each floor steps back a little farther from the water. |
-| 269 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Four saucers bank over the crest as Jupiter rises above the valley. |
+| 267 | [Annex D](https://thewaterfall.co/#p=10oyxih) | Water | SGI VRML | A blue box and a red sphere turn in front of the falls. Watch their reflections trade places. |
+| 268 | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Water | SGI VRML | A ring of columns repeats around one point of light. The narrow bands above the water turn with the orb. |
+| 269 | [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) | Water | SGI VRML | Four matching pairs of towers line the spillway. Each floor steps back a little farther from the water. |
+| 270 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Four saucers bank over the crest as Jupiter rises above the valley. |
 
 ### Idle Time
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 270 | [Somebody Left the Lights On](https://thewaterfall.co/#p=7mfhjn) | Water | Ultra photorealistic | Flying saucers circle the city. The light from their ports skims the water beneath the fall. |
-| 271 | [Three Windows Past Midnight](https://thewaterfall.co/#p=1884736) | Water | Ultra photorealistic | Three picture tubes watch the same cube turn. Read the delay from left to right in their reflections. |
-| 272 | [Rain on the Desktop](https://thewaterfall.co/#p=mp5mbf) | Water | Ultra photorealistic | Transparent shells bend the falls and catch the sun along the edge. Follow the small bubbles through the large ones. |
-| 273 | [Nobody at the Terminal](https://thewaterfall.co/#p=wwnom4) | Water | Ultra photorealistic | A pale blue wire frame turns through a slow field of stars. Watch the falling water through the glass. |
+| 271 | [Somebody Left the Lights On](https://thewaterfall.co/#p=7mfhjn) | Water | Ultra photorealistic | Flying saucers circle the city. The light from their ports skims the water beneath the fall. |
+| 272 | [Three Windows Past Midnight](https://thewaterfall.co/#p=1884736) | Water | Ultra photorealistic | Three picture tubes watch the same cube turn. Read the delay from left to right in their reflections. |
+| 273 | [Rain on the Desktop](https://thewaterfall.co/#p=mp5mbf) | Water | Ultra photorealistic | Transparent shells bend the falls and catch the sun along the edge. Follow the small bubbles through the large ones. |
+| 274 | [Nobody at the Terminal](https://thewaterfall.co/#p=wwnom4) | Water | Ultra photorealistic | A pale blue wire frame turns through a slow field of stars. Watch the falling water through the glass. |
 
 ### Julia After Rain
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 274 | [A Vein of Glass](https://thewaterfall.co/#p=gibyr) | Water | Ultra photorealistic | Set Orbit light to zero and follow the way the river bends. The next four views grow out of that distortion. |
-| 275 | [Peacock Boundary](https://thewaterfall.co/#p=od5go9) | Water | Ultra photorealistic | Twin scrolls of cyan narrow into an island. The plume still moves inside the boundary. |
-| 276 | [The Copper Seahorse](https://thewaterfall.co/#p=ex490v) | Water | Ultra photorealistic | The pixel has become the constant. Follow one filament as the entire valley rotates around it. |
-| 277 | [Keel of the Burning Ship](https://thewaterfall.co/#p=xkxxcp) | Water | Ultra photorealistic | Both coordinates fold toward the positive quadrant. Watch the long, straight masts rise above the falls. |
-| 278 | [Three Mouths of the River](https://thewaterfall.co/#p=121lrxr) | Water | Ultra photorealistic | Two arms split into three. The light dwindles again until the geometry is visible only by refraction. |
+| 275 | [A Vein of Glass](https://thewaterfall.co/#p=gibyr) | Water | Ultra photorealistic | Set Orbit light to zero and follow the way the river bends. The next four views grow out of that distortion. |
+| 276 | [Peacock Boundary](https://thewaterfall.co/#p=od5go9) | Water | Ultra photorealistic | Twin scrolls of cyan narrow into an island. The plume still moves inside the boundary. |
+| 277 | [The Copper Seahorse](https://thewaterfall.co/#p=ex490v) | Water | Ultra photorealistic | The pixel has become the constant. Follow one filament as the entire valley rotates around it. |
+| 278 | [Keel of the Burning Ship](https://thewaterfall.co/#p=xkxxcp) | Water | Ultra photorealistic | Both coordinates fold toward the positive quadrant. Watch the long, straight masts rise above the falls. |
+| 279 | [Three Mouths of the River](https://thewaterfall.co/#p=121lrxr) | Water | Ultra photorealistic | Two arms split into three. The light dwindles again until the geometry is visible only by refraction. |
 
 ### Second Shift
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 279 | [Flood Control Room](https://thewaterfall.co/#p=l6hqt) | Water | Ultra photorealistic | Pools of warm light give away the scale of the gatehouse. Down by the apron the mist catches the blue lamps. |
-| 280 | [Weathering Yard](https://thewaterfall.co/#p=1yxz9z3) | Water | Ultra photorealistic | Water bleeds out of the rust-colored joints. The crosswind combs the spray into the afternoon sun. |
-| 281 | [Acid Test No. 5](https://thewaterfall.co/#p=1o5naxc) | Toxic waste | Ultra photorealistic | The black bands repeat at the edge of every sheet. A yellow-green discharge mixes with oil below the drains. |
-| 282 | [Chromium Test Chamber](https://thewaterfall.co/#p=2xcq6p) | Liquid metal | Ultra photorealistic | A pink fog machine fires from the left. Watch its color come and go along the brushed grain. |
+| 280 | [Flood Control Room](https://thewaterfall.co/#p=l6hqt) | Water | Ultra photorealistic | Pools of warm light give away the scale of the gatehouse. Down by the apron the mist catches the blue lamps. |
+| 281 | [Weathering Yard](https://thewaterfall.co/#p=1yxz9z3) | Water | Ultra photorealistic | Water bleeds out of the rust-colored joints. The crosswind combs the spray into the afternoon sun. |
+| 282 | [Acid Test No. 5](https://thewaterfall.co/#p=1o5naxc) | Toxic waste | Ultra photorealistic | The black bands repeat at the edge of every sheet. A yellow-green discharge mixes with oil below the drains. |
+| 283 | [Chromium Test Chamber](https://thewaterfall.co/#p=2xcq6p) | Liquid metal | Ultra photorealistic | A pink fog machine fires from the left. Watch its color come and go along the brushed grain. |
 
 ### Sound into Light
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 283 | [Signal Check](https://thewaterfall.co/#p=10nt399) | Water | Ultra photorealistic | Open Apps → Input and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet. |
-| 284 | [A Voice in the Ferns](https://thewaterfall.co/#p=17db5xc) | Water | Ultra photorealistic | Speak softly or play a podcast. Each phrase clears a pocket in the fog and brings the sunlight back through the leaves. |
-| 285 | [Below the Kick](https://thewaterfall.co/#p=7n5zv9) | Water | Ultra photorealistic | Let a low note run. A thin chute becomes a white torrent. The sub band leaves the hats and the snare high above the water. |
-| 286 | [Pinprick Rain](https://thewaterfall.co/#p=trgicr) | Water | Ultra photorealistic | Snap your fingers. Small gold flecks catch the light at each edge of the beat, then fall back into the blue. |
-| 287 | [The Colour of a Chord](https://thewaterfall.co/#p=16x477g) | Water | Ultra photorealistic | Hold a chord or hum one note. Watch the light climb out of the pool and hang in the spray long after the sound stops. |
-| 288 | [Hot Master](https://thewaterfall.co/#p=1xqr6i) | Water | Ultra photorealistic | Feed it a full-volume mix. Luminous green edges on the rocks and a flare of spray pick out the accents. |
+| 284 | [Signal Check](https://thewaterfall.co/#p=10nt399) | Water | Ultra photorealistic | Open Apps → Input and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet. |
+| 285 | [A Voice in the Ferns](https://thewaterfall.co/#p=17db5xc) | Water | Ultra photorealistic | Speak softly or play a podcast. Each phrase clears a pocket in the fog and brings the sunlight back through the leaves. |
+| 286 | [Below the Kick](https://thewaterfall.co/#p=7n5zv9) | Water | Ultra photorealistic | Let a low note run. A thin chute becomes a white torrent. The sub band leaves the hats and the snare high above the water. |
+| 287 | [Pinprick Rain](https://thewaterfall.co/#p=trgicr) | Water | Ultra photorealistic | Snap your fingers. Small gold flecks catch the light at each edge of the beat, then fall back into the blue. |
+| 288 | [The Colour of a Chord](https://thewaterfall.co/#p=16x477g) | Water | Ultra photorealistic | Hold a chord or hum one note. Watch the light climb out of the pool and hang in the spray long after the sound stops. |
+| 289 | [Hot Master](https://thewaterfall.co/#p=1xqr6i) | Water | Ultra photorealistic | Feed it a full-volume mix. Luminous green edges on the rocks and a flare of spray pick out the accents. |
 
 ### Inside the Drop
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 289 | [One Step from the Edge](https://thewaterfall.co/#p=11burg7) | Water | Ultra photorealistic | Look across the crest. The clear upper river curls into whitewater just below eye level. |
-| 290 | [Cold Flow](https://thewaterfall.co/#p=1kt03v1) | Water | Ultra photorealistic | A bead catches the sky while bands of trapped air run past it. |
-| 291 | [A Pocket of Air](https://thewaterfall.co/#p=1ooz897) | Maple syrup | Ultra photorealistic | The leading edge catches a white strip of sky. Look into the red shadows for the tiny bubbles. |
-| 292 | [Heather Under Glass](https://thewaterfall.co/#p=4077ro) | Honey | Ultra photorealistic | Watch the reflection stretch as a rope of honey turns across the pool. |
-| 293 | [The Last Molasses](https://thewaterfall.co/#p=jf9xh9) | Molasses | Ultra photorealistic | A warm lamp draws a narrow line along the only part of the pour thin enough to see through. |
-| 294 | [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo) | Liquid metal | Ultra photorealistic | The passing thread carries the green hills behind the camera. Each loose bead reflects them too. |
-| 295 | [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h) | Water | Ultra photorealistic | Orbit the camera to find the bow again. Its center follows the line from the Sun through your eye. |
-| 296 | [A Bow by Moonlight](https://thewaterfall.co/#p=wdon6q) | Water | Ultra photorealistic | A long exposure brings out the color that a dark-adapted eye would lose. |
+| 290 | [One Step from the Edge](https://thewaterfall.co/#p=11burg7) | Water | Ultra photorealistic | Look across the crest. The clear upper river curls into whitewater just below eye level. |
+| 291 | [Cold Flow](https://thewaterfall.co/#p=1kt03v1) | Water | Ultra photorealistic | A bead catches the sky while bands of trapped air run past it. |
+| 292 | [First Light in Amber](https://thewaterfall.co/#p=virc5n) | Maple syrup | Ultra photorealistic | A pale thread of sap splits around the darkest folds of the ledge. |
+| 293 | [A Pocket of Air](https://thewaterfall.co/#p=1ooz897) | Maple syrup | Ultra photorealistic | The leading edge catches a white strip of sky. Look into the red shadows for the tiny bubbles. |
+| 294 | [Heather Under Glass](https://thewaterfall.co/#p=4077ro) | Honey | Ultra photorealistic | Watch the reflection stretch as a rope of honey turns across the pool. |
+| 295 | [The Last Molasses](https://thewaterfall.co/#p=jf9xh9) | Molasses | Ultra photorealistic | A warm lamp draws a narrow line along the only part of the pour thin enough to see through. |
+| 296 | [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo) | Liquid metal | Ultra photorealistic | The passing thread carries the green hills behind the camera. Each loose bead reflects them too. |
+| 297 | [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h) | Water | Ultra photorealistic | Orbit the camera to find the bow again. Its center follows the line from the Sun through your eye. |
+| 298 | [A Bow by Moonlight](https://thewaterfall.co/#p=wdon6q) | Water | Ultra photorealistic | A long exposure brings out the color that a dark-adapted eye would lose. |
 
 ### Weightless Records
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 297 | [Catchment](https://thewaterfall.co/#p=1h2i9e8) | Water | Ultra photorealistic | Start with the image in the center. The white current runs upward inside the glass and down either side of it. |
-| 298 | [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) | Liquid metal | Ultra photorealistic | Watch the sky give way to dark rock and the bright plunge pool as a bead crosses the edge of a silver lens. |
-| 299 | [Twelve Places at Midnight](https://thewaterfall.co/#p=o11ijz) | Liquid metal | Ultra photorealistic | Count the pearls, then turn down Ring alignment. A perfect ellipse unravels into a cloud. |
+| 299 | [Catchment](https://thewaterfall.co/#p=1h2i9e8) | Water | Ultra photorealistic | Start with the image in the center. The white current runs upward inside the glass and down either side of it. |
+| 300 | [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) | Liquid metal | Ultra photorealistic | Watch the sky give way to dark rock and the bright plunge pool as a bead crosses the edge of a silver lens. |
+| 301 | [Twelve Places at Midnight](https://thewaterfall.co/#p=o11ijz) | Liquid metal | Ultra photorealistic | Count the pearls, then turn down Ring alignment. A perfect ellipse unravels into a cloud. |
 
 ### After Rain
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 300 | [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp) | Water | Ultra photorealistic | Follow the red edges. They face each other across the darker band of air. |
-| 301 | [The White Bow](https://thewaterfall.co/#p=1s1jft5) | Water | Ultra photorealistic | The finest mist softens the spectrum into a pale line. A little color survives on the inner rim. |
-| 302 | [Prism Motor](https://thewaterfall.co/#p=1jrx49j) | Water | Ultra photorealistic | Two oscillators change the filter angle and move the cone through the spray. The water keeps falling through the rings. |
-| 303 | [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq) | Water | Ultra photorealistic | The pale bow belongs to the moon. Slide the moon in the sky and watch the arc answer from the opposite side. |
+| 302 | [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp) | Water | Ultra photorealistic | Follow the red edges. They face each other across the darker band of air. |
+| 303 | [The White Bow](https://thewaterfall.co/#p=1s1jft5) | Water | Ultra photorealistic | The finest mist softens the spectrum into a pale line. A little color survives on the inner rim. |
+| 304 | [Prism Motor](https://thewaterfall.co/#p=1jrx49j) | Water | Ultra photorealistic | Two oscillators change the filter angle and move the cone through the spray. The water keeps falling through the rings. |
+| 305 | [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq) | Water | Ultra photorealistic | The pale bow belongs to the moon. Slide the moon in the sky and watch the arc answer from the opposite side. |
 
 ### The Rain Camera
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 304 | [Milkweed at Noon](https://thewaterfall.co/#p=1mcirii) | Water | Ultra photorealistic | A bright third opens one note at a time. A second, quieter call comes from the other bank. |
-| 305 | [Pocketful of Sun](https://thewaterfall.co/#p=j8h0e1) | Water | Ultra photorealistic | A warm ring opens over a divided fall. The bass slides up an octave while the shaker slips between the kicks. |
-| 306 | [Plum Receiver](https://thewaterfall.co/#p=mfpbm4) | Water | Ultra photorealistic | The upper note hangs in place for three chords. A quiet wooden pulse follows the violet bend in the water. |
-| 307 | [Rain on Both Sides](https://thewaterfall.co/#p=1mlrpm3) | Water | Ultra photorealistic | A hanging drop catches a second view of the ledge. The keys lean left while a breath opens on the right. |
-| 308 | [The Sky Is in the Pool](https://thewaterfall.co/#p=c97y01) | Water | Ultra photorealistic | A breath hangs above the pool for one beat before the high keys arrive. |
-| 309 | [The Listening Tube](https://thewaterfall.co/#p=z6n0m9) | Water | Ultra photorealistic | The keyboard gives way to three small sounds. Two of them move across the stereo field before the low drum catches up. |
-| 310 | [A Signal in the Sleet](https://thewaterfall.co/#p=1ua2oz) | Water | Ultra photorealistic | A bell marks every thirteenth step. Between strikes, short slivers of the waterfall answer it. |
-| 311 | [Blue Until Morning](https://thewaterfall.co/#p=iwilm5) | Water | Ultra photorealistic | What sounded like light in the meadow returns as a long chord under the northern sky. |
+| 306 | [Milkweed at Noon](https://thewaterfall.co/#p=1mcirii) | Water | Ultra photorealistic | A bright third opens one note at a time. A second, quieter call comes from the other bank. |
+| 307 | [Pocketful of Sun](https://thewaterfall.co/#p=j8h0e1) | Water | Ultra photorealistic | A warm ring opens over a divided fall. The bass slides up an octave while the shaker slips between the kicks. |
+| 308 | [Plum Receiver](https://thewaterfall.co/#p=mfpbm4) | Water | Ultra photorealistic | The upper note hangs in place for three chords. A quiet wooden pulse follows the violet bend in the water. |
+| 309 | [Rain on Both Sides](https://thewaterfall.co/#p=1mlrpm3) | Water | Ultra photorealistic | A hanging drop catches a second view of the ledge. The keys lean left while a breath opens on the right. |
+| 310 | [The Sky Is in the Pool](https://thewaterfall.co/#p=c97y01) | Water | Ultra photorealistic | A breath hangs above the pool for one beat before the high keys arrive. |
+| 311 | [The Listening Tube](https://thewaterfall.co/#p=z6n0m9) | Water | Ultra photorealistic | The keyboard gives way to three small sounds. Two of them move across the stereo field before the low drum catches up. |
+| 312 | [A Signal in the Sleet](https://thewaterfall.co/#p=1ua2oz) | Water | Ultra photorealistic | A bell marks every thirteenth step. Between strikes, short slivers of the waterfall answer it. |
+| 313 | [Blue Until Morning](https://thewaterfall.co/#p=iwilm5) | Water | Ultra photorealistic | What sounded like light in the meadow returns as a long chord under the northern sky. |
 
 ### Reverse Label
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 312 | [Radio at the Narrows](https://thewaterfall.co/#p=yix38a) | Water | Ultra photorealistic | Watch for low notes in the mist, then follow the bright edge over the sandstone into the pool. |
-| 313 | [Two Signals West](https://thewaterfall.co/#p=vc79zz) | Water | Ultra photorealistic | The same figure returns in a lower register. The rim of the fall catches the backbeat. The high ticks fall on the surface like short blue rain. |
-| 314 | [Black on Chrome](https://thewaterfall.co/#p=16wbvyp) | Liquid metal | Ultra photorealistic | A silver blade crosses the black stone. Each cut in the drum pattern opens the comb for a moment. Look for the blue glints on the wet rocks. |
-| 315 | [Off Air at Dawn](https://thewaterfall.co/#p=szg5nv) | Water | Ultra photorealistic | The tempo falls by half. The foam brightens with the kick. Light reaches the floor of the gorge at the end of the phrase. |
+| 314 | [Radio at the Narrows](https://thewaterfall.co/#p=yix38a) | Water | Ultra photorealistic | Watch for low notes in the mist, then follow the bright edge over the sandstone into the pool. |
+| 315 | [Two Signals West](https://thewaterfall.co/#p=vc79zz) | Water | Ultra photorealistic | The same figure returns in a lower register. The rim of the fall catches the backbeat. The high ticks fall on the surface like short blue rain. |
+| 316 | [Black on Chrome](https://thewaterfall.co/#p=16wbvyp) | Liquid metal | Ultra photorealistic | A silver blade crosses the black stone. Each cut in the drum pattern opens the comb for a moment. Look for the blue glints on the wet rocks. |
+| 317 | [Off Air at Dawn](https://thewaterfall.co/#p=szg5nv) | Water | Ultra photorealistic | The tempo falls by half. The foam brightens with the kick. Light reaches the floor of the gorge at the end of the phrase. |
 
 ### Living Score
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 316 | [Green Counterpoint](https://thewaterfall.co/#p=81vjdq) | Water | Ultra photorealistic | Water striking the pool lights the rock. Listen for the filter opening as the green spreads, and a low note with each new patch. |
-| 317 | [The Bell in the Leaf](https://thewaterfall.co/#p=1de9d59) | Water | Ultra photorealistic | Watch the side shoots around the lip. Each new fork plucks a key. The opening leaves change its tone while long grains of water rise an octave below. |
-| 318 | [The Blue Tributary](https://thewaterfall.co/#p=10jiv4e) | Water | Ultra photorealistic | Watch the blue and gold lines gather speed around the bend. A phrase cut from the falling water opens the source. The returning color moves the next slice through the recording. |
-| 319 | [Carmine Returns](https://thewaterfall.co/#p=cblhfl) | Water | Ultra photorealistic | Pink runs over the brink and breaks into amber. The first edge of each pulse strikes a low key as it lands. Short cuts of the water play backwards over the top. |
-| 320 | [Porcelain Eddy](https://thewaterfall.co/#p=b48aos) | Water | Ultra photorealistic | Look straight down. Three inks catch the turn in the current. The amount of pigment reaching the pool moves the pitch of the grains. Use Hold dye to keep one fold. |
-| 321 | [The Violet Bank](https://thewaterfall.co/#p=l5mx3z) | Water | Ultra photorealistic | A contour splits around each pocket of spray. The pattern scans a reversed recording of the falls. Its shortest notes send a new wave of light across the bank. |
-| 322 | [The Third Shift](https://thewaterfall.co/#p=6yws5) | Water | Ultra photorealistic | Watch the pier between the fall and the lamps. Small white flowers open on it, each one plucking a bright key. Drizzle opens the filter on the higher notes. |
-| 323 | [A Scale of Ice](https://thewaterfall.co/#p=vhk6yk) | Water | Ultra photorealistic | Hold a short stretch of the falling water in memory. New impacts drag the playhead through it. The notes make small rings in the pool and silver the ice. |
-| 324 | [Gold at the Outcrop](https://thewaterfall.co/#p=rkziy5) | Water | Ultra photorealistic | Raindrops draw fresh lines of gold. Its growth lengthens the drums. Listen for the bass when the wet front reaches another patch of stone. |
+| 318 | [Green Counterpoint](https://thewaterfall.co/#p=81vjdq) | Water | Ultra photorealistic | Water striking the pool lights the rock. Listen for the filter opening as the green spreads, and a low note with each new patch. |
+| 319 | [The Bell in the Leaf](https://thewaterfall.co/#p=1de9d59) | Water | Ultra photorealistic | Watch the side shoots around the lip. Each new fork plucks a key. The opening leaves change its tone while long grains of water rise an octave below. |
+| 320 | [The Blue Tributary](https://thewaterfall.co/#p=10jiv4e) | Water | Ultra photorealistic | Watch the blue and gold lines gather speed around the bend. A phrase cut from the falling water opens the source. The returning color moves the next slice through the recording. |
+| 321 | [Carmine Returns](https://thewaterfall.co/#p=cblhfl) | Water | Ultra photorealistic | Pink runs over the brink and breaks into amber. The first edge of each pulse strikes a low key as it lands. Short cuts of the water play backwards over the top. |
+| 322 | [Porcelain Eddy](https://thewaterfall.co/#p=b48aos) | Water | Ultra photorealistic | Look straight down. Three inks catch the turn in the current. The amount of pigment reaching the pool moves the pitch of the grains. Use Hold dye to keep one fold. |
+| 323 | [The Violet Bank](https://thewaterfall.co/#p=l5mx3z) | Water | Ultra photorealistic | A contour splits around each pocket of spray. The pattern scans a reversed recording of the falls. Its shortest notes send a new wave of light across the bank. |
+| 324 | [The Third Shift](https://thewaterfall.co/#p=6yws5) | Water | Ultra photorealistic | Watch the pier between the fall and the lamps. Small white flowers open on it, each one plucking a bright key. Drizzle opens the filter on the higher notes. |
+| 325 | [A Scale of Ice](https://thewaterfall.co/#p=vhk6yk) | Water | Ultra photorealistic | Hold a short stretch of the falling water in memory. New impacts drag the playhead through it. The notes make small rings in the pool and silver the ice. |
+| 326 | [Gold at the Outcrop](https://thewaterfall.co/#p=rkziy5) | Water | Ultra photorealistic | Raindrops draw fresh lines of gold. Its growth lengthens the drums. Listen for the bass when the wet front reaches another patch of stone. |
 
 ### Hemp Forest
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 325 | [Cedar Bank Hemp](https://thewaterfall.co/#p=139re0) | Water | Ultra photorealistic | Follow the first little buds along the right bank, just above the spray. |
-| 326 | [Canopy over Basalt](https://thewaterfall.co/#p=tp557u) | Water | Ultra photorealistic | From above, the outer fans meet across a low shelf of black stone. |
-| 327 | [The Tall Stand](https://thewaterfall.co/#p=15zfcqf) | Water | Ultra photorealistic | Raking light picks out the stalk fibers and the dark gaps between the stems. |
-| 328 | [Northern Lights in Bloom](https://thewaterfall.co/#p=1dsi0tk) | Water | Ultra photorealistic | A close pair of plum-green flowers catches the light in silver trichomes and fine copper threads. |
-| 329 | [Indica in the Mist](https://thewaterfall.co/#p=1tsanj4) | Water | Ultra photorealistic | Look between the broad leaves for the rounded flower clusters. The mist gathers behind them. |
-| 330 | [Sativa at Sundown](https://thewaterfall.co/#p=9wnbpi) | Water | Ultra photorealistic | The last warm light outlines slender leaves against the falling water. |
+| 327 | [Cedar Bank Hemp](https://thewaterfall.co/#p=139re0) | Water | Ultra photorealistic | Follow the first little buds along the right bank, just above the spray. |
+| 328 | [Canopy over Basalt](https://thewaterfall.co/#p=tp557u) | Water | Ultra photorealistic | From above, the outer fans meet across a low shelf of black stone. |
+| 329 | [The Tall Stand](https://thewaterfall.co/#p=15zfcqf) | Water | Ultra photorealistic | Raking light picks out the stalk fibers and the dark gaps between the stems. |
+| 330 | [Northern Lights in Bloom](https://thewaterfall.co/#p=1dsi0tk) | Water | Ultra photorealistic | A close pair of plum-green flowers catches the light in silver trichomes and fine copper threads. |
+| 331 | [Indica in the Mist](https://thewaterfall.co/#p=1tsanj4) | Water | Ultra photorealistic | Look between the broad leaves for the rounded flower clusters. The mist gathers behind them. |
+| 332 | [Sativa at Sundown](https://thewaterfall.co/#p=9wnbpi) | Water | Ultra photorealistic | The last warm light outlines slender leaves against the falling water. |
 
 ### Prisms of Winter
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 331 | [Four False Suns](https://thewaterfall.co/#p=x6bspp) | Water | Ultra photorealistic | Count the two bright spots beside each sun. As the suns sink, the spots draw closer to the rings. Look for the red edge facing each star. |
-| 332 | [Amber Downpour](https://thewaterfall.co/#p=1bks12i) | Methane | Ultra photorealistic | In liquid methane the second bow fits inside the first. Follow the red edge along the smaller arc just above the waterfall. |
-| 333 | [The Crossing on Nysa](https://thewaterfall.co/#p=193z6oa) | Methane | Ultra photorealistic | Two suns behind the camera light the same mist. Lower Second sunlight to separate the crossing arcs. Watch the brown fractures turn with the ice. |
+| 333 | [Four False Suns](https://thewaterfall.co/#p=x6bspp) | Water | Ultra photorealistic | Count the two bright spots beside each sun. As the suns sink, the spots draw closer to the rings. Look for the red edge facing each star. |
+| 334 | [Amber Downpour](https://thewaterfall.co/#p=1bks12i) | Methane | Ultra photorealistic | In liquid methane the second bow fits inside the first. Follow the red edge along the smaller arc just above the waterfall. |
+| 335 | [The Crossing on Nysa](https://thewaterfall.co/#p=193z6oa) | Methane | Ultra photorealistic | Two suns behind the camera light the same mist. Lower Second sunlight to separate the crossing arcs. Watch the brown fractures turn with the ice. |
 
 ### Neon Current
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 334 | [Midnight Spillway](https://thewaterfall.co/#p=1oe8vhu) | Water | Ultra photorealistic | Watch the bars of light bend over the lip. Raise Cross lines to lace the stream into a net. |
-| 335 | [Coast Road FM](https://thewaterfall.co/#p=i6d1ui) | Water | Ultra photorealistic | The gap between two banks turns red. Cyan fronds sway across a striped sun. |
-| 336 | [Sky Circuit](https://thewaterfall.co/#p=g91p9p) | Water | Ultra photorealistic | Follow a pale green crossbar as the whole sheet twists through a half turn. |
-| 337 | [Magnetic Coast](https://thewaterfall.co/#p=18p8ach) | Water | Ultra photorealistic | Fine stripes come apart into soft echoes. Look for the second, fainter edge to the pink strands. |
-| 338 | [A Slower Signal](https://thewaterfall.co/#p=18mvck6) | Water | Ultra photorealistic | The bright tips descend at different intervals. The pool takes their colour as the mountain grid fades. |
-| 339 | [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) | Water | Ultra photorealistic | Listen for three phrases passing through one another. The low bows continue from the previous scene as the blue threads fall out of step. |
-| 340 | [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0) | Water | Ultra photorealistic | The last illuminated threads dissolve into sunlight. Gold pollen drifts in front of the white water. |
+| 336 | [Midnight Spillway](https://thewaterfall.co/#p=1oe8vhu) | Water | Ultra photorealistic | Watch the bars of light bend over the lip. Raise Cross lines to lace the stream into a net. |
+| 337 | [Coast Road FM](https://thewaterfall.co/#p=i6d1ui) | Water | Ultra photorealistic | The gap between two banks turns red. Cyan fronds sway across a striped sun. |
+| 338 | [Sky Circuit](https://thewaterfall.co/#p=g91p9p) | Water | Ultra photorealistic | Follow a pale green crossbar as the whole sheet twists through a half turn. |
+| 339 | [Magnetic Coast](https://thewaterfall.co/#p=18p8ach) | Water | Ultra photorealistic | Fine stripes come apart into soft echoes. Look for the second, fainter edge to the pink strands. |
+| 340 | [A Slower Signal](https://thewaterfall.co/#p=18mvck6) | Water | Ultra photorealistic | The bright tips descend at different intervals. The pool takes their colour as the mountain grid fades. |
+| 341 | [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) | Water | Ultra photorealistic | Listen for three phrases passing through one another. The low bows continue from the previous scene as the blue threads fall out of step. |
+| 342 | [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0) | Water | Ultra photorealistic | The last illuminated threads dissolve into sunlight. Gold pollen drifts in front of the white water. |
 
 ### Future Sound of Manchester
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 341 | [Rain at Lock 92](https://thewaterfall.co/#p=kv2tva) | Water | Ultra photorealistic | A low thud, then three notes cut from the spill. Drops cross the cold light of the gate lamps. |
-| 342 | [Half the Windows in Ancoats](https://thewaterfall.co/#p=10j8qx8) | Water | Ultra photorealistic | The amber windows come in banks. The kick leaves a space for a snare that seems to carry on up the empty floors. |
-| 343 | [The Irwell Runs Red](https://thewaterfall.co/#p=1hlddtc) | Water | Ultra photorealistic | A stripe of carmine fans out in the pool. The snare doubles back between the bass notes. |
-| 344 | [Voices Under Deansgate](https://thewaterfall.co/#p=q3ev0q) | Water | Ultra photorealistic | The kit drops away. A vowel opens inside the hiss and long grains climb backwards through the falling water. |
-| 345 | [Moss on the Spillway](https://thewaterfall.co/#p=1gqe32c) | Water | Ultra photorealistic | Green shoots creep across the old mill. The drums return two steps late, chasing a thirteen-step pattern in the spill. |
-| 346 | [The Drowned Moor](https://thewaterfall.co/#p=xij6t8) | Water | Ultra photorealistic | The bridge divides the fall in two. A slow kick reaches the far side through a wash of reversed water. |
-| 347 | [Two Dawns at Longdendale](https://thewaterfall.co/#p=7p80qq) | Water | Ultra photorealistic | Two suns hang above the ridge. The melody from Lock 92 returns an octave higher, its echoes running back into the rain. |
+| 343 | [Rain at Lock 92](https://thewaterfall.co/#p=kv2tva) | Water | Ultra photorealistic | A low thud, then three notes cut from the spill. Drops cross the cold light of the gate lamps. |
+| 344 | [Half the Windows in Ancoats](https://thewaterfall.co/#p=10j8qx8) | Water | Ultra photorealistic | The amber windows come in banks. The kick leaves a space for a snare that seems to carry on up the empty floors. |
+| 345 | [The Irwell Runs Red](https://thewaterfall.co/#p=1hlddtc) | Water | Ultra photorealistic | A stripe of carmine fans out in the pool. The snare doubles back between the bass notes. |
+| 346 | [Voices Under Deansgate](https://thewaterfall.co/#p=q3ev0q) | Water | Ultra photorealistic | The kit drops away. A vowel opens inside the hiss and long grains climb backwards through the falling water. |
+| 347 | [Moss on the Spillway](https://thewaterfall.co/#p=1gqe32c) | Water | Ultra photorealistic | Green shoots creep across the old mill. The drums return two steps late, chasing a thirteen-step pattern in the spill. |
+| 348 | [The Drowned Moor](https://thewaterfall.co/#p=xij6t8) | Water | Ultra photorealistic | The bridge divides the fall in two. A slow kick reaches the far side through a wash of reversed water. |
+| 349 | [Two Dawns at Longdendale](https://thewaterfall.co/#p=7p80qq) | Water | Ultra photorealistic | Two suns hang above the ridge. The melody from Lock 92 returns an octave higher, its echoes running back into the rain. |
 
 ### ∞
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 348 | [The Offshore Hours](https://thewaterfall.co/#p=15nn91t) | Water | Ultra photorealistic | A narrow curtain catches moonlight under the arch. Soft keys rise over a half-lit bass line. |
-| 349 | [Coral Interval](https://thewaterfall.co/#p=1e0o60z) | Water | Ultra photorealistic | Sunlight flares between a pair of streams. A quicker break slips under the high piano notes. |
-| 350 | [A School of Lanterns](https://thewaterfall.co/#p=wk3owq) | Water | Ultra photorealistic | Teal reflections drift over a dark ceiling. The bass slides down a step, then climbs back to meet the snare. |
-| 351 | [Slow Water Radio](https://thewaterfall.co/#p=d4moac) | Water | Ultra photorealistic | Thin rain crosses a veil of water. The break slows and the glass voices hang over the last chord. |
+| 350 | [The Offshore Hours](https://thewaterfall.co/#p=15nn91t) | Water | Ultra photorealistic | A narrow curtain catches moonlight under the arch. Soft keys rise over a half-lit bass line. |
+| 351 | [Coral Interval](https://thewaterfall.co/#p=1e0o60z) | Water | Ultra photorealistic | Sunlight flares between a pair of streams. A quicker break slips under the high piano notes. |
+| 352 | [A School of Lanterns](https://thewaterfall.co/#p=wk3owq) | Water | Ultra photorealistic | Teal reflections drift over a dark ceiling. The bass slides down a step, then climbs back to meet the snare. |
+| 353 | [Slow Water Radio](https://thewaterfall.co/#p=d4moac) | Water | Ultra photorealistic | Thin rain crosses a veil of water. The break slows and the glass voices hang over the last chord. |
 
 ### The Sunken Meridian
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 352 | [The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) | Water | Ultra photorealistic | The two stone birds face across the pool. Above their bills, the first light reaches the sun disc over the falls. |
-| 353 | [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) | Water | Ultra photorealistic | The water climbs fourteen notches on the bronze staff. As it drains, the wet treads of the west stair reappear. |
+| 354 | [The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) | Water | Ultra photorealistic | The two stone birds face across the pool. Above their bills, the first light reaches the sun disc over the falls. |
+| 355 | [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) | Water | Ultra photorealistic | The water climbs fourteen notches on the bronze staff. As it drains, the wet treads of the west stair reappear. |
 
 ### One Heat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 354 | [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) | Liquid metal | Ultra photorealistic | Six threads of silver pinch together and come apart in beads. Stay for the glass notes that answer the drips. |
-| 355 | [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) | Liquid metal | Ultra photorealistic | Six ropes of copper pour into a wishing well and turn the whole temple green. The steel pan has the tune. |
-| 356 | [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) | Water | Ultra photorealistic | Stone and water are gray. Fire, oak and brass keep their color. The hammer lands on the first beat of every bar. |
-| 357 | [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) | Magma | Ultra photorealistic | Lava breaks over two shelves and coughs a plume above the crown. The footbridge between them is still standing. |
-| 358 | [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) | Magma | Ultra photorealistic | Molten sulfur burns blue on its way downhill. A bamboo flute takes the bend slowly. |
+| 356 | [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) | Liquid metal | Ultra photorealistic | Six threads of silver pinch together and come apart in beads. Stay for the glass notes that answer the drips. |
+| 357 | [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) | Liquid metal | Ultra photorealistic | Six ropes of copper pour into a wishing well and turn the whole temple green. The steel pan has the tune. |
+| 358 | [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) | Water | Ultra photorealistic | Stone and water are gray. Fire, oak and brass keep their color. The hammer lands on the first beat of every bar. |
+| 359 | [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) | Magma | Ultra photorealistic | Lava breaks over two shelves and coughs a plume above the crown. The footbridge between them is still standing. |
+| 360 | [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) | Magma | Ultra photorealistic | Molten sulfur burns blue on its way downhill. A bamboo flute takes the bend slowly. |
 
 ### Please Stand By
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 359 | [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) | Water | Ultra photorealistic | Tape damage bends the tiled hall, and the chords warp with the same motion. A late sermon crosses the room after two bars. |
-| 360 | [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) | Water | Ultra photorealistic | Every eight bars the four greens give way to a pink sunset. The sails unroll, and the crushed chip tune clears with them. |
-| 361 | [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) | Water | Ultra photorealistic | A skull in sixteen colours pours the river through its teeth. Its eyes and nose light up yellow on the kick drum. |
-| 362 | [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) | Water | Comic ink | Every four bars the pink rock and blue water trade inks, and the key steps up or down a tone. Each new bar lands a little out of register. |
-| 363 | [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) | Water | Ultra photorealistic | Every eight bars a new frame begins in coarse blocks, then the picture and the sound sharpen together. Look for the valley bent into the chrome sphere. |
+| 361 | [We Interrupt This River](https://thewaterfall.co/#p=1e02m7c) | Water | Ultra photorealistic | Tape damage bends the tiled hall, and the chords warp with the same motion. A late sermon crosses the room after two bars. |
+| 362 | [Low Battery, High Water](https://thewaterfall.co/#p=1p2b1mv) | Water | Ultra photorealistic | Every eight bars the four greens give way to a pink sunset. The sails unroll, and the crushed chip tune clears with them. |
+| 363 | [The Sysop Breaks In](https://thewaterfall.co/#p=10pd1sp) | Water | Ultra photorealistic | A skull in sixteen colours pours the river through its teeth. Its eyes and nose light up yellow on the kick drum. |
+| 364 | [Postcard, Second Printing](https://thewaterfall.co/#p=12hha9u) | Water | Comic ink | Every four bars the pink rock and blue water trade inks, and the key steps up or down a tone. Each new bar lands a little out of register. |
+| 365 | [Nine Hours per Frame](https://thewaterfall.co/#p=1knxufk) | Water | Ultra photorealistic | Every eight bars a new frame begins in coarse blocks, then the picture and the sound sharpen together. Look for the valley bent into the chrome sphere. |
 
 ### Under New Management
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 364 | [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) | Water | Ultra photorealistic | The tiles start clean. Within half a minute moss climbs the columns and vines open in the first sun. New shoots pluck a koto as they appear. |
-| 365 | [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) | Water | Ultra photorealistic | Six frogs meet on the lily pads. A steel pan speaks for two bars, then the frogs answer and the focus moves to the nearest one. |
-| 366 | [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) | Water | Ultra photorealistic | Thirty-two macaws stream between the stone rings of a jungle ballcourt. Hand drums keep time while a steel pan and a didgeridoo trade turns. |
-| 367 | [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) | Water | Ultra photorealistic | Low sun breaks between the columns as the leaves come down. A bamboo flute leads, a koto answers, and a rainstick stands in for dry leaves. |
-| 368 | [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) | Water | Ultra photorealistic | Vines cover a dead power station and their flowers come on like lamps. Crickets keep the hum going under a slow piano, and new shoots pluck a koto. |
+| 366 | [No Lifeguard on Duty](https://thewaterfall.co/#p=14ljo4m) | Water | Ultra photorealistic | The tiles start clean. Within half a minute moss climbs the columns and vines open in the first sun. New shoots pluck a koto as they appear. |
+| 367 | [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) | Water | Ultra photorealistic | Six frogs meet on the lily pads. A steel pan speaks for two bars, then the frogs answer and the focus moves to the nearest one. |
+| 368 | [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) | Water | Ultra photorealistic | Thirty-two macaws stream between the stone rings of a jungle ballcourt. Hand drums keep time while a steel pan and a didgeridoo trade turns. |
+| 369 | [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) | Water | Ultra photorealistic | Low sun breaks between the columns as the leaves come down. A bamboo flute leads, a koto answers, and a rainstick stands in for dry leaves. |
+| 370 | [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) | Water | Ultra photorealistic | Vines cover a dead power station and their flowers come on like lamps. Crickets keep the hum going under a slow piano, and new shoots pluck a koto. |
 
 ### Between Two Seconds
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 369 | [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) | Water | Ultra photorealistic | The sun has found a way in behind the frozen ledge. Watch the bead at the tip of the short icicle. It keeps the whole sunrise inside it and lets a drop go every three seconds or so, as often as the bells ring. |
-| 370 | [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) | Water | Ultra photorealistic | Everything here is the colour of breath except one drop. The fall ends where the red glass begins and carries on upside down inside it. The drop warms from crimson to orange once every four seconds, over a soft drum and one low hummed note. |
-| 371 | [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) | Water | Ultra photorealistic | Nothing is falling. The spiral, the drops and the echo have all been caught in the same instant, and only the camera can move. Look into the nearest drop on the stream, where the whole fall has folded into a figure eight. |
-| 372 | [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) | Water | Ultra photorealistic | The temple hangs from its own floor and the sun sets below it. Watch the narrow waist. The water climbs, slows, stops and changes its mind, and the notes turn around with it. |
-| 373 | [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) | Water | Ultra photorealistic | The river is running again and one last piece of ice hangs over the crest. Look inside it. The grey cliffs are upside down, and below them the moon is still green around a small lake. The melody is the waterfall itself, let through a few narrow notes at a time. |
+| 371 | [The Thaw Hasn’t Decided](https://thewaterfall.co/#p=3qveuj) | Water | Ultra photorealistic | The sun has found a way in behind the frozen ledge. Watch the bead at the tip of the short icicle. It keeps the whole sunrise inside it and lets a drop go every three seconds or so, as often as the bells ring. |
+| 372 | [The Only Warm Thing](https://thewaterfall.co/#p=fig31b) | Water | Ultra photorealistic | Everything here is the colour of breath except one drop. The fall ends where the red glass begins and carries on upside down inside it. The drop warms from crimson to orange once every four seconds, over a soft drum and one low hummed note. |
+| 373 | [One Thousandth of a Second](https://thewaterfall.co/#p=5rtsp) | Water | Ultra photorealistic | Nothing is falling. The spiral, the drops and the echo have all been caught in the same instant, and only the camera can move. Look into the nearest drop on the stream, where the whole fall has folded into a figure eight. |
+| 374 | [Turn the Glass Over](https://thewaterfall.co/#p=oy4ku5) | Water | Ultra photorealistic | The temple hangs from its own floor and the sun sets below it. Watch the narrow waist. The water climbs, slows, stops and changes its mind, and the notes turn around with it. |
+| 375 | [What the Ice Was Keeping](https://thewaterfall.co/#p=1fbarlt) | Water | Ultra photorealistic | The river is running again and one last piece of ice hangs over the crest. Look inside it. The grey cliffs are upside down, and below them the moon is still green around a small lake. The melody is the waterfall itself, let through a few narrow notes at a time. |
 
 ### The Weather Takes a Bow
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 374 | [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) | Water | Ultra photorealistic | The storm is somewhere else. Its flood gets here first. |
-| 375 | [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) | Water | Ultra photorealistic | The grass goes over first, then the waterfall. |
-| 376 | [Thunder on Three](https://thewaterfall.co/#p=opg69m) ⚡ | Water | Ultra photorealistic | The bolt lands on one. The thunder answers on three. |
-| 377 | [The Second Arch](https://thewaterfall.co/#p=11gng2w) | Water | Ultra photorealistic | Stone, then light, then light again in reverse. |
-| 378 | [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) | Water | Ultra photorealistic | The terrace starts dry. Watch the water bring the sky down. |
+| 376 | [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) | Water | Ultra photorealistic | The storm is somewhere else. Its flood gets here first. |
+| 377 | [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) | Water | Ultra photorealistic | The grass goes over first, then the waterfall. |
+| 378 | [Thunder on Three](https://thewaterfall.co/#p=opg69m) ⚡ | Water | Ultra photorealistic | The bolt lands on one. The thunder answers on three. |
+| 379 | [The Second Arch](https://thewaterfall.co/#p=11gng2w) | Water | Ultra photorealistic | Stone, then light, then light again in reverse. |
+| 380 | [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) | Water | Ultra photorealistic | The terrace starts dry. Watch the water bring the sky down. |
 
 ### Everything Under the Boat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 379 | [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) | Water | Ultra photorealistic | The water is so clear that the boat seems to hang in the air. Look for its shadow on the sand, well away from the hull. |
-| 380 | [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) | Water | Ultra photorealistic | The flood reached the lanterns and nobody put them out. Their marks keep glowing on the way down. |
-| 381 | [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) | Water | Ultra photorealistic | Three mantas wheel under a boat with one lamp, each more than three times its length. The boat does not feel them pass. |
-| 382 | [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) | Water | Ultra photorealistic | The fall opens like a bell at the lip and trails nine threads. Six younger ones drift in the pool below it. |
-| 383 | [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) | Water | Ultra photorealistic | The boat is back at the jetty before the fog has lifted. The lamps stay lit a little longer than they need to. |
+| 381 | [A Boat on Nothing](https://thewaterfall.co/#p=173vq4i) | Water | Ultra photorealistic | The water is so clear that the boat seems to hang in the air. Look for its shadow on the sand, well away from the hull. |
+| 382 | [High Water on Lamp Street](https://thewaterfall.co/#p=1tazq1q) | Water | Ultra photorealistic | The flood reached the lanterns and nobody put them out. Their marks keep glowing on the way down. |
+| 383 | [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) | Water | Ultra photorealistic | Three mantas wheel under a boat with one lamp, each more than three times its length. The boat does not feel them pass. |
+| 384 | [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) | Water | Ultra photorealistic | The fall opens like a bell at the lip and trails nine threads. Six younger ones drift in the pool below it. |
+| 385 | [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) | Water | Ultra photorealistic | The boat is back at the jetty before the fog has lifted. The lamps stay lit a little longer than they need to. |
 
 ### A House Without a Roof
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 384 | [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) | Water | Ultra photorealistic | A striped planet hangs just above the pillars. Follow the small white moon and its shadow across the cloud belts. |
-| 385 | [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) | Water | Ultra photorealistic | The ring around the sun closes until it rests on the tallest pyramid, then opens and sinks behind all three. Two false suns flare on every downbeat. |
-| 386 | [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) | Water | Ultra photorealistic | The moon climbs through the gate and closes the sun. The birds stop, the crickets begin, and then the light comes back. |
-| 387 | [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) | Water | Ultra photorealistic | Sunlight catches one edge of a dark planet and the lake draws the rest of the circle. One voice calls across the water and another answers. |
-| 388 | [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) | Water | Ultra photorealistic | The ribs are already lit and most of the stones are waiting in the air. The river has started up without them. |
+| 386 | [The Low Ceiling of Morning](https://thewaterfall.co/#p=17r8n3u) | Water | Ultra photorealistic | A striped planet hangs just above the pillars. Follow the small white moon and its shadow across the cloud belts. |
+| 387 | [Compass and Straightedge](https://thewaterfall.co/#p=1qxxaih) | Water | Ultra photorealistic | The ring around the sun closes until it rests on the tallest pyramid, then opens and sinks behind all three. Two false suns flare on every downbeat. |
+| 388 | [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) | Water | Ultra photorealistic | The moon climbs through the gate and closes the sun. The birds stop, the crickets begin, and then the light comes back. |
+| 389 | [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) | Water | Ultra photorealistic | Sunlight catches one edge of a dark planet and the lake draws the rest of the circle. One voice calls across the water and another answers. |
+| 390 | [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) | Water | Ultra photorealistic | The ribs are already lit and most of the stones are waiting in the air. The river has started up without them. |
 
 ### The Water Clocks In
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 389 | [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) | Water | Ultra photorealistic | A gate above the canyon opens every eight bars and the flood lands on the beat. The chords run downhill with the water, then only the clock is left on dry rock. |
-| 390 | [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) | Water | Ultra photorealistic | Five stones a bar skip down the lanes and each first touch plays the steel pan. The feed wall keeps time with one slab of water for every beat. |
-| 391 | [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) | Water | Ultra photorealistic | The wheel pulls one paddle through the water on every beat. Flute, drum, shamisen and koto divide each run of twelve into three, four, five and seven, and they only land together when the next twelve begins. |
-| 392 | [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) | Water | Ultra photorealistic | Two stones cross the pool in every bar. Each touch lights an amber ring and plays the next note up on a soft steel pan, and the second stone carries on where the first one stopped. |
-| 393 | [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) | Water | Ultra photorealistic | The gate climbs four notches, two bars each. Every notch widens the bays, lifts the chord and adds a machine, until lamplit water covers the wall and the whirlpool runs flat out. |
+| 391 | [Flood by Appointment](https://thewaterfall.co/#p=1hfhnvh) | Water | Ultra photorealistic | A gate above the canyon opens every eight bars and the flood lands on the beat. The chords run downhill with the water, then only the clock is left on dry rock. |
+| 392 | [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) | Water | Ultra photorealistic | Five stones a bar skip down the lanes and each first touch plays the steel pan. The feed wall keeps time with one slab of water for every beat. |
+| 393 | [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) | Water | Ultra photorealistic | The wheel pulls one paddle through the water on every beat. Flute, drum, shamisen and koto divide each run of twelve into three, four, five and seven, and they only land together when the next twelve begins. |
+| 394 | [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) | Water | Ultra photorealistic | Two stones cross the pool in every bar. Each touch lights an amber ring and plays the next note up on a soft steel pan, and the second stone carries on where the first one stopped. |
+| 395 | [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) | Water | Ultra photorealistic | The gate climbs four notches, two bars each. Every notch widens the bays, lifts the chord and adds a machine, until lamplit water covers the wall and the whirlpool runs flat out. |
 
 ### Colourfast
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 394 | [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) | Water | Ultra photorealistic | A river of white cloth hangs from pale grey peaks in soft pleats, with one red stitch for every eighth note. A wooden tick keeps the count while a bamboo flute and a koto answer each other across long rests. |
-| 395 | [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) | Water | Ultra photorealistic | Stand in the river while a comb draws blue, red and gold through the ivory water, one pass for every phrase of the koto. The marbling slides past your feet into green mist, and a shamisen plucks the off-beats. |
-| 396 | [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) | Water | Ultra photorealistic | Everything the sun missed stays white: bamboo, falling water and a slow flock that crosses at one bird to a beat. Lace creeps over the wet stone while a flute plays long phrases with a koto behind it. |
-| 397 | [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) | Honey | Ultra photorealistic | Magenta, white and cobalt cords pour side by side and fold through a white basin, one bend every two beats. Steel pan plays over shamisen, wood and water taps. |
-| 398 | [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) | Water | Comic ink | A flat red sun jumps on every beat behind palms, cliffs and a pool printed in solid inks. Steel pan, festival drums and a singing group share the tune. |
+| 396 | [One Red Stitch](https://thewaterfall.co/#p=11x8vdh) | Water | Ultra photorealistic | A river of white cloth hangs from pale grey peaks in soft pleats, with one red stitch for every eighth note. A wooden tick keeps the count while a bamboo flute and a koto answer each other across long rests. |
+| 397 | [Endpapers for a Flood](https://thewaterfall.co/#p=1b7k4yd) | Water | Ultra photorealistic | Stand in the river while a comb draws blue, red and gold through the ivory water, one pass for every phrase of the koto. The marbling slides past your feet into green mist, and a shamisen plucks the off-beats. |
+| 398 | [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) | Water | Ultra photorealistic | Everything the sun missed stays white: bamboo, falling water and a slow flock that crosses at one bird to a beat. Lace creeps over the wet stone while a flute plays long phrases with a koto behind it. |
+| 399 | [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) | Honey | Ultra photorealistic | Magenta, white and cobalt cords pour side by side and fold through a white basin, one bend every two beats. Steel pan plays over shamisen, wood and water taps. |
+| 400 | [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) | Water | Comic ink | A flat red sun jumps on every beat behind palms, cliffs and a pool printed in solid inks. Steel pan, festival drums and a singing group share the tune. |
 
 ### Last Call at the Pier
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 399 | [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) | Water | Ultra photorealistic | Rain falls on an amber canal. For one bar in every eight, somebody opens the club door. |
-| 400 | [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) | Water | Ultra photorealistic | A red curtain flares on two and four, and the mirror ball answers on one and three. The acid line takes eight bars to open. |
-| 401 | [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) | Water | Ultra photorealistic | The lamp turns in time and a beam crosses the city once a bar. A horn answers every eight. |
+| 401 | [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) | Water | Ultra photorealistic | Rain falls on an amber canal. For one bar in every eight, somebody opens the club door. |
+| 402 | [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) | Water | Ultra photorealistic | A red curtain flares on two and four, and the mirror ball answers on one and three. The acid line takes eight bars to open. |
+| 403 | [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) | Water | Ultra photorealistic | The lamp turns in time and a beam crosses the city once a bar. A horn answers every eight. |
 
 ### The Night the Sun Went Missing
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 402 | [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) | Liquid metal | Ultra photorealistic | The sun has gone black, and what was in it is pouring over the cliff. The lake at the bottom is already full. |
-| 403 | [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) | Water | Ultra photorealistic | Somebody pulled it. The stars go round once more, and the fish go round with them. |
-| 404 | [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) | Water | Ultra photorealistic | The whole river froze around it in one night. It is still warm in there, and it is still beating. |
-| 405 | [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) | Water | Ultra photorealistic | The lake is on the ceiling and the river falls up into it. Hold on to something before you look down. |
-| 406 | [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) | Water | Ultra photorealistic | They think it is one of them, a big one, who came in with the tide and never says a word. |
-| 407 | [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) | Water | Ultra photorealistic | Nobody planted them. They turn to the planet all night, and in the morning they have to choose. |
+| 404 | [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) | Liquid metal | Ultra photorealistic | The sun has gone black, and what was in it is pouring over the cliff. The lake at the bottom is already full. |
+| 405 | [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) | Water | Ultra photorealistic | Somebody pulled it. The stars go round once more, and the fish go round with them. |
+| 406 | [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) | Water | Ultra photorealistic | The whole river froze around it in one night. It is still warm in there, and it is still beating. |
+| 407 | [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) | Water | Ultra photorealistic | The lake is on the ceiling and the river falls up into it. Hold on to something before you look down. |
+| 408 | [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) | Water | Ultra photorealistic | They think it is one of them, a big one, who came in with the tide and never says a word. |
+| 409 | [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) | Water | Ultra photorealistic | Nobody planted them. They turn to the planet all night, and in the morning they have to choose. |
 
 ### Twelve Reels Home
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 408 | [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) | Water | Ultra photorealistic | The camera is pointed at the only thing out here with any weather on it. Hold it steady. They are all waving. |
-| 409 | [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) | Water | Ultra photorealistic | From here it is a wall. Someone reads numbers to someone else, who reads them back, and the wall goes by. |
-| 410 | [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) | Water | Ultra photorealistic | One green line, straight up out of the canyon. Put your eye to the telescope and say when you see it. |
-| 411 | [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) | Water | Ultra photorealistic | The same water has been going round since Florida. If any gets out, it will not fall. It will just look at you. |
-| 412 | [Five by Five](https://thewaterfall.co/#p=1cncbfy) | Water | Ultra photorealistic | Five lamps on black water, and a long way between them. Call them one at a time. Wait for each one to say yes. |
-| 413 | [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) | Water | Ultra photorealistic | Look straight down. The Moon is in the water, a good deal bigger than it was a minute ago. |
-| 414 | [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) | Water | Ultra photorealistic | Everything he can see is on the outside of the glass. Look for the Earth. Then look for yourself. |
-| 415 | [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) | Water | Ultra photorealistic | One side is in the sun and the other is in the dark, so the whole ship turns, all the way home, like something on a spit. |
-| 416 | [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) | Water | Ultra photorealistic | Black sky at noon, and shadows with no blue in them. They are still trying to work out where on the map this is. |
-| 417 | [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) | Elmer’s Glue | Ultra photorealistic | A very long way from the nearest kitchen, and the subject is lunch. It is thick, it is red, and it takes its time. |
-| 418 | [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) | Water | Ultra photorealistic | Grass. Birds. Weather. And up there, about as big as a thumbnail, the place where they left the television. |
+| 410 | [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) | Water | Ultra photorealistic | The camera is pointed at the only thing out here with any weather on it. Hold it steady. They are all waving. |
+| 411 | [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) | Water | Ultra photorealistic | From here it is a wall. Someone reads numbers to someone else, who reads them back, and the wall goes by. |
+| 412 | [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) | Water | Ultra photorealistic | One green line, straight up out of the canyon. Put your eye to the telescope and say when you see it. |
+| 413 | [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) | Water | Ultra photorealistic | The same water has been going round since Florida. If any gets out, it will not fall. It will just look at you. |
+| 414 | [Five by Five](https://thewaterfall.co/#p=1cncbfy) | Water | Ultra photorealistic | Five lamps on black water, and a long way between them. Call them one at a time. Wait for each one to say yes. |
+| 415 | [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) | Water | Ultra photorealistic | Look straight down. The Moon is in the water, a good deal bigger than it was a minute ago. |
+| 416 | [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) | Water | Ultra photorealistic | Everything he can see is on the outside of the glass. Look for the Earth. Then look for yourself. |
+| 417 | [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) | Water | Ultra photorealistic | One side is in the sun and the other is in the dark, so the whole ship turns, all the way home, like something on a spit. |
+| 418 | [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) | Water | Ultra photorealistic | Black sky at noon, and shadows with no blue in them. They are still trying to work out where on the map this is. |
+| 419 | [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) | Elmer’s Glue | Ultra photorealistic | A very long way from the nearest kitchen, and the subject is lunch. It is thick, it is red, and it takes its time. |
+| 420 | [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) | Water | Ultra photorealistic | Grass. Birds. Weather. And up there, about as big as a thumbnail, the place where they left the television. |
 
 ### The Water Does Impressions
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 419 | [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) | Honey | Ultra photorealistic | One line of black ink, one long row of loops. Nobody has taught it the rest of the alphabet. |
-| 420 | [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) | Water | Ultra photorealistic | A lamp behind the fall finds every hole in it. The spots run down the back of something very large that breathes and does not wake. |
-| 421 | [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) | Water | Ultra photorealistic | The whole cliff is knitted in stripes, and one white thread hangs out over the lake. It comes from somewhere important. |
-| 422 | [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) | Water | Ultra photorealistic | The curtain comes down and keeps coming down. The spot is still looking for whoever is supposed to take the bow. |
-| 423 | [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) | Water | Ultra photorealistic | The moon fell into the whirlpool and turned into an eye. It has not blinked yet, and neither should you. |
-| 424 | [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) | Water | Ultra photorealistic | White water, black rock, a yellow afternoon. You are standing much too close, and it has not noticed you yet. |
-| 425 | [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) | Water | Ultra photorealistic | The river came out of the cedars as dark as coffee. Somebody put in the cream and went to look for a spoon. |
-| 426 | [One Wing, Folded](https://thewaterfall.co/#p=itruus) | Water | Ultra photorealistic | Every wave lies over the next one like a feather. If you see the other wing, step back. |
-| 427 | [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) | Water | Ultra photorealistic | Five white legs come down out of the dark. Whatever stands on them has not moved since you came in. |
+| 421 | [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) | Honey | Ultra photorealistic | One line of black ink, one long row of loops. Nobody has taught it the rest of the alphabet. |
+| 422 | [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) | Water | Ultra photorealistic | A lamp behind the fall finds every hole in it. The spots run down the back of something very large that breathes and does not wake. |
+| 423 | [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) | Water | Ultra photorealistic | The whole cliff is knitted in stripes, and one white thread hangs out over the lake. It comes from somewhere important. |
+| 424 | [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) | Water | Ultra photorealistic | The curtain comes down and keeps coming down. The spot is still looking for whoever is supposed to take the bow. |
+| 425 | [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) | Water | Ultra photorealistic | The moon fell into the whirlpool and turned into an eye. It has not blinked yet, and neither should you. |
+| 426 | [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) | Water | Ultra photorealistic | White water, black rock, a yellow afternoon. You are standing much too close, and it has not noticed you yet. |
+| 427 | [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) | Water | Ultra photorealistic | The river came out of the cedars as dark as coffee. Somebody put in the cream and went to look for a spoon. |
 | 428 | [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) | Water | Ultra photorealistic | The sun gets down here for nine minutes a day. The water has been standing in line since yesterday. |
 | 429 | [Make a Wish](https://thewaterfall.co/#p=1fxy43v) | Water | Ultra photorealistic | The falls froze overnight and burn surprisingly well. The wish is the same every year: spring. |
 
@@ -1044,13 +1045,13 @@ Use Find in your browser to search 498 scenes across 91 collections. Numbers mat
 | ---: | --- | --- | --- | --- |
 | 485 | [The Windows Hum in Fifths](https://thewaterfall.co/#p=1h0ssag) | Water | Ultra photorealistic | Watch the rain slant past the lit windows. Wind opens the high spray and takes the bass out of the river. Stop the wind to hear the building settle. |
 | 486 | [The Pond Is a Ceiling](https://thewaterfall.co/#p=h8iqmh) | Water | Ultra photorealistic | Look up from the bottom. Move the picture sensor off the school and onto the dark gap between the pads. Saturated color widens the reflections and clears the spray. |
-| 487 | [Hail on Carbon Paper](https://thewaterfall.co/#p=1mllncj) | Water | Comic ink | Hail whitens the stairs a little at a time. The Rain meter trades the low wash for bubbles. Change the weather to snow and listen to the same patch. |
+| 487 | [Hail on Carbon Paper](https://thewaterfall.co/#p=1mllncj) | Water | Comic ink | A red flock crosses the blue steps as the hail thickens. The Rain meter trades the low wash for bubbles. Change the weather to snow and listen to the same patch. |
 | 488 | [Ash That Remembers Green](https://thewaterfall.co/#p=gh67xn) | Water | Comic ink | The fire holds the bright grain layer above a dark pad. Cool it with water. Listen for the pad to come forward as the last orange flecks go out. |
-| 489 | [Air Held in Amber](https://thewaterfall.co/#p=32yqae) | Maple syrup | Ultra photorealistic | Follow a bubble through the narrow band of focus. A bright patch lets the room stretch and the wash recede. Slide the pickup onto the bank to hear the difference. |
+| 489 | [Air Held in Amber](https://thewaterfall.co/#p=32yqae) | Maple syrup | Ultra photorealistic | Watch the pour bend around one blue pearl. A bright patch lets the room stretch and the wash recede. Slide the pickup onto the bank to hear the difference. |
 | 490 | [Indigo Takes the Stairs](https://thewaterfall.co/#p=shm8vq) | Water | Ultra photorealistic | The color leaves the lip before the pool can hear it. Pigment opens the bells and thins the drone only as the dye arrives. Change the flow to move that delay. |
 | 491 | [A Fault in the Baths](https://thewaterfall.co/#p=17ka9wy) | Water | Ultra photorealistic | Two banks of tubes share the red floor. The darker the room gets, the louder the low water becomes. Move the pickup onto one lamp to isolate its failing ballast. |
 | 492 | [A Tide of Solder](https://thewaterfall.co/#p=12xdj6m) | Liquid metal | Ultra photorealistic | The copper sun crosses the silver one in the reflection. Warm pixels spread the room and take away the hiss. Aim at cold metal to draw it back in. |
-| 493 | [Snow Erases the Path](https://thewaterfall.co/#p=v0mcfp) | Water | Wet-on-wet oils | Snow thickens and fades at the edge of the pines. Rain measures the fine white wash. Its slow release leaves the high layer hanging over each gap. |
+| 493 | [Snow Erases the Path](https://thewaterfall.co/#p=v0mcfp) | Water | Wet-on-wet oils | Keep the lantern in sight as snow closes over the pines. Rain measures the fine white wash. Its slow release leaves the high layer hanging over each gap. |
 | 494 | [Lens Colony](https://thewaterfall.co/#p=7z5pg9) | Water | Ultra photorealistic | The pickup watches the edge of a glass sphere. Movement pulls a fizz of spray out of the low river. Drag the camera gently to play the same detector by hand. |
 | 495 | [The Red Side of White](https://thewaterfall.co/#p=3rfqau) | Water | Ultra photorealistic | Change the spray at the foot of the fall. The airborne water brightens a bed of grains while the bells withdraw. Hold the mist steady and listen for the slower swell. |
 | 496 | [The Pressure Door](https://thewaterfall.co/#p=c78grt) | Water | Ultra photorealistic | A low drone gives way to a rougher layer as the plunge loads up. Drop a stone into the pool. Compare the short pressure change with a slow push on Flow. |
@@ -1061,3 +1062,20 @@ Use Find in your browser to search 498 scenes across 91 collections. Numbers mat
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
 | 498 | [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) | Water | Ultra photorealistic | The crew opens the hatch. A thin carrier hangs over the water between exchanges. Lift the view above the horizon to hear the moon open the room. |
+
+### Afterimages
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 499 | [The Mouth of Ultraviolet](https://thewaterfall.co/#p=ouz44t) | Water | 80s cartoon | Park the box on one eye. When the iris turns cyan, the spray comes forward and the deep water fades. Slide down to listen to the mouth. |
+| 500 | [Saturn Has a Loose Thread](https://thewaterfall.co/#p=1s8mqtp) | Water | Ultra photorealistic | Follow the kink in the mirror. Moving reflections narrow the room and kick up a fine hiss. Try slowing the ribbon to a crawl. |
+| 501 | [The Medusa Parasol](https://thewaterfall.co/#p=yo8zbt) | Water | Ultra photorealistic | Touch the glowing school with the sample box. Saturated color opens the room and pulls the low wash back. Move the box into the pupil. |
+| 502 | [Pollen in the Projector](https://thewaterfall.co/#p=1tqe6p5) | Water | Pulse | Listen for the long echo when the turquoise petals pass the box. Move it to the black sky and listen to the echo run out. |
+| 503 | [Cold Storage for Suns](https://thewaterfall.co/#p=1c173hk) | Water | Ultra photorealistic | The lamp shifts from violet to red. The closer it gets to red, the bigger the room sounds. Listen to one icicle instead. |
+| 504 | [The River Printed Twice](https://thewaterfall.co/#p=1dsk58g) | Plasma | Ultra photorealistic | Aim at an edge where the grid buckles. Movement thins out the wash and brings the spray forward. Try a corner of the sky. |
+| 505 | [A Clock That Lays Eggs](https://thewaterfall.co/#p=1xnomn8) | Liquid metal | Ultra photorealistic | Keep the box at ten o’clock. Each passing highlight stretches the reverb and pushes the hiss aside. Open the ring into a cloud. |
+| 506 | [Mycelium in Stereo](https://thewaterfall.co/#p=17tz4qb) | Water | Ultra photorealistic | Listen to the edge of the colony. Red patches open the stereo image and quiet the droplets. Drag the box over the blue water to close it. |
+| 507 | [Six Ovens for the Moon](https://thewaterfall.co/#p=1rltn6p) | Magma | Retro | Listen at the vanishing point. As the gold breaks into white, the spray fades and the roar comes back. Move a little way out along one tooth. |
+| 508 | [Bend the Negative](https://thewaterfall.co/#p=1gwxmrc) | Water | Ultra photorealistic | Put the box across a torn edge. Movement stretches the echoes and softens the low wash. Push it past the rip until you hear a steady bed. |
+| 509 | [Gravity Forgets Its Lines](https://thewaterfall.co/#p=1jwwzvy) | Water | Ultra photorealistic | Point at the gap above the jet. More light makes the water sound wider and thinner. Invert the fall to listen to the space it leaves. |
+| 510 | [The Last Disc in the Pool](https://thewaterfall.co/#p=xt9pen) | Water | Ultra photorealistic | The blue ring is the pickup. Its color makes the echo bloom and the deep wash fall away. Move the box into the black center for a quieter echo. |

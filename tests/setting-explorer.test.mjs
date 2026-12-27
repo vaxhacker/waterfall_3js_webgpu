@@ -250,7 +250,7 @@ test('the A/B folder has the controls of the mix besides its settings', () => {
 })
 
 test('only a search for the mix finds it', () => {
-  for (const query of ['A/B', 'ab', 'a/b mix', 'Mix', 'crossfader', 'sweep', ' Loop ']) assert.ok(m.namesMix(query), query)
+  for (const query of ['A/B', 'ab', 'a/b mix', 'Mix', 'crossfader', 'sweep', ' Loop ', 'Toaster', 'Morpheus']) assert.ok(m.namesMix(query), query)
   for (const query of ['', 'a', 'flow', 'water', 'scene', 'material', 'time', 'loop range', 'mixer']) assert.ok(!m.namesMix(query), query)
   const nodes = new m.ExplorerTree().nodes(explore({ ...defaults }))
   assert.deepEqual(m.pruned(nodes, new Set(), defaults, 'A/B').map(({ id, count }) => [id, count]), [['A/B', undefined]])

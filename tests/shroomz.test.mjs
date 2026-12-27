@@ -253,6 +253,8 @@ test('scene, grove and Inspect share one shader, switch grids and leave scene li
       assert.equal(own.length, before.length)
       assert.equal(own[shroomNumbers.mycelium + 3], detail)
       assert.equal(own[shroomNumbers.ambient + 3], 0)
+      assert.equal(own[shroomNumbers.orrery], 1)
+      assert.equal(own[shroomNumbers.orrery + 2], 0)
       assert.deepEqual(source, before)
       return own.slice(0, 16)
     }

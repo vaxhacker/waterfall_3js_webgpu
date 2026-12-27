@@ -21,7 +21,7 @@ export interface Wf33Reading extends VoiceReading {
 
 const install = audioModule(wf33Source)
 const keys = [...(Object.keys(wf33.defaults) as Wf33Key[]), 'audioRoot'] as const
-const soundOf = (s: Wf33Settings) => wf33Sounds[wf33SoundAt(s) as 0 | 1 | 2]
+const soundOf = (s: Wf33Settings) => wf33Sounds[wf33SoundAt(s)]!
 const partOf = (s: Wf33Settings) => soundOf(s).part
 const clamp = (value: number) => Math.max(-1, Math.min(1, value))
 

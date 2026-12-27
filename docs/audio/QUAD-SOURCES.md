@@ -2,7 +2,17 @@
 
 Try the onset of a storm, then turn toward the same rain as it shifts in front of you. For a stranger take on water, compare real drops to bubbles patched on a modular synth.
 
-The linked recordings carry [CC0](https://creativecommons.org/publicdomain/zero/1.0/). BigSoundBank offers a speaker check without an account. Sign in to Freesound for the other originals. The web previews lose the rear pair. Keep the source page with each take so you can check the microphone order later.
+The linked recordings carry [CC0](https://creativecommons.org/publicdomain/zero/1.0/). BigSoundBank offers a speaker check without an account. Sign in to Freesound for the other originals. For a single four-channel file, the web preview loses the rear pair. Keep the source page with each take so you can check the microphone order later.
+
+## Inside Field recorder
+
+The five outdoor takes use front left, front right, rear left and rear right in that order. [Credits, source pages and time ranges](../../public/THIRD-PARTY-NOTICES.txt) accompany both builds.
+
+- **Two streams**, **Tay at dawn** and **Deer Grove** combine synchronized front and rear pairs from Freesound’s high-quality Vorbis previews. Save each pair as `night-front.ogg` and `night-back.ogg`, then use the prefixes `dawn` and `thunder` for the others. The Tay rear pair is reversed for the listener facing the river. This orientation is inferred from opposing left/right level changes in the birdsong.
+- **Bronx falls** and **Sterling dusk** use the [Welikia recordings](https://repository.lsu.edu/landarch_data/1/), files `250915_001.WAV` and `250913_005.WAV`. The Zoom H3-VR stores W, Y, Z and X. Each horizontal corner uses W plus signed contributions from X (front) and Y (left). Z carries height and drops out.
+- The same build reads the three stereo WAVs from the Internet Archive. Name them after their item identifiers, followed by `.wav`.
+
+To regenerate the web files and previews, run `node build/nature-takes.mjs /path/to/sources`. Add a fresh second directory to also write five 48 kHz, 24-bit quad WAVs. The WAVs include the player’s 350 ms crossfade and loop at 23.65 seconds. In a multichannel player or DAW, route the four outputs to the matching speakers.
 
 ## Check the four speakers first
 
@@ -52,11 +62,11 @@ Both are one-minute, four-channel, 96 kHz, 24-bit originals by cabled_mess. The 
 
 ## A river on one side, a hill on the other
 
-For a longer outdoor take, inchadney recorded the River Tay and Drummond Hill on the same recorder in May 2012. Download both [front](https://freesound.org/people/inchadney/sounds/162879/) and [back](https://freesound.org/people/inchadney/sounds/162881/) files. Each is 36:46.159 at 48 kHz and 24 bits. Keep the same starting sample on both. With the originals named `front.wav` and `back.wav`, make a 30-second test:
+For a longer outdoor take, inchadney recorded the River Tay and Drummond Hill on the same recorder in May 2012. Download both [front](https://freesound.org/people/inchadney/sounds/162879/) and [back](https://freesound.org/people/inchadney/sounds/162881/) files. Each is 36:46.159 at 48 kHz and 24 bits. Keep the same starting sample on both. With the originals named `front.wav` and `back.wav`, make a 30-second test with the same rear orientation as Tay at dawn.
 
 ```sh
 ffmpeg -i front.wav -i back.wav -filter_complex \
-  '[0:a][1:a]join=inputs=2:channel_layout=quad:map=0.0-FL|0.1-FR|1.0-BL|1.1-BR[out]' \
+  '[0:a][1:a]join=inputs=2:channel_layout=quad:map=0.0-FL|0.1-FR|1.1-BL|1.0-BR[out]' \
   -map '[out]' -t 30 -c:a pcm_s24le tay-quad.wav
 ffprobe -v error -show_entries stream=codec_name,channels,channel_layout,sample_rate tay-quad.wav
 ```
@@ -66,3 +76,9 @@ Expect `pcm_s24le`, `48000`, `4` and `quad`. In FFmpeg, BL and BR mean rear left
 ## For a stereo sampler
 
 [Richard Devine’s Morphagene reel](https://freesound.org/people/makenoisemusic/sounds/411077/) was published by Make Noise under CC0. It is a stereo, 48 kHz, 32-bit WAV. Cut a short sound from the reel for a sampler. Keep the two channels together.
+
+### Offline listening page
+
+After `npm run build`, run `node build/nature-listening.mjs` with Chrome and FFmpeg installed. Open `.cache/nature-listening/Listen.html` for a stereo preview and eight scenes that work offline. When WF-33 has Brine, it accompanies each scene at 18%. Press its lit button to hear the recording alone.
+
+To add four-speaker downloads, pass the WAV directory from `nature-takes.mjs` as the last argument to `nature-listening.mjs`. Keep the whole output folder together, including the credits.

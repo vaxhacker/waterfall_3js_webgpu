@@ -44,7 +44,7 @@ const surging = [
   'Bamboo Downpour', 'Under the Overhang', 'Jade Monsoon', 'The Emerald Window',
   'The Last Bend', 'The Sun at Your Back', 'Macaw Crossing', 'Through the Ferns',
   'At Grass Height', 'October Narrows',
-  'Before the Plunge', 'Upland Switchback', 'Green Counterpoint',
+  'The Downstream Side', 'Before the Plunge', 'Upland Switchback', 'Green Counterpoint',
   // Canyon and desert
   'Grand Canyon · The Lost Spillway', 'Weathering Yard', 'Off Air at Dawn', 'Rain at the Narrows',
   'The Glass Is Falling',

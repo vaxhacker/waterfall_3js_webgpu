@@ -2524,7 +2524,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'breath', { sink: 'transpose', blossom: 'bubbles', raft: 'ebb', fishbowl: 'hall' },
   ),
   'Hail on Carbon Paper': cast(
-    ['frost', 'spill', 'rain', 'ice', 'ink', 'dots', 'spray', 'shade'],
+    ['frost', 'spill', 'rain', 'ice', 'ink', 'dots', 'spray', 'birds'],
     'syncopation', { rain: 'surge', dots: 'bells', spray: 'bubbles', ink: 'hall' },
   ),
   'Ash That Remembers Green': cast(
@@ -2540,16 +2540,16 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { terrace: 'bells', fan: 'drone', spillway: 'surge', spray: 'bubbles' },
   ),
   'A Fault in the Baths': cast(
-    ['fan', 'chute', 'tiles', 'hall', 'tubes', 'fault', 'splinter', 'glow'],
+    ['fan', 'chute', 'tiles', 'hall', 'tubes', 'fault', 'lamplift', 'glow'],
     'negative', { tubes: 'trails', fault: 'choir', tiles: 'scatter', chute: 'surge' },
   ),
   'A Tide of Solder': cast(
-    ['mirror', 'cords', 'second', 'sunlight2', 'flare', 'amber', 'wirefall', 'longlight'],
+    ['mirror', 'cords', 'second', 'sunlight2', 'flare', 'amber', 'wirefall', 'rings'],
     'duet', { mirror: 'pluck', cords: 'scatter', wirefall: 'surge', sunlight2: 'drone' },
   ),
   'Snow Erases the Path': cast(
-    ['chute', 'pinch', 'pines', 'snow', 'brush', 'canvas', 'longlight', 'cobalt'],
-    'breath', { brush: 'hall', pines: 'drone', snow: 'bells', chute: 'surge' },
+    ['chute', 'rockBoat', 'pines', 'snow', 'brush', 'canvas', 'pinch', 'cobalt'],
+    'breath', { brush: 'hall', pines: 'drone', snow: 'bells', rockBoat: 'throb' },
   ),
   'Lens Colony': cast(
     ['glassorb', 'skin', 'orbsize', 'lift', 'fractal', 'gloworb', 'julia', 'trap'],

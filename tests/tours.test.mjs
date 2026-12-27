@@ -30,7 +30,7 @@ const { outputFiles } = await build({
       export { morphTraces } from './src/ui/morph-traces'
       export { preset } from './src/sim/settings'
       export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
-      export { saverScenes } from './src/sim/saver'
+      export { saverScenes } from './src/sim/saver-library'
     `,
     resolveDir: process.cwd(),
   },
@@ -957,6 +957,37 @@ test('listening studies route one continuous measurement to opposing audio contr
     assert.equal(s.chainLanes[a], s.chainLanes[b])
     assert.ok(s.routeAmounts[a][16] * s.routeAmounts[b][16] < 0)
   }
+})
+
+test('the river studies actually move both sound controls when the world runs', () => {
+  const frames = new Set(pictureSensors.map(sensor => sensor.level))
+  const tour = reels.find(r => r.name === 'The River Is the Pickup')
+  const heard = new Set()
+  for (const { name } of tour.scenes) {
+    const s = preset(sceneIndex(name))
+    const keys = Object.keys(s.chainLanes)
+    const id = s.chainLanes[keys[0]]
+    if (frames.has(id)) continue
+    const sim = new Simulation()
+    const chain = new Sidechain(() => assert.fail('No microphone needed'), () => s)
+    chain.syncWater(sim, s)
+    try {
+      // Allow time for a dose released upstream to reach the lower pool.
+      for (let n = 0; n < 840; n++) {
+        sim.tick(s)
+        if (!(chain.scene.read(id) > .06)) continue
+        const audible = modulate(s, sim.signalTime, chain)
+        if (keys.every(key => (audible[key] - s[key]) * s.routeAmounts[key][16] > 0)) {
+          heard.add(name)
+          break
+        }
+      }
+      assert.ok(heard.has(name), name)
+    } finally {
+      chain.disconnect()
+    }
+  }
+  assert.ok(heard.has('Indigo Takes the Stairs'))
 })
 
 test('Open Channel features a different complete APOLLO call at every stop', () => {

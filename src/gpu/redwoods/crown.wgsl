@@ -78,6 +78,11 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   // One in eight is old, thick and crooked.
   let aged=smoothstep(.84,.90,wild);
   l.long=.35+s.size.x*mix(slim,round,sequoia)*(.48+.62*own+.30*aged);
+  // A patch of open sky favours several neighbours at once. Shorten
+  // shaded limbs together, leaving uneven windows into the crown.
+  let exposure=.5+.5*cos(2.*bearing+11.*t.own.x+6.*crown+sin(17.*crown));
+  let shelter=smoothstep(.1,.9,exposure)*smoothstep(.05,.22,crown)*(1.-smoothstep(.76,.98,crown));
+  l.long*=1.-mix(.28,.18,sequoia)*shelter;
   l.long=min(l.long,free);
   let toward=out.x+.3;
   if(red.more.w>0.&&toward>0.){
@@ -360,6 +365,8 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
     wide=normalize(cross(dir,vec3f(0.,1.,.01))+vec3f(0.,1.4*(dice.x-.5),0.));
     size*=.82;
   }
+  // Outer sprays fan out in the light. Keep their stems on the branch.
+  size.x*=1.+.18*smoothstep(.24,.92,b.along)*(1.-.6*redSequoia());
   size*=grown;
   let v=uv.y;
   let swing=redWind(root,l.seed-.60+.2*dice.y,.42*size.y*v);
@@ -457,6 +464,10 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let tone=leaf.r+.22*(v.look.z-.5)+.10*(v.light.x-.7);
   var paint=mix(mix(vec3f(.019,.034,.014),vec3f(.026,.040,.015),sequoia),mix(vec3f(.052,.082,.030),vec3f(.070,.094,.031),sequoia),smoothstep(.12,.62,tone));
   paint=mix(paint,mix(vec3f(.125,.190,.048),vec3f(.160,.190,.062),sequoia),smoothstep(.60,.98,tone));
+  // Cooler, shaded foliage at the stem. The pale outer tips receive sky
+  // even when the rest of a spray sits under the next storey.
+  let tip=smoothstep(.22,.95,1.-v.uv.y)*smoothstep(.25,.82,leaf.r);
+  paint*=mix(vec3f(.76,.86,.90),vec3f(1.22,1.16,.87),tip);
   // Two pale bands under every needle.
   if(below){paint=mix(paint,vec3f(.080,.112,.076),.42*leaf.g*(1.-.85*sequoia));}
   let brown=max(leaf.b,v.look.y*(1.-.4*leaf.r));
@@ -465,7 +476,7 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   // Snow lies thick along the middle of a spray. The tips of its needles stick out.
   let rim=abs(v.uv.x-.5)+.24*smoothstep(.50,1.,v.uv.y)-.45*(leaf.r-.4);
   paint=mix(paint,vec3f(.76,.85,.92),redSnow(face,leaf.r)*(1.-smoothstep(.10,.30,rim))*f32(!below));
-  return RedMatter(paint,n,mix(.56,.70,sequoia),mix(.30,.12,sequoia),v.light.x*(.62+.60*leaf.r),v.light.y,leaf.g*(1.-brown)*mix(.85,.60,sequoia));
+  return RedMatter(paint,n,mix(.56,.70,sequoia),mix(.30,.12,sequoia),v.light.x*(.56+.62*leaf.r+.10*tip),v.light.y,leaf.g*(1.-brown)*mix(.85,.60,sequoia)*(1.+.35*tip));
 }
 // How far a place on a spray lies from its stem, whose bends bakeSpray draws.
 fn redSprayStem(uv:vec2f,layer:f32)->f32{

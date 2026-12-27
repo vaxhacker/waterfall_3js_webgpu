@@ -168,7 +168,13 @@ test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
     'Is it on or off, or does it choose between two things? The second kind goes into eitherOr in lisp-names.ts')
-  for (const key of two.filter((each) => !m.isToggle(each))) assert.equal(last(`(${m.lispName(key)} 1)`), `${m.lispName(key)} 1`)
+  for (const key of two.filter((each) => !m.isToggle(each))) {
+    const name = m.lispName(key)
+    for (const value of [0, 1]) {
+      assert.equal(last(`(${name} ${value})`), `${name} ${value}`)
+      assert.equal(last(`(list (${name}))`, { ...still, [key]: value }), `(${value})`)
+    }
+  }
 })
 
 test('a switch still counts as 1 or 0 in what people saved', () => {

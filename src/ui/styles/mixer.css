@@ -273,6 +273,13 @@ button:enabled:hover { border-color: var(--aqua); }
   .editor:has(eq-studio[expanded]) { min-height: calc(clamp(260px, 37vh, 410px) + 112px); }
 }
 
+.dry-fx { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:5px; padding:6px }
+.dry-fx section { display:grid; justify-items:center; background:#192928; padding:6px; border:1px solid #ab916b66; border-radius:4px }
+.dry-fx button[aria-pressed=true] { color:#95efce; border-color:currentColor }
+.dry-fx small { grid-column:1/-1; text-align:center; color:#dac6a6 }
+.plate svg { flex:none }
+.plate i { letter-spacing:-.045em; text-shadow:0 1px #fff5 }
+
 .chain-title {
   padding: 4px 6px;
   background:transparent;
@@ -314,10 +321,10 @@ button:enabled:hover { border-color: var(--aqua); }
   white-space: nowrap;
   box-shadow: 0 0 0 1px #100d09, inset 0 1px #fff0bb, inset 0 -1px #61472f, 0 2px 2px #0007;
 }
-.plate company-seal { width: 35px; margin: 0; }
+.plate svg { width: 35px; margin: 0; }
 @container maker (width < 224px) {
   .plate { padding: 0 15px; font-size: 14px; }
-  .plate company-seal { display: none; }
+  .plate svg { display: none; }
 }
 @container maker (width < 158px) {
   .plate { padding: 0 5px; font-size: 12px; background-size: 0 0, 0 0, auto; height: 24px; }
@@ -325,8 +332,33 @@ button:enabled:hover { border-color: var(--aqua); }
 @container maker (width < 104px) {
   .plate { padding: 0; background: none; border: none; box-shadow: none; }
   .plate i { display: none; }
-  .plate company-seal { display: block; }
+  .plate svg { display: block; }
 }
 @container maker (width < 42px) {
   .plate { display: none; }
+}
+
+.banks {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  padding: 2px;
+  background: #161a1c;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 2px #0009, 0 1px #fff4;
+}
+.banks button {
+  border-radius: 3px;
+  border: 1px solid #111;
+  width: 30px;
+  min-height: 28px;
+  padding: 0;
+  background: #383c3e;
+  color: #e4e2da;
+  font: bold 13px monospace;
+}
+.banks [aria-pressed=true] { background: linear-gradient(#ffe6a0, #fda24e); color: #342210; }
+.banks :last-child[aria-pressed=true] { background: linear-gradient(#b7f4fc, #68cfdb); color: #00272e; }
+@container (width < 350px) {
+  .actions:has(.banks) { flex-wrap: wrap; }
 }
