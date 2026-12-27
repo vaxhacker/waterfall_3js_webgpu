@@ -706,7 +706,9 @@ const settings = bench(async (page) => {
         if (inspectedEQ.has(eq)) continue
         inspectedEQ.add(eq)
         const previous = eq.settings
-        // Inspect every address under a mode that exposes both curves.
+        const authored = eq.authored
+        // The saved mode and band types decide which fields can be edited.
+        // Visit every address in the fixture, leaving the real bank alone.
         const at = eq.book.at
         eq.settings = {
           ...previous,
@@ -716,6 +718,7 @@ const settings = bench(async (page) => {
           [at('SideAType')]: 0,
           [at('SideFType')]: 0,
         }
+        eq.authored = eq.settings
         await eq.updateComplete
         const picker = eq.shadowRoot.querySelector('select[aria-label="EQ band"]')
         for (const lane of [0, 1]) {
@@ -728,6 +731,7 @@ const settings = bench(async (page) => {
           }
         }
         eq.settings = previous
+        eq.authored = authored
         eq.selected = 0
         eq.lane = 0
         await eq.updateComplete
