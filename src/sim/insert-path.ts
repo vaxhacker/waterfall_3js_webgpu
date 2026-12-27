@@ -25,6 +25,8 @@ import {
   deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
   type Binding, type ReverbKey, type TrackId,
 } from './insert-design'
+import { delayTimes } from './reverb'
+import { rooms } from './reverb-design'
 import { reverbInsert, type SpaceLibrary } from './reverb-insert'
 import { headKeys, tape, tapeKey, type TapeDesign } from './tape-design'
 import { tapeStage } from './tape-stage'
@@ -272,6 +274,18 @@ export function insertPath(
   let glueOn = false, tapeOn = false, reverbOn = false
   let cancelRelease: (() => void) | undefined
 
+  function echoWarmup(s: InsertFrame) {
+    const frame = readReverb?.(s)
+    if (!frame || (!reverbOn && (frame.audioReverbBypass >= .5 || !frame.audioReverbMix))) return 0
+    frame.audioTempo = s.audioTempo ?? 96
+    const repeat = 45 / Math.max(24, frame.audioTempo)
+    // Wait for the first outdoor reflection or the attack of a slow swell.
+    const room = rooms[Math.round(frame.audioRoom)]
+    const onset = room?.model === 'reverse' || room?.model === 'cloud'
+      ? (room.seconds ?? 0) / 4 : (room?.taps?.[0] ?? 0) / 1000
+    return repeat + Math.max(...delayTimes(frame)) + frame.audioWander / 1000 + onset * frame.audioSize / 100
+  }
+
   // Bypass ramps run in the processors themselves. A single deadline
   // releases muted worklets unless the operator brings them back.
   function releaseIdle() {
@@ -463,7 +477,7 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
-    moveEQ, tap, update, align, close, processing, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
+    moveEQ, tap, update, align, close, processing, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,
   }
 }
