@@ -1,5 +1,6 @@
 // Run after npm run build. Use --headed on machines where headless Chrome
 // cannot composite a WebGPU canvas into a screenshot.
+import { checkFlightMirror } from './bindings-device.mjs'
 import { checkPathTours } from './pathfinder-tours.mjs'
 import assert from 'node:assert/strict'
 import { launchChrome } from './launch-chrome.mjs'
@@ -166,6 +167,7 @@ try {
   await ui.locator('.scope output').filter({ hasText: /7\d%/ }).waitFor()
   await shot('controls')
   await page.evaluate(() => { window.pad.axes[2] = 0 })
+  await checkFlightMirror(app, pad)
   await button('Fly').click()
   await button('Record flight').click()
   await page.keyboard.down('d')

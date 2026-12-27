@@ -40,6 +40,11 @@ function controlFor(id: string) {
   return id.slice(0, -1)
 }
 
+export interface InputMonitor {
+  readonly device: Devices
+  readonly assignments: ReadonlyMap<string, string>
+}
+
 export class Devices extends Router {
   deadZone = defaultDeadZone
   enabled = true
@@ -52,6 +57,11 @@ export class Devices extends Router {
   private padSources = new Set<string>()
   // Show the actual position even while a held control waits for neutral.
   readonly physical = new Map<string, number>()
+
+  // Only the instrument in control polls the pad. Displays can borrow its
+  // readings without feeding its buttons to the scene router a second time.
+  delegate?: InputMonitor & { app: string }
+  get monitor() { return this.testing || this.learn ? undefined : this.delegate }
 
   private shortcuts?: Map<Target, string>
   shortcut(target: Target) {
@@ -105,9 +115,11 @@ export class Devices extends Router {
     this.save()
   }
   state(): BindingState {
-    const { routes, deadZone, enabled, revision, saved, testing, unavailable } = this
-    return { routes, deadZone, enabled, revision, saved, testing, unavailable,
-      learning: !!this.learn, connected: this.seen.size, channels: [...this.seen.values()].flatMap(pad => pad.channels) }
+    const { routes, deadZone, enabled, revision, saved, testing, monitor } = this
+    const { seen, unavailable } = enabled && monitor ? monitor.device : this
+    const routing = monitor && { app: monitor.app, assignments: new Map(monitor.assignments) }
+    return { routes, deadZone, enabled, revision, saved, testing, unavailable, ...(routing && { routing }),
+      learning: !!this.learn, connected: seen.size, channels: [...seen.values()].flatMap(pad => pad.channels) }
   }
   install({ routes, deadZone, enabled }: Profile) {
     this.routes = routes

@@ -614,6 +614,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.paths.release(this.inputScene)
     this.lab.pilot = event.detail.flight
     this.pilotControls = event.detail
+    this.devices.delegate = { app: appDirectory.pathfinder.title, ...event.detail.monitor }
     this.pilotOwner = this.inputScene
     event.detail.panel = event.currentTarget as StudioWindow
     event.detail.trials = new FlightTrials(this.achievements.progress)
@@ -623,6 +624,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.lab.paths.leavePilot(this.inputScene, event.detail.flight)
       delete this.lab.pilot
       delete this.pilotControls
+      delete this.devices.delegate
       delete this.pilotOwner
       this.clearKeys()
       this.lab.invalidate()
