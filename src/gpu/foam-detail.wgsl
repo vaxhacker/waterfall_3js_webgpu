@@ -63,6 +63,35 @@ fn raftCoords(p: vec2f, stretch: f32) -> vec2f {
   return vec2f(dot(p, tangent), dot(p, vec2f(-tangent.y, tangent.x)) / stretch);
 }
 
+// Follow the longer axis of each moving pattern. A uniform current only
+// translates the pattern, so its normal shutter filter is enough.
+fn foamOffset(dx: vec4f, dy: vec4f, offset: f32, pixel: f32) -> vec2f {
+  let a = dx.xy - offset * dx.zw;
+  let b = dy.xy - offset * dy.zw;
+  let along = select(a, b, dot(b, b) > dot(a, a));
+  let width = length(along);
+  let shift = smoothstep(1.01, 1.28, width / max(pixel, .000001));
+  return along * (.25 * shift * min(1., 2. * pixel / max(width, .000001)));
+}
+
+// Spread the samples symmetrically when one pixel covers a stretched
+// patch. Retain the original fade so that a shear cannot erase the raft.
+fn filterFilms(
+  uv: vec2f,
+  delta: vec2f,
+  span: f32,
+  age: f32,
+  light: vec2f,
+  halfway: vec3f,
+  strain: f32,
+) -> vec3f {
+  let f = cellFilms(uv - delta, span, age, light, halfway, strain);
+  if (all(delta == vec2f(0.))) {
+    return f;
+  }
+  return .5 * (f + cellFilms(uv + delta, span, age, light, halfway, strain));
+}
+
 struct RaftDetail {
   cover: f32,
   scattering: f32,
@@ -78,6 +107,8 @@ fn foamDetail(
   micro: vec2f,
   velocity: vec2f,
   pixel: f32,
+  dx: vec4f,
+  dy: vec4f,
   dry: f32,
   sun: f32,
   density: f32,
@@ -89,8 +120,9 @@ fn foamDetail(
   let phase = fract(g.eye.w * 1.1);
   let other = fract(phase + .5);
   let crossfade = smoothstep(0., 1., abs(2. * phase - 1.));
-  let q0 = p.xz - velocity * ((phase - .5) / 1.1);
-  let q1 = p.xz - velocity * ((other - .5) / 1.1);
+  let offsets = (vec2f(phase, other) - .5) / 1.1;
+  let q0 = p.xz - velocity * offsets.x;
+  let q1 = p.xz - velocity * offsets.y;
   // Local slip and gravity press against the Young–Laplace pressure.
   // A whole raft moving at a uniform speed translates without tearing.
   let slip = .48 * length(micro) * g.bubbleRaft.z + .26 * breaking + .14 * jet;
@@ -130,8 +162,10 @@ fn foamDetail(
     let sort = g.bubbleDetail.x;
     let grade = smoothstep(vec2f(.27), vec2f(.74), vec2f(dot(a, vec2f(.77, .23)), dot(b, vec2f(.77, .23))));
     let age = clamp(vec2f(dry) + sort * (grade - .5) * .89, vec2f(0.), vec2f(1.));
-    let f0 = cellFilms(u0, span, age.x, light, localHalf, strain);
-    let f1 = cellFilms(u1, span, age.y, light, localHalf, strain);
+    let d0 = raftCoords(foamOffset(dx, dy, offsets.x, pixel), stretch) / diameter;
+    let d1 = raftCoords(foamOffset(dx, dy, offsets.y, pixel), stretch) / diameter;
+    let f0 = filterFilms(u0, d0, span, age.x, light, localHalf, strain);
+    let f1 = filterFilms(u1, d1, span, age.y, light, localHalf, strain);
     let share = clamp(1. + (grade - .67) * sort, vec2f(.07), vec2f(1.07));
     detail = mix(f0 * share.x, f1 * share.y, crossfade) * resolved;
     // Smaller, nearly circular pockets fill only the spaces between

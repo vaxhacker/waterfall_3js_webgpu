@@ -22,16 +22,41 @@ fn lakeCalm(coord: vec2f) -> f32 {
   return 1.;
 }
 
+// Look upwind in the wave solver's solid mask. Sample a widening fan
+// along the mean direction of the two short bands. Positions are in metres
+// so the sheltered reach stays fixed across grid resolutions.
+fn lakeShelter(id: u32) -> f32 {
+  let n = u32(g.detail.x);
+  let ij = vec2i(i32(id % (n + 1u)), i32(id / (n + 1u)));
+  let calm = lakeCalm(gridPosition(ij, n));
+  if (calm == 0.) {
+    return 0.;
+  }
+  let cells = g.detail.x / g.pool.x;
+  var cover = 0.;
+  for (var i = 0; i < 3; i++) {
+    let reach = array(.65, 1.5, 2.8)[i] * cells;
+    let centre = ij - vec2i(round(reach * vec2f(.81, .58)));
+    let side = vec2i(round(reach * vec2f(-.14, .20)));
+    let blocked = 2. * sat(-cell(centre).z) + sat(-cell(centre + side).z) + sat(-cell(centre - side).z);
+    cover += .25 * array(.45, .35, .20)[i] * blocked;
+  }
+  // Fade out before the last row stretches to the horizon.
+  return cover * calm;
+}
+
 // Small waves driven by a light wind: the slope of the water, and in z how
 // much of it is too fine to see from here. That part widens the highlight.
-fn lakeWaves(p: vec2f, pixel: f32) -> vec3f {
+fn lakeWaves(p: vec2f, pixel: f32, shelter: f32) -> vec3f {
   let t = clockScaled(sceneSeconds(0.), g.waves.y * g.pattern.w, LAKE);
   var slope = vec2f(0.);
   var lost = 0.;
   for (var i = 0; i < 4; i++) {
     let k = array(.62, 1.7, 4.3, 10.7)[i];
     let turn = array(.52, .16, .83, .41)[i];
-    let steep = array(.12, .27, .36, .3)[i];
+    // The swell passes the headland. Scale the fine slopes before
+    // accumulating their unresolved variance in the reflection.
+    let steep = array(.12, .27, .36, .3)[i] * select(1., 1. - .72 * shelter, i >= 2);
     let wind = vec2f(cos(turn), sin(turn));
     let q = vec2f(dot(p, wind), dot(p, vec2f(-wind.y, wind.x)));
     let at =

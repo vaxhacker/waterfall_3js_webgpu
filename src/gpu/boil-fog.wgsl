@@ -56,6 +56,11 @@ fn boilPlace() -> BoilBank {
 @compute @workgroup_size(1)
 fn mistPlace() {
   mistOwnPlace();
+  // Only the part that survives boiling feeds the veil at the landing.
+  let veil = smoothstep(.03, .4, mistField.plume.flow);
+  for (var i = 0u; i < MIST_ROWS; i++) {
+    mistField.rows[i].veil = veil;
+  }
   let b = boilPlace();
   mistField.bank = b;
   let ends = abs(b.axis) * (.8 * b.wide + .45 * b.reach) + 1.4 * b.reach;

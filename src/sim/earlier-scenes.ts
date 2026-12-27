@@ -5,6 +5,14 @@ import type { Settings } from './settings'
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
+  // Older edits omitted the wider gaps between these streams.
+  'The Sunken Forum': { fallGap: -26 },
+  'Temple of Tides': { fallGap: 0 },
+  Periapsis: { fallGap: -23 },
+  'Bamboo Downpour': { fallGap: -17 },
+  'October Narrows': { fallGap: -31 },
+  'A Room for Noon': { fallGap: -24 },
+  'Voices Under Deansgate': { fallGap: -16 },
   // Through 1.15, Sanctuary edits omitted the original crest, light and camera.
   // Pre-1.11 edits also omitted spray. Real falls values come from laterDefaults.
   'Hidden Sanctuary': {

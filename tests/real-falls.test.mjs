@@ -1442,6 +1442,70 @@ test('falling water sheds fixed bands below the lip while retaining moving detai
   assert.ok(streak({}, .8, .39, .78, .8, 1) - streak({}, .8, .39, .25, .8, 1) > .6)
 })
 
+// Use the two texture reads in the actual fallingSheet expression. A
+// stationary input makes it possible to distinguish a new sample position
+// from a change to the brightness of the texture.
+async function illustratedSamples() {
+  const source = await wgsl('falls')
+  const parts = ['joined', 'plain', 'free', 'drawn', 'carry', 'sideways', 'rolling', 'lipDepth', 'striation']
+    .map(name => [name, shaderLine(source, 'fallingSheet', name)])
+  return ({ t = .6, front = .5, swirl = .5, photoWater = false, side = false, stained = false, dosed = false, ...edits } = {}) => {
+    const g = {
+      scene: { w: 0 }, blend: { x: 0 }, ice: { x: 0 }, dyeC: { w: 0 }, clearJet: { x: 0 },
+      jetFlight: { w: 0 }, neon: { z: 0 }, reveal: { x: 0 }, fallShape: { x: 1 },
+      fallRibbons: { y: 0 }, fallSite: { y: 0 }, ...edits,
+    }
+    const track = .23
+    const r = { coords: { x: -.34 }, layer: 1, source: { x: Number(side) } }
+    const uv = { y: 2.4 }
+    const samples = []
+    const values = {
+      t, front, swirl, track, r, uv, photoWater, stained: () => stained, dosed: () => dosed,
+      carried: v => v, STRIAE: 0, flowNoise: point => { samples.push(point); return .5 },
+    }
+    for (const [name, evaluatePart] of parts) values[name] = evaluatePart(g, values)
+    const original = [
+      [track * 3.1 + t * .23 + .46 * front, 8.5],
+      [r.coords.x * 23 + .43 * swirl + .32 * front, uv.y * .8 + r.layer + 4 * t],
+    ]
+    return { samples, original, ...values }
+  }
+}
+
+test('the original lip and protected materials keep both sheet samples unchanged', async () => {
+  const measure = await illustratedSamples()
+  for (const patch of [
+    { t: -.4 }, { t: 0 }, { t: .04 }, { photoWater: true }, { side: true },
+    { scene: { w: 2 } }, { blend: { x: .01 } }, { dosed: true }, { stained: true },
+    { ice: { x: .1 } }, { dyeC: { w: .6 } }, { clearJet: { x: 1 } }, { jetFlight: { w: .15 } },
+    { neon: { z: .2 } }, { reveal: { x: 1 } }, { fallRibbons: { y: .01 } }, { fallSite: { y: 1 } },
+  ]) {
+    const { original, samples, lipDepth } = measure({ front: .9, swirl: .2, ...patch })
+    assert.deepEqual(samples, original, JSON.stringify(patch))
+    assert.equal(lipDepth, .5)
+  }
+})
+
+test('joined illustrated water moves both masks in the current without a fixed channel', async () => {
+  const measure = await illustratedSamples()
+  for (const strength of [0, .7, 1]) {
+    const track = (front, swirl, t = .7) => measure({ fallShape: { x: strength }, front, swirl, t })
+    const early = track(.5, .5, .15), later = track(.5, .5)
+    assert.ok(early.carry > 0 && early.carry < later.carry)
+    assert.ok(later.samples[0][1] > early.samples[0][1] + 1)
+    assert.ok(later.lipDepth >= .4 && later.lipDepth < .5)
+    for (const [front, swirl] of [[.75, .5], [.5, .8]]) {
+      const left = track(1 - front, 1 - swirl), right = track(front, swirl)
+      for (const i of [0, 1]) {
+        const offset = view => view.samples[i][0] - view.original[i][0]
+        assert.ok(offset(left) < -.1 && offset(right) > .1)
+        near(offset(left), -offset(right))
+      }
+      assert.ok(Math.abs(left.samples[0][1] - right.samples[0][1]) > .3)
+    }
+  }
+})
+
 test('white water loses the lip shadow downstream without flattening moving folds', async () => {
   const column = shaderFunction(readShader('white-water'), 'foamColumn')
   for (const across of [-.5, -.19, 0, .23, .5]) {
