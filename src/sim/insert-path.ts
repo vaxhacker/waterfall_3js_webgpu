@@ -71,6 +71,31 @@ export function eqProbe(keys: ReturnType<typeof deviceKeys>) {
   }
 }
 
+type ColorStage = ReturnType<typeof colorInsert>
+
+// Two rack paths can read the same delay while their inputs crossfade.
+// A private send lets one path retire without disconnecting the other.
+function delayRoute(stage: ColorStage, outlet: GainNode, target: AudioNode) {
+  let routes = 0
+  function attach(next: AudioNode) {
+    const input = outlet.context.createGain()
+    input.gain.value = routes++ ? 0 : 1
+    input.connect(stage.unit.input)
+    outlet.connect(next)
+    return {
+      input, attach,
+      close() {
+        input.disconnect()
+        outlet.disconnect(next)
+        if (!--routes) stage.unit.close()
+      },
+    }
+  }
+  return attach(target)
+}
+
+type ColorRoute = ColorStage & { name: RackEffect; delay?: ReturnType<typeof delayRoute> }
+
 /** One physical route. Each correction worklet sums with its own dry wire
  * before the next device. A return tape head produces the wet signal alone.
  * Parallel injection belongs to this route, so an empty replacement can't
@@ -78,7 +103,7 @@ export function eqProbe(keys: ReturnType<typeof deviceKeys>) {
 export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
-  room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>,
+  room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[],
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -137,7 +162,7 @@ export function insertPath(
   let dub: ReturnType<typeof dubInsert> | undefined
   let vent: ReturnType<typeof fumaroleInsert> | undefined
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
-  const colors: ReturnType<typeof colorInsert>[] = []
+  const colors: ColorRoute[] = []
   let door: ReturnType<typeof gateInsert> | undefined
   for (let i = 0; i <= series.length; i++) {
     const position = slots[i]
@@ -176,9 +201,22 @@ export function insertPath(
       warmth = audiowarmerInsert(next)
       connect(end, warmth.input)
     } else if (isColor(name)) {
-      const stage = colorInsert(name, id, next)
-      colors.push(stage)
-      connect(end, stage.unit.input)
+      const previous = keep?.find(stage => stage.name === name)
+      if (previous?.delay) {
+        const delay = previous.delay.attach(next)
+        colors.push({ ...previous, delay })
+        connect(end, delay.input)
+      } else if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE') {
+        const outlet = gain(1)
+        const stage = colorInsert(name, id, outlet)
+        const delay = delayRoute(stage, outlet, next)
+        colors.push({ ...stage, name, delay })
+        connect(end, delay.input)
+      } else {
+        const stage = colorInsert(name, id, next)
+        colors.push({ ...stage, name })
+        connect(end, stage.unit.input)
+      }
     } else if (name === 'Gate') {
       door = gateInsert(next)
       connect(end, door.input)
@@ -411,7 +449,10 @@ export function insertPath(
     dub?.close()
     vent?.close()
     warmth?.close()
-    for (const { unit } of colors) unit.close()
+    for (const { unit, delay } of colors) {
+      if (delay) delay.close()
+      else unit.close()
+    }
     door?.close()
     alignment?.close()
     for (const slot of slots) slot?.disconnect()

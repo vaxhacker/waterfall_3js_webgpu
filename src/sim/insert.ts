@@ -52,6 +52,21 @@ export function followEQ(
 }
 
 type Path = ReturnType<typeof insertPath>
+// Sharing processors in opposite orders would create a Web Audio cycle.
+// Keep the common delays that stay in order with each other and the tanks.
+function retainedDelays(path: Path, order: Order) {
+  const kept: RackEffect[] = ['Reverb', 'BLKH0LE']
+  return path.colors.filter(({ name, delay, unit }) => {
+    if (!delay || !unit.processing || !order.includes(name)) return false
+    for (const other of kept) {
+      const from = path.order.indexOf(other), to = order.indexOf(other)
+      if (from >= 0 && to >= 0 && (from < path.order.indexOf(name)) !== (to < order.indexOf(name))) return false
+    }
+    kept.push(name)
+    return true
+  })
+}
+
 type Fade = { path: Path; start: number; end: number; cancel(): void }
 
 // The mixer already supplies explicit stereo. Only untouched source
@@ -145,6 +160,7 @@ export function createInsert(
       active.level.cancelScheduledValues(pending.start)
       active.reverb?.feed.cancelScheduledValues(pending.start)
       active.hole?.feed.cancelScheduledValues(pending.start)
+      for (const { delay } of active.colors) delay?.input.gain.cancelScheduledValues(pending.start)
       finish(pending, true)
       if (sameOrder(active.order, order)) {
         active.eq?.scope.monitor(solo)
@@ -158,7 +174,7 @@ export function createInsert(
       (order.indexOf('BLKH0LE') < order.indexOf('Reverb')) !==
       (active.order.indexOf('BLKH0LE') < active.order.indexOf('Reverb'))
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      reversed ? undefined : active?.reverb, active?.hole)
+      reversed ? undefined : active?.reverb, active?.hole, active && ctx.currentTime > 0 ? retainedDelays(active, order) : undefined)
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -172,6 +188,11 @@ export function createInsert(
       crossfade(active.level, next.level, start, end)
       if (active.reverb && next.reverb && !reversed) crossfade(active.reverb.feed, next.reverb.feed, start, end)
       if (active.hole && next.hole) crossfade(active.hole.feed, next.hole.feed, start, end)
+      for (const { unit, delay } of next.colors) {
+        if (!delay) continue
+        const prior = active.colors.find(stage => stage.unit === unit)?.delay
+        if (prior) crossfade(prior.input.gain, delay.input.gain, start, end)
+      }
       const fade: Fade = { path: active, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
       pending = fade
       fading.add(fade)
