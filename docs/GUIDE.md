@@ -671,8 +671,10 @@ The [illustration guide](reviews/ART-DIRECTION.md) connects each visual referenc
 | --- | --- |
 | Travertine | Pores break up cream and honey ledges near the water. |
 | Rose granite | Dark mica flecks cross pink and pale crystals. |
-| Malachite | Green rings follow knots in the stone. |
-| Blue agate | Thin white seams bend through blue and violet bands. |
+| Malachite | Concentric green rings give way to clusters of rough malachite. |
+| Blue agate | Milky seams cross pale blue bands and patches of grey rock. |
+
+Each stone blends two [specimen photographs](../public/THIRD-PARTY-NOTICES.txt) with a [Poly Haven](https://polyhaven.com/license) rock surface. Travertine uses Rock 06, rose granite uses Tiger Rock, and both banded stones use Marble Rock 01. These maps supply relief, shadows in pits and variations in gloss. Height shifts surface detail with the camera and leaves the collision shape unchanged. While the images load, the bank keeps its base color and existing relief. The photographs show small specimens, so the banded stones exaggerate the size of the mineral deposits to make them visible from the pool.
 
 ![Opal, copper, marble, jade, ametrine, lava rock, clay and slate under identical lighting](../renders/Surfaces.webp)
 

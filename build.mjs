@@ -141,6 +141,13 @@ if (balanceTest) {
       return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
     })),
   )
+  // Keep the stone files separate so an offline load unwraps only the
+  // selected layers. Hosted scenes fetch these paths on demand.
+  const minerals = await Promise.all((await readdir('public/minerals')).sort().map(async name => {
+    const path = 'minerals/' + name
+    const data = await readFile('public/' + path)
+    return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
+  }))
   const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
   const release = createHash('sha256')
@@ -152,6 +159,7 @@ if (balanceTest) {
     .update(JSON.stringify(audio))
     .update(archive.map(item => item.tag).join(''))
     .update(JSON.stringify(museum))
+    .update(minerals.map(item => item.tag).join(''))
     .update(await readFile('LICENSE'))
     .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
     .update(await readFile('public/intro.webm'))
@@ -175,7 +183,7 @@ if (balanceTest) {
     html.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archive.map(item => item.tag).join('')}<script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script type="application/json" id="cascade-museum">${JSON.stringify(museum)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archive.map(item => item.tag).join('')}${minerals.map(item => item.tag).join('')}<script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script type="application/json" id="cascade-museum">${JSON.stringify(museum)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(
@@ -192,6 +200,7 @@ if (balanceTest) {
       ...Object.keys(audio),
       ...archive.map(item => item.path),
       ...Object.keys(museum),
+      ...minerals.map(item => item.path),
       ...(await readdir('public/gallery')).sort().map((file) => 'gallery/' + file),
       ...outputs,
     ]),

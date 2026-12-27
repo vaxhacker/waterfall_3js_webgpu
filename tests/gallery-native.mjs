@@ -35,7 +35,9 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
+      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap, mineralIndex, mineralFiles } from './src/gpu/materials'
+      export { beds } from './src/sim/setting-options'
+      export { texturePrograms } from './src/sim/texture-programs'
       export { reliefZoom } from './src/sim/reliefs'
       export { stocks, demos } from './src/sim/settings'
       export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
@@ -87,10 +89,11 @@ async function bundle() {
   }
 }
 
-async function pixels(path, w, h) {
+async function pixels(path, w, h, patch) {
   const file = join(dir, 'surface-' + process.pid + '.rgba')
   try {
-    execFileSync('convert', [path, '-resize', w + 'x' + h + '!', '-depth', '8', 'rgba:' + file], {
+    const crop = patch ? ['-crop', `${patch.side}x${patch.side}+${patch.x}+${patch.y}`, '+repage'] : []
+    execFileSync('convert', [path, ...crop, '-resize', w + 'x' + h + '!', '-depth', '8', 'rgba:' + file], {
       stdio: 'inherit',
     })
     const raw = await readFile(file)
@@ -143,6 +146,18 @@ async function materials(m, device, side = 2048) {
   source.mask = 2 ** layers.length - 1
   source.view = atlas.createView()
   source.request = () => {}
+  // Native captures decode on demand too, before the first draw of this bed.
+  source.prepareBed = async bed => {
+    const index = m.mineralIndex(bed)
+    if (index < 0 || source.mineralView(bed)) return
+    await source.installMineral(index, async texture => {
+      const n = texture.width
+      for (const [z, { file, patch }] of m.mineralFiles[index].entries()) {
+        const data = await pixels(join('public', file), n, n, patch)
+        device.queue.writeTexture({ texture, origin: [0, 0, z] }, data, { bytesPerRow: n * 4 }, [n, n])
+      }
+    })
+  }
   const sky = device.createTexture({
     size: [panorama, panorama / 2],
     format: 'rgba8unorm',
@@ -195,6 +210,16 @@ function png(m, rgba, w = width, h = height) {
 
 function bank(m, base, variation) {
   if (variation === 'base') return base
+  if (variation.startsWith('bed:')) {
+    const bed = m.beds.find(name => name.replaceAll(' ', '-') === variation.slice(4))
+    assert.ok(bed, 'Unknown surface ' + variation)
+    return { ...base, bed }
+  }
+  if (variation.startsWith('texture:')) {
+    const program = m.texturePrograms.find(item => item.name.replaceAll(' ', '-') === variation.slice(8))
+    assert.ok(program, 'Unknown texture preset ' + variation)
+    return m.applyPatch(base, program.patch)
+  }
   if (variation.startsWith('filter:')) {
     const name = variation.slice('filter:'.length)
     const filter = m.filters.find(format => format.replaceAll(' ', '-') === name)
@@ -249,6 +274,7 @@ function measure(pixels, reference) {
 }
 
 async function expose(m, device, renderer, output, readback, base, label, comparison) {
+  await m.streams.get(renderer.maps).prepareBed(base.bed)
   const stage = new m.Stage()
   stage.attach(renderer)
   const { sim, camera } = stage

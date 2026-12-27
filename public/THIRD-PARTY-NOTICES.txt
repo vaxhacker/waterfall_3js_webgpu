@@ -94,6 +94,59 @@ https://polyhaven.com/a/mossy_rock
 2K diffuse, OpenGL normal XY and ARM occlusion/roughness maps converted to WebP.
 The blue channels of nor_gl and arm contain cliff and moss detail respectively.
 
+Mineral surfaces, Poly Haven, CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Rock 06 by Rob Tuytel
+https://polyhaven.com/a/rock_06
+Tiger Rock by Dario Barresi
+https://polyhaven.com/a/tiger_rock
+Marble Rock 01 by Amal Kumar
+https://polyhaven.com/a/marble_rock_01
+1K OpenGL normal, ambient occlusion / roughness / metalness and
+displacement maps for the relief beneath the mineral photographs.
+
+Mineral photographs, Wikimedia Commons. The renderer selects square
+regions of these images, blends them and changes scale, lighting and
+color. The following credits apply to the individual photographs.
+
+rattlesnake-spring.jpg — Hot springs travertine (Holocene; Rattlesnake Mountain Uplift, west of Cody, Wyoming, USA) 3 (30942812300).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Hot_springs_travertine_(Holocene;_Rattlesnake_Mountain_Uplift,_west_of_Cody,_Wyoming,_USA)_3_(30942812300).jpg
+https://creativecommons.org/licenses/by/2.0
+
+calcite-shelf.jpg — Hot springs travertine (Holocene; Rattlesnake Mountain Uplift, west of Cody, Wyoming, USA) 2 (31196104961).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Hot_springs_travertine_(Holocene;_Rattlesnake_Mountain_Uplift,_west_of_Cody,_Wyoming,_USA)_2_(31196104961).jpg
+https://creativecommons.org/licenses/by/2.0
+
+milford.jpg — Milford Pink Granite.jpg
+Marcbela, Public domain
+https://commons.wikimedia.org/wiki/File:Milford_Pink_Granite.jpg
+
+pink-granite.jpg — Pink granite tileable 1024x1024.jpg
+Coyau, Public domain
+https://commons.wikimedia.org/wiki/File:Pink_granite_tileable_1024x1024.jpg
+
+star-of-the-congo.jpg — Malachite (Star of the Congo Mine, Lubumbashi, Zaire).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Malachite_(Star_of_the_Congo_Mine,_Lubumbashi,_Zaire).jpg
+https://creativecommons.org/licenses/by/2.0
+
+raw-malachite.jpg — Malachite, da rep. dem. congo.JPG
+Sailko, CC BY 3.0
+https://commons.wikimedia.org/wiki/File:Malachite,_da_rep._dem._congo.JPG
+https://creativecommons.org/licenses/by/3.0
+
+namibia.jpg — Blue Lace Agate Namibia.jpg
+GemSpecimens, CC0
+https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_Namibia.jpg
+https://creativecommons.org/publicdomain/zero/1.0/deed.en
+
+malawi.jpg — Blue Lace Agate from Malawi.jpg
+GemSpecimens, CC0
+https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_from_Malawi.jpg
+https://creativecommons.org/publicdomain/zero/1.0/deed.en
+
 Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
 https://polyhaven.com/a/rock_face_03
 Moss 001 by ambientCG. CC0.

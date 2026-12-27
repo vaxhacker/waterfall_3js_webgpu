@@ -22,7 +22,7 @@ export const beds = [
   'Clay',
   'Slate',
   ...industrialBeds,
-  // Keep the mill finishes at 14–21. These return to stoneFinish in scene.wgsl.
+  // Keep the mill finishes at 14–21. These use mineralSkin in minerals.wgsl.
   'Travertine',
   'Rose granite',
   'Malachite',

@@ -36,6 +36,15 @@ Each tag selects a separate folder under `.cache/review-`. A PNG and a small JSO
 
 A run loads the full texture array and the 8K sky before the first image. It follows the same 120 Hz physics and control clocks, feedback connections, camera, wave solver and render passes as the app. Material decoding and resampling, the display surface and timing differ from the browser. There is no external music, user input, browser compositing or HDR display in this test. A still cannot tell whether a transition stutters. [Timing and browser tests](PERFORMANCE.md) cover those separately.
 
+### Compare stone surfaces
+
+Use the same camera and simulation time for each surface. The native gallery loads the selected rock maps before taking the picture. Use a hyphen for each space in a surface or preset name.
+
+```sh
+node tests/gallery-native.mjs --indices=0 --width=1536 --quality=Ultra --tag=stones --variations=base,bed:Travertine,bed:Rose-granite,bed:Malachite,bed:Blue-agate
+node tests/gallery-native.mjs --indices=0 --tag=textures --variations=texture:Dry-canvas,texture:Lavender-mist,texture:Gilt-ruins,texture:Ash-valley,texture:Mosaic,texture:Megalith,texture:Arcade-dusk,texture:High-resolution
+```
+
 ### Compare ice and frost
 
 [The Sundog Passage comparison](reviews/GLACIER.md) shows before and after frames and how to run the 18-shot material test. Use it after editing bank shading, material scale, ice uniforms or the camera.

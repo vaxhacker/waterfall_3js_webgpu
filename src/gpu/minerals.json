@@ -1,0 +1,30 @@
+[
+  {
+    "bed": "Travertine", "rock": "rock_06",
+    "patches": [
+      { "name": "rattlesnake-spring", "x": 160, "y": 150, "side": 490 },
+      { "name": "calcite-shelf", "x": 200, "y": 110, "side": 405 }
+    ]
+  },
+  {
+    "bed": "Rose granite", "rock": "tiger_rock",
+    "patches": [
+      { "name": "milford", "x": 212, "y": 3, "side": 540 },
+      { "name": "pink-granite", "x": 0, "y": 0, "side": 960 }
+    ]
+  },
+  {
+    "bed": "Malachite", "rock": "marble_rock_01",
+    "patches": [
+      { "name": "star-of-the-congo", "x": 103, "y": 270, "side": 284 },
+      { "name": "raw-malachite", "x": 399, "y": 110, "side": 265 }
+    ]
+  },
+  {
+    "bed": "Blue agate", "rock": "marble_rock_01",
+    "patches": [
+      { "name": "namibia", "x": 258, "y": 300, "side": 462 },
+      { "name": "malawi", "x": 199, "y": 439, "side": 259 }
+    ]
+  }
+]

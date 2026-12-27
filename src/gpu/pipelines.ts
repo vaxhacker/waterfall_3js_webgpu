@@ -102,6 +102,7 @@ import foamState from './foam-state.wgsl'
 import plungeShader from './plunge.wgsl'
 import channel from './channel.wgsl'
 import millShader from './mill.wgsl'
+import mineralShader from './minerals.wgsl'
 import pyramidShader from './pyramids.wgsl'
 import scene from './scene.wgsl'
 import falls from './falls.wgsl'
@@ -275,6 +276,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     { binding: 0, visibility: F, buffer: {} },
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
+    { ...atlas, binding: 16 },
   ])
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true),
     { ...storage(7), visibility: F },
@@ -324,7 +326,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const landscape = [
       pyramidShader,
       bambooShader,
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, mineralShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
     ],
     env = shader('Landscape', ...landscape),
@@ -809,7 +811,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodBuilt: () =>
       descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
-    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
+    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { extra: bankPhase, scanned: true, depth: 'write', flooding: true }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     curtain: () => sheet(drops, 'write'),
     glisten: () => sheet(drops, 'read'),
@@ -851,9 +853,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     struckMistSpray: () => veiledSpray('struck'),
     partedMistSpray: () => veiledSpray('parted'),
     // The placed rocks, the water over them and the water that leaves them.
-    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write' }),
+    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { extra: bankPhase, scanned: true, depth: 'write' }),
     floodPlacedStone: () =>
-      descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', flooding: true }),
+      descriptor(placedStones(), 'scanVS', 'placedStoneFS', { extra: bankPhase, scanned: true, depth: 'write', flooding: true }),
     rockSheet: () => descriptor(wetRock(), 'rockSheetVS', 'rockSheetFS', { depth: 'read', transparent: true }),
     rockWater: () =>
       descriptor(wetRock(), 'rockWaterVS', 'rockWaterFS', { scanned: true, transparent: true, depth: 'read' }),
@@ -901,7 +903,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read' }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
     captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky') }),
-    scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write' }),
+    scanned: descriptor(env, 'scanVS', 'scanFS', { extra: bankPhase, without: initial('scanned'), scanned: true, depth: 'write' }),
     filterSky: descriptor(env, 'quad', 'filterSky'),
     bloom: descriptor(grade, 'quad', 'bloomFS', { extra: poolCover }),
   }
