@@ -289,9 +289,9 @@ export class SensorStudio extends RouteEditor {
       <studio-tabs label="Sens0R controls" .tabs=${tabs} .selected=${this.view}
         @change-view=${(e: CustomEvent<View>) => this.selectView(e.detail)}>
         ${this.view === 'Matrix' ? keyed(this.editor, this.matrix()) : html`
-        ${this.setup ? nothing : keyed(this.editor, html`<sensor-screen .editor=${this.editor} .base=${this.base} .chain=${this.chain} .settings=${this.settings}
+        ${this.setup ? nothing : html`<sensor-screen .editor=${this.editor} .base=${this.base} .chain=${this.chain} .settings=${this.settings}
           .mask=${sceneMask(this.base)} .lane=${this.lane} .paused=${this.paused}
-          @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`)}
+          @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`}
         <div class="surface" ?data-setup=${this.setup} ?data-picture=${this.view === 'Synesthesia'}>
           ${this.view === 'Signals' ? nothing : html`<div class="deck">
             ${keyed(this.editor, this.view === 'Synesthesia' ? this.synesthesia()
