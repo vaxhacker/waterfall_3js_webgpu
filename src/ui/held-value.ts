@@ -42,6 +42,12 @@ export class HeldValue implements ReactiveController {
     host.addController(this)
   }
 
+  /** An exact value stays in hand through typing, including key releases.
+   * Its editor decides whether a blur accepts the draft before ending it. */
+  draft(input: HTMLInputElement, value: number) {
+    return this.start(value, input)
+  }
+
   press(event: PointerEvent, value: number) {
     if (event.type === 'pointerup' || event.type === 'pointercancel') return false
     // On a Mac, Control and a click open a menu that swallows the release.
