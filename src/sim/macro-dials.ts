@@ -52,8 +52,9 @@ export interface SceneMacro {
   readonly targets: readonly MacroTarget[]
 }
 
-// The page supplies factory assignments for terrain decisions. The
-// worker receives the resolved bank, so it needs no recipe library.
+// The page supplies factory assignments from the authored scene. A
+// standalone audio graph or terrain worker reads the supplied bank and
+// stays independent of the recipe library, scene catalog and Three.js.
 let bankFor = (s: Settings) => s.macroMap
 export function useMacroBanks(resolve: typeof bankFor) {
   bankFor = resolve
