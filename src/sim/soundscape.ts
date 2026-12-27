@@ -140,7 +140,7 @@ export function createSoundscape(
   }
   function flyby(s: SoundScene, time: number) {
     const count = Math.round(s.birds ?? 0)
-    if (!count || !s.audioMacaw || !s.audioMacawChance) {
+    if (!count || s.flight === 0 || !s.audioMacaw || !s.audioMacawChance) {
       set(flock.gain, 0)
       lastFlight = undefined
       return
