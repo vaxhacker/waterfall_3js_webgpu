@@ -723,3 +723,32 @@ test('changing pass time never skips the hold before a one-way restart', () => {
     near(mix.position, pattern === 'Restart' ? 0.275 : 0.725)
   }
 })
+
+test('a deferred pass belongs to one move, including when both decks meet halfway', () => {
+  for (const [name, change] of Object.entries({
+    swap: m => m.swap(),
+    stop: m => m.stop(),
+    seek: m => m.seek(.5),
+    drag: m => m.follow(.5),
+    replace: m => m.choose('B', 5),
+    play: m => m.play(),
+  })) {
+    const mix = create()
+    mix.follow(.5)
+    assert.equal(mix.sweepOnce(8, true), false)
+    change(mix)
+    assert.equal(mix.resumeSweep(), false, name)
+    assert.equal(mix.seconds, 4, name)
+  }
+  const mix = create()
+  mix.follow(.7)
+  mix.sweepOnce(8, true)
+  mix.sweepOnce(6, true)
+  assert.equal(mix.resumeSweep(), true)
+  assert.equal(mix.position, .7)
+  assert.equal(mix.seconds, 6)
+  assert.equal(mix.running, true)
+  assert.equal(mix.resumeSweep(), false)
+  mix.advance(.3)
+  near(mix.position, .65)
+})

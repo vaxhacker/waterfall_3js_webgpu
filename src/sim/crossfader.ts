@@ -63,6 +63,8 @@ export class Crossfader {
   private destination: number | undefined
   /** Where the fader was put while the other deck could not be shown yet. */
   private later: number | undefined
+  /** Duration of the single pass requested after this particular move. */
+  private queuedSweep: number | undefined
   private rate = 0
   coverage?: Coverage
   /** The TOASTER takes over from the morph while this is set. */
@@ -209,6 +211,7 @@ export class Crossfader {
   }
 
   swap() {
+    this.queuedSweep = undefined
     if (this.waiting) this.stop()
     this.swapped = !this.swapped
   }
@@ -312,6 +315,7 @@ export class Crossfader {
 
   follow(position: number) {
     if (!Number.isFinite(position)) return
+    this.queuedSweep = undefined
     const p = Math.min(1, Math.max(0, position))
     this.velocity = this.waitSeconds = 0
     this.later = undefined
@@ -320,6 +324,7 @@ export class Crossfader {
   }
 
   stop() {
+    this.queuedSweep = undefined
     this.waitSeconds = this.velocity = this.rate = 0
     delete this.clock
     this.destination = undefined
@@ -343,6 +348,27 @@ export class Crossfader {
     }
     this.phase = target
     this.stop()
+  }
+
+  /** Playing now would forget a destination that the other deck is still
+   * preparing. A replacement move cancels the pass even at the same dial. */
+  sweepOnce(seconds: number, waitingForPartner = false) {
+    if (waitingForPartner && this.moving) {
+      this.queuedSweep = seconds
+      return false
+    }
+    this.loop = false
+    this.seconds = seconds
+    this.play()
+    return true
+  }
+
+  /** The partner is ready. Start at the requested position exactly once. */
+  resumeSweep() {
+    const seconds = this.queuedSweep
+    if (seconds === undefined) return false
+    this.seek(this.dial)
+    return this.sweepOnce(seconds)
   }
 
   /** The tempo is sampled once for an automatic pass. The manual seconds
