@@ -35,7 +35,6 @@ async function checkLayouts(page, begin) {
       await firstFrame(tablet)
       const result = await tablet.locator('cascade-lab').evaluate(({ lab, error }) => {
         if (error) throw Error(error)
-        lab.sim.paused = true
         return {
           touch: lab.handheld, compact: lab.pacer.compact, atlas: lab.maps.width,
           size: Math.max(lab.canvas.width, lab.canvas.height), limit: lab.pacer.limit,
@@ -47,6 +46,17 @@ async function checkLayouts(page, begin) {
       assert.deepEqual(result, {
         touch: true, compact: true, atlas: 512, size: 960, limit: 2, recovery: null, queries: false, saved: null,
       })
+      // First frame readiness only covers the starter atlas. Wait for the
+      // replacement textures and their draw before asking Chrome for pixels.
+      begin('render tablet materials')
+      await tablet.waitForFunction(async () => {
+        const app = document.querySelector('cascade-lab')
+        if (app?.error) throw Error(app.error)
+        const materials = performance.getEntriesByName('cascade:materials').at(-1)
+        if (!app?.lab?.ready || app.lab.dirty || !materials || (materials.detail & 0xfff) !== 0xfff) return false
+        await app.lab.device.queue.onSubmittedWorkDone()
+        return !app.lab.dirty
+      }, undefined, { polling: 250 })
       begin('capture tablet')
       await tablet.screenshot({ path: '.cache/tablet-opening.png' })
     } finally {
@@ -63,7 +73,11 @@ async function firstFrame(page) {
   await page.waitForFunction(() => {
     const app = document.querySelector('cascade-lab')
     if (app?.error) throw Error(app.error)
-    return app?.lab?.ready
+    if (!app?.lab?.ready) return false
+    // Pause in the same callback that observes the frame. A round trip to
+    // Node can otherwise let another expensive animation frame start.
+    app.lab.sim.paused = true
+    return true
   }, undefined, { timeout: 240000, polling: 250 })
 }
 
@@ -76,7 +90,6 @@ async function phoneScenario(page, url, begin) {
   const app = page.locator('cascade-lab')
   await firstFrame(page)
   const start = await app.evaluate(({ lab }) => {
-    lab.sim.paused = true
     return {
       handheld: lab.handheld,
       software: lab.fit.software,
