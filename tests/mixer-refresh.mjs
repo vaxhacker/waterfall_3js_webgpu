@@ -99,7 +99,7 @@ export async function checkMixerRefresh(app) {
   assert.deepEqual(changes.other, [])
   assert.deepEqual(changes.pan, ['host'])
   assert.deepEqual(changes.eq, ['EQ', 'host'])
-  assert.deepEqual(changes.volume, ['BLKH0LE', 'Reverb', 'host'])
+  assert.deepEqual(changes.volume, ['BLKH0LE', 'Reverb', 'Tape', 'host'])
   assert.equal(changes.muted, 'Master level at zero')
   assert.deepEqual(changes.solo, ['Another strip soloed', 'Other strip soloed'])
   assert.equal(changes.both, 'Strip muted')
@@ -112,8 +112,109 @@ export async function checkMixerRefresh(app) {
   assert.ok(changes.fresh > 0 && changes.fresh !== 43)
   assert.deepEqual(changes.levels, [0, 43, changes.fresh])
   assert.ok(changes.mounted)
+  await checkRackOwnership(app)
   await checkIndependentSources(app)
   await checkStereoClock(app)
+}
+
+// The rack can edit a different deck from the one the detector follows.
+// Keep that deck's authored controls distinct from its moving readouts.
+async function checkRackOwnership(app) {
+  const result = await app.evaluate(async el => {
+    const view = document.createElement('instrument-view')
+    view.standalone = view.playing = view.audible = true
+    view.app = 'synth'
+    view.owner = {}
+    view.style.display = 'none'
+    const chain = new EventTarget()
+    chain.base = () => ({ ...el.lab.settings, audioMixSynthMid: -11, audioFxSynthEqSideCGain: -8 })
+    view.addEventListener('get-chain', e => e.detail(chain))
+    const edits = []
+    view.addEventListener('tune', e => edits.push(e.detail))
+    view.base = {
+      ...el.lab.settings, audioLevel: 50, audioMixSynthMute: 0, audioMixSynthDry: -60,
+      audioMixSynthTapeA: -60, audioMixSynthTapeB: -9, audioTapeALevel: 0, audioTapeBLevel: 0,
+      audioTapeAMute: 0, audioTapeBMute: 0, audioTapeASolo: 0, audioTapeBSolo: 0,
+      audioMixSynthMid: 4, audioMixSynthMidHz: 740, audioFxSynthEqMode: 2, audioFxSynthEqCType: 0,
+      audioFxSynthEqSideCGain: -2,
+      audioFxSynthHoleBypass: 0, audioFxSynthHoleMix: 35, audioFxSynthReverbBypass: 0, audioFxSynthReverbMix: 35,
+      audioMixSynthBypass: 0, audioFxSynthEqMix: 35, audioFxSynthGlueBypass: 0, audioFxSynthGlueMix: 35,
+      audioFxSynthTapeBypass: 0, audioFxSynthTapeMix: 35,
+      effectChains: { Synth: ['EQ', 'Glue', 'Tape', 'BLKH0LE', 'Reverb'] },
+    }
+    const frame = async (patch = {}, live = {}) => {
+      view.base = { ...view.base, ...patch }
+      view.settings = { ...view.base, audioMixSynthMid: 9, audioMixSynthMidHz: 1100, ...live }
+      await new Promise(requestAnimationFrame)
+    }
+    view.settings = view.base
+    document.body.append(view)
+    try {
+      await frame()
+      const face = name => view.shadowRoot.querySelector(name).shadowRoot
+      const eq = face('eq-studio')
+      const choose = eq.querySelector('[aria-label="Curve action"]')
+      choose.value = 'copy'
+      choose.dispatchEvent(new Event('change'))
+      const copy = edits.at(-1)
+      await frame(copy)
+      eq.querySelector('[aria-label="Undo EQ edit"]').click()
+      const undo = edits.at(-1)
+      await frame(undo)
+      const redo = eq.querySelector('[aria-label="Redo EQ edit"]')
+      const canRedo = !redo.disabled
+      const plot = eq.querySelector('eq-plot')
+      const point = plot.shadowRoot.querySelectorAll('button')[2]
+      const nudge = repeat => point.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', repeat }))
+      nudge(false)
+      const step = edits.at(-1)
+      await frame(step)
+      const undoButton = eq.querySelector('[aria-label="Undo EQ edit"]')
+      const canUndo = !undoButton.disabled
+      const count = edits.length
+      view.owner = {}
+      await new Promise(requestAnimationFrame)
+      nudge(true)
+      const retired = point.isConnected && undoButton.disabled && redo.disabled && edits.length === count
+      const power = () => ['eq-studio', 'master-compressor', 'tape-studio'].map(name => {
+        const root = face(name)
+        const controls = root.querySelector('device-strip')?.shadowRoot ?? root
+        controls.querySelector('device-power').shadowRoot.querySelector('button').click()
+        return edits.at(-1)
+      })
+      const zero = { audioFxSynthEqMix: 0, audioFxSynthGlueMix: 0, audioFxSynthTapeMix: 0 }
+      await frame({}, zero)
+      const masked = power()
+      await frame(zero)
+      const empty = power()
+      const reasons = () => [
+        face('blkhole-device').querySelector('.notes span').textContent,
+        face('reverb-device').querySelector('.feedback .signal').textContent,
+        face('tape-studio').querySelector('tape-meters').status,
+      ]
+      await frame({ audioFxSynthTapeMix: 35 }, { audioTapeBMute: 1 })
+      const muted = reasons()
+      await frame({ audioMixSynthDry: 0 }, { audioTapeASolo: 1 })
+      const solo = reasons()
+      await frame({}, { audioTapeBSolo: 1 })
+      return { copy: copy.audioFxSynthEqSideCGain, undo: undo.audioFxSynthEqSideCGain, canRedo, canUndo,
+        step, retired, masked, empty, muted, solo, reopened: reasons() }
+    } finally {
+      view.remove()
+    }
+  })
+  assert.deepEqual([result.copy, result.undo, result.canRedo, result.canUndo, result.retired], [4, -2, true, true, true])
+  assert.equal(result.step.audioMixSynthMid, 5)
+  assert.ok(!Object.hasOwn(result.step, 'audioMixSynthMidHz'))
+  for (const [i, name] of ['Eq', 'Glue', 'Tape'].entries()) {
+    const bypass = i ? 'audioFxSynth' + name + 'Bypass' : 'audioMixSynthBypass'
+    assert.deepEqual(result.masked[i], { [bypass]: 0 })
+    assert.deepEqual(result.empty[i], { [bypass]: 0, ['audioFxSynth' + name + 'Mix']: 100 })
+  }
+  assert.deepEqual(result.muted, Array(3).fill('Return B off'))
+  assert.deepEqual(result.solo, Array(3).fill('Return soloed · A send off'))
+  assert.equal(result.reopened[2], '')
+  assert.ok(result.reopened.every(reason => !reason.includes('off')))
 }
 
 // The five new strips used to route through Field, Drone and Drums.

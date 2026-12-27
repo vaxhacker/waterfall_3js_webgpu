@@ -2,7 +2,7 @@ import { html } from 'lit'
 import { blkhole, holePresets, type HoleKey } from '../sim/blkhole-design'
 import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
-import { busAudible, mixKey } from '../sim/mixer'
+import { insertBlock } from './channel-status'
 import './hole-lens'
 import { OutputDevice } from './output-device'
 import { returnStatus } from './return-status'
@@ -80,10 +80,9 @@ export class BlkholeDevice extends OutputDevice {
     if (isReturn(id)) {
       const blocked = returnStatus(s, id)
       if (blocked && blocked !== 'Sources off' && blocked !== 'No open sends') return blocked
-    } else if (id !== 'Master') {
-      if (!busAudible(s, id)) return s[mixKey(id, 'Mute')] >= .5 ? 'Strip muted' : 'Other strip soloed'
-      if (Math.max(s[mixKey(id, 'Dry')], s[mixKey(id, 'TapeA')], s[mixKey(id, 'TapeB')]) <= -60)
-        return 'Dry and sends off'
+    } else {
+      const blocked = insertBlock(s, id)
+      if (blocked) return blocked
     }
     if (this.status === 'unavailable') return 'Worklet unavailable'
     if (this.status === 'loading') return 'Loading'

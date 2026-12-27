@@ -2,6 +2,7 @@ import { html, LitElement, nothing, svg } from 'lit'
 import { gluePresets, lookaheads } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
+import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import { SettingsPanel, emit } from './fields'
 import { foundation } from './foundation'
@@ -72,8 +73,10 @@ const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,pat
 /** Master, instruments and returns use the same knobs. The detector only
  * supplies an envelope, never the raw input track. */
 export class MasterCompressor extends SettingsPanel {
-  static override properties={track:{},running:{type:Boolean}}
+  static override properties={track:{},running:{type:Boolean},base:{attribute:false}}
   static override styles=[...super.styles,styles]
+  declare base?: Settings
+  protected override get writtenDials() { return this.base ?? super.writtenDials }
   declare track:TrackId
   declare running?:boolean
   private audio?:FallsAudio
@@ -100,7 +103,7 @@ export class MasterCompressor extends SettingsPanel {
   }
   private power(enabled:boolean){
     const {audioGlueMix:mix,audioGlueBypass:bypass}=deviceKeys(this.track)
-    this.tune({[bypass]:enabled?0:1,...(enabled&&!this.settings[mix]?{[mix]:100}:{})})
+    this.tune({[bypass]:enabled?0:1,...(enabled&&!this.writtenDials[mix]?{[mix]:100}:{})})
   }
   private describe(key:number){
     const mode=this.chain?.mode
@@ -122,7 +125,7 @@ export class MasterCompressor extends SettingsPanel {
     return html`
       <device-strip label="Glue" .field=${k.audioGlueBypass} .enabled=${active} .subject=${trackName(this.track)+' Glue'}
         hint="Compress this strip. Off keeps the settings and passes the original through. Turning on at zero mix restores 100%."
-        .settings=${s} .recipes=${this.presets}
+        .settings=${this.writtenDials} .recipes=${this.presets}
         @power-change=${(e:CustomEvent<boolean>)=>this.power(e.detail)}>
         <div slot="modulation">${this.routing(k.audioGlueBypass,'Glue bypass')}</div>
         <div class="sidechain">

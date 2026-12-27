@@ -1,7 +1,7 @@
 import { html, nothing, svg } from 'lit'
 import { areaPresets, areaReverb, echoKeys } from '../sim/environmental-design'
 import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
-import { busAudible } from '../sim/mixer'
+import { insertBlock } from './channel-status'
 import { reverbAdvice, reverbDefaults, reverbPresets, rooms, type ReverbSettings } from '../sim/reverb-design'
 import { controls, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
@@ -190,9 +190,7 @@ export class ReverbDevice extends SettingsPanel {
           ? 'Mix at zero'
           : !id || isReturn(id)
             ? returnStatus(live, id ?? 'TapeB')
-            : id !== 'Master' && !busAudible(live, id)
-              ? 'Muted or excluded by solo'
-              : ''
+            : insertBlock(live, id)
     const warning = !live.audioLevel
       ? 'Raise Master level'
       : this.paused
