@@ -579,25 +579,19 @@ fn bedBounce(uv:vec2f,p:vec3f,incoming:vec3f,bed:vec3f,xi:vec2f)->vec3f {
 
 // The mark that iceGroundFS leaves. It floats, so the bed goes on below it.
 const FLOE=117.;
-fn floe(uv:vec2f)->bool{return textureLoad(opaque,vec2i(uv*vec2f(textureDimensions(opaque))),0).a==FLOE;}
-// Predict which of the 32 refinement intervals contains the crossing.
-// Use exactly the same midpoint arithmetic as the fallback so that the
-// chosen near point stays on the same texel, even at a pixel boundary.
-fn bedInterval(lo:f32,hi:f32,t:f32)->vec2f{
-  var a=lo;
-  var b=hi;
-  for(var i=0;i<5;i++){
-    let mid=(a+b)*.5;
-    if(mid>t){b=mid;}else{a=mid;}
-  }
-  return vec2f(a,b);
+fn floe(uv:vec2f)->bool{
+  let size=vec2i(textureDimensions(opaque));
+  return textureLoad(opaque,clamp(vec2i(uv*vec2f(size)),vec2i(0),size-1),0).a==FLOE;
 }
-fn bedTag(uv:vec2f)->bool{
-  return textureLoad(opaque,vec2i(uv*vec2f(textureDimensions(opaque))),0).a==91.;
+// Both textures use the same screen position. Read the ice mark before
+// the distance test so the GPU can fetch it alongside the depth.
+fn pastSolid(q:vec3f,uv:vec2f)->bool{
+  let hit=point(uv,readDepth(uv));
+  let ice=floe(uv);
+  return length(hit-g.eye.xyz)<length(q-g.eye.xyz)&&!ice;
 }
-fn trace(origin:vec3f,dir:vec3f,thickness:f32,budget:f32,ground:vec3f,plane:vec3f)->vec3f {
+fn trace(origin:vec3f,dir:vec3f,thickness:f32,budget:f32)->vec3f {
   var prev=0.;
-  var previous=ground;
   let fallback=project(origin+dir*min(1.,thickness)*0.63);
   // Keep the same 9.4 metre reach at each budget.
   let samples=select(select(10,18,g.fx.w>=2.),select(28,40,g.fx.w>=4.),g.fx.w>=3.);
@@ -609,43 +603,17 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32,budget:f32,ground:vec3f,plane:vec3
     let uv=project(q);
     // Return the plane estimate and signal a miss to the scene tracer.
     if(any(uv<vec2f(0.))||any(uv>vec2f(1.))){return vec3f(project(origin+dir*max(dist,(g.pool.z+origin.y)/max(.26,-dir.y))),0.);}
-    let hit=point(uv,readDepth(uv));
-    if(length(hit-g.eye.xyz)<length(q-g.eye.xyz)&&!floe(uv)){
-      // A tangent alone can jump over a nearer post. Only try it inside
-      // the first crossing, on a hard floor whose samples agree on the bed.
-      let normal=plane*inverseSqrt(max(1e-20,dot(plane,plane)));
-      let cosine=dot(dir,normal);
-      if(g.checkTone.y>0.&&g.fx.w>=2.&&g.fx.w<4.&&abs(cosine)>.2&&
-         max(abs(dot(previous-ground,normal)),abs(dot(hit-ground,normal)))<.002&&
-         bedTag(uv)&&bedTag(project(origin+dir*prev))){
-        let t=dot(ground-origin,normal)/cosine;
-        if(t>prev&&t<dist){
-          let bounds=bedInterval(prev,dist,t);
-          let a=origin+dir*bounds.x;
-          let b=origin+dir*bounds.y;
-          let u=project(a);
-          let v=project(b);
-          let near=point(u,readDepth(u));
-          let far=point(v,readDepth(v));
-          if(length(near-g.eye.xyz)>=length(a-g.eye.xyz)&&length(far-g.eye.xyz)<length(b-g.eye.xyz)&&
-             bedTag(u)&&bedTag(v)){
-            return vec3f(u,1.);
-          }
-        }
-      }
+    if(pastSolid(q,uv)){
       var lo=prev;
       var hi=dist;
       for(var j=0;j<select(3,5,g.fx.w>=2.);j++){
         let mid=(lo+hi)*0.5;
         let pos=origin+dir*mid;
-        let test=project(pos);
-        let actual=point(test,readDepth(test));
-        if(length(actual-g.eye.xyz)<length(pos-g.eye.xyz)&&!floe(test)){hi=mid;}else{lo=mid;}
+        if(pastSolid(pos,project(pos))){hi=mid;}else{lo=mid;}
       }
       return vec3f(project(origin+dir*lo),1.);
     }
     prev=dist;
-    previous=hit;
   }
   return vec3f(fallback,0.);
 }
@@ -923,8 +891,7 @@ fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
   let budget=1.-g.transport.z*smoothstep(.19,.58,frameRadius)*mix(.6,.38,g.transport.w);
   var missed=false;
   if(g.fx.w>0.){
-    let plane=select(vec3f(0.),cross(dx,dy),filmAlpha==91.&&z<1.);
-    let refracted=trace(p,dir,thickness,budget,ground,plane);
+    let refracted=trace(p,dir,thickness,budget);
     through=refracted.xy;
     missed=refracted.z==0.;
   }
