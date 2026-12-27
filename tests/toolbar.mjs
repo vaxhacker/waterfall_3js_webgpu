@@ -195,6 +195,10 @@ const handoffs = bench(async (fixture, page) => {
   await (await import('./handoffs.mjs')).checkHandoffs(fixture, page)
 })
 
+const designHistory = bench(async (fixture, page) => {
+  await (await import('./design-history.mjs')).checkDesignHistory(fixture, page)
+})
+
 const sourceHistory = bench(async (fixture, page) => {
   await (await import('./source-history.mjs')).checkSourceHistory(fixture, page)
 })
@@ -251,7 +255,7 @@ await runParts(!sharing ? { alone: playback } : {
   // Listen to each live audio graph in isolation.
   alone: { ...sharing.sound, ...playback },
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, handoffs, sourceHistory, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, desktop, handoffs, designHistory, sourceHistory, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })
