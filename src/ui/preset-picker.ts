@@ -1,39 +1,14 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { arrive, silent, type Source } from '../sim/arrival'
+import { silent, type Source } from '../sim/arrival'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { presetHint } from './parameter-help'
+import { asList, matchesRecipe, prepareRecipe, recallRecipe, type Recipe, type Recipes } from './recipes'
 import samples from './styles/selection-swatches.css'
 import styles from './styles/preset-picker.css'
 
-export type Recipe<T extends object = Settings> = {
-  name: string
-  patch: Partial<T>
-  /** Optional for presets which also install non-conflicting routes.
-   * Evaluate only on explicit Apply, with the current authored state. */
-  resolve?: (state:T) => Partial<T>
-  matches?: (state:T) => boolean
-  /** Subsets of a broader bank can match unrelated edits. Only identify
-   * these as current when the user explicitly applied that subset. */
-  partial?: boolean
-  description?: string
-  group?: string
-}
-export type Recipes<T extends object> = Readonly<Record<string, Partial<T>>> | readonly Recipe<T>[]
-
-export function matchesRecipe<T extends object>(settings: T, patch: Partial<T>) {
-  for (const raw in patch) if (Object.hasOwn(patch, raw) && settings[raw] !== patch[raw]) return false
-  return true
-}
-
-function asList<T extends object>(recipes: Recipes<T>): readonly Recipe<T>[] {
-  if (Array.isArray(recipes)) return recipes
-  return Object.entries(recipes as Readonly<Record<string, Partial<T>>>).map(([name, patch]) => ({
-    name,
-    patch,
-  }))
-}
+export { matchesRecipe, type Recipe, type Recipes } from './recipes'
 
 /** Preview and Apply by default. Color editors opt into immediate recall.
  * Both paths resolve against the current authored settings exactly once. */
@@ -73,10 +48,9 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
       return
     this.groups.clear()
     this.items = asList(this.recipes).map((entry) => {
-      const patch = { ...this.base, ...entry.patch }
-      for (const key of this.preserve ?? []) delete patch[key]
-      const description = entry.description ?? this.hint ?? presetHint(patch)
-      const item = description ? { ...entry, patch, description } : { ...entry, patch }
+      const prepared = prepareRecipe(entry, this.base, this.preserve)
+      const description = entry.description ?? this.hint ?? presetHint(prepared.patch)
+      const item = description ? { ...prepared, description } : prepared
       const group = entry.group ?? ''
       const list = this.groups.get(group) ?? []
       list.push(item)
@@ -95,9 +69,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private apply(item: Recipe<T>) {
     this.applied = item.name
     if (!this.instant) this.preview()
-    const changes = this.settings && item.resolve ? item.resolve(this.settings) : { ...item.patch }
-    for (const key of this.preserve ?? []) delete changes[key]
-    emit(this, 'tune', this.level ? arrive(this.sound, this.level, item.name, changes as Partial<Settings>) : changes)
+    emit(this, 'tune', recallRecipe(item, this.settings, this.preserve, this.level))
     emit(this, 'recipe-applied', item.name)
   }
   private get sound() { return this.settings as unknown as Settings }

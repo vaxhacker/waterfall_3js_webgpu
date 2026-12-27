@@ -63,6 +63,7 @@ async function checkLauncherFinishes(host) {
 export async function checkLauncher(root, page, apps) {
   const { host, trigger, search, dialog } = launcher(root)
   await checkLauncherFinishes(host)
+  const folders = dialog.locator('.folders-key')
   const options = dialog.getByRole('option')
   const state = () =>
     root.evaluate((el) =>
@@ -73,6 +74,10 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await trigger.getAttribute('aria-haspopup'), 'dialog')
   await trigger.click()
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+  // Check the full-width, four-column directory with the tree folded away.
+  assert.equal(await folders.getAttribute('aria-pressed'), 'true')
+  await folders.click()
+  await search.focus()
   assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
   assert.deepEqual(
     (await options.evaluateAll((els) => els.map((el) => el.dataset.app))).sort(),
@@ -334,7 +339,7 @@ async function checkPreviewPane(root, page) {
   })
   assert.deepEqual(await marked(), ['agate'])
   const caption = await box(dialog.locator('app-caption'))
-  const hit = await box(preview.locator('.hit'))
+  const hit = await box(preview.locator('.screen + .hit'))
   const face = await box(preview.locator('.device'))
   assert.ok(hit.top >= caption.bottom && hit.top - caption.bottom < 16, JSON.stringify({ caption, hit }))
   for (const side of ['left', 'top', 'width', 'height'])
@@ -345,7 +350,7 @@ async function checkPreviewPane(root, page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
-  const [picture, stars] = [await box(preview.locator('.hit')), await box(dialog.locator('rating-rows'))]
+  const [picture, stars] = [await box(preview.locator('.screen + .hit')), await box(dialog.locator('rating-rows'))]
   assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.
   const active = () => search.getAttribute('aria-activedescendant')
@@ -393,7 +398,7 @@ async function checkPreviewPane(root, page) {
     }, { capture: true, once: true })
   })
   await opened()
-  const small = await box(preview.locator('.hit'))
+  const small = await box(preview.locator('.screen + .hit'))
   await page.mouse.click(small.left + small.width / 2, small.bottom + 40)
   assert.equal(await dialog.isVisible(), true)
   await page.mouse.click(small.left + small.width / 2, small.top + small.height / 2)
@@ -514,7 +519,7 @@ async function checkAppList(root, page) {
 }
 
 /** A category lights its apps and dims the others in place. The orders, the
- * latest apps and the favorites beside the list belong to this browser. */
+ * latest apps and the shortcuts belong to this browser. */
 async function checkAppOrders(root, page) {
   const { host, dialog, search, trigger } = launcher(root)
   const rows = dialog.getByRole('option')
@@ -570,7 +575,9 @@ async function checkAppOrders(root, page) {
   assert.deepEqual(await order(), ids)
 
   const shortcuts = dialog.locator('app-shortcuts')
-  await shortcuts.getByText('Click the star beside an app to keep it here.').waitFor()
+  await shortcuts.getByRole('group', { name: 'Start here' }).waitFor()
+  assert.equal(await shortcuts.locator('button[title]').count(), 8)
+  assert.equal(await dialog.getByText('Your favorites').count(), 0)
   const star = dialog.getByRole('button', { name: 'Favorite Agate', exact: true })
   await star.click()
   const shortcut = shortcuts.getByRole('button', { name: 'Open Agate', exact: true })
@@ -620,8 +627,8 @@ async function checkAppOrders(root, page) {
   assert.equal((await order())[0], 'agate', 'An app brought forward counts as recent')
   await key('Groups').click()
   await star.click()
-  assert.equal(await shortcuts.getByRole('button').count(), 0)
-  console.log('Apps categories, orders, latest apps and favorites beside the list passed')
+  assert.equal(await shortcuts.locator('button[title]').count(), 8)
+  console.log('Apps categories, orders, latest apps and independent shortcuts passed')
 }
 
 export async function checkTouchLauncher(browser, script) {
@@ -649,6 +656,15 @@ export async function checkTouchLauncher(browser, script) {
     await trigger.tap()
     await dialog.waitFor()
     await keyboardClosed()
+    await dialog.locator('.folders-key').tap()
+    const tree = dialog.locator('app-folders')
+    await tree.locator('[data-folder="Music"]').tap()
+    await tree.locator('[data-folder="Rhythm"]').tap()
+    await tree.locator('[data-bank="agate"]').tap()
+    await tree.locator('[data-preset="Four floor"]').waitFor()
+    await keyboardClosed()
+    await tree.getByRole('button', { name: 'All apps' }).tap()
+    await tree.waitFor({ state: 'hidden' })
     const gaps = await dialog.locator('.directory h3').evaluateAll((els) => els.slice(1).map((el) => {
       const rows = [...el.getRootNode().querySelectorAll('.entry')]
       const above = rows.filter((row) => row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)
@@ -715,4 +731,55 @@ export async function checkTouchLauncher(browser, script) {
   } finally {
     await page.close()
   }
+}
+
+/** Browsing is passive, even for a preset that will change the running scene. */
+export async function checkAppFolders(root) {
+  const { host, trigger, dialog } = launcher(root)
+  const tree = dialog.locator('app-folders')
+  const state = () => root.evaluate(el => JSON.stringify(el.lab.settings))
+  const before = await state()
+  await trigger.click()
+  const tip = await dialog.locator('.tip').textContent()
+  assert.match(tip, /^Psst! ./)
+  const quick = dialog.locator('app-shortcuts')
+  const edit = quick.getByRole('button', { name: 'Edit Start here' })
+  await edit.click()
+  await quick.getByLabel('Shortcut 1', { exact: true }).selectOption('agate')
+  await edit.click()
+  assert.equal(await quick.locator('button[title]').first().getAttribute('title'), 'Agate')
+  const music = tree.locator('[data-folder="Music"]')
+  await music.hover()
+  await dialog.locator('.summary strong').getByText(/Music/).waitFor()
+  assert.equal(await music.getAttribute('aria-expanded'), 'false')
+  await music.click()
+  await tree.locator('[data-folder="Rhythm"]').click()
+  const agate = tree.locator('[data-leaf="agate"]')
+  await agate.hover()
+  await dialog.locator('app-caption').getByText('Agate', { exact: true }).waitFor()
+  await tree.locator('[data-bank="agate"]').waitFor()
+  await agate.press('ArrowRight')
+  const preset = tree.locator('[data-preset="Four floor"]')
+  await preset.hover()
+  await dialog.locator('.summary strong').getByText(/Four floor/).waitFor()
+  const preview = dialog.locator('app-preview instrument-view')
+  const tempo = await preview.evaluate(el => el.base.audioTempo)
+  assert.equal(tempo, 118)
+  assert.equal(await state(), before)
+  assert.equal(await dialog.locator('.tip').textContent(), tip)
+  await agate.click()
+  await dialog.waitFor({ state: 'hidden' })
+  await root.locator('studio-window#agate rhythm-studio').waitFor()
+  assert.equal(await state(), before)
+  await trigger.click()
+  assert.notEqual(await dialog.locator('.tip').textContent(), tip)
+  assert.equal(await quick.locator('button[title]').first().getAttribute('title'), 'Agate')
+  await music.click()
+  await tree.locator('[data-folder="Rhythm"]').click()
+  await tree.locator('[data-bank="agate"]').click()
+  await preset.click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(await root.evaluate(el => el.lab.settings.audioTempo), tempo)
+  assert.equal(await host.evaluate(el => el.expanded), false)
+  console.log('App folders, shortcuts, passive previews and preset recall passed')
 }
