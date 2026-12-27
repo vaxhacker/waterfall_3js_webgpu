@@ -116,9 +116,12 @@ import { slideDrops, slides, slideShape } from '../sim/rock-slide'
 import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
+import { hasGorge } from '../sim/basalt-gorge'
+import { upperPoolVertices } from './gorge-water'
 import { hasLakeCliff, lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock, strikesRock } from '../sim/rock-contact'
+import { railVertices } from './benson-bridge'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
@@ -974,6 +977,7 @@ export class Renderer {
       p.warm('floodScanned', shaped)
     }
     if (built) p.warm(flooded ? 'floodBuilt' : 'built', shaped)
+    if (railVertices(s)) p.warm('bridgeRail', shaped)
     if (s.hardFloor && plain) p.warm('floor', shaped)
     if (!edit && s.shadows) {
       p.warm('shadow')
@@ -1034,7 +1038,7 @@ export class Renderer {
       p.warm('vapor', shaped)
     }
     if (lavaBurning(s)) void p.warmFire(shaped)
-    if (moteBatches(s).length) p.warm('motes', shaped)
+    if (moteBatches(s).length) p.warm(hasGorge(s) ? 'coursesMotes' : 'motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (!this.miniature && rainOnWater(s)) p.warm('rainContacts', shaped)
@@ -1071,6 +1075,7 @@ export class Renderer {
     for (const sheet of sheets) p.warm(fallsPass('Curtain', 'clear', sheet), shaped)
     if (rock !== 'clear') {
       for (const sheet of sheets) p.warm(fallsPass('Curtain', rock, sheet), shaped)
+      if (rock === 'courses') p.warm('upperPool', shaped)
       if (rock === 'parted') {
         p.warm('rockWater', shaped)
         p.warm('rockSheet', shaped)
@@ -1116,6 +1121,7 @@ export class Renderer {
   }
   /** What stands in the way of a scene's falls. Land that is still being built tells later. */
   private rockIn(s: Settings, falling: boolean): Rock {
+    if (hasGorge(s)) return 'courses'
     if (!canStrikeRock(s)) return 'clear'
     if (s.rockSpray > 0 && rocksPlaced(s)) return 'parted'
     const here = this.matches(s), terrain = here ? this.terrain : landscapes.terrain(s)
@@ -2071,7 +2077,9 @@ export class Renderer {
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
     const onPlaced = hits && !!this.stones?.any && s.rockSpray > 0, sheets = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
     const struck = shows('struck rock', hits && !onPlaced, sheets), parted = shows('placed rock', onPlaced, sheets)
-    const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
+    // The falls of a gorge come down in two courses, with a pool between them.
+    const gorge = hasGorge(s)
+    const rock = gorge ? 'courses' : parted ? 'parted' : struck ? 'struck' : 'clear'
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
     if (shows(waters[wanted], true, `${rock} ${wantsStain}`)) this.sheet = wanted
     const look = this.sheet
@@ -2134,6 +2142,9 @@ export class Renderer {
     const cinema = geometry.cinematic
     const stream = streamedMaps(this.maps)
     const surface = cinema && s.rockScan > 0 ? stream?.surfaceView : undefined
+    // Only one diffuse scan is used at a time. An explicit Cinema rock
+    // selection takes priority. The gorge can use this binding at any quality.
+    const gorgeMap = gorge && !surface ? stream?.gorgeView : undefined
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
     const galaxy = stream?.galaxyView ?? this.view(this.noise)
@@ -2142,10 +2153,10 @@ export class Renderer {
     ) : 0
     const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
     const mineral = stream?.mineralView(s.bed)
-    this.assets.bindBanks(stream?.reliefView ?? atlas, surface ?? this.view(this.noise), stream?.hempView, mineral ?? atlas)
+    this.assets.bindBanks(stream?.reliefView ?? atlas, surface ?? gorgeMap ?? this.view(this.noise), stream?.hempView, mineral ?? atlas)
     // Invalidate paused reflection probes when the stone maps arrive.
     // Keep this extra bit out of the 24-bit floating-point atlas uniform.
-    const probeMaps = mineral ? (stream?.mask ?? 0) | (1 << 24) : stream?.mask
+    const probeMaps = gorgeMap ? (stream?.mask ?? 0) | (1 << 25) : mineral ? (stream?.mask ?? 0) | (1 << 24) : stream?.mask
     const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
     const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
@@ -2293,7 +2304,7 @@ export class Renderer {
     const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
     christmas?.update(s, sim.time, wait || opening)
     const shape = designerUniforms(s)
-    const single = primaryOnly(s, shape)
+    const single = gorge || primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
     const bambooEdges = shows('bamboo edges', !this.miniature && !!this.bamboo[1] && softBamboo(s))
 
@@ -2619,7 +2630,7 @@ export class Renderer {
         s.riverDepth,
         riverVelocity(s),
         s.meander,
-        s.riverEnabled ? s.riverLength : -shortRun,
+        hasGorge(s) ? 0 : s.riverEnabled ? s.riverLength : -shortRun,
         s.rapids,
         lipDraft(s),
         backwater(s),
@@ -2899,7 +2910,7 @@ export class Renderer {
       const texel = this.terrain.spacing / s.basin
       real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...towerLight(s, christmas?.lamps(s) ?? noTreeLamps, this.land),
         s.ambient ? s.bankLightmap / 100 : 0, this.terrain.spacing, .5 * texel, 3 * texel,
-        geometry.projected, geometry.micro, cinema?.displacement ?? 0, surface ? stream!.surfaceMean : 0, ...weight,
+        geometry.projected, geometry.micro, cinema?.displacement ?? 0, surface ? stream!.surfaceMean : gorgeMap ? -1 : 0, ...weight,
         ...boil ? sim.transit.boilUniforms(s, discharge) : noBoil,
         lipStones?.any ? s.lipRocks / 100 : 0, lipStones?.any ?? 0,
         lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0, s.lipFoam / 100,
@@ -3237,7 +3248,7 @@ export class Renderer {
       return group
     }
     const drawMotes = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
-      pass.setPipeline(variant(p.motes))
+      pass.setPipeline(variant(gorge ? p.coursesMotes : p.motes))
       pass.setBindGroup(1, airBehind(mirror))
       for (const { count, first } of clouds) pass.draw(6, count, 0, first)
     }
@@ -3332,15 +3343,23 @@ export class Renderer {
       const layers = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1 ? 1 : 3
       const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
       pass.drawIndexed(m * m * 6, opaque)
+      if (gorge) {
+        // Farther water first, since the edges of a sheet blend with what is behind them.
+        pass.setPipeline(variant(p.upperPool))
+        pass.draw(upperPoolVertices)
+        pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil)))
+        pass.drawIndexed(m * m * 6, opaque, 0, 0, 3)
+      }
       if (layered && glints) {
         pass.setPipeline(variant(p.falls('Glisten', rock, look, stain, boil)))
         pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
+        if (gorge) pass.drawIndexed(m * m * 6, 3 - opaque, 0, 0, 3 + opaque)
       }
       if (parted) {
         pass.setPipeline(variant(p.rockSheet))
         pass.draw(15 * 10 * 6, this.stones!.any)
       }
-      if (s.freeze > 0) {
+      if (s.freeze > 0 && !gorge) {
         pass.setPipeline(variant(p.ice))
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
@@ -3421,7 +3440,12 @@ export class Renderer {
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
-          if(s.freeze>0){
+          if (gorge) {
+            pass.setPipeline(base(p.upperPool))
+            pass.draw(upperPoolVertices)
+            pass.setPipeline(base(p.falls('Curtain', rock, look, stain, boil)))
+            pass.drawIndexed(m*m*6,1,0,0,3)
+          } else if(s.freeze>0){
             pass.setPipeline(p.ice)
             pass.draw(12*18*6,single?108:184)
           }
@@ -3592,6 +3616,12 @@ export class Renderer {
         }
         drawFalls(pass, variant, m, i ? bindings.curtain : curtain)
         if (i) drawSpray(pass, variant, true)
+      }
+      // The falls behind the footbridge come through its rail.
+      if (railVertices(s)) {
+        pass.setPipeline(variant(p.bridgeRail))
+        pass.setBindGroup(1, this.assets.bankPasses[0]!)
+        pass.draw(railVertices(s))
       }
       // Composite fractional coverage over the actual cascade and sky.
       // The opaque leaf interiors already own their depth and probe IDs.

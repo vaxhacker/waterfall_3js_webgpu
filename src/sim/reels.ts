@@ -1,3 +1,5 @@
+import { gorgeSeasons } from './places'
+import { multnomahCues } from './multnomah-views'
 import { strandlineScenes } from './strandline-tour'
 import { scenes as rockhoundScenes } from './rockhound-tour'
 import { scenes as waterwayScenes } from './waterway-tour'
@@ -158,4 +160,6 @@ export const reels: Reel[] = [
   { name: 'Follow the Water', scenes: waterwayScenes },
   { name: 'The River Collects Rocks', scenes: rockhoundScenes },
   { name: 'Where the Tide Turns', scenes: strandlineScenes },
+  { name: 'Crossing Multnomah Creek', cues: multnomahCues,
+    scenes: gorgeSeasons.map(scene => ({ ...scene, exit: { mode: 'Fade', hold: 10, in: .65, out: .65 } })) },
 ]

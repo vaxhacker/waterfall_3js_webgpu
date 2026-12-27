@@ -152,4 +152,15 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     horizonHeight: 0.41, skyContrast: 0.8, ambient: 1.44, shadowFloor: 0.04, exposure: -0.55,
     tintWaterHue: 41, tintWaterSaturation: 18, tintWaterLightness: 58, tintWaterAmount: 64,
   },
+  // Through 1.18 both falls came down one cliff of square columns.
+  'Multnomah Falls': {
+    realPlume: 0, realVeil: 0, contrast: 1.03,
+    impactMist: 32, mistRise: 0.85, mistLife: 1.8, frameRadius: 12.5, frameYaw: 6, framePitch: 1.8, frameX: -0.45, frameY: 2.94, frameZ: -1.48,
+    horizonHeight: 1.62, crestClarity: 0.78, realLight: 0, realAir: 1, realHeight: 6.4, realPace: 0, waterfallShape: 'Multnomah', fallFlare: 1.23,
+    fallWaist: 1.18, keyPower: 10, keyX: -1.8, keyY: 5.4, keyZ: 1.1, keyColor: 0.23, keyRadius: 2.4, keyAzimuth: 25, keyTilt: -48, ambient: 1.46,
+    shadowFloor: 0.11, penumbra: 1.38, sunlight: 1, autumn: 22, turbulence: 0.92, skyRise: -0.05, skyPower: 0.63, rockHeight: 1.14, rockTilt: 0.1, rockWidth: 0.9, strata: 1.5, haze: 0.84,
+    foreground: 0.26, basin: 30, opening: 1.55, bankStart: 2.5, shoreFoam: 0.38, clearWater: 1.35, swell: 0.42, panArc: 2.2, tiltArc: 0.8,
+    region: 'Cedar ravine', lip: 0.43, reach: 1.27, breakup: 0.86, shrubs: 97, grass: 18, leafFall: 6, focus: 12.5, aperture: 8, flow: 8.8, ripple: 47,
+    vibrance: 86, foam: 84, spray: 65, wind: -0.1, sun: -54, elevation: 39, mist: 27, exposure: -0.3, shafts: 25, reflection: 116, normal: 68, fov: 38,
+  },
 }

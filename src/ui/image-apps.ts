@@ -27,7 +27,7 @@ export const imageApps = [
         ? 'Lens'
         : '',
     words:
-      'camera lens bokeh iris aperture f stop autofocus auto focus follow waterfall pick macro prime optical blur zoom depth field exposure shutter',
+      'camera lens multnomah benson bridge bokeh iris aperture f stop autofocus auto focus follow waterfall pick macro prime optical blur zoom depth field exposure shutter',
     glyph: 'M2 6h20v14H2zM7 6l2-3h6l2 3M17 13a5 5 0 1 1-10 0 5 5 0 0 1 10 0M10 13a2 2 0 0 1 2-2M19 9h.5',
     tags: ['camera', 'focus', 'optics'],
     use: 'Choose a lens, set the aperture and bring a plane of the scene into focus.',

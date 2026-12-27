@@ -253,6 +253,21 @@ export async function checkLens(page) {
     })
     assert.deepEqual(reachable, [])
     await checkLayout(host)
+    const shots = host.locator('.multnomah-strip button')
+    assert.equal(await shots.count(), 0)
+    await view.evaluate(el => {
+      el.settings = { ...el.settings, region: 'Basalt gorge', flow: 9.5, mist: 22 }
+    })
+    await shots.first().waitFor()
+    assert.equal(await shots.count(), 7)
+    for (const shot of await shots.all()) {
+      await shot.locator('img').evaluate(img => img.decode())
+      await shot.click()
+      await host.locator('.multnomah-strip button[aria-pressed=true]').waitFor()
+      assert.equal(await shot.getAttribute('aria-pressed'), 'true')
+      assert.deepEqual([await read('flow'), await read('mist')], [9.5, 22])
+    }
+    await checkLayout(host, { region: 'Basalt gorge' })
     await view.evaluate(el => { el.watchVideo = undefined })
     await host.getByText('Scene preview unavailable').waitFor()
     assert.deepEqual(await view.evaluate(el => el.subscriptions), ['start', 'stop'])

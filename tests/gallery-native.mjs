@@ -66,7 +66,7 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap, mineralIndex, mineralFiles } from './src/gpu/materials'
+      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap, gorgeMap, mineralIndex, mineralFiles } from './src/gpu/materials'
       export { beds } from './src/sim/setting-options'
       export { texturePrograms } from './src/sim/texture-programs'
       export { reliefZoom } from './src/sim/reliefs'
@@ -154,6 +154,13 @@ async function materials(m, device, side = 2048) {
     )
   }
   source.mipmaps(0, layers.length, 0)
+  const gorge = source.gorgeTarget()
+  device.queue.writeTexture(
+    { texture: gorge }, await pixels(m.gorgeMap, gorge.width, gorge.height),
+    { bytesPerRow: gorge.width * 4 }, [gorge.width, gorge.height],
+  )
+  source.mipmaps(0, 1, 0, gorge)
+  source.gorgeView = gorge.createView()
   const fan = source.hempTarget()
   device.queue.writeTexture(
     { texture: fan },

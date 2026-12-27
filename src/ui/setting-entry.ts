@@ -1,5 +1,6 @@
 import { saturation, waterFilm } from '../sim/decompression'
 import { worksRunning } from '../sim/headworks-design'
+import { gorgeLand } from '../sim/basalt-gorge'
 import { lakeLand } from '../sim/lake-cliff'
 import { excavated } from '../sim/liminal'
 import type { Settings } from '../sim/settings'
@@ -38,6 +39,7 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
     if (s.gasPressure >= saturation(50)) return ['gasPressure', `Lower ${settingLabel('gasPressure')} below 12,350 Pa`]
   }
   if (lakeLand(s) && climbing.includes(key)) return ['region', 'Nothing climbs on a lake cliff. Choose another landscape']
+  if (gorgeLand(s) && climbing.includes(key)) return ['region', 'Nothing climbs in the Basalt gorge. Choose another landscape']
   if (either(key, 'roofWorkers', 'roofInterval') && !stationRoof(s)) {
     if (s.region !== 'Power station') return ['region', 'Choose the Power station landscape']
     const cut = (['citySluice', 'cityBasin'] as const).find((field) => s[field] > 0) ??

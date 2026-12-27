@@ -221,6 +221,12 @@ export class CameraRig {
       this.radius = 17.5
       this.pitch = -0.11
       this.yaw = 0.52
+    } else if (s.region === 'Basalt gorge') {
+      // From the near shore, where both falls stand on one line.
+      this.target.set(-0.57, 2.35, -0.9)
+      this.radius = 12.75
+      this.pitch = -0.138
+      this.yaw = 0.039
     } else if (s.region === 'Sea arch') {
       this.yaw = s.fire ? 0.055 : 0.16
       this.pitch = 0.12

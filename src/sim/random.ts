@@ -1165,7 +1165,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !unshuffled.has(key))
         // The cliff and its controls are opt-in.
-        Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds : choices[key]!.filter((value) => value !== 'Lake cliff')) })
+        Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds : choices[key]!.filter((value) => value !== 'Lake cliff' && value !== 'Basalt gorge')) })
     for (const key of settings)
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'

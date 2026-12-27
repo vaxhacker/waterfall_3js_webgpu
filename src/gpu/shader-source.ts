@@ -48,7 +48,7 @@ function declarations(file: string) {
 }
 
 /** Features omitted from a shader when the pass cannot use them. */
-export type Part = 'stain' | 'slide' | LandPart | 'flooding' | 'drawing' | 'realSheet' | 'surges'
+export type Part = 'stain' | 'slide' | 'regionalObjects' | LandPart | 'flooding' | 'drawing' | 'realSheet' | 'surges'
   | 'sky' | 'lighting' | 'water' | 'spray'
 
 /** Keep the definition in the original position, including when another
@@ -69,6 +69,9 @@ function replacements(...bodies: string[]) {
 const parts: Record<Part, { asks: RegExp; replace?: ReadonlyMap<string, Declaration> }> = {
   stain: { asks: /\bif\((?=stained\w*\(\)\)\{)/, replace: replacements('const stainedWater=false;') },
   lake: { asks: /\bif\((?=atLake\(\)(?:&&|\)\{))/, replace: replacements('fn atLake()->bool{return false;}') },
+  gorge: { asks: /\bif\((?=inGorge\(\)(?:&&|\)\{))/, replace: replacements('fn inGorge()->bool{return false;}') },
+  // A gorge can have an altar, but never a power station, pyramid or bamboo grove.
+  regionalObjects: { asks: /\bif\((?=hasObjects\(\)&&(?!shrine\)))/ },
   objects: { asks: /\bif\((?=hasObjects\(\)(?:&&|\)\{))/, replace: replacements('fn hasObjects()->bool{return false;}') },
   slide: { asks: /\bif\((?=bySlide\(\)\)\{)/, replace: replacements('fn bySlide()->bool{return false;}') },
   // Fixed by the pipeline descriptor. Keep overrides that expressions

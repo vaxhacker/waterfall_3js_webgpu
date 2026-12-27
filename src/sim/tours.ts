@@ -480,7 +480,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       ),
       shot(
         cue('Multnomah Falls', 8, 'Cascade morph', 1.5, 2.5),
-        { path: 'Drift', frameYaw: -6, panArc: 7, tiltArc: 1.6, drift: 0.16, leafFall: 8 },
+        { path: 'Drift', panArc: 2.4, tiltArc: 1.2, drift: 0.16, leafFall: 8 },
         79,
         15,
       ),

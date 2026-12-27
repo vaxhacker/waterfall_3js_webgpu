@@ -371,6 +371,8 @@ fn weathered(p:vec3f)->vec3f{
   return p+(.017*split+.009*chips)*g.geometry.z*smoothstep(.02,.19,abs(p.y));
 }
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
+  // The hidden stone of a gorge only stops the water. Neither the eye nor the sun meets it.
+  if(inGorge()&&v.kind.x==0.&&v.kind.y==1.){return vec3f(0.,-900.,0.);}
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
   if(v.kind.x==0. && v.kind.y>=0. && g.pattern.x==0. && g.scene.z<2.){return weathered(v.p);}
@@ -423,6 +425,12 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       // Sink a tuft and its plumes under falling water. Its corners must stay together.
       p.y-=h*(1.-sprout)+(1.5*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.))*clearOfTrees(p));
     }
+  }
+  // A tree of the gorge says at each place how far the wind moves it.
+  if(inGorge()&&(kind==1.||kind==2.)){
+    let sample=windSample(p,fract(v.kind.x),0.);
+    *speed=sample.w;
+    return warp(p+sample.xyz);
   }
   if(kind>=7. || kind==3. || kind==1.){
     let blade=kind==8.||kind==9.;
@@ -510,6 +518,11 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
         let slope=shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.);
         normal=normalize(mix(v.n,slope,select(.68,.84,g.scene.x==1.)));
       }
+    }
+    if(inGorge()&&v.kind.x>0.&&gorgeCold()>0.){
+      let ice=gorgeGrown(v.p,v.n,shade);
+      p+=ice.p-v.p;
+      normal=ice.n;
     }
     return Varyings(clip(p),p,normal,vec2f(id,shade),v.p,tri,speed);
   }
@@ -963,8 +976,10 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let dt=dpdy(v.local.xy);
   let across=dpdy(p)*ds.x-dpdx(p)*dt.x;
   let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
+  if(inGorge()&&abs(v.kind.x-BRIDGE_RAIL)<.001){discard;}
   if(g.detail.z>0. && p.y<poolStage()){discard;}
   if(hasObjects()&&v.kind.x>11.005&&v.kind.x<11.5&&bambooGap(v)){discard;}
+  if(inGorge()&&gorgeGap(i32(v.kind.x+.5),v.kind.y,v.tri,vec2f(dpdx(v.tri.z),dpdy(v.tri.z)))){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
   if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
@@ -1330,7 +1345,20 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
     color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
   }
+  if(inGorge()&&kind==6&&!terrace&&g.scene.x==0.){
+    cap=vec2f(0.);
+    let bridge=bridgeConcrete(v.local,normalize(v.normal),fine,blotch,wet,footprint);
+    color=bridge.base;n=bridge.normal;rough=clamp(bridge.rough+g.finish.w,.06,1.);snow=bridge.snow;
+  }
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
+  if(inGorge()&&kind==0&&g.scene.x==0.){
+    let stone=gorgeStone(p,v.local,v.kind.y,v.normal,wet,footprint);
+    color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);snow=stone.snow;
+    // These two run along one slope, and would smear on the others.
+    fine=.5;blotch=.5;cap=vec2f(0.);
+    wet=sat(1.84-2.*stone.rough)*(1.-snow);
+  }
+  if(inGorge()&&(kind==1||kind==2)){n=normalize(v.normal);color=gorgePlant(p,kind,v.kind.y,v.tri,n,fine,blotch);}
   // The cliff and its trees take their colors last, and snow lies on them.
   if(atLake()&&g.ice.z>0.&&g.scene.x==0.){
     if(cliff){let lying=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine,footprint);snow=lying.amount;n=normalize(mix(n,lying.normal,snow));}
@@ -1496,6 +1524,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
     if(!plant&&!fixture){lit+=color*lightColor()*l*bankCaustic(p,n);}
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
+    if(inGorge()&&kind==0&&g.scene.x==0.){lit=gorgeLight(lit,color,n,length(v.normal));}
+    if(inGorge()&&kind==6&&g.scene.x==0.){lit=gorgeLight(lit,color,n,1.);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
@@ -1527,6 +1557,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       lit+=lightColor()*(dew*select(.15,.042,ribbon)+pow(rim,2.)*select(.012,.003,ribbon));
     }
   }
+  // Leaves let the light of the sky through, so they get it from both sides.
+  if(inGorge()&&(kind==1||kind==2)){lit=gorgeLight(lit,color*select(1.,2.2,kind==1),n,v.kind.y);}
   if(hasObjects()&&g.style.w==12.){
     lit+=stationEmission+sluiceLight(p,n,view,color,rough,false);
     if(p.y>5.8&&p.y<12.45&&p.z< -2.6&&(!atStation||finish!=4)){

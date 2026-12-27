@@ -1,3 +1,4 @@
+import { hasGorge, lowerDrop } from './basalt-gorge'
 import { packRock, rockLedges, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from './rock-profile'
 import { slideFront, slideShape, slides } from './rock-slide'
 import type { Settings } from './settings'
@@ -443,8 +444,10 @@ export function slidePath(s: Settings) {
     return { x, y, z: stone + mix(at(a, 2), at(b, 2), f), stone, speed: mix(at(a, 4), at(b, 4), f) }
   }
 }
-/** How hard the falls strike the pool next to a free fall from the same lip. */
-export const slideBlow = (s: Settings) => slides(s) ? Math.min(1, slideCourse(s).speed / still.speed) : 1
+/** How hard the falls strike the pool next to a free fall from the same lip. In
+ * a gorge only the lower fall does. */
+export const slideBlow = (s: Settings) => slides(s) ? Math.min(1, slideCourse(s).speed / still.speed)
+  : hasGorge(s) ? Math.sqrt(lowerDrop / 6.48) : 1
 export const slideSlow = (s: Settings) => slides(s) ? slideCourse(s).slow : 1
 /** Where the pool takes the water, in the terms of landingShape: the band that
  * landing.wgsl draws, with no throw beyond it. */

@@ -9,6 +9,9 @@ import outcrop from '../materials/geology/aerial_rocks_01.webp'
 import starter from '../materials/start.webp'
 import fan from '../materials/hemp/fan.webp'
 import minerals from './minerals.json'
+import { hasGorge } from '../sim/basalt-gorge'
+import gorgeMap from '../materials/multnomah.webp'
+export { gorgeMap }
 
 const surfaces: Record<Geology, string> = {
   Original: '', 'Red cliff': redCliff, 'Fractured slabs': slabs, 'Mossy outcrop': outcrop,
@@ -44,6 +47,7 @@ export const mineralFiles = minerals.map(({ rock, patches }): MineralLayer[] => 
   ...['nor_gl', 'arm', 'disp'].map(map => ({ file: `minerals/${rock}_${map}_1k.jpg` })),
 ])
 const firstMineral = hempIndex + 1
+const gorgeIndex = firstMineral + minerals.length
 export function mineralIndex(bed: Settings['bed']) {
   return minerals.findIndex(entry => entry.bed === bed)
 }
@@ -452,7 +456,35 @@ export class MaterialStream {
       }
     })
   }
+  // The four squares share a mip chain. Limit the last sample to a level
+  // that still has a margin between squares (see gorgeSample).
+  private gorgeMaps?: GPUTexture
+  gorgeView?: GPUTextureView
+  private gorgeTarget() {
+    const side = Math.min(this.texture.width, 1024)
+    this.gorgeMaps ??= this.device.createTexture({
+      label: 'Multnomah · basalt, moss, concrete and wet stone',
+      size: [side, side], format: 'rgba8unorm', mipLevelCount: Math.log2(side) - 2,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
+        GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+    })
+    return this.gorgeMaps
+  }
+  private async loadGorge() {
+    const side = Math.min(this.texture.width, 1024)
+    const image = await decode(gorgeMap, side)
+    try {
+      if (this.stopped) return
+      const texture = this.gorgeTarget()
+      this.device.queue.copyExternalImageToTexture({ source: image }, { texture }, [side, side])
+      this.mipmaps(0, 1, 0, texture)
+      this.gorgeView = texture.createView()
+    } finally {
+      image.close()
+    }
+  }
   request(s: Settings) {
+    if (hasGorge(s)) this.want(gorgeIndex)
     const mineral = mineralIndex(s.bed)
     if (mineral >= 0) this.want(firstMineral + mineral)
     // Share the pending queue, decode budget, retry and still-export barrier.
@@ -527,7 +559,8 @@ export class MaterialStream {
   }
   private async step(index: number) {
     try {
-      if (index >= firstMineral) await this.loadMineral(index - firstMineral)
+      if (index === gorgeIndex) await this.loadGorge()
+      else if (index >= firstMineral) await this.loadMineral(index - firstMineral)
       else if (index === hempIndex) await this.loadHemp()
       else await this.loadLayer(index)
       // The smallest atlas decodes serially. Its twelve 512² base layers
@@ -568,6 +601,7 @@ export class MaterialStream {
     this.panorama?.destroy()
     this.reliefMaps?.destroy()
     this.hempMaps?.destroy()
+    this.gorgeMaps?.destroy()
     for (const { texture } of this.minerals.values()) texture.destroy()
     this.minerals.clear()
   }

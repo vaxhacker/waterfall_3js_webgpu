@@ -1,0 +1,62 @@
+# Multnomah Falls
+
+Open **Multnomah Falls** in Scenes, or play **Crossing Multnomah Creek** in Tours. Search for Benson Bridge in Encascada to find the history, photographs in the source records and controls for the two seasons.
+
+## Take a closer look
+
+Open **Apps → Video → LENS**. The strip appears in the Basalt gorge region. A camera selection changes the framing, lens and focus while keeping the current water, vegetation, light and weather. Use Reset view to get the opening composition back. Each tour cue also works as a starting point for editing.
+
+| Camera | What to look for | Reference |
+| --- | --- | --- |
+| Overlook | White water disappears behind the crossing before it fans out. | [Spring, Matt Ramich, USFS](https://commons.wikimedia.org/wiki/File:20190407_FS_CRGNSA_Multnomah_Falls_in_the_spring_sun_by_Forest_Service_Ranger_Matt_Ramich.jpg) |
+| Upper fall | A thin thread meets the slabs and spreads. | [Upper fall in April](https://commons.wikimedia.org/wiki/File:Multnomah_Falls_upper_falls_2_-_April_2015.JPG) |
+| Benson Bridge | The little arches beneath the deck grow taller near each bank. | [Frontal elevation, USFS](https://commons.wikimedia.org/wiki/File:Upper_Footbridge_at_Multnomah_Falls-_Columbia_River_Gorge.jpg) |
+| On the deck | The scored path passes between two rows of posts. | [Three 1994 views by Brian Grogan, HAER](https://www.loc.gov/resource/hhh.or0369.photos/?st=gallery) |
+| Railing | Raised rings sit above the square bases. Runoff stains the slab edge. | [Oblique view, USFS](https://commons.wikimedia.org/wiki/File:Bridge_at_Multnomah_Falls,_Columbia_River_Gorge_National_Scenic_Area.jpg) |
+| Wet stone | Ferns project from the rock where the moss thins. | [Basalt wall](https://commons.wikimedia.org/wiki/File:Basalt_Cliff_1781.jpg) |
+| Lower pool | The short fall leaves the lip unevenly and spreads to the left. | [Plunge pool](https://commons.wikimedia.org/wiki/File:Plunge_Pool_(21123259259).jpg) |
+
+Turn Autumn color down, then raise Flow for the spring view. For winter choose **Closed Until the Thaw**, open Icicle, and ease back the frozen fraction while keeping frost high. Compare the [March 2019 freeze photographed by Bart Kicklighter, USFS](https://commons.wikimedia.org/wiki/File:20190305_FS_CRGNSA_A_frozen_Multnomah_Falls_Bart_Kicklighter.jpg).
+
+## Scale and evidence
+
+The [USGS description](https://www.usgs.gov/media/images/multnomah-falls-0) separates a 542 ft upper fall, a 9 ft stretch of rapids and a 69 ft lower fall. Together they account for the familiar 620 ft (189 m). The model compresses the gorge in height and depth and makes the lower fall larger in the opening view. The 6.48-unit scene and its cameras are designed for this simulator.
+
+The bridge in this study is the pedestrian crossing above the lower drop. The roadway at the lodge crosses a separate structure, the Multnomah Creek Bridge, HAER OR-36-H.
+
+## Dimensions in the records
+
+| Component | Original units | Metric | Basis |
+| --- | --- | --- | --- |
+| Overall length | approximately 52 ft | 15.85 m | HAER and USFS |
+| Width of deck | 7 ft | 2.13 m | USFS |
+| Parabolic barrel arch span | 45 ft | 13.72 m | HAER and USFS |
+| Rail above walking surface | 3 ft 6 in | 1.067 m | HAER |
+| Cylindrical baluster diameter | 5 in | 127 mm | HAER |
+
+The [Historic American Engineering Record, OR-36-I, printed page 11](https://tile.loc.gov/storage-services/master/pnp/habshaer/or/or0300/or0369/data/or0369data.pdf#page=12) describes the rock anchors, reinforced concrete, arched openings above the spandrel columns and precast cylindrical shafts. The small raised rings near the ends of each shaft are called astragals. The [Forest Service bridge guide, figures 9 and 10](https://www.fs.usda.gov/t-d/pubs/pdfpubs/pdf00712854/pdf00712854pt02.pdf#page=7) supplies the deck width.
+
+## How the photographs informed the rendering
+
+One foot at the bridge corresponds to 1.16 / 52 scene units. The surrounding gorge is compressed for the simulation. The span runs between modeled anchor points, with a short extension buried in the bank on each side. Varying sightlines and vegetation obscure the arch ends. The opening visible from a camera therefore differs from the full structural span.
+
+* In the [1994 HAER series](https://www.loc.gov/resource/hhh.or0369.photos/?st=gallery), compare the front view with the two above-deck views. Scored walking surface, low stone approach walls, rectangular plinths, paired rings, roof-shaped caps and three rail bays survive the change of angle.
+* The [2015 Forest Service view](https://commons.wikimedia.org/wiki/File:Upper_Footbridge_at_Multnomah_Falls-_Columbia_River_Gorge.jpg) shows 16 central openings. From the 3840-pixel preview, take a 1490 × 510 pixel crop beginning at (1190, 710). Around its centre, the top of the rail, walking surface and lower edge of the arch appear at about rows 70, 296 and 425. The angle of view makes these projected distances approximate. The cutouts beside the crown widen towards the banks and a small stained outlet is visible under the centre.
+* Compare the [1992 Forest Service oblique](https://commons.wikimedia.org/wiki/File:Bridge_at_Multnomah_Falls,_Columbia_River_Gorge_National_Scenic_Area.jpg) with the 1994 deck photograph. The fawn discoloration at the plinths and slab edge contrasts with the brighter, cooler arch face. The deck sample supplies a surface pattern. Bump relief and response to wetness are inferred in the shader.
+* Arch rise, ring thickness, drainage detail, cap depth, outer bay divisions and retaining-wall geometry are visual fits. The photos do not establish survey dimensions for those details.
+
+## Ground and canopy
+
+The [western Gorge trail descriptions](https://www.oregonhikers.org/field_guide/Columbia_Gorge_Traverse_Hike) and the [upper Multnomah Creek forest](https://www.oregonhikers.org/field_guide/Larch_Mountain_Crater_Loop_Hike) give regional context. Compare the [fern fronds](https://commons.wikimedia.org/wiki/File:Deer_Fern_3640.jpg) with the [cedar bark](https://commons.wikimedia.org/wiki/File:Red_Cedar_3613.jpg) and [cliff vegetation](https://commons.wikimedia.org/wiki/File:Cliff_face_3649.jpg). The scene uses modeled Douglas-fir and bigleaf maple forms and a mix of ferns, shrubs and grasses. The tree positions and the trail beyond each end of the bridge are visual approximations.
+
+The comparison links above are for study. The [photo materials record](MULTNOMAH-MATERIALS.md) identifies the seven public-domain and CC0 sources used to make the four tiles, their crop coordinates and the limits of the derived shading.
+
+## Renderer and saved scenes
+
+* The region owns its two rock walls, middle pool and near shore. The drawn surface and collision mesh share the carved approaches. Both the CPU and GPU read the same course tables. The water follows the lip, accelerates down the high wall, crosses the middle pool and leaves on a second trajectory. The banks limit how wide the sheet can spread at high flow.
+* The atlas is requested with the gorge. The shader samples the material appropriate to the distance, surface direction, moss and spray. A selected cinematic geology map retains priority. The texture stream shares its existing binding and still-export barrier, with a smaller decode on the lowest budget.
+* The original Multnomah Falls scene keeps its library position. Saved edits that depend on the earlier Cedar ravine defaults restore those defaults. Select Multnomah Falls afresh to start a new edit in the gorge. The winter scene is appended to the library.
+
+## Draft release note
+
+Follow Multnomah Creek through two falls and across Benson Bridge. The new gorge opens in autumn, freezes in Closed Until the Thaw, and has seven cameras in LENS. Try the Crossing Multnomah Creek tour, then open Encascada for the story of the crossing.

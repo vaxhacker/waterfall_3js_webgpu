@@ -2,6 +2,7 @@
  * Water that runs down rock instead of falling free: its settings, when it is
  * in the way of something else, and the shape of the rock.
  */
+import { hasGorge } from './basalt-gorge'
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
 import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from './rock-profile'
@@ -36,6 +37,7 @@ export function slideBlocked(s: SlideWorld) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return 'This world has no gorge, so the falls have no rock to run down.'
   if (s.region === 'Power station') return 'The power station takes the place of the falls here.'
   if (s.riverEnabled) return 'Upstream river is on, and its falls don’t run down rock yet.'
+  if (hasGorge(s)) return 'The falls of the Basalt gorge follow the rock of their own land.'
   if (s.hardFloor) return 'Hard floor is on, and falls onto it don’t run down rock yet.'
   if (['Horseshoe', 'Victoria', 'Multnomah', 'Latourell'].includes(s.waterfallShape))
     return `${s.waterfallShape} falls take a path of their own that doesn’t run down rock yet.`

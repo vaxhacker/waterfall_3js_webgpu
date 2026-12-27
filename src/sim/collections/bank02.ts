@@ -110,13 +110,6 @@ export const bank02 = {
     audioGrainRise: 70,
   },
   'Multnomah Falls': {
-    fov: 38,
-    frameY: 2.94,
-    shadowFloor: 0.11,
-    exposure: -0.3,
-    shafts: 25,
-    impactMist: 32,
-    crestClarity: 0.78,
     audioField: 39,
     audioRoar: 46,
     audioDrops: 31,

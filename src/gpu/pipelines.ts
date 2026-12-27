@@ -128,7 +128,11 @@ import lavaFire from './lava-fire.wgsl'
 import lavaBlaze from './lava-blaze.wgsl'
 import poolPaths from './pool-paths.wgsl'
 import pool from './pool.wgsl'
+import bridgeShader from './benson-bridge.wgsl'
 import lakeCliffShader from './lake-cliff.wgsl'
+import gorgeShader from './basalt-gorge.wgsl'
+import gorgeTreeShader from './gorge-trees.wgsl'
+import { courseFiles, courseMist } from './gorge-water'
 import snowLight from './snow-light.wgsl'
 import lakeWaterShader from './lake-water.wgsl'
 import diveSurface from './dive-surface.wgsl'
@@ -174,8 +178,9 @@ const clearFalls = { Real: 'real', Surge: 'surge', Kinds: 'kinds' } as const
 const fallsWithout: Record<FallsLook, Record<string, number>> = {
   '': { realFalls: 0, surgeKinds: 0 }, Real: { surges: 0, surgeKinds: 0 }, Surge: { surgeKinds: 0 }, Kinds: {},
 }
-/** What stands in the main falls: nothing, rock of the scene, or rocks someone placed. */
-export type Rock = 'clear' | 'struck' | 'parted'
+/** What stands in the main falls: nothing, rock of the scene, or rocks someone
+ * placed. In a gorge they come down in two courses instead. */
+export type Rock = 'clear' | 'struck' | 'parted' | 'courses'
 /** The falls come in two parts: the sheet that writes depth, then the strands in front. */
 type Part = 'Curtain' | 'Glisten'
 export function fallsPass(part: Part, rock: Rock, look: FallsLook) {
@@ -190,9 +195,9 @@ export type BankPass = 'rocks' | 'floodRocks' | 'floor' | 'slideStone' | 'floodS
 /** The passes that some land has with parts of its own. */
 export type LandPass = BankPass | 'pool' | 'stained pool'
 /** What the stone is usually compiled without, and what a pass with that part is called. */
-const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
-const everyPart: readonly LandPart[] = ['lake', 'objects']
-const landForms: readonly (readonly LandPart[])[] = [['lake'], ['objects'], everyPart]
+const landNames: Record<LandPart, string> = { lake: 'at a lake', gorge: 'in a gorge', objects: 'with objects' }
+const everyPart: readonly ShaderPart[] = ['lake', 'gorge', 'objects', 'regionalObjects']
+const landForms: readonly (readonly LandPart[])[] = [['lake'], ['gorge'], ['objects'], ['lake', 'objects'], ['gorge', 'objects']]
 /** Give functions of a shader file other names, so that a later file can wrap them. */
 function renamed(file: string, names: Record<string, string>) {
   return Object.entries(names).reduce((text, [from, to]) => {
@@ -204,7 +209,7 @@ const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
   parted: [rockSprayShader, 'const ROCK_STANDS=true;\n'],
-} satisfies Record<Rock, string[]>
+} satisfies Record<Exclude<Rock, 'courses'>, string[]>
 
 // Only a plain visit predicts the first scene. Each pass has at most one
 // additional version, even if several effects become active together.
@@ -332,8 +337,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       bankLightShader, pyramidShader,
-      bambooShader,
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, mineralShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
+      bridgeShader, bambooShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, mineralShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, gorgeShader, gorgeTreeShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
     ],
     env = shader('Landscape', ...landscape),
@@ -352,6 +357,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     parted ??= shader('Falls on a placed rock', ...cascade, ...rockFiles.parted)
     return parted
   }
+  let courses: ShaderSource | undefined
+  function courseDrops() {
+    courses ??= shader('Falls in a gorge', ...courseFiles(cascade))
+    return courses
+  }
   // The banks take their stone from the scene. A placed rock brings its own.
   let placed: ShaderSource | undefined
   function placedStones() {
@@ -367,6 +377,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     bamboo ??= shader('Bamboo edges', ...landscape.map((part) => part.replace('@fragment fn rockFS(', 'fn bankLook(')
       .replace('let kind=i32(v.kind.x+0.5);', 'const kind=11;')), bambooEdgesShader)
     return bamboo
+  }
+  let footbridge: ShaderSource | undefined
+  function bridgeRail() {
+    // Here too the bank's own look, with the one material the rail is made of.
+    footbridge ??= shader('Rail of the footbridge', ...landscape.map((part) => part.replace('@fragment fn rockFS(', 'fn bankLook(')
+      .replace('let kind=i32(v.kind.x+0.5);', 'const kind=6;')))
+    return footbridge
   }
   let wet: ShaderSource | undefined
   function wetRock() {
@@ -391,14 +408,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   }
   // The mist follows the sheet's own path, struck rock included.
   const mistFiles: Partial<Record<Rock, ShaderSource>> = {}
-  const mistModule = (rock: Rock) => (mistFiles[rock] ??= shader('Mist', ...cascade, ...rockFiles[rock], mistShader))
+  const mistModule = (rock: Rock) => (mistFiles[rock] ??= rock === 'courses' ? shader('Mist', ...courseFiles(cascade), mistShader, courseMist)
+    : shader('Mist', ...cascade, ...rockFiles[rock], mistShader))
   const mistPlans: Partial<Record<Rock, MistPlan>> = {}
   const mist = (rock: Rock) => (mistPlans[rock] ??= mistPlan(device, mistModule(rock)))
   // Falls that boil in mid-air have shaders of their own for the sheet and for the fog.
   const boilingFiles: Partial<Record<Rock, ShaderSource>> = {}
-  const boilingDrops = (rock: Rock) => (boilingFiles[rock] ??= shader('Boiling falls', ...cascade.map((file) =>
-    file === falls ? renamed(file, { 'fn sheetPoint(': 'fn sheetWhole(', 'fn fallingSheet(': 'fn sheetUnbroken(' }) : file),
-  ...rockFiles[rock], boilFalls))
+  const boilingDrops = (rock: Rock) => (boilingFiles[rock] ??= shader('Boiling falls', ...(rock === 'courses' ? courseFiles(cascade) : cascade).map((file) =>
+    file.includes('fn sheetPoint(') ? renamed(file, { 'fn sheetPoint(': 'fn sheetWhole(', 'fn fallingSheet(': 'fn sheetUnbroken(' }) : file),
+  ...(rock === 'courses' ? [] : rockFiles[rock]), boilFalls))
   let steam: ShaderSource | undefined
   const fogModule = () => (steam ??= shader('Boiling fog', ...cascade.map((file) =>
     file === waterLightShader ? renamed(file, { 'fn spraySpectrum(': 'fn sprayOwnSpectrum(' }) : file), renamed(mistShader, {
@@ -787,9 +805,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     poolLeaves: () =>
       descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
     bambooRim: () => descriptor(bambooEdges(), 'bambooEdgesVS', 'bambooRimFS',
-      { without: ['lake'], geometry: true, transparent: true, depth: 'write', extra: bankPhase, flooding: true }),
+      { without: ['lake', 'gorge'], geometry: true, transparent: true, depth: 'write', extra: bankPhase, flooding: true }),
     bambooWisp: () => descriptor(bambooEdges(), 'bambooEdgesVS', 'bambooWispFS',
-      { without: ['lake'], geometry: true, transparent: true, depth: 'read', extra: bankPhase, flooding: true }),
+      { without: ['lake', 'gorge'], geometry: true, transparent: true, depth: 'read', extra: bankPhase, flooding: true }),
+    bridgeRail: () => descriptor(bridgeRail(), 'railVS', 'railFS',
+      { without: ['lake', 'objects'], transparent: true, depth: 'write', extra: bankPhase, flooding: true }),
     extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
@@ -847,6 +867,18 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     partedSurgeGlisten: () => sheet(partedDrops(), 'read', 'Surge'),
     partedKindsCurtain: () => sheet(partedDrops(), 'write', 'Kinds'),
     partedKindsGlisten: () => sheet(partedDrops(), 'read', 'Kinds'),
+    coursesCurtain: () => sheet(courseDrops(), 'write'),
+    coursesGlisten: () => sheet(courseDrops(), 'read'),
+    coursesRealCurtain: () => sheet(courseDrops(), 'write', 'Real'),
+    coursesRealGlisten: () => sheet(courseDrops(), 'read', 'Real'),
+    coursesSurgeCurtain: () => sheet(courseDrops(), 'write', 'Surge'),
+    coursesSurgeGlisten: () => sheet(courseDrops(), 'read', 'Surge'),
+    coursesKindsCurtain: () => sheet(courseDrops(), 'write', 'Kinds'),
+    coursesKindsGlisten: () => sheet(courseDrops(), 'read', 'Kinds'),
+    coursesSpray: () => descriptor(courseDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
+    coursesMistSpray: () => veiledSpray('courses'),
+    coursesMotes: () => descriptor(courseDrops(), 'moteVS', 'moteFS', { depth: 'read', transparent: true, extra: airDepth }),
+    upperPool: () => descriptor(courseDrops(), 'upperPoolVS', 'upperPoolFS', { depth: 'write', transparent: true, extra: curtainInputs }),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
     partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true, extra: airDepth }),
     mistLayer: () => descriptor(mistModule('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
@@ -950,7 +982,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     }
   }
   const landSpec = (pass: LandPass, own: readonly LandPart[]) => () =>
-    own.reduce((spec, part) => twin(spec, [part, 'water', 'lighting'], landNames[part]),
+    own.reduce((spec, part) => {
+      const parts: ShaderPart[] = [part, 'water', 'lighting']
+      if (part === 'objects' && !own.includes('gorge')) parts.push('regionalObjects')
+      return twin(spec, parts, landNames[part])
+    },
       pass === 'stained pool' ? stainedSpec('pool')() : pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass]())
   const lands = new Map<string, Promise<void> | undefined>()
   const detailed = (pass: FirstPass) => () =>
@@ -1273,6 +1309,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get motes() {
       return effect('motes')
     },
+    /** The same wisps from the feet of the two falls of a gorge. */
+    get coursesMotes() {
+      return effect('coursesMotes')
+    },
     get vapor() {
       return effect('vapor')
     },
@@ -1371,6 +1411,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     /** The same water once more, where the pool has covered it. */
     slideOver(stain: boolean) {
       return stain ? stained('slideOver') : effect('slideOver')
+    },
+    /** The rail of the footbridge over a gorge. */
+    get bridgeRail() {
+      return effect('bridgeRail')
+    },
+    /** The pool between the two falls of a gorge. */
+    get upperPool() {
+      return effect('upperPool')
     },
     get slideSpray() {
       return effect('slideSpray')

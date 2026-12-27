@@ -194,16 +194,18 @@ test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
   for (const { code, label } of modules) {
-    const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{return true;\}/.test(code)
-    assert.ok(code.length < (lake && objects ? 225_000 : lake || objects ? 210_000 : 200_000), `${label} ${code.length}`)
+    // A formation of its own, of which no scene has more than one.
+    const land = /fn (?:lakeCliffStone|gorgeStone)\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{return true;\}/.test(code)
+    assert.ok(code.length < (land && objects ? 225_000 : land || objects ? 210_000 : 200_000), `${label} ${code.length}`)
   }
 })
 
-test('only the land that shows them compiles the code of a lake cliff and of the objects', () => {
+test('only the land that shows them compiles the code of a lake cliff, a gorge and the objects', () => {
   const { made } = everyModule()
   for (const [name, code, asks, count] of [
-    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 12, own: 12 }],
-    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{return true;\}/, { plain: 14, own: 10 }],
+    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 22, own: 12 }],
+    [/ in a gorge\b/, /fn (?:gorge(?:Stone|High|Low|Shore|Wet|Part)|bridgeConcrete)\(/, /fn inGorge\(\)->bool\{return g\.style/, { plain: 24, own: 10 }],
+    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{return true;\}/, { plain: 19, own: 15 }],
   ]) {
     const found = { plain: 0, own: 0 }
     for (const { label, vertex, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
@@ -211,6 +213,10 @@ test('only the land that shows them compiles the code of a lake cliff and of the
       found[own ? 'own' : 'plain']++
       for (const { module } of [vertex, fragment]) assert.equal(code.test(module.code), own, label)
       if (fragment.entryPoint === 'rockFS') assert.equal(asks.test(fragment.module.code), own, label)
+      if (/ in a gorge with objects$/.test(label)) {
+        assert.match(fragment.module.code, /fn altar/)
+        assert.doesNotMatch(fragment.module.code, /fn (?:station|pyramid|bamboo)\w*\(/)
+      }
     }
     assert.deepEqual(found, count)
   }

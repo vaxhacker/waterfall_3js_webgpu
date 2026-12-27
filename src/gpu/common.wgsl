@@ -305,7 +305,7 @@ struct Globals {
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
   bankLight:vec4f, // sky occlusion strength, grid spacing, half a texel, edge fade width
-  geometry:vec4f, // projected size multiplier (zero disables refinement), close detail, displacement, diffuse scan mean (0 when off)
+  geometry:vec4f, // projected size multiplier (zero disables refinement), close detail, displacement, diffuse scan mean (0 off, -1 gorge atlas)
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
   // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
@@ -338,6 +338,8 @@ struct Globals {
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
 fn atLake()->bool{return g.style.w==14.;}
+// The Basalt gorge formation, src/sim/basalt-gorge.ts.
+fn inGorge()->bool{return g.style.w==15.;}
 // The banks hold the power station, the pyramids, the bamboo or the altar. Any
 // other bank is compiled with false here, see landParts() in land-parts.ts.
 fn hasObjects()->bool{return true;}
