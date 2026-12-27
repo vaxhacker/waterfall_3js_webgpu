@@ -14,7 +14,7 @@ const { outputFiles } = await bundle(`
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
 const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
-  readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  rememberArrivals, restoreArrivals, readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
 const stripOf = (key) => mixerBuses.find(({ sources }) => sources.includes(key)).id
@@ -44,7 +44,7 @@ test('closed strips keep their own levels until a later edit brings each one bac
   const owner = {}, other = {}
   const falls = mixerBuses.find(strip => strip.id === 'Falls')
   const pan = mixerBuses.find(strip => strip.sources.includes('audioSteel'))
-  let written = { ...defaults, audioRoar: 51, audioSpray: 24, audioDrops: 38, audioSteel: 35 }
+  let written = { ...defaults, audioRoar: 51, audioSpray: 24, audioDrops: 38, audioSteel: 93 }
   const apply = patch => {
     written = { ...written, ...patch }
     followParkedLevels(owner, written)
@@ -55,14 +55,23 @@ test('closed strips keep their own levels until a later edit brings each one bac
   followParkedLevels(other, written)
   assert.equal(sourcePower(written, falls, true, other).audioSpray, undefined)
   assert.deepEqual(sourcePower(written, falls, true, owner), { audioRoar: 51, audioSpray: 24, audioDrops: 38 })
+  const lastDrawn = written
   apply({ audioDrops: 2 })
   apply({ audioDrops: 0 })
+  // A visible Mixer and its linked strips can skip the raised frame.
+  copyParkedLevels(lastDrawn, written, owner)
   assert.equal(sourcePower(written, falls, true, owner).audioDrops, undefined)
-  assert.equal(sourcePower(written, pan, true, owner).audioSteel, 35)
+  assert.equal(sourcePower(written, pan, true, owner).audioSteel, 93)
+  // Clearing the last parked strip must also stay cleared across a late render.
+  const lastSteel = written
+  apply({ audioSteel: 2 })
+  apply({ audioSteel: 0 })
+  copyParkedLevels(lastSteel, written, owner)
+  assert.equal(sourcePower(written, pan, true, owner).audioSteel, arrival(written, 'audioSteel'))
 })
 
 test('a device switch follows Undo until another editor turns up the saved source', () => {
-  const owner = {}, resumed = {}, key = 'audioWf33'
+  const owner = {}, resumed = {}, step = {}, key = 'audioWf33'
   const state = { level: 61, muted: true }
   const off = { ...defaults, [key]: 0 }
   setSavedSwitch(owner, key, state)
@@ -70,9 +79,12 @@ test('a device switch follows Undo until another editor turns up the saved sourc
   assert.equal(savedSwitch({}, key), undefined)
   carryArrivals(owner, resumed)
   assert.deepEqual(savedSwitch(resumed, key), state)
+  rememberArrivals(step, resumed)
   followParkedLevels(resumed, { ...off, [key]: 48 })
   followParkedLevels(resumed, off)
   assert.equal(savedSwitch(resumed, key), undefined, 'a fade to zero does not revive the old level or mute')
+  restoreArrivals(step, resumed)
+  assert.deepEqual(savedSwitch(resumed, key), state, 'Undo restores the original switch and mute')
 })
 
 test('every source and every ready-made sound has been measured', () => {
@@ -165,17 +177,45 @@ test('Undo goes back to a level that came from here, and what a hand has set sta
     levelsTaken({ [key]: level })
     return applyPatch(s, { [key]: level })
   }
-  const start = () => { forgetArrivals(); return pick(defaults, 'Wire whistle') }
+  const step = {}
+  const start = () => {
+    forgetArrivals()
+    const first = pick(defaults, 'Wire whistle')
+    rememberArrivals(step)
+    return first
+  }
   let s = start()
   pick(s, 'Steady hiss')
+  restoreArrivals(step)
   assert.equal(pick(s, 'Sheet brass')[key], own, 'after Undo of a pick')
   s = start()
   hand(s, 20)
+  restoreArrivals(step)
   assert.equal(pick(s, 'Sheet brass')[key], own, 'after Undo of the fader')
   s = start()
   assert.equal(pick(hand(s, 33), 'Sheet brass')[key], 33)
   assert.equal(pick(hand(s, s[key]), 'Sheet brass')[key], s[key], 'the same number by hand')
   forgetArrivals()
+})
+
+test('strip power keeps a fitted level automatic through an off and on cycle', () => {
+  const owner = {}, key = 'audioNoise'
+  const strip = mixerBuses.find(item => item.sources.includes(key))
+  let settings = defaults
+  const apply = patch => {
+    levelsTaken(patch, owner)
+    settings = applyPatch(settings, patch)
+    followParkedLevels(owner, settings)
+  }
+  apply(arrive(settings, key, 'Wire whistle', {}, undefined, owner))
+  const first = settings[key]
+  apply(sourcePower(settings, strip, false, owner))
+  assert.equal(settings[key], 0)
+  apply(sourcePower(settings, strip, true, owner))
+  assert.equal(settings[key], first)
+  apply(arrive(settings, key, 'Sheet brass', {}, undefined, owner))
+  assert.equal(settings[key], arrival(defaults, key, 'Sheet brass'))
+  assert.notEqual(settings[key], first)
 })
 
 test('a strip that is turned up and a sound without a name do not come in louder', () => {

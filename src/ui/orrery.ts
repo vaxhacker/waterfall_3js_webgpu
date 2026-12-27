@@ -726,7 +726,7 @@ export class OrreryStudio extends SettingsPanel {
     return html`<div class="face" ?data-no-tips=${this.compact} data-page=${page} data-view=${view} ?data-used=${!!used}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
-      ${keyed(this.scene, html`<orrery-dial .scene=${this.scene} .binding=${`${view}:${this.orbit}`} .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
+      <orrery-dial .scene=${this.scene} .binding=${`${view}:${this.orbit}`} .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
         .camera=${this.rig?.camera} .running=${this.running} .readTime=${this.readTime}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}
         @pick-body=${(e: CustomEvent<{ id: Body, dragging?: boolean }>) => this.pick(e.detail)}
@@ -736,7 +736,7 @@ export class OrreryStudio extends SettingsPanel {
         @lift-body=${(e: CustomEvent<{ id: Body, altitude: number }>) => this.lift(e.detail.id, e.detail.altitude, e.currentTarget as ConsoleControl)}
         @place-body=${(e: CustomEvent<{ id: Body, azimuth: number, altitude: number }>) => this.place(e.detail.id, e.detail.azimuth, e.detail.altitude, e.currentTarget as ConsoleControl)}
         @wind-clock=${(e: CustomEvent<number>) => this.clock(e.detail, undefined, e.currentTarget as ConsoleControl)}></orrery-dial>
-      <div class="left">${this.left()}</div><div class="right" role="region" aria-label=${view === 'clock' ? 'Celestial clock' : 'Celestial body'}>${this.right()}</div>`)}
+      ${keyed(this.scene, html`<div class="left">${this.left()}</div><div class="right" role="region" aria-label=${view === 'clock' ? 'Celestial clock' : 'Celestial body'}>${this.right()}</div>`)}
       <output class="said" aria-live="polite">${this.said}</output>
     </div>`
   }

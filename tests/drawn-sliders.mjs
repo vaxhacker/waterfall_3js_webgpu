@@ -489,27 +489,71 @@ async function checkHeld(page) {
 }
 
 async function checkSensor(page) {
-  const view = await mount(page, 'sensor', { pictureX: 40, pictureY: 50, pictureSize: 30, sceneThreshold: -50 })
+  const view = await mount(page, 'sensor', {
+    pictureX: 40, pictureY: 50, pictureSize: 30, sceneThreshold: -50,
+    routes: { spray: 16 }, chainLanes: { spray: 4 },
+  })
+  await view.evaluate(el => { el.playing = true })
   await automate(page, view, { pictureX: 80, pictureY: 76, pictureSize: 100, sceneThreshold: -5 })
-  const threshold = view.getByRole('slider', { name: 'Graph trigger threshold' })
+  const screen = view.locator('sensor-screen'), trace = screen.locator('path.out')
+  const threshold = screen.getByRole('slider', { name: 'Graph trigger threshold' })
   const holds = () => view.evaluate(el => el.holds.splice(0))
-  const cut = async () => {
-    // Retain the routing editor and its DOM across a change of visit.
-    await view.evaluate(el => { el.editVisit = {} })
+  const cut = async (replaceOwner = false) => {
+    await view.evaluate((el, replace) => {
+      el.editVisit = {}
+      if (replace) el.owner = { token: el.editVisit }
+    }, replaceOwner)
     await settle(page)
   }
+  // Pause keeps a sample of the current scene. A new routing owner clears it.
+  await screen.evaluate(el => el.chain.syncWater(new window.model.Simulation(), el.settings))
+  await trace.waitFor({ state: 'attached' })
+  await view.evaluate(el => { el.playing = false })
+  await settle(page)
+  assert.equal(await trace.count(), 1)
   assert.equal(await shown(threshold), -5)
-  await threshold.focus()
+  const input = await threshold.elementHandle()
+  await input.focus()
   await page.keyboard.down('ArrowUp')
   try {
     assert.deepEqual(await writes(view), [{ sceneThreshold: -49.9 }])
     assert.deepEqual(await holds(), ['sceneThreshold'])
-    await cut()
+    await cut(true)
+    assert.ok(await input.evaluate(el => el.isConnected && el.matches(':focus')))
+    assert.equal(await trace.count(), 0)
     assert.equal(await shown(threshold), -5)
     assert.deepEqual(await holds(), ['sceneThreshold'])
     await page.keyboard.down('ArrowUp')
     assert.deepEqual(await writes(view), [])
   } finally { await page.keyboard.up('ArrowUp') }
+  await page.keyboard.press('ArrowUp')
+  assert.deepEqual(await writes(view), [{ sceneThreshold: -49.8 }])
+  assert.deepEqual(await holds(), ['sceneThreshold', 'sceneThreshold'])
+
+  const { x, y, width, height } = await threshold.boundingBox()
+  for (const reason of ['cut', 'fold']) {
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    try {
+      assert.deepEqual(await holds(), ['sceneThreshold'])
+      await writes(view)
+      if (reason === 'cut') await cut(true)
+      else {
+        await view.evaluate(el => el.setAttribute('folded', ''))
+        await settle(page)
+        await view.evaluate(el => el.removeAttribute('folded'))
+      }
+      assert.deepEqual(await holds(), ['sceneThreshold'])
+      await input.evaluate(el => {
+        el.valueAsNumber = -12
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await page.mouse.move(x + width / 2, y + height * .8)
+    } finally { await page.mouse.up() }
+    assert.deepEqual(await writes(view), [], reason)
+    assert.equal(await shown(threshold), -5)
+  }
+  await input.dispose()
 
   await view.getByRole('tab', { name: 'Synesthesia' }).click()
   const area = view.getByRole('button', { name: 'Sample area', exact: true })

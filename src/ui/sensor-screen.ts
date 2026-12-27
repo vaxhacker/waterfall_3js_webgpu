@@ -41,12 +41,13 @@ type Readout = { input: number; trigger: number; level: number; count: number; a
 class SensorScreen extends ScenePart {
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, chain: { attribute: false }, paused: { type: Boolean },
-    lane: { type: Number }, mask: { type: Number },
+    editor: { attribute: false }, lane: { type: Number }, mask: { type: Number },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
   declare base?: Settings
   declare chain?: Sidechain
+  declare editor?: object
   declare paused: boolean
   declare lane: SceneLane
   declare mask: number
@@ -57,7 +58,9 @@ class SensorScreen extends ScenePart {
 
   constructor() {
     super()
-    new VisibleMeter(this, 80, () => !!this.chain && !this.paused, () => this.sample(), () => this.clear())
+    new VisibleMeter(this, 80, () => !!this.chain && !this.paused, () => this.sample(), () => {
+      if (!this.paused) this.clear()
+    })
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -68,7 +71,15 @@ class SensorScreen extends ScenePart {
     super.disconnectedCallback()
   }
   private clear() {
-    if (!this.paused) for (const path of this.traces) path.length = 0
+    for (const path of this.traces) path.length = 0
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    // A standalone studio without a ControlScene follows its routing editor.
+    // A paused trace belongs to its original visit, just like the hand.
+    if (changed.has('scene') || changed.has('chain') || (!this.scene && changed.has('editor'))) {
+      this.gestures.retire()
+      this.clear()
+    }
   }
   private sample() {
     for (const [i, row] of this.traces.entries()) {

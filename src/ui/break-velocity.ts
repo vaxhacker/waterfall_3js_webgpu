@@ -81,7 +81,6 @@ class BreakVelocity extends SettingsPanel {
     const stroke = this.stroke
     if (!stroke) return
     delete this.stroke
-    window.removeEventListener('blur', this.cancel)
     for (const key of keys) if (stroke.before[key] !== undefined) this.hands.end(key)
     if (stroke.input.hasPointerCapture(stroke.id)) stroke.input.releasePointerCapture(stroke.id)
   }
@@ -123,8 +122,7 @@ class BreakVelocity extends SettingsPanel {
     const offset = grab ? event.clientY - cap : 0
     const stroke: Stroke = { id: event.pointerId, input, bank, index, value, offset, before: {}, after: {}, links: new EditLinks(), superseded: new Set() }
     this.stroke = stroke
-    window.addEventListener('blur', this.cancel)
-    this.gestures.watch(event, () => { if (this.stroke === stroke) this.discard() })
+    this.gestures.watch(event, () => { if (this.stroke === stroke) this.discard() }, this.cancel)
     this.requestUpdate()
     if (!grab) this.move(event)
   }
