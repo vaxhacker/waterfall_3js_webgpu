@@ -1,5 +1,6 @@
 import { macroKeys, type MacroKey } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
+import { pictureBlocked } from '../sim/octopus'
 import { channels, frequency, type Channel } from '../sim/modulation'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
@@ -54,8 +55,17 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
   const arm = s.octopus.targets.find(t => t.key === key)
   if (arm) {
     const source = s.octopus.source
+    const blocked = pictureBlocked(s, key)
+    const by = connected(s, source).filter(name => !blocked || name !== 'Sidechain')
+    for (const [i, slot] of macros(s).entries()) {
+      if (!slot.targets.some(t => t.key === source)) continue
+      const via = connected(s, macroKeys[i]!)
+      if (via.length) by.push(via.join(', ') + ' via ' + slot.label)
+    }
+    const range = display(key, arm.low) + ' to ' + display(key, arm.high)
     found.push({ kind: 'octopus', key: source, name: 'Octopus · ' + settingLabel(source),
-      detail: display(key, arm.low) + ' to ' + display(key, arm.high) })
+      detail: [range, by.length ? 'moved by ' + by.join(', ') : '', blocked ? 'Picture input skipped' : '']
+        .filter(Boolean).join(' · ') })
   }
   return found
 }

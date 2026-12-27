@@ -231,6 +231,12 @@ export async function exerciseMacros(page) {
       panel.scene = undefined
     })
   }
+  // Reloading the same named scene is also a new editing lifetime.
+  await button('Edit macro 1 · Flood tide').click()
+  await name.fill('Stale name on a second visit')
+  await rack.evaluate(el => { el.editVisit = {} })
+  assert.deepEqual(await setting('macroMap'), savedMap)
+  assert.equal(await assignments.count(), 0)
   assert.equal(await setting('flow'), before.flow)
   await rack.screenshot({ path: '.cache/masters.png' })
   await button('Edit macro 1 · Flood tide').click()

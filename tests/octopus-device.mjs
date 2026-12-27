@@ -25,6 +25,15 @@ export async function checkOctopus(studio, page) {
     assert.deepEqual((await routing()).targets.map(t => t.key), ['mist', 'wind'])
     await button('Change input').click()
     const source = panel.locator('.source parameter-picker')
+    const search = source.locator('input[type=search]')
+    assert.ok(await search.evaluate(el => el.matches(':focus')))
+    await search.fill('unmatched parameter')
+    await search.press('Escape')
+    assert.equal(await search.inputValue(), '')
+    await search.press('Escape')
+    assert.equal(await source.count(), 0)
+    assert.ok(await button('Change input').evaluate(el => el.matches(':focus')))
+    await button('Change input').click()
     assert.equal(await source.getByRole('button', { name: 'Mist density' }).count(), 0)
     await source.getByRole('button', { name: 'Flow rate', exact: true }).click()
     assert.equal((await routing()).source, 'flow')
@@ -33,6 +42,18 @@ export async function checkOctopus(studio, page) {
     await button('Reverse').click()
     const reversed = (await routing()).targets[0]
     assert.deepEqual([reversed.low, reversed.high], [high, low])
+    // An incoming jump identifies the target even though its source is Flow.
+    const rows = panel.locator('macro-assignment')
+    await rows.first().locator('summary').click()
+    assert.equal(await panel.evaluate(el => el.reveal('wind')), true)
+    assert.equal(await panel.evaluate(el => el.reveal('flow')), false)
+    assert.ok(await rows.nth(1).locator('summary').evaluate(el => el.matches(':focus')))
+    assert.equal(await rows.nth(1).locator('details[open]').count(), 1)
+    await panel.evaluate(el => {
+      el.live = { ...el.settings, wind: el.settings.wind === 0 ? 1 : 0 }
+    })
+    assert.match(await rows.nth(1).locator('output').innerText(), /→/)
+    assert.doesNotMatch(await rows.first().locator('output').innerText(), /→/)
     for (const width of [880, 320]) {
       await panel.evaluate((element, size) => { element.style.width = size + 'px' }, width)
       assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Octopus at ' + width)
@@ -49,6 +70,10 @@ export async function checkOctopus(studio, page) {
     assert.deepEqual(await routing(), before)
     await button('Use the Octopus dial').click()
     assert.equal((await routing()).source, 'octopusInput')
+    await button('Edit arm 2 · Crosswind').click()
+    await button('Remove Crosswind').click()
+    assert.deepEqual((await routing()).targets.map(t => t.key), ['mist'])
+    assert.ok(await button('Add a destination').evaluate(el => el.matches(':focus')))
   } finally {
     await panel.evaluate(el => el.remove())
   }

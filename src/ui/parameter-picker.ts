@@ -1,4 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
 import type { Parameter } from '../sim/settings'
 import { ownerIcon } from './app-activity'
 import { searchSettings, sliderLabel } from './catalog'
@@ -29,18 +30,24 @@ export class ParameterPicker extends LitElement {
   declare private query?: string
 
   override focus(options?: FocusOptions) {
-    // The parent can open and focus the picker in the same Lit update.
+    if (!this.isConnected) return
     const field = this.renderRoot?.querySelector<LitElement>('search-field')
-    if (!field) {
-      if (this.isConnected) void this.updateComplete.then(() => this.focus(options))
-      return
-    }
-    if (field.hasUpdated) field.focus(options)
-    else void field.updateComplete.then(() => { if (field.isConnected) field.focus(options) })
+    if (field?.hasUpdated) field.focus(options)
+    else void this.focusWhenReady(options)
+  }
+
+  private async focusWhenReady(options?: FocusOptions) {
+    // Wait once for each Lit boundary. A removed or empty picker must
+    // not keep retrying focus on an already resolved update promise.
+    await this.updateComplete
+    const field = this.renderRoot.querySelector<LitElement>('search-field')
+    if (!field) return
+    await field.updateComplete
+    if (field.isConnected && this.renderRoot.contains(field)) field.focus(options)
   }
 
   private choose(key: Parameter) {
-    if (!this.allow(key)) return
+    if (!this.isConnected || !this.allow(key)) return
     this.query = ''
     this.focus({ preventScroll: true })
     emit(this, 'choose-parameter', key)
@@ -62,7 +69,7 @@ export class ParameterPicker extends LitElement {
       }}></search-field>
       ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}
       <div class=${compact ? 'suggestions' : 'results'}>
-        ${choices.map(key => {
+        ${repeat(choices, key => key, key => {
           const path = pathFor(key)
           const from = this.from?.(key)
           const detail = from ? 'Move from ' + from + ' · ' + path : path

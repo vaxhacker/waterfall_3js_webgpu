@@ -325,7 +325,8 @@ export class InputTargets extends SettingsPanel {
     const blocked = isPictureLane(lane) && !pictureTarget(key)
     const [, low, high] = controls[key]
     const label = targetLabel(this.base, key)
-    const targets = children(this.base, key)
+    const linked = children(this.base, key)
+    const targets = isPictureLane(lane) ? linked.filter(pictureTarget) : linked
     const mode = this.chain?.mode
     return html`<section class="route-panel">
       <div class="line route-title">
@@ -340,7 +341,7 @@ export class InputTargets extends SettingsPanel {
         ${saved.range ? saved.range.min + '–' + saved.range.max + ' ×' + saved.range.scale + ' curve ' + saved.range.curve : 'relative'}</button>` : nothing}
       <control-path link .field=${key}></control-path>
       <small>${active ? '' : 'Preview · '}${low}–${high} · Base ${display(key, this.base[key])} · Live ${display(key, this.settings[key])}</small>
-      ${targets.length ? html`<small>Macro moves ${targets.map(k => targetLabel(this.base, k)).join(', ')}.</small>` : nothing}
+      ${targets.length ? html`<small>${key === this.base.octopus.source ? 'Octopus' : 'Macro'} moves ${targets.map(k => targetLabel(this.base, k)).join(', ')}.</small>` : nothing}
       <sidechain-fields .label=${label} .base=${this.base} .param=${key} .picturesOnly=${this.picture}
         .value=${active ? saved : selection} @sc-edit=${(e: CustomEvent<SidechainValue>) => this.edit(e.detail)}></sidechain-fields>
       ${!scoreSource(lane) && sensorIndex(lane) < 0 && !mode ? html`<small>Waiting for input.</small>` : nothing}

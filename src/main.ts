@@ -70,7 +70,7 @@ import './ui/title-overlay'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
-import { appFor } from './ui/setting-place'
+import { appFor, type InstrumentJump } from './ui/setting-place'
 import { heldInExplorer, settingEntry, takenOver } from './ui/setting-entry'
 import { SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
@@ -2676,7 +2676,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   // The windows of settings hold the tour as it was written, not as the list has it.
   private startTour = ({ detail }: CustomEvent<Tour>) => this.playTour(withKeptFollow(tours.find(({ name }) => name === detail.name) ?? detail))
-  private showInstrument = (event: CustomEvent<InstrumentId>) => this.openInstrument(event.detail)
+  private showInstrument = ({ detail }: CustomEvent<InstrumentJump>) =>
+    typeof detail === 'string' ? this.openInstrument(detail) : this.openInstrument(detail.app, detail.field)
   private testSplash = () => this.splashAt()
   private splashAt(x = -0.5, z = 3.35) {
     this.lab.sim.splash(new Vector3(x, 0, z), this.lab.live)
@@ -3694,7 +3695,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                 ${this.mixerOpen ? this.appWindow('mixer', editor('mixer'), away) : nothing}
                 ${
                   this.macrosOpen ? this.appWindow('macros', html`
-                    <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name} .wearing=${this.track.wearing}
+                    <scene-macros floating .compactSliders=${true} .scene=${seen.sceneName} .editVisit=${seen.visit} .wearing=${this.track.wearing}
                       .tourName=${this.tour?.tour.openMacros ? this.tour.tour.name : undefined}
                       .base=${seen.base}
                       .settings=${separate ? seen.frame() : seen.live}

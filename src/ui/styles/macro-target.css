@@ -13,6 +13,9 @@ output {
   font-variant-numeric: tabular-nums;
   color: var(--aqua);
 }
+output span {
+  color: var(--ui-muted);
+}
 small {
   display: block;
   color: var(--ui-muted);

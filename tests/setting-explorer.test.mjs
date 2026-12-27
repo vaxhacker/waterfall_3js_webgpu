@@ -30,6 +30,8 @@ const { outputFiles } = await build({
       export { ExplorerTree, fieldsIn, foldersIn, pruned, tagId, trailTo } from './src/ui/explorer-nodes'
       export { settingLabel } from './src/ui/catalog'
       export { inspectorPath } from './src/ui/paths'
+      export { moversOf, movedBy } from './src/ui/setting-facts'
+      export { jumpTo } from './src/ui/setting-place'
     `,
     resolveDir: process.cwd(),
   },
@@ -545,4 +547,32 @@ test('reopening Explorer within a frame leaves a single focus check and closing 
     focus.hostDisconnected()
     assert.equal(frames.size, 0)
   }
+})
+
+test('the inspector can trace both sides of an Octopus arm and open it in its own window', () => {
+  const target = key => ({ key, low: 0, high: 100, home: 50, at: 50, curve: 1 })
+  const s = {
+    ...defaults,
+    routes: { octopusInput: 17, macro1: 2 },
+    chainLanes: { octopusInput: 33 },
+    macroMap: m.macroKeys.map((label, i) => ({
+      label, targets: i ? [] : [target('octopusInput'), target('mist')],
+    })),
+    octopus: { source: 'octopusInput', targets: [target('mist'), target('audioTempo')] },
+  }
+  assert.deepEqual(m.movedBy(s, 'macro1'), ['octopusInput', 'mist', 'audioTempo'])
+  assert.deepEqual(m.movedBy(s, 'octopusInput'), ['mist', 'audioTempo'])
+  const [arm] = m.moversOf(s, 'audioTempo')
+  assert.equal(arm.kind, 'octopus')
+  assert.match(arm.detail, /LFO A, LFO B via macro1/)
+  assert.match(arm.detail, /Picture input skipped/)
+  assert.doesNotMatch(arm.detail, /Sidechain/)
+  const mist = m.moversOf(s, 'mist')
+  assert.deepEqual(mist.map(mover => mover.kind), ['macro', 'octopus'])
+  assert.match(mist[1].detail, /Sidechain/)
+  const from = new EventTarget()
+  let jump
+  from.addEventListener('open-instrument', event => { jump = event.detail })
+  m.jumpTo(from, 'mist', 'octopus')
+  assert.deepEqual(jump, { app: 'octopus', field: 'mist' })
 })

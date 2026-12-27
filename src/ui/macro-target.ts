@@ -1,8 +1,9 @@
 import { ownerIcon } from './app-activity'
-import { LitElement, html } from 'lit'
+import { LitElement, html, nothing } from 'lit'
 import { controls } from '../sim/settings'
 import { macroScales, type MacroScale, type MacroTarget } from '../sim/macro-dials'
 import { sliderLabel } from './catalog'
+import { spotlight } from './setting-spotlight'
 import { icon } from './icons'
 import { numberField } from './number-field'
 import { pathFor } from './paths'
@@ -13,21 +14,26 @@ export class MacroAssignment extends LitElement {
   static override properties = {
     target: { attribute: false },
     value: { type: Number },
+    written: { type: Number },
   }
   static override styles = [...foundation, styles]
   declare target: MacroTarget
   declare value: number
+  declare written?: number
 
   /** Jump to the same range editor from a patch diagram or a bank. */
-  reveal() {
+  reveal(fromExplorer = false) {
     const details = this.renderRoot.querySelector('details')
     if (!details) return
     details.open = true
-    details.querySelector('summary')?.focus({ preventScroll: true })
+    const summary = details.querySelector('summary')
+    summary?.focus({ preventScroll: true })
     details.scrollIntoView({ block: 'nearest' })
+    if (fromExplorer && summary) spotlight(summary)
   }
 
   private edit(change: Partial<MacroTarget> | null) {
+    if (!this.isConnected) return
     const next = change && { ...this.target, ...change }
     if (next?.at === 0) next.home = next.low
     if (next?.at === 100) next.home = next.high
@@ -39,10 +45,14 @@ export class MacroAssignment extends LitElement {
     const label = sliderLabel(key)
     const digits = String(step).split('.')[1]?.length ?? 0
     const number = (n: number) => +n.toFixed(digits)
+    const live = number(this.value)
+    const saved = number(this.written ?? this.value)
+    const description = live === saved ? nothing : `Written ${saved} ${unit}, live ${live} ${unit}`
     return html`<details>
       <summary aria-description=${pathFor(key)}>
         <span>${ownerIcon(key, pathFor(key))}${label}</span>
-        <output>${number(this.value)} ${unit}</output>
+        <output aria-live="off" aria-label=${description}>${live === saved ? nothing
+          : html`<span>${saved} → </span>`}${live} ${unit}</output>
       </summary>
       <small>${pathFor(key)} · ${number(home)} ${unit} at ${+at.toFixed(1)}%</small>
       <div class="values">

@@ -22,8 +22,12 @@ export function display(key: Parameter, value: number) {
   return Number(value.toFixed(Math.min(4, (String(step).split('.')[1]?.length ?? 0) + 1))) + unit
 }
 export function children(base: Settings, key: Parameter) {
-  if (base.octopus.source === key) return base.octopus.targets.map(t => t.key)
-  return isMacro(key) ? macros(base)[macroKeys.indexOf(key)]?.targets.map(t => t.key) ?? [] : []
+  const { source, targets } = base.octopus
+  if (source === key) return targets.map(t => t.key)
+  if (!isMacro(key)) return []
+  const direct = macros(base)[macroKeys.indexOf(key)]?.targets.map(t => t.key) ?? []
+  // A bank can drive the input as well as one of the same destinations.
+  return targets.length && direct.includes(source) ? [...new Set([...direct, ...targets.map(t => t.key)])] : direct
 }
 export function targetLabel(base: Settings, key: Parameter) {
   const slot = isMacro(key) && base.macroMap[macroKeys.indexOf(key)]

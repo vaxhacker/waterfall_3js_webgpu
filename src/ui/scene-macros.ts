@@ -57,6 +57,8 @@ export class SceneMacros extends SettingsPanel {
   declare private notice?: string
   declare private saved: string | undefined
 
+  protected override get writtenDials() { return this.base }
+
   private get storage() {
     return 'cascade.macros.v1.' + (this.scene ?? 'current')
   }
@@ -96,7 +98,7 @@ export class SceneMacros extends SettingsPanel {
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues) {
-    if (!this.hasUpdated || changed.has('scene')) {
+    if (!this.hasUpdated || changed.has('scene') || changed.has('editVisit')) {
       this.say()
       this.editing = undefined
       this.refreshBank()
@@ -175,7 +177,9 @@ export class SceneMacros extends SettingsPanel {
     this.tune({ macroMap })
   }
   private editor(i: number, slot: SceneMacro) {
-    const scene = this.scene
+    const scene = this.scene, visit = this.editVisit
+    const current = () => this.isConnected && scene === this.scene && visit === this.editVisit &&
+      this.editing === i && macros(this.base)[i] === slot
     const map = macros(this.base)
     const allow = (key: string): key is Parameter => availableTarget(key) && !slot.targets.some(t => t.key === key)
     return html`<section aria-label=${'Assignments for ' + slot.label}>
@@ -198,7 +202,7 @@ export class SceneMacros extends SettingsPanel {
             const input = e.currentTarget as HTMLInputElement
             const label = input.value.trim() || slot.label
             input.value = label
-            if (scene === this.scene && label !== slot.label) this.replace(i, { ...slot, label })
+            if (current() && label !== slot.label) this.replace(i, { ...slot, label })
           }}
       /></label>
       <label>Section
@@ -216,7 +220,7 @@ export class SceneMacros extends SettingsPanel {
           @change=${(event: Event) => {
             const input = event.currentTarget as HTMLInputElement
             input.value = input.value.trim()
-            if (scene !== this.scene || input.value === (slot.section ?? '')) return
+            if (!current() || input.value === (slot.section ?? '')) return
             const { label, targets } = slot
             this.replace(i, input.value ? { label, targets, section: input.value } : { label, targets })
           }}/>
@@ -227,21 +231,22 @@ export class SceneMacros extends SettingsPanel {
         (t) =>
           html`<macro-assignment
             .target=${t}
+            .written=${this.base[t.key]}
             .value=${this.settings[t.key]}
             @edit-assignment=${(event: CustomEvent<MacroTarget | null>) => {
-              if (scene === this.scene) this.assignment(i, slot, t.key, event.detail)
+              if (current()) this.assignment(i, slot, t.key, event.detail)
             }}
           ></macro-assignment>`,
       )}
       ${
         slot.targets.length >= maxMacroTargets
           ? html`<small>Remove a slider to assign another.</small>`
-          : stable([scene, map, i], () => html`<parameter-picker label="Add slider"
+          : stable([scene, visit, map, i], () => html`<parameter-picker label="Add slider"
               hint="Search by slider name or section. Choosing an assigned slider moves it here from its previous macro."
               .allow=${allow}
               .from=${(key: Parameter) => map.find(other => other.targets.some(t => t.key === key))?.label}
               @choose-parameter=${(e: CustomEvent<Parameter>) => {
-                if (this.scene === scene && this.editing === i && allow(e.detail)) this.add(i, e.detail)
+                if (current() && slot.targets.length < maxMacroTargets && allow(e.detail)) this.add(i, e.detail)
               }}></parameter-picker>`)
       }
       <button
@@ -260,9 +265,9 @@ export class SceneMacros extends SettingsPanel {
     const slots = macros(this.base)
     // Removing a focused exact-value editor can commit it on blur. Ignore
     // that final event if its slider belonged to the previous scene.
-    const scene = this.scene
+    const scene = this.scene, visit = this.editVisit
     const guard = (event: Event) => {
-      if (scene !== this.scene) event.stopPropagation()
+      if (scene !== this.scene || visit !== this.editVisit || !this.isConnected) event.stopPropagation()
     }
     const hasSections = slots.some(slot => slot.section)
     const heading = (i: number) => slots[i]?.section ?? 'Scene'
@@ -309,7 +314,7 @@ export class SceneMacros extends SettingsPanel {
     ]
     const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
     return html`<panel-surface .kind=${look.wallpaper} data-shape=${plain ? 'plain' : isKnob(look.control) ? 'knob' : 'slider'}>
-      <div class="deck" slot="bar">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
+      <div class="deck" slot="bar">${keyed(visit ?? scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
         .playing=${this.tourName} .notice=${this.notice}
         .actions=${rows} @tune=${guard} @choose=${() => this.say()}
         @act=${this.act}></macro-preset-picker>`)}</div>
@@ -317,8 +322,8 @@ export class SceneMacros extends SettingsPanel {
         ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
       </div>`)}
     </panel-surface>
-    <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
-      .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>`
+    ${keyed(visit ?? scene, html`<macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
+      .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>`)}`
   }
 }
 customElements.define('scene-macros', SceneMacros)
