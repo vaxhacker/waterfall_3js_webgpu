@@ -339,6 +339,7 @@ export class Lab {
   private exporting = false
   private photoOpen = false
   private photoFrame: Settings | undefined
+  photoControls: ControlFrame | undefined
   private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
@@ -1311,6 +1312,7 @@ export class Lab {
     // The dialog releases held controls. Keep the picture as it was when
     // the shutter opened, across every tile and retry, without editing JSON.
     this.photoFrame = copySettings(this.live)
+    this.photoControls = this.controlFrame.active ? this.controlFrame.snapshot() : undefined
     this.photoOpen = true
     this.keys.clear()
     this.fit?.suspend()
@@ -1321,6 +1323,7 @@ export class Lab {
     this.cancelPhoto()
     this.photoOpen = false
     this.photoFrame = undefined
+    this.photoControls = undefined
     this.before = this.report = performance.now()
     this.frames = 0
     this.invalidate()
@@ -1360,10 +1363,10 @@ export class Lab {
       this.invalidate()
     }
   }
-  async snapshot(clipboard = false) {
+  async snapshot(clipboard = false, controls?: ControlFrame) {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
-    const request = new FrameCapture(clipboard)
+    const request = new FrameCapture(clipboard, controls)
     this.stopPicture()
     this.capture = request
     this.invalidate()
@@ -1758,7 +1761,7 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        scene = this.controlFrame.sample(this.settingsToDraw()),
+        scene = (this.capture?.controls ?? this.controlFrame).sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
@@ -1911,7 +1914,7 @@ export class Lab {
           capture.encode(canvas, () => this.json())
           // A paused scene may never request another frame. Restore the
           // temporary Color inspection once the capture owns its pixels.
-          if (this.gradePreview) this.invalidate()
+          if (this.gradePreview || capture.controls) this.invalidate()
         }
       } else {
         // The sky map survives presentation. Catch up without redrawing
