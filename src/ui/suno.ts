@@ -50,12 +50,12 @@ class SunoStudio extends LivePanel {
           ${this.control('shadows')}
           ${this.field('penumbra', 'Softness')}
           ${this.field('shadowFloor', 'Shadow lift')}
-          ${this.field('sunRelief')}
         </section>
         <main>
           <suno-sky .settings=${s} .running=${this.running} .readTime=${this.readTime}></suno-sky>
           ${this.select('Lighting', 'sky', skies, true)}
           <div class="shade">
+            ${this.field('sunRelief')}
             ${this.field('bankLightmap')}
             ${this.field('contactShade')}
           </div>
