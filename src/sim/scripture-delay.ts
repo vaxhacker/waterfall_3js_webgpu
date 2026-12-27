@@ -19,6 +19,8 @@ export function bloomShape(s: ScriptureEchoes) {
 export function bloomAt(shape: ReturnType<typeof bloomShape>, elapsed: number, linger = 0) {
   if (elapsed <= 0) return shape.floor
   if (elapsed < shape.attack) return shape.floor + (1 - shape.floor) * elapsed / shape.attack
+  // Linger extends the flat part of the envelope. A 500 ms hold, 100 ms linger and
+  // 400 ms release give unity through 600 ms and half gain at 800 ms.
   return Math.max(0, 1 - Math.max(0, elapsed - shape.hold - linger) / shape.release)
 }
 
@@ -54,6 +56,9 @@ function echoes(nodes: VoiceNodes, input: GainNode, output: GainNode) {
     for (const tap of taps) {
       move(tap.delay.delayTime, (tap.side ? s.audioScriptureRight : s.audioScriptureLeft) / 1000)
       move(tap.loop.gain, feedback)
+      // The two gains sum to 1 and differ by width. Each tap contributes half its
+      // amplitude to the mid signal (L+R)/2, and ±width/2 of its amplitude to the
+      // side signal (L−R)/2.
       move(tap.direct.gain, .5 * (1 + width))
       move(tap.cross.gain, .5 * (1 - width))
     }

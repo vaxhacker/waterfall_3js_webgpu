@@ -6,6 +6,8 @@ const unit = (v: number) => Math.min(1, Math.max(0, v))
  * the detector opens from silence. Reverse a route before shaping its curve. */
 export function rangePosition(range: RouteRange, signal: number, mic: boolean, reverse: boolean) {
   let u = mic ? unit(Math.abs(signal) * range.scale) : unit(0.5 + 0.5 * signal * range.scale)
+  // Reversing changes which end the curve flattens. For u = ¼ with a square law,
+  // (1 − u)² = 9/16 while 1 − u² would give 15/16.
   if (reverse) u = 1 - u
   return u ** range.curve
 }
@@ -16,6 +18,9 @@ export function combineRoutes(key: Parameter, source: number, mapped: number, we
   const [, min, max, step] = controls[key]
   // A morph can be between slider steps. Rounding a neutral route would
   // move an arm even at zero depth or before a blocked picture detector.
+  // Mapped is a sum of weighted dial values, even for a log dial. Two .75 routes
+  // parked at .25× and 4× share the dial at 2.125×. A relative move then scales
+  // this result by (max/min)^delta on a log dial.
   const origin = !rangeMoves ? source : weight > 1 ? mapped / weight : source * (1 - weight) + mapped
   const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
   return Math.max(min, Math.min(max, step === 1 && x !== source ? Math.round(x) : x))
@@ -23,6 +28,8 @@ export function combineRoutes(key: Parameter, source: number, mapped: number, we
 
 export function rangeValue(key: Parameter, range: RouteRange, signal: number, mic: boolean, reverse: boolean) {
   const u = rangePosition(range, signal, mic, reverse)
+  // Interpolating log(min) + u log(max/min) puts the midpoint at the geometric
+  // mean. From .25× to 4× that's 1×, a factor of four from either end.
   return logarithmicDial(key)
     ? range.min * (range.max / range.min) ** u
     : range.min + (range.max - range.min) * u

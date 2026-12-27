@@ -23,6 +23,9 @@ export function keepBeat(ctx: BaseAudioContext, read: Source['read']) {
 export function beatOf(ctx: BaseAudioContext, tempo: number): ScoreBeat {
   const source = sources.get(ctx)
   if (!source) return { step: 0, time: 0, seconds: 15 / tempo }
+  // A sixteenth is 60/(4 BPM) seconds. After a 60 BPM reading, silence still gives
+  // .25 s even if a caller supplies 120. That .125 s fallback only applies before
+  // the first reading for this source.
   source.last = source.read() ?? source.last
   return source.last ?? { step: 0, time: 0, seconds: 15 / tempo }
 }

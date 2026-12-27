@@ -564,8 +564,13 @@ export class SceneClock {
       // Wait one frame if the display snapshot predates this physics tick.
       // Coalesce multiple fast hits and never fire a backlog on resume.
       if (current.age <= 0.16 && !s.audioSynth) return true
+      // A count jump from 1 to 5 selects ordinal 4 once. Past 160 ms even a silent
+      // edge advances the cursor. A fresh edge can still sound if the level comes
+      // up before that deadline.
       this.last = current
       this.count = current.count
+      // The counter is one ahead of the zero-based pattern index. Unsigned
+      // subtraction maps a wrapped count of 0 back to 4,294,967,295.
       if (current.age <= 0.16) play((current.count - 1) >>> 0)
     }
     return true
