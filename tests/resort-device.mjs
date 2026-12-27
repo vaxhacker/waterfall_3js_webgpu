@@ -61,12 +61,18 @@ export async function checkResort(page) {
       const fit = await change({ hallWidth: 4.1 })
       const color = await change({ resortLampHue: 242 })
       const live = view.shadowRoot.querySelector('.knob:nth-child(3) output').textContent
+      const lamps = async (resortLamps, resortPower) => {
+        await change({ resortLamps, resortPower })
+        return view.shadowRoot.querySelector('.knob:nth-child(3) output').textContent
+      }
+      const states = [await lamps(0, 1), await lamps(2, 0), await lamps(2, 1)]
       view.removeController(hook)
       view.live = original
       await view.updateComplete
-      return { unrelated, fit, color, live }
+      return { unrelated, fit, color, live, states }
     })
-    assert.deepEqual(edits, { unrelated: 0, fit: 1, color: 2, live: 'Live 242°' })
+    assert.deepEqual(edits, { unrelated: 0, fit: 1, color: 2, live: 'Live 242°',
+      states: ['Add lamp pairs · Live 242°', 'Raise output · Live 242°', 'Live 242°'] })
     const depth = panel.locator('.depth')
     const oldDepth = await depth.getAttribute('aria-label')
     assert.equal(await depth.locator('circle').count(), await get('resortLamps'))

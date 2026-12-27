@@ -193,7 +193,7 @@ export class FlowSlider extends ParameterRoutes {
         aria-valuetext=${this.hand.value === undefined ? display : display + ' · Manual hold'}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
-        aria-description=${this.idleHint ?? hint}
+        aria-description=${this.idleHint ?? (live === undefined ? hint : `Saved ${display}. Live ${live}. ${hint}`)}
         style="--fill:${pct * 100}%"
         @input=${set}
         @pointerdown=${start}
