@@ -2531,7 +2531,8 @@ test('a benchmark gives the Mixer back its selected bank even if the picture sho
   shell.editMixerSide({ detail: 'B' })
   const loaded = shell.loadedScenes.of(prior.slot('B'), prior.slot('B').settings)
   shell.scoredMix = prior
-  const restored = lab.crossfader = new m.Crossfader({ index: prior.slot('A').index, settings: prior.active.settings }, 31)
+  const restored = new m.Crossfader({ index: prior.slot('A').index, settings: prior.active.settings }, 31)
+  lab.crossfader = restored
   shell.restoreScoredMix()
   assert.equal(shell.mixerSide, 'B')
   assert.equal(shell.loadedScenes.known(restored.slot('B')), loaded)
@@ -4857,7 +4858,8 @@ test('Mixer and sound apps take the audible phase of the active bank while pictu
   b.settings = side(3)
   mix.mode = 'Soft morph'
   mix.seek(.35)
-  const picture = lab.settings = mix.frame().settings
+  const picture = mix.frame().settings
+  lab.settings = picture
   sim.signalTime = 0
   renderSettings(picture, sim, lab.chain)
   lab.audio.sample(a.settings, false, true)

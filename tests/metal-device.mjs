@@ -179,6 +179,19 @@ export async function checkMetal(page) {
     await page.mouse.move(x, y + box.height * .5)
     await page.mouse.up()
     assert.equal(await read('audioMetalDepth'), 990)
+    // Relative travel resumes from a second editor's depth. Escape undoes
+    // only the movement since that edit.
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y + box.height * .2)
+    assert.ok(await read('audioMetalDepth') < 800)
+    await patch({ audioMetalDepth: 347 })
+    await page.mouse.move(x, y + box.height * .16)
+    assert.ok(Math.abs(await read('audioMetalDepth') - 397) < 10)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('audioMetalDepth'), 347)
+    await patch({ audioMetalDepth: 990 })
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
       const before = await writes()
       await page.touchscreen.tap(box.x + box.width - 12, box.y + box.height * .6)

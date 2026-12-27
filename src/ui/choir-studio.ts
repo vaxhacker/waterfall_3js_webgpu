@@ -6,6 +6,7 @@ import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { choirVowels } from '../sim/slow-tones'
 import { formants } from '../sim/soundscape'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import { paintGlass } from './choir-glass'
 import './stereo-meter'
@@ -51,7 +52,7 @@ export class ChoirStudio extends InstrumentPanel {
   declare base?: Settings
   declare meterLevels?: MeterReader
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private drag?: { input: HTMLInputElement; id: number; start: number }
+  private drag?: { input: HTMLInputElement; id: number; vowel: GestureAxis }
   private lamps: HTMLElement[] = []
 
   private get authored() { return this.base ?? this.settings }
@@ -106,7 +107,7 @@ export class ChoirStudio extends InstrumentPanel {
     input.focus({ preventScroll: true })
     this.gestures.capture(event, () => this.release())
     this.manual.begin(event, 'audioVowel', this.authored.audioVowel)
-    this.drag = { input, id: event.pointerId, start: this.authored.audioVowel }
+    this.drag = { input, id: event.pointerId, vowel: new GestureAxis(this.authored.audioVowel) }
     window.addEventListener('blur', this.cancel)
     this.move(event)
   }
@@ -117,7 +118,8 @@ export class ChoirStudio extends InstrumentPanel {
     // The center of each face is a vowel stop. The outside sixths hold
     // the two end vowels, giving the small screen a larger touch target.
     const t = Math.max(0, Math.min(1, ((event.clientX - left) / width * 3 - .5) / 2))
-    this.write(min + Math.round((max - min) * t / step) * step)
+    const value = min + Math.round((max - min) * t / step) * step
+    this.write(this.drag.vowel.move(value, this.authored.audioVowel))
   }
   private release() {
     const drag = this.drag
@@ -128,9 +130,9 @@ export class ChoirStudio extends InstrumentPanel {
   }
   private readonly cancel = () => {
     if (!this.drag) return
-    const { start } = this.drag
+    const { vowel } = this.drag
     this.release()
-    this.write(start)
+    this.write(vowel.cancel(this.authored.audioVowel))
   }
   private end(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return

@@ -4,7 +4,7 @@ import { bandSpan, bandStart, beacons, reception, spirit, spiritPresets } from '
 import type { SpiritReading } from '../sim/spirit'
 import { crest, seal, segments, stations, tuningPlate } from './spirit-face'
 import { VisibleMeter } from './visible-meter'
-import { HeldSettings } from './held-value'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import { bandPosition, carrierMap, swellPlot } from './spirit-scale'
 import styles from './styles/spirit.css'
@@ -18,11 +18,12 @@ const help = {
 
 class SpiritStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  private readonly held = new HeldSettings(this, this.gestures)
   private previous: number | undefined
   private lastPaint = 0
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private dragState: { id: number; field: Gesture; value: number; start: number; side: number } | undefined
+  private dragState?: {
+    id: number; target: HTMLElement; field: Gesture; axis: GestureAxis; start: number; last: number; side: number
+  }
 
   constructor() {
     super()
@@ -34,7 +35,7 @@ class SpiritStudio extends InstrumentPanel {
     })
   }
   override disconnectedCallback() {
-    this.dragState = undefined
+    this.finish(false)
     this.previous = undefined
     super.disconnectedCallback()
   }
@@ -112,17 +113,18 @@ class SpiritStudio extends InstrumentPanel {
 
   private change(field: Gesture, value: number) {
     const [, min, max] = spirit.controls[field]
-    const next = Math.max(min, Math.min(max, Math.round(value)))
-    this.held.move(field, next)
-    if (this.own[field] !== next) this.tune({ [field]: next })
+    const current = this.own[field]
+    const snapped = Math.max(min, Math.min(max, Math.round(value)))
+    const next = this.dragState?.field === field ? this.dragState.axis.move(snapped, current) : snapped
+    this.manual.move(field, next)
+    if (current !== next) this.tune({ [field]: next })
   }
   private key(event: KeyboardEvent, field: Gesture) {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (event.key === 'Escape' && this.dragState?.field === field) {
+      event.preventDefault()
       event.stopPropagation()
-      this.change(field, this.dragState.value)
-      this.held.end(field)
-      this.dragState = undefined
+      this.finish(true)
       return
     }
     const [, min, max] = spirit.controls[field]
@@ -134,35 +136,52 @@ class SpiritStudio extends InstrumentPanel {
     }
     const value = commands[event.key]
     if (typeof value !== 'number') return
-    this.held.key(event, field, current)
-    if (event.defaultPrevented) return
+    if (event.defaultPrevented || !this.manual.begin(event, field, current)) return
     event.stopPropagation()
     event.preventDefault()
     this.change(field, value)
   }
   private drag(event: PointerEvent, field: Gesture, side: number) {
-    if (!event.isPrimary || event.button !== 0 || this.dragState) return
+    if (!event.isPrimary || event.button !== 0 || event.ctrlKey || this.dragState) return
     event.preventDefault()
     const target = event.currentTarget as HTMLElement
-    this.dragState = { id: event.pointerId, field, value: this.own[field], start: event.clientX, side }
+    const value = this.own[field]
+    if (!this.manual.begin(event, field, value)) return
+    const drag = this.dragState = { id: event.pointerId, target, field, axis: new GestureAxis(value),
+      start: event.clientX, last: event.clientX, side }
+    this.gestures.capture(event, () => { if (this.dragState === drag) this.finish(false) })
     target.focus({ preventScroll: true })
-    this.held.press(event, field, this.own[field])
-    this.gestures.capture(event, () => { this.dragState = undefined })
     this.move(event)
   }
   private move(event: PointerEvent) {
-    if (this.dragState?.id !== event.pointerId) return
-    const { field, value, start, side } = this.dragState
-    const target = event.currentTarget as HTMLElement
+    const drag = this.dragState
+    if (!drag || drag.id !== event.pointerId || drag.target !== event.currentTarget) return
+    const { field, target, side } = drag
     const surface = field === 'audioSpiritShape' ? target : (target.parentElement ?? target)
     const { left, width } = surface.getBoundingClientRect()
+    if (!width) return
+    // Only the two bandwidth brackets are relative to their grab point.
+    if (side && !drag.axis.tracks(this.own[field])) {
+      drag.axis = new GestureAxis(this.own[field])
+      drag.start = drag.last
+    }
+    drag.last = event.clientX
     const x = (event.clientX - left) / width
     this.change(field, field === 'audioSpiritTune' ? bandStart + x * bandSpan
       : field === 'audioSpiritShape' ? x * 100
-      : value + side * 2 * (event.clientX - start) * bandSpan / width)
+      : drag.axis.start + side * 2 * (event.clientX - drag.start) * bandSpan / width)
   }
   private release(event: PointerEvent) {
-    if (event.pointerId === this.dragState?.id) this.dragState = undefined
+    if (event.pointerId === this.dragState?.id) this.finish(event.type === 'pointercancel')
+  }
+  private finish(cancel: boolean) {
+    const drag = this.dragState
+    if (!drag) return
+    delete this.dragState
+    const { field, axis, target, id } = drag
+    this.manual.end(field)
+    if (target.hasPointerCapture(id)) target.releasePointerCapture(id)
+    if (cancel) this.editOwn({ [field]: axis.cancel(this.own[field]) })
   }
   private surface(field: Gesture, label: string, styleClass: string, side = 0) {
     const [, min, max, , unit] = spirit.controls[field]

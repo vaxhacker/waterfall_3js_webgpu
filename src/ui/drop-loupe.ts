@@ -254,7 +254,8 @@ class DropLoupe extends ScenePart {
     marker?.focus({ preventScroll: true })
     owner.setPointerCapture(event.pointerId)
     const value = key ? this.settings[key] : 0
-    const grab = this.grab = { id: event.pointerId, owner, tap, x: event.clientX, y: event.clientY, axis: new GestureAxis(value), value, moved: false }
+    this.grab = { id: event.pointerId, owner, tap, x: event.clientX, y: event.clientY, axis: new GestureAxis(value), value, moved: false }
+    const grab = this.grab
     this.gestures.watch(event, () => { if (this.grab === grab) this.release() })
     if (key) this.grab.key = key
     this.hint = key

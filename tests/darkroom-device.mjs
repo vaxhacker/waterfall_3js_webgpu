@@ -86,19 +86,31 @@ export async function checkDarkroom(page) {
     assert.deepEqual(await last(), { stock: 'Kodak Gold 200' })
     assert.equal(await read('filmMix'), 0.99)
     assert.match(await roll.evaluate(el => el.hint), /except Neutral/)
-    for (const [wet, mix] of [[0, 1], [100, 0], [0, 0]]) {
-      await host.evaluate(async (el, [filmWet, filmMix]) => {
-        el.settings = { ...el.settings, filmWet, filmMix, filmBypass: true }
-        await el.updateComplete
-      }, [wet, mix])
-      await load('Neutral')
-      assert.deepEqual(await last(), { stock: 'Neutral', filmBypass: false })
-      assert.equal(await read('filmWet'), wet)
-      assert.equal(await read('filmMix'), mix)
-      assert.equal(await host.locator('.stock > small').textContent(), wet ? 'Stock strength at zero' : 'Dry print')
-      await load('Fujifilm Velvia 50')
-      assert.equal(await read('filmWet'), 100)
-      assert.equal(await read('filmMix'), 1)
+    for (const [wet, mix] of [[0, .63], [45, 0], [0, 0]]) {
+      for (const name of ['Neutral', 'Fujifilm Velvia 50']) {
+        await host.evaluate(async (el, [filmWet, filmMix]) => {
+          el.settings = { ...el.settings, filmWet, filmMix, filmBypass: true }
+          await el.updateComplete
+        }, [wet, mix])
+        await load(name)
+        const neutral = name === 'Neutral'
+        if (neutral) assert.deepEqual(await last(), { stock: name, filmBypass: false })
+        const note = neutral ? wet ? 'Stock strength at zero' : 'Dry print' : 'Deep blacks and vivid color.'
+        assert.equal(await host.locator('.stock > small').textContent(), note)
+        const reopened = await host.evaluate(async el => {
+          const next = document.createElement('darkroom-studio')
+          next.settings = structuredClone(el.settings)
+          next.pins = []
+          document.body.append(next)
+          try {
+            await next.updateComplete
+            const { stock, filmWet, filmMix, filmBypass } = next.settings
+            return [stock, filmWet, filmMix, filmBypass, next.shadowRoot.querySelector('figcaption span').textContent]
+          } finally { next.remove() }
+        })
+        assert.deepEqual(reopened, [name, neutral ? wet : wet || 100, neutral ? mix : mix || 1,
+          false, neutral && !wet ? 'Dry' : name])
+      }
     }
     await dial('Stock strength').press('ArrowDown')
     await load('Kodak Gold 200')

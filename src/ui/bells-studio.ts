@@ -5,6 +5,7 @@ import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { forge, glass, hallmark, paints, rose } from './belfry'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/bells-studio.css'
@@ -36,7 +37,7 @@ type Drag = {
   key: Key
   input: HTMLInputElement
   rail: DOMRect
-  initial: number
+  axis: GestureAxis
   offset: number
 }
 
@@ -100,11 +101,13 @@ export class BellsStudio extends InstrumentPanel {
   }
 
   private set(key: Key, value: number) {
+    const current = this.authored[key]
+    if (this.drag?.key === key) value = this.drag.axis.move(value, current)
     this.manual.move(key, value)
-    if (this.authored[key] !== value) this.tune({ [key]: value })
+    if (current !== value) this.tune({ [key]: value })
   }
   private down(event: PointerEvent, key: Key) {
-    if (event.button || !event.isPrimary || this.drag) return
+    if (event.button || event.ctrlKey || !event.isPrimary || this.drag) return
     const input = event.currentTarget as HTMLInputElement
     const rail = input.parentElement?.querySelector('.rail')?.getBoundingClientRect()
     if (!rail?.width || !rail.height) return
@@ -121,7 +124,7 @@ export class BellsStudio extends InstrumentPanel {
     input.focus({ preventScroll: true })
     this.gestures.capture(event, () => this.finish(false))
     this.manual.begin(event, key, initial)
-    this.drag = { id: event.pointerId, key, input, rail, initial, offset }
+    this.drag = { id: event.pointerId, key, input, rail, axis: new GestureAxis(initial), offset }
     window.addEventListener('blur', this.cancel)
     this.move(event)
   }
@@ -145,12 +148,12 @@ export class BellsStudio extends InstrumentPanel {
   }
   private finish(cancel: boolean) {
     if (!this.drag) return
-    const { id, key, initial, input } = this.drag
+    const { id, key, axis, input } = this.drag
     this.manual.end(key)
     delete this.drag
     window.removeEventListener('blur', this.cancel)
     if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
-    if (cancel) this.set(key, initial)
+    if (cancel) this.set(key, axis.cancel(this.authored[key]))
   }
   private keys(event: KeyboardEvent, key: Key) {
     this.manual.begin(event, key, this.authored[key])

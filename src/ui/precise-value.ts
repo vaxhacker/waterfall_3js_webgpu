@@ -82,7 +82,8 @@ export class PreciseValue extends LitElement {
     if (this.draft || !this.isConnected) return
     const { count, span, value } = this
     const text = span ? timeAt(span, value).toFixed(1) : String(count ? Math.round(value * count) : value)
-    const draft = this.draft = { visit: this.scene, field: this.param, text, composing: false }
+    this.draft = { visit: this.scene, field: this.param, text, composing: false }
+    const draft = this.draft
     this.editing = true
     await this.updateComplete
     if (this.draft !== draft) return

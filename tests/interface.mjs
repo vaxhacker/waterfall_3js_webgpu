@@ -518,7 +518,9 @@ const sky = bench(async (page, browser) => {
 
 const moon = bench(async (page, browser) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
-  await (await import('./ditto-device.mjs')).checkDitto(page)
+  const { checkDitto, checkDittoTabs } = await import('./ditto-device.mjs')
+  await checkDitto(page)
+  await checkDittoTabs(browser, outputFiles[0].text)
   const lisp = await import('./lisp-device.mjs')
   await lisp.checkLisp(page)
   await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)

@@ -6,6 +6,7 @@ import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import { droneTones } from '../sim/slow-tones'
 import { paintFjord } from './drone-fjord'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/drone-studio.css'
@@ -15,8 +16,7 @@ interface Drag {
   id: number
   target: HTMLElement
   ruler: keyof Pair | undefined
-  start: Pair
-  last: Pair
+  axes: Record<keyof Pair, GestureAxis>
   offsetX: number
   offsetY: number
 }
@@ -90,7 +90,6 @@ export class DroneStudio extends InstrumentPanel {
     this.glow = this.renderRoot.querySelector('.glow')
   }
   protected override updated(changes: PropertyValues<this>) {
-    if (this.drag && !same(this.drag.last, this.written)) this.release()
     if (this.glow && (changes.has('meterLevels') || !this.running || !this.settings.audioPad))
       this.glow.style.opacity = '0'
   }
@@ -122,20 +121,23 @@ export class DroneStudio extends InstrumentPanel {
   private edit(cents: number, seconds: number, event?: PointerEvent | KeyboardEvent) {
     const s = this.written
     const next = pair(Math.min(maxSpread, Math.max(minSpread, cents)), Math.min(maxDrift, Math.max(minDrift, seconds)))
-    if (this.drag) this.drag.last = next
+    // A ruler never owns its neighbour. A stationary sun axis can also
+    // receive a fresh edit while the other one continues to move.
+    const drag = this.drag
+    if (drag) for (const key of ['audioDetune', 'audioDrift'] as const) {
+      next[key] = drag.ruler && drag.ruler !== key ? s[key] : drag.axes[key].move(next[key], s[key])
+    }
     if (same(s, next)) return
     if (event) for (const key of ['audioDetune', 'audioDrift'] as const) {
       if (next[key] === s[key]) continue
       if (!this.manual.begin(event, key, s[key])) return
       this.manual.move(key, next[key])
     }
-    if (s.audioDetune === next.audioDetune) this.tune({ audioDrift: next.audioDrift })
-    else if (s.audioDrift === next.audioDrift) this.tune({ audioDetune: next.audioDetune })
-    else this.tune(next)
+    this.editOwn(next)
   }
 
   private start(event: PointerEvent) {
-    if (this.drag || event.button !== 0 || !event.isPrimary) return
+    if (this.drag || event.button !== 0 || event.ctrlKey || !event.isPrimary) return
     const target = event.currentTarget as HTMLElement
     const area = target.querySelector('.plot')?.getBoundingClientRect()
     if (!area?.width || !area.height) return
@@ -153,7 +155,8 @@ export class DroneStudio extends InstrumentPanel {
     // Grabbing a moving sun should never copy its modulation into the scene.
     const grab = !ruler && (near(start) || near(this.settings))
     this.drag = {
-      id: event.pointerId, target, ruler, start, last: start,
+      id: event.pointerId, target, ruler,
+      axes: { audioDetune: new GestureAxis(start.audioDetune), audioDrift: new GestureAxis(start.audioDrift) },
       offsetX: grab ? x(start) : 0, offsetY: grab ? y(start) : 0,
     }
     target.focus({ preventScroll: true })
@@ -170,8 +173,7 @@ export class DroneStudio extends InstrumentPanel {
     const y = (area.bottom - event.clientY + drag.offsetY) / area.height
     const cents = minSpread + Math.round(x * (maxSpread - minSpread) / spreadStep) * spreadStep
     const seconds = minDrift + Math.round(y * (maxDrift - minDrift) / driftStep) * driftStep
-    this.edit(drag.ruler === 'audioDrift' ? drag.start.audioDetune : cents,
-      drag.ruler === 'audioDetune' ? drag.start.audioDrift : seconds, event)
+    this.edit(cents, seconds, event)
   }
   private release() {
     const drag = this.drag
@@ -187,7 +189,8 @@ export class DroneStudio extends InstrumentPanel {
     const drag = this.drag
     if (!drag) return
     this.release()
-    this.edit(drag.start.audioDetune, drag.start.audioDrift)
+    const s = this.written
+    this.edit(drag.axes.audioDetune.cancel(s.audioDetune), drag.axes.audioDrift.cancel(s.audioDrift))
   }
   private end(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return

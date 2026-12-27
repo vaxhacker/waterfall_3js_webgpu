@@ -113,3 +113,73 @@ export async function checkDitto(page) {
   for (const [feature, ok] of Object.entries(notes)) assert.ok(ok, `DITT0 · ${feature}`)
   console.log('DITT0 · single-document editing, preview, private storage, quota and 286 px width passed')
 }
+
+// Storage events come from the browser. The saved note is shared but the
+// unresolved draft must survive a reload in its own tab alone.
+export async function checkDittoTabs(browser, bundle) {
+  const context = await browser.newContext()
+  const url = 'https://cascade.test/', scene = 'DITT0 · two writers'
+  const errors = []
+  try {
+    await context.route(url, route => route.fulfill({ contentType: 'text/html', body: '<main></main>' }))
+    const mount = async (page, preview = false) => {
+      await page.addScriptTag({ content: bundle })
+      await page.evaluate(async ({ scene, preview }) => {
+        await window.model.loadStudios()
+        const editor = Object.assign(document.createElement('ditto-editor'), { scene, preview })
+        document.body.append(editor)
+        await editor.updateComplete
+      }, { scene, preview })
+    }
+    const open = async preview => {
+      const page = await context.newPage()
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(url)
+      await mount(page, preview)
+      return page
+    }
+    const a = await open(false), b = await open(false), observer = await open(true)
+    const area = page => page.locator('ditto-editor textarea')
+    // The observing tab can receive a storage event without a new animation frame.
+    const ready = (page, text) => page.waitForFunction(expected =>
+      document.querySelector('ditto-editor').shadowRoot.querySelector('textarea').value === expected, text, { polling: 50 })
+    const conflict = async (page, own, saved) => {
+      await page.bringToFront()
+      await page.locator('.conflict').waitFor()
+      assert.equal(await area(page).inputValue(), own)
+      assert.equal(await page.locator('.conflict pre').textContent(), saved)
+    }
+    assert.equal(await area(observer).evaluate(field => field.readOnly), true)
+    await a.bringToFront()
+    await area(a).fill('first')
+    await ready(b, 'first')
+    await b.bringToFront()
+    await area(b).fill('second')
+    await ready(observer, 'second')
+    await conflict(a, 'first', 'second')
+    await area(a).fill('unresolved first')
+    await a.locator('ditto-editor').evaluate(async editor => {
+      const scene = editor.scene
+      editor.scene = 'another note'
+      await editor.updateComplete
+      editor.scene = scene
+      await editor.updateComplete
+    })
+    await conflict(a, 'unresolved first', 'second')
+    await a.reload()
+    await mount(a)
+    await conflict(a, 'unresolved first', 'second')
+    assert.equal(await area(observer).inputValue(), 'second')
+    await a.getByRole('button', { name: 'Save my draft' }).click()
+    await ready(observer, 'unresolved first')
+    await conflict(b, 'second', 'unresolved first')
+    await b.getByRole('button', { name: 'Use saved text' }).click()
+    await ready(b, 'unresolved first')
+    for (const page of [a, b, observer]) {
+      assert.equal(await page.locator('.conflict').count(), 0)
+      assert.equal(await page.evaluate(scene =>
+        sessionStorage.getItem('waterfallsim.ditto.conflict.v1.' + encodeURIComponent(scene)), scene), null)
+    }
+    assert.deepEqual(errors, [])
+  } finally { await context.close() }
+}

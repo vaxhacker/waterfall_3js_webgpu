@@ -1,3 +1,4 @@
+import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { html, type PropertyValues } from 'lit'
 import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
@@ -27,8 +28,8 @@ function pitch(hz: number) {
 interface Gesture {
   id: number
   startY: number
-  mouth: number
-  register: number
+  mouth: GestureAxis
+  register: GestureAxis
   rail: boolean
   transposed: boolean
 }
@@ -121,8 +122,14 @@ export class ChantStudio extends InstrumentPanel {
 
   private shape(mouth?: number, register?: number, event?: PointerEvent | KeyboardEvent) {
     const changes: { audioChantMouth?: number; audioChantRegister?: number } = {}
-    if (mouth !== undefined) changes.audioChantMouth = Math.max(0, Math.min(100, mouth))
-    if (register !== undefined) changes.audioChantRegister = Math.max(-12, Math.min(12, register))
+    if (mouth !== undefined) {
+      const value = Math.max(0, Math.min(100, mouth))
+      changes.audioChantMouth = this.drag?.mouth.move(value, this.own.audioChantMouth) ?? value
+    }
+    if (register !== undefined) {
+      const value = Math.max(-12, Math.min(12, register))
+      changes.audioChantRegister = this.drag?.register.move(value, this.own.audioChantRegister) ?? value
+    }
     if (event) for (const key of ['audioChantMouth', 'audioChantRegister'] as const) {
       const value = changes[key]
       if (value === undefined || value === this.own[key]) continue
@@ -138,7 +145,7 @@ export class ChantStudio extends InstrumentPanel {
     this.gestures.capture(event, () => this.release())
     this.drag = {
       id: event.pointerId, startY: event.clientY,
-      mouth: this.own.audioChantMouth, register: this.own.audioChantRegister,
+      mouth: new GestureAxis(this.own.audioChantMouth), register: new GestureAxis(this.own.audioChantRegister),
       rail: !!(event.target as Element).closest('.ruler'),
       transposed: false,
     }
@@ -154,7 +161,7 @@ export class ChantStudio extends InstrumentPanel {
     const vowel = 100 * (event.clientX - track.left) / track.width
     const delta = drag.rail ? 0 : Math.trunc((drag.startY - event.clientY) / 10)
     if (delta) drag.transposed = true
-    this.shape(Math.round(vowel), drag.transposed ? Math.round(drag.register + delta) : undefined, event)
+    this.shape(Math.round(vowel), drag.transposed ? Math.round(drag.register.start + delta) : undefined, event)
   }
   private release() {
     const drag = this.drag
@@ -171,7 +178,7 @@ export class ChantStudio extends InstrumentPanel {
     if (!this.drag) return
     const { mouth, register, transposed } = this.drag
     this.release()
-    this.shape(mouth, transposed ? register : undefined)
+    this.shape(mouth.cancel(this.own.audioChantMouth), transposed ? register.cancel(this.own.audioChantRegister) : undefined)
   }
   private end(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return

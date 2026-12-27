@@ -753,7 +753,7 @@ test('each score follower reads its own played tempo across a swap and a midpoin
     for (const [scene, expected] of [[slow, left], [fast, right]]) {
       const frame = m.carryFeedback(scene, { ...scene })
       let read
-      m.modulate(frame, 2, { value: 0, readTick(surface) { return read = audio.readTick(surface) } })
+      m.modulate(frame, 2, { value: 0, readTick(surface) { read = audio.readTick(surface); return read } })
       assert.equal(read, expected)
     }
     assert.equal(audio.readTick(), position > .5 ? right : left)
