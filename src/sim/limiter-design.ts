@@ -6,7 +6,7 @@ export const limiter = defineDials({
   audioLimiterGain: [4, 'Master · Limiter input gain', -12, 18, 0.1, 'dB',
     'Drive the linked stereo limiter. Raise this to bring quieter passages toward the ceiling.'],
   audioLimiterCeiling: [-9, 'Master · Limiter ceiling', -36, -3.5, 0.1, 'dBFS',
-    'Set the maximum sample peak for both channels. The final guard softens peaks above −4.76 dBFS.'],
+    'Set the maximum sample peak for both channels, below the fixed output guard. Lower it to tame sharp attacks.'],
   audioLimiterRelease: [120, 'Master · Limiter release', 10, 1500, 1, 'ms',
     'Set how quickly gain returns after a loud peak. Lengthen release to smooth bass and reduce pumping.'],
 })

@@ -219,6 +219,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...glue.advice,
   ...converter.advice,
   ...limiter.advice,
+  audioLimiterCeiling: 'Set the maximum sample peak for both channels. The final guard softens peaks above −4.76 dBFS.',
   ...returnEcho.advice,
   ...returnHeads.advice,
   ...returnReverb.advice,
