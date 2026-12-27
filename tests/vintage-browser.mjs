@@ -125,7 +125,48 @@ try {
   assert.equal(report.right, 0)
   assert.ok(report.worst < 0.00001 && report.wire < 1e-6 && report.jump < 0.02)
   const button = (name) => page.getByRole('button', { name, exact: true })
-  await button('Play').click()
+  await page.evaluate(()=>{
+    const connect=AudioNode.prototype.connect
+    window.audition={peaks:[],graphs:0,offline:0}
+    window.OfflineAudioContext=new Proxy(OfflineAudioContext,{construct(target,args){
+      window.audition.offline++
+      return Reflect.construct(target,args)
+    }})
+    AudioNode.prototype.connect=function(dest,...args){
+      if(dest===this.context.destination){
+        const meter=this.context.createAnalyser()
+        meter.fftSize=1024
+        connect.call(this,meter)
+        window.audition.graphs++
+        const pcm=new Float32Array(1024)
+        setInterval(()=>{
+          meter.getFloatTimeDomainData(pcm)
+          window.audition.peaks.push([this.context.currentTime,Math.max(...pcm)])
+        },10)
+      }
+      return connect.call(this,dest,...args)
+    }
+  })
+  await button('Hear echoes').click()
+  await page.waitForFunction(()=>window.audition.peaks.some(([,p])=>p>.045))
+  await page.waitForFunction(()=>{
+    const v=window.audition.peaks, first=v.find(([,p])=>p>.045)[0]
+    return v.at(-1)[0]>first+.95
+  })
+  const trace=await page.evaluate(()=>window.audition.peaks)
+  const initial=trace.find(([,p])=>p>.045)[0]
+  const peakAt=(start,end)=>Math.max(...trace.filter(([t])=>t-initial>=start && t-initial<end).map(([,p])=>p))
+  const peaks=[[0,.1],[.22,.33],[.35,.50],[.72,.85],[.86,.99]].map(pair=>peakAt(...pair))
+  console.log('Destination peaks · dry / gap / first / second / feedback',peaks)
+  assert.ok(peaks[0]>.08 && peaks[1]<.01 && peaks.slice(2).every(p=>p>.02))
+  await page.locator('#solo').check()
+  await page.locator('#amount').evaluate(input=>{
+    for(let i=1;i<=100;i++){input.value=String(i);input.dispatchEvent(new Event('input'))}
+  })
+  assert.deepEqual(await page.evaluate(()=>[window.audition.graphs,window.audition.offline]),[1,0])
+  await page.locator('#solo').uncheck()
+  await page.locator('#delay').uncheck()
+  await page.locator('#clip').selectOption('0')
   const ready = async () =>
     page.waitForFunction(() => document.getElementById('stats').textContent.startsWith('Output trim'), null, {
       timeout: 7000,
@@ -175,6 +216,12 @@ try {
     assert.doesNotMatch(await page.locator('#stats').textContent(), /NaN|Infinity/)
   }
   await page.locator('#delay').check()
+  await button('Keep').click()
+  await button('Echo 3').click()
+  assert.equal(await button('Echo 3').getAttribute('aria-pressed'),'false')
+  await button('Swap').click()
+  assert.equal(await button('Echo 3').getAttribute('aria-pressed'),'true')
+  await button('Edit taps').click()
   await button('All repeats').click()
   await page.locator('button.row').first().click()
   await page.waitForFunction(() => document.getElementById('ruler').selected === 3)

@@ -198,3 +198,6 @@ device-strip > .device-choice { width: clamp(188px, 23cqi, 235px); color: #edfaf
 @container (width < 238px) {
   .transport, .multi .signal { grid-template-columns: minmax(0, 1fr); }
 }
+.actions {display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.actions button{border:1px solid #8cc5c0;border-radius:5px;background:#173e45;color:#fff;padding:7px 10px;cursor:pointer}
+.actions button:first-child{color:#ffce87}
