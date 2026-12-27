@@ -1209,6 +1209,25 @@ The [test audit](TEST-AUDIT.md) lists the edge cases that escaped earlier runs a
 
 Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard, river-view and playback check. `--crossfader` covers the live mix, `--studio` covers the audio and sidechain workflow, and `--skins` tests the desktop themes. `npm run play -- --test --interface --write-paths` rebuilds the search path index from the actual Lit controls. `npm run catalog` regenerates the GitHub catalog from the same registry and URL encoder the app uses.
 
+### Check the same package in several browser suites
+
+Use a dedicated clean checkout with an empty `dist` and keep the same revision for the entire run. Keep every other build and generator out of that checkout until the browser process exits. A regular `npm run test:browser` still builds the application first. To build once and run multiple browser suites against those exact files, record the production build.
+
+```sh
+WATERFALL_RECORD_PACKAGE=1 npm run build
+```
+
+Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
+
+```sh
+WATERFALL_CHECK_INPUT="$pin" WATERFALL_TEST_PACKAGE=.cache/test-package.json npm run test:browser -- --startup
+WATERFALL_CHECK_INPUT="$pin" WATERFALL_TEST_PACKAGE=.cache/test-package.json npm run test:browser -- --webmcp
+```
+
+For parallel checks, give each browser process its own clean checkout of the same commit. Copy the entire `dist` directory and the receipt into each one before testing. Do not share a writable output directory. The commands above run directly. If you use the optional `waterfall-check release` log wrapper, put the environment assignments before it. Omit `--share` so each command runs its own verification.
+
+Keep the expected digest from the original build. Each process verifies the receipt, commit, tree, version, build stamp, file list and all SHA-256 digests, including the offline file. Changes fail before Chrome starts. Use the ordinary command for sound balance, the quality baseline, artwork and path generation. These read separate inputs or write source files. Fixture tests such as PX-24 still compile their own test harness from the checked source. This option changes preparation only. Run every required suite with its usual browser and device settings.
+
 ### Check the sound
 
 These need Chrome and FFmpeg. Run them one at a time. The first pair records every scene and every tour, and the third measures loudness and peaks in the recordings.
