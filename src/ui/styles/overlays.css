@@ -174,6 +174,8 @@ kbd {
   color: var(--aqua);
   text-decoration-color: currentColor;
 }
+:host([data-sc-map]) { --sc-picking: all; }
+:host([data-sc-map=picture]) { --sc-picking: picture; }
 .sc-mapping {
   position:fixed;
   z-index:2147483646;
@@ -194,6 +196,8 @@ kbd {
   box-shadow:0 4px 20px #0008;
   font:500 13px/1.35 system-ui,sans-serif;
 }
+.sc-mapping span { min-width:0; overflow-wrap:anywhere; }
+.sc-mapping:not(.sc-inspect) { flex-wrap:wrap; justify-content:center; }
 .sc-mapping b { color:#80edd7; }
 .sc-mapping button { border:1px solid #a9c6ce; padding:7px; background:#21343d; color:white; border-radius:5px; }
 .sc-inspect { width:310px; display:grid; grid-template-columns:1fr auto; max-height:85dvh; overflow:auto; }

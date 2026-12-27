@@ -6,10 +6,16 @@ import { controls, type ChainLane, type Parameter, type Settings } from '../sim/
 import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { controlField, sidechainBankReady } from './events'
-import { newConnection, signalName, targetLabel } from './input-routing'
+import { newConnection, predict, signalName, targetLabel } from './input-routing'
 import { ParameterRoutes } from './parameter-routes'
 
-type Source = { valid?: () => boolean; lane: ChainLane | 0; name: string; connect: (key: Parameter) => void }
+export type MappingSource = {
+  valid?: (() => boolean) | undefined
+  lane: ChainLane | 0
+  name: string
+  connect: (key: Parameter) => void
+  feedback: (cancel?: () => void, target?: string) => void
+}
 type Destination = { key: Parameter; control: HTMLElement }
 
 function destination(event: Event): Destination | undefined {
@@ -24,10 +30,9 @@ function destination(event: Event): Destination | undefined {
 /** The shell owns one pending gesture across windows. The scene owns every
  * completed connection, even if the source window closes during selection. */
 export class ClickMapping implements ReactiveController {
-  private pending?: Source & { owner: object; origin: HTMLElement }
-  private replace?: Destination & { lane: number }
+  private pending?: MappingSource & { owner: object; origin: HTMLElement }
   private message = ''
-  private highlight?: HTMLElement
+  private highlight?: Destination
   private down?: Destination & { x: number; y: number; value: string | undefined }
   private ignoreClick = false
   private listening?: AbortController
@@ -38,7 +43,9 @@ export class ClickMapping implements ReactiveController {
     host.addEventListener('map-sidechain', e => {
       const origin = e.composedPath()[0] as HTMLElement
       this.clear()
-      this.pending = { ...(e as CustomEvent<Source>).detail, owner:this.owner(), origin }
+      this.pending = { ...(e as CustomEvent<MappingSource>).detail, owner:this.owner(), origin }
+      this.pending.feedback(this.cancel)
+      host.setAttribute('data-sc-map', isPictureLane(this.pending.lane) ? 'picture' : 'all')
       this.listening = new AbortController()
       const options = { capture:true, signal:this.listening.signal }
       window.addEventListener('keydown',this.escape,options)
@@ -49,7 +56,19 @@ export class ClickMapping implements ReactiveController {
         this.clear()
         this.host.requestUpdate()
       },options)
-      for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointerover','pointerout','click','wheel','keydown'])
+      // Focus events between siblings can stop at their common shadow host.
+      // Follow the keyboard into the nested instrument for the next Tab.
+      const seen = new WeakSet<ShadowRoot>()
+      const enter = (event: Event) => {
+        for (const root of event.composedPath()) {
+          if (!(root instanceof ShadowRoot) || seen.has(root)) continue
+          seen.add(root)
+          root.addEventListener('focusin', enter, options)
+        }
+        this.aim(destination(event))
+      }
+      host.shadowRoot?.addEventListener('focusin', enter, options)
+      for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointermove','pointerout','click','wheel','keydown'])
         host.addEventListener(type,this.capture,options)
       this.host.requestUpdate()
     })
@@ -68,11 +87,11 @@ export class ClickMapping implements ReactiveController {
   private clear() {
     this.listening?.abort()
     delete this.listening
-    this.highlight?.removeAttribute('data-sc-target')
-    delete this.highlight
+    this.host.removeAttribute('data-sc-map')
+    this.pending?.feedback()
+    this.unmark()
     delete this.pending
     delete this.inspected
-    delete this.replace
     delete this.down
     this.ignoreClick = false
     this.message = ''
@@ -83,14 +102,39 @@ export class ClickMapping implements ReactiveController {
     this.host.requestUpdate()
     origin?.shadowRoot?.querySelector<HTMLButtonElement>('#add')?.focus({preventScroll:true})
   }
+  private unmark() {
+    this.highlight?.control.removeAttribute('data-sc-target')
+    if (this.highlight?.control instanceof ParameterRoutes) this.highlight.control.previewTravel()
+    delete this.highlight
+  }
+  private aim(picked?: Destination) {
+    const source = this.pending
+    if (!source || (this.highlight?.control === picked?.control && this.highlight?.key === picked?.key)) return
+    this.unmark()
+    if (picked) {
+      const { key, control } = picked
+      const base = this.base()
+      this.highlight = picked
+      const occupied = !!((base.routes[key] ?? 0) & 16)
+      const allowed = assignable(key) && !slideHolds(key, base) && !slideIdles(key, base) &&
+        (!isPictureLane(source.lane) || pictureTarget(key))
+      control.setAttribute('data-sc-target', !allowed ? 'blocked' : occupied ? 'occupied' : 'free')
+      if (allowed && !occupied && control instanceof ParameterRoutes) {
+        const { amount, range } = newConnection(base, key, source.lane)
+        const { quiet, peak } = predict(base, key, source.lane, amount, range)
+        control.previewTravel(quiet, peak)
+      }
+      this.message = targetLabel(base, key) + (!allowed ? ' · Unavailable' :
+        occupied ? ' · ' + signalName(base.chainLanes[key] ?? 0, this.inputMode()) : '')
+    } else this.message = ''
+    source.feedback(this.cancel, this.message)
+    this.host.requestUpdate()
+  }
   private capture = (event: Event) => {
     if (!this.pending) return
-    if (event.type === 'pointerout') {
-      this.highlight?.removeAttribute('data-sc-target')
-      delete this.highlight
-      return
-    }
+    if (event.type === 'pointerout') return this.aim()
     const picked = destination(event)
+    if (event.type === 'pointermove') return this.aim(picked)
     if (event.type === 'pointerdown') {
       delete this.down
       this.ignoreClick = false
@@ -105,11 +149,6 @@ export class ClickMapping implements ReactiveController {
     if (event.type === 'input') {
       if (!(target instanceof HTMLInputElement) || target.type !== 'range' || this.down?.key !== key) return
       if (this.down.value !== undefined) target.value = this.down.value
-    }
-    if (event.type === 'pointerover') {
-      this.highlight = control
-      control.setAttribute('data-sc-target','')
-      return
     }
     if (event instanceof KeyboardEvent && !['Enter',' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key)) return
     if (event instanceof MouseEvent && event.button !== 0 && event.type !== 'wheel') return
@@ -132,7 +171,7 @@ export class ClickMapping implements ReactiveController {
     if (event.type === 'click' && (!(event as MouseEvent).detail || !this.ignoreClick)) this.choose(picked)
     if (event instanceof KeyboardEvent && !event.repeat && (event.key === 'Enter' || event.key === ' ')) this.choose(picked)
   }
-  private choose(picked: Destination, confirmed?: number) {
+  private choose(picked: Destination) {
     const source = this.pending
     if (!source || source.owner !== this.owner() || source.valid?.() === false) return this.cancel()
     const { key, control } = picked
@@ -140,7 +179,6 @@ export class ClickMapping implements ReactiveController {
     const label = targetLabel(base,key)
     const active = !!((base.routes[key] ?? 0) & 16)
     const previous = base.chainLanes[key] ?? 0
-    delete this.replace
     this.host.requestUpdate()
     if (!sidechainBankReady(control)) {
       this.message = 'Choose a dial on the active scene.'
@@ -152,11 +190,6 @@ export class ClickMapping implements ReactiveController {
     }
     if (isPictureLane(source.lane) && !pictureTarget(key)) {
       this.message = label + ' cannot use color. Choose a visual, water sound or effect.'
-      return
-    }
-    if (active && previous !== source.lane && confirmed !== previous) {
-      this.replace = { ...picked,lane:previous }
-      this.message = label + ' uses ' + signalName(previous,this.inputMode()) + '.'
       return
     }
     this.clear()
@@ -188,10 +221,8 @@ export class ClickMapping implements ReactiveController {
   private inspected?: { key: Parameter; owner: object }
   render() {
     if (this.pending) {
-      const replace = this.replace
       return html`<div class="sc-mapping">
-        <span role="status"><b>Mapping ${this.pending.name}</b> · ${this.message || 'Click a dial or slider in any app.'}</span>
-        ${replace ? html`<button @click=${() => this.choose(replace,replace.lane)}>Replace</button>` : nothing}
+        <span role="status"><b>Mapping ${this.pending.name}</b> → ${this.message || 'Dial or slider'}</span>
         <button @click=${this.cancel}>Cancel</button>
       </div>`
     }

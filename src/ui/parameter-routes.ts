@@ -1,4 +1,6 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { logarithmicDial } from '../sim/dials'
+import { pictureTarget } from '../sim/scene-signals'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import './route-amount'
 import './sidechain-fields'
@@ -54,6 +56,19 @@ export class ParameterRoutes extends LitElement {
   private hold = 0
   private held = false
 
+  /** Paint only the predicted span. The saved setting and native thumb stay put. */
+  previewTravel(quiet?: number, peak?: number) {
+    if (quiet === undefined || peak === undefined) {
+      this.style.removeProperty('--sc-low')
+      this.style.removeProperty('--sc-high')
+      return
+    }
+    const [, min, max] = controls[this.param]
+    const at = (v: number) => 100 * (logarithmicDial(this.param) ?
+      Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min))
+    this.style.setProperty('--sc-low', at(Math.min(quiet, peak)) + '%')
+    this.style.setProperty('--sc-high', at(Math.max(quiet, peak)) + '%')
+  }
   private readonly dismiss = (event: Event) => {
     if (!event.composedPath().includes(this)) this.editing = 0
   }
@@ -83,7 +98,12 @@ export class ParameterRoutes extends LitElement {
     return slideHolds(this.param, this.sources) ? slideRests : ''
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    this.rested = this.rests
+    const rests = this.rests
+    if (changed.has('param') || changed.has('mask') || this.rested !== rests) {
+      if (rests || !assignable(this.param)) this.removeAttribute('data-sc-socket')
+      else this.setAttribute('data-sc-socket', (this.mask & 16 ? 'occupied' : 'free') + (pictureTarget(this.param) ? ' picture' : ''))
+    }
+    this.rested = rests
     // Lit can reuse this slider for another LFO channel or EQ band.
     // Close the previous destination's editor before displaying the new one.
     if (changed.get('param')) {

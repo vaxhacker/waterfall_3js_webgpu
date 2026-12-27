@@ -50,9 +50,7 @@ Click **SC** beside a dial to see what moves it. The source and signed amount be
 
 ![Mapping Wind level with a Cancel button while waiting for a control](../studio/sc-mapping.png)
 
-Map stays active when you open another app. Escape and **Cancel** leave the dial alone. If a different reading already drives the dial, Sens0R names it and waits for your decision.
-
-![Confirmation before replacing Rain trigger with Light level on Spray](../studio/sc-replace.png)
+Map stays active when you open another app. Escape and **Cancel** leave the dial alone. Hover or focus a dial to see its current reading. Selecting it applies the new source immediately. Undo restores the old connection.
 
 An empty **SC** opens at the dial. You can close the panel without making a connection.
 
@@ -64,7 +62,7 @@ An empty **SC** opens at the dial. You can close the panel without making a conn
 | --- | --- | --- | --- |
 | High | Clicking SC lost the dial and opened a different app. | SC opens details at the control. Existing and empty sockets have different contents. | Open both kinds of SC. Close each without editing. The original app and value stay put. |
 | High | An unavailable source looked ready to map. | The Input choice appears with a live source. Its first measurement names the source, such as **File level** or **Water mix**. Disconnected rows keep their settings. | Connect a file, map it, disconnect it and inspect the row. Reconnect to use it again. |
-| High | The click used to assign a dial could move its base value or overwrite another sidechain. | One completed click or tap assigns the control. Existing assignments ask for **Replace**. Escape and **Cancel** leave the route alone. | Tap Texture scale with LFO A on. Remove SC and compare its base and LFO mask. Try an occupied dial and cancel. |
+| High | The click used to assign a dial could move its base value or overwrite another sidechain. | One completed click or tap assigns the control. The current reading appears before assignment. Escape and **Cancel** leave the route alone. | Tap Texture scale with LFO A on. Remove SC and compare its base and LFO mask. Try an occupied dial and undo. |
 | High | Mixer bank B can show controls while Sens0R is reading scene A. | SC and Map check which scene owns the control. Map stays ready after a click on the other bank. | While A is on screen, try the Falls fader in B. Neither bank should change. Switch the mixer to A and try the same fader. |
 | High | A shared input switch looked local to one mapping. | Only **Water pickup** and **Contacts** show the Water switch. A replacement names the current input and warns about affected connections. | Open Signals and Matrix with a microphone connected. Visit Water pickup and read the warning before switching. |
 | Medium | Seven timing dials exposed 35 modulation buttons alongside the first mapping task. | Expand **Level and trigger settings** to reach the shared controls. Explorer opens the section when jumping to a setting. | Select a reading, find Map and then jump to Scene trim from Explorer. |
@@ -86,7 +84,7 @@ The screenshots use the same desktop and narrow window widths as the original pa
 
 - **Small sockets.** Some instruments draw SC at 19 × 19 CSS pixels. Keyboard users can focus the socket and press Enter or the down arrow. Test a physical phone for missed taps and check spacing against [W3C guidance on minimum target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
 - **Shared timing.** A mapping owns its amount, range and curve. Timing changes can affect other dials. Ask someone to slow just one of two mappings and watch where they look. Separate timing per destination would require an engine change.
-- **One sidechain per dial.** A–D remain independent oscillators. Choose **Replace** only to switch the sidechain source. **Live** includes all active modulation, so the difference from Base can exceed one sidechain’s contribution.
+- **One sidechain per dial.** A–D remain independent oscillators. Switching the sidechain source keeps its amount and range. **Live** includes all active modulation, so the difference from Base can exceed one sidechain’s contribution.
 - **Reachability.** The scene can run silently. An instrument needs playback to produce sound. A picture reading can drive visual settings, water sounds and compatible effects. It cannot play notes. Try an incompatible dial and confirm that another target can still be chosen.
 
 ## Why these controls

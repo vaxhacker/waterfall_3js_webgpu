@@ -107,5 +107,19 @@
 .amount .route-title .map.route-key { order: 1; padding: 0; min-height: 25px; }
 .amount route-range { margin-top: 5px; }
 .amount .links small { font-size: 11px; }
-:host([data-sc-target]) { outline:2px solid #80edd7; outline-offset:2px; cursor:crosshair; }
+/* The inherited mode reaches newly opened windows without walking their shadow trees. */
+@container style(--sc-picking: all) {
+  :host([data-sc-socket]) { outline:1px dashed var(--sc-edge,#76efdbac); outline-offset:1px; }
+}
+@container style(--sc-picking: picture) {
+  :host([data-sc-socket~=picture]) { outline:1px dashed var(--sc-edge,#76efdbac); outline-offset:1px; }
+}
+:host([data-sc-socket~=occupied]) { --sc-edge:#ff9acb; }
+:host([data-sc-target]) { outline:2px solid var(--sc-edge,#80edd7); outline-offset:2px; }
 :host([data-sc-target]) * { cursor:crosshair; }
+:host([data-sc-target=blocked]) { outline:1px dotted #ffbd85; }
+:host([data-sc-target=blocked]) * { cursor:not-allowed; }
+:host([data-sc-target=free]:not([rotary],[dressed])) > input[type=range] {
+  background:linear-gradient(to right,transparent var(--sc-low),#80edd77d var(--sc-low) var(--sc-high),transparent var(--sc-high))
+    center / calc(100% - var(--desk-thumb,12px)) 10px no-repeat;
+}
